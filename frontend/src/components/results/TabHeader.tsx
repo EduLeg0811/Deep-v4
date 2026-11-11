@@ -1,0 +1,92 @@
+import type { ReactNode } from "react";
+import { toneVars } from "../../lib/tones";
+import type { Tab } from "./shared";
+import type { TabSpec } from "./TabBar";
+
+/** Título (até 4 palavras) e explicação de cada aba: para que serve e o que os cards trazem. */
+const TAB_INTRO: Partial<Record<Tab, { title: string; text: string }>> = {
+  geral: {
+    title: "Panorama por obra",
+    text: "Quantos parágrafos com o termo cada obra selecionada traz. Clique numa obra para ver os trechos na Busca léxica.",
+  },
+  dossie: {
+    title: "Dossiê do conceito",
+    text: "A visão ampla do conceito, redigida pela IA a partir da base canônica inteira: a definição nuclear, as características, os contextos de uso e as relações conceituais (as definições literais do corpus estão na aba Neologia). Cada afirmação aponta o trecho [T#] que a sustenta.",
+  },
+  aprof: {
+    title: "Compreensão do conceito",
+    text: "Os aprofundamentos por tipo, cada card com a sua base de trechos: os atributos da consciência, os parafatos e a desambiguação frente às noções vizinhas (a visão ampla está na aba Dossiê). Cada afirmação aponta o trecho [T#] que a sustenta.",
+  },
+  inter: {
+    title: "O conceito no corpus da Conscienciologia",
+    text: "Como o conceito se liga a outros campos: as especialidades da Conscienciologia que o tratam e as áreas de outras disciplinas com que dialoga (as relações conceituais estão na aba Dossiê).",
+  },
+  cosmo: {
+    title: "Análise lexicológica",
+    text: "A palavra do ponto de vista da linguística, sem o corpus: definição lexicográfica, etimologia, sinonímia, tradução e cognatos.",
+  },
+  neo: {
+    title: "O termo no corpus",
+    text: "A palavra dentro do corpus da Conscienciologia: as definições das obras, a origem e a história do termo pela 1ª publicação de cada obra, os outros nomes e os opostos, as locuções, os neologismos derivados, as grafias e os termos associados.",
+  },
+  lexica: {
+    title: "Ocorrências literais no corpus",
+    text: "Parágrafos, por obra, em que o termo aparece escrito. O termo idêntico fica em amarelo; as variações (plural, derivados, formas do Thesaurus), em verde.",
+  },
+  semantica: {
+    title: "Trechos pelo sentido",
+    text: "Parágrafos que tratam do conceito com outras palavras, achados por semelhança de sentido e filtrados pela IA.",
+  },
+  verbetes: {
+    title: "Verbetes sugeridos",
+    text: "Verbetes da Enciclopédia da Conscienciologia afins ao termo, para continuar a leitura.",
+  },
+  pensatas: {
+    title: "Pensatas selecionadas",
+    text: "Ortopensatas do Léxico de Ortopensatas que iluminam o conceito.",
+  },
+  thesaurus: {
+    title: "Formas e vizinhanças",
+    text: "As grafias e formas que o corpus usa para o conceito e os termos que aparecem com ele nos mesmos parágrafos, bem acima do acaso.",
+  },
+  familia: {
+    title: "A família da palavra",
+    text: "O radical do termo e todos os parentes de forma que o corpus usa: prefixados, derivados por sufixo e locuções, com a origem, a linhagem e onde cada um aparece nas obras selecionadas.",
+  },
+  grafo: {
+    title: "Rede de termos relacionados",
+    text: "Mapa dos termos ligados ao conceito no corpus, agrupados por tema. Linhas mais fortes indicam ligações mais frequentes.",
+  },
+  base: {
+    title: "Base da pesquisa",
+    text: "Os trechos literais que a IA leu para redigir a Compreensão e as seções, escolhidos pelo poder explicativo e numerados [T#] como nas citações.",
+  },
+  relatorio: {
+    title: "Bastidores da pesquisa",
+    text: "Como a pesquisa foi feita: etapas, tempos, chamadas à IA, custos e avisos.",
+  },
+  caderno: {
+    title: "Caderno de estudos",
+    text: "Monte o documento Word: escolha as seções, a ordem e quantos itens de cada uma entram.",
+  },
+};
+
+/** Cabeçalho no topo de cada aba: ícone e título na cor da aba, e a explicação em letra menor. `aside`: à direita
+ *  da linha do título (ex.: o botão Megacons do Caderno). */
+export function TabHeader({ spec, aside, text, title }: { spec?: TabSpec; aside?: ReactNode; text?: string; title?: string }) {
+  const intro = spec && TAB_INTRO[spec.id];
+  if (!spec || !intro) return null;
+  return (
+    <header style={toneVars(spec.tone)} className="space-y-1.5">
+      <div className="flex items-center gap-3">
+        <h2 className="flex items-center gap-2.5 text-[13px] font-semibold tracking-wide text-[var(--tone)] uppercase">
+          <span className="grid size-7 place-items-center rounded-lg border border-[var(--tone-bd)] bg-[var(--tone-bg)] [&_svg]:size-3.5">{spec.icon}</span>
+          {title ?? intro.title}
+        </h2>
+        {aside && <div className="ml-auto">{aside}</div>}
+      </div>
+      {/* sem largura máxima: só quebra se não couber na largura da aba */}
+      <p className="text-[12.5px] leading-snug text-muted">{text ?? intro.text}</p>
+    </header>
+  );
+}

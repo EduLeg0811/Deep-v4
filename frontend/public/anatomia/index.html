@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anatomia da Pesquisa</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: o mapa da pesquisa à esquerda, a lente que desce por camadas à direita; abaixo, o tempo real, o funil e as alavancas. */
+:root {
+  --paper: #EEF1F4; --surface: #FFFFFF; --sunk: #E3E8ED; --ink: #13202B; --muted: #566573; --line: #CCD5DD;
+  --accent: #2347C9; --accent-soft: #DCE3FA;
+  --k-regra: #56636F; --k-regra-bg: #E9EDF0;
+  --k-corpus: #0E7366; --k-corpus-bg: #DDF1EC;
+  --k-nota: #A3650F; --k-nota-bg: #F8EAD3;
+  --k-llm: #5E45C4; --k-llm-bg: #E8E3FA;
+  --k-user: #A93463; --k-user-bg: #F8E1EA;
+  --d1: #FFFFFF; --d2: #F3F6F9; --d3: #E8EDF2; --d4: #DCE3EA;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0E141A; --surface: #151E26; --sunk: #0A1015; --ink: #E4EAF0; --muted: #93A2B0; --line: #2A3641;
+  --accent: #8EA6FF; --accent-soft: #1E2A52;
+  --k-regra: #A9B6C2; --k-regra-bg: #1F2932;
+  --k-corpus: #5FD1BE; --k-corpus-bg: #10302B;
+  --k-nota: #F0B65C; --k-nota-bg: #3A2A10;
+  --k-llm: #B3A2FF; --k-llm-bg: #2A2250;
+  --k-user: #F08DB5; --k-user-bg: #43182A;
+  --d1: #151E26; --d2: #18232D; --d3: #1C2935; --d4: #21303E;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --paper: #0E141A; --surface: #151E26; --sunk: #0A1015; --ink: #E4EAF0; --muted: #93A2B0; --line: #2A3641;
+  --accent: #8EA6FF; --accent-soft: #1E2A52;
+  --k-regra: #A9B6C2; --k-regra-bg: #1F2932;
+  --k-corpus: #5FD1BE; --k-corpus-bg: #10302B;
+  --k-nota: #F0B65C; --k-nota-bg: #3A2A10;
+  --k-llm: #B3A2FF; --k-llm-bg: #2A2250;
+  --k-user: #F08DB5; --k-user-bg: #43182A;
+  --d1: #151E26; --d2: #18232D; --d3: #1C2935; --d4: #21303E;
+  color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; }
+.eyebrow { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* cabeçalho */
+header.top { display: grid; gap: 18px; margin-bottom: 26px; }
+header.top h1 { font-size: clamp(34px, 5.6vw, 64px); font-weight: 800; line-height: .95; letter-spacing: -.025em; }
+header.top h1 em { font-style: normal; color: var(--accent); }
+.lede { max-width: 62ch; color: var(--muted); font-size: 16px; margin: 0; }
+.xray { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.xray div { display: grid; gap: 1px; }
+.xray b { font-family: var(--f-display); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xray span { font-size: 12px; color: var(--muted); }
+
+/* mapa + lente */
+section { margin-top: 44px; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; margin-bottom: 14px; }
+.sec-head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+.sec-head p { margin: 0; color: var(--muted); font-size: 14px; max-width: 60ch; }
+.stage { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 900px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+.mapbox { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px; overflow-x: auto; }
+.mapbox svg { display: block; width: 100%; max-width: 440px; margin: 0 auto; min-width: 330px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 6px 2px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+.n { cursor: pointer; }
+.n rect { stroke-width: 1; transition: stroke-width .15s, transform .15s; }
+.n .t { font-family: var(--f-display); font-weight: 700; font-size: 13.5px; }
+.n .m { font-family: var(--f-mono); font-size: 10.5px; }
+.n:hover rect, .n:focus-visible rect { stroke-width: 2.2; }
+.n:focus { outline: none; }
+.n.sel rect { stroke-width: 3; }
+.n.off rect { stroke-dasharray: 4 3; }
+.n.off .t, .n.off .m { opacity: .7; }
+.n.lit rect { stroke: var(--accent) !important; stroke-width: 3; }
+.n.live rect { stroke-width: 3; }
+@media (prefers-reduced-motion: no-preference) {
+  .n.live rect { animation: beat 1s ease-in-out infinite; }
+  @keyframes beat { 50% { stroke-width: 5; } }
+}
+.k-regra rect { fill: var(--k-regra-bg); stroke: var(--k-regra); } .k-regra text { fill: var(--k-regra); }
+.k-corpus rect { fill: var(--k-corpus-bg); stroke: var(--k-corpus); } .k-corpus text { fill: var(--k-corpus); }
+.k-nota rect { fill: var(--k-nota-bg); stroke: var(--k-nota); } .k-nota text { fill: var(--k-nota); }
+.k-llm rect { fill: var(--k-llm-bg); stroke: var(--k-llm); } .k-llm text { fill: var(--k-llm); }
+.k-user rect { fill: var(--k-user-bg); stroke: var(--k-user); } .k-user text { fill: var(--k-user); }
+.n .m { fill: var(--ink); opacity: .78; }
+.wire { stroke: var(--muted); stroke-width: 1.2; fill: none; }
+.wire.ghost { stroke: var(--k-user); stroke-dasharray: 5 4; }
+.box-dash { fill: none; stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 6 5; }
+.lbl { font-family: var(--f-mono); font-size: 10.5px; fill: var(--muted); letter-spacing: .06em; }
+.lbl.ghost { fill: var(--k-user); letter-spacing: 0; }
+
+/* lente */
+.lens { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; min-width: 0; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); }
+@media (max-width: 900px) { .lens { position: static; } }
+.lens-head { padding: 18px 20px 14px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+.chiprow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { font-family: var(--f-mono); font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.chip.k-regra { color: var(--k-regra); background: var(--k-regra-bg); }
+.chip.k-corpus { color: var(--k-corpus); background: var(--k-corpus-bg); }
+.chip.k-nota { color: var(--k-nota); background: var(--k-nota-bg); }
+.chip.k-llm { color: var(--k-llm); background: var(--k-llm-bg); }
+.chip.k-user { color: var(--k-user); background: var(--k-user-bg); }
+.chip.plain { color: var(--muted); border-color: var(--line); }
+.lens-head h3 { font-size: 28px; font-weight: 800; letter-spacing: -.015em; line-height: 1.05; }
+.metric { font-family: var(--f-mono); font-size: 13px; color: var(--muted); }
+
+.depth { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 12px 20px 0; }
+.depth button { border: 0; background: none; padding: 0 0 6px; text-align: left; cursor: pointer; display: grid; gap: 5px; }
+.depth .bar { height: 6px; border-radius: 3px; background: var(--sunk); transition: background .25s; }
+.depth button[data-on="1"] .bar { background: var(--accent); }
+.depth button[data-on="1"]:nth-child(1) .bar { opacity: .45; }
+.depth button[data-on="1"]:nth-child(2) .bar { opacity: .65; }
+.depth button[data-on="1"]:nth-child(3) .bar { opacity: .85; }
+.depth .dl { font-size: 11.5px; color: var(--muted); }
+.depth button[data-cur="1"] .dl { color: var(--ink); font-weight: 600; }
+
+.layers { padding: 12px 20px 6px; display: grid; gap: 10px; }
+.layer { border-radius: 10px; padding: 12px 14px; border: 1px solid var(--line); }
+.layer[data-d="1"] { background: var(--d1); }
+.layer[data-d="2"] { background: var(--d2); margin-left: 8px; }
+.layer[data-d="3"] { background: var(--d3); margin-left: 16px; }
+.layer[data-d="4"] { background: var(--accent-soft); margin-left: 24px; border-color: var(--accent); }
+.layer .lh { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.layer .lh span:first-child { font-family: var(--f-display); font-weight: 700; font-size: 14px; }
+.layer .lh span:last-child { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.layer p { margin: 0; max-width: 68ch; }
+.layer p + p { margin-top: 6px; }
+.layer ul { margin: 6px 0 0; padding-left: 18px; }
+.layer li { margin: 2px 0; }
+.code { margin-top: 8px; font-family: var(--f-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.code b { color: var(--ink); font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) {
+  .layer.fresh { animation: drop .35s ease-out; }
+  @keyframes drop { from { transform: translateY(-8px); } }
+}
+.lens-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; padding: 10px 20px 18px; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 13.5px; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* linha do tempo */
+.timeline { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 12px; }
+.tl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+.clock { font-family: var(--f-display); font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 4.5ch; }
+.tl-now { color: var(--muted); font-size: 13.5px; flex: 1 1 220px; min-width: 0; }
+.gantt { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 5px 10px; position: relative; }
+.g-label { font-size: 12.5px; text-align: right; color: var(--muted); cursor: pointer; align-self: center; border: 0; background: none; padding: 0; }
+.g-label:hover { color: var(--ink); }
+.g-track { position: relative; height: 18px; background: var(--sunk); border-radius: 4px; }
+.g-seg { position: absolute; top: 0; bottom: 0; border-radius: 4px; min-width: 3px; }
+.g-seg.wait { opacity: .35; }
+.g-axis { grid-column: 2; position: relative; height: 18px; font-family: var(--f-mono); font-size: 10.5px; color: var(--muted); }
+.g-axis span { position: absolute; transform: translateX(-50%); top: 2px; white-space: nowrap; }
+.playhead { position: absolute; top: 0; bottom: 18px; width: 2px; background: var(--ink); pointer-events: none; }
+.tl-note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+@media (max-width: 560px) { .gantt { grid-template-columns: 86px minmax(0, 1fr); } .g-label { font-size: 11.5px; } }
+
+/* funil */
+.funnel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 12px; }
+.f-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.f-top { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+.f-top b { font-family: var(--f-display); font-size: 18px; font-variant-numeric: tabular-nums; }
+.f-track { height: 14px; background: var(--sunk); border-radius: 4px; overflow: hidden; }
+.f-fill { height: 100%; background: var(--accent); border-radius: 4px; width: 0; transition: width .9s cubic-bezier(.2,.7,.2,1); }
+.f-row.ghost .f-fill { background: repeating-linear-gradient(135deg, var(--k-user) 0 6px, transparent 6px 10px); border: 1px solid var(--k-user); }
+.f-row.ghost .f-top { color: var(--k-user); }
+.f-row.extra .f-fill { background: var(--k-corpus); }
+.f-row.extra .f-top { color: var(--k-corpus); }
+.f-note { font-size: 12.5px; color: var(--muted); margin: 0; max-width: 80ch; }
+
+/* alavancas */
+.levers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.lever { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; cursor: pointer; display: grid; gap: 6px; align-content: start; }
+.lever:hover { border-color: var(--accent); }
+.lever[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.lever .rank { font-family: var(--f-mono); font-size: 11px; color: var(--k-corpus); }
+.lever.next { border-style: dashed; }
+.lever.next .rank { color: var(--k-nota); }
+.lever h3 { font-size: 17px; font-weight: 700; }
+.lever p { margin: 0; font-size: 13.5px; color: var(--muted); }
+.lever .aff { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.lever .aff span { font-family: var(--f-mono); font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--sunk); color: var(--muted); }
+/* arquitetura em camadas */
+.arch { display: grid; gap: 10px; }
+.arch-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; align-items: stretch; }
+@media (max-width: 720px) { .arch-row { grid-template-columns: minmax(0, 1fr); } }
+.arch-name { border-left: 4px solid var(--c); padding: 6px 0 6px 12px; }
+.arch-name b { display: block; font-family: var(--f-display); font-size: 16px; }
+.arch-name span { font-size: 12.5px; color: var(--muted); }
+.arch-body { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.arch-box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; min-width: 150px; flex: 1 1 150px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.arch-box:hover, .arch-box:focus-visible { border-color: var(--accent); }
+.arch-box b { display: block; font-size: 13.5px; }
+.arch-box small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.arch-box .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.arch-box .tags i { font-style: normal; font-family: var(--f-mono); font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--sunk); color: var(--muted); }
+.arch-box.group { border-style: dashed; }
+.arch-note { font-size: 12.5px; color: var(--muted); margin: 4px 0 0; }
+footer { margin-top: 48px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+body { margin: 0; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Cosmovisão · raio-x da pesquisa «gratidão» · a ideia do termo · 06/11/2026 09:30</div>
+    <h1>Anatomia da <em>Pesquisa</em></h1>
+    <p class="lede">O caminho de um termo, do instante em que é digitado até o Caderno: a porteira que lê a consulta e pergunta o que estudar, o Orquestrador que dá a cada aba o seu escopo, o campo semântico que alarga a busca, a base canônica, as bases temáticas de cada bloco, a compreensão, a Sistematização e as seções. Clique numa etapa do mapa e desça pelas camadas: o que ela faz, como faz, o que há por dentro e o que mudou. Os números são de uma pesquisa «gratidão» com a ideia do termo, busca híbrida em 4 obras e o cache desligado.</p>
+    <div class="xray" aria-label="Resumo da pesquisa">
+      <div><b>66 s</b><span>do clique ao Word</span></div>
+      <div><b>4 de 19</b><span>obras consultadas</span></div>
+      <div><b>176</b><span>candidatos avaliados</span></div>
+      <div><b>164</b><span>trechos na base canônica</span></div>
+      <div><b>83</b><span>trechos citados</span></div>
+      <div><b>8</b><span>seções na Sistematização</span></div>
+      <div><b>954 mil</b><span>tokens · US$ 0,26</span></div>
+    </div>
+  </header>
+
+  <section id="arquitetura" style="margin-top:0">
+    <div class="sec-head">
+      <h2>A arquitetura</h2>
+      <p>As camadas do motor, de cima para baixo: quem lê a consulta, o que conta como o conceito, o que é lido, quem decide quem lê o quê e quem escreve. Clique numa caixa para vê-la no mapa.</p>
+    </div>
+    <div class="arch">
+      <div class="arch-row" style="--c: var(--k-user)">
+        <div class="arch-name"><b>Entrada</b><span>a consulta e a sua escolha</span></div>
+        <div class="arch-body">
+          <button class="arch-box" data-go="termo"><b>Consulta digitada</b><small>um termo, «A e B» ou uma frase</small></button>
+          <button class="arch-box" data-go="porteira"><b>Porteira</b><small>grafia, glossário, vários conceitos e a leitura da consulta pela IA</small></button>
+          <button class="arch-box" data-go="escolha"><b>O que estudar</b><small>o termo literal ou a ideia, em órbitas</small><span class="tags"><i>flexões</i><i>família</i><i>sinônimos</i></span></button>
+        </div>
+      </div>
+      <div class="arch-row" style="--c: var(--k-llm)">
+        <div class="arch-name"><b>Orquestrador</b><span>o que cada aba estuda</span></div>
+        <div class="arch-body">
+          <button class="arch-box" data-go="orquestrador"><b>Orquestrador das abas</b><small>tabela por tipo de consulta e diretor em gpt-6.1-terra: escopo, termos, perguntas e lentes</small></button>
+        </div>
+      </div>
+      <div class="arch-row" style="--c: var(--k-regra)">
+        <div class="arch-name"><b>Campo semântico</b><span>as palavras que contam como o conceito</span></div>
+        <div class="arch-body">
+          <button class="arch-box" data-go="campo"><b>Termo e flexões</b><small>plural, gênero, grau: a busca literal</small><span class="tags"><i>Busca léxica</i></span></button>
+          <button class="arch-box" data-go="campo"><b>Família e sinônimos</b><small>núcleo, família e vizinhança do Thesaurus, sinônimos da IA conferidos na porteira</small><span class="tags"><i>Léxica expandida</i><i>base</i><i>vitrines</i></span></button>
+        </div>
+      </div>
+      <div class="arch-row" style="--c: var(--k-corpus)">
+        <div class="arch-name"><b>Coleta</b><span>em paralelo, desde o primeiro instante</span></div>
+        <div class="arch-body">
+          <button class="arch-box" data-go="sentido"><b>Sentido</b><small>verbete, glossário, sentido pelo corpus</small></button>
+          <button class="arch-box" data-go="lexica"><b>Léxica + notas da IA</b><small>o termo e o campo, com nota de 0 a 10</small></button>
+          <button class="arch-box" data-go="semantica"><b>Semântica</b><small>pelo sentido, do termo e do campo</small></button>
+          <button class="arch-box" data-go="thesaurus"><b>Thesaurus</b><small>as formas e os termos vizinhos</small></button>
+          <button class="arch-box" data-go="vitrines"><b>Vitrines, termos, grafo</b><small>seleções e estatística, fora da base</small></button>
+        </div>
+      </div>
+      <div class="arch-row" style="--c: var(--k-nota)">
+        <div class="arch-name"><b>Base canônica</b><span>o que pode ser lido e citado</span></div>
+        <div class="arch-body">
+          <button class="arch-box" data-go="base"><b>Base canônica</b><small>fixos (verbete, glossário) + até 200 trechos acima do corte, sem repetidos, com cotas por obra, aspecto e camada; numerados [T#] uma vez só</small></button>
+          <button class="arch-box" data-go="triagem"><b>Triagem por bloco</b><small>a pergunta de cada bloco a cada trecho → a base temática</small></button>
+        </div>
+      </div>
+      <div class="arch-row" style="--c: var(--k-llm)">
+        <div class="arch-name"><b>Escrita</b><span>quem escreve, e o que lê</span></div>
+        <div class="arch-body">
+          <button class="arch-box" data-go="dossie"><b>Compreensão</b><small>a base inteira</small></button>
+          <button class="arch-box" data-go="sistema"><b>Sistematização</b><small>8 seções no padrão do verbete, sobre a base</small><span class="tags"><i>Definologia</i><i>Caracterologia</i><i>Exemplologia</i><i>…</i></span></button>
+          <button class="arch-box" data-go="secoes"><b>Sobre o conceito</b><small>a sua base temática</small><span class="tags"><i>Sinonimologia</i><i>Desambiguação</i><i>Especialidades</i></span></button>
+          <button class="arch-box group" data-go="secoes"><b>Grupo das Analogias</b><small>4 bases temáticas, em paralelo, sem repetir item</small><span class="tags"><i>Campos</i><i>Parafatos</i><i>Atributos</i><i>Antagônicos</i></span></button>
+          <button class="arch-box" data-go="secoes"><b>Terminologia</b><small>só o termo, sem o corpus</small><span class="tags"><i>Def. Lexicográfica</i><i>Etimologia</i><i>Sinonímia</i><i>Tradução</i><i>Cognatos</i></span></button>
+          <button class="arch-box" data-go="associados"><b>Estatístico</b><small>levantamento próprio no corpus</small><span class="tags"><i>Termos Associados</i></span></button>
+        </div>
+      </div>
+      <div class="arch-row" style="--c: var(--k-nota)">
+        <div class="arch-name"><b>Conferência e entrega</b><span>o que chega até você</span></div>
+        <div class="arch-body">
+          <button class="arch-box" data-go="citacoes"><b>Citações conferidas</b><small>o número existe? o trecho sustenta a frase?</small></button>
+          <button class="arch-box" data-go="abas"><b>Abas, verso dos cards e Caderno</b><small>16 abas; cada card mostra como foi feito; Word comum ou Megacons</small></button>
+        </div>
+      </div>
+      <p class="arch-note">O mapa abaixo segue uma pesquisa real, etapa por etapa; esta vista mostra só onde cada peça se encaixa. As cores são as mesmas: quem decide em cada camada.</p>
+    </div>
+  </section>
+
+  <section id="mapa">
+    <div class="sec-head">
+      <h2>O mapa</h2>
+      <p>Cada caixa é uma etapa. A cor diz quem decide ali. Use Tab e Enter para navegar pelo teclado.</p>
+    </div>
+    <div class="stage">
+      <div>
+        <div class="mapbox"><svg id="map" viewBox="0 0 424 1044" role="group" aria-label="Mapa das etapas da pesquisa"></svg></div>
+        <div class="legend">
+          <span><i style="background:var(--k-user)"></i>você</span>
+          <span><i style="background:var(--k-regra)"></i>regra do código</span>
+          <span><i style="background:var(--k-corpus)"></i>busca no corpus</span>
+          <span><i style="background:var(--k-nota)"></i>nota da IA</span>
+          <span><i style="background:var(--k-llm)"></i>LLM escreve ou decide</span>
+        </div>
+      </div>
+      <aside class="lens" id="lens" aria-live="polite">
+        <div class="lens-head">
+          <div class="chiprow"><span id="l-kind" class="chip"></span><span id="l-step" class="chip plain"></span></div>
+          <h3 id="l-title"></h3>
+          <div class="metric" id="l-metric"></div>
+        </div>
+        <div class="depth" id="depth"></div>
+        <div class="layers" id="layers"></div>
+        <div class="lens-foot">
+          <div class="btn-group">
+            <button class="btn primary" id="deeper" type="button">Descer uma camada ↓</button>
+            <button class="btn" id="surface" type="button">Voltar à superfície</button>
+          </div>
+          <div class="btn-group">
+            <button class="btn" id="prev" type="button" aria-label="Etapa anterior">← Anterior</button>
+            <button class="btn" id="next" type="button" aria-label="Próxima etapa">Próxima →</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="tempo">
+    <div class="sec-head">
+      <h2>Os 66 segundos</h2>
+      <p>A linha do tempo desta pesquisa. Dê play e veja o que roda ao mesmo tempo; as etapas acendem no mapa.</p>
+    </div>
+    <div class="timeline">
+      <div class="tl-bar">
+        <button class="btn primary" id="play" type="button">▶ Reproduzir</button>
+        <button class="btn" id="speed" type="button" aria-pressed="false">Ritmo: acelerado</button>
+        <span class="clock" id="clock">0,0 s</span>
+        <span class="tl-now" id="tlnow">Tudo o que depende só do termo começa no primeiro instante.</span>
+      </div>
+      <div class="gantt" id="gantt"></div>
+      <p class="tl-note">As durações são as registradas pela pesquisa (66 s do clique ao Word). Ela grava quanto cada etapa durou, não quando começou: o início de cada barra segue as dependências (as seções, a Sistematização e as vitrines partem quando a base fica pronta), e por isso a posição é aproximada.</p>
+    </div>
+  </section>
+
+  <section id="funil">
+    <div class="sec-head">
+      <h2>O que entrou e o que saiu</h2>
+      <p>Parágrafos de «gratidão» em cada estágio, na mesma escala.</p>
+    </div>
+    <div class="funnel" id="funnel"></div>
+  </section>
+
+  <section id="alavancas">
+    <div class="sec-head">
+      <h2>O que mudou</h2>
+      <p>As mudanças desde a anatomia de 26/10 (versão 1.4.60, «Paradireito», 44 s em 2 obras, busca só léxica) e os próximos passos. Os tempos não se comparam diretamente: esta pesquisa lê 4 obras, a busca semântica e o campo semântico. Clique numa para ver no mapa as etapas que ela move.</p>
+    </div>
+    <div class="levers" id="levers"></div>
+  </section>
+
+  <footer>Feito a partir do código do Cosmovisão (versão 1.4.130) e de uma pesquisa «gratidão» de 06/11/2026, com o cache desligado: porteira em Auto com a leitura da IA, a ideia do termo (campo semântico, 3 sinônimos conferidos na porteira), busca híbrida em 4 obras (Léxico de Ortopensatas, Enciclopédia, Dicionário de Argumentos e 700 Experimentos), Orquestrador com o diretor ligado, base canônica de até 200 trechos com corte 1 (0–10), gpt-6.1-terra em todas as chamadas que escrevem (esforço baixo nas seções; médio na compreensão, na Desambiguação e na Sistematização), triagem por bloco e conferência de apoio das citações ligadas.</footer>
+</div>
+
+<script>
+const KIND = { regra: "regra do código", corpus: "busca no corpus", nota: "nota da IA", llm: "LLM escreve ou decide", user: "você" };
+const LAYER_NAMES = ["O que faz", "Como faz", "Por dentro", "O que mudou"];
+
+// x, y, w, h no mapa (viewBox 424 × 1044)
+const N = [
+ { id: "termo", t: "Consulta digitada", m: "«gratidão»", k: "user", box: [112, 14, 200, 52],
+   L: [
+    ["É o ponto de partida: um termo, dois conceitos («A e B») ou uma frase inteira, como uma pergunta."],
+    ["Antes de qualquer busca, a consulta passa pela porteira. Com a busca literal, a porteira é pulada e a pesquisa abre na hora, com o termo como foi escrito."],
+    { p: ["Uma expressão booleana (& | ! \"frase\" curinga*) passa direto pela porteira, sem correção nem escolha."], code: "App.tsx → POST /api/check-term" },
+    ["Mudou: a frase inteira deixou de ser problema. A porteira a lê com a IA e propõe o conceito ou a relação que ela pede, em vez de buscar a frase literal no corpus."]
+   ] },
+ { id: "porteira", t: "Porteira", m: "grafia · glossário · conceitos · leitura da IA", k: "nota", box: [14, 96, 396, 60],
+   L: [
+    ["Verificações rápidas antes de a pesquisa começar: grafia, glossário, vários conceitos e a leitura da consulta pela IA."],
+    ["<b>Grafia:</b> o termo-cabeça do tesauro dispensa a IA; senão, a nota da IA diz se há erro e o LLM corrige com as regras da Conscienciologia. <b>Glossário:</b> uma entrada sob outra forma vira opção. <b>Vários conceitos:</b> «A e B» é separado quando cada parte é termo do corpus e a frase não é.",
+     "<b>Leitura da IA:</b> a consulta ganha um tipo (conceito, relação, contraponto, área, conceito em contexto ou pergunta), a intenção, a moldura, o recorte e as perguntas que a pesquisa deve responder. <b>Termo ausente:</b> se não há nenhum parágrafo com ele, a porteira procura as formas que o corpus usa e pergunta qual estudar."],
+    { list: ["Nesta pesquisa: porteira em Auto, a leitura da IA ligada; «gratidão» já é termo do corpus (76 parágrafos nas 4 obras)", "Com vários conceitos ou uma relação, a escolha é feita numa árvore: cada um e juntos, só a relação, ou a frase como um termo", "Um termo só segue para a pergunta «o que vamos estudar?», na mesma tela"], code: "speller.py · interpret.py · TermChoice.tsx · Tree.tsx" },
+    ["Mudou: a leitura da consulta pela IA (1.4.61–1.4.66), o termo ausente com as formas do corpus, a árvore de caminhos numa tela só (1.4.127) e as órbitas para um termo (1.4.129)."]
+   ] },
+ { id: "escolha", t: "O que estudar", m: "o termo ou a ideia", k: "user", box: [112, 186, 200, 52],
+   L: [
+    ["Você escolhe o alcance: só o termo literal ou a ideia dele, o campo semântico inteiro."],
+    ["Os dois diagramas aparecem lado a lado. No centro, só o termo; em volta, por órbitas: as flexões (cinza), a família do Thesaurus (verde) e os sinônimos de mesmo sentido (lilás tracejado). Barras na mesma escala mostram quantos parágrafos cada escolha lê.",
+     "Tocar numa palavra a tira da busca. Os sinônimos da IA chegam alguns segundos depois e entram nas órbitas; o que você marca e desmarca segue para a pesquisa. Uma sugestão do glossário que é outro conceito aparece como «Você quis dizer…?» e troca o termo do centro."],
+    { list: ["Nesta pesquisa: a ideia, com 3 sinônimos conferidos na porteira (agradecimento, reconhecimento espontâneo, reconhecimento do valor)", "As formas do glossário que contêm o termo («Recin grupal») entram na família, não como outra leitura", "Ajustes › O que estudar: perguntar (o padrão), sempre a ideia, sempre o termo", "Teclado: ← → trocam, Enter começa, Tab e Espaço marcam as palavras"], code: "FieldOrbit.tsx · FieldChoice.tsx · rare.field_preview · POST /api/term-field" },
+    ["Novo (1.4.123): a filosofia lato sensu. Antes, a pesquisa só ampliava o termo quando ele era raro; agora a ideia é o padrão, e a escolha é sua."]
+   ] },
+ { id: "orquestrador", t: "Orquestrador", m: "tabela + diretor", k: "llm", box: [14, 266, 190, 52],
+   L: [
+    ["Decide o que cada aba estuda: o escopo, os termos, as perguntas e a lente dos blocos."],
+    ["Parte no primeiro instante, em paralelo com tudo. Uma tabela dá o padrão de cada tipo de consulta (conceito, relação, contraponto…); quando a leitura da IA pede mais do que a tabela sabe, o diretor em gpt-6.1-terra ajusta aba por aba e diz por quê.",
+     "Cada aba recebe o seu plano: a Terminologia analisa a palavra, a Compreensão estuda o conceito pelo corpus, as Interrelações ganham prioridades, a semântica a sua consulta, e os blocos ideativos as perguntas da triagem e uma lente («foco»)."],
+    { list: ["Nesta pesquisa: tipo conceito, fonte tabela (o diretor não precisou mudar nada)", "As perguntas de cada bloco à base vêm daqui (Desambiguação: «Este trecho DISTINGUE «gratidão» de outro termo…?»)", "No app: o card «Orquestração» da Visão geral mostra o plano de cada aba", "Ajustes › Orquestrador com IA"], code: "orchestrator.py · research.orchestrate · blocks.CARDS" },
+    ["Novo desde a 1.4.71: o Orquestrador das abas; o diretor passou a gpt-6.1-terra (1.4.101) e a dirigir as perguntas e as lentes dos blocos (1.4.117). O registro declarativo dos cards (blocks.CARDS) segue dizendo o que cada card lê."]
+   ] },
+ { id: "campo", t: "Campo semântico", m: "flexões · família · sinônimos", k: "regra", box: [220, 266, 190, 52],
+   L: [
+    ["Diz quais palavras contam como o conceito: o termo literal com as flexões e, estudando a ideia, todo o campo."],
+    ["<b>Flexões</b> (plural, gênero, grau) entram na própria consulta da Busca léxica. <b>Família e vizinhança</b> vêm do Thesaurus em camadas: núcleo (variantes, siglas, formas por extenso), família (prefixadas e compostas) e vizinhança (sinônimos do tesauro). <b>Sinônimos de mesmo sentido</b> vêm da IA, contados nas obras, ou da sua escolha na porteira.",
+     "Estudando a ideia, todas essas formas e a busca semântica do termo concorrem à base, às vitrines e aos blocos, cada parágrafo marcado pela forma que o trouxe. No termo literal, só o termo e as flexões."],
+    { list: ["Nesta pesquisa: 5 formas do Thesaurus em 2 tipos (autogratidão, paragratidão, gratidão-generosidade…) e 3 sinônimos", "16 parágrafos das outras formas nas obras (Enciclopédia 11, Léxico 4, Dicionário 1); 12 avaliados pela base", "Na consulta com vários conceitos, os sinônimos de cada conceito são pedidos uma vez só, no início, e servem ao dossiê, à relação, às vitrines e ao Thesaurus", "As formas desmarcadas na porteira ficam fora de tudo"], code: "rare.py (field_on, field_synonyms) · textutil.is_inflection · run_lexical.py · run_multi.start_concept_synonyms" },
+    ["Novo (1.4.123–1.4.126). Antes, o léxico canônico só lia o núcleo e, a partir da etapa 2, a família e a vizinhança; os sinônimos da IA só entravam para o termo raro."]
+   ] },
+ { id: "sentido", t: "Sentido", m: "verbete 569", k: "corpus", box: [14, 376, 94, 58], g: 1,
+   L: [
+    ["Busca o sentido técnico do termo: na Enciclopédia, no glossário e no próprio corpus."],
+    ["A definologia vem do verbete da Enciclopédia cujo título é o termo (também pela sigla ou pela forma por extenso). O glossário entra conforme a chave Desligado / Canônicas / Completo.",
+     "O <b>sentido pelo corpus</b> leva os parágrafos do termo à Decisions API («define o termo? de forma canônica?») e serve de referência às notas; a definição do glossário que o corpus não sustenta vai para a lista de revisão."],
+    { list: ["Nesta pesquisa: verbete nº 569 (Gratidão, Holomaturologia, Waldo Vieira) e a definição do glossário", "Sentido pelo corpus: 76 parágrafos avaliados, nenhum define o termo de forma canônica", "0,2 s", "No app: card Definologia"], code: "run_context.py · corpus_sense.py · glossary.py · encyclopedia.py" },
+    ["Sem mudança de método. As notas da IA passaram a levar o sentido de cada conceito na consulta com vários (1.4.109)."]
+   ] },
+ { id: "lexica", t: "Léxica", m: "76 + 16", k: "corpus", box: [115, 376, 94, 58], g: 1,
+   L: [
+    ["Varre as obras atrás dos parágrafos do termo e das formas do campo, e dá a cada um a nota da IA."],
+    ["A consulta é o termo OU as suas flexões. Em cada obra com até 800 parágrafos, todos recebem a nota, sem corte pelo BM25; acima disso, os 800 primeiros e os que definem. As outras formas do campo trazem parágrafos à parte, marcados pela forma e pela camada.",
+     "A aba <b>Busca léxica</b> mostra só o termo literal e as flexões; a aba <b>Léxica expandida</b> mostra as outras formas, com um filtro por forma e os parágrafos que a base avaliou. No Panorama da Visão geral, a barra esmaecida embaixo de cada obra é o total expandido."],
+    { list: ["Nesta pesquisa: 76 parágrafos do termo (Léxico de Ortopensatas 32, Enciclopédia 27, Dicionário 12, 700 Experimentos 5)", "+16 das outras formas do campo; 12 deles lidos pela base", "Ajustes › Base canônica › Avaliados por obra (800)"], code: "run_lexical.py (run_query, form_items, rare_layer) · lexical.tsx · expanded.tsx" },
+    ["Mudou: a Busca léxica ficou literal com as flexões e nasceu a aba Léxica expandida (1.4.124); «também lidos pela base» mostra os parágrafos que só a base viu (1.4.120)."]
+   ] },
+ { id: "semantica", t: "Semântica", m: "10 inéditos", k: "corpus", box: [216, 376, 94, 58], g: 1,
+   L: [
+    ["Procura parágrafos que tratam do conceito com outras palavras."],
+    ["Roda nos tipos híbrida (esta pesquisa) e semântica. O MainServer compara embeddings, e a IA expande a consulta com o sentido e termos relacionados. Saem os curtos, os repetidos e os já trazidos pela léxica; a nota da IA responde «trata do conceito?».",
+     "Estudando a ideia, a busca semântica do termo também alimenta a base e as vitrines, mesmo que o termo não seja raro."],
+    { list: ["Nesta pesquisa: 200 candidatos; 105 já vinham da léxica, 103 descartados pela IA, 10 inéditos na aba", "89 trechos semânticos lidos pela base canônica", "14,0 s: é o que a base espera na híbrida"], code: "run_side.start_semantic · steps._semantic_items · rare.semantic" },
+    ["Mudou: deixou de ser só do termo raro; na ideia, vale para todo termo (1.4.123)."]
+   ] },
+ { id: "thesaurus", t: "Thesaurus", m: "5 formas", k: "corpus", box: [317, 376, 94, 58], g: 1,
+   L: [
+    ["Consulta o tesauro: as formas do termo, por camada, e os termos que andam com ele."],
+    ["O lookup acha o termo-cabeça e lista as formas verificadas no corpus e recontadas nas obras escolhidas. O expand calcula o mapa de relações; os mais fortes vão para as seções que situam o conceito, sem as palavras comuns.",
+     "A aba Thesaurus ganhou o card «Equivalentes usados nesta pesquisa»: cada forma, a origem (Thesaurus, sinônimo da IA, irmã) e os parágrafos na base."],
+    { list: ["Nesta pesquisa: 5 formas em 2 tipos e 11 relacionados, em 4,7 s", "A sigla e a forma por extenso também acham o verbete («EV» → Estado Vibracional)", "Pontes da relação e o selo «ponte» na consulta com vários conceitos"], code: "thesaurus/service.py · run_common.thesaurus_funnel_forms · Equivalents.tsx" },
+    ["Mudou: os Equivalentes (1.4.122), as pontes da relação (1.4.110) e os relacionados sem palavras comuns (1.4.111)."]
+   ] },
+ { id: "vitrines", t: "Vitrines", m: "12 + 12 · 3,7 s", k: "nota", box: [14, 446, 126, 58], g: 1,
+   L: [
+    ["Sugere verbetes e pensatas que tratam da ideia, não só da palavra."],
+    ["Duas buscas fundidas: por palavra (o termo e, na ideia, as formas do campo) e por sentido («termo (sinônimo, sinônimo…)»). A Decisions API dá a nota «trata da IDEIA de… dita pelo termo ou por um sinônimo?»; saem os de nota abaixo de 0,5.",
+     "Cada verbete e pensata traz a forma que o trouxe, e a aba ganha botões de filtro por forma, como a Léxica expandida."],
+    { list: ["Nesta pesquisa: 12 verbetes e 12 pensatas em 3,7 s, mais a reserva do «Mostrar mais»", "Começa depois das notas da léxica, com o sentido pronto", "Os verbetes seguem a divisão da Enciclopédia escolhida nas obras (só Waldo Vieira, só os demais autores)", "Em «Cadeira», as pensatas passaram de 5 para 12 com o campo"], code: "showcase.py (hybrid, RATE_Q_FIELD) · run_side.start_showcase · formFilter.tsx" },
+    ["Mudou: o campo semântico e o filtro por forma (1.4.125); com vários conceitos, os sinônimos de cada um (1.4.126)."]
+   ] },
+ { id: "associados", t: "Termos assoc.", m: "1 chamada", k: "llm", box: [149, 446, 126, 58], g: 1,
+   L: [
+    ["Levanta no corpus os termos mais ligados ao pesquisado e pede ao LLM que os descreva."],
+    ["Conta três tipos de candidato nos parágrafos do termo: a família, as locuções e os destaques do autor. A pontuação penaliza as palavras genéricas; dos 50 melhores, o LLM escolhe até 20 e escreve a descrição."],
+    { list: ["Nesta pesquisa: 1 chamada, 2,4 s", "Começa no primeiro instante, sem esperar a base", "No app: aba Thesaurus"], code: "associations.py" },
+    ["Sem mudança de método."]
+   ] },
+ { id: "grafo", t: "Grafo", m: "65 termos", k: "llm", box: [284, 446, 126, 58], g: 1,
+   L: [
+    ["Monta uma rede de termos em volta do pesquisado."],
+    ["Anel 1: os mais associados e os vizinhos semânticos; anel 2: os vizinhos dos principais. O LLM agrupa a rede em temas e descreve cada termo, em segundo plano."],
+    { list: ["Nesta pesquisa: 65 termos, 42 chamadas, US$ 0,044 (17% do custo)", "No app: aba Grafos; no Caderno, a imagem e os temas"], code: "graph.py · graph_image.py" },
+    ["Sem mudança de método; o hífen e as palavras comuns foram limpos (1.4.111)."]
+   ] },
+ { id: "base", t: "Base canônica", m: "176 avaliados → 164 na base", k: "nota", box: [14, 572, 254, 58],
+   L: [
+    ["Escolhe os trechos que a compreensão e a Sistematização leem por inteiro e de onde cada bloco tira a sua base temática."],
+    ["Os candidatos chegam do termo, do campo semântico e da busca semântica. A Decisions API dá a cada um uma nota de 0 a 10 («quanto acrescenta sobre o conceito?») e o aspecto que ele aborda.",
+     "Saem os de nota abaixo do corte e os repetidos; ficam até 200, com mínimo por obra e por aspecto e um teto para cada camada. Cada vaga vai para a nota menos a semelhança com os que já entraram (MMR). O verbete entra fixo como T1."],
+    { list: ["Nesta pesquisa: 176 candidatos, todos avaliados; 7 abaixo do corte 1 e 7 repetidos", "164 na base: o verbete fixo e 163 trechos", "No app: aba Canônica, o raio-x da base e quem citou cada trecho; na relação, a base da relação"], code: "funnel.build_canon · run_concept.canon" },
+    ["Mudou: a base da relação ficou ampla, com o Thesaurus, as camadas e o corte de nota (1.4.116), e a relação sem trechos em comum lê o que as obras dizem de cada conceito (1.4.119)."]
+   ] },
+ { id: "triagem", t: "Triagem por bloco", m: "7 blocos", k: "nota", box: [146, 652, 122, 58],
+   L: [
+    ["Cada bloco ideativo pergunta à base o que é do seu assunto e fica só com isso: a sua base temática."],
+    ["Numa rodada só, a Decisions API faz a pergunta de cada bloco a todos os trechos, numa escala de 5 níveis convertida em nota de 0 a 10. As perguntas vêm do Orquestrador, ajustadas ao conceito.",
+     "A base temática são os fixos e os trechos no corte do bloco ou acima, das camadas que ele aceita, até o teto. Um bloco sem trechos aprovados ganha um reforço, em vez de escrever no vazio."],
+    { list: ["Nesta pesquisa: Sinonimologia 20, Campos 12, Atributos 12, Desambiguação 7, Antagônicos 6, Parafatos 3, Especialidades 0", "No app: aba Canônica, coluna «Triagem»; no verso de cada card, a base que ele leu"], code: "blocks.py · run_concept.themes" },
+    ["Mudou: as perguntas e as lentes passaram a vir do Orquestrador (1.4.117) e o bloco sem trechos ganhou o reforço (1.4.120)."]
+   ] },
+ { id: "dossie", t: "Compreensão", m: "50 s", k: "llm", box: [14, 652, 122, 138],
+   L: [
+    ["O modelo escreve a compreensão aprofundada: definição, características, contextos, relações e distinções."],
+    ["Recebe o sentido do termo e a base canônica inteira, numerada [T#]. Não passa pela triagem: lê todos os trechos e só cita o que está na base. Sai em JSON e é montada em seções."],
+    { list: ["Nesta pesquisa: 6 662 caracteres em 50 s, sobre 164 trechos (16 mil tokens de entrada)", "gpt-6.1-terra, esforço médio (Ajustes › Compreensão)", "US$ 0,039", "No app: aba Compreensão"], code: "steps._make_dossie · prompts.canon_system" },
+    ["Mudou: a compreensão em JSON (1.4.60) e o modelo próprio nos Ajustes. Divide com a Sistematização o caminho crítico."]
+   ] },
+ { id: "secoes", t: "13 seções", m: "15,3 s", k: "llm", box: [146, 732, 122, 58],
+   L: [
+    ["As seções da Terminologia, da Compreensão e das Interrelações, em paralelo."],
+    ["Definição Lexicográfica, Etimologia, Sinonímia, Tradução e Cognatos (só o termo); Sinonimologia, as quatro Analogias, Desambiguação e Especialidades (a sua base temática); Termos Associados (levantamento próprio).",
+     "As quatro Analogias saem em quatro chamadas paralelas, e um item repetido entre elas fica só no primeiro bloco."],
+    { list: ["Nesta pesquisa: 13 de 13 em 15,3 s", "A mais lenta: Especialidades (10,6 s); depois Etimologia (10,2 s) e Desambiguação (9,2 s, esforço médio)", "gpt-6.1-terra, esforço baixo"], code: "run_concept.cards · blocks.CARDS · steps.dedupe_analogias" },
+    ["Sem mudança de método; os cards saem em JSON (1.4.61–1.4.66)."]
+   ] },
+ { id: "sistema", t: "Sistematização", m: "8 seções · 9 chamadas", k: "llm", box: [14, 812, 254, 58],
+   L: [
+    ["Organiza o conhecimento do corpus sobre o conceito nas seções do padrão do verbete."],
+    ["Lê a base canônica e distribui os trechos pelas seções (Definologia, Caracterologia, Taxologia, Paratecnologia, Cosmoeticologia, Efeitologia, Exemplologia, Remissiologia); cada seção é redigida a partir dos trechos que recebeu, com as citações [T#]."],
+    { list: ["Nesta pesquisa: 8 seções sobre 165 trechos; Remissiologia 14 itens, Caracterologia, Cosmoeticologia e Exemplologia 8 cada", "9 chamadas, a mais longa 18,9 s; US$ 0,058", "Ajustes › Sistematização (modelo, esforço, reforço, busca nos arquivos)", "No app: aba Sistematização"], code: "sistematizacao.py · SistematizacaoView.tsx" },
+    ["Novo: a aba Sistematização. É hoje a etapa mais longa junto com a compreensão."]
+   ] },
+ { id: "citacoes", t: "Citações", m: "83 citados · 0 retirados", k: "nota", box: [14, 892, 254, 58],
+   L: [
+    ["Confere cada número citado: se ele existe e se o trecho sustenta a frase."],
+    ["Depois de cada texto, a Decisions API recebe cada par frase e [T#] e diz se o trecho sustenta ao menos parte da afirmação; abaixo de 20%, o número sai e o texto fica. Na tela e no Word, o número abre o parágrafo original."],
+    { list: ["Nesta pesquisa: 83 trechos citados, nenhum retirado, 3 de apoio fraco", "Ajuste «Conferir o apoio», ligado por padrão"], code: "citations.py · CitationBank.support" },
+    ["Sem mudança de método."]
+   ] },
+ { id: "abas", t: "Abas do resultado", m: "16 abas em 5 blocos", k: "regra", box: [284, 572, 126, 378],
+   L: [
+    ["Onde cada parte da pesquisa aparece, e como auditar cada card."],
+    ["<b>Síntese:</b> Visão geral, Terminologia, Compreensão, Interrelações e Sistematização. <b>Leituras do corpus:</b> Busca léxica, Léxica expandida e Busca semântica. <b>Seleções:</b> Verbetes e Pensatas. <b>Explorar:</b> Thesaurus, Família Léxica e Grafos. <b>Bastidores e entrega:</b> Canônica, Relatório e Caderno.",
+     "Cada card tem um ícone discreto que o vira: no verso, a base de trechos e a seleção, um resumo do prompt, o modelo, o esforço, o tempo, as chamadas, os tokens, o custo e os Ajustes que pesaram, com «Ver pedido completo»."],
+    { list: ["O Relatório mostra o custo completo, por etapa e por card", "O Caderno sai no modelo comum ou no Megacons, cada um com o seu template do Word"], code: "Results.tsx · CardBack.tsx · lib/audit.ts · CadernoView.tsx" },
+    ["Mudou: o verso dos cards (1.4.121), o custo completo (1.4.105–1.4.107), as abas Sistematização e Léxica expandida e o Megacons com as seções marcadas (1.4.128)."]
+   ] },
+ { id: "encerramento", t: "Encerramento", m: "66 s · Word", k: "regra", box: [284, 972, 126, 58],
+   L: [
+    ["Junta tudo, grava e entrega."],
+    ["Recolhe o Thesaurus e as vitrines, registra os avisos, o uso da IA por etapa e por card e as citações retiradas, monta o Caderno em Word e grava o result.json e os pedidos completos (prompts.json). O grafo termina em segundo plano."],
+    { list: ["Nesta pesquisa: 66 s do início ao fim", "24 chamadas ao LLM, nenhuma do cache: 937 mil tokens de entrada (a maior parte da Decisions API e do grafo) e 16,7 mil de saída", "Custo: US$ 0,26: Decisions API 0,062, Sistematização 0,058, seções 0,054, grafo 0,044, compreensão 0,039", "71 chamadas à Decisions API, nenhuma lenta (a mais longa, 2,0 s)", "Word montado em 0,7 s"], code: "pipeline.py · report_docx.py · megacons.py" },
+    ["Mudou: os pedidos completos gravados para o verso dos cards (1.4.121) e o Megacons com template próprio (1.4.128)."]
+   ] },
+];
+const byId = Object.fromEntries(N.map((n) => [n.id, n]));
+const ORDER = N.map((n) => n.id);
+
+// linha do tempo (segundos): durações registradas; inícios pelas dependências (a pesquisa não grava o início)
+const T_END = 67;
+const G = [
+ { id: "sentido", label: "Sentido", a: 0.10, b: 0.30 },
+ { id: "thesaurus", label: "Thesaurus", a: 0.10, b: 4.80 },
+ { id: "semantica", label: "Semântica", a: 0.10, b: 14.05 },
+ { id: "lexica", label: "Léxica + notas", a: 0.20, b: 14.05 },
+ { id: "vitrines", label: "Vitrines", a: 14.10, b: 17.80 },
+ { id: "secoes", label: "13 seções", a: 14.10, b: 29.40 },
+ { id: "sistema", label: "Sistematização", a: 14.10, b: 64.60 },
+ { id: "dossie", label: "Base + compreensão", a: 0.30, b: 64.70 },
+ { id: "encerramento", label: "Word", a: 65.20, b: 65.90 },
+];
+
+const LEVERS = [
+ { t: "A porteira lê a consulta", p: "A IA dá à consulta um tipo (conceito, relação, contraponto, área, contexto, pergunta), a intenção e as perguntas; uma frase deixa de ser buscada como frase.", fx: "1.4.61–1.4.66", n: ["porteira", "orquestrador"] },
+ { t: "Orquestrador das abas", p: "Uma tabela por tipo de consulta e um diretor em gpt-6.1-terra decidem o escopo, os termos, as perguntas e as lentes de cada aba e de cada bloco.", fx: "1.4.71 · 1.4.101 · 1.4.117", n: ["orquestrador", "triagem", "secoes"] },
+ { t: "A ideia do termo", p: "O campo semântico (flexões, família, vizinhança e sinônimos da IA) e a busca semântica do termo valem para todo termo, não só o raro, na base, nas vitrines e nos blocos.", fx: "«Cadeira»: pensatas 5 → 12", n: ["campo", "lexica", "semantica", "base", "vitrines"] },
+ { t: "Léxica literal e expandida", p: "A Busca léxica fica com o termo e as flexões; a Léxica expandida mostra as demais formas, com filtro por forma; o Panorama ganha a barra esmaecida do campo.", fx: "«Recin»: 96 literais, 61 expandidos", n: ["lexica", "abas"] },
+ { t: "Porteira em órbitas", p: "O termo literal e a ideia lado a lado, com as órbitas do campo, barras na mesma escala e palavras que se tiram com um toque; tudo numa tela só.", fx: "1.4.127–1.4.129", n: ["escolha", "porteira"] },
+ { t: "Sistematização", p: "Uma aba nova organiza o que o corpus diz do conceito nas 8 seções do padrão do verbete, sobre a base canônica.", fx: "8 seções · US$ 0,058", n: ["sistema", "abas"] },
+ { t: "Vários conceitos pelo mesmo caminho", p: "«Cada conceito» segue o caminho do termo simples; a base da relação ficou ampla, a relação sem trechos em comum lê cada conceito, e os sinônimos saem uma vez por conceito.", fx: "metade das chamadas de sinônimos", n: ["campo", "base", "vitrines"] },
+ { t: "Auditoria de cada card", p: "O verso de cada card mostra a base que ele leu, o resumo do prompt, o modelo, o esforço, o tempo e o custo; o Relatório mostra o custo completo.", fx: "1.4.105–1.4.107 · 1.4.121", n: ["abas", "encerramento"] },
+ { t: "Megacons", p: "O Caderno no padrão MEGACONS inclui as seções marcadas e aceita um template próprio, separado do caderno comum.", fx: "1.4.128", n: ["encerramento", "abas"] },
+ { t: "Próximo: o caminho crítico", p: "A compreensão (50 s) e a Sistematização (50 s) correm juntas e definem o fim da pesquisa; as seções terminam 35 s antes.", fx: "a medir", n: ["dossie", "sistema"], next: true },
+ { t: "Próximo: o custo da Decisions API", p: "73 chamadas e 617 mil tokens de entrada: 24% do custo. As notas da base, da triagem e das citações releem os mesmos trechos.", fx: "a estudar", n: ["base", "triagem", "citacoes"], next: true },
+ { t: "Próximo: Venn para vários conceitos", p: "A porteira de vários conceitos ainda é a árvore; as órbitas cruzadas mostrariam de relance o que cada conceito traz e o que os une.", fx: "proposto", n: ["porteira", "escolha"], next: true },
+];
+
+// --------------------------------------------------------------- mapa
+const svg = document.getElementById("map");
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent = svg) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e);
+  return e;
+};
+const defs = el("defs");
+const mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" }, defs);
+el("path", { d: "M1 1L8 5L1 9", fill: "none", stroke: "context-stroke", "stroke-width": "1.6", "stroke-linecap": "round" }, mk);
+
+el("rect", { class: "box-dash", x: 6, y: 344, width: 412, height: 172, rx: 12 });
+el("text", { class: "lbl", x: 16, y: 363 }).textContent = "COLETA EM PARALELO";
+const wires = [
+  "M212 66 L212 94", "M212 156 L212 184", "M212 238 L212 251 L109 251 L109 264", "M212 251 L315 251 L315 264",
+  "M109 318 L109 342", "M315 318 L315 342",
+  "M141 516 L141 570", "M347 516 L347 570", "M75 630 L75 650", "M207 630 L207 650", "M207 710 L207 730",
+  "M75 790 L75 810", "M207 790 L207 810", "M141 870 L141 890", "M141 950 L141 1001 L282 1001",
+];
+wires.forEach((d) => el("path", { class: "wire", d, "marker-end": "url(#ah)" }));
+el("text", { class: "lbl", x: 148, y: 547 }).textContent = "+ campo semântico · notas da IA";
+
+const nodeEls = {};
+N.forEach((n, i) => {
+  const [x, y, w, h] = n.box;
+  const g = el("g", { class: `n k-${n.k}${n.off ? " off" : ""}`, tabindex: "0", role: "button", "aria-label": `${n.t}: ${n.m}` });
+  el("rect", { x, y, width: w, height: h, rx: 9 }, g);
+  const cy = n.id === "abas" ? y + 22 : y + h / 2 - 7;
+  el("text", { class: "t", x: x + w / 2, y: cy, "text-anchor": "middle", "dominant-baseline": "central" }, g).textContent = n.t;
+  if (n.id === "abas") {
+    ["Visão geral", "Terminologia", "Compreensão", "Interrelações", "Sistematização", "Buscas (3)", "Verbetes · Pensatas", "Explorar (3)", "Bastidores e Word"].forEach((s, j) =>
+      el("text", { class: "m", x: x + w / 2, y: y + 64 + j * 36, "text-anchor": "middle", "dominant-baseline": "central" }, g).textContent = s);
+  } else {
+    el("text", { class: "m", x: x + w / 2, y: y + h / 2 + 11, "text-anchor": "middle", "dominant-baseline": "central" }, g).textContent = n.m;
+  }
+  g.addEventListener("click", () => select(n.id, 1, true));
+  g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(n.id, 1, true); } });
+  nodeEls[n.id] = g;
+});
+
+// --------------------------------------------------------------- lente
+let cur = "base", depth = 1;
+const $ = (id) => document.getElementById(id);
+const depthBox = $("depth");
+LAYER_NAMES.forEach((name, i) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.innerHTML = `<span class="bar"></span><span class="dl">${i + 1} · ${name}</span>`;
+  b.addEventListener("click", () => { depth = i + 1; render(); });
+  depthBox.appendChild(b);
+});
+
+function layerHTML(n, d) {
+  const raw = n.L[d - 1];
+  let body = "";
+  if (Array.isArray(raw)) body = raw.map((p) => `<p>${p}</p>`).join("");
+  else {
+    if (raw.p) body += raw.p.map((p) => `<p>${p}</p>`).join("");
+    if (raw.list) body += `<ul>${raw.list.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    if (raw.code) body += `<div class="code">no código: <b>${raw.code}</b></div>`;
+  }
+  return `<div class="layer" data-d="${d}"><div class="lh"><span>${LAYER_NAMES[d - 1]}</span><span>camada ${d}/4</span></div>${body}</div>`;
+}
+
+let shown = 0;
+function render(fresh = false) {
+  const n = byId[cur];
+  $("l-kind").className = `chip k-${n.k}`;
+  $("l-kind").textContent = KIND[n.k];
+  $("l-step").textContent = `etapa ${ORDER.indexOf(cur) + 1} de ${ORDER.length}`;
+  $("l-title").textContent = n.t;
+  $("l-metric").textContent = n.m;
+  const box = $("layers");
+  const prevShown = fresh ? 0 : shown;
+  box.innerHTML = Array.from({ length: depth }, (_, i) => layerHTML(n, i + 1)).join("");
+  [...box.children].forEach((c, i) => { if (i >= prevShown) c.classList.add("fresh"); });
+  shown = depth;
+  [...depthBox.children].forEach((b, i) => { b.dataset.on = i < depth ? "1" : "0"; b.dataset.cur = i === depth - 1 ? "1" : "0"; });
+  $("deeper").disabled = depth >= 4;
+  $("deeper").textContent = depth >= 4 ? "Fundo alcançado" : `Descer: ${LAYER_NAMES[depth]} ↓`;
+  $("surface").disabled = depth === 1;
+  const idx = ORDER.indexOf(cur);
+  $("prev").disabled = idx === 0;
+  $("next").disabled = idx === ORDER.length - 1;
+  Object.entries(nodeEls).forEach(([id, g]) => g.classList.toggle("sel", id === cur));
+}
+function select(id, d = 1, scroll = false) {
+  const changed = id !== cur;
+  cur = id; depth = d;
+  render(changed);
+  if (scroll && window.innerWidth <= 900) $("lens").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("deeper").addEventListener("click", () => { if (depth < 4) { depth++; render(); } });
+$("surface").addEventListener("click", () => { depth = 1; render(true); });
+$("prev").addEventListener("click", () => select(ORDER[ORDER.indexOf(cur) - 1], depth));
+$("next").addEventListener("click", () => select(ORDER[ORDER.indexOf(cur) + 1], depth));
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea")) return;
+  if (e.key === "ArrowDown" && e.altKey) { e.preventDefault(); if (depth < 4) { depth++; render(); } }
+  if (e.key === "ArrowUp" && e.altKey) { e.preventDefault(); if (depth > 1) { depth--; render(true); } }
+});
+
+// --------------------------------------------------------------- linha do tempo
+const gantt = $("gantt");
+const pct = (s) => (s / T_END) * 100;
+const color = (id) => `var(--k-${byId[id].k})`;
+G.forEach((r) => {
+  const lb = document.createElement("button");
+  lb.type = "button"; lb.className = "g-label"; lb.textContent = r.label;
+  lb.addEventListener("click", () => select(r.id, 1, true));
+  const tr = document.createElement("div"); tr.className = "g-track";
+  const seg = document.createElement("div"); seg.className = "g-seg";
+  seg.style.left = pct(r.a) + "%"; seg.style.width = pct(r.b - r.a) + "%"; seg.style.background = color(r.id);
+  seg.title = `${r.label}: ${r.a.toFixed(1).replace(".", ",")}–${r.b.toFixed(1).replace(".", ",")} s`;
+  tr.appendChild(seg);
+  if (r.wait) {
+    const w = document.createElement("div"); w.className = "g-seg wait";
+    w.style.left = pct(r.b) + "%"; w.style.width = pct(r.wait - r.b) + "%"; w.style.background = color(r.id);
+    tr.appendChild(w);
+  }
+  gantt.append(lb, tr);
+});
+const axis = document.createElement("div"); axis.className = "g-axis";
+[0, 10, 20, 30, 40, 50, 60].forEach((s) => { const sp = document.createElement("span"); sp.style.left = pct(s) + "%"; sp.textContent = s + " s"; axis.appendChild(sp); });
+gantt.append(document.createElement("span"), axis);
+const head = document.createElement("div"); head.className = "playhead"; gantt.appendChild(head);
+function placeHead(t) {
+  const track = gantt.querySelector(".g-track");
+  const left = track.offsetLeft + (track.offsetWidth * t) / T_END;
+  head.style.left = left + "px";
+}
+const NOW = [
+  [0, "Tudo o que depende só do termo começa no primeiro instante: o Orquestrador, o sentido, a léxica, a semântica, o Thesaurus, os termos associados e o grafo."],
+  [0.30, "Verbete nº 569 e glossário prontos. A léxica junta o termo e o campo semântico e pede as notas da IA."],
+  [4.80, "Thesaurus pronto: 5 formas e 11 relacionados."],
+  [14.05, "A semântica termina (89 trechos para a base): a base canônica fica com 164. A compreensão e a Sistematização partem lendo a base; a triagem pergunta a cada trecho o que é de cada bloco."],
+  [17.80, "Vitrines prontas: 12 verbetes e 12 pensatas."],
+  [29.40, "As 13 seções estão prontas. A compreensão e a Sistematização seguem sendo escritas."],
+  [64.60, "Sistematização pronta: 8 seções."],
+  [64.70, "Compreensão pronta (50 s) e citações conferidas: 83 citados, nenhum retirado. O Word é montado."],
+  [65.90, "Pronto: 66 s do clique ao Caderno de Estudos."],
+];
+let t = 0, playing = false, real = false, last = 0;
+function tick(t) {
+  $("clock").textContent = t.toFixed(1).replace(".", ",") + " s";
+  placeHead(t);
+  $("tlnow").textContent = [...NOW].reverse().find(([s]) => t >= s)[1];
+  const live = new Set(G.filter((r) => t >= r.a && t < r.b).map((r) => r.id));
+  if (t >= 13.6 && t < 14.6) live.add("base");
+  if (t >= 0.1 && t < 4.8) live.add("campo");
+  if (t < 2.5) { live.add("orquestrador"); live.add("associados"); }
+  if (t >= 0.2 && t < 14) live.add("grafo");
+  if (t >= 14.1 && t < 18) live.add("triagem");
+  if ((t >= 25 && t < 29.4) || (t >= 63.5 && t < 64.7)) live.add("citacoes");
+  Object.entries(nodeEls).forEach(([id, g]) => g.classList.toggle("live", playing && live.has(id)));
+}
+function loop(now) {
+  if (!playing) return;
+  const dt = Math.max(0, (now - last) / 1000); last = now;  // o 1º quadro pode vir com hora anterior ao clique
+  t = Math.min(T_END, t + dt * (real ? 1 : 3.2));
+  tick(t);
+  if (t >= T_END) { playing = false; $("play").textContent = "↺ Reproduzir de novo"; tick(t); return; }
+  requestAnimationFrame(loop);
+}
+$("play").addEventListener("click", () => {
+  if (playing) { playing = false; $("play").textContent = "▶ Continuar"; tick(t); return; }
+  if (t >= T_END) t = 0;
+  playing = true; last = performance.now(); $("play").textContent = "❚❚ Pausar";
+  if (window.innerWidth > 900) document.getElementById("mapa").scrollIntoView({ behavior: "smooth", block: "start" });
+  requestAnimationFrame(loop);
+});
+$("speed").addEventListener("click", () => {
+  real = !real;
+  $("speed").textContent = real ? "Ritmo: tempo real" : "Ritmo: acelerado";
+  $("speed").setAttribute("aria-pressed", String(real));
+});
+gantt.addEventListener("click", (e) => {
+  if (e.target.closest(".g-label")) return;
+  const track = gantt.querySelector(".g-track");
+  const r = track.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  if (x < 0) return;
+  t = Math.max(0, Math.min(T_END, (x / r.width) * T_END));
+  tick(t);
+});
+window.addEventListener("resize", () => placeHead(t));
+
+// --------------------------------------------------------------- funil
+const F = [
+  { n: 76, t: "parágrafos com «gratidão» e as flexões, nas 4 obras" },
+  { n: 12, t: "+ das outras formas do campo semântico (família e sinônimos), lidos pela base", extra: true },
+  { n: 89, t: "+ da busca semântica, lidos pela base (de 200 candidatos)", extra: true },
+  { n: 176, t: "avaliados pela IA (nota de 0 a 10 e aspecto)" },
+  { n: 14, t: "fora: 7 abaixo do corte 1 e 7 repetidos", ghost: true },
+  { n: 164, t: "na base canônica (a compreensão lê todos): o verbete fixo e 163 trechos" },
+  { n: 165, t: "no conjunto da Sistematização, distribuídos pelas 8 seções" },
+  { n: 60, t: "lugares nas bases temáticas dos 7 blocos (somados; um trecho pode servir a mais de um)" },
+  { n: 83, t: "citados na compreensão, na Sistematização e nas seções" },
+];
+const fbox = $("funnel");
+F.forEach((f) => {
+  const row = document.createElement("div");
+  row.className = "f-row" + (f.ghost ? " ghost" : f.extra ? " extra" : "");
+  row.innerHTML = `<div class="f-top"><span>${f.t}</span><b>${f.n}</b></div><div class="f-track"><div class="f-fill" data-w="${(f.n / 200) * 100}"></div></div>`;
+  fbox.appendChild(row);
+});
+const fn = document.createElement("p"); fn.className = "f-note";
+fn.textContent = "Contagens do resultado gravado, na escala de 200 (o teto da base). Os parágrafos do campo e da semântica já vêm sem os que o termo trouxe. Na anatomia de 26/10 («Paradireito», 2 obras, só léxica): 144 candidatos, 107 na base, 58 citados.";
+fbox.appendChild(fn);
+const fill = () => fbox.querySelectorAll(".f-fill").forEach((d) => (d.style.width = d.dataset.w + "%"));
+requestAnimationFrame(() => requestAnimationFrame(fill));
+
+// --------------------------------------------------------------- alavancas
+const lbox = $("levers");
+let litLever = -1;
+LEVERS.forEach((lv, i) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "lever"; b.setAttribute("aria-pressed", "false");
+  b.classList.toggle("next", !!lv.next);
+  b.innerHTML = `<span class="rank">${lv.next ? "próximo passo" : "feito"} · ${lv.fx}</span><h3>${lv.t}</h3><p>${lv.p}</p><div class="aff">${lv.n.map((id) => `<span>${byId[id].t}</span>`).join("")}</div>`;
+  b.addEventListener("click", () => {
+    litLever = litLever === i ? -1 : i;
+    [...lbox.children].forEach((c, j) => c.setAttribute("aria-pressed", String(j === litLever)));
+    Object.entries(nodeEls).forEach(([id, g]) => g.classList.toggle("lit", litLever >= 0 && LEVERS[litLever].n.includes(id)));
+    if (litLever >= 0) {
+      select(lv.n[0], 4);
+      document.getElementById("mapa").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+  lbox.appendChild(b);
+});
+
+document.querySelectorAll(".arch-box[data-go]").forEach((b) => b.addEventListener("click", () => {
+  select(b.dataset.go, 1);
+  document.getElementById("mapa").scrollIntoView({ behavior: "smooth", block: "start" });
+}));
+
+render(true);
+tick(0);
+</script>
+</body>
+</html>

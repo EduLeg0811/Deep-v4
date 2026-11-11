@@ -1,0 +1,200 @@
+"""Configurações do DeepResearch (lidas do ambiente, com defaults locais)."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+BACKEND_DIR = ROOT_DIR / "backend"
+
+MAINSERVER_URL = os.getenv("MAINSERVER_URL", "http://127.0.0.1:8000").rstrip("/")
+
+TEMPLATE_DOCX = Path(os.getenv("DEEPRESEARCH_TEMPLATE", BACKEND_DIR / "templates" / "caderno_template.docx"))
+# Template enviado pela aba Caderno: quando existe, substitui o padrão (apagá-lo volta ao padrão)
+CUSTOM_TEMPLATE = Path(os.getenv("DEEPRESEARCH_CUSTOM_TEMPLATE", BACKEND_DIR / "templates" / "custom" / "caderno_template.docx"))
+
+
+# Template do MEGACONS (botão da aba Caderno): cabeçalho, Enciclopédia, Fontes Diversas, DAC e Léxico de Ortopensatas
+MEGACONS_TEMPLATE = Path(os.getenv("DEEPRESEARCH_MEGACONS_TEMPLATE", BACKEND_DIR / "templates" / "megacons_template.docx"))
+
+
+CUSTOM_MEGACONS_TEMPLATE = Path(os.getenv("DEEPRESEARCH_CUSTOM_MEGACONS_TEMPLATE",
+                                     BACKEND_DIR / "templates" / "custom" / "megacons_template.docx"))
+
+
+def active_template(kind: str = "caderno") -> Path:
+    """O template em uso: o enviado na aba Caderno ou, sem ele, o padrão do projeto (`kind`: caderno ou megacons)."""
+    if kind == "megacons":
+        return CUSTOM_MEGACONS_TEMPLATE if CUSTOM_MEGACONS_TEMPLATE.is_file() else MEGACONS_TEMPLATE
+    return CUSTOM_TEMPLATE if CUSTOM_TEMPLATE.is_file() else TEMPLATE_DOCX
+# As obras do corpus pela ordem de publicação (planilha docs/Datas_Livros_Cons.xlsx): índice do MainServer →
+# (ordem de publicação, ano da 1ª edição, edição que está no corpus). A aba Neologia ordena a cronologia do termo por aqui
+# (a 1ª publicação da obra); a data de cada verbete da Enciclopédia fica como detalhe. O Questionário e a Minitertúlia
+# não estão na planilha: valem as datas dos registros. Obra sem ano (o Zéfiro) vai para o fim.
+SOURCE_EDITIONS: dict[str, tuple[int, int, str]] = {
+    "proj1986": (1, 1986, "1ª ed., 1986"),
+    "proj": (2, 1986, "11ª ed., 2009"),
+    "700exp": (4, 1994, "3ª ed., 2013"),
+    "tnp": (6, 1995, "3ª ed., 2011"),
+    "ccg": (11, 1996, "1ª ed., 1996"),
+    "proexis": (12, 1997, "6ª ed., 2017"),
+    "200teat": (13, 1997, "1ª ed., 1997"),
+    "dupla": (16, 1997, "3ª ed., 2012"),
+    "temas": (17, 1997, "2ª ed., 1997"),
+    "hsr": (18, 2003, "4ª ed., 2005"),
+    "ec": (19, 2006, "10ª ed., 2023"), "ec_wv": (19, 2006, "10ª ed., 2023"), "ec_authors": (19, 2006, "10ª ed., 2023"),
+    "hsp": (20, 2007, "3ª ed., 2007"),
+    "dac": (23, 2014, "1ª ed., 2014"),
+    "lo": (24, 2014, "2ª ed., 2019"),
+}
+
+REPORTS_DIR = Path(os.getenv("DEEPRESEARCH_REPORTS", ROOT_DIR / "reports"))
+
+# Vector store do corpus da Conscienciologia. O rótulo é resolvido pelo MainServer
+# (VECTOR_STORES["CONS_LIBRARY"]); o id vai direto na busca semântica. Mantenha os dois coerentes.
+VECTOR_STORE_LABEL = os.getenv("DEEPRESEARCH_VECTOR_STORE_LABEL", "CONS_LIBRARY")
+VECTOR_STORE_ID = os.getenv("DEEPRESEARCH_VECTOR_STORE_ID", "vs_6a7f75cd0be48191b3f3960a518c6ff3")
+
+MODELS = ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol"]
+# Esforços que cada modelo aceita (documentação da OpenAI, 11/2026): o gpt-6.1-sol não aceita "none"
+MODEL_EFFORTS = {
+    "gpt-6-luna": ["none", "low", "medium", "high"],
+    "gpt-6.1-terra": ["none", "low", "medium", "high"],
+    "gpt-6.1-sol": ["low", "medium", "high"],
+}
+EFFORTS = ["none", "low", "medium", "high"]
+
+
+def effort_ok(model: str, effort: str) -> bool:
+    return effort in MODEL_EFFORTS.get(model, ())
+
+
+def effort_for(model: str, effort: str) -> str:
+    """O esforço pedido, ou o mais próximo que o modelo aceita (none → low no gpt-6.1-sol)."""
+    allowed = MODEL_EFFORTS.get(model) or EFFORTS
+    return effort if effort in allowed else ("low" if effort == "none" and "low" in allowed else "medium")
+
+# Relatório: preço da OpenAI em US$ por 1 milhão de tokens (contexto curto, sem lote), conferido nas páginas dos
+# modelos em 03/11/2026: entrada, entrada lida do cache do prompt, escrita no cache e saída. A Decisions API cobra só a
+# entrada, aos preços do gpt-6-luna. Respostas do cache local (LLM_CACHE_DIR) não custam nada. USD_BRL é só uma cotação
+# de referência para mostrar o valor em reais.
+PRICES = {
+    "gpt-6-luna": {"input": 0.10, "cached": 0.01, "cacheWrite": 0.125, "output": 0.50},
+    "gpt-6.1-terra": {"input": 1.00, "cached": 0.05, "cacheWrite": 1.25, "output": 5.00},
+    "gpt-6.1-sol": {"input": 2.00, "cached": 0.10, "cacheWrite": 2.50, "output": 10.00},
+}
+PRICES_CHECKED = "2026-11-03"
+
+
+def usage_cost(model: str, row: dict) -> float:
+    """US$ de uma chamada (ou da soma delas): `inputTokens` já inclui os lidos do cache e os escritos nele."""
+    p = PRICES.get(model) or PRICES["gpt-6-luna"]
+    cached, written = int(row.get("cachedTokens") or 0), int(row.get("cacheWriteTokens") or 0)
+    plain = max(0, int(row.get("inputTokens") or 0) - cached - written)
+    return (plain * p["input"] + cached * p["cached"] + written * p["cacheWrite"]
+            + int(row.get("outputTokens") or 0) * p["output"]) / 1e6
+USD_BRL = float(os.getenv("DEEPRESEARCH_USD_BRL", "5.40"))
+
+DEFAULTS = {
+    "lexicalPerSource": 10,
+    "semanticMinScore": 0.45,
+    "model": "gpt-6-luna",
+    "effort": "low",
+    "dossieEffort": "medium",  # esforço dos cards de raciocínio (dossiê, relação, tabelas, foco)
+    # modelo dos cards de raciocínio: Relação, Tabelas e Foco (a Desambiguação usa o das seções desde a 1.4.215) ("" = o modelo principal); o terra é o
+    # indicado pela OpenAI para escrita a partir do material dado, pela metade do preço do sol (02/11)
+    "reasoningModel": "gpt-6.1-terra",
+    "compModel": "gpt-6-luna",  # modelo da compreensão aprofundada (ajuste próprio)
+    "compEffort": "medium",  # esforço da compreensão aprofundada
+    "searchType": "hybrid",  # lexical | semantic | hybrid (1.4.219: híbrida por padrão, para a Busca semântica)
+    "lexicalMatch": "auto",  # auto (como digitado) | all (todas as palavras) | any (qualquer uma) | phrase (frase exata)
+    "lexicalStem": False,  # léxica: palavras do termo viram prefixos (projeç*)
+    "ordering": "explain",  # explain (nota da IA sobre o top BM25) | bm25 | source_order
+    "graphPrefetch": True,
+    "focusTab": "",  # aba em foco: só ela (e as que não dependem da IA) são produzidas; "" = todas (cards.tab_on)
+    "thesaurusRelated": 80,  # Thesaurus: quantos "termos que andam com" o conceito são calculados e entregues
+    # porteira: grafia (só a correção) | variantes (grafia, sinônimos do corpus, glossário) | auto (tudo isso e a
+    # lista completa de termos, em que o usuário escolhe o termo-cabeça e o conjunto de busca)
+    "porteiraMode": "variantes",
+    # porteira: termo ausente das obras → a IA com busca nos arquivos sugere as formas literais do corpus (sem
+    # resultado nas obras, a 2ª tentativa, matchFallbackModel, tenta de novo)
+    "porteiraMatchModel": "gpt-6-luna",
+    "porteiraMatchEffort": "low",
+    "glossaryMode": "canonical",  # off | canonical (só entradas canônicas, conferidas no corpus) | full (como antes)
+    "comparisonTables": True,  # consulta com vários conceitos: tabelas comparativas na aba Relação (1 chamada extra à LLM)
+    # Base canônica (funnel.py): a IA avalia os candidatos e os melhores formam a base que todos os cards leem
+    # parágrafos avaliados por obra pela Decisions API (nota + aspecto): todos, se a obra tem até tantos; senão, os
+    # primeiros por BM25 e, mais fundo, os que definem o termo (até 5.000; a busca pagina). Calibrado em 11/11:
+    # 1.000/obra, 6.000 no total e 400 na canônica (2× GERAL_MAX=200) preservam diversidade e definidores profundos
+    # sem explodir o volume da Decisions API em termos amplos.
+    "aiPool": 1000,
+    "aiTotal": 6000,  # teto da base de entrada somadas as obras (cada obra fica com até aiPool)
+    "aiCanon": 400,  # trechos da base canônica (de cada conceito, se forem vários); o verbete entra fixo como T1.
+    "aiCanonCut": 3,  # corte da nota contínua (0–10) para o trecho entrar na base (substitui a nota mínima 1–5)
+    # aiRelation e aiRelationDef (1.4.204, ADR 0002, decisão 6): viraram o máximo do card da Relação (cards.py)
+    # o que a pesquisa estuda (1.4.123): «campo» = a ideia (o campo semântico do termo: o Thesaurus inteiro, os
+    # sinônimos de mesmo sentido sugeridos pela IA e a busca semântica do termo) | «literal» = só o termo e as
+    # variantes dele | «ask» = a porteira pergunta, com a ideia em destaque
+    "termScope": "ask",
+    # aba Sistematização: o tema nas seções técnicas (Definologia … Remissiologia), em chamadas próprias à LLM
+    "sistematizacao": True,
+    "sistModel": "gpt-6-luna",
+    "sistEffort": "medium",
+    # Modelos e esforços dos demais papéis de IA (Ajustes › Modelos e esforços; ver AI_ROLES)
+    "orchestratorModel": "gpt-6.1-terra",  # o diretor do orquestrador (orchestrator.py)
+    "orchestratorEffort": "low",
+    "orchestratorReview": True,  # a revisão do Orquestrador no fim dos cards (review.py; ADR 0002, decisões 8 e 14)
+    "interpretModel": "gpt-6-luna",  # porteira: a leitura da consulta (interpret.py)
+    "interpretEffort": "low",
+    "matchFallbackModel": "gpt-6.1-sol",  # porteira: a 2ª tentativa da conferência no corpus, se a 1ª não achou nada
+    "matchFallbackEffort": "low",
+    "spellModel": "gpt-6-luna",  # porteira: o corretor ortográfico e os sinônimos do corpus (speller.py)
+    "spellEffort": "none",
+    "bridgeModel": "gpt-6-luna",  # a ponte da Terminologia para neologismo e sigla (bridge.py)
+    "bridgeEffort": "low",
+    "rareModel": "gpt-6-luna",  # os sinônimos do conceito raro (rare.py)
+    "rareEffort": "low",
+    "graphModel": "gpt-6-luna",  # o grafo: temas e descrições (graph.py)
+    "graphEffort": "low",
+    "compItems": 12,  # teto de itens por lista do dossiê e por bloco das analogias (aba Compreensão)
+    "llmCache": True,  # reaproveita respostas já pagas do LLM (mesma pergunta, modelo e esforço); desligado = pede de novo
+    "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)
+    "sources": ["ec", "lo", "dac"],  # Enciclopédia, Léxico de Ortopensatas e Dicionário de Argumentos ([] = todas as obras)
+}
+
+# Cada papel de IA do app e as chaves dos Ajustes com o modelo e o esforço dele (Ajustes › Modelos e esforços)
+AI_ROLES: dict[str, tuple[str, str]] = {
+    "secoes": ("model", "effort"),  # Terminologia, Compreensão, Interrelações, Neologia, Termos Associados
+    "compreensao": ("compModel", "compEffort"),  # o card Compreensão aprofundada (dossiê)
+    "raciocinio": ("reasoningModel", "dossieEffort"),  # Desambiguação, Foco, Relação, Tabelas
+    "sistematizacao": ("sistModel", "sistEffort"),  # seções, roteiro, técnicas e Remissiologia
+    "orquestrador": ("orchestratorModel", "orchestratorEffort"),
+    "leitura": ("interpretModel", "interpretEffort"),
+    "conferencia": ("porteiraMatchModel", "porteiraMatchEffort"),
+    "conferencia2": ("matchFallbackModel", "matchFallbackEffort"),
+    "corretor": ("spellModel", "spellEffort"),
+    "ponte": ("bridgeModel", "bridgeEffort"),
+    "raro": ("rareModel", "rareEffort"),
+    "grafo": ("graphModel", "graphEffort"),
+}
+
+
+def role_model(st: dict, role: str) -> tuple[str, str]:
+    """(modelo, esforço) de um papel de IA: o dos Ajustes ou o padrão, com o esforço aceito pelo modelo."""
+    mk, ek = AI_ROLES[role]
+    if role == "raciocinio" and st.get(mk) == "":  # «o mesmo» das versões antigas: o modelo das seções
+        model = st.get("model") or DEFAULTS["model"]
+    else:
+        model = st.get(mk) or DEFAULTS[mk]
+    return model, effort_for(model, st.get(ek) or DEFAULTS[ek])
+
+
+LLM_TIMEOUT = 180
+
+# Limites globais (todas as pesquisas somadas) e cache das respostas do LLM
+MAX_CONCURRENT_JOBS = int(os.getenv("DEEPRESEARCH_MAX_JOBS", "2"))  # as demais esperam "na fila"
+LLM_MAX_CONCURRENT = int(os.getenv("DEEPRESEARCH_LLM_CONCURRENCY", "16"))
+DECISIONS_MAX_CONCURRENT = int(os.getenv("DEEPRESEARCH_DECISIONS_CONCURRENCY", "12"))
+LLM_CACHE_DIR = Path(os.getenv("DEEPRESEARCH_LLM_CACHE", ROOT_DIR / ".cache" / "llm"))
+LLM_CACHE_TTL_DAYS = int(os.getenv("DEEPRESEARCH_LLM_CACHE_DAYS", "60"))
+HTTP_TIMEOUT = 120

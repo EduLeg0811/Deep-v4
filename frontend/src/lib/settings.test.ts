@@ -1,0 +1,119 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AI_ROLES, allRoles, DEFAULT_SETTINGS, fitToOptions, loadSettings, resetRoles } from "./settings";
+import type { Options } from "./types";
+
+// localStorage de mentira (os testes rodam no Node)
+let store: Map<string, string>;
+beforeEach(() => {
+  store = new Map();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, String(v)),
+    removeItem: (k: string) => void store.delete(k),
+  });
+});
+
+const saved = () => JSON.parse(store.get("dr.settings") ?? "null");
+
+describe("ajustes guardados", () => {
+  it("sem nada salvo: os padrões, e as migrações ficam marcadas como feitas", () => {
+    expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
+    expect(store.get("dr.migr.explain")).toBe("1");
+    expect(store.get("dr.defaults.rev")).toBeTruthy();
+  });
+
+  it("a revisão dos padrões descarta os valores antigos uma vez e grava o resultado", () => {
+    store.set("dr.settings", JSON.stringify({ aiCanon: 80, sources: ["ec"], lexicalPerSource: 25, compSplit: true }));
+    const s = loadSettings();
+    expect(s.aiCanon).toBe(DEFAULT_SETTINGS.aiCanon);
+    expect(s.sources).toEqual(DEFAULT_SETTINGS.sources);
+    expect(s.lexicalPerSource).toBe(25); // o que não foi revisto fica
+    expect("compSplit" in s).toBe(false);
+    expect(saved().aiCanon).toBe(DEFAULT_SETTINGS.aiCanon); // gravado: o antigo não volta ao recarregar
+    expect(JSON.parse(store.get("dr.typo")!)).toMatchObject({ fontScale: 0.85, lineHeight: 1.5 });
+  });
+
+  it("já migrado: o valor salvo vale e nada é regravado", () => {
+    loadSettings();
+    store.set("dr.settings", JSON.stringify({ aiCanon: 120, sources: ["lo"] }));
+    const s = loadSettings();
+    expect(s.aiCanon).toBe(120);
+    expect(s.sources).toEqual(["lo"]);
+    expect(saved()).toEqual({ aiCanon: 120, sources: ["lo"] });
+  });
+
+  it("várias Enciclopédias salvas viram uma só", () => {
+    loadSettings();
+    store.set("dr.settings", JSON.stringify({ sources: ["ec_wv", "ec_authors", "lo"], encMode: "all" }));
+    const s = loadSettings();
+    expect(s.sources).toEqual(["ec", "lo"]);
+    expect(saved().sources).toEqual(s.sources);
+  });
+
+  it("ajustes retirados do menu voltam ao padrão", () => {
+    loadSettings();
+    store.set("dr.settings", JSON.stringify({ glossaryVersion: "legacy", defFirst: true, citations: false, lexicalMinChars: 200,
+      lexiconLayers: ["nucleo"], porteiraMatchModel: "gpt-6.1-sol", lexicalPerSource: 25 }));
+    const s = loadSettings() as unknown as Record<string, unknown>;
+    for (const k of ["glossaryVersion", "defFirst", "citations", "lexicalMinChars", "lexiconLayers"]) expect(k in s).toBe(false);
+    expect(s.porteiraMatchModel).toBe("gpt-6.1-sol"); // 1.4.178: os modelos voltaram ao menu e o valor salvo vale
+    expect(s.lexicalPerSource).toBe(25);
+    expect("defFirst" in saved()).toBe(false); // gravado sem ele: o antigo não volta
+  });
+
+  it("a busca digitada não sobrevive à recarga", () => {
+    loadSettings();
+    store.set("dr.settings", JSON.stringify({ lexicalQuery: "recin" }));
+    expect(loadSettings().lexicalQuery).toBe("");
+  });
+
+  it("JSON inválido: os padrões", () => {
+    store.set("dr.settings", "{quebrado");
+    expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe("modelos e esforços", () => {
+  const opts: Options = {
+    defaults: { effort: "low", dossieEffort: "medium" }, models: ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol"],
+    efforts: ["none", "low", "medium", "high"], sources: [],
+    modelEfforts: { "gpt-6-luna": ["none", "low", "medium", "high"], "gpt-6.1-terra": ["none", "low", "medium", "high"],
+      "gpt-6.1-sol": ["low", "medium", "high"] },
+  };
+
+  it("a Desambiguação passa ao terra uma vez, sobre o valor salvo", () => {
+    loadSettings();
+    localStorage.removeItem("dr.migr.terra");
+    store.set("dr.settings", JSON.stringify({ reasoningModel: "gpt-6.1-sol", dossieEffort: "high", aiCanon: 120 }));
+    const s = loadSettings();
+    expect([s.reasoningModel, s.dossieEffort, s.aiCanon]).toEqual(["gpt-6.1-terra", "medium", 120]);
+    store.set("dr.settings", JSON.stringify({ reasoningModel: "gpt-6.1-sol" }));
+    expect(loadSettings().reasoningModel).toBe("gpt-6.1-sol"); // depois disso, a escolha do usuário vale
+    store.set("dr.settings", JSON.stringify({ model: "gpt-6-luna", reasoningModel: "" }));
+    expect(loadSettings().reasoningModel).toBe("gpt-6-luna"); // «o mesmo» salvo: gravado como o modelo das seções
+  });
+
+  it("o sol não aceita none: o esforço volta ao padrão ou a medium", () => {
+    const s = fitToOptions({ ...DEFAULT_SETTINGS, model: "gpt-6.1-sol", effort: "none", sistModel: "gpt-6.1-sol", sistEffort: "none" }, opts);
+    expect([s.effort, s.sistEffort]).toEqual(["low", "medium"]);
+  });
+
+  it("«o mesmo» vira o modelo das seções; modelo que sumiu volta ao padrão; o esforço segue o modelo", () => {
+    const s = fitToOptions({ ...DEFAULT_SETTINGS, model: "gpt-6-luna", reasoningModel: "", compModel: "gpt-5", graphModel: "gpt-6.1-sol", graphEffort: "none" }, opts);
+    // «o mesmo» (raciocínio vazio) das versões antigas vira o modelo das seções, não o padrão terra
+    expect([s.reasoningModel, s.compModel]).toEqual(["gpt-6-luna", DEFAULT_SETTINGS.compModel]);
+    expect(s.graphEffort).not.toBe("none"); // o sol não aceita none
+    expect(fitToOptions({ ...DEFAULT_SETTINGS, effort: "none" }, opts).effort).toBe("none"); // luna aceita none
+  });
+
+  it("os botões do bloco: tudo em luna/baixo e de volta aos padrões indicados", () => {
+    const cheap = allRoles({ ...DEFAULT_SETTINGS }, opts, "gpt-6-luna", "low");
+    for (const r of AI_ROLES) expect([cheap[r.model], cheap[r.effort]]).toEqual(["gpt-6-luna", "low"]);
+    const back = resetRoles(cheap, opts);
+    for (const r of AI_ROLES) {
+      expect(back[r.model]).toBe(DEFAULT_SETTINGS[r.model]);
+      expect(back[r.effort]).toBe(opts.defaults[r.effort] ?? DEFAULT_SETTINGS[r.effort]);
+    }
+    expect(cheap.lexicalPerSource).toBe(DEFAULT_SETTINGS.lexicalPerSource); // só os modelos e esforços mudam
+  });
+});

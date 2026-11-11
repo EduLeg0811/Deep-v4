@@ -1,0 +1,529 @@
+"""Busca léxica e funil: os parágrafos de cada obra, as notas da IA e as formas do Thesaurus que entram na base."""
+from __future__ import annotations
+
+import math
+from concurrent.futures import Future
+from typing import Any, Callable
+
+from . import compound, funnel, rare
+from . import mainserver as ms
+from .compound import locution_forms, sister_phrases
+from .config import DEFAULTS
+from .run_common import (_defines, by_source, _form_pats, _matched_form, BEYOND_MAX, BEYOND_TAKE, EXTRA_RANK,
+                         FUNNEL_EXTRA, LAYER_EXTRA, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, NOTES_SHARE, SISTER_SHARE, log,
+                         own_term, thesaurus_funnel_forms)
+from .steps import _cache_mode, _lexical_item, _pretty_label, Cancelled, EXPLAIN_POOL, EXPLAIN_Q, explain_questions, lexical_query
+from .textutil import is_boolean, is_inflection, norm, term_regexes
+
+
+class LexicalSteps:
+    """Etapas da `ResearchRun` (research.py); o estado é o dela."""
+
+    # -- léxica ------------------------------------------------------------
+    def start_lexical(self) -> None:
+        st = self.st
+        if self.do_lex:
+            self.job.step("lexica", "running", "Varrendo as obras…")
+        elif self.read_lex:
+            self.job.step("lexica", "running", "Lendo os parágrafos com o termo para a base canônica (sem lista)…")
+        else:
+            self.job.step("lexica", "skipped", "Tipo de pesquisa: semântica")
+        self.n = int(st["lexicalPerSource"])
+        self.ordering = st.get("ordering") or "explain"
+        self.explain = self.ordering == "explain"  # N mais explicativos: nota da IA sobre todos os avaliados
+        # os N exibidos e a reserva do "Mostrar mais" (até 3×N por obra)
+        self.pool_n = self.n * 3
+        # funil: a IA avalia os parágrafos do termo em cada obra (funnel.py): todos, se a obra tem até `aiPool`;
+        # senão, os `aiPool` primeiros por BM25 e, mais fundo, os que definem o termo. Com muitas obras, o total também
+        # tem teto (aiTotal): cada obra fica com a sua parte, e a pesquisa avisa quando isso deixa parágrafos de fora
+        n_works = max(1, sum(1 for x in self.sources if x["indexId"] in self.selected))
+        self.ai_pool_want = int(st.get("aiPool", DEFAULTS["aiPool"]))
+        self.ai_total = int(st.get("aiTotal", DEFAULTS["aiTotal"]))
+        self.ai_pool_n = max(EXPLAIN_POOL, min(self.ai_pool_want, self.ai_total // n_works))
+        self.fetch_n = min(BEYOND_MAX, max(self.pool_n, self.ai_pool_n))
+        self.capped: list[str] = []  # obras em que o teto somado deixou parágrafos sem avaliação
+        self.lex_srcs = [s for s in self.sources if self.read_lex and s["indexId"] in self.selected]
+        # locução fora do Thesaurus: as expressões irmãs do corpus («Enciclopédia dos Credores») entram no funil, na
+        # camada da Família, e no grafo
+        self.sister_future = (self.pool.submit(sister_phrases, self.term, [s["indexId"] for s in self.lex_srcs])
+                              if self.locution and self.lex_srcs and not self.parts else None)
+        if self.lex_srcs and not self.parts and not st.get("lexicalQuery") and not (self.chosen and self.thesaurus_forms):
+            # frase sem ocorrência exata: os termos juntos no parágrafo, depois com variações, depois separados
+            got = compound.choose(self.term, self.lex_query, self.compound, [s["indexId"] for s in self.lex_srcs],
+                                  [s["indexId"] for s in self.sources], self.pool)
+            if got["kind"] != "exact":
+                self.lex_fallback = got
+                self.lex_query = got["query"]
+                self.pats = term_regexes(self.lex_query)
+        if (self.lex_srcs and not self.parts and not self.compound and self.lex_fallback is None
+                and not st.get("lexicalQuery") and not is_boolean(self.query)):
+            # porteira em Auto: o núcleo é o conjunto escolhido; as camadas seguem no funil, sem o que já foi marcado
+            if not self.chosen:
+                self.forms_future = self.pool.submit(self.funnel_forms)
+            # o termo raro nas obras: os sinônimos do corpus (uma camada própria) e a busca semântica dele
+            self.rare_future = self.pool.submit(self.rare_layer, [s["indexId"] for s in self.lex_srcs])
+            # só o termo (termScope «literal»): o núcleo (variantes, siglas) e nada da família, vizinhança ou sinônimos
+            layers = list(LAYER_KINDS) if rare.field_on(st) else []
+            if layers:
+                ids = [s["indexId"] for s in self.lex_srcs]
+                picked = {norm(f) for f in self.thesaurus_forms} if self.chosen else set()
+                self.layer_future = self.pool.submit(lambda: {x: self.layer_forms(x, ids, picked) for x in layers})
+        self.lex_halves = 0  # metades de obra prontas: o Painel enche o pill da léxica
+        self.lex_searched_n = 0  # obras com a busca pronta (as notas da IA vêm depois, no pill da Compreensão)
+        self.notes_n = 0  # obras com as notas da IA prontas: a primeira faixa do pill da Compreensão
+        self.writing = False  # a redação da compreensão começou (dali o pill é estimado)
+        # os Encontrados de cada obra, antes da nota: o Sentido pelo corpus escolhe entre eles os que definem o termo
+        self.entrada_raw: list[dict[str, Any]] = []
+        if not self.lex_srcs:
+            self.handoffs.put("lexica", "", True)  # sem obras na léxica: o Sentido pelo corpus não espera
+            self.handoffs.put("notas", "", True)  # nem os conceitos de «cada um»
+        self.lex_futures = [self.pool.submit(self.fetch, s) for s in self.lex_srcs]
+        for fut in self.lex_futures:
+            fut.add_done_callback(self.notes_finished)
+
+
+    def notes_finished(self, _fut: Future) -> None:
+        """Obra com as notas da IA prontas (ou falha): a faixa das notas no pill da Compreensão anda."""
+        with self.feed_lock:
+            self.notes_n += 1
+            if self.notes_n >= len(self.lex_srcs):  # todas terminaram (inclusive com erro): o Sentido não espera mais
+                self.handoffs.put("lexica", "", True)
+                self.handoffs.put("notas", "", True)  # «cada um»: a base de entrada de cada conceito está pronta
+            # a etapa só aceita andamento em curso: o que chega antes entra ao começar (lex_searched); o aviso que
+            # chega atrasado, com a redação já estimada, não a desfaz
+            if not self.parts and not self.writing:
+                self.job.progress("dossie", NOTES_SHARE * self.notes_n / len(self.lex_srcs))
+
+
+    def lex_searched(self) -> None:
+        """Busca pronta numa obra. Com todas prontas, a etapa léxica termina; as notas da IA seguem e o tempo
+        delas aparece na Compreensão profunda, que espera por elas."""
+        with self.feed_lock:
+            self.lex_searched_n += 1
+            if self.lex_searched_n != len(self.lex_srcs):
+                return
+            self.handoffs.put("lexica", "", True)
+            self.job.ended("lexica")
+            self.job.step("lexica", "done", f"Busca concluída em {len(self.lex_srcs)} obras · notas da IA em andamento")
+            if not self.parts:
+                self.job.step("dossie", "running", "Avaliando os trechos (notas da IA)…")
+                self.job.progress("dossie", NOTES_SHARE * self.notes_n / len(self.lex_srcs))
+
+
+    def lex_tick(self, halves: int = 1) -> None:
+        with self.feed_lock:
+            self.lex_halves += halves
+            self.job.progress("lexica", self.lex_halves / (2 * max(1, len(self.lex_srcs))))
+
+
+    def term_counts(self, terms: list[str]) -> dict[str, int]:
+        """Parágrafos de cada termo nas obras lidas (card «Termos da pesquisa»); vazio se a contagem falhar."""
+        terms = [t for t in dict.fromkeys(terms) if t and not is_boolean(t)]
+        if not terms or not self.lex_srcs or self.parts:
+            return {}
+        try:
+            from .thesaurus import service
+
+            counts = service._corpus().scoped_counts([norm(t) for t in terms], [s["indexId"] for s in self.lex_srcs])
+        except Exception:  # noqa: BLE001
+            log.warning("Contagem dos termos da pesquisa indisponível", exc_info=True)
+            return {}
+        return {t: int(counts[norm(t)]) for t in terms if norm(t) in counts}
+
+
+    def funnel_forms(self) -> list[str]:
+        """Variantes, siglas e expansões do termo que ocorrem nas obras lidas, as mais frequentes primeiro. A locução
+        fora do Thesaurus («conscin lúcida») não tem formas registradas: as flexões saem do corpus (locution_forms)."""
+        ids = [s["indexId"] for s in self.lex_srcs]
+        have = {norm(f) for f in self.thesaurus_forms}  # as variantes já estão na busca léxica
+        forms = [f for f in thesaurus_funnel_forms(self.term, ids) if norm(f) not in have]
+        if not forms and len(self.term.split()) > 1 and not self.compound and not is_boolean(self.query):
+            forms = locution_forms(self.term, ids)
+        return forms
+
+
+    def sisters_strong(self) -> list[str]:
+        """As expressões irmãs que entram na pesquisa: o mesmo complemento com outro núcleo, com ao menos um quarto
+        dos parágrafos da própria locução (e o mínimo de SISTER_MIN); sem as já marcadas na porteira."""
+        if self.sister_future is None:
+            return []
+        try:
+            got = self.sister_future.result()
+        except Exception:  # noqa: BLE001  (sem as irmãs, a pesquisa segue com a locução)
+            log.warning("Expressões irmãs indisponíveis", exc_info=True)
+            return []
+        floor = max(compound.SISTER_MIN, math.ceil(SISTER_SHARE * int((self.read_coh or {}).get("phrase") or 0)))
+        picked = {norm(f) for f in self.thesaurus_forms}
+        return [x["term"] for x in got if x["kind"] == "sister" and x["docs"] >= floor and norm(x["term"]) not in picked]
+
+
+    def sisters_note(self) -> str:
+        """Para a lente dos cards: as expressões irmãs que entraram na base são tipos da mesma ideia (sem isso, os
+        cards só falam do termo pesquisado e deixam de lado os trechos delas)."""
+        used = self.sisters_strong()
+        if not used:
+            return ""
+        docs = {x["term"]: x["docs"] for x in (self.sister_future.result() if self.sister_future else [])}
+        names = ", ".join(f"«{t}» ({docs.get(t, 0)} parágrafos)" for t in used)
+        return ("\n\n" f"EXPRESSÕES IRMÃS NO CORPUS: {names}. São tipos da mesma ideia de «{self.term}», com outra "
+                "abrangência ou outro suporte; os trechos delas estão na base e fazem parte do tema: trate-as junto "
+                "com o termo, dizendo a diferença entre elas quando o corpus a disser.")
+
+
+    def form_rows(self, src: dict[str, Any], layer: str, forms: list[str], take: int, seen: set[int]) -> list[dict[str, Any]]:
+        """Os parágrafos de `forms` nesta obra que ainda não estão em `seen` (que cresce), sem os curtos demais (o
+        mínimo dos Ajustes), marcados como vindos do Thesaurus. Ainda sem nota: quem chama dá a nota."""
+        if not forms:
+            return []
+        q = " | ".join(f'"{f}"' if " " in f else f for f in forms)
+        pats = _form_pats(forms)
+        try:
+            data = (ms.boolean_search(q, src["indexId"], take) if is_boolean(q)
+                    else ms.occurrences(q, src["indexId"], take, "bm25"))
+        except Exception:  # noqa: BLE001 — sem as formas, o funil segue com os parágrafos do termo
+            log.warning("Formas do Thesaurus em %s indisponíveis", src["indexId"], exc_info=True)
+            return []
+        q_pats = term_regexes(q)
+        items: list[dict[str, Any]] = []
+        for k, row in enumerate(data.get("results") or [], start=1):
+            it = _lexical_item(row, EXTRA_RANK + k, q_pats)
+            if it["row"] in seen:
+                continue
+            seen.add(it["row"])
+            it["via"] = "thesaurus"
+            it["form"] = _matched_form(it, pats)
+            if layer != "nucleo":
+                it["layer"] = layer
+            items.append(it)
+        return items
+
+
+    def rare_layer(self, ids: list[str]) -> dict[str, Any]:
+        """O termo nas obras lidas: {paragraphs, all, rare} e, estudando a ideia (rare.field_on), o campo semântico:
+        os sinônimos de mesmo sentido (os da porteira ou os da IA, contados nas obras) e as linhas da busca semântica
+        do termo, que o funil lê como os demais parágrafos."""
+        forms = [self.term, *thesaurus_funnel_forms(self.term, ids)]
+        got = rare.presence(forms, ids)
+        out: dict[str, Any] = {"rare": False}
+        if got is not None:
+            n, whole = got
+            out = {"paragraphs": n, "all": whole, "rare": n < rare.RARE_MIN}
+        if rare.field_on(self.st):
+            ctx = (self.plan or {}).get("intencao") or ""
+            out["field"] = True
+            out["synonyms"] = rare.field_synonyms(self.term, ctx, ids, forms, self.st, trace=self.tagged("sinonimos"),
+                                                  cache=_cache_mode(self.st))
+            if self.sem_raw_future is not None:
+                try:
+                    self.sem_raw_future.result()
+                except Exception:  # noqa: BLE001
+                    pass
+            out["semantic"] = rare.semantic(self.term, ctx, ids)
+        return out
+
+
+    def rare_info(self) -> dict[str, Any]:
+        fut = self.rare_future
+        if fut is None:
+            return {"rare": False}
+        try:
+            return fut.result()
+        except Exception:  # noqa: BLE001 — sem a contagem, o funil segue como antes
+            log.warning("Termo raro: contagem indisponível", exc_info=True)
+            return {"rare": False}
+
+
+    def layer_forms(self, layer: str, ids: list[str], picked: set[str] = frozenset()) -> list[str]:
+        """As formas de uma camada do funil. A Família, quando a porteira a mostrou (`familyForms`, 1.4.149), é a dela:
+        a lista do Auto e a faixa verde das órbitas, as `FAMILY_MAX` mais frequentes fora do núcleo (`picked`, as
+        marcadas, que a busca já soma por OU; os verbetes da mesma raiz, como «Anticosmoética», entram, embora não sejam
+        formas do termo no Thesaurus); senão, a do Thesaurus."""
+        shown = self.st.get("familyForms")
+        if layer == "familia" and shown is not None:
+            out: list[str] = []
+            seen = {norm(self.term), *picked}
+            for f in (str(x).strip() for x in shown):
+                if f and norm(f) not in seen:
+                    seen.add(norm(f))
+                    out.append(f)
+            return out[:FAMILY_MAX]
+        return [f for f in thesaurus_funnel_forms(self.term, ids, LAYER_KINDS[layer], LAYER_FORMS) if norm(f) not in picked]
+
+    def form_items(self, src: dict[str, Any], seen_rows: set[int]) -> list[dict[str, Any]]:
+        """Parágrafos das formas do Thesaurus nesta obra (os que o termo não trouxe), já com nota e aspecto: as do
+        núcleo (variantes, siglas) e as da Família e da Vizinhança, marcadas pela camada."""
+        groups = [("nucleo", self.forms_future.result() if self.forms_future else [], FUNNEL_EXTRA)]
+        layers = self.layer_future
+        if layers is not None:
+            try:
+                groups += [(x, forms, LAYER_EXTRA) for x, forms in layers.result().items()]
+            except Exception:  # noqa: BLE001 — sem as camadas, segue o núcleo
+                log.warning("Camadas do léxico indisponíveis", exc_info=True)
+        if rare.field_on(self.st):
+            groups.append(("familia", self.sisters_strong(), LAYER_EXTRA))
+        info = self.rare_info()
+        syn = [x["form"] for x in info.get("synonyms") or []]
+        if syn:
+            groups.append(("sinonimos", syn, LAYER_EXTRA))
+        off = rare.off_forms(self.st)  # desmarcadas na porteira
+        seen = set(seen_rows)
+        items = [it for layer, forms, take in groups
+                 for it in self.form_rows(src, layer, [f for f in forms if norm(f) not in off], take, seen)]
+        for it in items:
+            if it.get("layer") == "sinonimos":
+                it["via"] = "sinonimo"
+        own_term(items, self.term)  # 1.5.006
+        # a busca semântica do termo raro: os trechos desta obra que a léxica não trouxe
+        texts = {rare.text_key(it["text"]) for it in items}
+        for k, row in enumerate(info.get("semantic") or [], start=1):
+            if rare.row_index(row) != src["indexId"]:
+                continue
+            it = _lexical_item(row, EXTRA_RANK + 500 + k, self.pats)
+            key = rare.text_key(it["text"])
+            if (it["row"] and it["row"] in seen) or key in texts:
+                continue
+            seen.add(it["row"])
+            texts.add(key)
+            it.update(via="semantic", form=self.term)
+            items.append(it)
+        if not items:
+            return []
+        funnel.apply(items, funnel.rate_and_tag(self.focused(self.sense_ready()), explain_questions(self.term, items),
+                                                [it["text"] for it in items], aspects=False))
+        return items
+
+
+    def run_query(self, src: dict[str, Any], q: str, label: str, take: int,
+                  searched: Callable[[], None] | None = None,
+                  ) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+        """Busca `q` numa obra: (dados, os `take` trechos exibidos, a reserva do "Mostrar mais", todos os candidatos
+        avaliados). A Decisions API dá nota e aspecto a todos os candidatos (funil); se o critério for "explicativos",
+        a lista exibida escolhe pela nota entre todos eles; senão, fica a ordem da busca."""
+        # além dos `fetch_n` primeiros por BM25, a busca olha mais fundo: dali só seguem os parágrafos com sinal
+        # forte de definição (o termo no título ou em destaque, ou a seção Definologia)
+        # a obra com até `fetch_n` parágrafos do termo vem inteira, e a IA avalia todos
+        wide = min(BEYOND_MAX, self.fetch_n * 2)
+        if is_boolean(q):  # & | ! "frase" curinga* → motor booleano do MainServer
+            data = ms.boolean_search(q, src["indexId"], wide)
+        else:
+            data = ms.occurrences(q, src["indexId"], wide, "bm25" if self.explain else self.ordering)
+        total = int(data.get("totalFound") or 0)
+        whole = total <= self.fetch_n
+        if total > self.ai_pool_n and self.ai_pool_n < self.ai_pool_want:
+            with self.feed_lock:
+                self.capped.append(_pretty_label(src["label"]))
+        if searched:  # a busca do termo (um conceito só): os parágrafos vão ao Sentido pelo corpus antes da nota
+            with self.feed_lock:
+                self.entrada_raw += [{**row, "sourceId": src["indexId"]} for row in data.get("results") or []]
+            searched()
+        q_pats = term_regexes(q)
+        items = [_lexical_item(row, rank, q_pats) for rank, row in enumerate(data.get("results") or [], start=1)]
+        for it in items:
+            it["form"] = label  # o termo (ou o conceito) pesquisado: o núcleo do léxico
+        if not whole:
+            deep = [it for it in items[self.fetch_n:] if _defines(it, q_pats)][:BEYOND_TAKE]
+            for it in deep:
+                it["beyondTop"] = True
+            items = items[:self.fetch_n] + deep
+        # a base da Compreensão pelo objetivo da consulta (orquestrador); com vários conceitos, cada lista é do seu
+        rate_base = self.sense_ready() if self.parts else self.focused(self.sense_ready())
+        # 1.4.196: na relação, a base de entrada é a da relação (relation_job): a lista da aba fica na ordem da busca,
+        # sem pagar a Decisions por notas que ninguém lê
+        rate = bool(items) and not (self.parts and self.multi_mode == "relation")
+        ratings = (funnel.rate_and_tag(rate_base, EXPLAIN_Q.format(term=label), [it["text"] for it in items],
+                                       aspects=False) if rate else [])
+        if ratings is None:
+            self.warnings.add("Busca léxica: notas da IA indisponíveis em parte das obras — nelas, os trechos seguem "
+                              "a ordem BM25 e os cards leem os primeiros.")
+        funnel.apply(items, ratings)
+        shown = items
+        if self.explain and ratings:
+            # nota da IA primeiro; empate (ou recusa) resolvido pela posição no BM25
+            shown = sorted(items, key=lambda it: (-(it.get("relevance") or 0), it["rank"]))
+            for rank, it in enumerate(shown, start=1):
+                it["rank"] = rank
+        return data, shown[:take], shown[take:take * 3], items
+
+
+    def fetch(self, src: dict[str, Any]) -> dict[str, Any]:
+        if self.parts and self.multi_mode == "each":
+            # cada conceito tem a sua parcela dos N trechos: o mais frequente não engole o outro
+            per = -(-self.n // len(self.parts))
+            picked: list[dict[str, Any]] = []
+            reserve: list[dict[str, Any]] = []
+            seen: set[int] = set()
+            part_totals: dict[str, int] = {}
+            for part in self.parts:
+                data, part_items, part_reserve, rated = self.run_query(src, lexical_query(part, part, self.st)[0], part, per)
+                part_totals[part] = int(data.get("totalFound") or 0)
+                label = _pretty_label(src["label"])
+                with self.feed_lock:  # a base de entrada do conceito (part_job): sem nova busca nem nova nota
+                    self.part_rated.setdefault(part, []).extend(
+                        {"source": label, "indexId": src["indexId"], "item": dict(it)} for it in rated)
+                for it in part_items + part_reserve:
+                    it["part"] = part  # a que conceito o trecho pertence (a interface filtra por ele)
+                for it in part_items:
+                    if it["row"] not in seen:
+                        seen.add(it["row"])
+                        picked.append(it)
+                reserve += part_reserve
+            reserve = [it for it in reserve if it["row"] not in seen]
+            # as posições valiam dentro de cada conceito: intercala-as e renumera (rank único por obra)
+            picked.sort(key=lambda it: it["rank"])
+            reserve.sort(key=lambda it: it["rank"])
+            for k, it in enumerate(picked + reserve, start=1):
+                it["rank"] = k
+            total_data = ms.boolean_search(self.lex_query, src["indexId"], 1)  # só o total da união
+            self.lex_searched()
+            self.lex_tick(2)
+            return {"src": src, "data": total_data, "items": picked, "reserve": reserve, "partTotals": part_totals}
+        data, items, reserve, rated = self.run_query(src, self.lex_query, self.term, self.n, self.lex_searched)
+        self.lex_tick()
+        if self.parts:  # a relação: a base de entrada é a dela (relation_job), não a desta lista
+            self.lex_tick()
+            return {"src": src, "data": data, "items": items, "reserve": reserve}
+        extra = self.form_items(src, {it["row"] for it in rated})
+        self.lex_tick()
+        label = _pretty_label(src["label"])
+        with self.feed_lock:  # candidatos do funil: o dossiê e as seções escolhem entre eles
+            self.entrada += [{"source": label, "indexId": src["indexId"], "item": it} for it in rated + extra]
+            self.forms_extra += len(extra)
+        return {"src": src, "data": data, "items": items, "reserve": reserve}
+
+
+    def collect_lexical(self) -> None:
+        job, st = self.job, self.st
+        failed: list[str] = []
+        zero: list[dict[str, str]] = []  # obras selecionadas sem ocorrência (entram no Panorama com 0)
+        for done_count, (fut, fsrc) in enumerate(zip(self.lex_futures, self.lex_srcs), start=1):
+            try:
+                res = fut.result()
+            except Cancelled:
+                raise
+            except Exception as exc:  # noqa: BLE001 — uma obra fora do ar não derruba a pesquisa
+                log.warning("Busca léxica em %s falhou", fsrc["indexId"], exc_info=True)
+                failed.append(_pretty_label(fsrc["label"]))
+                if len(failed) == len(self.lex_futures):
+                    raise RuntimeError(f"Busca léxica indisponível em todas as obras: {str(exc)[:200]}") from exc
+                continue
+            src, data = res["src"], res["data"]
+            if self.lex_searched_n == len(self.lex_srcs) and not self.parts:  # a léxica já terminou: o andamento é das notas
+                job.detail("dossie", f"Avaliando os trechos (notas da IA): {done_count}/{len(self.lex_futures)} obras")
+            else:
+                job.detail("lexica", f"{done_count}/{len(self.lex_futures)} obras · {src['label']}")
+            total = int(data.get("totalFound") or 0)
+            if total <= 0:
+                zero.append({"indexId": src["indexId"], "label": _pretty_label(src["label"])})
+                continue
+            items = res["items"]
+            if st.get("displayOrder", "source") == "source":
+                items.sort(key=lambda it: it["row"])
+            self.lex_sources.append({
+                "indexId": src["indexId"],
+                "code": src["id"],
+                "label": _pretty_label(src["label"]),
+                "total": total,
+                "shown": len(items),
+                "items": items,
+                "more": res.get("reserve") or [],
+                **({"partTotals": res["partTotals"]} if res.get("partTotals") else {}),
+            })
+        if self.capped:
+            n_sel = len(self.lex_srcs)
+            cap = f"{self.ai_total:,}".replace(",", ".")
+            out = sorted(set(self.capped))
+            self.warnings.add(f"Leitura da IA: com {n_sel} obras, cada uma teve no máximo {self.ai_pool_n} parágrafos "
+                              f"avaliados (teto de {cap} somadas as obras), em vez de {self.ai_pool_want}; ficaram "
+                              f"parágrafos de fora em {len(out)}: {', '.join(out)}.")
+        if failed:
+            self.warnings.add("Busca léxica: " + ", ".join(failed) + " indisponível(is) agora — a pesquisa seguiu sem "
+                              + ("essa obra." if len(failed) == 1 else "essas obras."))
+        lex = self.lex_sources
+        lex.sort(key=lambda s: (-s["total"], s["label"]))
+        total_found = sum(s["total"] for s in lex)
+        funnel_forms = self.forms_future.result() if self.forms_future else []
+        try:  # as camadas do léxico que o funil leu (card «Termos da pesquisa»)
+            layer_forms = {k: v for k, v in self.layer_future.result().items() if v} if self.layer_future is not None else {}
+        except Exception:  # noqa: BLE001
+            log.warning("Camadas do léxico indisponíveis", exc_info=True)
+            layer_forms = {}
+        sisters = self.sisters_strong()
+        if sisters:  # as expressões irmãs que o funil leu, na camada da Família (Termos da pesquisa, Família Léxica)
+            have = {norm(f) for f in layer_forms.get("familia") or []}
+            layer_forms["familia"] = [*(layer_forms.get("familia") or []), *(f for f in sisters if norm(f) not in have)]
+        # 1.4.159: o resultado registra as formas que a busca leu: sem as tiradas na porteira (a busca já as deixava
+        # de fora em `form_items`; o card «Termos da pesquisa» as mostrava como lidas)
+        off = rare.off_forms(self.st)
+        if off:
+            funnel_forms = [f for f in funnel_forms if norm(f) not in off]
+            layer_forms = {k: kept for k, v in layer_forms.items() if (kept := [f for f in v if norm(f) not in off])}
+        term_counts = self.term_counts([self.term, *self.thesaurus_forms, *funnel_forms,
+                                        *(f for v in layer_forms.values() for f in v)])
+        # o termo raro e os parágrafos que a base leu por outras formas (Thesaurus, sinônimos, semântica)
+        info = {k: v for k, v in self.rare_info().items() if k != "semantic"}
+        if info.get("rare") or info.get("field"):
+            info["semanticRead"] = sum(1 for e in self.entrada if e["item"].get("via") == "semantic")
+        # o campo semântico nas obras (Panorama): os parágrafos das formas além do termo, por obra (somadas as formas)
+        field_forms = [f for f in dict.fromkeys([*funnel_forms, *(f for v in layer_forms.values() for f in v),
+                                                 *(x["form"] for x in info.get("synonyms") or [])])
+                       if norm(f) != norm(self.term) and norm(f) not in rare.off_forms(self.st)]
+        field_by: dict[str, int] = {}
+        # o mesmo por camada (Panoramas da Visão geral): a família e os sinônimos (vizinhança do Thesaurus e IA), sem as flexões
+        syn_set = {norm(f) for f in [*(layer_forms.get("vizinhanca") or []), *(x["form"] for x in info.get("synonyms") or [])]}
+        layers_of = {"familia": [f for f in field_forms if norm(f) not in syn_set and not is_inflection(self.term, f)],
+                     "sinonimos": [f for f in field_forms if norm(f) in syn_set]}
+        by_layer: dict[str, dict[str, int]] = {}
+        if field_forms and self.lex_srcs:
+            ids = [s["indexId"] for s in self.lex_srcs]
+
+            def per_source(i: str) -> tuple[int, dict[str, int]]:
+                got = rare.counts(field_forms, [i])
+                return sum(got.values()), {k: sum(got.get(f, 0) for f in fs) for k, fs in layers_of.items()}
+
+            with ms.ContextPool(max_workers=6) as ex:
+                for i, (n, parts) in zip(ids, ex.map(per_source, ids)):
+                    if n:
+                        field_by[i] = n
+                    for k, v in parts.items():
+                        if v:
+                            by_layer.setdefault(k, {})[i] = v
+        # as flexões entre as formas lidas (plural, gênero, grau): a primeira órbita do card «Termos da pesquisa»
+        infl = [f for f in dict.fromkeys([*self.thesaurus_forms, *funnel_forms, *(f for v in layer_forms.values() for f in v)])
+                if is_inflection(self.term, f)]
+        others = [e for e in self.entrada if e["item"].get("via") in ("thesaurus", "sinonimo", "semantic")]
+        self.r["lexical"] = {"totalFound": total_found, "sources": lex, "perSource": self.n, "ordering": self.ordering,
+                             **({"rare": info} if info.get("rare") else {}),
+                             "field": {"scope": "campo" if rare.field_on(self.st) else "literal",
+                                       **({"synonyms": info["synonyms"]} if info.get("synonyms") else {}),
+                                       **({"semanticRead": info["semanticRead"]} if info.get("semanticRead") else {}),
+                                       **({"inflections": infl} if infl else {}),
+                                       **({"forms": field_forms, "bySource": field_by} if field_by else {}),
+                                       **({"byLayer": by_layer} if by_layer else {})},
+                             **({"alsoRead": by_source(others, self.n)} if others and not self.parts else {}),
+                             "query": self.lex_query, "thesaurusForms": self.thesaurus_forms, "skipped": not self.do_lex,
+                             "zeroSources": sorted(zero, key=lambda z: z["label"]),
+                             **({"funnelForms": funnel_forms, "funnelExtra": self.forms_extra} if funnel_forms else {}),
+                             **({"layerForms": layer_forms} if layer_forms else {}),
+                             **({"termCounts": term_counts} if term_counts else {}),
+                             **({"fallback": {k: self.lex_fallback[k] for k in ("kind", "note", "pieces", "corpusTotal")}}
+                                if self.lex_fallback else {})}
+        self.r["stats"] = [{"label": s["label"], "code": s["code"], "total": s["total"], "shown": s["shown"]} for s in lex]
+        if not self.do_lex:
+            # só semântica: a lista léxica não aparece (nem no Word); fica a contagem literal, para o Panorama
+            lexical = self.r["lexical"]
+            lexical["literal"] = {"totalFound": total_found, "zeroSources": lexical["zeroSources"],
+                                  "sources": [{"indexId": s["indexId"], "label": s["label"], "total": s["total"]} for s in lex]}
+            lexical.update(totalFound=0, sources=[], zeroSources=[])
+            self.r["stats"] = []
+            if self.read_lex:
+                job.step("lexica", "done", f"{total_found} parágrafos com o termo lidos pela base canônica · sem lista "
+                         "(busca semântica)" + (f" · +{self.forms_extra} de formas do tesauro" if self.forms_extra else ""))
+        if self.do_lex:
+            kind = (self.lex_fallback or {}).get("kind")
+            job.step("lexica", "done", f"{total_found} parágrafos em {len(lex)} obras"
+                     + (f" · +{len(self.thesaurus_forms)} formas do tesauro" if self.thesaurus_forms else "")
+                     + (f" · +{self.forms_extra} parágrafos de formas do tesauro no funil" if self.forms_extra else "")
+                     + {"together": " · termos juntos (a frase exata não ocorre)",
+                        "together_prefix": " · termos juntos, com variações (a frase exata não ocorre)",
+                        "apart": " · os termos não aparecem juntos"}.get(kind or "", ""))
+        job.check()

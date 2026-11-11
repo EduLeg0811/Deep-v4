@@ -1,0 +1,26 @@
+# dependências e build
+frontend/node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+__pycache__/
+*.pyc
+.venv/
+
+# estado de execução e saídas (pesquisas são dados do usuário, não código)
+.run/
+logs/
+reports/
+backend/templates/custom/
+# definições do glossário que o corpus não sustentou (lista de revisão, local)
+data/glossary_review.json
+# banco de comparação: as rodadas ficam locais; os relatórios comparacao_*.md podem ir para o git
+benchmarks/*/
+
+# temporários do Word
+~$*.docx
+
+# cache das respostas do LLM
+.cache/
+
+# cache de grafia do Thesaurus: o app o recalcula e regrava (thesaurus/hyphen.py)
+data/thesaurus_spelling.json

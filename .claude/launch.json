@@ -1,0 +1,25 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "port": 5190
+    },
+    {
+      "name": "backend-verify",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--app-dir", "backend", "--host", "127.0.0.1", "--port", "8021"],
+      "port": 8021,
+      "env": { "MAINSERVER_URL": "http://127.0.0.1:8000" }
+    },
+    {
+      "name": "frontend-verify",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--port", "5191", "--strictPort"],
+      "port": 5191,
+      "env": { "DEEPRESEARCH_API": "http://127.0.0.1:8021" }
+    }
+  ]
+}

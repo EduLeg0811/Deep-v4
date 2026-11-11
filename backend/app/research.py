@@ -1,0 +1,293 @@
+"""Uma execução da pesquisa, etapa por etapa.
+
+Lançamento: tudo que só depende do termo e das obras começa já, em paralelo; cada etapa seguinte espera apenas
+o que realmente usa (a nota da IA da léxica espera o sentido do termo, o dossiê espera a léxica, as seções
+esperam o dossiê). `ResearchRun.run` mostra a ordem; cada método é uma etapa (lança a tarefa ou recolhe o
+resultado) e guarda no próprio objeto o que as etapas seguintes usam.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
+
+from . import bases, cards as cards_mod, glossary, orchestrator
+from .prompts import MODULE_ORDER
+from . import mainserver as ms
+from .citations import CitationBank
+from .compound import reading as compound_reading
+from .config import role_model
+from .handoff import Handoffs
+from .rerank import Warnings
+from .run_common import (EARLY_GRAPHS, StepTrace, bank_entries, glossary_primary, log, one_encyclopedia,
+                         thesaurus_funnel_forms)
+from .run_concept import ConceptSteps
+from .run_context import ContextSteps
+from .run_focus import FocusSteps
+from .run_lexical import LexicalSteps
+from .run_multi import MultiSteps
+from .run_neology import NeologySteps
+from .run_side import SideSteps
+from .run_state import ConceptState, ContextState, LexicalState, MultiState, RunStateField, SideState
+from .speller import split_concepts
+from .steps import _cache_mode, _llm_summary, _multi_query, chosen_query, lexical_query, or_forms
+from .textutil import is_boolean, is_inflection, norm, term_regexes
+
+if TYPE_CHECKING:
+    from .pipeline import Job
+
+# pipeline, main e os testes importam daqui também os auxiliares que ficaram em run_common
+__all__ = ["EARLY_GRAPHS", "ResearchRun", "StepTrace", "bank_entries", "glossary_primary", "one_encyclopedia",
+           "thesaurus_funnel_forms"]
+
+class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusSteps, MultiSteps, NeologySteps):
+    """Uma pesquisa: `run` encadeia as etapas, que ficam nos run_*.py por assunto."""
+
+    # Contêineres de estado por estágio delegados por descritores explícitos (run_state.py)
+    sources = RunStateField("context", "sources")
+    label_by_index = RunStateField("context", "label_by_index")
+    selected = RunStateField("context", "selected")
+    gl_pinned = RunStateField("context", "gl_pinned")
+    sense_future = RunStateField("context", "sense_future")
+    part_ctx = RunStateField("context", "part_ctx")
+    verbete_cache = RunStateField("context", "verbete_cache")
+    expansion_cache = RunStateField("context", "expansion_cache")
+
+    lex_sources = RunStateField("lexical", "lex_sources")
+    lex_srcs = RunStateField("lexical", "lex_srcs")
+    entrada = RunStateField("lexical", "entrada")
+    entrada_raw = RunStateField("lexical", "entrada_raw")
+    forms_future = RunStateField("lexical", "forms_future")
+    rare_future = RunStateField("lexical", "rare_future")
+    layer_future = RunStateField("lexical", "layer_future")
+    sister_future = RunStateField("lexical", "sister_future")
+    forms_extra = RunStateField("lexical", "forms_extra")
+    lex_halves = RunStateField("lexical", "lex_halves")
+    lex_searched_n = RunStateField("lexical", "lex_searched_n")
+    notes_n = RunStateField("lexical", "notes_n")
+    writing = RunStateField("lexical", "writing")
+
+    part_futs = RunStateField("multi", "part_futs")
+    rel_fut = RunStateField("multi", "rel_fut")
+    rel_excerpts = RunStateField("multi", "rel_excerpts")
+    part_rated = RunStateField("multi", "part_rated")
+    part_syn = RunStateField("multi", "part_syn")
+    entrada_cache = RunStateField("multi", "entrada_cache")
+
+    reading = RunStateField("concept", "reading")
+    theme_raw = RunStateField("concept", "theme_raw")
+    card_redo = RunStateField("concept", "card_redo")
+    reviews = RunStateField("concept", "reviews")
+    neo_canons = RunStateField("concept", "neo_canons")
+
+    orch_future = RunStateField("side", "orch_future")
+    orch_fallback = RunStateField("side", "orch_fallback")
+    sem_future = RunStateField("side", "sem_future")
+    sem_raw_future = RunStateField("side", "sem_raw_future")
+    sem_payload = RunStateField("side", "sem_payload")
+    prep_future = RunStateField("side", "prep_future")
+    assoc_future = RunStateField("side", "assoc_future")
+    show_futures = RunStateField("side", "show_futures")
+    show_closed = RunStateField("side", "show_closed")
+    show_stored = RunStateField("side", "show_stored")
+
+    def __init__(self, job: Job) -> None:
+        self.job = job
+        self.st = st = job.settings
+        self.term, self.query = job.term, job.query
+        self.search_type = st.get("searchType") or "lexical"
+        self.do_lex, self.do_sem = self.search_type != "semantic", self.search_type != "lexical"
+        # consulta com mais de um conceito («Paradireito e Cosmoética»), a pedido do usuário na porteira
+        mode = st.get("multiMode") or "single"
+        parts = split_concepts(self.term) if mode in ("each", "relation") and not st.get("lexicalQuery") else []
+        if len(parts) < 2:
+            mode, parts = "single", []
+        self.multi_mode, self.parts = mode, parts
+        # a leitura da consulta confirmada na porteira (interpret.py): vale para o termo que ela propôs
+        plan = st.get("queryPlan") or None
+        self.plan: dict[str, Any] | None = plan if plan and norm(plan.get("term") or "") == norm(self.term) else None
+        # porteira em Auto: o conjunto de termos escolhido pelo usuário (None = escolha automática pelo tesauro)
+        self.chosen = (st.get("searchTerms") is not None and not parts and not st.get("lexicalQuery")
+                       and not is_boolean(self.query))
+        # expressão composta («Comunex de Paraprocedência»): a frase não é termo, mas junta conceitos que são
+        # (a locução do corpus, como «personalidade antigargalo», fica de fora: é um conceito só)
+        # o corpus diz se a frase é uma locução («livro dos credores»: uma unidade, também pela estrutura «X de Y»)
+        # ou se junta conceitos (compound.reading)
+        srcs = [x for x in st.get("sources") or [] if x != "__none__"]
+        read = (compound_reading(self.term, srcs) if not parts and not st.get("lexicalQuery")
+                and not is_boolean(self.query) and len(self.term.split()) > 1 else {})
+        if read and st.get("asPhrase"):  # a porteira perguntou e o usuário escolheu a frase como um termo só
+            read = {**read, "parts": None, "locution": True}
+        self.locution = bool(read.get("locution"))
+        self.read_coh = read.get("cohesion")
+        self.compound = (read.get("parts") if self.search_type != "semantic"
+                         and not (self.chosen and st.get("searchTerms")) else None)
+        # a locução segue como frase: os prefixos (lexicalStem) a desfariam em palavras soltas (livro* & dos* & …)
+        lst = {**st, "lexicalStem": False} if self.locution else st
+        if parts:
+            self.lex_query, self.thesaurus_forms = _multi_query(parts, st, "relation" if mode == "relation" else "each")
+        elif self.chosen:
+            self.lex_query, self.thesaurus_forms = chosen_query(self.term, self.query, lst)
+        else:
+            self.lex_query, self.thesaurus_forms = lexical_query(self.term, self.query, lst)
+            # a Busca léxica é do termo literal com as variantes dele (plural, gênero, grau: as do Thesaurus com
+            # ocorrência nas obras); siglas, compostos e sinônimos vão à Léxica expandida (o funil da base)
+            if (len(self.term.split()) == 1 and not self.thesaurus_forms and not st.get("lexicalQuery")
+                    and not is_boolean(self.query)):
+                variants = [f for f in thesaurus_funnel_forms(self.term, srcs, ("variant",)) if is_inflection(self.term, f)]
+                if variants:
+                    self.lex_query, self.thesaurus_forms = or_forms(self.lex_query, variants), variants
+        self.lex_fallback: dict[str, Any] | None = None  # consulta alternativa, se a frase exata não ocorre
+        self.pats = term_regexes(self.lex_query)
+        self.r = job.result
+        # só semântica: a léxica ainda corre, sem lista, para a base canônica ler os parágrafos com o termo (o Tipo
+        # escolhe o que se vê, não o quanto a IA lê), também com vários conceitos
+        self.read_lex = True
+        if parts:
+            self.r["multi"] = {"mode": mode, "parts": parts}
+            # na relação, cada conceito ganha só a Terminologia (análise da palavra, sem o corpus)
+            self.r["parts"] = [{"term": p, "modules": {}} for p in parts]
+        self.gl_mode = glossary.mode_of(st)  # glossário: off | canonical | full (ver glossary.py)
+        self.trace: list[dict[str, Any]] = []  # modelo/esforço efetivos devolvidos pelo MainServer
+        self.warnings = Warnings()  # partes que não puderam ser aplicadas (ver result.warnings)
+        # trechos numerados [T#] que os textos gerados citam, com a conferência do apoio de cada citação
+        self.bank = CitationBank(check_support=True)
+        job.bank = self.bank
+        self.order = cards_mod.active_order(MODULE_ORDER, st)  # as seções das abas ativas (Ajuste «Aba em foco»)
+        self.pool: ThreadPoolExecutor = None  # type: ignore[assignment]  (criado em run)
+        self.feed_lock = threading.Lock()
+        # contêineres tipados de estado e artefatos intermediários por estágio (acessíveis também pelos descritores)
+        self.context = ContextState()
+        self.lexical = LexicalState()
+        self.multi = MultiState()
+        self.concept = ConceptState()
+        self.side = SideState()
+        # 1.4.189: as entregas entre as etapas (handoff.py), por nome e conceito; quem espera desiste se a pesquisa
+        # acabar. «found»: os encontrados do conceito (a base ampla avaliada), que as vitrines e a Sistematização leem
+        # (em `canon`; na relação, em relation_job). «pool»: os mesmos, como a Neologia e os Termos Associados os leem,
+        # [(chave, texto)]; a chave é o [T#] do trecho na base ou «r<i>». «numerada»: todas as bases numeradas (a
+        # Neologia numera os seus trechos depois). «shown»: o que os cards da Neologia mostram (sem acento), que os
+        # Termos Associados tiram antes de a IA escolher (1.4.155). «lexica»: a busca léxica
+        # terminou (o Sentido pelo corpus espera). «semantica»: o future da etapa final da semântica (a relação espera).
+        self.handoffs = Handoffs(self.alive)
+
+
+    def alive(self) -> None:
+        """Quem espera uma entrega desiste: a pesquisa foi cancelada (Cancelled) ou terminou com erro."""
+        self.job.check()
+        if self.job.status != "running":
+            raise RuntimeError("pesquisa encerrada")
+
+
+    # ------------------------------------------------------------------
+    def run(self) -> None:
+        job = self.job
+        decisions: list[dict[str, Any]] = []
+        ms.track_decisions(decisions)  # as threads da pesquisa (ContextPool) herdam o registro
+        ms.cache_decisions(_cache_mode(self.st))  # e o cache das respostas (o Ajuste «Respostas em cache»)
+        ms.set_cancel_check(job.check)  # propagado via ContextPool aos lotes da Decisions e chamadas LLM
+        self.pool = job.pool = ms.ContextPool(max_workers=20, thread_name_prefix=f"dr-{job.id[-6:]}")
+        self.orch_future = self.pool.submit(self.orchestrate)  # o que cada aba estuda: antes de tudo, em paralelo
+        self.start_context()
+        self.start_semantic()
+        self.start_lexical()
+        self.start_corpus_sense()
+        self.start_neology()  # a palavra no corpus: só depende do termo, das obras e do sentido pelo corpus
+        self.start_graph_prepare()
+        self.start_thesaurus()
+        self.assoc_future = (None if self.parts or not cards_mod.tab_on("neo", self.st)
+                             else self.pool.submit(self.run_associated, self.term))
+        if self.parts:
+            self.start_multi()
+        self.collect_lexical()
+        # as vitrines só são usadas no fim: começam depois das notas da IA, fora da janela que atrasa a pesquisa
+        self.start_showcase()
+        self.start_semantic_finish()
+        self.start_graph_final()
+        if self.parts:
+            self.finish_multi()
+        else:
+            self.dossie_and_modules()
+        self.collect_semantic()
+        self.collect_thesaurus()
+        self.handoffs.close(bases.ENTRADA)  # conceito sem base (erro): as vitrines seguem sem a base de entrada dele
+        self.collect_showcase()
+        for name in ("numerada", bases.CANONICA, "shown"):  # sem base numerada (relação, erro): a Neologia numera agora
+            self.handoffs.close(name)
+        self.collect_neology()
+        self.pool.shutdown(wait=False)
+        if self.sister_future is not None:  # card «Termos da pesquisa» e Família Léxica: as irmãs e as que entraram
+            try:
+                used = set(self.sisters_strong())
+                self.r["sisters"] = [{**x, **({"used": True} if x["term"] in used else {})}
+                                     for x in self.sister_future.result()]
+            except Exception:  # noqa: BLE001
+                log.warning("Expressões irmãs indisponíveis", exc_info=True)
+                pass
+        if self.reading:  # quantos trechos o funil avaliou e quantos cada card leu
+            self.r["reading"] = self.reading
+        self.r["llm"] = _llm_summary(self.trace, self.st, ms.decisions_usage(decisions))
+        if decisions:  # espera das chamadas à Decisions: mede as travadas no Relatório
+            self.r["decisions"] = ms.decisions_summary(decisions)
+        # citações retiradas: número inexistente e trecho que não sustenta a frase
+        self.r["citationStats"] = {**self.bank.stats, "supportChecked": self.bank.check_support}
+        job.check()
+        try:  # a grafia exibida das formas que o vocabulário do MainServer colou (hífen, parênteses, acentos)
+            from .thesaurus import hyphen
+            self.r["formDisplay"] = hyphen.display_map(self.r)
+        except Exception:  # noqa: BLE001
+            log.warning("Grafias de exibição indisponíveis", exc_info=True)
+        self.r["warnings"] = self.warnings.list()
+
+
+    # -- orquestração ------------------------------------------------------------
+    def orchestrate(self) -> dict[str, Any]:
+        """O que cada aba estuda (orchestrator.py): a tabela e, com a leitura da porteira, o diretor por cima."""
+        pair = self.parts if self.parts else []
+        base = orchestrator.table(self.plan, self.term, pair)
+        out = base
+        if self.plan and orchestrator.wanted(self.plan):
+            t0 = time.perf_counter()
+            model, effort = role_model(self.st, "orquestrador")
+            out = orchestrator.direct(self.plan, self.st.get("porteiraTyped") or self.term, base, pair,
+                                      trace=self.tagged("orquestrador"), cache=_cache_mode(self.st),
+                                      model=model, effort=effort)
+            out["ms"] = round(1000 * (time.perf_counter() - t0))
+        if self.orch_fallback is not None:  # chegou depois do prazo: as abas já seguiram a tabela, e é ela que vale
+            self.orch_fallback["diretorMs"] = out.get("ms")
+            return self.orch_fallback
+        self.r["orchestration"] = out
+        self.job.touch_result()
+        return out
+
+
+    def orch(self) -> dict[str, Any]:
+        """A orquestração pronta; o diretor tem até orchestrator.DEADLINE s, e depois a pesquisa segue com a tabela."""
+        if self.orch_future is not None:
+            try:
+                return self.orch_future.result(timeout=orchestrator.DEADLINE)
+            except Exception:  # noqa: BLE001 — lento ou com erro: a tabela
+                log.warning("Orquestrador sem resposta a tempo; segue a tabela", exc_info=True)
+        if self.orch_fallback is None:
+            self.orch_fallback = orchestrator.table(self.plan, self.term, self.parts or [])
+            self.orch_fallback["erro"] = "o diretor não respondeu a tempo"
+            self.r["orchestration"] = self.orch_fallback
+        return self.orch_fallback
+
+
+    def tab(self, name: str) -> dict[str, Any]:
+        """A instrução do orquestrador para uma aba (alcance, termos, objetivo…)."""
+        return (self.orch().get("abas") or {}).get(name) or {}
+
+
+    def timed_bump(self, sid: str, frac: float, t0: float, typical_ms: float, to: float = 0.95) -> None:
+        """Parte concluída de uma etapa feita de partes em paralelo, sem medida por dentro: o pill vai pelo menos a
+        `frac` e segue pelo tempo que ainda falta da duração típica (nunca recua: Job.estimate)."""
+        left = max(1500.0, typical_ms - 1000 * (time.perf_counter() - t0))
+        self.job.estimate(sid, min(frac, to), left, to)
+
+
+    def tagged(self, step: str, card: str | None = None) -> "StepTrace":
+        """O `trace` da pesquisa com cada chamada marcada pela etapa (tokens e custo por etapa no Relatório)."""
+        return StepTrace(self.trace, step, getattr(self.job, "prompts", None), card)

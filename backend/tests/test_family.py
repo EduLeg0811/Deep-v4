@@ -1,0 +1,120 @@
+"""Família léxica (aba Família Léxica): radical, prefixos com elisão, sufixos, árvore de derivação e locuções."""
+from app import family
+from app.thesaurus import service
+from app.thesaurus.thesaurus import Thesaurus
+
+
+def _term(term, docs, forms=()):
+    return {"term": term, "docs": docs, "origins": ["titulo"], "forms": [
+        {"form": f, "kind": k, "docs": d} for k, f, d in forms]}
+
+
+def _setup(monkeypatch):
+    th = Thesaurus({
+        "assedio": _term("Assédio", 400, [("variant", "assedios", 300), ("variant", "assediologia", 70),
+                                          ("prefixed", "autoassedio", 30), ("compound", "assediadoras", 200),
+                                          ("compound", "assedioextrafisico", 18)]),
+        "assedialidade": _term("Assedialidade", 130),
+        "desassedialidade": _term("Desassedialidade", 70),
+        "autodesassedialidade": _term("Autodesassedialidade", 50),
+        "megassediador": _term("Megassediador", 190),
+        "assediador": _term("Assediador", 500),
+        "assedio interconsciencial": _term("Assédio interconsciencial", 90),
+        "consistencia": _term("Consistência", 80),
+        "extrafisico": _term("Extrafísico", 900),  # a outra palavra da junção assédio + extrafísico
+    })
+    family._cache.clear()
+    family._words = None
+    monkeypatch.setattr(service, "current", lambda: th)
+    monkeypatch.setattr(family, "_corpus_words", lambda root, word: [])  # sem o vocabulário do MainServer
+
+
+def test_prefixes_with_elision():
+    assert family.parse_prefixes("meg") == ["mega"]
+    assert family.parse_prefixes("autodes") == ["auto", "des"]
+    assert family.parse_prefixes("quadrinter") == ["quadri", "inter"]
+    assert family.parse_prefixes("xyz") is None
+
+
+def test_prefixes_with_doubled_consonant():
+    # prefixo terminado em vogal + r/s: a consoante dobra (autorrecin, autossacrifício, megarrecexologia)
+    assert family.parse_prefixes("autor", "recin") == ["auto"]
+    assert family.parse_prefixes("autos", "sacrific") == ["auto"]
+    assert family.parse_prefixes("automegar", "recex") == ["auto", "mega"]
+    assert family.parse_prefixes("autor", "assed") is None  # sem r no radical, «autor» não é auto- (outra palavra)
+    assert family.parse_prefixes("g", "recex") is None      # grecex: sigla de grupo + recéxis, segue composto
+
+
+def test_doubled_consonant_family(monkeypatch):
+    th = Thesaurus({
+        "recin": _term("Recin", 275, [("variant", "recins", 108), ("variant", "recinologia", 81)]),
+        "autorrecin": _term("Autorrecin", 19),
+        "autorrecinologia": _term("Autorrecinologia", 39),
+    })
+    family._cache.clear()
+    family._words = None
+    monkeypatch.setattr(service, "current", lambda: th)
+    by = {m["form"]: m for m in family.build("recin")["members"]}
+    assert by["autorrecin"]["kind"] == "prefixo" and by["autorrecin"]["prefixes"] == ["auto"]
+    assert by["autorrecinologia"]["prefixes"] == ["auto"] and by["autorrecinologia"]["suffix"] == "ologia"
+    assert by["autorrecinologia"]["parent"] == "recinologia"
+    assert not any(m["kind"] == "composto" for m in by.values())
+
+
+def test_chained_suffixes_and_new_prefixes():
+    base = {"is", "i", "iss", ""}
+    assert family.classify_suffix("ibilidade", base) == "idade"            # recex-ibil-idade
+    assert family.classify_suffix("aticologico", base) == "ologico"        # ressom-átic-ológico
+    assert family.classify_suffix("iometrica", base) == "ico"              # consciênci-o-métr-ica
+    assert family.classify_suffix("ificacao", base) == "cao"               # exempl-ific-a-ção
+    assert family.classify_suffix("ocarmica", base) == "+"                 # grup-o-cármica: junção, não derivado
+    assert family.parse_prefixes("in", "consc") == ["in"]
+    assert family.parse_prefixes("ir", "real") == ["i"]                    # i + rr: irrealidade
+    assert family.parse_prefixes("i", "matur") == ["i"]
+    assert family.parse_prefixes("i", "dent") is None                      # «i» só diante de l, m, n, r
+    assert family.parse_prefixes("sobre", "viv") == ["sobre"]
+
+
+def test_compound_needs_another_word():
+    vocab = ({"carma", "arbitrio", "somatica", "mental", "fisica"}, {"carm", "arbitri", "somatic", "fisic"})
+    assert family.joins_word("", "ocarmica", vocab)                        # grup-o-cármica (de carma)
+    assert family.joins_word("", "afisicamente", vocab)                    # extr-a-fisicamente (de física)
+    assert family.joins_word("", "earbitrio", vocab)                       # livr-e-arbítrio
+    assert family.joins_word("mental", "", vocab)                          # mental + soma
+    assert not family.joins_word("", "eramento", vocab, "temperamento", "tempo")  # temperamento em Tempo
+    assert family.joins_word("", "ocarmicas", ({"x"}, set()), "grupocarmicas", "grupo")  # começa por «grupo»
+    assert family.joins_word("", "ossomatica", vocab)                      # energ-o-ssomática: s dobrado
+    assert not family.joins_word("es", "", vocab)                          # estudo: «es» não é palavra
+
+
+def test_root_and_suffixes():
+    assert family.root_of("assedio", ["assedios", "assediologia"]) == "assed"
+    assert family.root_of("proexis", ["proexologia", "proexista"]) == "proex"
+    base = {"io", "i", "ios", ""}
+    assert family.classify_suffix("ios", base) is None
+    assert family.classify_suffix("ialidade", base) == "idade"
+    assert family.classify_suffix("iadoras", base) == "dor"
+    assert family.classify_suffix("ioextrafisico", base) == "+"
+
+
+def test_build_family(monkeypatch):
+    _setup(monkeypatch)
+    out = family.build("assedio")
+    by = {m["form"]: m for m in out["members"]}
+    assert out["root"] == "assed" and out["rootDisplay"] == "asséd"
+    assert by["assedio"]["head"] and by["assedio"]["term"] == "Assédio"
+    assert by["megassediador"]["prefixes"] == ["mega"] and by["megassediador"]["parent"] == "assediador"
+    assert by["autodesassedialidade"]["parent"] == "desassedialidade"
+    assert by["desassedialidade"]["parent"] == "assedialidade"
+    assert by["autoassedio"]["term"] == "autoassédio"  # o acento da cabeça depois do prefixo
+    assert "assedioextrafisico" in by and by["assedioextrafisico"]["kind"] == "composto"
+    assert "consistencia" not in by
+    assert out["lineage"] == ["assedio", "assedialidade", "desassedialidade", "autodesassedialidade"]
+    assert [p["term"] for p in out["phrases"]] == ["Assédio interconsciencial"]
+    assert {b["label"] for b in out["prefixes"]} >= {"mega-", "auto-", "des-"}
+    assert out["heat"] is None  # sem obras escolhidas
+
+
+def test_unknown_term(monkeypatch):
+    _setup(monkeypatch)
+    assert family.build("xyzzy")["found"] is False

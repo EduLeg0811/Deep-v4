@@ -1,0 +1,155 @@
+import { Award, BookOpen, Compass, GitCompareArrows, Globe2, Layers, LibraryBig, ListTree, Quote, Scale, Sparkles, Sprout, Telescope, Waypoints } from "lucide-react";
+import { type ReactNode } from "react";
+import { useReveal } from "../ShowMore";
+import { fold, InlineCorpus } from "../../lib/text";
+import type { ModuleResult } from "../../lib/types";
+import { cx } from "../ui";
+
+export const MODULE_ICONS: Record<string, ReactNode> = {
+  definicao_editorial: <Quote size={14} />,
+  definicao_lexicografica: <BookOpen size={14} />,
+  etimologia: <Sprout size={14} />,
+  sinonimia: <Layers size={14} />,
+  sinonimologia: <LibraryBig size={14} />,
+  analogias_campos: <Compass size={14} />,
+  analogias_parafatos: <Sparkles size={14} />,
+  analogias_atributos: <Award size={14} />,
+  analogias_antagonicos: <Scale size={14} />,
+  termos_associados: <Waypoints size={14} />,
+  desambiguacao: <GitCompareArrows size={14} />,
+  especialidades: <Telescope size={14} />,
+  traducao: <Globe2 size={14} />,
+  cognatos: <ListTree size={14} />,
+};
+export const MODULE_ORDER = Object.keys(MODULE_ICONS);
+// rótulo enquanto o módulo ainda não chegou
+export const MODULE_LABELS: Record<string, string> = {
+  analogias_campos: "Especialidades Conscienciológicas", analogias_parafatos: "Parafatos e Fenômenos Correlatos",
+  analogias_atributos: "Atributos Conscienciais e Posturas", analogias_antagonicos: "Antonimologia",
+  definicao_editorial: "Definição Editorial", definicao_lexicografica: "Definição Lexicográfica", etimologia: "Etimologia",
+  sinonimia: "Sinonímia", sinonimologia: "Sinonimologia",
+  termos_associados: "Termos Associados", desambiguacao: "Desambiguação", especialidades: "Relações Interdisciplinares",
+  traducao: "Tradução", cognatos: "Cognatos",
+};
+// módulos sobre o conceito (não vão para a Terminologia, que é só linguística), na ordem de leitura: definir › aplicar ›
+// delimitar › ampliar
+export const APROF_MODULES = ["sinonimologia", "analogias_parafatos", "analogias_atributos", "desambiguacao", "analogias_antagonicos", "analogias_campos", "especialidades"];
+// deles, os que nomeiam o conceito no corpus (outros nomes, os opostos): ficam na aba Neologia (1.4.135)
+export const NEO_MODULES = ["sinonimologia", "analogias_antagonicos"];
+// deles, os que ligam o conceito a outros campos: ficam na aba Interrelações (os demais, na Compreensão)
+export const INTER_MODULES = ["analogias_campos", "especialidades"];
+
+// cards renomeados: o título atual vale também para as pesquisas salvas com o nome antigo
+const RENAMED = ["especialidades", "analogias_campos", "analogias_antagonicos"];
+
+/** Título do card (nos renomeados, sempre o atual do app). */
+export function moduleTitle(key: string, mod?: ModuleResult): string {
+  return RENAMED.includes(key) ? MODULE_LABELS[key] : mod?.label || MODULE_LABELS[key] || key.replace("_", " ");
+}
+
+/** Pesquisas anteriores à 1.4.56: a Sinonímia lia o corpus e citava [T#]; é a atual Sinonimologia (Compreensão). */
+export function legacySinonimia(mods: Record<string, ModuleResult>): Record<string, ModuleResult> {
+  if (!mods.sinonimia || mods.sinonimologia) return mods;
+  const { sinonimia, ...rest } = mods;
+  return { ...rest, sinonimologia: { ...sinonimia, label: "Sinonimologia" } };
+}
+
+/** Pesquisas antigas guardam as Analogias num módulo só, com um título `###` por bloco: separa nos 4 atuais. */
+export function splitLegacyAnalogias(mods: Record<string, ModuleResult>): Record<string, ModuleResult> {
+  const old = mods.analogias;
+  if (!old?.content || Object.keys(mods).some((k) => k.startsWith("analogias_"))) return mods;
+  const keyOf = (h: string) => {
+    const t = fold(h);
+    return t.includes("especialidade") || t.includes("campo") ? "analogias_campos"
+      : t.includes("parafato") ? "analogias_parafatos" : t.includes("atribut") ? "analogias_atributos"
+      : t.includes("antagon") ? "analogias_antagonicos" : null;
+  };
+  const labels: Record<string, string> = {
+    analogias_campos: "Especialidades Conscienciológicas", analogias_parafatos: "Parafatos e Fenômenos Correlatos",
+    analogias_atributos: "Atributos Conscienciais e Posturas", analogias_antagonicos: "Antonimologia",
+  };
+  const out: Record<string, ModuleResult> = { ...mods };
+  delete out.analogias;
+  for (const part of old.content.split(/^#{1,6}\s+/m).slice(1)) {
+    const nl = part.indexOf("\n");
+    const key = keyOf(nl < 0 ? part : part.slice(0, nl));
+    if (key) out[key] = { ...old, label: labels[key], content: (nl < 0 ? "" : part.slice(nl + 1)).trim() };
+  }
+  return Object.keys(out).some((k) => k.startsWith("analogias_")) ? out : mods;
+}
+
+// Módulos que são listas numeradas de itens curtos; valor = nº de colunas.
+export const LIST_MODULES: Record<string, 1 | 2> = {
+  sinonimia: 2, sinonimologia: 1, traducao: 2, cognatos: 1, especialidades: 1, termos_associados: 1,
+};
+
+/** Maiúscula na primeira letra do item, depois dos marcadores de negrito/itálico. */
+export const capFirst = (s: string) => s.replace(/^([*_\s]*)(\p{L})/u, (_, pre: string, ch: string) => pre + ch.toUpperCase());
+
+/** Um item de Termos Associados: «**01.** **termo** — frase» (ou só o termo, nos candidatos sem descrição). */
+function assocItem(line: string): { term: string; gloss: string } {
+  const body = line.replace(/^\**\s*\d{1,2}[.)]\s*\**\s*/, "");
+  const m = body.match(/^\*\*(.+?)\*\*\s*(?:[—–:-]\s*)?(.*)$/);
+  if (m) return { term: m[1].trim(), gloss: m[2].trim() };
+  const [t, ...g] = body.split(/\s+[—–]\s+/);
+  return { term: t.replace(/\s*\(\d+\)\s*$/, "").trim(), gloss: g.join(" — ").trim() };
+}
+
+/** Termos Associados: 20 de início (os descritos pela IA, completados pelos candidatos seguintes) e o resto no "Mostrar mais".
+ *  `pill`: o que vai no fim de cada item, pelo termo dele (desde a 1.4.143, o pill dos trechos dos encontrados).
+ *  1.4.154: no formato das listas da Neologia («•», o termo em negrito, «:» e a frase); `exclude`: os termos que outros
+ *  cards já mostram (derivados, locuções, formas), sem acento, que saem desta lista. */
+export function AssocList({ text, more, pill, exclude }: {
+  text: string; more?: string; pill?: (term: string) => ReactNode; exclude?: Set<string>;
+}) {
+  const split = (t?: string) => (t ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const all = split(text);
+  const notes = all.filter((l) => !/^\**\s*\d/.test(l));
+  // 20 de início: se a IA descreveu menos, os candidatos seguintes (sem descrição) completam
+  const pool = [...all.filter((l) => /^\**\s*\d/.test(l)), ...split(more)].map(assocItem)
+    .filter((x) => x.term && !exclude?.has(fold(x.term)));
+  const { visible, footer } = useReveal(pool.slice(0, 20), pool.slice(20));
+  return (
+    <>
+      {!pool.length ? <p className="text-sm text-muted">Os termos associados já estão nos cards acima.</p> : (
+        <ul className="space-y-1.5">
+          {visible.map((x, i) => (
+            <li key={i} className="flex items-baseline gap-2">
+              <span aria-hidden className="text-muted">•</span>
+              <span className="prose-cons min-w-0 flex-1">
+                <strong className="font-semibold text-ink">{capFirst(x.term)}</strong>
+                {x.gloss && <>: <InlineCorpus text={x.gloss.charAt(0).toLowerCase() + x.gloss.slice(1)} /></>}
+              </span>
+              {pill && <span className="shrink-0">{pill(x.term)}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {footer}
+      {notes.length > 0 && <div className="mt-2 text-xs text-muted"><InlineCorpus text={notes.join(" ")} /></div>}
+    </>
+  );
+}
+
+/** Lista "01. item" (com ou sem negrito no número) em 1 ou 2 colunas, lida de cima para baixo; `trail`: algo à direita
+ *  de cada item, pelo texto dele (sem o número). */
+export function NumberedList({ text, columns, trail }: { text: string; columns: boolean; trail?: (line: string) => ReactNode }) {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  return (
+    <ol className={cx("prose-cons !m-0 list-none !pl-0", columns && "sm:columns-2 sm:gap-10")}>
+      {lines.map((line, i) => {
+        const m = line.match(/^\**\s*(\d{1,2})[.)]\s*\**\s*(.*)$/);
+        // Itens sem número (resultados antigos) recebem numeração sequencial.
+        const num = m ? m[1].padStart(2, "0") : String(i + 1).padStart(2, "0");
+        const end = trail?.(m ? m[2] : line);
+        return (
+          <li key={i} className="!my-0 flex break-inside-avoid gap-2.5 py-[calc(0.25rem*var(--prose-pgap,1))]">
+            <span className="w-6 shrink-0 pt-[0.2em] text-right font-sans text-[0.78rem] tabular-nums text-[var(--tone)] opacity-80">{num}</span>
+            <span className="min-w-0 flex-1"><InlineCorpus text={m ? m[2] : line} /></span>
+            {end && <span className="shrink-0 pt-[0.15em]">{end}</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

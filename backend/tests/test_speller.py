@@ -1,0 +1,155 @@
+import json
+
+from app import speller
+
+
+def test_boolean_and_long_phrases_pass_through(monkeypatch):
+    monkeypatch.setattr(speller.ms, "decide", lambda *a, **k: (_ for _ in ()).throw(AssertionError("não deve chamar")))
+    assert not speller.check('projeção AND "tenepes"')["changed"]
+    assert not speller.check("uma frase com mais de oito palavras para não ser corrigida aqui")["changed"]
+
+
+def test_well_spelled_skips_llm(monkeypatch):
+    monkeypatch.setattr(speller.ms, "decide", lambda *a, **k: [{"probability": 0.1}])
+    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: (_ for _ in ()).throw(AssertionError("não deve gerar")))
+    assert speller.check("holopensene")["term"] == "holopensene"
+
+
+def test_corrects_and_survives_failure(monkeypatch):
+    monkeypatch.setattr(speller.ms, "decide", lambda *a, **k: [{"probability": 0.9}])
+    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: json.dumps({"termo": "moréxis", "corrigido": True, "motivo": "Acrônimo"}))
+    r = speller.check("morex")
+    assert r["changed"] and r["term"] == "moréxis" and r["original"] == "morex"
+    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("fora do ar")))
+    assert speller.check("morex") == {"term": "morex", "original": "morex", "changed": False, "reason": ""}
+
+
+def test_unrelated_replacement_is_discarded(monkeypatch):
+    monkeypatch.setattr(speller.ms, "decide", lambda *a, **k: [{"probability": 0.9}])
+    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: json.dumps({"termo": "projeciologia", "corrigido": True, "motivo": "x"}))
+    assert not speller.check("amparador")["changed"]  # troca de termo, não correção de grafia
+    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: json.dumps({"termo": "cosmoética", "corrigido": True, "motivo": "acento"}))
+    assert speller.check("cosmoetica")["term"] == "cosmoética"
+
+
+def test_slow_ai_does_not_hold_the_search(monkeypatch):
+    import time
+
+    monkeypatch.setattr(speller, "DEADLINE", 0.2)
+    def slow(*a, **k):
+        time.sleep(1)
+        return [{"probability": 0.1}]  # chega depois do prazo (e "bem grafado": não segue para o LLM real)
+
+    monkeypatch.setattr(speller.ms, "decide", slow)
+    t0 = time.perf_counter()
+    r = speller.check("morex")
+    assert time.perf_counter() - t0 < 0.8 and r["term"] == "morex" and not r["changed"]
+
+
+def test_canonical_head_skips_ai(monkeypatch):
+    from app.thesaurus import service
+    from app.thesaurus.thesaurus import Thesaurus
+
+    th = Thesaurus({"cosmoetica": {"term": "cosmoética", "docs": 9, "origins": ["ec"], "forms": []},
+                    "tenepes": {"term": "tenepes", "docs": 9, "origins": ["ec"], "forms": []}})
+    monkeypatch.setattr(service, "current", lambda: th)
+    def boom(*a, **k):
+        raise AssertionError("não deve chamar a IA")
+
+    monkeypatch.setattr(speller.ms, "decide", boom)
+    assert not speller.check("cosmoética")["changed"]  # escrito como o termo-cabeça
+    assert not speller.check("tenepes de cosmoética")["changed"]  # cada palavra canônica ou vazia de sentido
+    monkeypatch.setattr(speller.ms, "decide", lambda *a, **k: [{"probability": 0.9}])
+    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: json.dumps({"termo": "cosmoética", "corrigido": True, "motivo": "acento"}))
+    assert speller.check("cosmoetica")["term"] == "cosmoética"  # sem acento ≠ canônico: a IA corrige
+
+
+def test_corpus_spelling_fixes_accents_without_ai(monkeypatch):
+    from app.thesaurus import service
+    from app.thesaurus.thesaurus import Thesaurus
+
+    th = Thesaurus({"assedio": {"term": "Assédio", "docs": 9, "origins": ["ec"], "forms": []},
+                    "ev": {"term": "EV", "docs": 9, "origins": ["ec"], "forms": []}})
+    monkeypatch.setattr(service, "current", lambda: th)
+    monkeypatch.setattr(speller.ms, "decide", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sem IA")))
+    r = speller.check("Assedio")
+    assert r["changed"] and r["term"] == "Assédio" and r["original"] == "Assedio"
+    assert speller.check("assedio")["term"] == "assédio"  # a caixa do digitado fica
+    assert speller.check("assedio de ev")["term"] == "assédio de EV"  # sigla fica como no corpus
+    assert not speller.check("ev")["changed"] and not speller.check("Assédio")["changed"]
+
+
+def test_glossary_choice_drops_numbered_chapter_titles(monkeypatch):
+    """Título numerado de capítulo («288. TÉCNICA…») é o mesmo termo de outra opção: não vira opção à parte."""
+    monkeypatch.setattr(speller.ms, "term_context", _ctx("Circulação fechada de energias", [
+        "Circulação fechada de energias", "Técnica da Circulação Fechada de Energias",
+        "288. TÉCNICA DA CIRCULAÇÃO FECHADA DE ENERGIAS", "12) PROJEÇÃO CONSCIENTE ASSISTIDA", "EV"]))
+    terms = [o["term"] for o in speller.glossary_choice("circulação fechada")["options"]]
+    assert terms == ["Circulação fechada de energias", "Técnica da Circulação Fechada de Energias",
+                     "Projeção consciente assistida", "EV"]
+    assert speller._tidy("288. TÉCNICA DA CIRCULAÇÃO") == "Técnica da circulação"
+
+
+def _ctx(matched, related=(), has=True, context=""):
+    """Entrada literal (conferida no corpus): a única que o modo canônico, o padrão da porteira, aceita."""
+    text = context or f"{matched}: definição."
+    return lambda term, **kw: {"has_cons_meaning": has, "matched_term": matched, "related_terms": list(related),
+                               "context": text, "kind": "canonica", "verification": "exact",
+                               "definitions": [{"id": "d", "text": text, "citation": "Obra · p. 1",
+                                                "source": {"work_title": "Obra"}}]}
+
+
+def test_glossary_asks_when_matched_term_differs(monkeypatch):
+    monkeypatch.setattr(speller.ms, "term_context", _ctx("Sursum Conscientia", ["Sursum Conscientia"], context="Saudação extrafísica."))
+    g = speller.glossary_choice("sursum")
+    assert g["original"] == "sursum"
+    assert [o["term"] for o in g["options"]] == ["Sursum Conscientia"]
+    assert g["options"][0]["recommended"] and g["options"][0]["note"]
+
+
+def test_glossary_offers_other_entries(monkeypatch):
+    monkeypatch.setattr(speller.ms, "term_context", _ctx("EV Tríplice", ["EV Tr\u00ad\u00edplice", "EV Instantâneo", "ev", "Laboratório do EV", "Quarta", "Quinta"]))
+    terms = [o["term"] for o in speller.glossary_choice("ev")["options"]]
+    assert terms[:2] == ["EV Tríplice", "EV Instantâneo"] and "ev" not in terms and len(terms) <= 4
+
+
+def test_glossary_silent_when_same_term_or_unknown(monkeypatch):
+    monkeypatch.setattr(speller.ms, "term_context", _ctx("Proéxis"))
+    assert speller.glossary_choice("proexis") is None  # só acento
+    monkeypatch.setattr(speller.ms, "term_context", _ctx("", has=False))
+    assert speller.glossary_choice("xyz") is None
+    monkeypatch.setattr(speller.ms, "term_context", lambda t: (_ for _ in ()).throw(RuntimeError("fora")))
+    assert speller.glossary_choice("sursum") is None
+    assert speller.glossary_choice('a AND "b"') is None
+
+
+def test_corpus_synonyms_keep_only_terms_found_in_corpus(monkeypatch):
+    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: json.dumps(
+        {"sinonimos": ["Comunidade Extrafísica", "comunex", "Cidade Inventada", "Comunidade Extrafísica"]}))
+    monkeypatch.setattr(speller, "_in_corpus", lambda c, version="active": c == "Comunidade Extrafísica")
+    assert speller.corpus_synonyms("Comunex") == ["Comunidade Extrafísica"]
+
+
+def test_corpus_synonyms_fail_quiet(monkeypatch):
+    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("fora")))
+    assert speller.corpus_synonyms("comunex") == []
+    assert speller.corpus_synonyms('a AND "b"') == []
+
+
+def test_choice_offers_synonyms_even_without_glossary_entry(monkeypatch):
+    monkeypatch.setattr(speller.ms, "term_context", _ctx("", has=False))
+    g = speller.glossary_choice("Comunex", ["Comunidade Extrafísica"])
+    assert [(o["term"], o["kind"], o["recommended"]) for o in g["options"]] == [("Comunidade Extrafísica", "synonym", True)]
+
+
+def test_choice_mixes_glossary_and_synonyms(monkeypatch):
+    monkeypatch.setattr(speller.ms, "term_context", _ctx("Comunex", ["Comunex"]))
+    g = speller.glossary_choice("comunexx", ["Comunidade Extrafísica", "comunex"])
+    assert [o["kind"] for o in g["options"]] == ["glossary", "synonym"]
+
+
+def test_synonym_goes_before_lookalike_glossary_entry(monkeypatch):
+    monkeypatch.setattr(speller.ms, "term_context", _ctx("Comunexologia", ["Comunexologia"]))
+    g = speller.glossary_choice("Comunex", ["Comunidade Extrafísica"], mode="full")  # Comunexologia: entrada da IA
+    assert [o["term"] for o in g["options"]] == ["Comunidade Extrafísica", "Comunexologia"]
+    assert g["options"][0]["recommended"] and not g["options"][1]["recommended"]

@@ -1,0 +1,210 @@
+"""Utilidades de texto: normalização, casamento do termo e Markdown inline do corpus."""
+from __future__ import annotations
+
+import re
+import unicodedata
+
+_OPERATORS = {"and", "or", "not", "e", "ou", "nao"}
+
+
+def strip_accents(value: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", value) if unicodedata.category(c) != "Mn")
+
+
+def norm(value: str) -> str:
+    """Minúsculas, sem acentos, sem marcação Markdown, espaços colapsados."""
+    value = strip_accents(str(value or "").lower()).replace("*", "")
+    value = re.sub(r"[^\w\s-]", " ", value)
+    return re.sub(r"\s+", " ", value).strip()
+
+
+_BOOL_CHARS = re.compile(r'[&|!*()"]')
+
+
+def to_engine_syntax(query: str) -> str:
+    """Aceita também AND/OR/NOT (E/OU/NÃO) e converte para & | ! do MainServer."""
+    q = re.sub(r"\s+(AND|E)\s+", " & ", query)
+    q = re.sub(r"\s+(OR|OU)\s+", " | ", q)
+    q = re.sub(r"(^|\s|\()(NOT|NÃO|NAO)\s+", r"\1!", q)
+    return q.strip()
+
+
+def is_boolean(query: str) -> bool:
+    return bool(_BOOL_CHARS.search(query))
+
+
+_SPLIT_PREFIXES = (
+    "auto", "para", "inter", "intra", "multi", "anti", "retro", "super", "hiper",
+    "holo", "mega", "mini", "poli", "proto", "pseudo", "trans", "ultra", "des", "neo", "re", "de",
+)
+
+
+def _word_pat(w: str) -> str:
+    """Padrão regex de uma palavra normalizada; tolera espaço/hífen acidental após prefixo («de puração» no corpus)."""
+    for pref in _SPLIT_PREFIXES:
+        if w.startswith(pref) and len(w) - len(pref) >= 6:
+            return re.escape(pref) + r"[\s-]?" + re.escape(w[len(pref):])
+    return re.escape(w)
+
+
+def term_regexes(query: str) -> list[re.Pattern[str]]:
+    """Padrões (sobre texto normalizado) para os termos positivos de uma consulta booleana."""
+    phrases = re.findall(r'"([^"]+)"', query)
+    rest = re.sub(r'"[^"]+"', " ", query)
+    rest = re.sub(r"[()&|]", " ", rest)
+    rest = re.sub(r"!\s*\S+", " ", rest)  # termos negados não são destacados
+    tokens = [t for t in rest.split() if t]
+    words: list[str] = []
+    for tok in tokens:
+        star = tok.endswith("*")
+        low = norm(tok)
+        if not low or low in _OPERATORS:
+            continue
+        words.append(low + ("*" if star else ""))
+    pats: list[re.Pattern[str]] = []
+    for ph in phrases:
+        pats.append(re.compile(r"\b" + re.escape(norm(ph)) + r"\b"))
+    if len(words) > 1 and not phrases and not is_boolean(query):
+        # Termo composto simples: tratado como frase (mesma regra do MainServer).
+        pats.append(re.compile(r"\b" + re.escape(" ".join(w.replace("*", "") for w in words)) + r"\b"))
+        return pats
+    for w in words:
+        if "*" in w:
+            body = re.escape(w.replace("*", "\u0000")).replace("\u0000", r"\w*")
+            pats.append(re.compile(r"\b" + body + r"\b"))
+        else:
+            pats.append(re.compile(r"\b" + _word_pat(w) + r"\b"))
+    return pats
+
+
+def contains_term(text: str, pats: list[re.Pattern[str]]) -> bool:
+    n = norm(text)
+    return any(p.search(n) for p in pats)
+
+
+GAP = "[…]"
+
+
+def _keep_units(parts: list[str], keep: list[int], sep: str) -> str:
+    out: list[str] = []
+    last = -1
+    for i in keep:
+        if (last >= 0 and i != last + 1) or (last < 0 and i > 0):
+            out.append(GAP)
+        out.append(parts[i])
+        last = i
+    if keep and keep[-1] != len(parts) - 1:
+        out.append(GAP)
+    return sep.join(out)
+
+
+def trim_list_paragraph(text: str, pats: list[re.Pattern[str]], max_chars: int = 1400) -> tuple[str, bool]:
+    """Recorta parágrafos muito longos em torno do termo. Devolve (texto, foi_resumido).
+
+    - Parágrafo-lista (itens separados por ' | '): abertura + itens com o termo.
+    - Transcrição (linhas com '\\n'): linhas com o termo e uma linha vizinha de cada lado.
+    - Bloco corrido: frases com o termo e uma frase vizinha de cada lado.
+    """
+    text = text.replace("\r\n", "\n").strip()
+    if len(text) <= max_chars:
+        return text, False
+    if " | " in text:
+        parts = [p.strip() for p in text.split(" | ")]
+        keep = [0] + [i for i, p in enumerate(parts) if i > 0 and contains_term(p, pats)]
+        if len(keep) == len(parts):
+            return text, False
+        return _keep_units(parts, keep, " | "), True
+    if "\n" not in text:
+        focused = _focus_sentences(text, pats)
+        return focused, focused != text
+    # Transcrição: só as linhas com o termo; linhas longas são recortadas por frases.
+    lines = [p.strip() for p in text.split("\n") if p.strip()]
+    hits = [i for i, p in enumerate(lines) if contains_term(p, pats)]
+    if not hits:
+        return text, False
+    parts = [(_focus_sentences(lines[i], pats) if len(lines[i]) > 450 else lines[i]) for i in range(len(lines))]
+    out = _keep_units(parts, hits, "\n")
+    if len(out) > max_chars * 2:
+        out = _keep_units(parts, hits[:6], "\n")
+        if not out.endswith(GAP):
+            out += "\n" + GAP
+    return out, True
+
+
+_SENT_SPLIT = re.compile(r"(?<=[.!?…])\s+(?=[A-ZÀ-Ý0-9*\"“(])")
+
+
+def _focus_sentences(text: str, pats: list[re.Pattern[str]]) -> str:
+    """Frases com o termo e uma frase vizinha de cada lado; lacunas viram ' […] '."""
+    sents = [s.strip() for s in _SENT_SPLIT.split(text) if s.strip()]
+    hits = [i for i, s in enumerate(sents) if contains_term(s, pats)]
+    if not hits:
+        return text
+    keep = sorted({j for i in hits for j in (i - 1, i, i + 1) if 0 <= j < len(sents)})
+    if len(keep) == len(sents):
+        return text
+    return _keep_units(sents, keep, " ").replace(f" {GAP} ", f" {GAP} ")
+
+
+_STAR_RUN = re.compile(r"\*{1,3}")
+
+
+def inline_runs(text: str) -> list[tuple[str, bool, bool]]:
+    """Converte o Markdown inline do corpus em segmentos (texto, negrito, itálico).
+
+    Máquina de estados por corridas de asteriscos: '*' alterna itálico, '**' alterna
+    negrito, '***' alterna ambos. Funciona com aninhamentos como
+    '**Acesso ao *Conselho*** (IC)' e com ênfases intrapalavra ('Traf*a*rologia').
+    """
+    runs: list[tuple[str, bool, bool]] = []
+    bold = italic = False
+    pos = 0
+    for m in _STAR_RUN.finditer(text):
+        if m.start() > pos:
+            runs.append((text[pos:m.start()], bold, italic))
+        k = len(m.group())
+        if k == 3:
+            bold, italic = not bold, not italic
+        elif k == 2:
+            bold = not bold
+        else:
+            italic = not italic
+        pos = m.end()
+    if pos < len(text):
+        runs.append((text[pos:], bold, italic))
+    return [r for r in runs if r[0]]
+
+
+def plain(text: str) -> str:
+    return re.sub(r"\*+", "", str(text or ""))
+
+
+_DEGREE = ("inho", "inha", "zinho", "zinha", "issimo", "issima", "ona", "zao")
+
+
+def is_inflection(term: str, form: str) -> bool:
+    """`form` é flexão de `term` (número, gênero ou grau: «seriedade» → «seriedades», «conscin» → «conscins»,
+    «projeção» → «projeções», «lúcido» → «lúcida»), não um derivado que nomeia outro conceito («recin» →
+    «recinologia»). Sem acento nem caixa; só palavras simples."""
+    t, f = norm(term), norm(form)
+    if not t or not f or t == f or " " in t or " " in f:
+        return False
+    plural = {t + "s", t + "es"}
+    if t.endswith("ao"):
+        plural |= {t[:-2] + "oes", t[:-2] + "aes", t[:-2] + "aos"}
+    if t.endswith("l"):
+        plural |= {t[:-1] + "is", t[:-1] + "eis"}
+    if t.endswith("m"):
+        plural.add(t[:-1] + "ns")
+    if f in plural:
+        return True
+    gender = set()
+    if t[-1:] in ("o", "a"):
+        gender |= {t[:-1] + ("a" if t.endswith("o") else "o")}
+    if t.endswith("or"):
+        gender.add(t + "a")
+    if f in gender or f in {g + "s" for g in gender}:
+        return True
+    stem = t[:-1] if t[-1:] in "aeo" else t
+    base = f[:-1] if f.endswith("s") else f
+    return base.startswith(stem) and base[len(stem):] in _DEGREE

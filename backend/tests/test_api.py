@@ -1,0 +1,87 @@
+"""Proteções da API (sem rede): origem local, id de pesquisa validado, Word aberto e gravações em série."""
+import threading
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+
+client = TestClient(main.app)
+JOB = "20261020-120000-abcdef"
+
+
+@pytest.mark.parametrize("job_id", ["..%5Creports%5Cx", "..%5C..%5Cwindows", "abc"])
+def test_id_fora_do_formato_e_recusado(job_id):
+    assert client.get(f"/api/research/{job_id}").status_code == 422
+
+
+def test_id_valido_inexistente_da_404():
+    assert client.get(f"/api/research/{JOB}").status_code == 404
+
+
+def test_origem_de_outro_site_e_bloqueada():
+    # POST "simples" (sem corpo JSON) não passa por preflight de CORS: o bloqueio tem de ser no servidor
+    r = client.post(f"/api/research/{JOB}/open", headers={"Origin": "https://exemplo-qualquer.com"})
+    assert r.status_code == 403
+
+
+@pytest.mark.parametrize("origin", ["http://localhost:5190", "http://127.0.0.1:5190"])
+def test_origem_local_passa(origin):
+    assert client.get(f"/api/research/{JOB}", headers={"Origin": origin}).status_code == 404
+
+
+@pytest.fixture()
+def report_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
+    (tmp_path / JOB).mkdir()
+    return tmp_path / JOB
+
+
+DATA = {"result": {"docx": "Caderno.docx"}}
+
+
+def test_word_aberto_adia_e_depois_atualiza(report_dir, monkeypatch):
+    import app.report_docx as rd
+
+    def locked(_data, _path):
+        raise PermissionError(13, "arquivo em uso")
+
+    monkeypatch.setattr(rd, "build_report", locked)
+    assert main._refresh_outputs(JOB, DATA) is False
+    assert (report_dir / main.DOCX_STALE).exists()
+
+    monkeypatch.setattr(rd, "build_report", lambda _data, path: path.write_bytes(b"ok"))
+    assert main._refresh_outputs(JOB, DATA) is True
+    assert not (report_dir / main.DOCX_STALE).exists()
+    assert (report_dir / "Caderno.docx").read_bytes() == b"ok"
+
+
+def test_gravacoes_da_mesma_pesquisa_em_serie(report_dir, monkeypatch):
+    import app.report_docx as rd
+
+    active, peak = [0], [0]
+
+    def slow(_data, _path):
+        active[0] += 1
+        peak[0] = max(peak[0], active[0])
+        time.sleep(0.05)
+        active[0] -= 1
+
+    monkeypatch.setattr(rd, "build_report", slow)
+    threads = [threading.Thread(target=main._refresh_outputs, args=(JOB, DATA)) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert peak[0] == 1
+
+
+def test_foreign_host_is_rejected():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    c = TestClient(app)
+    assert c.get("/api/health", headers={"host": "evil.example:8020"}).status_code == 403
+    assert c.get("/api/health", headers={"host": "localhost:8020"}).status_code != 403

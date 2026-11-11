@@ -1,0 +1,251 @@
+"""Funções puras do tesauro (sem MainServer)."""
+from app.thesaurus import builder as b
+from app.thesaurus.text import contains_form, normalize_for_match
+from app.thesaurus.thesaurus import Thesaurus, sort_forms
+
+
+def test_normalize_for_match():
+    assert normalize_for_match("Cosmoética, Proéxis!") == "cosmoetica proexis"
+    assert normalize_for_match("Ano-Base") == "ano base"
+
+
+def test_contains_form_whole_word():
+    assert contains_form("o estado vibracional forte", "estado vibracional")
+    assert not contains_form("autoproexis", "proexis")
+    assert contains_form("a proexis grupal", "proexis")
+
+
+def test_acronym_fits_and_plausible():
+    assert b._acronym_fits("ev", ["estado", "vibracional"])
+    assert not b._acronym_fits("ev", ["vibracional", "estado"])
+    assert b._acronym_fits("tenepes", ["tarefa", "energetica", "pessoal"])
+    assert not b._plausible_acronym("proexis", ["pro", "exis"])
+    assert b._plausible_acronym("ev", ["estado", "vibracional"])
+
+
+def test_mine_acronyms_both_formats():
+    assert ("ev", "estado vibracional") in b.mine_acronyms("O estado vibracional (EV) é útil.")
+    assert ("ev", "estado vibracional") in b.mine_acronyms("A técnica do EV (estado vibracional) é útil.")
+
+
+def test_suffix_kind():
+    assert b.suffix_kind("tenepes", "tenepessista") == "variant"
+    assert b.suffix_kind("tenepes", "tenepessografologia") == "compound"
+    assert b.suffix_kind("tenepes", "tenepesx") is None
+    assert b.suffix_kind("tenepes", "tenepes") == "variant"
+
+
+def test_phrase_plural():
+    assert b.phrase_plural("estado vibracional") == "estados vibracionais"
+    assert b.phrase_plural("projecao do corpo") == "projecoes do corpos"
+
+
+def test_parse_synonym_block_with_opening_phrase():
+    text = "**Fatologia**. x. **Sinonímia**: Expressões equivalentes ao Estado Vibracional: 1. EV; 2. Vibração (Waldo); 3. Eis a lista."
+    target, items = b.parse_synonym_block("12. Estado Vibracional", text)
+    assert target == "estado vibracional"
+    assert items == ["vibracao"]  # "ev" tem < 3 letras
+
+
+def test_parse_synonym_block_plain_title():
+    text = "**Sinonímia**. 1. Autoconsciência; 2. Lucidez."
+    assert b.parse_synonym_block("Cosmoética ou Moral", text) == ("cosmoetica", ["autoconsciencia", "lucidez"])
+    assert b.parse_synonym_block("X", "sem seção") is None
+
+
+def test_thesaurus_head_of_and_order():
+    forms = [{"form": "b", "docs": 1, "kind": "variant"}, {"form": "a", "docs": 5, "kind": "expansion"},
+             {"form": "c", "docs": 9, "kind": "variant"}]
+    assert [f["form"] for f in sort_forms(forms)] == ["a", "c", "b"]
+    t = Thesaurus({"amparador": {"term": "Amparador", "origins": ["ec"],
+                                 "forms": [{"form": "amparadores", "docs": 3, "kind": "variant"}]}})
+    assert t.resolve("amparadores") == "amparador" and t.resolve("zzz") is None and t.is_field_term("amparador")
+    assert len(Thesaurus.load("/nao/existe.json")) == 0
+
+
+def test_service_lookup(tmp_path, monkeypatch):
+    import json
+
+    from app.thesaurus import service
+
+    path = tmp_path / "t.json"
+    path.write_text(json.dumps({"meta": {"built_at": "x"}, "terms": {"tenepes": {
+        "term": "Tenepes", "docs": 9, "origins": ["glossary"],
+        "forms": [{"form": "tenepessista", "docs": 3, "kind": "variant"},
+                  {"form": "tarefa energetica pessoal", "docs": 5, "kind": "expansion"}]}}}), encoding="utf-8")
+    monkeypatch.setattr(service, "THESAURUS_PATH", path)
+    monkeypatch.setattr(service, "_cache", None)
+    res = service.lookup("Tenepes!")
+    assert res["found"] and [g["kind"] for g in res["groups"]] == ["expansion", "variant"]
+    miss = service.lookup("tene")
+    assert not miss["found"] and miss["suggestions"][0]["term"] == "Tenepes"
+    monkeypatch.setattr(service, "THESAURUS_PATH", tmp_path / "nao.json")
+    assert service.lookup("x")["available"] is False
+
+
+def _th():
+    t = lambda term, docs, forms=(), origins=("ec",): {"term": term, "docs": docs, "origins": list(origins), "forms": list(forms)}  # noqa: E731
+    return Thesaurus({
+        "estado vibracional": t("Estado Vibracional", 504, [{"form": "ev", "docs": 411, "kind": "expansion"},
+                                                          {"form": "ev99", "docs": 1, "kind": "variant"}]),
+        "tenepes": t("Tenepes", 1411, [{"form": "tenepessista", "docs": 365, "kind": "variant"},
+                                       {"form": "tenepessografologia", "docs": 2, "kind": "compound"}]),
+        "assistencia": t("Assistência", 3000, origins=("lo",)),
+        "amparador": t("Amparador", 1134, origins=("ec",)),
+    })
+
+
+def test_find_concepts_and_classify():
+    from app.thesaurus import expand as ex
+
+    th = _th()
+    assert ex.find_concepts("estado vibracional", th) == (["estado vibracional"], [])
+    concepts, free = ex.find_concepts("o que é o estado vibracional e a tenepes", th)
+    assert concepts == ["estado vibracional", "tenepes"] and free == []
+    assert ex.find_concepts("tenepessista", th)[0] == ["tenepes"]  # flexão resolve para a cabeça
+    assert ex.find_concepts("zzzkk", th) == (["zzzkk"], [])
+    assert ex.classify('"estado vibracional"', 1) == "phrase"
+    assert ex.classify("o que é tenepes?", 1) == "question"
+    assert ex.classify("tenepes e amparador", 2) == "relation"
+    assert ex.classify("tenepes", 1) == "term"
+
+
+def test_expand_layers_and_defaults():
+    from app.thesaurus import expand as ex
+
+    out = ex.expand_query("tenepes", _th())
+    layers = {l["kind"]: l for l in out["concepts"][0]["layers"]}
+    assert layers["exact"]["forms"][0]["on"] and layers["variant"]["weight"] == 0.9
+    assert not layers["compound"]["forms"][0]["on"]          # desligada por padrão
+    forms = dict(ex.active_forms(out))
+    assert forms == {"tenepes": 1.0, "tenepessista": 0.9}
+    ev = ex.expand_query("estado vibracional", _th())["concepts"][0]
+    assert [f["form"] for l in ev["layers"] if l["kind"] == "expansion" for f in l["forms"]] == ["ev"]
+    assert all("ev99" != f["form"] for l in ev["layers"] for f in l["forms"])   # dígitos ignorados
+
+
+def test_relation_map_lift_and_filters():
+    from app.thesaurus import relations as rel
+
+    th = _th()
+    th.terms["amparador"]["docs"] = 100
+    texts = ["O tenepes conta com o amparador.", "tenepes e amparador juntos", "a tenepes com amparador e assistencia"] + \
+            ["tenepes sozinha"] * 5
+    out = rel.relation_map(["tenepes"], texts, th, total_docs=10000)
+    terms = [r["term"] for r in out["related"]]
+    assert terms == ["amparador"]                 # assistencia é origem fraca; o próprio conceito é excluído
+    assert out["related"][0]["lift"] == round((3 / 8) / (100 / 10000), 2)
+    assert rel.relation_map(["tenepes"], texts[:2], th, 10000)["related"] == []   # co < 3
+
+
+def test_paragraphs_pair_filter(monkeypatch):
+    from app import mainserver as ms
+    from app.thesaurus import service
+
+    rows = [{"sourceId": "lo", "sourceLabel": "LO", "title": "t", "page": "1", "text": "O tenepes e o Ofiéx."},
+            {"sourceId": "lo", "sourceLabel": "LO", "title": "t", "page": "2", "text": "Só tenepes aqui."}]
+    seen: list = []
+    monkeypatch.setattr(ms, "occurrences_forms", lambda term, variants, size, cursor="", source_ids=None: seen.append(source_ids) or {"totalFound": 2, "results": rows})
+    both = service.paragraphs(["tenepes"], ["ofiex"], 10)
+    assert both["total"] == 1 and both["results"][0]["page"] == "1"
+    plain = service.paragraphs(["tenepes"], [], 10)
+    assert plain["total"] == 2 and len(plain["results"]) == 2
+    # o termo com os dois conceitos da relação: os dois grupos precisam estar no parágrafo
+    rows.append({"sourceId": "lo", "sourceLabel": "LO", "title": "t", "page": "3", "text": "Tenepes, Ofiéx e amparador."})
+    trio = service.paragraphs(["tenepes"], ["ofiex"], 10, None, ["amparador"])
+    assert [r["page"] for r in trio["results"]] == ["3"]
+    service.paragraphs(["tenepes"], [], 10, ["lo", "dac"])
+    assert seen[-1] == ["lo", "dac"]
+
+
+def test_lexical_query_match_modes():
+    from app.pipeline import lexical_query
+
+    assert lexical_query("projeção astral", "projeção astral", {})[0] == "projeção astral"
+    assert lexical_query("projeção astral", "projeção astral", {"lexicalMatch": "all"})[0] == "projeção & astral"
+    assert lexical_query("projeção astral", "projeção astral", {"lexicalMatch": "any"})[0] == "projeção | astral"
+    assert lexical_query("projeção astral", "projeção astral", {"lexicalMatch": "phrase"})[0] == '"projeção astral"'
+    # expressão digitada à mão não é alterada
+    st = {"lexicalMatch": "any", "lexicalQuery": "a & b"}
+    assert lexical_query("x y", "a & b", st) == ("a & b", [])
+
+
+def test_lexical_query_stem():
+    from app.pipeline import lexical_query
+
+    assert lexical_query("projeção astral", "projeção astral", {"lexicalStem": True})[0] == "projeção* & astral*"
+    assert lexical_query("projeção astral", "projeção astral", {"lexicalStem": True, "lexicalMatch": "any"})[0] == "projeção* | astral*"
+    assert lexical_query("projeção", "projeção", {"lexicalStem": True})[0] == "projeção*"
+
+
+def test_scope_concept_hides_forms_without_occurrence(monkeypatch):
+    from app.thesaurus import service
+
+    class FakeStats:
+        def scoped_counts(self, forms, scope):
+            return {f: (3 if f in ("a", "b") else 0) for f in forms}
+
+    monkeypatch.setattr(service, "_corpus", lambda: FakeStats())
+    c = {"known": True, "layers": [
+        {"kind": "exact", "default": True, "weight": 1, "forms": [{"form": "a", "docs": 99, "on": True}]},
+        {"kind": "variant", "default": True, "weight": 1, "forms": [{"form": "b", "docs": 50, "on": True}, {"form": "z", "docs": 40, "on": True}]},
+        {"kind": "alias", "default": False, "weight": 1, "forms": [{"form": "y", "docs": 10, "on": False}]},
+        {"kind": "related", "default": False, "weight": 1, "forms": [{"form": "r", "docs": 7, "on": False}]},
+    ]}
+    service._scope_concept(c, ["lo"])
+    kinds = [l["kind"] for l in c["layers"]]
+    assert kinds == ["exact", "variant", "related"]  # alias ficou sem formas e sumiu
+    assert [f["form"] for f in c["layers"][1]["forms"]] == ["b"] and c["layers"][1]["forms"][0]["docs"] == 3
+    assert c["hiddenForms"] == 2 and c["inScope"] == 3
+    assert c["layers"][2]["forms"][0]["docs"] == 7  # relacionadas já vêm contadas nas obras
+
+
+def test_scope_concept_reorders_by_scoped_counts(monkeypatch):
+    """A ordem dos chips segue as contagens nas obras escolhidas, não as do corpus inteiro."""
+    from app.thesaurus import service
+
+    scoped = {"cosmoética": 40, "Cosmoética": 90, "renúncia": 13, "paradireito": 18, "impacto": 17}
+
+    class FakeStats:
+        def scoped_counts(self, forms, scope):
+            return {f: scoped.get(f, 0) for f in forms}
+
+    monkeypatch.setattr(service, "_corpus", lambda: FakeStats())
+    c = {"known": True, "layers": [
+        {"kind": "exact", "default": True, "weight": 1,
+         "forms": [{"form": "cosmoética", "docs": 900, "on": True}, {"form": "Cosmoética", "docs": 100, "on": True}]},
+        {"kind": "related", "default": False, "weight": 1, "forms": [{"form": "x", "docs": 2, "on": False}]},
+        {"kind": "synonym", "default": True, "weight": 1, "forms": [
+            {"form": "renúncia", "docs": 120, "on": True}, {"form": "paradireito", "docs": 95, "on": True},
+            {"form": "impacto", "docs": 80, "on": True}]},
+    ]}
+    service._scope_concept(c, ["lo"])
+    assert [f["docs"] for f in c["layers"][2]["forms"]] == [18, 17, 13]
+    assert [f["form"] for f in c["layers"][0]["forms"]] == ["Cosmoética", "cosmoética"]
+    assert c["inScope"] == 40  # o próprio termo, mesmo que outra grafia passe à frente
+
+
+def test_verbete_pela_sigla_e_pela_forma_por_extenso(monkeypatch):
+    from app import steps
+    from app.thesaurus import service
+
+    th = Thesaurus({
+        "estado vibracional": {"term": "Estado Vibracional", "origins": ["ec"],
+                               "forms": [{"form": "ev", "docs": 9, "kind": "expansion"}]},
+        "proexis": {"term": "Proéxis", "origins": ["ec"],
+                    "forms": [{"form": "programacao existencial", "docs": 450, "kind": "expansion"}]},
+        "cpc": {"term": "CPC", "origins": ["ec"],
+                "forms": [{"form": "codigo pessoal de cosmoetica", "docs": 9, "kind": "expansion"}]},
+        "codigo pessoal de cosmoetica": {"term": "Código Pessoal de Cosmoética", "origins": ["ec"], "forms": []},
+    })
+    monkeypatch.setattr(service, "current", lambda: th)
+    assert steps._definologia_titles("EV") == ["EV", "Estado Vibracional"]
+    assert steps._definologia_titles("Programação Existencial") == ["Programação Existencial", "Proéxis"]
+    assert steps._definologia_titles("CPC") == ["CPC", "Código Pessoal de Cosmoética"]
+
+
+def test_italico_dentro_da_palavra_nao_a_separa():
+    # o corpus grifa as letras da sigla dentro da palavra: o asterisco sai sem virar espaço
+    assert b.mine_acronyms("Gera a *reci*clagem *in*traconsciencial (recin).") == [("recin", "reciclagem intraconsciencial")]
+    _, items = b.parse_synonym_block("Recin", "**Sinonímia:** 1. Reciclagem interior; *reci*clagem *in*traconsciencial.")
+    assert "reciclagem intraconsciencial" in items and not any("reci clagem" in i for i in items)

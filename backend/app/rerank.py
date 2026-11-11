@@ -1,0 +1,258 @@
+"""Notas e filtros por IA com a OpenAI Decisions API (via MainServer): perguntas fechadas,
+~1 s por lote, sem tokens de saída. Tudo aqui é refinamento: se a API falhar, cada função
+devolve None/vazio e quem chama mantém a ordem e a lista originais.
+
+- `rate_passages` — nota 0–1 para trechos, segundo uma pergunta (ex.: "define ou explica o
+  conceito?"); usada para escolher os N trechos léxicos por obra e filtrar a busca semântica.
+- `relevant_terms` — probabilidade de cada candidato ser termo técnico relevante para o termo
+  pesquisado; usada para limpar ruído do grafo e dos Termos Associados.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import threading
+from typing import Any, Callable
+
+from . import mainserver as ms
+from .textutil import plain
+
+log = logging.getLogger("deepresearch.rerank")
+
+Warn = Callable[[str], None]
+
+
+def _no_warn(_msg: str) -> None:
+    pass
+
+
+class Warnings:
+    """Avisos de uma pesquisa ou grafo: etapas que seguiram sem um refinamento da IA (falha da
+    Decisions API ou do LLM). Thread-safe e sem repetição; `add` serve de `warn` para as funções."""
+
+    def __init__(self) -> None:
+        self._items: list[str] = []
+        self._lock = threading.Lock()
+
+    def add(self, msg: str) -> None:
+        with self._lock:
+            if msg not in self._items:
+                self._items.append(msg)
+
+    def list(self) -> list[str]:
+        with self._lock:
+            return list(self._items)
+
+# Avisos (texto para o usuário) quando um refinamento da IA não pôde ser aplicado
+NOISE_FILTER_OFF = "Grafo: filtro de ruído indisponível — pode haver palavras genéricas entre os termos."
+
+PASSAGE_CHARS = 900
+TERM_MIN = 0.35  # abaixo disso o candidato é ruído (palavra comum, genérica ou fora do tema)
+
+LEVELS = [
+    {"label": "1", "description": "só menciona o termo, de passagem"},
+    {"label": "2", "description": "usa o termo sem explicá-lo"},
+    {"label": "3", "description": "acrescenta algum traço do conceito"},
+    {"label": "4", "description": "explica aspectos importantes do conceito"},
+    {"label": "5", "description": "define ou explica o conceito com clareza"},
+]
+# funil da base canônica: quanto o trecho ACRESCENTA sobre o conceito, em qualquer aspecto (a base serve à definição,
+# mas também às características, relações, contextos, fenômenos e contrastes)
+CONTRIB_LEVELS = [
+    {"label": "1", "description": "só menciona o termo, de passagem, ou num título ou lista"},
+    {"label": "2", "description": "usa a palavra no sentido comum ou de passagem, sem caso, traço nem efeito do conceito"},
+    {"label": "3", "description": "traz uma informação sobre o conceito: um traço, uma relação, um contexto, um exemplo, um efeito ou um contraste; "
+                                  "também quando aplica o conceito a um caso ou objeto («o duplismo é a depuração das relações do passado»: "
+                                  "diz a que ele se aplica) ou diz o que ele produz"},
+    {"label": "4", "description": "traz várias informações sobre o conceito, ou uma importante"},
+    {"label": "5", "description": "define ou explica o conceito com clareza"},
+]
+RELEVANCE_LEVELS = [
+    {"label": "1", "description": "outro assunto; só coincidência de palavras"},
+    {"label": "2", "description": "tangencia o tema"},
+    {"label": "3", "description": "relacionado, sem tratar do conceito"},
+    {"label": "4", "description": "trata de aspecto do conceito"},
+    {"label": "5", "description": "trata diretamente do conceito"},
+]
+
+
+def sense_input(term: str, sense: str = "", parts: list[str] | tuple[str, ...] = ()) -> str:
+    """Texto comum a todas as perguntas de uma pesquisa (igual entre lotes → cache de prompt). As linhas «Fonte: …»
+    do glossário saem (só gastavam o limite). Com vários conceitos (`parts`), cada um tem a sua parte do limite:
+    antes, as definições do primeiro o ocupavam e as do segundo eram cortadas inteiras. Cada conceito tem o limite
+    inteiro (SENSE_CHARS): dividido, 750 caracteres cortavam a Definologia de cada um no meio."""
+    head = f"Pesquisa terminológica no corpus da Conscienciologia, considerando todos os autores. Termo pesquisado: «{term}»."
+    sense = _SOURCE_LINE.sub("", sense or "")
+    blocks = _concept_blocks(sense, parts)
+    if blocks:
+        text = " ".join(f"{p}: {_cut(plain(b), SENSE_CHARS)}" for p, b in blocks)
+    else:
+        text = _cut(plain(sense), SENSE_CHARS)
+    return head + (f"\nSentido técnico de referência: {text}" if text.strip() else "")
+
+
+_SOURCE_LINE = re.compile(r"^[ \t]*Fonte:.*(?:\n|$)", re.M)  # «Fonte: [T1] autor · obra · …»
+
+
+def _concept_blocks(sense: str, parts: list[str] | tuple[str, ...]) -> list[tuple[str, str]]:
+    """O sentido de vários conceitos («Conceito: …», um bloco por conceito) em blocos; vazio se não tiver
+    o bloco de pelo menos dois deles."""
+    if len(parts) < 2:
+        return []
+    starts = sorted((m.start(), m.end(), p) for p in parts
+                    if (m := re.search(rf"(?:^|\n){re.escape(p)}:[ \t]*", sense, re.I)))
+    if len(starts) < 2:
+        return []
+    return [(p, sense[end:starts[i + 1][0] if i + 1 < len(starts) else len(sense)])
+            for i, (_, end, p) in enumerate(starts)]
+
+
+SENSE_CHARS = 1500  # a definologia inteira cabe quase sempre (antes, 700 cortava no meio)
+
+
+def _cut(text: str, n: int) -> str:
+    return text if len(text) <= n else text[:n].rsplit(" ", 1)[0] + " […]"
+
+
+def _excerpt(text: str) -> str:
+    t = plain(text).replace(" | ", " / ").strip()
+    return t if len(t) <= PASSAGE_CHARS else t[:PASSAGE_CHARS].rsplit(" ", 1)[0] + " […]"
+
+
+def rate_passages(input_text: str, question: str, texts: list[str], *,
+                  levels: list[dict[str, str]] | None = None) -> list[float | None] | None:
+    """Nota 0–1 (valor esperado da escala) para cada trecho; None no item recusado,
+    None no todo se a API falhar."""
+    if not texts:
+        return []
+    lv = levels or LEVELS
+    questions = [{"type": "score", "name": f"s{i}", "levels": lv,
+                  "instructions": f"{question}\nTrecho: «{_excerpt(t)}»"} for i, t in enumerate(texts)]
+    try:
+        answers = ms.decide(input_text, questions)
+    except Exception:  # noqa: BLE001
+        log.warning("Notas de trechos indisponíveis; mantida a ordem original.", exc_info=True)
+        return None
+    top = len(lv) - 1
+    return [round(float(a["score"]) / top, 3) if isinstance(a.get("score"), (int, float)) else None
+            for a in answers]
+
+
+def relevant_terms(term: str, candidates: list[dict[str, Any]] | list[str], *,
+                   sense: str = "") -> dict[str, float] | None:
+    """{candidato: probabilidade de ser termo técnico relevante para `term`}. Candidatos podem vir
+    como dicts com "term" e "snippet" (contexto do corpus). None se a API falhar."""
+    items = [c if isinstance(c, dict) else {"term": c} for c in candidates]
+    items = [c for c in items if c.get("term")]
+    if not items:
+        return {}
+    questions = []
+    for i, c in enumerate(items):
+        ctx = f" Contexto no corpus: «{plain(c['snippet'])[:220]}»" if c.get("snippet") else ""
+        questions.append({
+            "type": "predicate",
+            "name": f"r{i}",
+            "instructions": (
+                f"«{c['term']}» é um termo ou expressão TÉCNICA, de sentido próprio, conceitualmente ligada a "
+                f"«{term}» na Conscienciologia? FALSO para palavra comum ou genérica (ex.: rotinas, líder, maior "
+                "mal, causa-efeito), expressão do dia a dia, adjetivo ou fragmento solto, nome próprio sem valor "
+                "conceitual, palavra que é só parte do título de uma obra (ex.: Manual, Tratado, Dicionário), ou "
+                "termo tão amplo que caberia em qualquer tema (ex.: consciência, extrafísico)." + ctx
+            ),
+        })
+    try:
+        answers = ms.decide(sense_input(term, sense), questions)
+    except Exception:  # noqa: BLE001
+        log.warning("Filtro de relevância indisponível; candidatos mantidos.", exc_info=True)
+        return None
+    out = {}
+    for c, a in zip(items, answers):
+        p = a.get("probability")
+        out[c["term"]] = float(p) if isinstance(p, (int, float)) else 0.0  # recusa conta como não relevante
+    return out
+
+
+COMMON_VETO = 0.5  # acima disso, palavra comum (os termos da Conscienciologia ficam perto de 0)
+COMMON_Q = ("No vocabulário da Conscienciologia, «{t}» é só uma palavra ou expressão COMUM da língua portuguesa, de uso "
+            "geral em qualquer assunto (como efeito, assim, meio, técnica, maior, questão), e NÃO um termo técnico, "
+            "neologismo, sigla, especialidade ou conceito com sentido próprio na Conscienciologia?")
+COMMON_INPUT = ("Vocabulário do corpus da Conscienciologia (obras de Waldo Vieira e demais autores): separar as palavras "
+                "comuns da língua dos termos próprios da Conscienciologia.")
+_common_seen: dict[str, bool] = {}  # a resposta não depende da pesquisa: cada palavra é perguntada uma vez só
+_common_lock = threading.Lock()
+
+
+def common_words(words: list[str]) -> set[str] | None:
+    """As palavras comuns da língua entre `words` (efeito, assim, meio, êxito), pela pergunta pelo defeito: o filtro
+    de termos técnicos (`relevant_terms`) e o de conceitos (`concept_terms`) também reprovavam termos legítimos
+    (Policarma, Tacon, Acoplamento Áurico). None se a API falhar."""
+    with _common_lock:
+        ask = [w for w in dict.fromkeys(words) if w and w not in _common_seen]
+    if ask:
+        try:
+            answers = ms.decide(COMMON_INPUT, [{"type": "predicate", "name": f"g{i}", "instructions": COMMON_Q.format(t=w)}
+                                               for i, w in enumerate(ask)])
+        except Exception:  # noqa: BLE001
+            log.warning("Filtro de palavras comuns indisponível; termos mantidos.", exc_info=True)
+            return None
+        with _common_lock:
+            for w, a in zip(ask, answers):
+                p = a.get("probability")
+                _common_seen[w] = isinstance(p, (int, float)) and p >= COMMON_VETO  # recusa: fica
+    return {w for w in words if _common_seen.get(w)}
+
+
+def concept_terms(term: str, candidates: list[dict[str, Any]], *, sense: str = "") -> dict[str, float] | None:
+    """Como `relevant_terms`, para os conceitos do grafo: aceita ideia da língua comum que ajuda a entender o
+    termo (dívida, perdão, reconciliação para «credores»), não só termo técnico. None se a API falhar."""
+    items = [c for c in candidates if c.get("term")]
+    if not items:
+        return {}
+    questions = []
+    for i, c in enumerate(items):
+        ctx = f" Contexto no corpus: «{plain(c['snippet'])[:220]}»" if c.get("snippet") else ""
+        questions.append({
+            "type": "predicate",
+            "name": f"c{i}",
+            "instructions": (
+                f"No assunto de «{term}», «{c['term']}» é uma IDEIA ou CONCEITO com conteúdo próprio, técnico ou da "
+                "língua comum (ex.: perdão, maturidade, amparador, ciclo multiexistencial, holopensene), que se liga a "
+                f"«{term}» como tipo, parte, causa, efeito, meio, agente, atributo, contraponto ou tema vizinho? FALSO só "
+                "para: verbo ou palavra de uso geral sem conteúdo próprio (ex.: falar, estudar, coisa, questão, maiores, "
+                "começo, cara, grupo, equipe); nome de obra, seção, formato ou atividade de estudo (ex.: Pensatas, Léxico "
+                "de Ortopensatas, Questionamentos, Especialidade, Enciclopédia); nome próprio ou palavra fora do assunto."
+                + ctx
+            ),
+        })
+    try:
+        answers = ms.decide(sense_input(term, sense), questions)
+    except Exception:  # noqa: BLE001
+        log.warning("Filtro de conceitos indisponível.", exc_info=True)
+        return None
+    return {c["term"]: float(a["probability"]) if isinstance(a.get("probability"), (int, float)) else 0.0
+            for c, a in zip(items, answers)}
+
+
+def keep_relevant(term: str, candidates: list[dict[str, Any]], *, sense: str = "", limit: int | None = None,
+                  key: str = "term", warn: Warn = _no_warn) -> list[dict[str, Any]]:
+    """Remove o ruído dos primeiros `limit` candidatos (os demais seguem sem verificação)."""
+    head = candidates[:limit] if limit else candidates
+    probs = relevant_terms(term, [{"term": c[key], "snippet": c.get("snippet")} for c in head], sense=sense)
+    if probs is None:
+        warn(NOISE_FILTER_OFF)
+        return candidates
+    if not probs:
+        return candidates
+    dropped = [c[key] for c in head if probs.get(c[key], 1) < TERM_MIN]
+    if dropped:
+        log.info("Ruído removido (%s): %s", term, ", ".join(dropped))
+    for c in head:
+        c["relevance"] = round(probs.get(c[key], 1), 2)
+    return [c for c in head if probs.get(c[key], 1) >= TERM_MIN] + candidates[len(head):]
+
+
+def parallel(*calls):
+    """Executa chamadas independentes (ex.: sinônimos e relevância) ao mesmo tempo."""
+    with ms.ContextPool(max_workers=len(calls)) as ex:
+        futures = [ex.submit(fn, *args) for fn, *args in calls]
+        return [f.result() for f in futures]

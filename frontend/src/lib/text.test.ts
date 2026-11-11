@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { fold, foldChars, foldWords, plain, stripCitations, termRegex, titleCase } from "./text";
+
+describe("texto", () => {
+  it("foldChars tira acentos sem mudar o comprimento", () => {
+    const s = "Proéxis Cosmoética";
+    expect(foldChars(s)).toBe("proexis cosmoetica");
+    expect(foldChars(s)).toHaveLength(s.length);
+  });
+
+  it("titleCase deixa os conectores em minúscula", () => {
+    expect(titleCase("paradireito e cosmoética")).toBe("Paradireito e Cosmoética");
+    expect(titleCase("e depois")).toBe("E Depois");
+  });
+
+  it("termRegex casa o termo com e sem acento, e ignora o que vem depois de NOT", () => {
+    const re = termRegex("proéxis NOT tenepes")!;
+    expect(re).not.toBeNull();
+    const test = (t: string) => new RegExp(re.source, re.flags.replace("g", "")).test(foldChars(t));
+    expect(test("A Proexis grupal")).toBe(true);
+    expect(test("só tenepes")).toBe(false);
+  });
+
+  it("termRegex trata curinga como prefixo", () => {
+    const re = termRegex("projeç*")!;
+    const test = (t: string) => new RegExp(re.source, re.flags.replace("g", "")).test(foldChars(t));
+    expect(test("projeções conscientes")).toBe(true);
+  });
+
+  it("frase entre aspas vira uma alternativa só", () => {
+    const re = termRegex('"projeção consciente" OR ev')!;
+    const test = (t: string) => new RegExp(re.source, re.flags.replace("g", "")).test(foldChars(t));
+    expect(test("a projeção consciente")).toBe(true);
+    expect(test("o EV")).toBe(true);
+  });
+
+  it("termRegex separa o termo idêntico (grupo m) das variações (grupo v)", () => {
+    const re = termRegex("assedio", ["assedios", "miniassedios"])!;
+    const kinds = (t: string) => [...foldChars(t).matchAll(re)].map((m) => (m.groups?.v !== undefined ? "v" : "m"));
+    expect(kinds("O Assédio")).toEqual(["m"]);
+    expect(kinds("assédios e miniassédios")).toEqual(["v", "v"]);
+    expect(kinds("desassédio, assedialidade")).toEqual(["v", "v"]); // mesmo radical
+    expect(kinds("assim")).toEqual([]);
+    expect(kinds("O ego")).toEqual([]); // radical curto: sem variações por radical
+    expect([...foldChars("egos e ego").matchAll(termRegex("ego")!)].length).toBe(1);
+  });
+
+  it("stripCitations e plain removem marcas do file search e asteriscos", () => {
+    expect(stripCitations("Texto【4:0†fonte】 ok")).toBe("Texto ok");
+    expect(plain("**negrito** e *itálico*")).toBe("negrito e itálico");
+  });
+});
+
+describe("fold", () => {
+  it("tira acentos e passa a minúsculas, sem mexer no resto", () => {
+    expect(fold("Recéxis Intraconsciencial")).toBe("recexis intraconsciencial");
+    expect(fold(" Ação ")).toBe(" acao ");
+  });
+  it("foldWords deixa só letras e números, com um espaço entre eles", () => {
+    expect(foldWords("Auto-Recin (Ciclo)")).toBe("auto recin ciclo");
+    expect(foldWords("  Megaconsciência!  ")).toBe("megaconsciencia");
+  });
+});

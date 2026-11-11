@@ -1,0 +1,260 @@
+"""Conceito raro nas obras lidas (poucos parágrafos ou fora do Thesaurus): a busca dele se amplia com os sinônimos que
+o corpus usa para o mesmo sentido (IA com busca nos arquivos, cada forma contada nas obras) e com a busca semântica do
+conceito. A Decisions API dá a nota de cada parágrafo novo como a dos demais: quem não trata do conceito fica fora."""
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any
+
+from . import mainserver as ms
+from .config import role_model
+from .textutil import is_inflection, norm
+
+log = logging.getLogger(__name__)
+
+RARE_MIN = 30  # abaixo de tantos parágrafos (somadas as formas, nas obras lidas), o conceito é raro
+SYN_MAX = 6  # sinônimos que entram na busca (os que existem nas obras, na ordem da IA: do mais próximo ao menos)
+SEM_POOL = 40  # trechos da busca semântica do conceito raro
+SEM_MIN = 0.35  # similaridade mínima deles (a nota da IA filtra depois)
+
+SYN_SYSTEM = """Você é lexicógrafo da Conscienciologia e conhece o vocabulário das obras de Waldo Vieira.
+Dado um conceito (e, quando vier, o sentido em que a pesquisa o toma), liste as palavras ou expressões curtas que as
+obras da Conscienciologia usam para o MESMO sentido: sinônimos, quase-sinônimos e a forma adjetiva ou substantiva do
+mesmo conceito (ex.: «seriedade» → «sisudez», «circunspecção», «sobriedade»; «leveza» → «descontração»,
+«jovialidade»). Use a busca nos arquivos para conferir o uso no corpus.
+
+Regras:
+- Só formas que o corpus usa de fato, no sentido pedido. Nada de antônimos nem de conceitos vizinhos (o que só anda
+  junto não é sinônimo).
+- Evite a palavra ambígua cujo sentido mais comum é outro (ex.: «gravidade» para seriedade, que no corpus é sobretudo a
+  da física e a de doença).
+- Se vierem TRECHOS DO CORPUS com o conceito, leia-os: o que o autor equipara ao conceito («a recéxis, ou reciclagem
+  existencial»; «também chamada de…») vale como sinônimo. Num conceito de várias palavras («técnica da recéxis»), a
+  forma curta que o corpus usa para ele («recéxis») também vale.
+- De 3 a 8 itens, do mais próximo ao menos; cada um com 1 a 3 palavras, em minúsculas, sem o próprio conceito nem as
+  flexões dele."""
+
+SYN_SCHEMA: dict[str, Any] = {
+    "type": "object", "additionalProperties": False, "required": ["termos"],
+    "properties": {"termos": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "required": ["termo", "motivo"],
+        "properties": {"termo": {"type": "string"}, "motivo": {"type": "string"}}}}},
+}
+
+
+def counts(forms: list[str], sources: list[str]) -> dict[str, int]:
+    """Parágrafos de cada forma nas obras dadas (contagem do Thesaurus, sem acento nem caixa); {} se falhar."""
+    from .speller import _counts
+
+    try:
+        return {f: c[0] for f, c in _counts(forms, sources).items()}
+    except Exception:  # noqa: BLE001
+        log.warning("Contagem das formas %r indisponível", forms, exc_info=True)
+        return {}
+
+
+def presence(forms: list[str], sources: list[str]) -> tuple[int, int] | None:
+    """(parágrafos nas obras dadas, no corpus todo), somadas as formas; None se a contagem falhar."""
+    from .speller import _counts
+
+    try:
+        got = _counts(forms, sources)
+    except Exception:  # noqa: BLE001
+        log.warning("Contagem das formas %r indisponível", forms, exc_info=True)
+        return None
+    return sum(c[0] for c in got.values()), sum(c[1] for c in got.values())
+
+
+def is_rare(forms: list[str], sources: list[str]) -> tuple[bool, int]:
+    """(raro?, parágrafos somadas as formas): a soma pode contar duas vezes o parágrafo com duas formas (é só o
+    limiar). Sem contagem, não é raro (a busca segue como antes)."""
+    got = counts(forms, sources)
+    n = sum(got.values())
+    return bool(got) and n < RARE_MIN, n
+
+
+def corpus_excerpts(term: str, sources: list[str], n: int = 12, chars: int = 420) -> list[str]:
+    """Os `n` parágrafos de maior BM25 com o termo, cortados em `chars`, para a IA ler como o corpus o equipara a
+    outras palavras. [] se a busca falhar (os sinônimos saem como antes)."""
+    from .textutil import plain
+
+    try:
+        rows = ms.occurrences_multi(term, sources, n, "bm25").get("results") or []
+    except Exception:  # noqa: BLE001
+        log.warning("Trechos de %r indisponíveis para os sinônimos", term, exc_info=True)
+        return []
+    return [plain(r.get("text") or "")[:chars] for r in rows[:n] if r.get("text")]
+
+
+def synonyms(concept: str, sense: str, sources: list[str], have: list[str], *, trace: Any = None,
+             cache: Any = "use", excerpts: list[str] | None = None, st: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Os sinônimos do conceito que o corpus usa, contados nas obras: [{form, docs, reason}], só os que existem nelas
+    (até SYN_MAX). `have`: as formas que a busca já tem (não se repetem)."""
+    user = f"CONCEITO: {concept}" + (f"\nSENTIDO NA PESQUISA: {sense}" if sense else "")
+    if excerpts:
+        user += "\n\nTRECHOS DO CORPUS COM O CONCEITO:\n" + "\n".join(f"- {x}" for x in excerpts)
+    model, effort = role_model(st or {}, "raro")
+    try:
+        # 1.4.197 (ADR 0001): sem a busca nos arquivos (vector store): a IA lê só os trechos do corpus dados acima
+        out = json.loads(ms.llm(SYN_SYSTEM, user, model=model, effort=effort, verbosity="low", rag=False,
+                                max_output_tokens=600, response_schema=SYN_SCHEMA, trace=trace, cache=cache))
+    except Exception:  # noqa: BLE001 — sem os sinônimos, a busca segue com o conceito e as formas do Thesaurus
+        log.warning("Sinônimos de %r indisponíveis", concept, exc_info=True)
+        return []
+    seen = {norm(x) for x in [concept, *have]}
+    cands: list[dict[str, str]] = []
+    for t in out.get("termos") or []:
+        term = str(t.get("termo") or "").strip().strip("\"'“”.«»").lower()
+        if term and len(term) <= 40 and len(term.split()) <= 3 and norm(term) not in seen:
+            seen.add(norm(term))
+            cands.append({"form": term, "reason": str(t.get("motivo") or "").strip()})
+    got = counts([c["form"] for c in cands], sources)
+    return [{**c, "docs": got[c["form"]]} for c in cands if got.get(c["form"])][:SYN_MAX]
+
+
+def semantic(concept: str, sense: str, sources: list[str], n: int = SEM_POOL, min_score: float = SEM_MIN) -> list[dict[str, Any]]:
+    """Os trechos da busca semântica do conceito (as linhas cruas do MainServer, da mais parecida à menos)."""
+    query = f"{concept}: {sense}" if sense else concept
+    try:
+        sem = ms.semantic_overview(query, n, min_score, use_rag=False, source_ids=sources, exclude_lexical=False)
+    except Exception:  # noqa: BLE001
+        log.warning("Busca semântica de %r indisponível", concept, exc_info=True)
+        return []
+    rows = [m for g in sem.get("groups") or [] for m in (g.get("matches") or g.get("results") or [])]
+    return sorted(rows, key=lambda m: -float(m.get("score") or 0))
+
+
+def field_on(st: dict[str, Any]) -> bool:
+    """A pesquisa estuda a ideia (o campo semântico do termo), não só a expressão literal."""
+    from .config import DEFAULTS
+
+    return (st.get("termScope") or DEFAULTS["termScope"]) != "literal"
+
+
+def off_forms(st: dict[str, Any]) -> set[str]:
+    """As formas desmarcadas na porteira (fora da busca), normalizadas."""
+    return {norm(f) for f in st.get("fieldOff") or [] if f}
+
+
+def picked(st: dict[str, Any], sources: list[str]) -> list[dict[str, Any]] | None:
+    """Os sinônimos marcados na porteira, contados nas obras (None: a porteira não os conferiu; a pesquisa os pede)."""
+    chosen = st.get("fieldForms")
+    if chosen is None:
+        return None
+    off = off_forms(st)
+    forms = [f.strip() for f in chosen if f and f.strip() and norm(f) not in off]
+    got = counts(forms, sources)
+    return [{"form": f, "docs": got[f], "reason": "marcado na porteira"} for f in forms if got.get(f)]
+
+
+def field_synonyms(term: str, sense: str, sources: list[str], have: list[str], st: dict[str, Any], *,
+                   trace: Any = None, cache: Any = "use") -> list[dict[str, Any]]:
+    """Os sinônimos do campo semântico: os da porteira, se ela os conferiu; senão, os da IA (sem os desmarcados)."""
+    got = picked(st, sources)
+    if got is not None:
+        return got
+    off = off_forms(st)
+    return [x for x in synonyms(term, sense, sources, have, trace=trace, cache=cache, st=st) if norm(x["form"]) not in off]
+
+
+def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = True,
+                  st: dict[str, Any] | None = None) -> dict[str, Any]:
+    """O campo semântico do termo para a porteira: [{form, origin, docs}] do Thesaurus e os sinônimos da IA."""
+    from .run_common import FUNNEL_KINDS, LAYER_FORMS, LAYER_KINDS, thesaurus_funnel_forms
+    from .thesaurus import service
+
+    kinds: dict[str, str] = {}
+    try:
+        for g in service.lookup(term, sources).get("groups") or []:
+            for f in g["forms"]:
+                kinds.setdefault(norm(f["form"]), f.get("kind") or g["kind"])
+    except Exception:  # noqa: BLE001 — sem o Thesaurus, só a IA
+        log.warning("Thesaurus indisponível para o campo de %r", term, exc_info=True)
+    groups = [("nucleo", thesaurus_funnel_forms(term, sources, FUNNEL_KINDS))]
+    groups += [(k, thesaurus_funnel_forms(term, sources, v, LAYER_FORMS)) for k, v in LAYER_KINDS.items()]
+    seen = {norm(term)}
+    forms: list[dict[str, Any]] = []
+    for layer, fs in groups:
+        for f in fs:
+            if norm(f) not in seen:
+                seen.add(norm(f))
+                forms.append({"form": f, "layer": layer, "origin": kinds.get(norm(f), "thesaurus")})
+    got = counts([term, *(x["form"] for x in forms)], sources)
+    for x in forms:
+        x["docs"] = got.get(x["form"], 0)
+        if is_inflection(term, x["form"]):  # plural, gênero, grau: entram até na busca literal
+            x["inflection"] = True
+    shown = _accented(term, forms)
+    if not ai:  # a chamada rápida (o Thesaurus): a família pelo radical vem na chamada da IA, com o sentido conferido
+        return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": [], "formDisplay": shown}
+    rad = _radical(term, sources, seen, forms)
+    from concurrent.futures import ThreadPoolExecutor
+
+    from . import acepcao
+
+    excerpts = corpus_excerpts(term, sources)
+    with ThreadPoolExecutor(max_workers=2) as ex:  # os sinônimos e as acepções, dos mesmos trechos, em paralelo
+        syn_f = ex.submit(synonyms, term, "", sources, [term, *(x["form"] for x in forms)], cache=cache,
+                          excerpts=excerpts, st=st)
+        acep_f = ex.submit(lambda: acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache))
+        syn, acep = syn_f.result(), acep_f.result()
+    return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": syn, "formDisplay": shown, **rad,
+            **({"acepcoes": acep} if acep else {})}
+
+
+def _radical(term: str, sources: list[str], seen: set[str], forms: list[dict[str, Any]]) -> dict[str, Any]:
+    """1.5.000: a família pelo radical (radical.py) entra nas formas da porteira, na camada «radical», depois das do
+    Thesaurus (a forma que ele já trouxe fica com ele). Cada lema leva as flexões (`variants`, que vão à busca junto),
+    o sentido conferido (`sense`) e o trecho da conferência. Devolve {"radical": {root, rootDisplay}} ou {}."""
+    from . import radical
+
+    try:
+        rad = radical.options(term, sources)
+    except Exception:  # noqa: BLE001
+        log.warning("Família pelo radical indisponível para %r", term, exc_info=True)
+        return {}
+    for g in rad.get("groups") or []:
+        k = norm(g["key"])
+        if k in seen or norm(g["form"]) in seen:
+            continue
+        seen.add(k)
+        forms.append({"form": g["form"], "layer": "radical", "origin": "radical", "docs": g["docs"],
+                      "variants": g.get("variants") or [], "sense": g.get("sense") or "unknown",
+                      **({"snippet": g["snippet"]} if g.get("snippet") else {})})
+    return {"radical": {"root": rad["root"], "rootDisplay": rad.get("rootDisplay") or rad["root"]}} if rad.get("root") else {}
+
+
+def _accented(term: str, forms: list[dict[str, Any]]) -> dict[str, str]:
+    """{forma do Thesaurus (sem acento): grafia com acento} das formas da porteira (1.4.219: «paracerebrologica» →
+    «paracerebrológica», «paracerebros» → «paracérebros»): a do tesauro, a da flexão do termo ou a de um final comum."""
+    from . import family
+
+    try:
+        known = family._known_words()
+    except Exception:  # noqa: BLE001 — sem o tesauro, as formas aparecem como vieram
+        return {}
+    own, head = norm(term), term.lower()
+    out: dict[str, str] = {}
+    for x in forms:
+        f = str(x["form"])
+        if " " in f or "-" in f:
+            continue
+        shown = family.display(f, own, head, known)
+        if x.get("inflection") and f.startswith(own) and len(f) - len(own) <= 2 and len(head) == len(own):
+            shown = head + f[len(own):]
+        if shown != f:
+            out[f] = shown
+    return out
+
+
+def row_index(row: dict[str, Any]) -> str:
+    """A obra (indexId) de uma linha da busca semântica."""
+    return str(row.get("sourceId") or row.get("index_id") or row.get("indexId") or "").lower()
+
+
+def text_key(text: str) -> str:
+    """Chave de repetição de um parágrafo (o mesmo texto vindo da léxica e da semântica)."""
+    from .textutil import plain
+
+    return norm(plain(text or ""))[:200]

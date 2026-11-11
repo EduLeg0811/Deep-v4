@@ -1,0 +1,6 @@
+line-length = 140
+target-version = "py311"
+
+[lint]
+# `l` é o nome usual de ligação (grafo) e camada (tesauro) nas compreensões; não confunde no contexto.
+ignore = ["E741"]

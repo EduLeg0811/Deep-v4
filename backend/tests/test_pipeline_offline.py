@@ -1,0 +1,325 @@
+"""Pesquisa inteira sem rede: o MainServer é simulado. Garante que uma obra (ou o glossário) fora do ar
+vira aviso em vez de derrubar a pesquisa, e serve de rede de segurança para refatorações do pipeline."""
+import json
+import threading
+
+import pytest
+
+from app import pipeline, run_concept, run_side
+from app.thesaurus import service as th_service
+
+SOURCES = [{"indexId": "lo", "id": "lo", "label": "Lexico de Ortopensatas"},
+           {"indexId": "dac", "id": "dac", "label": "Dicionario de Argumentos da Conscienciologia"}]
+
+
+def _row(sid: str, i: int, term: str) -> dict:
+    return {"id": f"{sid}:{i}", "row": i, "title": f"Título {i}", "page": str(i),
+            "text": f"A {term} é o tema do parágrafo {i} da obra {sid}, com texto suficiente para contar.",
+            "metadata": {"title": f"Título {i}", "page": str(i)}}
+
+
+class FakeMS:
+    def __init__(self, down: set[str] | None = None, glossary_down: bool = False):
+        self.down = down or set()
+        self.glossary_down = glossary_down
+        self.llm_calls: list[str] = []
+        self.lock = threading.Lock()
+
+    def install(self, mp):
+        ms = pipeline.ms
+        mp.setattr(ms, "health", lambda: {"ok": True})
+        mp.setattr(ms, "lexical_sources", lambda: SOURCES)
+        mp.setattr(ms, "term_context", self.term_context)
+        mp.setattr(ms, "occurrences", self.occurrences)
+        mp.setattr(ms, "boolean_search", self.boolean_search)
+        mp.setattr(ms, "occurrences_multi", self.occurrences_multi)
+        mp.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
+        mp.setattr(ms, "llm", self.llm)
+        mp.setattr(ms, "decide", self.decide)
+        # sem rede: as contagens do corpus (thesaurus/corpus_stats) respondem como o MainServer fora do ar; com ele no
+        # ar, a chamada real deixava cada pesquisa de teste em 13 s ou mais, e o resultado dependia do corpus
+        from app.thesaurus import corpus_stats
+
+        def offline(self, path, **params):
+            raise ConnectionError(f"teste sem rede: {path}")
+
+        mp.setattr(corpus_stats.CorpusStats, "_get", offline)
+        mp.setattr(run_side, "associated_terms", lambda *a, **k: {"content": "termos", "items": []})
+        from app import orchestrator
+        mp.setattr(orchestrator, "neighbors", lambda concepts: {})  # o mapa de relações lê o corpus
+        mp.setattr(th_service, "lookup", lambda *a, **k: {"available": False, "found": False})
+        # aba Neologia: as contagens, a ordem das obras e a família leem o corpus (aqui, vazios)
+        from app import family as fam_mod, neology
+        mp.setattr(neology, "counts_by_source", lambda forms, sources: {})
+        mp.setattr(neology, "locutions", lambda *a, **k: {"groups": [], "scanned": 0, "total": 0})
+        mp.setattr(fam_mod, "build", lambda *a, **k: {})
+        mp.setattr(ms, "verbete_full", lambda title: None)
+        mp.setattr(ms, "occurrences_ordered", lambda *a, **k: {"totalFound": 0, "results": []})
+        from app.thesaurus import hyphen
+        mp.setattr(hyphen, "table", lambda th: {})  # a tabela de grafias lê o corpus
+
+    def term_context(self, t, **kwargs):
+        if self.glossary_down:
+            raise RuntimeError("glossário fora do ar")
+        return {"has_cons_meaning": True, "context": f"{t}: sentido técnico.", "matched_term": t}
+
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+        if sid in self.down:
+            raise RuntimeError(f"{sid} fora do ar")
+        if sid == "ec":
+            return {"totalFound": 0, "results": []}
+        return {"totalFound": 3, "results": [_row(sid, i, term) for i in range(1, 4)]}
+
+    def occurrences_multi(self, term, sids, size=200, ordering="bm25"):
+        rows = [dict(_row(sid, i, term), sourceId=sid) for sid in sids if sid not in self.down for i in range(1, 4)]
+        return {"totalFound": len(rows), "results": rows}
+
+    def boolean_search(self, q, sid, limit):
+        return self.occurrences(q, sid, limit)
+
+    def decide(self, input_text, questions, **k):
+        """Nota 3 para todos; aspecto alternando entre definição e contrapontos."""
+        out = []
+        for q in questions:
+            if q["type"] == "score":
+                out.append({"name": q["name"], "type": "score", "score": 3})
+            elif q["type"] == "choice":
+                i = int(q["name"][1:])
+                top = "definicao" if i % 2 == 0 else "contrapontos"
+                out.append({"name": q["name"], "type": "choice", "choice": top,
+                            "probabilities": [{"value": c["value"], "probability": 0.9 if c["value"] == top else 0.01}
+                                              for c in q["choices"]]})
+            else:
+                out.append({"name": q["name"], "type": "predicate", "probability": 0.9})
+        return out
+
+    def llm(self, system, user, **k):
+        with self.lock:
+            self.llm_calls.append(system[:40])
+        if k.get("response_schema"):
+            props = k["response_schema"].get("properties") or {}
+            if "campos" in props:  # as quatro analogias numa chamada
+                return json.dumps({f: [{"termo": "item", "explicacao": "explicação breve."}] for f in props})
+            # a compreensão (ou uma parte dela), em JSON
+            if {"definicao", "caracteristicas", "contextos", "relacoes", "distincoes"} & set(props):
+                return json.dumps({f: "Texto gerado." if f == "definicao" else [
+                    {p: "pré-requisito" if p == "tipo" else f"item de {f}" for p in props[f]["items"]["properties"]}]
+                    for f in props})
+            if "tabelas" in props:
+                return '{"tabelas": []}'
+            out = _fill(k["response_schema"])  # os cards em JSON: um exemplo de cada campo
+            if "natureza" in out:  # 1.4.212: um processo (num ser, os Atributos não teriam o item de «predispoe»)
+                out["natureza"] = "processo"
+                for it in out.get("itens") or []:  # um termo por bloco (o repetido entre blocos sai)
+                    it["termo"] = f"Item {it['tipo']}"
+            return json.dumps(out)
+        return "### Definição nuclear\nTexto gerado."
+
+
+def _fill(schema):
+    """Um exemplo que cumpre o esquema (o primeiro valor de cada enum, um item por lista)."""
+    if "enum" in schema:
+        return schema["enum"][0]
+    t = schema.get("type")
+    if t == "object":
+        return {k: _fill(v) for k, v in (schema.get("properties") or {}).items()}
+    if t == "array":
+        return [_fill(schema["items"])]
+    return "Texto gerado"
+
+
+SETTINGS = {"searchType": "lexical", "ordering": "bm25", "graphPrefetch": False, "showcaseTotal": 0,
+            "sources": ["lo", "dac"], "lexicalPerSource": 2}
+
+
+def _run(tmp_path, monkeypatch, fake: FakeMS, term="Proéxis", **extra):
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
+    fake.install(monkeypatch)
+    job = pipeline.Job(term, {**SETTINGS, **extra})
+    pipeline._run(job)
+    return job
+
+
+def test_pesquisa_completa_sem_rede(tmp_path, monkeypatch):
+    job = _run(tmp_path, monkeypatch, FakeMS())
+    assert job.status == "done", job.error
+    r = job.result
+    assert r["lexical"]["totalFound"] == 6 and len(r["lexical"]["sources"]) == 2
+    assert r["dossie"].startswith("###")
+    assert all(not m["error"] for m in r["modules"].values())
+    assert r["docx"] and (tmp_path / job.id / r["docx"]).is_file()
+    assert not r["warnings"]
+
+
+def test_obra_fora_do_ar_vira_aviso(tmp_path, monkeypatch):
+    job = _run(tmp_path, monkeypatch, FakeMS(down={"dac"}))
+    assert job.status == "done", job.error
+    assert [s["indexId"] for s in job.result["lexical"]["sources"]] == ["lo"]
+    assert any("Dicionário de Argumentos" in w for w in job.result["warnings"])
+
+
+def test_todas_as_obras_fora_do_ar_e_erro(tmp_path, monkeypatch):
+    job = _run(tmp_path, monkeypatch, FakeMS(down={"lo", "dac"}))
+    assert job.status == "error" and "todas as obras" in job.error
+
+
+def test_glossario_fora_do_ar_vira_aviso(tmp_path, monkeypatch):
+    job = _run(tmp_path, monkeypatch, FakeMS(glossary_down=True))
+    assert job.status == "done", job.error
+    assert any("Glossário" in w for w in job.result["warnings"])
+
+
+@pytest.mark.parametrize("mode", ["each", "relation"])
+def test_varios_conceitos_com_obra_fora_do_ar(tmp_path, monkeypatch, mode):
+    job = _run(tmp_path, monkeypatch, FakeMS(down={"dac"}), term="Paradireito e Cosmoética", multiMode=mode)
+    assert job.status == "done", job.error
+    rel = job.result["relation"]
+    assert rel["done"] and [s["indexId"] for s in rel["sources"]] == ["lo"]
+    if mode == "each":
+        assert all(not p.get("error") for p in job.result["parts"])
+
+
+class RejectingMS(FakeMS):
+    """O corpus não confirma a definição do glossário (pergunta g#)."""
+
+    def decide(self, input_text, questions, **k):
+        out = super().decide(input_text, questions, **k)
+        return [dict(a, probability=0.05) if a["name"].startswith("g") else a for a in out]
+
+
+@pytest.mark.parametrize("mode", ["canonical", "full", "off"])
+def test_glossario_conferido_pelo_corpus(tmp_path, monkeypatch, mode):
+    from app import glossary
+    monkeypatch.setattr(glossary, "_kinds", lambda: {})
+    monkeypatch.setattr(glossary, "REVIEW_PATH", tmp_path / "revisao.json")
+    job = _run(tmp_path, monkeypatch, RejectingMS(), glossaryMode=mode)
+    assert job.status == "done", job.error
+    r = job.result
+    assert r["corpusSense"]["evaluated"] == 6 and r["corpusSense"]["items"]
+    if mode in ("off", "canonical"):
+        assert not r["glossary"]["found"] and "check" not in r["glossary"]
+        assert not glossary.review_list()
+        return
+    assert r["glossary"]["check"]["status"] == "rejected" and glossary.review_list()
+    if mode == "canonical":
+        assert r["glossary"]["context"] == "" and r["glossary"]["rejected"]
+    else:
+        assert r["glossary"]["context"] and any("Completo" in w for w in r["warnings"])
+
+
+class ParallelProbeMS(FakeMS):
+    """A compreensão espera (até 5 s) por uma seção: só passa logo se as seções partiram junto com ela."""
+
+    def __init__(self):
+        super().__init__()
+        self.section_started = threading.Event()
+        self.waited_for_section = False
+
+    def llm(self, system, user, **k):
+        from app.prompts import DOSSIE_TASK
+        if DOSSIE_TASK in user:
+            self.waited_for_section = self.section_started.wait(5)
+        else:
+            self.section_started.set()
+        return super().llm(system, user, **k)
+
+
+def test_secoes_partem_junto_com_a_compreensao(tmp_path, monkeypatch):
+    fake = ParallelProbeMS()
+    job = _run(tmp_path, monkeypatch, fake)
+    assert job.status == "done", job.error
+    assert fake.waited_for_section  # uma seção começou enquanto a compreensão ainda estava em andamento
+    assert job.result["dossie"].startswith("###") and all(not m["error"] for m in job.result["modules"].values())
+
+
+def test_sem_evidencia_as_secoes_sobre_o_conceito_nao_sao_redigidas(tmp_path, monkeypatch):
+    class EmptyMS(FakeMS):
+        def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+            return {"totalFound": 0, "results": []}
+
+        def occurrences_multi(self, term, sids, size=200, ordering="bm25"):
+            return {"totalFound": 0, "results": []}
+
+    job = _run(tmp_path, monkeypatch, EmptyMS(glossary_down=True), term="Xyzologia")
+    r = job.result
+    assert r["dossie"] == "" and r["dossieNote"].startswith("Sem evidência")
+    assert r["modules"]["sinonimologia"].get("note") and not r["modules"]["sinonimologia"].get("content")
+
+
+class FormsMS(FakeMS):
+    """As formas do Thesaurus trazem parágrafos próprios (outras linhas)."""
+
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+        out = super().occurrences(term, sid, size, ordering)
+        if "paradireitologia" in term and out["results"]:
+            out = {"totalFound": 3, "results": [dict(r, row=r["row"] + 100, id=f"{r['id']}f") for r in out["results"]]}
+        return out
+
+
+def test_varios_conceitos_leem_as_formas_do_thesaurus(tmp_path, monkeypatch):
+    from app import run_multi
+
+    monkeypatch.setattr(run_multi, "thesaurus_funnel_forms",
+                        lambda term, ids, *a: ["paradireitologia"] if term == "Paradireito" and not a else [])
+    job = _run(tmp_path, monkeypatch, FormsMS(), term="Paradireito e Cosmoética", multiMode="each")
+    assert job.status == "done", job.error
+    para, cosmo = job.result["parts"]
+    assert para["funnelForms"] == ["paradireitologia"] and para["reading"]["thesaurusExtra"] > 0
+    # os parágrafos das formas concorrem à base do conceito (aqui, quase iguais aos do termo, saem como repetidos)
+    assert para["canon"]["stats"]["candidates"] == cosmo["canon"]["stats"]["candidates"] + para["reading"]["thesaurusExtra"]
+    assert "funnelForms" not in cosmo
+
+
+def test_busca_por_obra_pagina_acima_de_200(monkeypatch):
+    from app import mainserver
+
+    pages = []
+
+    class Res:
+        def __init__(self, body):
+            self.status_code, self._body = 200, body
+
+        def json(self):
+            return self._body
+
+    def post(url, json=None, timeout=None):
+        pages.append(json)
+        start = int(json.get("cursor") or 0)
+        rows = [{"row": i} for i in range(start, min(start + json["pageSize"], 450))]
+        nxt = str(start + len(rows)) if start + len(rows) < 450 else None
+        return Res({"totalFound": 450, "results": rows, "nextCursor": nxt})
+
+    monkeypatch.setattr(mainserver._session, "post", post)
+    monkeypatch.setattr(mainserver, "_check", lambda res, what: res.json())
+    got = mainserver.occurrences("x", "lo", 500)
+    assert len(got["results"]) == 450 and len(pages) == 3 and all(p["pageSize"] <= 200 for p in pages)
+    assert len(mainserver.occurrences("x", "lo", 120)["results"]) == 120
+    assert len(mainserver.occurrences("x", "lo", 120, whole=1000)["results"]) == 450  # a obra cabe: vêm todos
+    assert len(mainserver.occurrences("x", "lo", 120, whole=300)["results"]) == 120  # não cabe: só os primeiros
+
+
+class LiteralMS(FakeMS):
+    """O glossário com a definição literal conferida (a que o modo canônico aceita)."""
+
+    def term_context(self, t, **kwargs):
+        text = f"A {t.lower()} é o sentido técnico."
+        return {"has_cons_meaning": True, "context": text, "matched_term": t, "kind": "canonica",
+                "verification": "exact", "source_name": "Glossário",
+                "definitions": [{"id": f"g-{t}", "text": text, "citation": f"Obra · {t} · p. 1",
+                                 "source": {"work_title": "Obra", "author": "Autor"}}]}
+
+
+def test_cada_conceito_segue_o_caminho_do_termo_simples(tmp_path, monkeypatch):
+    """No modo «cada conceito», cada um tem a definição principal do glossário e a retirada dos itens repetidos,
+    como a pesquisa de um conceito só."""
+    dedup: list[str] = []
+    monkeypatch.setattr(run_concept, "dedupe_dossie", lambda text, mods: (dedup.append(text) or text, 0))
+    job = _run(tmp_path, monkeypatch, LiteralMS(), term="Paradireito e Cosmoética", multiMode="each")
+    assert job.status == "done", job.error
+    para, cosmo = job.result["parts"]
+    assert para["glossary"]["primary"] == {"text": "A paradireito é o sentido técnico.", "source": "Obra — Autor",
+                                           "citation": "Obra · Paradireito · p. 1"}
+    assert "_other" not in para["glossary"] and para["glossary"]["mode"]
+    assert len(dedup) == 2 and para["dossie"] and cosmo["dossie"]
+
+

@@ -1,0 +1,477 @@
+"""Expressões compostas e alternativas da busca léxica.
+
+«Comunex de Paraprocedência» não é verbete nem entrada do glossário, mas junta dois conceitos que são (Comunex,
+Paraprocedência), e o corpus os traz juntos em dezenas de parágrafos. Antes, a pesquisa procurava só a frase
+exata, não achava nada e recusava a compreensão aprofundada. Aqui:
+
+- `compound_parts`: reconhece a expressão composta pelo Thesaurus (o mesmo casamento que a aba Thesaurus usa),
+  com qualquer ligação entre os conceitos («e», «de», «da», «com»…);
+- `ladder`: as consultas a tentar, da mais estrita à mais larga — a frase exata, os termos juntos no mesmo
+  parágrafo, os termos juntos com variações (prefixo) e, por fim, cada termo separado;
+- `fallback_note`: o texto que explica ao usuário qual delas foi usada;
+- `classify`: o corpus diz se as palavras formam uma unidade. A coesão (frase exata ÷ parágrafos com as partes
+  juntas) separa a locução («personalidade antigargalo»: 6 de 6) dos conceitos que só andam juntos («tenepes
+  ofiex»: 3 de 25) e dos que quase nunca se encontram («amparador assédio»: 1 parágrafo).
+"""
+from __future__ import annotations
+
+import logging
+import re
+from collections import Counter
+from itertools import combinations
+from typing import Any
+
+from . import mainserver as ms
+from .textutil import is_boolean, norm
+
+log = logging.getLogger("deepresearch.compound")
+
+# do mais estrito ao mais largo; "exact" é a consulta original. "apart": nem a frase nem as partes juntas ocorrem
+# (a busca fica com a frase, sem misturar os parágrafos de cada conceito como se fossem um só)
+KINDS = ("exact", "together", "together_prefix", "apart")
+
+LOCUTION_MIN = 3  # ocorrências da frase exata para ela valer como locução
+# cortes calibrados no corpus inteiro (benchmarks/coesao.md): 23 de 25 locuções do Thesaurus ficam acima de 0,45, e
+# nenhum de 30 pares de conceitos passa de 0,07
+LOCUTION_COHESION = 0.45  # frase ÷ juntos a partir da qual as palavras formam uma unidade
+CONCEPTS_COHESION = 0.15  # abaixo disso, conceitos que só andam juntos (entre os dois: a porteira pergunta)
+SPARSE_TOGETHER = 3  # parágrafos com as partes juntas abaixo dos quais a relação não tem base
+# «substantivo + de/do/da/dos/das + substantivo» é estrutura de locução («livro dos credores», «código pessoal de
+# cosmoética»): com a frase literal nas obras, basta esta coesão (os pares de conceitos soltos ficam abaixo de 0,07)
+LINKED_COHESION = 0.25
+LINKS = {"de", "do", "da", "dos", "das", "d'"}
+NEAR = 0.05  # coesão a menos disto do corte que decidiu: caso de fronteira (a porteira pergunta)
+
+
+def compound_parts(term: str, sources: list[str] | None = None) -> list[str] | None:
+    """Os conceitos de uma expressão composta, na grafia do Thesaurus; None se a frase for, ela mesma, um termo
+    (Thesaurus ou glossário), se sobrar palavra fora dos conceitos, se houver menos de dois, se um conceito não estiver
+    escrito na frase («consciencial» não vira «Consciençês») ou se o corpus usar a frase como locução (`classify`;
+    `sources`: as obras contadas, vazio = todas)."""
+    parts = _thesaurus_parts(term)
+    if not parts:
+        return None
+    try:
+        if _cohesion(term, parts, sources or [])["kind"] == "locution":
+            return None
+    except Exception:  # noqa: BLE001  (sem contagem, fica a leitura pelo Thesaurus)
+        log.warning("Coesão de %r indisponível", term, exc_info=True)
+    return parts
+
+
+def _thesaurus_parts(term: str) -> list[str] | None:
+    raw = (term or "").strip()
+    if not raw or is_boolean(raw) or len(raw.split()) < 2:
+        return None
+    try:
+        from .thesaurus import service
+        from .thesaurus.expand import find_concepts
+        from .thesaurus.text import normalize_for_match
+
+        th = service.current()
+        if not len(th):
+            return None
+        whole = normalize_for_match(raw)
+        if whole in th or th.resolve(whole):
+            return None
+        heads, free = find_concepts(raw, th)
+        if len(heads) < 2 or free:
+            return None
+        # cada conceito precisa estar escrito na frase: o Thesaurus resolve formas para a cabeça, e a cabeça de
+        # outra palavra («consciencial» → «Consciençês») buscaria outra coisa
+        typed = f" {whole} "
+        if any(f" {normalize_for_match(h)} " not in typed for h in heads):
+            return None
+        parts = [th.terms[h]["term"] if h in th.terms else h for h in heads]
+    except Exception:  # noqa: BLE001  (sem Thesaurus, a pesquisa segue como antes)
+        log.warning("Thesaurus indisponível para reconhecer %r", raw, exc_info=True)
+        return None
+    try:  # há termos do glossário com preposição no nome: nesses, a frase é o próprio conceito
+        ctx = ms.term_context(raw)
+        if ctx.get("has_cons_meaning") and norm(ctx.get("matched_term") or "") == norm(raw):
+            return None
+    except Exception:  # noqa: BLE001
+        log.warning("Glossário de %r indisponível (leitura da expressão)", raw, exc_info=True)
+        pass
+    return parts
+
+
+def _content_words(term: str) -> list[str]:
+    from .thesaurus.text import is_stopword, normalize_for_match
+
+    return [w for w in term.split() if len(w) > 2 and not is_stopword(normalize_for_match(w))]
+
+
+def _piece(p: str, prefix: bool = False) -> str:
+    if " " in p:
+        return f'"{p}"'  # frase não aceita curinga
+    return p if not prefix or p.endswith("*") else p + "*"
+
+
+def ladder(term: str, base_q: str, parts: list[str] | None) -> list[tuple[str, str]]:
+    """[(tipo, consulta)], começando pela original. Sem alternativas para consulta booleana ou termo de uma palavra."""
+    steps = [("exact", base_q)]
+    if is_boolean(base_q):
+        return steps
+    pieces = parts or _content_words(term)
+    if len(pieces) < 2:
+        return steps
+    together = " & ".join(_piece(p) for p in pieces)
+    prefixed = " & ".join(_piece(p, prefix=True) for p in pieces)
+    steps.append(("together", together))
+    if prefixed != together:
+        steps.append(("together_prefix", prefixed))
+    return steps
+
+
+def count(q: str, index_id: str) -> int:
+    """Parágrafos da consulta numa obra (0 se a obra não responder: a busca de verdade registra a falha)."""
+    try:
+        data = ms.boolean_search(q, index_id, 1) if is_boolean(q) else ms.occurrences(q, index_id, 1, "bm25")
+        return int(data.get("totalFound") or 0)
+    except Exception:  # noqa: BLE001
+        log.warning("Contagem de %r em %s indisponível", q, index_id, exc_info=True)
+        return 0
+
+
+def fallback_note(term: str, kind: str, pieces: list[str], total: int, corpus_total: int | None) -> str:
+    """Explica a consulta alternativa usada (vazio quando a frase exata bastou)."""
+    if kind == "exact":
+        return ""
+    names = " e ".join(f"«{p}»" for p in pieces) if len(pieces) == 2 else ", ".join(f"«{p}»" for p in pieces)
+    head = f"A expressão exata «{term}» não ocorre nas obras selecionadas; "
+    body = {
+        "together": f"a busca usou os parágrafos em que {names} aparecem juntos ({total}).",
+        "together_prefix": f"a busca usou os parágrafos em que {names} aparecem juntos, com variações ({total}).",
+        "apart": f"{names} também não aparecem juntos em nenhum parágrafo delas. Para estudar cada conceito, "
+                 "pesquise-os separados («A e B», na porteira: cada um).",
+    }[kind]
+    tail = f" No corpus inteiro há {corpus_total} parágrafos assim." if corpus_total and corpus_total > total else ""
+    return head + body + tail
+
+
+def pieces_of(term: str, parts: list[str] | None) -> list[str]:
+    return parts or _content_words(term)
+
+
+def choose(term: str, base_q: str, parts: list[str] | None, selected: list[str], all_ids: list[str],
+           pool) -> dict[str, Any]:
+    """A primeira consulta da escada que acha algo nas obras selecionadas. `pool`: executor para contar em paralelo.
+    Devolve {kind, query, total, corpusTotal, note, pieces}."""
+    steps = ladder(term, base_q, parts)
+    pieces = pieces_of(term, parts)
+    chosen = {"kind": "exact", "query": base_q, "total": 0, "corpusTotal": None, "note": "", "pieces": pieces}
+    if len(steps) == 1:
+        return chosen
+    for kind, q in steps:
+        total = sum(pool.map(lambda sid, q=q: count(q, sid), selected))
+        if total > 0:
+            chosen.update(kind=kind, query=q, total=total)
+            break
+    else:  # nada ocorre: fica a frase (sem resultado), e a pesquisa não compõe o que o corpus não junta
+        chosen["kind"] = "apart"
+        return {**chosen, "note": fallback_note(term, "apart", pieces, 0, None)}
+    if chosen["kind"] != "exact":
+        others = [sid for sid in all_ids if sid not in selected]
+        if others:
+            chosen["corpusTotal"] = chosen["total"] + sum(pool.map(lambda sid: count(chosen["query"], sid), others))
+        chosen["note"] = fallback_note(term, chosen["kind"], pieces, chosen["total"], chosen["corpusTotal"])
+    return chosen
+
+
+def _all_ids() -> list[str]:
+    return [str(s.get("indexId")) for s in ms.lexical_sources() if s.get("indexId")]
+
+
+def _cohesion(term: str, parts: list[str], sources: list[str]) -> dict[str, Any]:
+    """Contagens nas obras (vazio = todas): a frase exata, as partes juntas no parágrafo e cada parte; e a leitura
+    delas: locução (a frase é a unidade), conceitos (só andam juntos) ou ambíguo."""
+    ids = list(sources) or _all_ids()
+    queries = ['"' + term.strip() + '"', " & ".join(_piece(p) for p in parts), *(_piece(p) for p in parts)]
+    totals = [sum(ms.map_io(lambda sid, q=q: count(q, sid), ids)) for q in queries]
+    phrase, together, each = totals[0], totals[1], totals[2:]
+    together = max(together, phrase)  # a frase já é um parágrafo com as partes juntas
+    cohesion = round(phrase / together, 3) if together else 0.0
+    linked = _linked(term)
+    cut = LINKED_COHESION if linked else LOCUTION_COHESION
+    if phrase >= LOCUTION_MIN and cohesion >= cut:
+        kind = "locution"
+        borderline = cohesion - cut < NEAR
+    elif cohesion < CONCEPTS_COHESION:
+        kind = "concepts"
+        borderline = CONCEPTS_COHESION - cohesion < NEAR and phrase >= LOCUTION_MIN
+    else:
+        kind = "ambiguous"
+        borderline = True
+    return {"kind": kind, "phrase": phrase, "together": together, "cohesion": cohesion,
+            "parts": [{"term": p, "docs": n} for p, n in zip(parts, each)], "sparse": together < SPARSE_TOGETHER,
+            **({"linked": True} if linked else {}), **({"borderline": True} if borderline else {})}
+
+
+def _linked(term: str) -> bool:
+    """«X de/do/dos… Y»: a preposição liga duas palavras de conteúdo (a estrutura de uma locução)."""
+    toks = [t.lower() for t in term.split()]
+    return any(t in LINKS and 0 < i < len(toks) - 1 for i, t in enumerate(toks))
+
+
+def reading(term: str, sources: list[str]) -> dict[str, Any]:
+    """Como a pesquisa lê uma frase de várias palavras: {parts (os conceitos, se for composta), locution (o corpus a
+    usa como unidade), cohesion}. Uma palavra, expressão booleana ou termo do Thesaurus: sem partes nem locução."""
+    raw = (term or "").strip()
+    out: dict[str, Any] = {"parts": None, "locution": False, "cohesion": None}
+    if not raw or is_boolean(raw) or len(raw.split()) < 2:
+        return out
+    try:
+        from .thesaurus import service
+        from .thesaurus.text import normalize_for_match
+
+        th = service.current()
+        whole = normalize_for_match(raw)
+        if len(th) and (whole in th or th.resolve(whole)):
+            return out
+        parts = _thesaurus_parts(raw)
+        words = parts or _content_words(raw)
+        if not 2 <= len(words) <= 4:
+            return {**out, "parts": parts}
+        coh = _cohesion(raw, words, sources)
+    except Exception:  # noqa: BLE001  (sem contagem, fica a leitura pelo Thesaurus)
+        log.warning("Leitura de %r indisponível", raw, exc_info=True)
+        return {**out, "parts": _thesaurus_parts(raw)}
+    locution = coh["kind"] == "locution"
+    return {"parts": None if locution else parts, "locution": locution, "cohesion": coh}
+
+
+def classify(term: str, sources: list[str], parts: list[str] | None = None) -> dict[str, Any] | None:
+    """Como pesquisar uma consulta de várias palavras, pelo que o corpus faz com elas. `parts`: os conceitos já
+    separados pelo conector («Paradireito e Cosmoética»); sem eles, os conceitos do Thesaurus escritos na frase.
+    {kind: locution | concepts | ambiguous, phrase, together, cohesion, parts: [{term, docs}], sparse, concepts}.
+    `concepts`: cada parte é um conceito do corpus (só aí a porteira oferece estudá-las separadas). None para uma
+    palavra só, expressão booleana, termo do Thesaurus ou se a contagem falhar."""
+    raw = (term or "").strip()
+    if not raw or is_boolean(raw) or len(raw.split()) < 2:
+        return None
+    try:
+        from .thesaurus import service
+        from .thesaurus.text import normalize_for_match
+
+        th = service.current()
+        whole = normalize_for_match(raw)
+        if not parts and len(th) and (whole in th or th.resolve(whole)):
+            return None  # termo do Thesaurus («dupla evolutiva»): já é um conceito
+        if not parts:
+            parts = _thesaurus_parts(raw) or _segment(raw, sources)
+        concepts = bool(parts)
+        if not parts:
+            parts = _content_words(raw)
+        if not 2 <= len(parts) <= 4:
+            return None
+        out = _cohesion(raw, parts, sources)
+    except Exception:  # noqa: BLE001  (sem contagem, a porteira segue como antes)
+        log.warning("Coesão de %r indisponível", raw, exc_info=True)
+        return None
+    return {**out, "concepts": concepts}
+
+
+# ---------- flexões de uma locução (o que o Thesaurus faz pelos seus termos, calculado no corpus) ----------
+
+FORM_SAMPLE = 200  # parágrafos lidos por obra para achar as flexões
+FORM_MAX = 6
+_ACC = {"a": "[aáàâã]", "e": "[eéê]", "i": "[ií]", "o": "[oóôõ]", "u": "[uúü]", "c": "[cç]"}
+_ENDINGS = "(?:a|o|e|as|os|es|s|is|ão|ões|ãos|ães)?"
+
+
+def _fuzzy(text: str) -> str:
+    """A palavra sem acento casando com qualquer acentuação («lucid» → l[uúü][cç]...)."""
+    return "".join(_ACC.get(ch, re.escape(ch)) for ch in norm(text))
+
+
+def _stem(word: str) -> str:
+    """O radical que recebe as terminações de gênero e número: lúcida → lúcid, consciencial → consciencia,
+    projeção → projeç, conscin → conscin."""
+    w = word.lower()
+    if w.endswith(("ão", "ões", "ãos", "ães")):
+        return re.sub(r"(ão|ões|ãos|ães)$", "", w)
+    if re.search(r"[aeiou]l$", norm(w)):
+        return w[:-1]
+    return re.sub(r"(as|os|es|a|o|e|s)$", "", w) if len(w) > 4 else w
+
+
+def _endings(word: str) -> str:
+    """As terminações aceitas depois do radical: em -al/-el só o singular e o plural (consciencial, conscienciais),
+    para o radical não casar com outra palavra («consciência»)."""
+    return "(?:l|is)" if re.search(r"[aeiou]l$", norm(word.lower())) else _ENDINGS
+
+
+def locution_forms(term: str, sources: list[str]) -> list[str]:
+    """As flexões de uma locução que o corpus usa («conscin lúcida» → «conscins lúcidas», «conscin lúcido»): os
+    parágrafos com as palavras abertas (radical*) mostram quais pares aparecem lado a lado; cada um é contado como
+    frase nas obras e só fica o que existe. Para a locução fora do Thesaurus, que não tem essas formas registradas."""
+    from .thesaurus.text import is_stopword, normalize_for_match
+
+    toks = (term or "").split()
+    content = [t for t in toks if not is_stopword(normalize_for_match(t))]
+    if len(content) < 2 or len(toks) > 4 or is_boolean(term):
+        return []
+    parts = [_fuzzy(t) if is_stopword(normalize_for_match(t)) else _fuzzy(_stem(t)) + _endings(t) for t in toks]
+    pat = re.compile(r"(?<!\w)" + r"[\s*_]+".join(parts) + r"(?!\w)", re.I)
+    q = " & ".join(_stem(t) + "*" for t in content)
+    ids = list(sources) or _all_ids()
+    try:
+        pages = ms.map_io(lambda sid: ms.boolean_search(q, sid, FORM_SAMPLE).get("results") or [], ids)
+    except Exception:  # noqa: BLE001
+        log.warning("Flexões de %r indisponíveis", term, exc_info=True)
+        return []
+    seen: Counter[str] = Counter()
+    for rows in pages:
+        for row in rows:
+            for m in pat.finditer(str(row.get("text") or "")):
+                seen[re.sub(r"[\s*_]+", " ", m.group(0)).lower()] += 1
+    own, kept = norm(term), {}
+    for f, _n in seen.most_common():  # a grafia mais frequente de cada forma (com acento, em geral)
+        if norm(f) != own:
+            kept.setdefault(norm(f), f)
+    cands = list(kept.values())[:FORM_MAX * 2]
+    if not cands:
+        return []
+    totals = {f: sum(ms.map_io(lambda sid, f=f: count(f'"{f}"', sid), ids)) for f in cands}
+    return [f for f in sorted(cands, key=lambda f: -totals[f]) if totals[f] > 0][:FORM_MAX]
+
+
+# ---------- entradas mistas: 3 ou 4 palavras que juntam uma locução e um conceito ----------
+
+
+def _segment(raw: str, sources: list[str]) -> list[str] | None:
+    """3 ou 4 palavras de conteúdo divididas em 2 ou 3 unidades seguidas, cada uma um termo do Thesaurus ou uma
+    locução do corpus: «projeção consciente assistencial» → [«projeção consciente», «assistencial»]. Vale a divisão com
+    menos unidades (e, no empate, a de frases mais frequentes). None se nenhuma divisão fechar."""
+    from .thesaurus import service
+    from .thesaurus.text import is_stopword, normalize_for_match
+
+    toks = raw.split()
+    pos = [i for i, t in enumerate(toks) if not is_stopword(normalize_for_match(t))]
+    if not 3 <= len(pos) <= 4:
+        return None
+    th = service.current()
+    ids = list(sources) or _all_ids()
+    memo: dict[str, int] = {}
+
+    def unit(group: str) -> int:
+        """0 se não é unidade; senão um peso (parágrafos da frase, ou 1 para o termo de uma palavra)."""
+        if group in memo:
+            return memo[group]
+        key = normalize_for_match(group)
+        if " " not in group:
+            w = 1 if th.resolve(key) else 0
+        elif key in th or th.resolve(key):
+            w = 10_000
+        else:
+            words = [t for t in group.split() if not is_stopword(normalize_for_match(t))]
+            c = _cohesion(group, words, ids)
+            w = c["phrase"] if c["kind"] == "locution" else 0
+        memo[group] = w
+        return w
+
+    best: tuple[int, int, list[str]] | None = None
+    for k in (1, 2):
+        for cuts in combinations(range(1, len(pos)), k):
+            bounds = [0, *cuts, len(pos)]
+            groups = [" ".join(toks[pos[a]:pos[b - 1] + 1]) for a, b in zip(bounds, bounds[1:])]
+            weights = [unit(g) for g in groups]
+            if all(weights):
+                score = (len(groups), -sum(weights))
+                if best is None or score < best[:2]:
+                    best = (*score, groups)
+        if best:
+            break
+    return best[2] if best else None
+
+
+# ---------- expressões irmãs de uma locução fora do Thesaurus ----------
+# «livro dos credores» e «Enciclopédia dos Credores» são tipos da mesma ideia: o mesmo complemento com outro núcleo.
+# O corpus as mostra nos parágrafos da palavra-chave (a palavra de conteúdo mais rara da frase).
+
+SISTER_SAMPLE = 200  # parágrafos lidos por obra
+SISTER_MIN = 3  # parágrafos para a expressão valer
+SISTER_MAX = 8
+_WORD = r"[A-Za-zÀ-ÿ]{4,}"
+
+
+def key_word(term: str, sources: list[str]) -> str | None:
+    """A palavra de conteúdo mais rara da frase nas obras (a que distingue: «credores», não «livro»)."""
+    words = [w for w in _content_words(term) if len(w) >= 4]
+    if len(words) < 2:
+        return None
+    ids = list(sources) or _all_ids()
+    docs = {w: sum(ms.map_io(lambda sid, w=w: count(w, sid), ids)) for w in words}
+    found = [w for w in words if docs[w] > 0]
+    return min(found, key=lambda w: docs[w]) if found else None
+
+
+def sister_phrases(term: str, sources: list[str]) -> list[dict[str, Any]]:
+    """Expressões do corpus com a palavra-chave da frase: o mesmo complemento com outro núcleo («Enciclopédia dos
+    Credores», kind «sister») e a palavra-chave qualificada («credores evolutivos», kind «qualified»), com os
+    parágrafos de cada uma nas obras (no mínimo SISTER_MIN); as irmãs primeiro, das mais às menos frequentes."""
+    from .thesaurus.text import is_stopword, normalize_for_match
+
+    key = key_word(term, sources)
+    if not key:
+        return []
+    ids = list(sources) or _all_ids()
+    stem = _stem(key)
+    kpat = _fuzzy(stem) + r"[a-zà-ÿ]*"
+    left = re.compile(r"(?<!\w)(" + _WORD + r")\s+(de|do|da|dos|das)\s+(" + kpat + r")(?!\w)", re.I)
+    right = re.compile(r"(?<!\w)(" + kpat + r")\s+(" + _WORD + r")(?!\w)", re.I)
+    own = norm(term)
+    own_words = {norm(w) for w in term.split()}
+
+    def rows(sid: str) -> list[str]:
+        try:
+            return [str(r.get("text") or "") for r in ms.boolean_search(stem + "*", sid, SISTER_SAMPLE).get("results") or []]
+        except Exception:  # noqa: BLE001
+            log.warning("Amostra de %r em %s indisponível", stem, sid, exc_info=True)
+            return []
+
+    texts = [t.replace("*", "") for rs in ms.map_io(rows, ids) for t in rs]
+    docs: dict[tuple[str, str], set[int]] = {}
+    shown: dict[tuple[str, str], Counter[str]] = {}
+
+    def add(kind: str, phrase: str, i: int) -> None:
+        k = (kind, norm(phrase))
+        docs.setdefault(k, set()).add(i)
+        shown.setdefault(k, Counter())[phrase] += 1
+
+    for i, t in enumerate(texts):
+        for m in left.finditer(t):
+            head = m.group(1)
+            if not is_stopword(normalize_for_match(head)) and norm(head) not in own_words:
+                add("sister", f"{head} {m.group(2).lower()} {m.group(3)}", i)
+        for m in right.finditer(t):
+            adj = m.group(2)
+            if not is_stopword(normalize_for_match(adj)) and norm(adj) not in own_words:
+                add("qualified", f"{m.group(1)} {adj}", i)
+    out = [{"term": shown[k].most_common(1)[0][0], "kind": k[0], "docs": len(where)}
+           for k, where in docs.items() if len(where) >= SISTER_MIN and k[1] != own]
+    out.sort(key=lambda x: (x["kind"] != "sister", -x["docs"]))
+    return out[:SISTER_MAX]
+
+
+def phrase_display(term: str, sources: list[str]) -> tuple[str, int]:
+    """A frase como o corpus a escreve («Livro dos Credores») e os parágrafos dela nas obras (vazio = todas)."""
+    ids = list(sources) or _all_ids()
+    q = '"' + term.strip() + '"'
+    docs = sum(ms.map_io(lambda sid: count(q, sid), ids))
+    pat = re.compile(r"(?<!\w)" + r"\s+".join(_fuzzy(w) for w in term.split()) + r"(?!\w)", re.I)
+    seen: Counter[str] = Counter()
+    for sid in ids:
+        if docs == 0:
+            break
+        try:
+            rows = ms.occurrences(term, sid, 5, "bm25").get("results") or []
+        except Exception:  # noqa: BLE001
+            log.warning("Grafia de %r em %s indisponível", term, sid, exc_info=True)
+            continue
+        for r in rows:
+            seen.update(m.group(0) for m in pat.finditer(str(r.get("text") or "").replace("*", "")))
+    # a mais frequente; no empate, a de maiúscula (nome próprio de obra, técnica: «Livro dos Credores»)
+    best = max(seen, key=lambda w: (seen[w], w[:1].isupper())) if seen else term
+    return best, docs

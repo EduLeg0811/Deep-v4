@@ -1,0 +1,161 @@
+"""As três bases de trechos (CONTEXT.md; docs/adr/0001-tres-bases-sem-excecoes.md).
+
+base de entrada → base canônica → base temática de cada card.
+
+- **Base de entrada** (`Entrada`): tudo o que a busca léxica e semântica trouxe do corpus com os termos de busca, mais
+  os trechos fixos (verbete e glossário). Cada trecho tem uma nota (0–1, a mesma pergunta e escala para todos) e o
+  seu aspecto, dados uma vez, ao entrar.
+- **Base canônica** (`build_canonica`): o único lugar do corte, do teto e das cotas; numera os trechos [T#]. Depois
+  de todas as canônicas da pesquisa, o banco de citações é selado (`CitationBank.seal`).
+- **Base temática**: o que cada card escolhe dentro da canônica. A temática geral (`GERAL_MAX` trechos, com vagas
+  por aspecto) é a da Compreensão, da Sinonimologia e dos cards sem triagem; os blocos têm a sua (blocks.py).
+
+Entregas (handoff.py): `ENTRADA` (a `Entrada` do conceito) e `CANONICA` (a canônica do conceito, como dict).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from . import funnel
+from .config import DEFAULTS
+from .rerank import sense_input
+from .run_common import CANON_FOCUS, CANON_FOCUS_MIN, CANON_FOCUS_SHARE, LAYER_SHARE
+from .steps import _entries_text
+
+if TYPE_CHECKING:
+    from .research import ResearchRun
+
+ENTRADA = "entrada"
+CANONICA = "canonica"
+RELACAO = "__relacao__"  # a chave da base da relação na entrega CANONICA
+# temática geral: a Compreensão e a Sinonimologia leem até tantos trechos da canônica, com vagas por aspecto (08/11:
+# a canônica cresceu a 800; 200 era o tamanho dela validado pelos benchmarks de 26/10)
+# 1.4.219: o aforismo curto de nota baixa só entra se faltar trecho (em «Paracérebro», 60 dos 212 trechos tinham menos
+# de 160 caracteres). O teto caiu a 120 na 1.4.219 e voltou a 200 na 1.4.220: com 120, o dossiê de «Paracérebro» passou
+# de 28 a 17 trechos citados e as Características de 8 a 3 itens (docs/piloto_compreensao_2026-11-10.md, seção 7)
+GERAL_MAX = 200
+SHORT_CHARS = 160  # o trecho curto (em geral uma ortopensata de uma frase)
+SHORT_KEEP = 7.0  # nota (0–10) a partir da qual o trecho curto concorre como os demais
+
+
+def cut(st: dict[str, Any]) -> int:
+    """O corte da nota (0–10) dos Ajustes."""
+    return int(st.get("aiCanonCut", DEFAULTS["aiCanonCut"]))
+
+
+def size(st: dict[str, Any]) -> int:
+    """O teto da base canônica dos Ajustes."""
+    return int(st.get("aiCanon", DEFAULTS["aiCanon"]))
+
+
+def floor(st: dict[str, Any]) -> float:
+    """A nota mínima (0–10) para entrar na canônica: o corte, nunca abaixo de quem só menciona o termo."""
+    return max(cut(st), funnel.MENTION_FLOOR)
+
+
+@dataclass
+class Entrada:
+    """A base de entrada de um conceito."""
+    term: str
+    entries: list[funnel.Entry]  # os avaliados (léxica, camadas do Thesaurus, semântica)
+    fixos: list[funnel.Entry] = field(default_factory=list)  # verbete e glossário: sempre passam à canônica
+
+
+def geral(found: list[funnel.Entry], term: str) -> list[funnel.Entry]:
+    """A temática geral: até `GERAL_MAX` trechos da canônica (sem os fixos), com vagas por aspecto, na ordem dela. O
+    trecho curto de nota abaixo de `SHORT_KEEP` só preenche as vagas que os demais não ocupam."""
+    if len(found) <= GERAL_MAX:
+        return list(found)
+
+    def short(e: funnel.Entry) -> bool:
+        s = funnel.score10(e)
+        return len(str(e["item"].get("text") or "")) < SHORT_CHARS and (s is None or s < SHORT_KEEP)
+
+    full = [e for e in found if not short(e)]
+    if len(full) >= GERAL_MAX:
+        keep = {id(e) for e in funnel.pick_balanced(full, GERAL_MAX, term)}
+    else:
+        rest = funnel._order([e for e in found if short(e)])
+        keep = {id(e) for e in full} | {id(e) for e in rest[:GERAL_MAX - len(full)]}
+    return [e for e in found if id(e) in keep]
+
+
+def title_floor(entries: list[funnel.Entry], term: str, low: float) -> None:
+    """1.5.006: o parágrafo que tem por título o próprio termo («Depuração. A segunda dessoma…») sobe ao corte; a nota
+    da IA fica em `relevanceRaw`. O autor diz que o parágrafo trata do termo, mesmo quando o aplica a outro assunto
+    (memorial seção 7.33). 1.5.007: também o título flexionado e a lista «Sinonímia:»/«Antonímia:» de um verbete com o
+    termo (seção 7.35)."""
+    from .run_common import listed_in_synonymy, titled_by
+
+    for e in entries:
+        it, s = e["item"], funnel.score10(e)
+        if s is not None and s < low and (titled_by(it, term) or listed_in_synonymy(it, term)):
+            it["relevanceRaw"] = it["relevance"]
+            it["relevance"] = round(low / 10, 3)
+
+
+def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
+    """A base canônica de um conceito: os fixos e os melhores avaliados acima do corte (funnel.build_canon),
+    numerados [T#] na ordem em que os cards os leem. Entrega `ENTRADA` e `CANONICA`.
+
+    Devolve {entries, ids, text (a temática geral, numerada), read (quantos ela tem), found, focus, below, public,
+    keyed}."""
+    from .run_concept import public_base  # tardio: run_concept importa este módulo
+
+    st, bank, term = run.st, run.bank, entrada.term
+    entries, pinned = entrada.entries, entrada.fixos
+    run.handoffs.put(ENTRADA, term, entrada)  # as vitrines e a Remissiologia leem a base de entrada
+    fate: dict[int, tuple[str, funnel.Entry | None]] = {}
+    k, low = size(st), floor(st)
+    title_floor(entries, term, low)
+    eligible = pinned + [e for e in entries if (funnel.score10(e) if funnel.score10(e) is not None else low) >= low]
+    # mesma ideia com outra redação: os pares saem só dos que podem entrar (comparar milhares, dois a dois, pesa)
+    eligible = eligible[:len(pinned)] + funnel._head(funnel._order(eligible[len(pinned):]), k)
+    sense_in = sense_input(term, run.sense_text() if term == run.term else "")
+    forms = [e for e in entries if term and funnel.is_formula(e["item"].get("text") or "", term)][:funnel.FORMULA_MAX]
+    funnel.tag_aspects(sense_in, eligible[len(pinned):] + forms)
+    same = funnel.same_idea(sense_in, term, funnel.idea_pairs(eligible, term))
+    caps = {x: max(1, round(LAYER_SHARE[x] * k)) for x in LAYER_SHARE}
+    chosen, stats = funnel.build_canon(entries, k, cut(st), pinned, term, fate, same, caps)
+    ids: list[str] = []
+    _entries_text(chosen, bank, ids_out=ids)  # numera a canônica inteira, na ordem dela
+    cid = {id(e): c for e, c in zip(chosen, ids)}
+    n_fixed = stats["pinned"]
+    fixed = {id(e) for e in chosen[:n_fixed]}
+    found = [e for e in chosen if id(e) not in fixed]
+    general = geral(found, term)
+    text = _entries_text(chosen[:n_fixed] + general, bank)  # os mesmos números: o banco reconhece cada trecho
+    # a Neologia e os Termos Associados: ([T#], texto) de cada trecho da canônica (1.4.197: só dela, ADR 0001)
+    keyed = [(c, str(e["item"].get("text") or "")) for e, c in zip(chosen, ids)]
+    formulas = {id(e) for e in chosen[n_fixed:n_fixed + stats["formulas"]]}
+
+    def focus(key: str) -> list[str] | None:
+        """Os trechos da temática geral que mais servem à seção `key` (pelo aspecto)."""
+        if not general:
+            return None
+        n = min(CANON_FOCUS, max(CANON_FOCUS_MIN, math.ceil(CANON_FOCUS_SHARE * len(general))))
+        return [cid[id(e)] for e in funnel.pick_for_section(general, key, n)]
+
+    public = public_base(term, chosen, ids, entries, fate, fixed, formulas, stats, k, True, cut(st),
+                         **({"geral": len(general)} if len(general) < len(found) else {}))
+    below = [e for e in entries if fate.get(id(e), ("fora", None))[0] in ("abaixo", "fora")]
+    out = {"entries": chosen, "ids": ids, "text": text, "read": n_fixed + len(general), "found": len(found),
+           "focus": focus, "below": below, "public": public, "keyed": keyed}
+    run.handoffs.put(CANONICA, term, out)
+    run.canon_numbered()  # com todas as canônicas numeradas, o banco é selado
+    return out
+
+
+def keyed_of(run: "ResearchRun", term: str) -> list[tuple[str, str]] | None:
+    """([T#], texto) da base canônica do conceito, como a Neologia e os Termos Associados a leem; espera a
+    canônica dele. None sem canônica (relação, erro)."""
+    base = run.handoffs.get(CANONICA, term)
+    return None if base is None else base["keyed"]
+
+
+def entrada_of(run: "ResearchRun", term: str) -> list[funnel.Entry]:
+    """Os avaliados da base de entrada do conceito (espera; vazio se não houver)."""
+    got = run.handoffs.get(ENTRADA, term)
+    return list(got.entries) if got is not None else []

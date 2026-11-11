@@ -1,0 +1,26 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { CanonView } from "./CanonView";
+import type { CanonBase } from "../lib/types";
+
+const item = (id: string, pinned = false) => ({ id, source: "700EXP", indexId: "700exp", title: "T", page: "9", number: "",
+  text: "A recin e a recéxis.", level: 4, score: 8, via: "lexical", ...(pinned ? { pinned } : {}) });
+
+// sem DOM: só o que o primeiro desenho lê (a largura da janela e a largura guardada do painel)
+vi.stubGlobal("window", { innerWidth: 1200 });
+vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+
+describe("base da relação na aba Canônica", () => {
+  it("sem corte de nota, sem aspecto e com o nome da relação", () => {
+    const canon: CanonBase = {
+      term: "Recin e Recéxis", kind: "relation", items: [item("T1", true), item("T2")], numbered: true, max: 30,
+      rated: [{ status: "base", ref: "T2" }, { status: "fora", ...item("x"), id: undefined } as never],
+      stats: { candidates: 2, rated: 2, belowMin: 0, duplicates: 0, canon: 2, pinned: 1 },
+    };
+    const html = renderToStaticMarkup(<CanonView canon={canon} modules={{}} dossie="" running={false} />);
+    expect(html).toContain("Base da relação");
+    expect(html).toContain("Fora das vagas");
+    expect(html).not.toContain("Abaixo do corte");
+    expect(html).not.toContain("Filtrar por aspecto");
+  });
+});

@@ -1,0 +1,206 @@
+import type { GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, AutoTerm, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan } from "./types";
+import type { PromptRow } from "./audit";
+import { registerFormDisplay } from "./forms";
+
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    let msg = `Erro ${res.status}`;
+    try {
+      const data = await res.json();
+      msg = typeof data?.detail === "string" ? data.detail : JSON.stringify(data?.detail ?? data);
+    } catch {
+      /* corpo não-JSON */
+    }
+    throw new Error(msg);
+  }
+  const data = await res.json();
+  // a grafia exibida das formas coladas pelo vocabulário (pesquisa, Thesaurus, porteira): ver lib/forms.ts
+  if (data && typeof data === "object") registerFormDisplay(data.formDisplay ?? data.result?.formDisplay);
+  return data as T;
+}
+
+/** O campo semântico de um termo na porteira (POST /api/term-field). */
+export interface TermField {
+  term: string;
+  docs: number;
+  forms: { form: string; layer: "nucleo" | "familia" | "vizinhanca" | "radical"; origin: string; docs: number; inflection?: boolean;
+    /** 1.5.000, camada «radical»: as flexões do lema, o sentido conferido e o trecho da conferência. */
+    variants?: string[]; sense?: "same" | "other" | "unknown"; snippet?: string }[];
+  /** 1.5.000: o radical da família (decant-), na chamada com a IA. */
+  radical?: { root: string; rootDisplay: string };
+  synonyms: { form: string; docs: number; reason?: string }[];
+  /** 1.4.211: o termo tem mais de uma acepção no corpus; `estudada`, a que a IA propõe. */
+  acepcoes?: { lista: { rotulo: string; descricao: string }[]; estudada: number };
+}
+
+export type TemplateKind = "caderno" | "megacons";
+
+const fieldInFlight = new Map<string, Promise<TermField>>();
+
+export const api = {
+  health: () => fetch("/api/health").then((r) => json<{ ok: boolean; mainServer: { ok: boolean; url: string }; runtime?: RuntimeMetrics }>(r)),
+  metrics: () => fetch("/api/metrics").then((r) => json<RuntimeMetrics & { ok: boolean }>(r)),
+  options: () => fetch("/api/options").then((r) => json<Options>(r)),
+  thesaurus: (term: string, sources: string[] = []) => fetch(`/api/thesaurus?term=${encodeURIComponent(term)}&sources=${encodeURIComponent(sources.join(","))}`).then((r) => json<ThesaurusResult>(r)),
+  thesaurusExpand: (q: string, related = false, sources: string[] = [], limit = 40) =>
+    fetch(`/api/thesaurus/expand?q=${encodeURIComponent(q)}&related=${related}&sources=${encodeURIComponent(sources.join(","))}&limit=${limit}`).then((r) => json<ExpandResult>(r)),
+  family: (term: string, sources: string[] = []) => fetch(`/api/family?term=${encodeURIComponent(term)}&sources=${encodeURIComponent(sources.join(","))}`).then((r) => json<FamilyResult>(r)),
+  thesaurusParagraphs: (forms: string[], withForms: string[], limit: number, sourceIds: string[] = [], alsoForms: string[] = []) =>
+    fetch("/api/thesaurus/paragraphs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ forms, withForms, alsoForms, limit, sourceIds }),
+    }).then((r) => json<ParagraphsResult>(r)),
+  history: () => fetch("/api/research").then((r) => json<{ items: HistoryItem[] }>(r)),
+  get: (id: string) => fetch(`/api/research/${id}`).then((r) => json<Research>(r)),
+  /** Verso do card: os pedidos inteiros enviados à LLM nas etapas dadas (e no conceito, na consulta «A e B»). */
+  prompts: (id: string, steps: string[], part = "") =>
+    fetch(`/api/research/${id}/prompts?step=${encodeURIComponent(steps.join(","))}&part=${encodeURIComponent(part)}`)
+      .then((r) => json<{ prompts: PromptRow[] }>(r)),
+  checkTerm: (term: string, glossaryMode?: GlossaryMode, porteiraMode?: PorteiraMode, sources: string[] = [], interpret = true, timeoutMs = 25_000,
+    models: Record<string, string> = {}, llmCache = true) =>
+    fetch("/api/check-term", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ term, glossaryMode, porteiraMode, sources, interpret, ...models, llmCache }),
+      // a pesquisa não espera a porteira além disso (grafia e sinônimos pela IA, até ~15 s a frio, e as contagens);
+      // numa frase ou pergunta, mais (1.4.158): a leitura da IA, a frio, pode passar disso
+      signal: AbortSignal.timeout(timeoutMs),
+    }).then((r) => json<{
+      term: string; original: string; changed: boolean; reason: string;
+      glossary: { original: string; typedFirst?: boolean; typedReason?: "contextual"; options: { term: string; note: string; recommended: boolean; kind?: "glossary" | "synonym"; contextual?: boolean }[] } | null;
+      multi: { parts: string[]; cohesion?: Cohesion | null; joined?: boolean } | null;
+      cohesion?: Cohesion | null;
+      auto?: { head: string; terms: AutoTerm[] } | null;
+      presence?: Presence | null;
+      plan?: QueryPlan | null;
+    }>(r)),
+  /** Porteira: as formas literais do corpus para um termo que não aparece nas obras (pode levar alguns segundos). */
+  corpusMatch: (term: string, sources: string[], model: string, effort: string, useAi: boolean,
+    fallbackModel?: string, fallbackEffort?: string) =>
+    fetch("/api/corpus-match", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ term, sources, model, effort, useAi, fallbackModel, fallbackEffort }),
+      signal: AbortSignal.timeout(120_000), // dois modelos com file search, no pior caso
+    }).then((r) => json<{ term: string; options: CorpusMatchOption[]; models: string[] }>(r)),
+  /** Painel de citações: o parágrafo citado e até 5 vizinhos de cada lado, na ordem da obra. */
+  corpusContext: (source: string, row: string | number) =>
+    fetch(`/api/corpus-context?source=${encodeURIComponent(source)}&row=${encodeURIComponent(String(row))}&n=5`)
+      .then((r) => json<CorpusContext>(r)),
+  /** O que a busca usaria para cada termo: consulta léxica e formas do Thesaurus (léxica e funil). */
+  /** Porteira, «a ideia»: o campo semântico do termo (o Thesaurus e, com `ai`, os sinônimos sugeridos pela IA). */
+  termField: (term: string, sources: string[], llmCache: boolean, ai: boolean, models: Record<string, string> = {}) => {
+    // 1.4.219: o mesmo pedido em andamento é compartilhado (o efeito montado duas vezes pedia tudo em dobro, inclusive
+    // a chamada à IA dos sinônimos)
+    const body = JSON.stringify({ term, sources, llmCache, ai, ...models });
+    const going = fieldInFlight.get(body);
+    if (going) return going;
+    const p = fetch("/api/term-field", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      signal: AbortSignal.timeout(ai ? 90_000 : 15_000),
+    }).then((r) => json<TermField>(r)).finally(() => fieldInFlight.delete(body));
+    fieldInFlight.set(body, p);
+    return p;
+  },
+  searchPreview: (terms: string[], s: Pick<Settings, "sources" | "lexicalStem" | "lexicalMatch">) =>
+    fetch("/api/search-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ terms, ...s }),
+      signal: AbortSignal.timeout(10_000),
+    }).then((r) => json<{ items: SearchPreview[] }>(r)),
+  start: (term: string, settings: Partial<Settings>) =>
+    fetch("/api/research", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ term, ...settings }),
+    }).then((r) => json<Research>(r)),
+  cancel: (id: string) => fetch(`/api/research/${id}/cancel`, { method: "POST" }).then((r) => json(r)),
+  remove: (id: string) => fetch(`/api/research/${id}`, { method: "DELETE" }).then((r) => json(r)),
+  clearHistory: () =>
+    fetch("/api/history", { method: "DELETE" }).then((r) =>
+      json<{ deleted: number; failed: number; running: number }>(r),
+    ),
+  openWord: (id: string) => fetch(`/api/research/${id}/open`, { method: "POST" }).then((r) => json(r)),
+  docxUrl: (id: string) => `/api/research/${id}/docx`,
+  /** Aba Caderno: seções disponíveis desta pesquisa e a escolha salva (ou a padrão). */
+  caderno: (id: string) => fetch(`/api/research/${id}/caderno`).then((r) => json<CadernoState>(r)),
+  saveCaderno: (id: string, sections: string[], counts: Record<string, CadernoQty> = {}, megacons = false) =>
+    fetch(`/api/research/${id}/caderno`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sections, counts, megacons }),
+    }).then((r) => json<{ ok: boolean; docxStale: boolean }>(r)),
+  /** `kind`: o template do caderno comum ou o do MEGACONS (cada modo tem o seu). */
+  template: (kind: TemplateKind = "caderno") => fetch(`/api/template?kind=${kind}`).then((r) => json<TemplateInfo>(r)),
+  uploadTemplate: (file: File, kind: TemplateKind = "caderno") => {
+    const body = new FormData();
+    body.append("file", file);
+    return fetch(`/api/template?kind=${kind}`, { method: "POST", body }).then((r) => json<TemplateInfo>(r));
+  },
+  resetTemplate: (kind: TemplateKind = "caderno") => fetch(`/api/template?kind=${kind}`, { method: "DELETE" }).then((r) => json<TemplateInfo>(r)),
+  /** Definições do glossário que o corpus não sustentou (lista de revisão, para a curadoria). */
+  glossaryReview: () => fetch("/api/glossary/review").then((r) => json<{ items: { term: string; matchedTerm: string }[] }>(r)),
+  glossaryReviewCsv: "/api/glossary/review.csv",
+  graph: (id: string) => fetch(`/api/research/${id}/graph`).then((r) => json<GraphState>(r)),
+  buildGraph: (id: string, rebuild: boolean, wide = false) =>
+    fetch(`/api/research/${id}/graph?rebuild=${rebuild}&wide=${wide}`, { method: "POST" }).then((r) => json<GraphState>(r)),
+  expandGraph: (label: string, existing: string[], researchId?: string, existingLabels?: Record<string, string>,
+    sources?: string[]) =>
+    fetch("/api/graph/expand", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label, existing, researchId, existingLabels, sources }),
+    }).then((r) =>
+      json<{
+        nodes: GraphNode[];
+        links: GraphLink[];
+        paragraphs: number;
+        aliasesFor?: Record<string, string[]>;
+        warnings?: string[];
+      }>(r),
+    ),
+  saveGraph: (id: string, graph: GraphData) =>
+    fetch(`/api/research/${id}/graph`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(graph),
+    }).then((r) => json<{ ok: boolean; docxStale?: boolean }>(r)),
+};
+
+export type ResearchStepsPatch = Pick<Research, "id" | "status" | "queued" | "error" | "finishedAt" | "version" | "steps">;
+
+/** Acompanha a pesquisa por SSE; devolve a função para encerrar a escuta.
+ *  `onSteps`: atualizações leves apenas de andamento (`event: steps`, sem reenviar `result`). */
+export function follow(
+  id: string,
+  onUpdate: (r: Research) => void,
+  onEnd: () => void,
+  onSteps?: (patch: ResearchStepsPatch) => void,
+): () => void {
+  const es = new EventSource(`/api/research/${id}/events`);
+  es.onmessage = (ev) => {
+    const data = JSON.parse(ev.data) as Research;
+    onUpdate(data);
+    if (data.status !== "running") {
+      es.close();
+      onEnd();
+    }
+  };
+  es.addEventListener("steps", (ev) => {
+    const patch = JSON.parse((ev as MessageEvent).data) as ResearchStepsPatch;
+    onSteps?.(patch);
+    if (patch.status !== "running") {
+      es.close();
+      onEnd();
+    }
+  });
+  es.onerror = () => {
+    es.close();
+    onEnd();
+  };
+  return () => es.close();
+}

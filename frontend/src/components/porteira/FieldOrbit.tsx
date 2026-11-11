@@ -1,0 +1,441 @@
+/** Porteira em órbitas: um diagrama só (1.4.161), que se abre em três passos — o termo literal (o termo e as flexões,
+ *  em cinza), o campo semântico (+ a família no Thesaurus, em verde) e o campo ampliado (+ os sinônimos de mesmo
+ *  sentido, em lilás). Cada palavra é uma pastilha do tamanho dos parágrafos dela (a de contorno tracejado veio da
+ *  IA); tocar numa palavra a tira da busca. O passo se escolhe no seletor (ou nas setas), e Enter começa a pesquisa. */
+import { motion, useReducedMotion } from "motion/react";
+import { Loader2 } from "lucide-react";
+import { useEffect, createContext, useContext, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { fold, fmt } from "../../lib/text";
+import { formLabel } from "../../lib/forms";
+import { cx } from "../ui";
+
+export type Scope = "literal" | "campo";
+/** O passo da porteira: o literal, o campo semântico (sem os sinônimos) e o campo ampliado (com eles). */
+export type Step = "literal" | "campo" | "amplo";
+/** `variants` (1.5.000): as flexões que vão à busca junto (decantada, decantados); `note`: a origem dita na dica
+ *  (pelo radical, outro sentido no corpus…). */
+export interface OrbWord { form: string; docs?: number; layer: "infl" | "fam" | "syn"; origin: string; variants?: string[]; note?: string }
+
+/** A origem da palavra, como a dica a diz (a IA, o radical e o sentido conferido dele). */
+export function originNote(w: OrbWord): string {
+  if (w.note) return ` · ${w.note}`;
+  return w.origin === "ia" ? " · sugerido pela IA" : "";
+}
+
+/** Quantas palavras cabem em cada anel sem se encostarem; as demais ficam no «+N». */
+const CAP = { infl: 8, fam: 12, syn: 14 } as const;
+const LAYER_PT = { infl: "flexão", fam: "família", syn: "sinônimo" } as const;
+// raios: o termo, a faixa das flexões, a da família e a dos sinônimos (as pastilhas vão no meio de cada faixa)
+const R = { term: 54, infl: 126, fam: 208, syn: 288 };
+const MID = { infl: (R.term + R.infl) / 2 + 2, fam: (R.infl + R.fam) / 2, syn: (R.fam + R.syn) / 2 };
+
+/** A forma traz ruído quando aparece em muito mais documentos que o termo: ao menos NOISE_RATIO vezes e NOISE_MIN. */
+const NOISE_RATIO = 5;
+const NOISE_MIN = 300;
+export const isNoisy = (docs?: number, termDocs?: number) =>
+  termDocs != null && (docs ?? 0) >= Math.max(NOISE_MIN, NOISE_RATIO * Math.max(termDocs, 1));
+
+type Placed = { w: OrbWord; x: number; y: number; size: number };
+const HALF = { w: 336, h: 310 }; // metade do viewBox da ideia (as pastilhas ficam dentro dele)
+const CHAR = 0.54; // largura média de um caractere, em fração do corpo da letra
+
+/** As palavras de todos os anéis, de dentro para fora, sem se encostarem: cada uma busca, a partir do ângulo que a
+ *  distribuição uniforme lhe dá, o ângulo livre mais próximo (de 8 em 8 graus, também um pouco para dentro ou para
+ *  fora na faixa do anel); as mais longas escolhem primeiro e preferem o topo e a base, onde há largura.
+ *  `pad`: a folga da pastilha em volta do texto (0 na miniatura, que só tem o texto). */
+function layout(rings: [OrbWord[], number, number][], max: number, half = HALF, skip = false, pad = 0,
+  size = (docs: number) => 12.5 + 5 * Math.sqrt(docs / (max || 1)), hole = 0): Placed[] {
+  const out: Placed[] = [];
+  // `hole`: o disco do centro (o termo) também ocupa lugar: um quadrado inscrito nele e uma cruz que cobre as bordas
+  const boxes: { x0: number; x1: number; y0: number; y1: number }[] = hole ? [
+    { x0: -hole * 0.72, x1: hole * 0.72, y0: -hole * 0.72, y1: hole * 0.72 },
+    { x0: -hole, x1: hole, y0: -hole * 0.38, y1: hole * 0.38 },
+    { x0: -hole * 0.38, x1: hole * 0.38, y0: -hole, y1: hole },
+  ] : [];
+  const box = (x: number, y: number, len: number, sz: number) => {
+    const hw = (len * sz * CHAR) / 2 + 3 + pad;
+    return { x0: x - hw, x1: x + hw, y0: y - sz * 0.8 - 2 - pad / 2, y1: y + sz * 0.35 + 2 + pad / 2 };
+  };
+  const free = (b: (typeof boxes)[number]) =>
+    b.x0 >= -half.w && b.x1 <= half.w && b.y0 >= -half.h && b.y1 <= half.h &&
+    boxes.every((o) => b.x1 < o.x0 || b.x0 > o.x1 || b.y1 < o.y0 || b.y0 > o.y1);
+  for (const [words, radius, band] of rings) {
+    const n = words.length;
+    const ideal = Array.from({ length: n }, (_, i) => -90 + (i * 360) / n);
+    const byRoom = [...ideal].sort((a, b) => Math.abs(Math.cos((a * Math.PI) / 180)) - Math.abs(Math.cos((b * Math.PI) / 180)));
+    [...words].sort((a, b) => b.form.length - a.form.length).forEach((w, i) => {
+      const sz = size(w.docs ?? 0);
+      let best: Placed | null = null;
+      outer: for (let step = 0; step <= 22; step++) {
+        for (const sign of step ? [1, -1] : [1]) {
+          for (const dr of [0, -band, band]) {
+            const a = ((byRoom[i] + sign * step * 8) * Math.PI) / 180;
+            const x = Math.cos(a) * (radius + dr);
+            const y = Math.sin(a) * (radius + dr) + sz / 3;
+            const b = box(x, y, w.form.length, sz);
+            if (free(b)) { best = { w, x, y, size: sz }; boxes.push(b); break outer; }
+          }
+        }
+      }
+      if (!best && skip) return; // sem lugar livre: fica só na lista
+      if (!best) {
+        const a = (byRoom[i] * Math.PI) / 180;
+        best = { w, x: Math.cos(a) * radius, y: Math.sin(a) * radius + sz / 3, size: sz };
+        boxes.push(box(best.x, best.y, w.form.length, sz));
+      }
+      out.push(best);
+    });
+  }
+  return out;
+}
+
+const Bar = ({ children }: { children: ReactNode }) => (
+  <div className="mt-2 flex h-6 w-full items-center justify-center gap-2.5" aria-live="polite">{children}</div>
+);
+const Num = ({ children }: { children: ReactNode }) => (
+  <span className="text-[14px] font-medium text-ink tabular-nums">{children}<span className="ml-1 text-[12px] font-normal text-muted">¶</span></span>
+);
+
+const INK = { infl: "var(--orb-infl)", fam: "var(--orb-fam-ink)", syn: "var(--orb-syn-ink)" } as const;
+const EDGE = { infl: "var(--orb-infl-ring)", fam: "var(--orb-fam)", syn: "var(--orb-syn)" } as const;
+
+/** Uma palavra do campo: a pastilha (contorno na cor da camada; tracejado, se veio da IA) e o texto. */
+function Word({ p, off, onToggle, delay }: { p: Placed; off: boolean; onToggle: () => void; delay: number }) {
+  const reduce = useReducedMotion();
+  const key = (e: KeyboardEvent) => {
+    if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); onToggle(); }
+  };
+  const tw = formLabel(p.w.form).length * p.size * CHAR;
+  const h = p.size + 9;
+  const ia = p.w.origin === "ia" || p.w.origin.startsWith("radical-");  // a IA e o radical não conferido: tracejados
+  return (
+    <motion.g role="checkbox" aria-checked={!off} tabIndex={0} onKeyDown={key}
+      aria-label={`${formLabel(p.w.form)}, ${LAYER_PT[p.w.layer]}${originNote(p.w).replace(" · ", ", ")}${p.w.docs != null ? `, ${fmt(p.w.docs)} parágrafos` : ""}, ${off ? "fora da busca" : "na busca"}`}
+      onClick={(e) => { e.stopPropagation(); onToggle(); }}
+      initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35, delay }}
+      className="orb-word cursor-pointer outline-none">
+      <title>{`${formLabel(p.w.form)} · ${LAYER_PT[p.w.layer]}${originNote(p.w)}${p.w.docs != null ? ` · ${fmt(p.w.docs)} ¶` : ""} · toque para ${off ? "pôr" : "tirar"}`}</title>
+      <rect className="orb-pill" x={p.x - tw / 2 - 7} y={p.y - p.size * 0.78 - 4.5} width={tw + 14} height={h} rx={h / 2}
+        fill={off ? "transparent" : "var(--surface)"} stroke={off ? "var(--line-strong)" : EDGE[p.w.layer]}
+        strokeWidth={off ? 0.9 : 1} strokeOpacity={off ? 1 : 0.7} strokeDasharray={off || ia ? "3 3" : undefined}
+        style={{ transition: "fill .25s, stroke .25s" }} />
+      <text x={p.x} y={p.y} textAnchor="middle" fill={off ? "var(--muted)" : INK[p.w.layer]} fontSize={p.size}
+        style={{ opacity: off ? 0.55 : 1, textDecoration: off ? "line-through" : undefined, transition: "opacity .25s" }}>
+        {formLabel(p.w.form)}
+      </text>
+    </motion.g>
+  );
+}
+
+/** O centro: o termo num disco, com uma sombra leve e o anel fino das flexões em volta. */
+function Sun({ term, r, gid }: { term: string; r: number; gid: string }) {
+  const tWords = term.split(/\s+/);
+  const tLines = tWords.length > 1 && term.length > 10
+    ? [tWords.slice(0, Math.ceil(tWords.length / 2)).join(" "), tWords.slice(Math.ceil(tWords.length / 2)).join(" ")]
+    : [term];
+  const tSize = Math.min(18, (2 * r - 14) / (Math.max(...tLines.map((l) => l.length)) * 0.52));
+  return (
+    <g>
+      <circle r={r + 7} fill="none" stroke="var(--orb-infl)" strokeOpacity={0.18} strokeWidth={1} />
+      <circle r={r} fill={`url(#${gid}-sun)`} stroke="var(--orb-infl)" strokeOpacity={0.55} strokeWidth={1}
+        filter={`url(#${gid}-shadow)`} />
+      <text textAnchor="middle" className="fill-ink font-serif" fontSize={tSize}>
+        {tLines.map((l, i) => <tspan key={i} x={0} y={tSize * 0.35 + (i - (tLines.length - 1) / 2) * tSize * 1.1}>{l}</tspan>)}
+      </text>
+    </g>
+  );
+}
+
+/** Os degradês e a sombra do diagrama. */
+function Defs({ gid }: { gid: string }) {
+  return (
+    <defs>
+      <radialGradient id={`${gid}-sun`} cx="0.38" cy="0.32" r="0.8">
+        <stop offset="0" stopColor="var(--surface)" />
+        <stop offset="1" stopColor="var(--orb-sun-edge)" />
+      </radialGradient>
+      <radialGradient id={`${gid}-fam`} gradientUnits="userSpaceOnUse" cx={0} cy={0} r={R.fam}>
+        <stop offset={R.infl / R.fam} stopColor="var(--orb-fam-fill)" stopOpacity={0.15} />
+        <stop offset={0.97} stopColor="var(--orb-fam-fill)" stopOpacity={1} />
+        <stop offset={1} stopColor="var(--orb-fam-fill)" stopOpacity={0.6} />
+      </radialGradient>
+      <radialGradient id={`${gid}-syn`} gradientUnits="userSpaceOnUse" cx={0} cy={0} r={R.syn}>
+        <stop offset={R.fam / R.syn} stopColor="var(--orb-syn-fill)" stopOpacity={0} />
+        <stop offset={1} stopColor="var(--orb-syn-fill)" stopOpacity={0.9} />
+      </radialGradient>
+      <filter id={`${gid}-shadow`} x="-50%" y="-50%" width="200%" height="200%">
+        <feDropShadow dx="0" dy="3" stdDeviation="5" floodColor="var(--orb-shadow)" floodOpacity="1" />
+      </filter>
+    </defs>
+  );
+}
+
+export type Layer = OrbWord["layer"];
+/** O «Cancelar» da moldura da porteira (PorteiraShell), que vai para a barra de ação das órbitas. */
+export const PorteiraCancel = createContext<(() => void) | null>(null);
+export type RingState = "all" | "some" | "none";
+const RING_PT = { infl: "Flexões e variantes", fam: "Família — prefixados e derivados", syn: "Sinônimos" } as const;
+const RING_HINT = {
+  infl: "somam por OU com o termo na busca",
+  fam: "lidas como apoio no funil",
+  syn: "lidos como apoio no funil",
+} as const;
+const DOT = {
+  infl: "border border-[var(--orb-infl)]",
+  fam: "bg-[var(--orb-fam)]",
+  syn: "border border-dotted border-[var(--orb-syn)]",
+} as const;
+
+/** Uma faixa do anel, só para o clique (tira ou põe o anel inteiro): a coroa entre dois raios. */
+function Band({ r0, r1, label, state, onClick }: { r0: number; r1: number; label: string; state: RingState; onClick: (e: React.MouseEvent) => void }) {
+  const ring = (r: number) => `M ${r} 0 A ${r} ${r} 0 1 0 ${-r} 0 A ${r} ${r} 0 1 0 ${r} 0 Z`;
+  return (
+    <path d={`${ring(r1)} ${ring(r0)}`} fillRule="evenodd" fill="transparent" className="orb-band cursor-pointer" onClick={onClick}>
+      <title>{`${label}: toque para ${state === "all" ? "tirar" : "pôr"} o anel inteiro`}</title>
+    </path>
+  );
+}
+
+/** A lista completa de um anel, abaixo da figura: o cabeçalho liga e desliga o anel; cada palavra, só ela. */
+function RingList({ layer, words, off, onToggle, onRing, state, note }: {
+  layer: Layer; words: OrbWord[]; off: Set<string>; onToggle: (f: string) => void; onRing: (l: Layer) => void; state: RingState; note?: string;
+}) {
+  const n = words.filter((w) => !off.has(fold(w.form))).length;
+  return (
+    <section className="min-w-0" aria-label={RING_PT[layer]} onClick={(e) => e.stopPropagation()}>
+      <button type="button" onClick={() => onRing(layer)} role="checkbox" aria-checked={state === "all" ? true : state === "none" ? false : "mixed"}
+        className="flex w-full items-start gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-surface">
+        <span className={cx("mt-[3px] grid size-4 shrink-0 place-items-center rounded border transition-colors",
+          state === "none" ? "border-line-strong" : "border-transparent bg-ink text-paper")} aria-hidden>
+          {state === "all" && <svg viewBox="0 0 12 12" className="size-3"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" /></svg>}
+          {state === "some" && <span className="h-[1.5px] w-2 rounded bg-paper" />}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[13px] leading-snug font-semibold text-ink">
+            <span className={cx("mr-1.5 inline-block size-2.5 rounded-full align-[-1px]", DOT[layer])} />{RING_PT[layer]}
+            <span className="ml-1.5 font-normal whitespace-nowrap text-muted tabular-nums">{n}/{words.length}</span>
+          </span>
+          <span className="block text-[11.5px] leading-snug text-muted">{RING_HINT[layer]}{note ? ` · ${note}` : ""}</span>
+        </span>
+      </button>
+      <ul className="mt-1 flex flex-wrap gap-1.5 px-1">
+        {words.map((w) => {
+          const isOff = off.has(fold(w.form));
+          return (
+            <li key={w.form}>
+              <button type="button" onClick={() => onToggle(w.form)} aria-pressed={!isOff}
+                title={`${formLabel(w.form)}${originNote(w)}${w.docs != null ? ` · ${fmt(w.docs)} ¶` : ""} · toque para ${isOff ? "pôr" : "tirar"}`}
+                className={cx("rounded-full border px-2.5 py-[3px] text-[12.5px] leading-tight transition",
+                  isOff ? "border-dashed border-line text-muted line-through opacity-60" : "bg-surface",
+                  !isOff && (w.origin === "ia" || w.origin.startsWith("radical-")) && "border-dashed")}
+                style={isOff ? undefined : { color: INK[layer], borderColor: `color-mix(in srgb, ${EDGE[layer]} 55%, transparent)` }}>
+                {formLabel(w.form)}
+                {w.docs != null && <span className="ml-1 text-[11px] text-muted tabular-nums">{fmt(w.docs)}</span>}
+              </button>
+            </li>
+          );
+        })}
+        {!words.length && <li className="text-[12px] text-muted">nenhuma forma</li>}
+      </ul>
+    </section>
+  );
+}
+
+/** Os anéis que cada passo mostra: o termo literal (o termo e as flexões), o campo semântico (+ a Família) e o
+ *  campo ampliado (+ os Sinônimos). */
+export const STEP_LAYERS: Record<Step, Layer[]> = { literal: ["infl"], campo: ["infl", "fam"], amplo: ["infl", "fam", "syn"] };
+const STEPS: Step[] = ["literal", "campo", "amplo"];
+
+export function FieldOrbit({ term, words, termDocs, loadingSyn, loading, step, onStep, onConfirm, off, onToggle, onRing, above, cta, notes }: {
+  term: string;
+  words: OrbWord[];
+  termDocs?: number;
+  loadingSyn: boolean;
+  loading: boolean;
+  step: Step;
+  onStep: (s: Step) => void;
+  onConfirm: () => void;
+  off: Set<string>;
+  onToggle: (form: string) => void;
+  /** Tira o anel inteiro, se todo ele está na busca; senão, põe o anel inteiro. */
+  onRing: (layer: Layer) => void;
+  /** Acima do seletor: «Você quis dizer…?» e a leitura da IA. */
+  above?: ReactNode;
+  /** O texto do botão (o padrão: «Estudar a ideia de «termo»» / «Estudar «termo»»). */
+  cta?: string;
+  /** Uma observação no cabeçalho da lista de um anel (o teto da Família, por exemplo). */
+  notes?: Partial<Record<Layer, string>>;
+}) {
+  const reduce = useReducedMotion();
+  const gid = useId().replace(/:/g, "");
+  const root = useRef<HTMLDivElement>(null);
+  const cancel = useContext(PorteiraCancel);
+  const layers = STEP_LAYERS[step];
+  const shows = (l: Layer) => layers.includes(l);
+  const on = (w: OrbWord) => !off.has(fold(w.form));
+  const by = (l: Layer) => words.filter((w) => w.layer === l);
+  const state = (l: Layer): RingState => {
+    const ws = by(l);
+    const n = ws.filter(on).length;
+    return !ws.length || n === ws.length ? "all" : n ? "some" : "none";
+  };
+  const max = Math.max(1, ...words.map((w) => w.docs ?? 0));
+  const shown = { infl: by("infl").slice(0, CAP.infl), fam: by("fam").slice(0, CAP.fam), syn: by("syn").slice(0, CAP.syn) };
+  // a letra das pastilhas: 10 a 13,5 conforme os parágrafos (1.4.151: menor)
+  const size = (d: number) => 10 + 3.5 * Math.sqrt(d / max);
+  // de dentro para fora: o anel que aparece não mexe nas palavras dos de dentro; as que não cabem ficam nas listas
+  const placed = layout(([[shown.infl, MID.infl, 10], [shown.fam, MID.fam, 18], [shown.syn, MID.syn, 18]] as [OrbWord[], number, number][])
+    .filter((_, i) => i < layers.length), max, HALF, true, 6, size, R.term + 7);
+  const visible = words.filter((w) => shows(w.layer));
+  const outside = visible.length - placed.length;
+  // os parágrafos de cada camada (soma das formas: um parágrafo com duas conta duas vezes, daí o «~»)
+  const sum = (l: Layer) => (shows(l) ? by(l).filter(on).reduce((n, w) => n + (w.docs ?? 0), 0) : 0);
+  const lit = (termDocs ?? 0) + sum("infl");
+  const fam = sum("fam");
+  const syn = sum("syn");
+  const all = lit + fam + syn;
+  // 1.4.219: a forma marcada muito mais frequente que o termo («consciência», em 2487 documentos, para «Paracérebro»,
+  // em 186) traz sobretudo trechos que não falam do conceito: a porteira avisa e propõe o que fazer
+  const noisy = visible.filter((w) => w.layer !== "infl" && on(w) && isNoisy(w.docs, termDocs));
+  const approx = all > (termDocs ?? 0) ? "~" : "";
+  const w = (n: number) => `${all ? Math.max((n / all) * 100, n ? 2 : 0) : 0}%`;
+
+  // os anéis se abrem do centro para fora quando o passo os traz, e depois chegam as palavras
+  const ring = (r: number, i: number, props: React.SVGProps<SVGCircleElement>, faded = false) => (
+    <motion.circle key={`ring-${r}`} cx={0} cy={0} r={r} {...(props as object)}
+      initial={reduce ? false : { opacity: 0, scale: 0.6 }} animate={{ opacity: faded ? 0.3 : 1, scale: 1 }}
+      transition={{ duration: 0.6, delay: 0.05 + i * 0.12, ease: [0.22, 1, 0.36, 1] }} />
+  );
+  const wordDelay = (i: number) => (reduce ? 0 : 0.35 + i * 0.02);
+  const band = (l: Layer) => (e: React.MouseEvent) => { e.stopPropagation(); onRing(l); };
+  // 1.4.169: o passo só se habilita quando o seu anel tem palavras (e já chegaram: o Thesaurus, depois os sinônimos)
+  const ok = (s: Step) => s === "literal" || (s === "campo" ? !loading && by("fam").length > 0
+    : !loading && !loadingSyn && by("syn").length > 0);
+  // o passo de partida (o da porteira) e se a pessoa já escolheu um: enquanto não escolhe, o passo acompanha o que chega
+  const pref = useRef(step);
+  const touched = useRef(false);
+  const pick = (s: Step) => { touched.current = true; onStep(s); };
+  useEffect(() => {
+    if (loading || loadingSyn || touched.current) return;  // chegando: o passo fica; escolhido pela pessoa: não se mexe
+    // o de partida, se tem o que mostrar; senão o mais rico que tem (sem Família, mas com sinônimos, abre nos sinônimos)
+    const to = ok(pref.current) ? pref.current : ok("amplo") ? "amplo" : ok("campo") ? "campo" : "literal";
+    if (step !== to) onStep(to);
+  });
+  const move = (d: number) => {
+    for (let i = STEPS.indexOf(step) + d; i >= 0 && i < STEPS.length; i += d) if (ok(STEPS[i])) return pick(STEPS[i]);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement).closest("[role=checkbox], input, button")) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); move(e.key === "ArrowRight" ? 1 : -1); }
+    else if (e.key === "Enter") { e.preventDefault(); onConfirm(); }
+  };
+  const seg = (s: Step, glyph: ReactNode, l1: ReactNode, l2: string) => (
+    <button type="button" role="radio" aria-checked={step === s} disabled={!ok(s)} onClick={() => pick(s)}
+      title={ok(s) ? undefined : s === "campo" ? (loading ? "A família está chegando…" : "Sem outra forma com ocorrência na família") : (loading || loadingSyn ? "Os sinônimos estão chegando…" : "Sem sinônimo com ocorrência")}
+      className={cx("flex min-w-0 items-center gap-2.5 rounded-xl py-2.5 pr-2 pl-2.5 text-left transition sm:pr-4 sm:pl-3",
+        !ok(s) && "cursor-not-allowed opacity-45",
+        step === s ? "bg-surface shadow-[0_0_0_0.5px_var(--line-strong),0_1px_2px_rgba(0,0,0,0.04)]" : ok(s) && "hover:bg-surface/50")}>
+      <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden className="hidden shrink-0 sm:block">{glyph}</svg>
+      <span className="min-w-0">
+        <span className={cx("block font-serif text-[15.5px] leading-tight break-words transition-colors", step === s ? "text-ink" : "text-muted")}>{l1}</span>
+        <span className="block text-[11.5px] leading-snug text-muted">{l2}</span>
+      </span>
+    </button>
+  );
+  const label = step === "literal" ? `Estudar «${term}»` : step === "campo" ? `Estudar a ideia de «${term}»` : `Estudar a ideia ampliada de «${term}»`;
+
+  return (
+    <div ref={root} onKeyDown={onKey} className="flex w-full flex-col items-center">
+      {above}
+      {/* 1.4.161: um só diagrama; o seletor, em três passos, abre os anéis um a um */}
+      <div role="radiogroup" aria-label="O que a pesquisa estuda" className="grid w-full max-w-2xl grid-cols-3 gap-1 rounded-2xl border border-line bg-paper p-1">
+        {seg("literal", <><circle r={4.5} fill="var(--orb-infl)" /><circle r={8} fill="none" stroke="var(--orb-infl-ring)" /></>,
+          <i>«{term}»</i>, "o termo literal")}
+        {seg("campo", <><circle r={10} fill="var(--orb-fam-fill)" stroke="var(--orb-fam)" strokeWidth={0.8} /><circle r={6} fill="var(--surface)" stroke="var(--orb-infl-ring)" /><circle r={3.5} fill="var(--orb-infl)" /></>,
+          "Campo semântico", "com a família")}
+        {seg("amplo", <><circle r={12} fill="none" stroke="var(--orb-syn)" strokeDasharray="1 2.5" strokeLinecap="round" /><circle r={8.5} fill="var(--orb-fam-fill)" stroke="var(--orb-fam)" strokeWidth={0.8} /><circle r={5} fill="var(--surface)" stroke="var(--orb-infl-ring)" /><circle r={3} fill="var(--orb-infl)" /></>,
+          "Campo ampliado", "com os sinônimos")}
+      </div>
+
+      <div className="mt-6 flex w-full flex-col items-center">
+        <svg viewBox={`${-HALF.w} ${-HALF.h} ${2 * HALF.w} ${2 * HALF.h}`} className="h-auto w-full max-w-[700px]" role="img"
+          aria-label={step === "literal" ? "O termo e as flexões" : "O campo semântico do termo"}>
+          <Defs gid={gid} />
+          {/* as faixas: a dos sinônimos (um halo lilás, aberto por fora) e a da família (verde, cheia até o anel) */}
+          {shows("syn") && ring(R.syn, 1, { fill: `url(#${gid}-syn)`, stroke: "var(--orb-syn)", strokeWidth: 1.4, strokeOpacity: 0.75, strokeDasharray: "0.5 7", strokeLinecap: "round" }, state("syn") === "none")}
+          {shows("fam") && ring(R.fam, 0, by("fam").length
+            ? { fill: `url(#${gid}-fam)`, stroke: "var(--orb-fam)", strokeOpacity: 0.55, strokeWidth: 1 }
+            : { fill: "none", stroke: "var(--orb-fam)", strokeOpacity: 0.3, strokeWidth: 1 }, state("fam") === "none")}
+          <circle r={R.infl} fill="var(--surface)" stroke="var(--orb-infl-ring)" strokeWidth={1} opacity={state("infl") === "none" ? 0.4 : 1} />
+          {shows("syn") && <Band r0={R.fam} r1={R.syn} label={RING_PT.syn} state={state("syn")} onClick={band("syn")} />}
+          {shows("fam") && <Band r0={R.infl} r1={R.fam} label={RING_PT.fam} state={state("fam")} onClick={band("fam")} />}
+          <Band r0={R.term} r1={R.infl} label={RING_PT.infl} state={state("infl")} onClick={band("infl")} />
+          <Sun term={term} r={R.term} gid={gid} />
+          {placed.map((p, i) => <Word key={p.w.form} p={p} off={!on(p.w)} onToggle={() => onToggle(p.w.form)} delay={wordDelay(i)} />)}
+          {shows("syn") && loadingSyn && (
+            <text x={0} y={-R.syn + 5} textAnchor="middle" fontSize={12} fill="var(--orb-syn-ink)" className="pointer-events-none animate-pulse">sinônimos a caminho…</text>
+          )}
+          {!loading && step !== "literal" && !by("fam").length && (!shows("syn") || !by("syn").length) && (
+            <text x={0} y={R.fam + 26} textAnchor="middle" fontSize={12.5} className="pointer-events-none fill-muted">nenhuma outra forma com ocorrência</text>
+          )}
+        </svg>
+        {/* quanto a escolha busca: a barra em camadas */}
+        <Bar>
+          <span className="flex h-1.5 w-[min(220px,50vw)] gap-[2px] rounded-full bg-line/60">
+            {([["--orb-infl", lit], ["--orb-fam", fam], ["--orb-syn", syn]] as const).map(([c, n]) => (
+              <span key={c} className="h-full rounded-full transition-[width] duration-500" style={{ width: w(n), background: `var(${c})` }} />
+            ))}
+          </span>
+          <Num>{loading ? "…" : `${approx}${fmt(all)}`}</Num>
+          {shows("syn") && loadingSyn && <Loader2 size={12} className="animate-spin text-[var(--orb-syn)]" aria-label="Sinônimos a caminho" />}
+        </Bar>
+        <p className="mt-2 text-center text-[12px] text-muted">
+          Toque numa palavra para tirá-la ou num anel para tirar o anel inteiro · contorno tracejado: sugerido pela IA
+          {outside > 0 && ` · ${outside} ${outside === 1 ? "forma só" : "formas só"} nas listas`}
+        </p>
+        {!loading && noisy.length > 0 && (
+          <div role="note" className="mt-3 w-full max-w-2xl rounded-xl border px-4 py-3 text-left text-[13px] leading-relaxed"
+            style={{ borderColor: "var(--tone-amber-bd)", background: "var(--tone-amber-bg)", color: "var(--tone-amber-fg)" }}>
+            <p>
+              <b className="font-medium">Possível ruído:</b>{" "}
+              {noisy.map((w, i) => <span key={w.form}>{i ? ", " : ""}«{formLabel(w.form)}» ({fmt(w.docs ?? 0)} parágrafos)</span>)}
+              {" "}{noisy.length === 1 ? "é muito mais frequente" : "são muito mais frequentes"} que «{term}» ({fmt(termDocs ?? 0)}).
+              {" "}A busca traria sobretudo trechos que não falam do conceito, e os cards perderiam o foco.
+            </p>
+            <p className="mt-1.5">Sugestão: tire {noisy.length === 1 ? "essa forma" : "essas formas"} da busca
+              {step === "amplo" && by("syn").some((w) => noisy.includes(w)) ? " ou fique no Campo semântico" : ""}.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" onClick={() => noisy.forEach((w) => onToggle(w.form))}
+                className="rounded-full border px-3 py-1 text-[12.5px] hover:opacity-80" style={{ borderColor: "var(--tone-amber-bd)" }}>
+                Tirar {noisy.length === 1 ? `«${formLabel(noisy[0].form)}»` : `as ${noisy.length} formas`}
+              </button>
+              {step === "amplo" && ok("campo") && (
+                <button type="button" onClick={() => pick("campo")}
+                  className="rounded-full border px-3 py-1 text-[12.5px] hover:opacity-80" style={{ borderColor: "var(--tone-amber-bd)" }}>
+                  Ficar no Campo semântico
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        <div className={cx("mt-4 grid w-full gap-x-5 gap-y-4 text-left", layers.length === 2 && "md:grid-cols-2", layers.length === 3 && "md:grid-cols-3")}>
+          {layers.map((l) => <RingList key={l} layer={l} words={by(l)} off={off} onToggle={onToggle} onRing={onRing} state={state(l)} note={notes?.[l]} />)}
+        </div>
+      </div>
+
+      {/* a barra de ação (1.4.161: só o botão, com o total, e o «Cancelar»); fixa no rodapé */}
+      <div className="sticky bottom-3 z-10 mt-8 flex w-full max-w-5xl items-center justify-end gap-4 rounded-2xl border border-line bg-surface/95 px-4 py-2.5 shadow-[0_8px_24px_-12px_var(--orb-shadow)] backdrop-blur sm:px-5">
+        {cancel && (
+          <button type="button" onClick={cancel} className="text-[13px] text-muted underline decoration-muted/40 underline-offset-2 hover:text-ink">
+            Cancelar
+          </button>
+        )}
+        <button type="button" onClick={onConfirm} title="Enter começa · Esc cancela"
+          className="inline-flex min-w-0 grow items-baseline justify-center gap-2 rounded-full bg-ink px-6 py-2.5 text-[14px] font-medium text-paper transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--line-strong)] focus-visible:ring-offset-2 sm:grow-0">
+          <span className="truncate">{cta ?? label}</span>
+          <span className="shrink-0 text-[12.5px] font-normal tabular-nums opacity-75" aria-live="polite">· {loading ? "…" : `${approx}${fmt(all)}`} ¶</span>
+        </button>
+      </div>
+    </div>
+  );
+}

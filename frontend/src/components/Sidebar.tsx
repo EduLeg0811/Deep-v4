@@ -1,0 +1,271 @@
+import { AnimatePresence, motion } from "motion/react";
+import { BookMarked, BookOpenText, History, Layers, Loader2, Moon, Palette, PanelLeftClose, Plus, RotateCcw, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { summarizeTelemetry } from "../lib/telemetry";
+import type { HistoryItem, RuntimeMetrics } from "../lib/types";
+import { titleCase } from "../lib/text";
+import { cx } from "./ui";
+
+function when(iso: string) {
+  const d = new Date(iso);
+  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }) +
+    " · " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+export type SidebarTab = "pesquisas" | "ajustes";
+
+type ClearResult = { deleted: number; failed: number; running: number };
+
+/** "Limpar histórico" no pé do painel, fora da rolagem da lista: confirmação na própria página (o window.confirm é descartado em alguns
+ * navegadores embutidos) e o resultado logo abaixo. */
+function ClearHistory({ onClear }: { onClear: () => Promise<ClearResult> }) {
+  const [confirming, setConfirming] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const clear = async () => {
+    setConfirming(false);
+    try {
+      const r = await onClear();
+      setMsg(
+        `${r.deleted} ${r.deleted === 1 ? "pesquisa apagada" : "pesquisas apagadas"}`
+        + (r.failed ? ` · ${r.failed} em uso (feche o Word)` : "")
+        + (r.running ? ` · ${r.running} em andamento mantida${r.running === 1 ? "" : "s"}` : ""),
+      );
+    } catch (e) {
+      setMsg(`Falha ao limpar: ${(e as Error).message}`);
+    }
+  };
+  return (
+    <div className="space-y-1 px-3 py-2">
+      {confirming ? (
+        <div className="flex items-center justify-center gap-2 rounded-xl border border-[var(--tone-rose-bd)] bg-[var(--tone-rose-bg)] px-2 py-1.5 text-xs">
+          <span className="text-[var(--tone-rose-fg)]">Apagar todas as pesquisas?</span>
+          <button onClick={clear}
+            className="rounded-lg bg-[var(--tone-rose-fg)] px-2 py-0.5 font-medium whitespace-nowrap text-white hover:opacity-90">
+            Sim, apagar
+          </button>
+          <button onClick={() => setConfirming(false)} className="rounded-lg px-2 py-0.5 text-muted hover:text-ink">
+            Cancelar
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => { setMsg(null); setConfirming(true); }}
+          title="Apagar todas as pesquisas salvas"
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs whitespace-nowrap text-[var(--tone-rose-fg)] hover:bg-[var(--tone-rose-bg)]"
+        >
+          <Trash2 size={13} /> Limpar histórico
+        </button>
+      )}
+      {msg && <p className="text-center text-[11px] text-muted">{msg}</p>}
+    </div>
+  );
+}
+
+export function Sidebar({
+  tab,
+  onTab,
+  settingsPanel,
+  items,
+  activeId,
+  onSelect,
+  onNew,
+  onDelete,
+  onClearHistory,
+  onCollapse,
+  dark,
+  onToggleDark,
+  blue,
+  onToggleStyle,
+  serverOk,
+  runtime,
+}: {
+  tab: SidebarTab;
+  onTab: (t: SidebarTab) => void;
+  settingsPanel: ReactNode;
+  items: HistoryItem[];
+  activeId: string | null;
+  onSelect: (id: string) => void;
+  onNew: () => void;
+  onDelete: (id: string) => void;
+  onClearHistory?: () => Promise<ClearResult>;
+  onCollapse: () => void;
+  dark: boolean;
+  onToggleDark: () => void;
+  blue: boolean;
+  onToggleStyle: () => void;
+  serverOk: boolean | null;
+  runtime?: RuntimeMetrics | null;
+}) {
+  const telemetry = summarizeTelemetry(runtime);
+  return (
+    <aside className="flex h-full w-full shrink-0 flex-col border-r border-line bg-sidebar">
+      <div className="flex items-center gap-2.5 px-4 pt-4 pb-6">
+        <div className="grid size-9 place-items-center rounded-xl bg-clay text-white shadow-sm">
+          <BookOpenText size={19} />
+        </div>
+        <div className="leading-tight">
+          <div className="font-serif text-[25.6px] leading-none font-semibold tracking-tight">Cosmovisão</div>
+          <div className="mt-0.5 text-[11px] text-muted italic">Corpus Conscienciologicus</div>
+        </div>
+        <button onClick={onCollapse} className="ml-auto rounded-lg p-1.5 text-muted hover:bg-line/60 hover:text-ink" title="Recolher">
+          <PanelLeftClose size={17} />
+        </button>
+      </div>
+
+      <div className="px-3">
+        <button
+          onClick={onNew}
+          className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-clay transition-colors hover:bg-clay-soft"
+        >
+          <span className="grid size-6 place-items-center rounded-full bg-clay text-white">
+            <Plus size={14} />
+          </span>
+          Nova pesquisa
+        </button>
+      </div>
+
+      <div className="mx-3 mt-6 flex rounded-xl border border-line bg-paper/70 p-0.5">
+        {([
+          { id: "pesquisas", label: "Pesquisas", icon: <History size={13} /> },
+          { id: "ajustes", label: "Ajustes", icon: <SlidersHorizontal size={13} /> },
+        ] as const).map((t) => (
+          <button
+            key={t.id}
+            onClick={() => onTab(t.id)}
+            className={cx(
+              "relative flex flex-1 items-center justify-center gap-1.5 rounded-[10px] py-1.5 text-[12.5px] font-medium transition-colors",
+              tab === t.id ? "text-ink" : "text-muted hover:text-ink",
+            )}
+          >
+            {tab === t.id && (
+              <motion.span layoutId="side-tab" className="absolute inset-0 rounded-[10px] bg-surface shadow-sm"
+                transition={{ type: "spring", bounce: 0.15, duration: 0.35 }} />
+            )}
+            <span className="relative">{t.icon}</span>
+            <span className="relative">{t.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3 flex-1 overflow-y-auto">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, x: tab === "ajustes" ? 12 : -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: tab === "ajustes" ? -12 : 12 }}
+            transition={{ duration: 0.18 }}
+          >
+            {tab === "ajustes" ? settingsPanel : (
+            <nav className="px-2 pb-3">
+              <AnimatePresence initial={false}>
+                {items.map((it) => (
+                  <motion.div
+                    key={it.id}
+                    layout
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className={cx(
+                      "group flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 transition-colors",
+                      activeId === it.id ? "bg-surface shadow-sm" : "hover:bg-line/50",
+                    )}
+                    onClick={() => onSelect(it.id)}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        {it.status === "running" && <Loader2 size={12} className="shrink-0 animate-spin text-clay" />}
+                        {it.status === "error" && it.interrupted && (
+                          <span title="Interrompida com checkpoint salvo — clique para retomar" className="shrink-0 text-[var(--tone-amber-fg)]">
+                            <RotateCcw size={12} />
+                          </span>
+                        )}
+                        {it.status === "error" && !it.interrupted && <TriangleAlert size={12} className="shrink-0 text-[var(--tone-rose-fg)]" />}
+                        <span className="truncate text-[13.5px] font-medium">{titleCase(it.term)}</span>
+                      </div>
+                      <div className="truncate text-[11px] text-muted">
+                        {when(it.createdAt)}
+                        {it.totalFound != null && ` · ${it.totalFound} achados`}
+                        {it.interrupted && " · checkpoint"}
+                      </div>
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDelete(it.id);
+                      }}
+                      className="rounded-md p-1 text-muted opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--tone-rose-fg)]"
+                      title={it.status === "running" ? "Cancelar" : "Excluir"}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+              {!items.length && <p className="px-3 py-2 text-xs text-muted">Nenhuma pesquisa ainda.</p>}
+            </nav>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {tab === "pesquisas" && onClearHistory && !!items.length && <ClearHistory onClear={onClearHistory} />}
+
+      <div className="border-t border-line px-4 pt-3 pb-2 text-[11.5px] text-muted">
+      <div className="flex items-center gap-2">
+        <span
+          className={cx(
+            "size-2 rounded-full",
+            serverOk == null ? "bg-line-strong" : serverOk ? "bg-[var(--tone-sage-fg)]" : "bg-[var(--tone-rose-fg)]",
+          )}
+        />
+        {serverOk == null ? "Verificando servidor…" : serverOk ? "MainServer conectado" : "MainServer indisponível"}
+        {/* app à parte (frontend/public/anatomia): o caminho do termo até o Thesaurus, em camadas */}
+        <a
+          href="/anatomia/index.html"
+          target="_blank"
+          rel="noopener"
+          className="ml-auto rounded-lg p-1.5 hover:bg-line/60 hover:text-ink"
+          title="Anatomia da pesquisa: as etapas por dentro"
+          aria-label="Anatomia da pesquisa"
+        >
+          <Layers size={15} />
+        </a>
+        <a
+          href="http://127.0.0.1:8030/#/overview"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded-lg p-1.5 hover:bg-line/60 hover:text-ink"
+          title="Abrir Glossário (nova aba)"
+          aria-label="Abrir Glossário (nova aba)"
+        >
+          <BookMarked size={15} aria-hidden="true" />
+        </a>
+        <button
+          onClick={onToggleStyle}
+          className={`rounded-lg p-1.5 hover:bg-line/60 hover:text-ink ${blue ? "text-clay" : ""}`}
+          title={blue ? "Style: azul (clique para o padrão)" : "Style: padrão (clique para o azul)"}
+          aria-label="Style"
+          aria-pressed={blue}
+        >
+          <Palette size={15} />
+        </button>
+        <button onClick={onToggleDark} className="rounded-lg p-1.5 hover:bg-line/60 hover:text-ink" title="Tema">
+          {dark ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
+      </div>
+      <div className="flex items-center justify-between gap-2 text-[10px] text-muted/70 tabular-nums">
+        <span title="Versão do código">v{__APP_VERSION__}</span>
+        {telemetry && (
+          <span
+            title={telemetry.tooltip}
+            className={cx("truncate", telemetry.busy && "font-medium text-clay")}
+          >
+            {telemetry.line}
+          </span>
+        )}
+      </div>
+      </div>
+    </aside>
+  );
+}

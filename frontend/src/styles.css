@@ -1,0 +1,347 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", ui-serif, Georgia, serif;
+
+  --color-paper: var(--paper);
+  --color-sidebar: var(--sidebar);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-clay: var(--clay);
+  --color-clay-soft: var(--clay-soft);
+  --color-mark: var(--mark);
+}
+
+/* Paleta inspirada na interface do Claude: papel creme, tinta quente e argila. */
+:root {
+  /* gráficos do Relatório: duas medidas (entrada/saída), validadas contra daltonismo */
+  --chart-a: #2a6fc0;
+  --chart-b: #b0700a;
+  --paper: #faf9f5;
+  --sidebar: #f3f1ea;
+  --surface: #ffffff;
+  --ink: #1f1e1c;
+  --ink-soft: #3d3b37;
+  --muted: #7a776f;
+  --line: #e8e5dc;
+  --line-strong: #d9d5c8;
+  --clay: #d97757;
+  --clay-soft: #f8e6dd;
+  --mark: #fdf0c4;
+  --mark-var: #e3f4dc;
+  color-scheme: light;
+}
+
+/* Cards: profundidade em camadas e elevação ao passar o mouse. */
+.card-3d {
+  box-shadow: 0 1px 1px rgba(30, 25, 15, 0.04), 0 4px 10px -2px rgba(30, 25, 15, 0.07), 0 14px 28px -12px rgba(30, 25, 15, 0.14);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.card-3d:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 2px rgba(30, 25, 15, 0.05), 0 8px 16px -4px rgba(30, 25, 15, 0.10), 0 22px 40px -14px rgba(30, 25, 15, 0.20);
+}
+.dark .card-3d {
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.30), 0 4px 10px -2px rgba(0, 0, 0, 0.35), 0 14px 28px -12px rgba(0, 0, 0, 0.55);
+}
+.dark .card-3d:hover {
+  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.35), 0 8px 16px -4px rgba(0, 0, 0, 0.45), 0 22px 40px -14px rgba(0, 0, 0, 0.65);
+}
+/* Borda luminosa (opcional): para retirar, basta tirar a classe "card-glow" de ToneCard (ui.tsx) e Showcase.tsx, ou apagar este bloco. */
+.card-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tone, var(--clay)) 60%, transparent), transparent 38%, transparent 62%, color-mix(in srgb, var(--tone, var(--clay)) 40%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.65;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.card-glow:hover::after { opacity: 1; }
+
+.dark {
+  --chart-a: #4f8fd8;
+  --chart-b: #bb8220;
+  --paper: #262624;
+  --sidebar: #1f1e1d;
+  --surface: #30302e;
+  --ink: #f2f0ea;
+  --ink-soft: #dcd8cd;
+  --muted: #a39f94;
+  --line: #3e3d39;
+  --line-strong: #4b4a45;
+  --clay: #e08a6b;
+  --clay-soft: #4a3329;
+  --mark: #5a4a1f;
+  --mark-var: #2f4a2c;
+  color-scheme: dark;
+}
+
+/* Style azul (botão Style da barra lateral): só a moldura da tela muda; os tons dos cards, o marca-texto e os
+   gráficos seguem os do padrão. */
+.blue {
+  --paper: #f4f7fb;
+  --sidebar: #e8eef6;
+  --surface: #ffffff;
+  --ink: #1a2433;
+  --ink-soft: #34425a;
+  --muted: #6b7a90;
+  --line: #dbe3ee;
+  --line-strong: #c6d2e2;
+  --clay: #2f6fb5;
+  --clay-soft: #dde9f6;
+}
+.dark.blue {
+  --paper: #1b2230;
+  --sidebar: #161c27;
+  --surface: #232c3c;
+  --ink: #eef2f8;
+  --ink-soft: #d3dbe7;
+  --muted: #95a2b6;
+  --line: #313c50;
+  --line-strong: #3d4a61;
+  --clay: #6fa8e6;
+  --clay-soft: #23364f;
+}
+
+/* Tons suaves para distinguir módulos e fontes (fundo, borda, tinta). */
+:root {
+  --tone-clay-bg: #fbeee8;   --tone-clay-bd: #f1cdbd;   --tone-clay-fg: #b5553a;
+  --tone-amber-bg: #fcf3e1;  --tone-amber-bd: #efd9a8;  --tone-amber-fg: #9a6a12;
+  --tone-sage-bg: #edf3ea;   --tone-sage-bd: #cbdcc3;   --tone-sage-fg: #4f7542;
+  --tone-lav-bg: #f1eef9;    --tone-lav-bd: #d6cdee;    --tone-lav-fg: #6a56a8;
+  --tone-rose-bg: #fbedf0;   --tone-rose-bd: #efc9d2;   --tone-rose-fg: #a8475e;
+  --tone-sky-bg: #eaf2fa;    --tone-sky-bd: #c3d8ee;    --tone-sky-fg: #3d6fa0;
+  --tone-teal-bg: #e7f4f2;   --tone-teal-bd: #bfe0da;   --tone-teal-fg: #2f7c72;
+  --tone-plum-bg: #f6edf6;   --tone-plum-bd: #e3cbe3;   --tone-plum-fg: #8a4b8a;
+  --tone-indigo-bg: #eceffb; --tone-indigo-bd: #c9d0f0; --tone-indigo-fg: #4553a3;
+  --canon-def: #1e3a8a; /* as definições canônicas (Neologia): azul-escuro */
+  --tone-olive-bg: #f2f3e4;  --tone-olive-bd: #d9dcb4;  --tone-olive-fg: #6b7029;
+}
+.dark {
+  --tone-clay-bg: #3b2a23;   --tone-clay-bd: #5c3d30;   --tone-clay-fg: #f0a487;
+  --tone-amber-bg: #3a3122;  --tone-amber-bd: #5b4a2a;  --tone-amber-fg: #e8c27a;
+  --tone-sage-bg: #27332a;   --tone-sage-bd: #3c513f;   --tone-sage-fg: #a6cf98;
+  --tone-lav-bg: #2f2b3e;    --tone-lav-bd: #4a4366;    --tone-lav-fg: #c2b5ee;
+  --tone-rose-bg: #3b2a2f;   --tone-rose-bd: #5e3f48;   --tone-rose-fg: #eda7b8;
+  --tone-sky-bg: #24303d;    --tone-sky-bd: #36506a;    --tone-sky-fg: #9cc3ea;
+  --tone-teal-bg: #233532;   --tone-teal-bd: #36554f;   --tone-teal-fg: #8fd3c8;
+  --tone-plum-bg: #352a35;   --tone-plum-bd: #573f57;   --tone-plum-fg: #dfa9df;
+  --tone-indigo-bg: #2a2e40; --tone-indigo-bd: #424a6e;  --tone-indigo-fg: #aeb8f0;
+  --canon-def: #8fb4f5;
+  --tone-olive-bg: #2f3123;  --tone-olive-bd: #4b4e33;  --tone-olive-fg: #cfd48a;
+}
+
+/* Card Fontes dos Ajustes: inverte com o Style (no padrão, o azul do style azul; no azul, o bege do âmbar). */
+:root {
+  --tone-fontes-bg: #dde9f6; --tone-fontes-bd: #bcd3ec; --tone-fontes-fg: #2f6fb5;
+}
+.dark {
+  --tone-fontes-bg: #23364f; --tone-fontes-bd: #36506a; --tone-fontes-fg: #6fa8e6;
+}
+.blue {
+  --tone-fontes-bg: var(--tone-amber-bg); --tone-fontes-bd: var(--tone-amber-bd); --tone-fontes-fg: var(--tone-amber-fg);
+}
+/* Pill da obra marcada no card Fontes: o mesmo tom, mais cheio e com tinta mais escura (contraste ≥ 5:1). */
+:root {
+  --fontes-pill-bg: #c9ddf3; --fontes-pill-bd: #8fb4e0; --fontes-pill-fg: #1f5592;
+}
+.dark {
+  --fontes-pill-bg: #2b4a6f; --fontes-pill-bd: #4a74a3; --fontes-pill-fg: #b9d6f5;
+}
+.blue {
+  --fontes-pill-bg: #f6e2b5; --fontes-pill-bd: #ddb866; --fontes-pill-fg: #6e4a08;
+}
+.dark.blue {
+  --fontes-pill-bg: #4d3f22; --fontes-pill-bd: #7a6232; --fontes-pill-fg: #f3d699;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--clay) 30%, transparent);
+}
+
+/* Barras de rolagem discretas */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* Corpo de texto em serifa, como as respostas do Claude */
+.prose-cons {
+  font-family: var(--font-serif);
+  font-size: 1.02rem;
+  line-height: var(--prose-lh, 1.7);
+  color: var(--ink-soft);
+}
+.prose-cons.canon-def, .prose-cons.canon-def strong { color: var(--canon-def); }
+.prose-cons p {
+  margin: calc(0.5rem * var(--prose-pgap, 1)) 0;
+}
+/* painel de citações: os parágrafos vizinhos do trecho citado, menores e apagados (o citado se destaca) */
+.cite-ctx .prose-cons,
+.cite-ctx .prose-cons strong {
+  color: var(--muted);
+}
+.cite-ctx .prose-cons {
+  font-size: 0.9rem;
+}
+.cite-ctx {
+  opacity: 0.65;
+}
+.prose-cons strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+.prose-cons h1,
+.prose-cons h2,
+.prose-cons h3,
+.prose-cons h4 {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tone, var(--clay));
+  margin: calc(1.55rem * max(var(--prose-pgap, 1), 0.9)) 0 calc(0.6rem * max(var(--prose-pgap, 1), 0.6));
+}
+/* Blocos com título dentro de um card (ex.: categorias de Analogias, acepções da Desambiguação):
+   respiro e um fio tracejado separando cada bloco do anterior. */
+.prose-cons > :is(h1, h2, h3, h4):not(:first-child) {
+  padding-top: calc(1.55rem * max(var(--prose-pgap, 1), 0.9));
+  border-top: 1px dashed var(--line);
+}
+.prose-cons > :is(h1, h2, h3, h4):first-child {
+  margin-top: 0.15rem;
+}
+.prose-cons ul,
+.prose-cons ol {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.25rem;
+}
+.prose-cons ul {
+  list-style: none;
+  padding-left: 0.9rem;
+}
+.prose-cons ul > li {
+  position: relative;
+  margin: calc(0.32rem * var(--prose-pgap, 1)) 0;
+}
+.prose-cons ul > li::before {
+  content: "";
+  position: absolute;
+  left: -0.85rem;
+  top: 0.72em;
+  width: 0.36rem;
+  height: 0.36rem;
+  border-radius: 999px;
+  background: var(--tone, var(--clay));
+  opacity: 0.7;
+}
+.prose-cons ol > li {
+  margin: calc(0.32rem * var(--prose-pgap, 1)) 0;
+}
+.prose-cons ol > li::marker {
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 0.85em;
+}
+
+/* Faixa só na altura das letras (o fundo de um inline ocupa a caixa inteira da fonte, bem mais alta).
+   Na Source Serif, as maiúsculas vão de 27% a 77% (linha de base) da caixa: a faixa cobre 19%–85%,
+   com a mesma folga acima e abaixo. */
+mark.term {
+  background: linear-gradient(transparent 19%, var(--mark) 19%, var(--mark) 85%, transparent 85%);
+  color: inherit;
+  padding: 0 0.08rem;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+/* variação do termo (plural, derivado, forma do Thesaurus): verde bem claro, abaixo do amarelo do termo */
+mark.term-var {
+  background: linear-gradient(transparent 19%, var(--mark-var) 19%, var(--mark-var) 85%, transparent 85%);
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+.shimmer {
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--tone, var(--clay)) 18%, transparent), transparent);
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+
+/* Painel: andamento estimado pelo tempo (etapa de uma chamada só) — listras finas sobre a parte cheia */
+.fill-estimated {
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone) 10%, transparent) 0 6px, transparent 6px 12px);
+}
+
+/* Busca léxica: itens mais compactos (parágrafos internos e rodapé de metadados mais próximos). */
+/* box do trecho citado: o parágrafo do corpus, um pouco menor e mais junto que nas abas */
+.cite-card .prose-cons {
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+.cite-card .prose-cons p {
+  margin: 0.3rem 0;
+}
+.cite-card .prose-cons p:first-child {
+  margin-top: 0;
+}
+.lex-compact .prose-cons p {
+  margin: calc(0.25rem * var(--prose-pgap, 1)) 0;
+}
+.lex-compact .prose-cons + div {
+  margin-top: 0.25rem;
+}
+
+/* Porteira em órbitas: as camadas do campo semântico (validadas no dataviz: verde e lilás separam do cinza neutro
+   pela cor e, além dela, pela posição do anel e pelo traço: cheio, preenchido, tracejado). */
+:root {
+  --orb-infl: #5f5c55;  --orb-infl-ring: #c9c5b9;
+  --orb-fam: #3aa47c;   --orb-fam-fill: #e6f4ec;  --orb-fam-ink: #2b7a5c;
+  --orb-syn: #8a63d2;   --orb-syn-ink: #6a4bb0;  --orb-syn-fill: #efe9fb;
+  --orb-sun-edge: #efece4;  --orb-shadow: rgba(60, 52, 36, 0.16);
+}
+.dark {
+  --orb-infl: #c4c0b4;  --orb-infl-ring: #57554f;
+  --orb-fam: #3fb88a;   --orb-fam-fill: #263a31;  --orb-fam-ink: #8fdcbb;
+  --orb-syn: #a58ef0;   --orb-syn-ink: #c6b6f5;  --orb-syn-fill: #322b45;
+  --orb-sun-edge: #3a3a37;  --orb-shadow: rgba(0, 0, 0, 0.45);
+}
+/* a pastilha em foco (teclado) e ao passar o mouse: o contorno engrossa */
+.orb-word:hover .orb-pill { stroke-opacity: 1; stroke-width: 1.6; }
+.orb-word:focus-visible .orb-pill { stroke: var(--ink); stroke-width: 2; stroke-opacity: 1; }
+/* o anel inteiro (1.4.150): a faixa acende ao passar o mouse, para mostrar que o clique vale para todo ele */
+.orb-band { transition: fill .2s; }
+.orb-band:hover { fill: color-mix(in srgb, var(--ink) 5%, transparent); }

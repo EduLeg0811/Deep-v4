@@ -1,0 +1,193 @@
+"""Vitrines: verbetes da Enciclopédia e pensatas do Léxico de Ortopensatas mais afins ao tema.
+
+Sem busca própria (1.4.179): as vitrines leem os encontrados da pesquisa — os parágrafos que o funil avaliou para
+cada conceito (a base ampla, léxica e semântica, com a nota da Decisions API) — e escolhem os da Enciclopédia (na
+divisão das obras escolhidas) e os do Léxico de Ortopensatas, na ordem da nota. Fica de fora o que está abaixo de
+`RATE_MIN`; sem nota (a API falhou), vale a ordem da busca. Sem a Enciclopédia ou o Léxico entre as obras, a vitrine
+correspondente fica vazia. Do verbete escolhido, o texto completo vem do MainServer pelo título.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+from . import mainserver as ms
+from .encyclopedia import EC_INDEXES, in_division
+from .textutil import norm
+
+log = logging.getLogger("deepresearch.showcase")
+
+EC, LO = "ec", "lo"
+RATE_MIN = 0.5  # nota mínima (0–1): «relacionado ao conceito» para cima
+
+_DATE_PREFIX = re.compile(r"^\s*\*\*\d{1,2}/\d{1,2}/\d{4}\*\*\s*:\s*")
+_DEFIN_PREFIX = re.compile(r"^\s*\*\*Definologia\.?\*\*\s*\.?\s*", re.I)
+
+
+def _row(item: dict[str, Any]) -> dict[str, Any]:
+    """O item dos encontrados no formato de uma linha do MainServer (título, texto e metadados)."""
+    md = {m["key"]: m["value"] for m in item.get("meta") or [] if m.get("key")}
+    md.update(title=item.get("title") or md.get("title") or "", link=item.get("link") or md.get("link") or "")
+    return {"title": md["title"], "text": item.get("text") or "", "row": item.get("row"), "metadata": md}
+
+
+def _key(row: dict[str, Any], source: str) -> str:
+    md = row.get("metadata") or {}
+    if source == EC:  # o verbete é um só, achado pela léxica ou pela semântica: o título o identifica
+        return f"{source}:{norm(md.get('title') or row.get('title') or '')}"
+    num = md.get("number") if md.get("number") not in (None, "") else row.get("row")
+    return f"{source}:{num}" if num not in (None, "") else f"{source}:{norm(md.get('title') or row.get('title') or '')}"
+
+
+def _rank(rel: float | None) -> float:
+    """A nota para comparar: sem nota (None) fica abaixo de qualquer nota, inclusive 0."""
+    return -1.0 if rel is None else float(rel)
+
+
+def from_found(found: list[dict[str, Any]], source: str, index: str | None = None) -> list[dict[str, Any]]:
+    """Os registros da obra (`source`: EC ou LO) entre os encontrados, um por verbete ou pensata, do mais bem
+    avaliado ao menos: [{"row", "score" (0–1), "by", "form"?, "relevance"?}]. `index`: a divisão da Enciclopédia."""
+    ids = EC_INDEXES if source == EC else {source}
+    best: dict[str, dict[str, Any]] = {}
+    for e in found:
+        it = e.get("item") or {}
+        if str(e.get("indexId") or "").lower() not in ids:
+            continue
+        row = _row(it)
+        if source == EC and index and not in_division(row, index):
+            continue
+        rel = it.get("relevance")
+        slot = {"row": row, "relevance": rel, "bm25": float(it.get("score") or 0),
+                "by": ["semantic" if it.get("via") == "semantic" else "lexical"],
+                **({"form": it["form"]} if it.get("form") else {})}
+        key = _key(row, source)
+        old = best.get(key)
+        if old is None or _rank(rel) > _rank(old["relevance"]):
+            if old is not None:
+                slot["by"] = sorted(set(old["by"]) | set(slot["by"]))
+            best[key] = slot
+        elif slot["by"][0] not in old["by"]:
+            old["by"] = sorted(set(old["by"]) | set(slot["by"]))
+    rated = any(s["relevance"] is not None for s in best.values())
+    slots = [s for s in best.values() if not rated or (s["relevance"] or 0) >= RATE_MIN]
+    slots.sort(key=lambda s: (-(s["relevance"] if s["relevance"] is not None else -1), -s["bm25"]))
+    top = (slots[0]["relevance"] or 0) if slots and rated else 0
+    for i, s in enumerate(slots):
+        s["score"] = round((s["relevance"] or 0) / top, 3) if top else round(1 - i / max(1, len(slots)), 3)
+        if s["relevance"] is None:
+            del s["relevance"]
+    return slots
+
+
+def _clean(text: str) -> str:
+    return _DATE_PREFIX.sub("", str(text or "")).strip()
+
+
+# ---------------------------------------------------------------------------
+# Verbetes
+# ---------------------------------------------------------------------------
+def _argumento(full: dict[str, Any]) -> tuple[str, str]:
+    """(exemplologia, argumentologia): o parágrafo "Exemplologia: …" vem dentro da argumentologia."""
+    raw = str(full.get("argumentologia") or full.get("argumento") or "").strip()
+    m = re.match(r"^Exemplologia\s*:\s*(.*)$", raw, re.S | re.I)
+    return (m.group(1).strip(), "") if m else ("", raw)
+
+
+def _entry(slot: dict[str, Any]) -> dict[str, Any]:
+    row = slot["row"]
+    md = row.get("metadata") or {}
+    title = str(md.get("title") or row.get("title") or "")
+    definition = _DEFIN_PREFIX.sub("", _clean(row.get("text") or md.get("text") or ""))
+    item: dict[str, Any] = {
+        "id": _key(row, EC),
+        "title": title,
+        "definition": definition,
+        "area": md.get("area") or "",
+        "theme": md.get("theme") or "",
+        "author": md.get("author") or "",
+        "date": md.get("date") or "",
+        "number": str(md.get("numverb") or md.get("number") or ""),
+        "link": md.get("link") or "",
+        "exemplologia": "",
+        "emphatic": "",
+        "questionologia": "",
+        "fatologia": "",
+        "parafatologia": "",
+        "argumentologia": "",
+        "score": slot["score"],
+        "by": slot["by"],
+        **({"form": slot["form"]} if slot.get("form") else {}),
+        **({"relevance": slot["relevance"]} if slot.get("relevance") is not None else {}),
+    }
+    try:
+        full = ms.verbete_full(title)
+    except Exception:  # noqa: BLE001
+        log.warning("Verbete completo indisponível: %s", title, exc_info=True)
+        full = None
+    if full:
+        d = full.get("data") or {}
+        item["exemplologia"], item["argumentologia"] = _argumento(d)
+        item.update(
+            emphatic=str(d.get("frase_enfatica") or ""),
+            questionologia=str(d.get("questionologia") or ""),
+            fatologia=str(d.get("fatologia") or ""),
+            parafatologia=str(d.get("parafatologia") or ""),
+        )
+        for key, src in (("area", "area"), ("theme", "theme"), ("author", "author"), ("date", "date"), ("link", "link")):
+            item[key] = item[key] or d.get(src) or ""
+    return item
+
+
+def suggested_entries(found: list[dict[str, Any]], n: int, index: str | None = None) -> list[dict[str, Any]]:
+    """Os `n` verbetes da Enciclopédia (da divisão `index`, se dada) mais bem avaliados entre os encontrados."""
+    slots = from_found(found, EC, index)[:n]
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        return list(ex.map(_entry, slots))
+
+
+# ---------------------------------------------------------------------------
+# Pensatas
+# ---------------------------------------------------------------------------
+def _with_title(text: str, title: str) -> str:
+    """Garante o formato "**Título.** texto": título em negrito, com o ponto também em negrito."""
+    text = _clean(text)
+    m = re.match(r"^\*\*(.+?)\*\*\s*\.\s*", text)
+    if m:
+        head = m.group(1).strip().rstrip(".")
+        return f"**{head}.** {text[m.end():].strip()}"
+    m = re.match(r"^\*\*(.+?\.)\*\*\s*", text)  # já no formato final
+    if m:
+        return text
+    return f"**{title.strip().rstrip('.')}.** {text}" if title else text
+
+
+def _thought(slot: dict[str, Any]) -> dict[str, Any]:
+    row = slot["row"]
+    md = row.get("metadata") or {}
+    title = str(md.get("title") or row.get("title") or "")
+    return {
+        "id": _key(row, LO),
+        "title": title,
+        "text": _with_title(row.get("text") or md.get("text") or "", title),
+        "page": str(md.get("page") or row.get("page") or row.get("pagina") or ""),
+        "number": str(md.get("number") or row.get("row") or ""),
+        "score": slot["score"],
+        "by": slot["by"],
+        **({"form": slot["form"]} if slot.get("form") else {}),
+        **({"relevance": slot["relevance"]} if slot.get("relevance") is not None else {}),
+    }
+
+
+def selected_thoughts(found: list[dict[str, Any]], n: int) -> list[dict[str, Any]]:
+    """As `n` pensatas do Léxico de Ortopensatas mais bem avaliadas entre os encontrados (sem as repetidas)."""
+    out, seen = [], set()
+    for slot in from_found(found, LO):
+        t = _thought(slot)
+        key = norm(t["text"])
+        if len(key) < 12 or key in seen:
+            continue
+        seen.add(key)
+        out.append(t)
+    return out[:n]
