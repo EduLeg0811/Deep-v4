@@ -429,11 +429,22 @@ class ConceptSteps:
                 if len(gone) == len(members):
                     return [(k, skip_payload(k, gone[k])) for k in members]
                 themes = get_themes()
+                # Termos do dossiê para deduplicar contra os blocos analógicos
+                dossie_terms: set[str] = set()
+                d_data = (self.r.get("dossieData") or {}) if not self.parts else {}
+                for it in (d_data.get("relacoes") or []):
+                    if it.get("termo"):
+                        dossie_terms.add(str(it["termo"]).strip())
+                for it in (d_data.get("contextos") or []):
+                    if it.get("sintese"):
+                        dossie_terms.add(str(it["sintese"]).strip())
+
                 if themes is None:  # sem a triagem: o grupo numa chamada só, sobre a base inteira
                     out = cards_mod.execute(
                         self, members, lambda: _analogias_payload(term, st, self.tagged(f"secao:{unit}"), canon=prefix,
                                                                   extra=acep + rel_block + spec, focus=focus(unit), bank=bank,
                                                                   no_evidence=no_evidence, sense=sense), part=term if self.parts else "")
+                    dedupe_analogias(out, term, dossie_terms)
                     lead(out)
                     out.update({k: skip_payload(k, why) for k, why in gone.items()})
                     return list(out.items())
@@ -443,7 +454,7 @@ class ConceptSteps:
                                          (lambda k=k: thematic(k, f"secao:{unit}", extras(k))), part=term if self.parts else "")
                             for k in members if k not in gone}
                     out = {k: f.result() for k, f in futs.items()}
-                dedupe_analogias(out, term)
+                dedupe_analogias(out, term, dossie_terms)
                 for p in out.values():  # o bloco que a deduplicação esvaziou
                     cards_mod.mark_empty(p)
                 lead(out)

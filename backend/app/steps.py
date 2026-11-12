@@ -426,6 +426,7 @@ def _analogias_payload(term: str, st: dict[str, Any], llm_trace: list[dict[str, 
                         **({"natureza": nat} if typed and nat in NATUREZAS else {}),
                         **({"tipoRemoved": removed} if removed else {}),
                         **({"note": SER_EMPTY_NOTE} if removed and not lines else {})}
+        dedupe_analogias(out, term)
         return out
     except Cancelled:
         raise
@@ -434,11 +435,13 @@ def _analogias_payload(term: str, st: dict[str, Any], llm_trace: list[dict[str, 
         return {k: {"label": lb, "content": "", "error": str(exc)[:300], "ms": ms_} for k, lb in labels.items()}
 
 
-def dedupe_analogias(out: dict[str, dict[str, Any]], term: str) -> int:
+def dedupe_analogias(out: dict[str, dict[str, Any]], term: str, extra_terms: set[str] | None = None) -> int:
     """Os quatro blocos das analogias redigidos em chamadas separadas: o item cujo termo já saiu num bloco anterior
-    (na ordem de ANALOGIAS_FIELDS), ou que é o próprio termo, sai. Devolve quantos saíram."""
+    (na ordem de ANALOGIAS_FIELDS), ou que é o próprio termo, sai. `extra_terms` permite remover termos já usados
+    no Dossiê conceitual. Devolve quantos saíram."""
     keys = [k for k in ANALOGIAS_FIELDS if (out.get(k) or {}).get("content")]
-    texts, removed = dedupe_items([out[k]["content"] for k in keys], {norm(term)})
+    block_set = {norm(term)} | {norm(t) for t in (extra_terms or ())}
+    texts, removed = dedupe_items([out[k]["content"] for k in keys], block_set)
     for k, text in zip(keys, texts):
         out[k]["content"] = text
     return removed

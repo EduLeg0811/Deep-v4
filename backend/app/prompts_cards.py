@@ -395,7 +395,7 @@ ANALOGIAS_BLOCKS: dict[str, tuple[str, str]] = {
         "Atributos Conscienciais e Posturas",
         "trafores, competências, posturas ou atitudes da consciência ligadas ao termo, em dois tipos: \"Predispõe:\" "
         "(o traço é pré-requisito do termo ou o favorece) e \"Decorre:\" (o traço resulta do termo ou é desenvolvido "
-        "por ele). Num conceito que é um SER, só \"Decorre:\": os traços e as capacidades que o ser manifesta ou "
+        "por ele). Considere a polaridade do Sentido (se o termo for nosográfico, «Predispõe:» aponta fatores predisponentes da parapatologia e «Decorre:» suas consequências íntimas; se homeostático, «Predispõe:» catalisa a prática e «Decorre:» qualifica o holopensene). Num conceito que é um SER, só \"Decorre:\": os traços e as capacidades que o ser manifesta ou "
         "desenvolve (nada é pré-requisito da existência do ser). TESTE DO TRAÇO, em cada item: dá para dizer «a "
         "consciência TEM ou É <termo>»? Se não, não entra. O item é um TRAÇO DA CONSCIÊNCIA (lucidez, maturidade, "
         "cosmoética, autodiscernimento, abertismo), nunca prática, técnica, atividade, ação, ato mental ou projeto; "
@@ -410,7 +410,7 @@ ANALOGIAS_BLOCKS: dict[str, tuple[str, str]] = {
         "o que se contrapõe ao termo, em dois tipos: \"Opõe:\" (o OPOSTO do conceito: a noção contrária, o antônimo "
         "do corpus, o trafar que é o avesso do termo; teste: quem está em <item> está no avesso de <termo>) e "
         "\"Bloqueia:\" (o que impede, atrasa ou desvia o termo, e a condição que o termo combate ou remedia; teste: "
-        "<item> impede <termo>, ou <termo> combate <item>). O que o termo combate é sempre \"Bloqueia:\", nunca "
+        "<item> impede <termo>, ou <termo> combate <item>). Considere a polaridade do Sentido (se o termo for nosográfico, «Opõe:» é o trafor corretivo/antídoto e «Bloqueia:» são os fatores profiláticos que o desarmam; se homeostático, «Opõe:» é a postura nosográfica contrária e «Bloqueia:» são os trafares e assédios impeditivos). O que o termo combate é sempre \"Bloqueia:\", nunca "
         "\"Opõe:\". Num conceito que é um SER, só \"Opõe:\" (o que o corpus contrapõe ao ser); obstáculos à evolução "
         "dele não entram, e poucos itens bastam. Cada item é um termo ou noção do corpus sustentado por trecho da base, com o "
         "nome curto que o corpus usa; a explicação diz a oposição, não o que o item não é (\"sem ser sinônimo de…\"); "

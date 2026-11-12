@@ -267,7 +267,15 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
 
   // o texto de um card (ou a sua interpretação editorial), no formato do card
   const body = (key: string, text: string) =>
-    LIST_MODULES[key] ? <NumberedList text={text} columns={LIST_MODULES[key] === 2 && mode !== "cards"} /> : <Markdown>{text}</Markdown>;
+    LIST_MODULES[key] ? (
+      <NumberedList
+        text={text}
+        columns={LIST_MODULES[key] === 2 && mode !== "cards"}
+        onResearch={key === "especialidades" || key === "sinonimologia" ? onResearch : undefined}
+      />
+    ) : (
+      <Markdown>{text}</Markdown>
+    );
 
   // o aviso «Lido como…» (neologismo, sigla ou termo fora dos dicionários) vale para a aba inteira: só no primeiro card
   const firstBridgeKey = MODULE_ORDER.filter((k) => k !== "termos_associados" && k !== "definicao_editorial" && !APROF_MODULES.includes(k))

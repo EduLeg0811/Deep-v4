@@ -132,8 +132,10 @@ export function AssocList({ text, more, pill, exclude }: {
 }
 
 /** Lista "01. item" (com ou sem negrito no número) em 1 ou 2 colunas, lida de cima para baixo; `trail`: algo à direita
- *  de cada item, pelo texto dele (sem o número). */
-export function NumberedList({ text, columns, trail }: { text: string; columns: boolean; trail?: (line: string) => ReactNode }) {
+ *  de cada item, pelo texto dele (sem o número); `onResearch`: dispara pesquisa do termo ao clicar. */
+export function NumberedList({ text, columns, trail, onResearch }: {
+  text: string; columns: boolean; trail?: (line: string) => ReactNode; onResearch?: (term: string) => void;
+}) {
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
   return (
     <ol className={cx("prose-cons !m-0 list-none !pl-0", columns && "sm:columns-2 sm:gap-10")}>
@@ -141,11 +143,32 @@ export function NumberedList({ text, columns, trail }: { text: string; columns: 
         const m = line.match(/^\**\s*(\d{1,2})[.)]\s*\**\s*(.*)$/);
         // Itens sem número (resultados antigos) recebem numeração sequencial.
         const num = m ? m[1].padStart(2, "0") : String(i + 1).padStart(2, "0");
-        const end = trail?.(m ? m[2] : line);
+        const bodyText = m ? m[2] : line;
+        const end = trail?.(bodyText);
+
+        // Termo em negrito clicável se houver onResearch
+        const headMatch = onResearch ? bodyText.match(/^(\*\*(.+?):?\*\*)\s*(.*)$/) : null;
+
         return (
           <li key={i} className="!my-0 flex break-inside-avoid gap-2.5 py-[calc(0.25rem*var(--prose-pgap,1))]">
             <span className="w-6 shrink-0 pt-[0.2em] text-right font-sans text-[0.78rem] tabular-nums text-[var(--tone)] opacity-80">{num}</span>
-            <span className="min-w-0 flex-1"><InlineCorpus text={m ? m[2] : line} /></span>
+            <span className="min-w-0 flex-1">
+              {headMatch && onResearch ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onResearch(headMatch[2].trim())}
+                    className="font-semibold text-ink underline decoration-dotted underline-offset-2 hover:text-[var(--tone)]"
+                    title={`Pesquisar «${headMatch[2].trim()}»`}
+                  >
+                    {headMatch[2].trim()}:
+                  </button>{" "}
+                  <InlineCorpus text={headMatch[3]} />
+                </>
+              ) : (
+                <InlineCorpus text={bodyText} />
+              )}
+            </span>
             {end && <span className="shrink-0 pt-[0.15em]">{end}</span>}
           </li>
         );
