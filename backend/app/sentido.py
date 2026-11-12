@@ -8,10 +8,13 @@ O Grafo usa um sentido próprio. A lista abaixo segue o código: quem muda o cam
 """
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any
 
 from .textutil import norm, plain
+
+log = logging.getLogger("deepresearch.sentido")
 
 ORIGINS = {
     "verbete": "do verbete homônimo da Enciclopédia",
@@ -78,7 +81,9 @@ _GENUS_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         r"mudan[cç]a|transforma[cç][aã]o|renova[cç][aã]o|transmigra[cç][aã]o|higieniza[cç][aã]o|"
         r"ato\s+de|a[cç][aã]o\s+de|m[eé]todo|procedimento|exerc[ií]cio|te[aá]tica|ciclo|assist[eê]ncia|"
         r"interassist[eê]ncia|ci[eê]ncia\s+aplicada|especialidade|estudo|pesquisa|opera[cç][aã]o|"
-        r"transmiss[aã]o|mobiliza[cç][aã]o|desassimila[cç][aã]o|depura[cç][aã]o|decanta[cç][aã]o)\b", re.I)),
+        r"transmiss[aã]o|mobiliza[cç][aã]o|desassimila[cç][aã]o|depura[cç][aã]o|decanta[cç][aã]o|"
+        r"remiss[aã]o|autorremiss[aã]o|cura|recupera[cç][aã]o|autossupera[cç][aã]o|elimina[cç][aã]o|"
+        r"desenvolvimento|constru[cç][aã]o)\b", re.I)),
 )
 _COPULA = re.compile(r"\b(?:[eé]|s[aã]o|constitui|consiste\s+em|designa|representa|significa|:)\s+([^.;]{3,160})", re.I)
 _DEF_LEAD = re.compile(r"^\s*(?:definologia|defini[cç][aã]o)\s*[.:—-]\s*", re.I)
@@ -93,11 +98,14 @@ _POLARIDADE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("homeostatico", re.compile(
         r"\b(?:homeost[aá]tic[oa]|sadio|sadia|trafor|traforal|ortopensene|ortopens[eé]nico|"
         r"cosmo[eé]tic[oa]|evolutiv[oa]|positivo|positiva|interassist[eê]ncial|tar[ií]stic[oa]|"
-        r"proexol[oó]gic[oa]|recinog[eê]nic[oa]|recinog[eê]nese|lucidez|autodiscernimento)\b", re.I)),
+        r"proexol[oó]gic[oa]|recinog[eê]nic[oa]|recinog[eê]nese|lucidez|autodiscernimento|"
+        r"autocura|cura|remiss[aã]o|autorremiss[aã]o|recupera[cç][aã]o|higieniza[cç][aã]o|"
+        r"profilaxia|autossupera[cç][aã]o|ant[ií]doto)\b", re.I)),
     ("nosografico", re.compile(
         r"\b(?:nosogr[aá]fic[oa]|patol[oó]gic[oa]|patopensene|patopens[eé]nico|anti-?cosmo[eé]tic[oa]|"
         r"trafar|trafaral|parapatolog(?:ia|ias)|assediad[oa]|assediador|antievocativo|intrus[aã]o|"
-        r"parapsicopatia|megatrafar|desvio|autocorrup[cç][aã]o|subcerebralidade)\b", re.I)),
+        r"parapsicopatia|megatrafar|desvio|autocorrup[cç][aã]o|subcerebralidade|doen[cç]a|"
+        r"pert[uú]rbio|dist[uú]rbio)\b", re.I)),
     ("neutro", re.compile(
         r"\b(?:neutr[oa]|instrumental|fisiol[oó]gic[oa]|funcional|heur[ií]stic[oa]|estrutural)\b", re.I)),
 )
@@ -154,6 +162,52 @@ def infer_natureza(term: str, sense_text: str = "") -> str:
         if _TERM_PROCESS.search(key):
             return "processo"
     return ""
+
+
+def classify_semantics_decisions(term: str, sense_text: str) -> dict[str, str]:
+    """Classifica semanticamente a natureza e a polaridade do conceito usando a Decisions API (gpt-6-luna),
+    como refinamento de alta precisão sem tokens de saída gerados. Devolve {'natureza': ..., 'polaridade': ...}."""
+    if not term or not sense_text:
+        return {"natureza": "", "polaridade": ""}
+    from . import mainserver as ms
+
+    input_text = f"Termo pesquisado: «{term}».\nSentido técnico no corpus: {plain(sense_text)[:1200]}"
+    questions = [
+        {
+            "name": "natureza",
+            "type": "choice",
+            "instructions": "Qual é a natureza ontológica primária do conceito no paradigma consciencial?",
+            "choices": [
+                {"value": "processo", "description": "ação, prática, técnica, especialidade, remissão ou transformação"},
+                {"value": "qualidade", "description": "traço, atributo, virtude ou condição íntima da consciência"},
+                {"value": "ser", "description": "a consciência ou um veículo/órgão de manifestação dela"},
+                {"value": "fenomeno", "description": "parafato vivenciável ou ocorrência parapsíquica"},
+            ],
+        },
+        {
+            "name": "polaridade",
+            "type": "choice",
+            "instructions": "Qual é a conotação evolutiva / polaridade do conceito?",
+            "choices": [
+                {"value": "homeostatico", "description": "sadio, traforal, ortopensênico, pró-evolutivo ou curativo"},
+                {"value": "nosografico", "description": "patológico, trafaral, patopensênico, doentio ou antievolutivo"},
+                {"value": "neutro", "description": "instrumental, fisiológico, funcional ou ferramenta operativa"},
+            ],
+        },
+    ]
+    out = {"natureza": "", "polaridade": ""}
+    try:
+        answers = ms.decide(input_text, questions)
+        for a in answers:
+            name = a.get("name")
+            probs = a.get("probabilities") or []
+            if probs and name in out:
+                best = max(probs, key=lambda x: x.get("probability", 0))
+                if best.get("probability", 0) >= 0.45:
+                    out[name] = best.get("value", "")
+    except Exception:  # noqa: BLE001
+        log.warning("Classificação via Decisions API indisponível para %r", term, exc_info=True)
+    return out
 
 
 def natureza_note(term: str, nat: str) -> str:

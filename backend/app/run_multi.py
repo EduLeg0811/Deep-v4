@@ -249,6 +249,10 @@ class MultiSteps:
             # 1.5.001: a família na base; 1.5.002: as locuções do conceito; 1.5.003: o card da Canônica
             nat = sentido.infer_natureza(part, defin_text or gl_text)
             pol = sentido.infer_polaridade(part, defin_text or gl_text)
+            if (not nat or not pol) and (defin_text or gl_text):
+                dec = sentido.classify_semantics_decisions(part, defin_text or gl_text)
+                nat = nat or dec.get("natureza", "")
+                pol = pol or dec.get("polaridade", "")
             notes = [("familia", radical.family_note(part, base["entries"])),
                      ("locucoes", neology.locutions_note(part, base.get("keyed") or [])),
                      ("sinonimos", sentido.synonym_note(part, base["entries"], base.get("ids") or [])),  # 1.5.005
