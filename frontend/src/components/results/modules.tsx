@@ -143,11 +143,21 @@ export function NumberedList({ text, columns, trail, onResearch }: {
         const m = line.match(/^\**\s*(\d{1,2})[.)]\s*\**\s*(.*)$/);
         // Itens sem número (resultados antigos) recebem numeração sequencial.
         const num = m ? m[1].padStart(2, "0") : String(i + 1).padStart(2, "0");
-        const bodyText = m ? m[2] : line;
+        let bodyText = m ? m[2] : line;
+
+        // Reconhecimento de marca de neossinônimo conscienciológico
+        const isNeo = /\(?\**\(?neossin[oô]nimo\)?\**\)?/i.test(bodyText);
+        if (isNeo) {
+          bodyText = bodyText.replace(/\s*\(?\s*\**\(?neossin[oô]nimo\)?\**\s*\)?/gi, "").trim();
+        }
+
         const end = trail?.(bodyText);
 
         // Termo em negrito clicável se houver onResearch
-        const headMatch = onResearch ? bodyText.match(/^(\*\*(.+?):?\*\*)\s*(.*)$/) : null;
+        const headMatch = onResearch ? bodyText.match(/^(\*\*(.+?)\*\*)\s*(.*)$/) : null;
+        const cleanHead = headMatch ? headMatch[2].trim().replace(/:$/, "") : "";
+        const hadColon = headMatch ? headMatch[2].trim().endsWith(":") || headMatch[3].startsWith(":") : false;
+        const restText = headMatch ? (hadColon ? headMatch[3].replace(/^:\s*/, "") : headMatch[3]) : "";
 
         return (
           <li key={i} className="!my-0 flex break-inside-avoid gap-2.5 py-[calc(0.25rem*var(--prose-pgap,1))]">
@@ -157,16 +167,28 @@ export function NumberedList({ text, columns, trail, onResearch }: {
                 <>
                   <button
                     type="button"
-                    onClick={() => onResearch(headMatch[2].trim())}
+                    onClick={() => onResearch(cleanHead)}
                     className="font-semibold text-ink underline decoration-dotted underline-offset-2 hover:text-[var(--tone)]"
-                    title={`Pesquisar «${headMatch[2].trim()}»`}
+                    title={`Pesquisar «${cleanHead}»`}
                   >
-                    {headMatch[2].trim()}:
-                  </button>{" "}
-                  <InlineCorpus text={headMatch[3]} />
+                    {cleanHead}{hadColon ? ":" : ""}
+                  </button>
+                  {isNeo && (
+                    <span className="ml-2 inline-flex items-center rounded-full bg-[var(--tone-bg)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--tone)] border border-[var(--tone-bd)]">
+                      neossinônimo
+                    </span>
+                  )}
+                  {restText ? <> <InlineCorpus text={restText} /></> : null}
                 </>
               ) : (
-                <InlineCorpus text={bodyText} />
+                <>
+                  <InlineCorpus text={bodyText} />
+                  {isNeo && (
+                    <span className="ml-2 inline-flex items-center rounded-full bg-[var(--tone-bg)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--tone)] border border-[var(--tone-bd)]">
+                      neossinônimo
+                    </span>
+                  )}
+                </>
               )}
             </span>
             {end && <span className="shrink-0 pt-[0.15em]">{end}</span>}

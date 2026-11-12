@@ -587,7 +587,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                 <p className="text-sm text-muted">A Neologia é feita por conceito. Escolha um deles acima.</p>
               ) : (
                 <ResultsLayout>
-                  <NeologiaView neo={neo} running={running} onHits={openNeoHits} hitsOpen={neoHits?.id} glossary={glossaryItem} moved={{
+                  <NeologiaView neo={neo} running={running} onHits={openNeoHits} hitsOpen={neoHits?.id} glossary={glossaryItem} onResearch={onResearch} moved={{
                     sinonimologia: (running || neoMods.sinonimologia) && renderModule("sinonimologia", 2, neoMods.sinonimologia),
                     antonimologia: (running || neoMods.analogias_antagonicos) && renderModule("analogias_antagonicos", 3, neoMods.analogias_antagonicos),
                     // 1.4.154: sem o que os Derivados, as Locuções e as Formas já mostram

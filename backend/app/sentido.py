@@ -174,7 +174,7 @@ def classify_semantics_decisions(term: str, sense_text: str) -> dict[str, Any]:
     input_text = f"Termo pesquisado: «{term}».\nSentido técnico no corpus: {plain(sense_text)[:1200]}"
     questions = [
         {
-            "name": "natureza",
+            "name": "c0",
             "type": "choice",
             "instructions": "Qual é a natureza ontológica primária do conceito no paradigma consciencial?",
             "choices": [
@@ -185,7 +185,7 @@ def classify_semantics_decisions(term: str, sense_text: str) -> dict[str, Any]:
             ],
         },
         {
-            "name": "polaridade",
+            "name": "c1",
             "type": "choice",
             "instructions": "Qual é a conotação evolutiva / polaridade do conceito?",
             "choices": [
@@ -195,11 +195,13 @@ def classify_semantics_decisions(term: str, sense_text: str) -> dict[str, Any]:
             ],
         },
     ]
+    name_map = {"c0": "natureza", "c1": "polaridade"}
     out: dict[str, Any] = {"natureza": "", "polaridade": "", "confianca": {}}
     try:
         answers = ms.decide(input_text, questions)
         for a in answers:
-            name = a.get("name")
+            raw_name = a.get("name")
+            name = name_map.get(raw_name, raw_name)
             probs = a.get("probabilities") or []
             if probs and name in ("natureza", "polaridade"):
                 best = max(probs, key=lambda x: x.get("probability", 0))

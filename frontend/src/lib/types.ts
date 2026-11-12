@@ -288,11 +288,12 @@ export interface NeoChronoRow extends Omit<NeoParagraph, "text"> {
 export interface NeoDefinition extends NeoParagraph { verbete?: boolean; level?: number; defines?: number; trait?: boolean; synth?: string; excerpt?: string }
 /** `hits`: as chaves dos trechos dos encontrados da pesquisa com a forma ([T#] na base canônica, «r<i>» em canon.rated),
  *  desde a 1.4.142; `gloss`: a frase da IA sobre o que a expressão é. */
-export interface NeoLocution { form: string; docs: number; via: ("verbete" | "tesauro" | "corpus")[]; group: string; hits?: string[]; gloss?: string }
-export interface NeoDerived { form: string; term: string; docs: number; kind: string; prefixes: string[]; suffix?: string | null; year?: number; firstSource?: string; hits?: string[]; gloss?: string }
+export interface NeoLocution { form: string; docs: number; via: ("verbete" | "tesauro" | "corpus")[]; group: string; hits?: string[]; gloss?: string; polarity?: "homeostatico" | "nosografico" | "neutro" }
+export interface NeoDerived { form: string; term: string; docs: number; kind: string; prefixes: string[]; suffix?: string | null; year?: number; firstSource?: string; hits?: string[]; gloss?: string; polarity?: "homeostatico" | "nosografico" | "neutro" }
 export interface Neologia {
   term: string;
   nature?: "comum" | "neologismo" | "locucao" | "";
+  neossinonimo?: string;
   forms?: string[];
   /** O termo, as flexões, as siglas e as expansões (Thesaurus), com acento. */
   spellings?: { form: string; kind: "termo" | "flexão" | "sigla" | "expansão"; docs: number; hits?: string[]; gloss?: string }[];

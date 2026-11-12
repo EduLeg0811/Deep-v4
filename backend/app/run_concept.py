@@ -369,6 +369,8 @@ class ConceptSteps:
             if b and b.get("ontologia") and not self.r.get("sense", {}).get("natureza"):
                 # Fallback ontológico pela IA quando regex não detectou
                 self.r.setdefault("sense", {})["natureza"] = b["ontologia"]
+            if b and b.get("neossinonimo"):
+                self.r["neossinonimo"] = b["neossinonimo"]
             # a forma por extenso pelo Thesaurus, quando a IA não a deu (a etimologia e os cognatos a leem)
             full = self.term_expansion(term) if st.get("termBridge", True) else ""
             return bridge.with_expansion(b, term, [full] if full else [])

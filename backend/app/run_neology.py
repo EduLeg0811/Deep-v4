@@ -218,6 +218,7 @@ class NeologySteps:
                 "derived": derived, "definitions": defs, "defChronology": def_chrono,
                 **({"verbete": {k: verbete.get(k) for k in ("verbete", "numero", "data", "autor", "especialidade", "link")}}
                    if verbete else {}),
+                **({"neossinonimo": self.r.get("neossinonimo")} if self.r.get("neossinonimo") else {}),
                 **({"root": fam.get("rootDisplay")} if fam.get("rootDisplay") else {})}
         model, effort = card_model("neologia", st)
         texts = dict(found)

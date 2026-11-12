@@ -193,3 +193,47 @@ def test_higiene_dedupe_e_contrato_cards():
     assert cards.reads_of("definicao_lexicografica") == "word"
     assert cards.reads_of("sinonimologia") == "base"
 
+
+def test_neologia_polaridade_locucoes_e_derivados():
+    from app import neology
+
+    assert neology.infer_item_polarity("ortopensene") == "homeostatico"
+    assert neology.infer_item_polarity("patopensene") == "nosografico"
+    assert neology.infer_item_polarity("autossuperação da interprisão") == "homeostatico"
+    assert neology.infer_item_polarity("síndrome da ectopia consciencial", "sindromes") == "nosografico"
+    assert neology.infer_item_polarity("princípio da descrença", "principios") == "homeostatico"
+    assert neology.infer_item_polarity("técnica da assistencialidade", "tecnicas") == "homeostatico"
+    assert neology.infer_item_polarity("técnica das 3 cadeiras", "tecnicas") == "neutro"
+    assert neology.infer_item_polarity("paracérebro", "outras") == "neutro"
+
+
+def test_bridge_com_neossinonimo():
+    from app import bridge
+
+    # Termo comum com neossinônimo técnico canônico no corpus
+    parsed = bridge.parse({
+        "natureza": "comum",
+        "neossinonimo": "dessoma",
+        "expansao": "",
+        "ponte": "",
+        "sentido": "morte biológica da conscin",
+    })
+    assert parsed is not None
+    assert parsed["nature"] == "comum"
+    assert parsed["neossinonimo"] == "dessoma"
+
+    # Termo comum sem neossinônimo: None
+    assert bridge.parse({"natureza": "comum", "expansao": "", "ponte": "", "neossinonimo": ""}) is None
+
+
+def test_sinonimologia_marca_neossinonimo_limpa_para_verificacao():
+    from app import synonyms
+
+    content = "01. **Dessoma** (neossinônimo) [T1]\n02. **Descarte do soma** [T2]"
+    # Simulando conferência que mantém ambos
+    checked, removed = synonyms.check_card("Morte", content, base="o descarte do soma ou dessoma da conscin")
+    assert "01." in checked and "Dessoma" in checked
+    assert "(neossinônimo)" in checked
+    assert not removed
+
+

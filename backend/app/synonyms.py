@@ -245,6 +245,7 @@ def find_synonyms(labels: list[str], *, root: str | None = None, weight: dict[st
 CARD_VETO = 0.75
 _CARD_LINE = re.compile(r"^(\s*\**\s*)(\d{1,2})([.)]\s*\**\s*)(.+)$")
 _CITES = re.compile(r"\s*\[T\d+(?:\s*[,;]\s*T?\d+)*\]")
+_NEO_TAG = re.compile(r"\s*\(?\s*\**\(?neossin[oô]nimo\)?\**\s*\)?", re.IGNORECASE)
 
 
 # a equivalência que o autor declara (1.4.215, auditoria dos prompts, achado 5): «X ou Y», «X (Y)»,
@@ -311,7 +312,7 @@ def check_card(term: str, content: str, base: str = "",
     registrado no tesauro (`registered`) que um trecho da base usa (1.4.229) e o que o autor declara equivalente; o
     registrado sem trecho também sai."""
     rows = [(ln, m) for ln in content.splitlines() if ln.strip() for m in [_CARD_LINE.match(ln)]]
-    items = [(ln, m, plain(_CITES.sub("", m.group(4))).strip().strip("*").strip()) for ln, m in rows if m]
+    items = [(ln, m, _NEO_TAG.sub("", plain(_CITES.sub("", m.group(4)))).strip().strip("*").strip()) for ln, m in rows if m]
     if not items:
         return content, []
     # 1.4.229: o tesauro aponta, o trecho confirma. O equivalente registrado só livra o item quando a forma está na

@@ -77,6 +77,34 @@ PREFIXES = {"pre", "pos", "pro", "anti", "mini", "maxi", "mega", "auto", "hetero
             "semi", "super", "hiper", "micro", "macro", "multi", "poli", "mono", "neo", "pseudo", "proto", "contra",
             "ante", "sub", "sobre", "ultra", "omni", "cosmo", "trans", "re", "des"}
 
+_HOMEO_STEMS = (
+    "orto", "cosmo", "mega", "maxi", "higio", "homeo", "amparo", "tar", "assist", "frater",
+    "lucid", "teatic", "tares", "recin", "evoluc", "autodiscern", "desassombr", "reciclag",
+    "autossuperac", "tarap", "apares"
+)
+_NOSO_STEMS = (
+    "pato", "anti", "pseudo", "mono", "sub", "obss", "intrus", "trafar", "assedi", "bloquei",
+    "fob", "toxic", "patol", "dissonan", "estagnac", "déficit", "deficit", "conflit"
+)
+
+
+def infer_item_polarity(form: str, group: str = "") -> str:
+    """Classifica a polaridade evolutiva de uma locução ou derivado neológico:
+    'homeostatico' (traço/processo evolutivo, ortopensênico),
+    'nosografico' (patologia, assédio, trafar, bloqueio) ou 'neutro'."""
+    f = norm(form).lower()
+    if group == "sindromes":
+        return "nosografico"
+    for stem in _NOSO_STEMS:
+        if stem in f:
+            return "nosografico"
+    for stem in _HOMEO_STEMS:
+        if stem in f:
+            return "homeostatico"
+    if group == "principios":
+        return "homeostatico"
+    return "neutro"
+
 
 # os numerais por extenso e em algarismo («três cadeiras» = «3 cadeiras»), sem acento
 NUM_WORDS = {"dois": "2", "duas": "2", "tres": "3", "quatro": "4", "cinco": "5", "seis": "6", "sete": "7", "oito": "8",
@@ -409,7 +437,8 @@ def locutions(term: str, forms: list[str], verbete: dict[str, Any] | None, famil
         if len(hits) > slot["best"]:
             slot.update(form=shown[k], best=len(hits))
     items = [{"form": v["form"], "docs": len(v["hits"]), "hits": v["hits"], "via": sorted(v["via"]),
-              "group": group_of(v["form"])} for v in merged.values()]
+              "group": group_of(v["form"]), "polarity": infer_item_polarity(v["form"], group_of(v["form"]))}
+             for v in merged.values()]
     items.sort(key=lambda x: (-x["docs"], x["form"]))
     items = items[:LOC_MAX]
     groups = []
@@ -470,6 +499,7 @@ def derived(term: str, fam: dict[str, Any], by_src: dict[str, dict[str, int]]) -
                        if (c or {}).get(m["form"], 0) and source_year(s))
         out.append({"form": m["form"], "term": m.get("term") or m["form"], "docs": int(m["docs"]), "kind": m["kind"],
                     "prefixes": m.get("prefixes") or [], "suffix": m.get("suffix"),
+                    "polarity": infer_item_polarity(m["form"]),
                     **({"year": years[0][0], "firstSource": years[0][2]} if years else {})})
     out.sort(key=lambda x: -x["docs"])
     return out[:DERIVED_MAX]
@@ -580,6 +610,8 @@ Você recebe, do próprio corpus:
 Regras estritas:
 - A CRONOLOGIA e o VERBETE servem de apoio à formação: cite uma obra, um ano ou uma data só quando a formação precisar dele (ex.: o elemento que já existia no corpus antes do termo), e então SÓ os da CRONOLOGIA e do VERBETE, dizendo «nas obras indexadas». Não invente edições, datas nem obras.
 - Formação: decomponha o termo nos elementos que são termos ou prefixos do corpus (ex.: «tenepes» = tarefa energética pessoal; «pensene» = pen + sen + ene), com o sentido conscienciológico de cada um. Os prefixos e sufixos de uso consagrado no corpus têm esse sentido sem precisar de trecho: para- (além do físico, extrafísico: parapsiquismo, paracorpo), auto- (de si mesmo), hetero- (do outro), inter- (entre), intra- (dentro), mega-/maxi- (grande, máximo), mini- (pequeno), -logia (a especialidade que estuda). Quando a formação não for desse tipo e os trechos não a explicarem, diga só o que a forma sugere.
+- Propósito epistemológico e desconstrução: sintetize em uma a duas frases por que o termo foi cunhado ou empregado tecnicamente no corpus: que viés místico, vulgar, ambíguo ou reducionista da língua comum ele busca superar/desconstruir, ou qual precisão paradigmática (holossomática, bioenergética, evolutiva) ele introduz.
+- Proposições neológicas: quando pertinente, sugira 1 a 3 correlações neológicas ou formas derivadas potenciais segundo a matriz morfogenética da Conscienciologia (prefixos auto-, hetero-, inter-, orto-, para- etc. combinados com o núcleo do termo).
 - Cada afirmação apoiada num trecho termina com o número dele entre colchetes, ex.: [T3]. Só os números recebidos, e só no que o trecho de fato diz (o trecho que define o termo como «cérebro extrafísico» sustenta o para-; não cite trecho para o que ele não diz).
 - Não comente a base nem os trechos: nada de «o corpus não explica», «os trechos não dizem», «não há registro»; o card fala do termo.
 - Não redefina o conceito (a Definologia tem card próprio), não liste sinônimos nem cognatos.
@@ -590,7 +622,13 @@ Formato exato de saída:
 **Natureza:** {neologismo da Conscienciologia, palavra da língua comum com acepção técnica, ou locução; em uma frase}
 
 **Formação no corpus:**
-- **{elemento}**: {sentido do elemento no corpus e o papel dele no termo}"""
+- **{elemento}**: {sentido do elemento no corpus e o papel dele no termo}
+
+**Propósito epistemológico e desconstrução:**
+{Uma a duas frases explicando o objetivo técnico da cunhagem e a desconstrução semântica/precisão paradigmática}
+
+**Proposições e correlações neológicas:**
+{1 a 3 correlações neológicas potenciais ou termos derivados segundo a matriz morfogenética da Conscienciologia}"""
 
 
 _ETYM_HEAD = re.compile(r"^\s*\*\*([^*:]+):?\*\*:?")

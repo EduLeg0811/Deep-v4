@@ -117,6 +117,7 @@ Formato exato de saída:
 Critérios:
 - Sinônimo é OUTRO NOME DO MESMO CONCEITO. Teste de cada item: ele pode ocupar o lugar do termo numa frase do corpus sem mudar o que a frase diz? Se não pode, não entra.
 - Prefira os nomes que o próprio corpus usa no lugar do termo: o nome entre parênteses, o aposto, o «também chamado», o «ou» de equivalência («consciência ou inteligência»), a forma por extenso ou a sigla, o nome de outra língua consagrado no corpus. A EQUIVALÊNCIA QUE O AUTOR DECLARA vale como sinônimo mesmo quando, fora do corpus, o outro nome seria só uma faculdade ou aspecto do conceito: o corpus manda. Mas «A, ou seja, B», «isto é», «A é B» e «em A, ou mais tecnicamente, em B» entre a essência e um atributo, veículo ou faculdade são analogia, continência ou sede de manifestação, não sinonímia; e a forma qualificada por adjetivo restritivo iguala o outro nome a um ESTADO do termo, não ao termo. Os EQUIVALENTES REGISTRADOS NO TESAURO, quando vierem abaixo, são os primeiros candidatos, mas só entram se um trecho da base usar o nome: o tesauro aponta, o trecho confirma.
+- NEOSSINÔNIMOS CONSCIENCIOLÓGICOS: se o sinônimo for um neologismo técnico ou sigla cunhado no corpus da Conscienciologia para designar o conceito (ex.: «conscin», «dessoma», «mentalsoma», «holopensene», «proéxis», «tenepes»), coloque o nome em negrito e adicione a marca «(neossinônimo)» logo após o nome. Se for um termo ou expressão da língua comum/geral com acepção equivalente no corpus, coloque apenas o nome em negrito.
 - NÃO são sinônimos: a especialidade que o estuda (-logia), a área-mãe, conceitos vizinhos ou irmãos, partes e componentes, tipos e casos particulares, códigos, instituições e técnicas, causas, efeitos, atributos, agentes ou categorias.
 - Cada item é um NOME: termo, neologismo ou expressão nominal curta. Não inclua paráfrases descritivas nem pedaços da definição (o gênero com a diferença, como «cérebro do psicossoma»): a definição já está no card Definologia.
 - Poucos itens certos valem mais que uma lista cheia: menos de 10, e até nenhum, se a base não trouxer mais nomes.
@@ -124,10 +125,10 @@ Critérios:
 - Cada item começa com a primeira letra maiúscula.
 
 Formato exato de saída:
-01. {Sinônimo 1}
-02. {Sinônimo 2}
+01. **{Sinônimo 1}** [(neossinônimo) se for neologismo do corpus] [T#]
+02. **{Sinônimo 2}** [(neossinônimo) se for neologismo do corpus] [T#]
 ...
-10. {Sinônimo 10}""",
+10. **{Sinônimo 10}** [(neossinônimo) se for neologismo do corpus] [T#]""",
         "user": lambda term, ctx: with_context(f"Termo: {term}", ctx),
     },
     "desambiguacao": {

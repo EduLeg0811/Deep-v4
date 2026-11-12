@@ -36,16 +36,19 @@ Dado um TERMO e o sentido dele no corpus da Conscienciologia, diga:
 - «ontologia»: categoria ontológica do conceito no paradigma consciencial: «ser» (consciência ou veículo/órgão dela), «processo» (ação, prática, técnica, especialidade), «qualidade» (traço, atributo, condição íntima) ou «fenomeno» (parafato, vivência parapsíquica);
 - «expansao»: na sigla, a forma por extenso como o corpus a usa; senão, vazio;
 - «ponte»: a palavra ou expressão curta do PORTUGUÊS COMUM (de dicionário, fora do jargão da Conscienciologia) que melhor resume a ideia do termo segundo o sentido dado (ex.: «proéxis» → «missão de vida»; «tenepes» → «assistência energética diária»; «conscin» → «pessoa viva»); 1 a 4 palavras, sem aspas; na natureza comum ou locucao_comum, vazio;
+- «neossinonimo»: quando o termo for uma palavra da língua geral (natureza «comum» ou «locucao_comum»), o neologismo técnico ou locução neológica correspondente consagrada no corpus da Conscienciologia, se houver (ex.: «morte» → «dessoma»; «reencarnação» → «ressoma»; «alma» → «conscin / consciex»; «aura» → «holopensene / penosfera»; «mente» → «mentalsoma»; «projeção astral» → «projeção consciencial»); se o próprio termo já for neologismo técnico ou não houver neologismo correspondente consagrado no corpus, deixe vazio;
 - «sentido»: o sentido do termo no corpus, numa frase curta (até 25 palavras), em português comum.
 
-Não invente: apoie-se no sentido dado; sem base para a ponte, deixe-a vazia."""
+Não invente: apoie-se no sentido dado; sem base para a ponte ou neossinônimo, deixe-os vazios."""
 
 SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["natureza", "ontologia", "expansao", "ponte", "sentido"],
+    "type": "object", "additionalProperties": False, "required": ["natureza", "ontologia", "expansao", "ponte", "neossinonimo", "sentido"],
     "properties": {"natureza": {"type": "string", "enum": list(NATURES)},
                    "ontologia": {"type": "string", "enum": list(ONTOLOGIAS)},
                    "expansao": {"type": "string"},
-                   "ponte": {"type": "string"}, "sentido": {"type": "string"}},
+                   "ponte": {"type": "string"},
+                   "neossinonimo": {"type": "string"},
+                   "sentido": {"type": "string"}},
 }
 
 
@@ -68,13 +71,21 @@ def find(term: str, sense: str, st: dict[str, Any], trace: list[dict[str, Any]] 
 
 def parse(data: dict[str, Any]) -> dict[str, str] | None:
     nature = str(data.get("natureza") or "")
+    if nature not in NATURES:
+        return None
     bridge = str(data.get("ponte") or "").strip().strip("«»\"'").strip()
     expansion = str(data.get("expansao") or "").strip()
     ontologia = str(data.get("ontologia") or "").strip()
-    if nature not in NEEDS or not (bridge or expansion):
+    neossinonimo = str(data.get("neossinonimo") or "").strip().strip("«»\"'").strip()
+    if nature not in NEEDS:
+        if not neossinonimo or nature not in ("comum", "locucao_comum"):
+            return None
+    elif not (bridge or expansion):
         return None
     res: dict[str, str] = {"nature": nature, "expansion": expansion if nature == "sigla" else "", "bridge": bridge,
                            "sense": str(data.get("sentido") or "").strip()}
+    if neossinonimo and nature in ("comum", "locucao_comum"):
+        res["neossinonimo"] = neossinonimo
     if ontologia in ONTOLOGIAS:
         res["ontologia"] = ontologia
     return res
@@ -123,7 +134,7 @@ NATURE_PT = {"neologismo": "neologismo da Conscienciologia", "sigla": "sigla da 
 
 def line(key: str, b: dict[str, str] | None, term: str) -> str:
     """O que o card linguístico `key` recebe além do termo (vazio: o card segue só com o termo)."""
-    if not b or key not in CARDS:
+    if not b or key not in CARDS or b.get("nature") not in NATURE_PT:
         return ""
     of = "sigla" if b["nature"] == "sigla" else "abreviação"
     what = NATURE_PT[b["nature"]] + (f", {of} de «{b['expansion']}»" if b["expansion"] else "")
