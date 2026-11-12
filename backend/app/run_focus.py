@@ -146,6 +146,18 @@ class FocusSteps:
             return
         if term == self.term:  # o objetivo da consulta (orquestrador) orienta as seções
             sense = "\n\n".join(x for x in (sense, orchestrator.objective_line(self.tab("compreensao").get("objetivo") or "")) if x)
+        sense_obj = (slot.get("sense") or self.r.get("sense") or {})
+        nat = sense_obj.get("natureza") or ""
+        pol = sense_obj.get("polaridade") or ""
+        if nat or pol:
+            ont_hint = f"PERFIL ONTOLÓGICO DO CONCEITO: natureza={nat or 'geral'}, polaridade={pol or 'neutra'}."
+            if pol == "nosografico":
+                ont_hint += " Como o conceito é nosográfico/patológico, dê atenção especial à seção Terapeuticologia e Profilaxia (superação, autoterapia e antídotos) e Cosmoeticologia."
+            elif nat == "processo":
+                ont_hint += " Como o conceito é um processo/técnica, dê atenção especial à Paratecnologia, Criteriologia e Efeitologia."
+            elif nat == "ser":
+                ont_hint += " Como o conceito é um ser ou veículo consciencial, dê atenção especial à Holossomatologia e Caracterologia."
+            sense = "\n\n".join(x for x in (sense, ont_hint) if x)
         try:
             slot["sistematizacao"] = sistematizacao.run(
                 # 1.4.197 (ADR 0001): só a base canônica, sem os avaliados abaixo do corte; a Remissiologia também

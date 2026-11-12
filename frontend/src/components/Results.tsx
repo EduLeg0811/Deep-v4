@@ -554,7 +554,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
               {selector}
               {sel === REL ? (
                 <p className="text-sm text-muted">A sistematização é feita por conceito. Escolha um deles acima.</p>
-              ) : <SistematizacaoView data={sist} running={running} />}
+              ) : <SistematizacaoView data={sist} running={running} onResearch={onResearch} />}
             </>
           )}
 

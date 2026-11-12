@@ -44,10 +44,12 @@ Entry = dict[str, Any]
 SECTIONS: dict[str, tuple[str, str]] = {
     "definologia": ("Definologia", "natureza, conteúdo e finalidade: o que o conceito é, segundo as fontes"),
     "caracterologia": ("Caracterologia", "traços, propriedades e características distintivas"),
+    "holossomatologia": ("Holossomatologia", "manifestação e repercussões nos veículos do holossoma (soma, energossoma, psicossoma, mentalsoma)"),
     "taxologia": ("Taxologia", "tipos, variantes, modalidades e classificações"),
     "criteriologia": ("Criteriologia", "critérios, condições, abrangência e requisitos"),
     "paratecnologia": ("Paratecnologia", "técnicas, procedimentos, modos de elaborar, aplicar e organizar"),
     "cosmoeticologia": ("Cosmoeticologia", "dimensão cosmoética: qualificação, autocrítica, valores e limites"),
+    "terapeuticologia": ("Terapeuticologia e Profilaxia", "superação de patologias, desvios ou assédios, profilaxia e autoterapia evolutiva"),
     "interassistenciologia": ("Interassistenciologia", "relação com a assistência, a tenepes, o grupocarma e o "
                                                        "ressarcimento"),
     "efeitologia": ("Efeitologia", "efeitos, resultados, consequências e benefícios"),
@@ -163,9 +165,11 @@ SINTESE = ("«sintese» é a EPÍGRAFE do item, à maneira da Enciclopédia da C
 # epígrafes que costumam servir a cada seção (sugestões, não lista fechada)
 SECTION_HEADS = {
     "definologia": "Ciência ou Natureza, Objeto, Campo, Finalidade, Abrangência",
+    "holossomatologia": "Soma, Energossoma, Psicossoma, Mentalsoma, Holossoma",
     "taxologia": "Tipos, Modalidades, Níveis, Categorias",
     "criteriologia": "Requisitos, Condições, Limites, Prioridade",
     "paratecnologia": "Técnica, Método, Procedimento, Organização",
+    "terapeuticologia": "Profilaxia, Autoterapia, Superação, Antídoto",
     "efeitologia": "Resultados, Consequências, Benefícios, Riscos",
 }
 DEFINOLOGIA_HINT = ("\nNesta seção, só o que DEFINE e DELIMITA o conceito (o que é, objeto, campo, finalidade, "
