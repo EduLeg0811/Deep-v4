@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { BookOpen, Check, CircleSlash2, Link2, Puzzle, Quote, Sparkles, type LucideIcon } from "lucide-react";
+import { BookOpen, Check, CircleSlash2, Compass, Link2, Puzzle, Quote, Sparkles, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { fold, InlineCorpus } from "../lib/text";
 import { type Tone } from "../lib/tones";
@@ -71,18 +71,42 @@ function splitTerm(item: string): [string, string] | null {
   return [m[1].replace(/[:*]+$/g, "").trim(), m[2].replace(/^[:—–-]\s*/, "").trim()];
 }
 
-/** Relações conceituais gravadas antes da 1.4.60 («veículo/instrumento — …»): o tipo da relação em negrito, como nas
- *  novas (já montadas assim). Só um começo de até 4 palavras antes do travessão. */
-function boldRelationType(text: string): string {
-  return text.replace(/^([^*—–,.;:]{2,40}?)\s+([—–])\s+/, (m, type: string, dash: string) =>
-    type.trim().split(/\s+/).length <= 4 ? `**${type.trim()}** ${dash} ` : m);
+/** Extrai (tipo, explicação) de uma relação conceitual (ex.: "**veículo/instrumento** — ...") para renderizar badge semântico. */
+function splitRelation(text: string): { type: string; body: string } | null {
+  const m = text.match(/^\*{0,2}([^*—–,.;:]{2,40}?)\*{0,2}\s*[—–-]\s+(.+)$/);
+  if (!m) return null;
+  const type = m[1].trim();
+  if (type.split(/\s+/).length > 4) return null;
+  return { type, body: m[2].trim() };
 }
 
-function Block({ kind, title, children, delay }: { kind: Kind; title: string; children: ReactNode; delay: number }) {
+function relBadgeClass(type: string): string {
+  const t = fold(type);
+  if (/^(parte|inclui|hiper|hipo)/.test(t)) {
+    return "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800/50 dark:bg-indigo-950/40 dark:text-indigo-300";
+  }
+  if (/^(causa|efeito|pre-requisito|condic)/.test(t)) {
+    return "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-300";
+  }
+  return "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-800/50 dark:bg-teal-950/40 dark:text-teal-300";
+}
+
+function countCitations(text: string): number {
+  const matches = text.match(/\[T\d+\]/g);
+  return matches ? new Set(matches).size : 0;
+}
+
+function isResearchableContext(term: string): boolean {
+  const clean = term.trim();
+  if (!clean || clean.split(/\s+/).length > 4) return false;
+  return !/^(na|no|nas|nos|em|durante|ap[oó]s|antes|com|sem|para|pelo|pela|entre|sobre|quando|como|a\s+partir|ao)\b/i.test(clean);
+}
+
+function Block({ kind, title, children, delay, aside }: { kind: Kind; title: string; children: ReactNode; delay: number; aside?: ReactNode }) {
   const { tone, icon: Icon } = META[kind];
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.3 }}>
-      <ToneCard tone={tone} title={title} icon={<Icon size={14} />} audit={`dossie:${kind}|${title}`}>
+      <ToneCard tone={tone} title={title} icon={<Icon size={14} />} aside={aside} audit={`dossie:${kind}|${title}`}>
         <div className="pt-1">{children}</div>
       </ToneCard>
     </motion.div>
@@ -119,15 +143,37 @@ export function CompositeNote({ note, inCard }: { note: string; inCard?: boolean
   );
 }
 
-/** O quadro da Definição nuclear (fundo e barra lateral no tom do card), o primeiro card da aba Dossiê. */
-function NuclearBox({ paragraphs }: { paragraphs: string[] }) {
+const TEATICO_RE = /^\*{0,2}S[ií]ntese\s+te[aá]tica[.:]*\*{0,2}\s*(.*)$/i;
+
+/** O quadro da Definição nuclear (fundo e barra lateral no tom do card), com destaque visual para a Síntese teática. */
+function NuclearBox({ paragraphs, onResearch }: { paragraphs: string[]; onResearch?: (term: string) => void }) {
+  const main: string[] = [];
+  const teatico: string[] = [];
+  for (const p of paragraphs) {
+    const m = p.match(TEATICO_RE);
+    if (m) teatico.push(m[1]);
+    else main.push(p);
+  }
   return (
     <div className="rounded-r-2xl border-l-[3px] border-[var(--tone)] bg-[var(--tone-bg)] px-5 py-4">
-      {paragraphs.map((p, j) => (
+      {main.map((p, j) => (
         <p key={j} className="font-serif text-[1.02rem] leading-[var(--prose-lh,1.7)] text-ink [&+p]:mt-3">
-          <InlineCorpus text={p} />
+          <InlineCorpus text={p} onResearch={onResearch} />
         </p>
       ))}
+      {teatico.length > 0 && (
+        <div className="mt-3.5 border-t border-[var(--tone-bd)]/50 pt-3">
+          <div className="mb-1 flex items-center gap-1.5 text-[11.5px] font-semibold tracking-wide text-[var(--tone)] uppercase">
+            <Compass size={13} />
+            <span>Síntese teática e papel evolutivo</span>
+          </div>
+          {teatico.map((t, j) => (
+            <p key={j} className="font-serif text-[0.98rem] leading-[var(--prose-lh,1.7)] text-ink-soft [&+p]:mt-2">
+              <InlineCorpus text={t} onResearch={onResearch} />
+            </p>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -140,14 +186,20 @@ export function DossieSummaryCard({ text, defNote, onOpenDossie }: {
 }) {
   const sec = parse(text).find((s) => kindOf(s.title) === "definicao");
   if (!sec || (!sec.paragraphs.length && !sec.items.length)) return null;
+  const cites = countCitations(text);
   return (
     <ToneCard tone="indigo" title={sec.title || "Definição nuclear"} icon={<Quote size={14} />}
       audit={`dossie:definicao|${sec.title}`}
       aside={
-        <button type="button" onClick={onOpenDossie}
-          className="rounded-lg border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--tone)] transition-colors hover:brightness-95">
-          Abrir Dossiê completo →
-        </button>
+        <div className="flex items-center gap-2">
+          {cites > 0 && (
+            <span className="hidden text-[11.5px] text-muted sm:inline">{cites} {cites === 1 ? "trecho" : "trechos"}</span>
+          )}
+          <button type="button" onClick={onOpenDossie}
+            className="rounded-lg border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--tone)] transition-colors hover:brightness-95">
+            Abrir Dossiê completo →
+          </button>
+        </div>
       }>
       <div className="pt-1">
         <NuclearBox paragraphs={[...sec.paragraphs, ...sec.items]} />
@@ -201,9 +253,11 @@ export function DossieView({ text, extra, before, after, only, omit, defNote, on
     if (!sec.paragraphs.length && !sec.items.length) return null;
 
     if (kind === "definicao") {
+      const totalCites = countCitations(text);
       return (
-        <Block key={i} kind={kind} title={sec.title} delay={delay}>
-          <NuclearBox paragraphs={[...sec.paragraphs, ...sec.items]} />
+        <Block key={i} kind={kind} title={sec.title} delay={delay}
+          aside={totalCites > 0 ? <span className="text-[11px] text-muted">{totalCites} {totalCites === 1 ? "trecho citado" : "trechos citados"} no dossiê</span> : null}>
+          <NuclearBox paragraphs={[...sec.paragraphs, ...sec.items]} onResearch={onResearch} />
           {defNote && <CompositeNote note={defNote} inCard />}
         </Block>
       );
@@ -221,10 +275,10 @@ export function DossieView({ text, extra, before, after, only, omit, defNote, on
                   <span className="font-serif text-[1.02rem] leading-[var(--prose-lh,1.7)] text-ink-soft">
                     {pair ? (
                       <>
-                        <b className="font-semibold text-ink">{pair[0]}:</b> <InlineCorpus text={pair[1]} />
+                        <b className="font-semibold text-ink">{pair[0]}:</b> <InlineCorpus text={pair[1]} onResearch={onResearch} />
                       </>
                     ) : (
-                      <InlineCorpus text={it} />
+                      <InlineCorpus text={it} onResearch={onResearch} />
                     )}
                   </span>
                 </li>
@@ -241,6 +295,7 @@ export function DossieView({ text, extra, before, after, only, omit, defNote, on
           <dl className="divide-y divide-dashed divide-line overflow-hidden rounded-xl border border-line">
             {sec.items.map((it, j) => {
               const pair = splitTerm(it);
+              const rel = pair ? splitRelation(pair[1]) : null;
               return (
                 <div key={j} className="grid gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[minmax(9rem,13rem)_1fr]">
                   <dt>
@@ -258,7 +313,16 @@ export function DossieView({ text, extra, before, after, only, omit, defNote, on
                     ) : null}
                   </dt>
                   <dd className="font-serif text-[1.02rem] leading-[var(--prose-lh,1.7)] text-ink-soft">
-                    <InlineCorpus text={pair ? boldRelationType(pair[1]) : it} />
+                    {rel ? (
+                      <>
+                        <span className={`mr-2 inline-flex items-center rounded-full border px-2 py-0.5 font-sans text-[11px] font-medium align-middle ${relBadgeClass(rel.type)}`}>
+                          {rel.type}
+                        </span>
+                        <InlineCorpus text={rel.body} onResearch={onResearch} />
+                      </>
+                    ) : (
+                      <InlineCorpus text={pair ? pair[1] : it} onResearch={onResearch} />
+                    )}
                   </dd>
                 </div>
               );
@@ -274,13 +338,14 @@ export function DossieView({ text, extra, before, after, only, omit, defNote, on
           <ul className="space-y-2">
             {sec.items.map((it, j) => {
               const pair = splitTerm(it);
+              const canSearch = pair && onResearch && isResearchableContext(pair[0]);
               return (
                 <li key={j} className="flex gap-2.5">
                   <BookOpen size={14} className="mt-[0.4em] shrink-0 text-[var(--tone)]" />
                   <span className="font-serif text-[1.02rem] leading-[var(--prose-lh,1.7)] text-ink-soft">
                     {pair ? (
                       <>
-                        {onResearch ? (
+                        {canSearch ? (
                           <button type="button" onClick={() => onResearch(pair[0])} title={`Pesquisar «${pair[0]}»`}
                             className="font-semibold text-ink underline decoration-[var(--tone-bd)] underline-offset-2 transition-colors hover:text-[var(--tone)]">
                             {pair[0]}:
@@ -288,10 +353,10 @@ export function DossieView({ text, extra, before, after, only, omit, defNote, on
                         ) : (
                           <b className="font-semibold text-ink">{pair[0]}:</b>
                         )}{" "}
-                        <InlineCorpus text={pair[1]} />
+                        <InlineCorpus text={pair[1]} onResearch={onResearch} />
                       </>
                     ) : (
-                      <InlineCorpus text={it} />
+                      <InlineCorpus text={it} onResearch={onResearch} />
                     )}
                   </span>
                 </li>

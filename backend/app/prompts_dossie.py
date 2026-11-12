@@ -36,7 +36,7 @@ Método:
 Campos da resposta (JSON), um por seção, na ordem de leitura:
 ### Definição nuclear
 "definicao": {O|A|Os|As} *{termo}* {é|são} {1 parágrafo denso (2 a 4 frases articuladas) com a definição técnica do termo no paradigma consciencial, integrando natureza, escopo, mecanismo e finalidade segundo os melhores trechos [T#]}
-"papel_teatico": {1 a 2 frases densas com a síntese teática e o papel evolutivo do conceito: para que serve na evolução da consciência, qual autovivência ou reciclagem qualifica ou qual imaturidade ajuda a superar, com os [T#] pertinentes}
+"papel_teatico": {1 a 2 frases densas com a síntese teática e o papel evolutivo do conceito: para que serve na evolução da consciência, qual autovivência ou reciclagem qualifica ou qual imaturidade ajuda a superar, com os [T#] pertinentes. Foque exclusivamente no valor teático-evolutivo aplicado, sem parafrasear o que já foi definido em "definicao" nem antecipar os itens de "caracteristicas"}
 (o parágrafo "definicao" começa EXATAMENTE pelo artigo definido e pelo verbo que concordam em gênero e número com o termo, e pelo termo em itálico, com minúscula inicial e siglas preservadas; ex.: A *proéxis* é ... Sem rótulo antes: o rótulo «Definição.» é posto pelo sistema. O parágrafo define: não nomeia obras nem compara fontes, não antecipa o que as listas abaixo desenvolvem e não diz o que o conceito não é («distingue-se de…»): as distinções e as nuances frente às noções vizinhas são do card «Desambiguação»)
 
 ### Características
