@@ -9,8 +9,8 @@ from typing import Any
 from . import bases, blocks, cards as cards_mod, durations, funnel, neology, orchestrator, radical, rare as rare_mod, review as review_mod, sentido
 from . import mainserver as ms
 from .config import DEFAULTS
-from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, canon_system, plan_focus, remember_article, relacao_definition,
-                      relacao_markdown, relacao_user, with_citations)
+from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, canon_system, dossie_nuclear, dossie_to_data, plan_focus,
+                      remember_article, relacao_definition, relacao_markdown, relacao_user, with_citations)
 from .encyclopedia import ec_index
 from .rerank import _concept_blocks, sense_input
 from .run_concept import public_base
@@ -248,20 +248,26 @@ class MultiSteps:
             reading = slot["reading"] = reading_of(base, got["more"])
             # 1.5.001: a família na base; 1.5.002: as locuções do conceito; 1.5.003: o card da Canônica
             nat = sentido.infer_natureza(part, defin_text or gl_text)
+            pol = sentido.infer_polaridade(part, defin_text or gl_text)
             notes = [("familia", radical.family_note(part, base["entries"])),
                      ("locucoes", neology.locutions_note(part, base.get("keyed") or [])),
                      ("sinonimos", sentido.synonym_note(part, base["entries"], base.get("ids") or [])),  # 1.5.005
-                     ("natureza", sentido.natureza_note(part, nat))]
+                     ("natureza", sentido.natureza_note(part, nat)),
+                     ("polaridade", sentido.polaridade_note(part, pol))]
             remember_article(part, [t for _k, t in base.get("keyed") or []])  # 1.5.005: o artigo pelo corpus
             sense = (defin_text or gl_text) + "".join(t for _k, t in notes)
             slot["sense"] = sentido.payload(defin_text or gl_text, ["verbete"] if defin_text else ["glossario"] if gl_text
                                             else [], notes)
             if nat:
                 slot["sense"]["natureza"] = nat
+            if pol:
+                slot["sense"]["polaridade"] = pol
             prefix = canon_system(part, sense, base["text"], base["read"], True)  # a temática geral
             has_sense = bool(pinned or gl_text)
             # o mesmo caminho do termo simples: a compreensão e, no fim, os repetidos
             slot["dossie"], slot["dossieNote"] = self.write_dossie(part, prefix, base, has_sense)
+            if slot["dossie"]:
+                slot["dossieData"] = dossie_to_data(slot["dossie"])
             job.touch_result()
             job.check()
 
@@ -707,6 +713,9 @@ class MultiSteps:
                 def write(instr: str = "") -> None:
                     """`instr`: a instrução da revisão do Orquestrador (o card refeito; review.py)."""
                     model, effort = card_model("relacao", st)
+                    nuc_blocks = [f"«{s['term']}»: {n}" for s in (r.get("parts") or [])
+                                  if s.get("dossie") and (n := dossie_nuclear(s["dossie"]))]
+                    dossie_defs = "\n\n".join(nuc_blocks)
                     text = ms.llm(
                         with_citations(RELACAO_SYSTEM, True),
                         relacao_user(parts, r["glossary"]["context"], excerpts,
@@ -714,7 +723,8 @@ class MultiSteps:
                                                       else self.plan, st.get("porteiraTyped") or ""),
                                      questions=funnel.questions_text(qmap),
                                      pair=[e["item"]["title"] for e in pair], definition=definition,
-                                     definitions=def_text, inferred=inferred) + review_mod.instruction(instr),
+                                     definitions=def_text, inferred=inferred,
+                                     dossie_defs=dossie_defs) + review_mod.instruction(instr),
                         model=model, effort=effort, verbosity="medium",
                         rag=False, trace=self.tagged("relacao"), hedge_after=60, response_schema=RELACAO_SCHEMA,
                         cache=_cache_mode(st))

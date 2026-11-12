@@ -180,7 +180,8 @@ class SideSteps:
             snap = {"term": self.term, "settings": self.st,
                     "result": {"semantic": semantic, "definologia": r.get("definologia"),
                                "corpusSense": r.get("corpusSense"), "glossary": r.get("glossary"),
-                               "sense": r.get("sense") or {"base": self.sense_text()}}}
+                               "sense": r.get("sense") or {"base": self.sense_text()},
+                               "_dossieGetter": lambda: r.get("dossie") or ""}}
             t0 = time.perf_counter()
             try:
                 graph = cards_mod.execute(self, "grafo",
@@ -361,7 +362,7 @@ class SideSteps:
     # -- dossiê e seções (um termo) ------------------------------------------------
     def run_associated(self, t: str, extra: str = "") -> dict[str, Any]:
         """Termos Associados não usa o dossiê (levantamento no corpus + LLM próprio): começa já, em vez de
-        esperar a compreensão profunda — era a seção que mais segurava o fim."""
+        esperar o Dossiê — era a seção que mais segurava o fim."""
         st = self.st
         t0 = time.perf_counter()
         label = MODULES["termos_associados"]["label"]

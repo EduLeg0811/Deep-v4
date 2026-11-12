@@ -9,7 +9,7 @@ const sense: SenseInfo = {
   base: "", origins: [],
   notes: [{ key: "locucoes", label: "Locuções do termo", text: "LOCUÇÕES DO TERMO NA BASE: «decantação de saberes» (T1, T6)." }],
   readers: [{ group: "completo", label: "Leem o Sentido inteiro, com as notas",
-    items: [{ name: "Compreensão aprofundada (dossiê)", how: "na instrução de sistema" }] },
+    items: [{ name: "Dossiê", how: "na instrução de sistema" }] },
   { group: "proprio", label: "Usa um sentido próprio", items: [{ name: "Grafo relacional", how: "só o verbete ou o glossário" }] }],
 };
 
@@ -25,7 +25,7 @@ describe("card Sentido", () => {
     const html = renderToStaticMarkup(<SenseCard sense={sense} />);
     expect(html).toContain("Sentido");
     expect(html).toContain("decantação de saberes");
-    expect(html).toContain("Compreensão aprofundada (dossiê)");
+    expect(html).toContain("Dossiê");
     expect(html).toContain("Grafo relacional");
   });
 });

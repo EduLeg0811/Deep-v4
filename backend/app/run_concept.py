@@ -7,8 +7,8 @@ from typing import Any
 
 from . import acepcao as acepcao_mod, bases, blocks, bridge, cards as cards_mod, durations, funnel, neology, radical, review as review_mod, sentido, sistematizacao, synonyms
 from . import mainserver as ms
-from .prompts import (MODULES, SER_EMPTY_NOTE, canon_system, dossie_composite, items_line, remember_article,
-                      specialties_line, specialty_line)
+from .prompts import (MODULES, SER_EMPTY_NOTE, canon_system, dossie_composite, dossie_to_data, items_line,
+                      remember_article, specialties_line, specialty_line)
 from .rerank import sense_input
 from .run_common import (CANON_TEXT, DOSSIE_TYPICAL_MS, LAYER_FORMS, LAYER_KINDS, NOTES_SHARE, RATED_TEXT,
                          SECTIONS_TYPICAL_MS, SYNONYMS_NONE_NOTE, THEMATIC_NONE_NOTE,
@@ -26,8 +26,9 @@ SYN_MAX = 120  # trechos da base temática da Sinonimologia (ADR 0002, decisão 
 SYN_DEFS = 20  # vagas dos que definem o termo, depois dos que trazem um outro nome
 SYN_FORM_MIN = 4  # letras mínimas de uma forma candidata (as curtas, como «ser», casam com quase tudo)
 NEAR_MAX = 20  # formas candidatas a termo próximo que vão à Desambiguação
-# seções apontadas pela revisão a partir das quais o dossiê é refeito numa chamada só (1.4.223: 3 de 4, sem as Distinções)
-SECTIONS_WHOLE = 3
+# seções apontadas pela revisão a partir das quais o dossiê inteiro seria refeito (hoje todas as seções apontadas
+# usam _dossie_redo_parts em paralelo quando há `secs`; só sem `secs` a chamada única é usada)
+SECTIONS_WHOLE = 5
 
 
 def public_base(term: str, chosen: list[funnel.Entry], ids: list[str], entries: list[funnel.Entry],
@@ -116,14 +117,13 @@ class ConceptSteps:
         cards = {k: p for k, p in (slot.get("modules") or {}).items()
                  if k in cards_mod.CARDS and cards_mod.CARDS[k].categoria == "conteudo"}
         if slot.get("dossie") or slot.get("dossieNote"):
-            # `focus`: a base que o dossiê leu (a canônica inteira), para a revisão saber quantos trechos ele leu
+            # `focus`: os trechos que o dossiê realmente leu (fixos + temática geral), para a revisão conferir os [T#]
             cards["dossie"] = {"content": slot.get("dossie") or "", "note": slot.get("dossieNote") or "",
-                               "focus": list(base.get("ids") or [])}
+                               "focus": list(base.get("text_ids") or base.get("ids") or [])}
             if slot.get("dossie"):
                 def redo_dossie(instr: str, secs: list[str] | None = None) -> None:
                     canon = prefix + review_mod.instruction(instr)
-                    # 1.4.220: só as seções apontadas, em paralelo; as demais ficam. 1.4.222: com SECTIONS_WHOLE ou mais
-                    # apontadas, a chamada única (cada parte reenvia a base inteira: 5 partes custavam mais que ela)
+                    # Refação por seção em paralelo para qualquer quantidade de seções apontadas; só sem `secs` refaz inteiro
                     if secs and len(secs) < SECTIONS_WHOLE:
                         try:
                             techs = [t for t, _ in sistematizacao.named_techniques(term, base["entries"])]
@@ -141,6 +141,7 @@ class ConceptSteps:
                     if text:  # sem texto novo, fica o anterior
                         slot["dossie"], slot["dossieNote"] = text, note
                         self.dedupe_into(slot)
+                        slot["dossieData"] = dossie_to_data(slot["dossie"])
                 redo_dossie.by_section = True  # type: ignore[attr-defined]
                 redo["dossie"] = redo_dossie
         if slot.get("sistematizacao"):
@@ -365,6 +366,9 @@ class ConceptSteps:
                 b = None if bridge_fut is None else bridge_fut.result()
             except Exception:  # noqa: BLE001
                 b = None
+            if b and b.get("ontologia") and not self.r.get("sense", {}).get("natureza"):
+                # Fallback ontológico pela IA quando regex não detectou
+                self.r.setdefault("sense", {})["natureza"] = b["ontologia"]
             # a forma por extenso pelo Thesaurus, quando a IA não a deu (a etimologia e os cognatos a leem)
             full = self.term_expansion(term) if st.get("termBridge", True) else ""
             return bridge.with_expansion(b, term, [full] if full else [])
@@ -600,15 +604,19 @@ class ConceptSteps:
                                      if n_deep else {}))
         # 1.5.001: a família na base; 1.5.002: as locuções (a de um verbete não é a definição do termo)
         nat = sentido.infer_natureza(term, self.sense_text())
+        pol = sentido.infer_polaridade(term, self.sense_text())
         notes = [("irmas", self.sisters_note()), ("familia", radical.family_note(term, chosen)),
                  ("locucoes", neology.locutions_note(term, base.get("keyed") or [])),
                  ("sinonimos", sentido.synonym_note(term, chosen, base.get("ids") or [])),  # 1.5.005
-                 ("natureza", sentido.natureza_note(term, nat))]
+                 ("natureza", sentido.natureza_note(term, nat)),
+                 ("polaridade", sentido.polaridade_note(term, pol))]
         remember_article(term, [t for _k, t in base.get("keyed") or []])  # 1.5.005: o artigo pelo corpus
         sense = self.sense_text() + "".join(t for _k, t in notes)
         r["sense"] = sentido.payload(self.sense_text(), self.sense_origins(), notes)  # 1.5.003: o card da Canônica
         if nat:
             r["sense"]["natureza"] = nat
+        if pol:
+            r["sense"]["polaridade"] = pol
         prefix = canon_system(term, sense, base["text"], base["read"], True)  # a temática geral (bases.geral)
         has_sense = bool(pinned or (self.compound_glossary() if self.compound else r["glossary"]["context"]))
         composite = ""
@@ -653,16 +661,24 @@ class ConceptSteps:
         sist = spool.submit(self.sistema_job, term, sense, base, r, no_evidence) if self.sist_on else None
         foc = spool.submit(self.focus_job, term, sense, no_evidence) if self.focus_on else None
         spool.shutdown(wait=False)
+        dossie_on = cards_mod.tab_on("dossie", st)
         try:
-            if kind in ("any", "apart"):  # nem a frase nem os termos juntos: compor seria inventar a articulação
+            if not dossie_on:
+                dossie, note = "", ""
+                r["dossie"], r["dossieNote"] = dossie, note
+                job.step("dossie", "skipped", "Não será processada: aba fora de foco nos Ajustes")
+            elif kind in ("any", "apart"):  # nem a frase nem os termos juntos: compor seria inventar a articulação
                 dossie, note = "", (f"Sem evidência no corpus: «{term}» não ocorre nas obras selecionadas, e {names} "
-                                    "não aparecem juntos em nenhum parágrafo delas. A compreensão aprofundada não foi "
-                                    "redigida para não inventar.")
+                                    "não aparecem juntos em nenhum parágrafo delas. O dossiê não foi redigido "
+                                    "para não inventar.")
+                r["dossie"], r["dossieNote"] = dossie, note
             else:
                 dossie, note = self.write_dossie(term, prefix + acepcao_mod.line(st), base, has_sense, composite)
                 if dossie:
                     durations.record(dossie_key, 1000 * (time.perf_counter() - t_write))
-            r["dossie"], r["dossieNote"] = dossie, note
+                r["dossie"], r["dossieNote"] = dossie, note
+                if dossie:
+                    r["dossieData"] = dossie_to_data(dossie)
             if dossie and composite:
                 where = "dos parágrafos em que aparecem juntos" if kind != "exact" else "dos parágrafos em que a expressão ocorre"
                 r["dossieComposite"] = {
@@ -670,8 +686,9 @@ class ConceptSteps:
                     "note": f"Definição composta: «{term}» não é verbete nem entrada do glossário. O texto foi composto "
                             f"a partir do sentido de {' e '.join(f'«{p}»' for p in self.compound)} e {where}.",
                 }
-            job.step("dossie", "done", note and "sem evidência no corpus" or
-                     f"{len(chosen)} trechos na base canônica" + (" · definição composta" if composite else ""))
+            if dossie_on:
+                job.step("dossie", "done", note and "sem evidência no corpus" or
+                         f"{len(chosen)} trechos na base canônica" + (" · definição composta" if composite else ""))
         except Exception as exc:  # noqa: BLE001
             r["dossie"] = ""
             job.step("dossie", "error", str(exc)[:300])
@@ -685,4 +702,6 @@ class ConceptSteps:
         if foc is not None:
             foc.result()
         self.dedupe_into(r)
+        if r.get("dossie"):
+            r["dossieData"] = dossie_to_data(r["dossie"])
         self.review_concept(term, r, prefix, base, has_sense, composite)

@@ -41,7 +41,7 @@ STEPS = [
     ("contexto", "Preparando a pesquisa"),
     ("definologia", "Definologia na Enciclopédia"),
     ("lexica", "Busca léxica no corpus"),
-    ("dossie", "Compreensão profunda"),
+    ("dossie", "Dossiê"),
     ("modulos", "Seções"),
     ("sistema", "Sistematização"),
     ("semantica", "Busca semântica"),

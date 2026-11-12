@@ -464,8 +464,12 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
         if pair not in links or links[pair]["weight"] < weight:
             links[pair] = {"source": a, "target": b, "weight": round(weight, 3), "type": kind}
 
+    root_natureza = str((res.get("sense") or {}).get("natureza") or "")
+    root_polaridade = str((res.get("sense") or {}).get("polaridade") or "")
     nodes[root_key] = {"id": root_key, "label": term, "level": 0, "kind": "raiz", "aliases": root_aliases,
-                       "corpusTotal": len(root_paras), "cooccurrences": None, "snippet": ""}
+                       "corpusTotal": len(root_paras), "cooccurrences": None, "snippet": "",
+                       **({"natureza": root_natureza} if root_natureza else {}),
+                       **({"polaridade": root_polaridade} if root_polaridade else {})}
     max_score = max((c["score"] for c in ring1), default=1) or 1
     for c in ring1:
         add_node(c["key"], c["term"], 1, kind=_kind(c["kinds"]), corpusTotal=c["corpusTotal"],
@@ -588,10 +592,21 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
 
     # temas e descrições, e o tipo de cada ligação (ao mesmo tempo) ------------
     progress("Organizando os termos em temas e nomeando as ligações…")
+    dossie_getter = res.get("_dossieGetter")
+    dossie_text = str(res.get("dossie") or (dossie_getter() if callable(dossie_getter) else "") or "")
+    if dossie_text:
+        dmap = dossie_relations(dossie_text)
+        if dmap:
+            for k, n in nodes.items():
+                if k != root_key and norm(n["label"]) in dmap and (root_key, k) not in links and (k, root_key) not in links:
+                    add_link(root_key, k, 0.75, "dossie")
+                    nodes[k]["degree"] = nodes[k].get("degree", 0) + 1
+                    nodes[root_key]["degree"] = nodes[root_key].get("degree", 0) + 1
     labels = {k: n["label"] for k, n in nodes.items()}
     (clusters, descr), _ = parallel(
         (lambda: _themes(term, [n for n in nodes.values() if n["level"] > 0], model, effort, warnings.add, sense),),
-        (lambda: _name_relations(term, sense, list(links.values()), labels, forms, pool_paras, warnings.add),),
+        (lambda: _name_relations(term, sense, list(links.values()), labels, forms, pool_paras, warnings.add,
+                                 root_key=root_key, dossie=dossie_text),),
     )
     for n in nodes.values():
         info = descr.get(n["id"])
@@ -995,17 +1010,61 @@ def _evidence(fa: list[str], fb: list[str], pool_paras: list[tuple[dict[str, Any
     return fallback
 
 
+_DOSSIE_TO_GRAPH_REL = {
+    "parte de": "parte",
+    "inclui": "parte",
+    "hiperônimo": "gênero",
+    "hipônimo": "espécie",
+    "causa": "causa",
+    "efeito": "efeito",
+    "derivado conceitual": "efeito",
+    "veículo/instrumento": "instrumento",
+    "aplicação": "instrumento",
+    "pré-requisito": "afinidade",
+    "condição": "afinidade",
+}
+_DOSSIE_REL_LINE = re.compile(r"^\s*[-*•]\s+\*\*(.+?):\*\*\s+\*\*([^*]+?)\*\*\s+[—–-]\s+(.+)$")
+
+
+def dossie_relations(dossie_md: str) -> dict[str, tuple[str, str]]:
+    """Extrai de `### Relações conceituais` do Dossiê `{norm(termo): (tipo_grafo, explicacao)}`."""
+    in_rel = False
+    out: dict[str, tuple[str, str]] = {}
+    for line in (dossie_md or "").splitlines():
+        s = line.strip()
+        if s.startswith("### "):
+            in_rel = "rela" in norm(s)
+            continue
+        if not in_rel:
+            continue
+        m = _DOSSIE_REL_LINE.match(line)
+        if not m:
+            continue
+        termo, raw_type, expl = m.group(1).strip(), m.group(2).strip().lower(), m.group(3).strip()
+        mapped = _DOSSIE_TO_GRAPH_REL.get(raw_type)
+        if termo and mapped:
+            out[norm(termo)] = (mapped, expl)
+    return out
+
+
 def _name_relations(term: str, sense: str, links: list[dict[str, Any]], labels: dict[str, str],
-                    forms: dict[str, list[str]], pool_paras: list[tuple[dict[str, Any], str]], warn=lambda _msg: None) -> None:
-    """Grava em cada ligação o tipo de relação (`relation`) e o trecho que o mostra (`evidence`), pela Decisions API.
-    Ligação sem parágrafo com os dois termos fica sem tipo."""
+                    forms: dict[str, list[str]], pool_paras: list[tuple[dict[str, Any], str]], warn=lambda _msg: None,
+                    *, root_key: str = "", dossie: str = "") -> None:
+    """Grava em cada ligação o tipo de relação (`relation`) e o trecho que o mostra (`evidence`), aproveitando as
+    relações já tipadas pelo Dossiê quando disponíveis e consultando a Decisions API para as demais."""
+    dossie_map = dossie_relations(dossie) if dossie else {}
     asked: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for lk in links:
         a, b = lk["source"], lk["target"]
-        if a in forms and b in forms:
-            ev = _evidence(forms[a], forms[b], pool_paras)
-            if ev:
-                asked.append((lk, ev))
+        other = b if a == root_key else (a if b == root_key else "")
+        hit = dossie_map.get(norm(labels.get(other, ""))) if other and dossie_map else None
+        ev = _evidence(forms[a], forms[b], pool_paras) if a in forms and b in forms else None
+        if hit:
+            lk["relation"] = hit[0]
+            lk["evidence"] = ev or {"text": hit[1], "ref": {"source": "Dossiê"}}
+            continue
+        if ev:
+            asked.append((lk, ev))
     if not asked:
         return
     questions = []

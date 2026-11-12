@@ -174,8 +174,8 @@ export function effortsFor(o: Options | null | undefined, model: string): string
 export const AI_ROLES = [
   { id: "secoes", name: "Seções", model: "model", effort: "effort",
     info: "Os cards da Terminologia, da Compreensão e das Interrelações, a Neologia e os Termos Associados." },
-  { id: "compreensao", name: "Compreensão aprofundada", model: "compModel", effort: "compEffort",
-    info: "O card Compreensão aprofundada (aba Compreensão), que lê a base canônica inteira." },
+  { id: "compreensao", name: "Dossiê", model: "compModel", effort: "compEffort",
+    info: "A aba Dossiê (Definição nuclear, Características, Contextos e Relações), que lê a base canônica geral." },
   { id: "raciocinio", name: "Raciocínio", model: "reasoningModel", effort: "dossieEffort",
     info: "Desambiguação, Foco, Relação e Tabelas comparativas." },
   { id: "sistematizacao", name: "Sistematização", model: "sistModel", effort: "sistEffort",

@@ -574,6 +574,8 @@ export interface Reading {
 /** O «Sentido» (a ficha de identificação do termo): o de base, as notas que o completam e quem o lê. */
 export interface SenseInfo {
   base: string;
+  natureza?: string;
+  polaridade?: string;
   origins: { key: string; label: string }[];
   notes: { key: string; label: string; text: string }[];
   readers: { group: "completo" | "base" | "proprio" | "nao"; label: string; items: { name: string; how: string }[] }[];
@@ -597,8 +599,16 @@ export interface ResearchResult {
   focus?: FocusResult;
   /** Orquestrador: o que cada aba estudou (a tabela de regras e, com a leitura da consulta, o diretor de IA). */
   orchestration?: Orchestration;
-  /** Aviso no lugar da compreensão aprofundada quando não havia evidência para redigi-la. */
+  /** Aviso no lugar do dossiê quando não havia evidência para redigi-lo. */
   dossieNote?: string;
+  /** Dados estruturados do Dossiê (definição nuclear, papel teático, características, contextos, relações). */
+  dossieData?: {
+    definicao: string;
+    papel_teatico?: string;
+    caracteristicas: { sintese: string; texto: string }[];
+    contextos: { sintese: string; texto: string }[];
+    relacoes: { termo: string; tipo: string; explicacao: string }[];
+  };
   /** Expressão composta («Comunex de Paraprocedência»): de onde veio a definição. */
   dossieComposite?: { parts: string[]; note: string };
   verbetes?: SuggestedEntry[];
@@ -838,7 +848,7 @@ export interface Settings {
   sources: string[];
   graphPrefetch: boolean;
   /** Aba em foco (1.4.218): só ela e as abas que não dependem da IA são produzidas; vazio = todas. */
-  focusTab?: "" | "aprof" | "inter" | "cosmo" | "neo" | "sist" | "verbetes" | "pensatas";
+  focusTab?: "" | "dossie" | "aprof" | "inter" | "cosmo" | "neo" | "sist" | "verbetes" | "pensatas";
   showcaseTotal: number;
   thesaurusRelated: number;
   comparisonTables: boolean;
@@ -867,7 +877,7 @@ export interface Settings {
   aiCanonCut: number;
   /** Modelo dos cards de raciocínio (desambiguação, foco, relação, tabelas). */
   reasoningModel: string;
-  /** Modelo e esforço da compreensão aprofundada (ajuste próprio; pesquisas antigas não os têm). */
+  /** Modelo e esforço do Dossiê (ajuste próprio; pesquisas antigas não os têm). */
   compModel?: string;
   compEffort?: string;
   /** Aba Sistematização (chamadas próprias à IA) e o modelo e esforço da redação das seções dela. */

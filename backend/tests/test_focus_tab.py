@@ -13,8 +13,15 @@ def test_foco_em_aprof_mantem_as_abas_sempre_ativas():
     st = {"focusTab": "aprof"}
     for aba in ("geral", "lexica", "lexexp", "semantica", "base", "aprof"):
         assert cards.tab_on(aba, st)
-    for aba in ("inter", "cosmo", "neo", "sist", "verbetes", "pensatas", "grafo"):
+    for aba in ("dossie", "inter", "cosmo", "neo", "sist", "verbetes", "pensatas", "grafo"):
         assert not cards.tab_on(aba, st)
+
+
+def test_foco_em_dossie_isola_o_dossie():
+    st = {"focusTab": "dossie"}
+    assert cards.tab_on("dossie", st)
+    assert not cards.tab_on("aprof", st)
+    assert ResearchRequest(term="x", focusTab="dossie").focusTab == "dossie"
 
 
 def test_ordem_ativa_so_traz_os_cards_da_aba_em_foco():

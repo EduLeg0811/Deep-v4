@@ -166,7 +166,8 @@ def reads_of(key: str, cite_fallback: bool = False) -> str:
 
 # Ajuste «Aba em foco» (focusTab, 1.4.218): com uma aba escolhida, só ela e as abas que não dependem de montagem
 # pela IA são produzidas; as outras nem carregam nem chamam a IA. Vazio = todas as abas.
-ABAS_SEMPRE = ("geral", "dossie", "lexica", "lexexp", "semantica", "base")
+# O Dossiê foi desacoplado de ABAS_SEMPRE: nenhuma etapa de 1 conceito depende dele para rodar.
+ABAS_SEMPRE = ("geral", "lexica", "lexexp", "semantica", "base")
 
 
 def tab_on(aba: str, st: dict[str, Any]) -> bool:

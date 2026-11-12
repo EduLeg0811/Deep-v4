@@ -98,3 +98,18 @@ def test_pergunta_do_sinonimo_diz_a_palavra(monkeypatch):
     assert "«depuração»" in sent["q"][0]["instructions"] and "«depuração»" not in sent["q"][1]["instructions"]
     assert "explain_questions(self.term, items)" in inspect.getsource(run_lexical)
     assert "explain_questions(part" in inspect.getsource(run_multi)
+
+
+def test_polaridade_e_fallback_ontologico():
+    # Polaridade axiológica
+    assert sentido.infer_polaridade("Autevolução", "Prática homeostática sadia e traforal.") == "homeostatico"
+    assert sentido.infer_polaridade("Assedialidade", "Condição patológica nosográfica e trafaral.") == "nosografico"
+    assert sentido.infer_polaridade("Holossoma", "Conjunto de veículos de manifestação da consciência.") == ""
+    assert "HOMEOSTÁTICA" in sentido.polaridade_note("Autevolução", "homeostatico")
+    assert "NOSOGRÁFICA" in sentido.polaridade_note("Assedialidade", "nosografico")
+
+    # Fallback na bridge
+    from app import bridge
+    data = {"natureza": "neologismo", "ontologia": "processo", "expansao": "", "ponte": "reciclagem", "sentido": "mudar traço"}
+    parsed = bridge.parse(data)
+    assert parsed["ontologia"] == "processo"

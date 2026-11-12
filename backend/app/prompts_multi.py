@@ -169,7 +169,8 @@ def plan_focus(plan: dict[str, Any] | None, typed: str = "") -> str:
 
 
 def relacao_user(parts: list[str], glossary: str, excerpts: str, focus: str = "", pair: list[str] | None = None,
-                 definition: str = "", definitions: str = "", questions: str = "", inferred: bool = False) -> str:
+                 definition: str = "", definitions: str = "", questions: str = "", inferred: bool = False,
+                 dossie_defs: str = "") -> str:
     out = ["CONCEITOS: " + " | ".join(parts)]
     if definition:
         out.append(f"DEFINIÇÃO PEDIDA (orquestrador): {definition}")
@@ -179,6 +180,8 @@ def relacao_user(parts: list[str], glossary: str, excerpts: str, focus: str = ""
         out.append("VERBETES DA ENCICLOPÉDIA SOBRE O PAR (as definições estão entre os trechos): " + "; ".join(pair))
     if glossary:
         out.append(f"SENTIDO DE CADA CONCEITO (glossário / Enciclopédia):\n{glossary}")
+    if dossie_defs:
+        out.append(f"DEFINIÇÕES NUCLEARES DOS DOSSIÊS DE CADA CONCEITO:\n{dossie_defs}")
     if definitions:
         out.append(f"TRECHOS SOBRE CADA CONCEITO (o verbete e a definição e as características de cada um):\n{definitions}")
     if inferred:

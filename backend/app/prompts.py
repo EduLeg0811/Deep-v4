@@ -45,14 +45,17 @@ from .prompts_common import (  # noqa: F401
 from .prompts_dossie import (  # noqa: F401
     DOSSIE_FIELD_SCHEMAS,
     DOSSIE_FIELDS,
+    DOSSIE_MAX_ITEMS,
     DOSSIE_SECTION_NAMES,
     DOSSIE_SECTIONS,
     DOSSIE_TASK,
     RELATION_TYPES,
     dossie_composite,
     dossie_markdown,
+    dossie_nuclear,
     dossie_part_user,
     dossie_schema,
+    dossie_to_data,
     dossie_user,
     techs_line,
 )

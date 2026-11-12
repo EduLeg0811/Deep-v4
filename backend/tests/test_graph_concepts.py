@@ -81,3 +81,21 @@ def test_name_relations(monkeypatch):
         c["description"] for c in asked["q"][0]["choices"]]
     assert links[0]["relation"] == "instrumento" and links[0]["evidence"]["text"].startswith("A tenepes")
     assert "relation" not in links[1] and "relation" not in links[2]
+
+
+def test_name_relations_reaproveita_relacoes_do_dossie(monkeypatch):
+    from app import graph, mainserver as ms
+
+    dossie_md = (
+        "### Relações conceituais\n"
+        "- **Psicossoma:** **parte de** — o paracérebro é o cérebro extrafísico do psicossoma. [T1]\n"
+    )
+    called = []
+    monkeypatch.setattr(ms, "decide", lambda *a, **k: (called.append(a), [{"choice": "afinidade"}])[1])
+    links = [{"source": "paracerebro", "target": "psicossoma"}]
+    labels = {"paracerebro": "Paracérebro", "psicossoma": "Psicossoma"}
+    forms = {"paracerebro": ["paracerebro"], "psicossoma": ["psicossoma"]}
+    graph._name_relations("paracérebro", "", links, labels, forms, [], root_key="paracerebro", dossie=dossie_md)
+    assert called == []  # não gastou Decisions API porque já veio tipado do Dossiê
+    assert links[0]["relation"] == "parte"
+    assert links[0]["evidence"]["ref"]["source"] == "Dossiê"

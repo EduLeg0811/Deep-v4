@@ -16,6 +16,12 @@ const GROUP_DOT: Record<SenseInfo["readers"][number]["group"], string> = {
   completo: "bg-[var(--tone)]", base: "bg-[var(--tone)] opacity-50", proprio: "bg-[var(--tone-amber-fg)]", nao: "bg-line",
 };
 
+const POL_LABEL: Record<string, { label: string; badge: string }> = {
+  homeostatico: { label: "Homeostático / Traforal", badge: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" },
+  nosografico: { label: "Nosográfico / Trafaral", badge: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20" },
+  neutro: { label: "Neutro / Instrumental", badge: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20" },
+};
+
 /** 1.5.003: o card «Sentido» da aba Canônica: a ficha de identificação do termo que os cards leram, as notas que a
  *  completam e quem a lê. */
 export function SenseCard({ sense }: { sense: SenseInfo }) {
@@ -26,7 +32,21 @@ export function SenseCard({ sense }: { sense: SenseInfo }) {
         o corpus o usa, para os cards lerem a base por essa lente. Não é um resumo da base nem do dossiê. Os trechos de
         que ele vem também entram fixos na base canônica.
       </InfoTip>}>
-      <p className="mb-2 text-[12.5px] leading-snug text-muted">{senseOrigin(sense)}</p>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[12.5px] leading-snug text-muted">{senseOrigin(sense)}</p>
+        <div className="flex items-center gap-1.5">
+          {!!sense.natureza && (
+            <span className="rounded border border-indigo-500/20 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-600 uppercase dark:text-indigo-400">
+              {sense.natureza}
+            </span>
+          )}
+          {!!sense.polaridade && POL_LABEL[sense.polaridade] && (
+            <span className={`rounded border px-2 py-0.5 text-[11px] font-medium uppercase ${POL_LABEL[sense.polaridade].badge}`}>
+              {POL_LABEL[sense.polaridade].label}
+            </span>
+          )}
+        </div>
+      </div>
       {!!sense.base && (
         <div className="max-h-64 overflow-y-auto rounded-md border border-[var(--tone-bd)] bg-surface p-3
           text-[13px] leading-relaxed whitespace-pre-line">{sense.base}</div>

@@ -16,7 +16,7 @@ const lidos = (n: number) => `${fmt(n)} ${n === 1 ? "lido" : "lidos"}`;
 const secs = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s` : `${(ms / 1000).toFixed(1).replace(".", ",")} s`);
 
 const STEP_LABELS: Record<string, string> = {
-  dossie: "Compreensão aprofundada", associados: "Termos Associados", neologia: "Neologia (etimologia)", relacao: "Relação entre os conceitos",
+  dossie: "Dossiê", associados: "Termos Associados", neologia: "Neologia (etimologia)", relacao: "Relação entre os conceitos",
   "secao:analogias": "Analogias (4 blocos)",
   tabelas: "Tabelas comparativas", sistema: "Sistematização", semantica: "Busca semântica (expansão)", outros: "Outras chamadas",
   decisoes: "Decisions API", grafo: "Grafo relacional",

@@ -87,14 +87,15 @@ GOAL_MAX = 1300  # caracteres do objetivo de cada card que a revisão lê
 
 # o objetivo dos cards que não estão em MODULES (os demais saem do próprio pedido do card)
 GOALS = {
-    "dossie": "A compreensão aprofundada do conceito pela base canônica: a definição nuclear, as características, os "
+    "dossie": "O dossiê conceitual pela base canônica: a definição nuclear, as características, os "
               "contextos de uso e as relações conceituais, cada afirmação com o trecho [T#] que a sustenta (as "
               "distinções frente às noções vizinhas são do card Desambiguação, não do dossiê). "
               "O tipo de cada relação é um da lista fechada (parte de, inclui, hiperônimo, hipônimo, causa, efeito, "
-              "pré-requisito, condição, veículo/instrumento, contexto, antônimo, derivado conceitual, aplicação); "
+              "pré-requisito, condição, veículo/instrumento, derivado conceitual, aplicação); "
               "«derivado conceitual» é o que nasce ou é produzido pelo conceito (não peça outro tipo fora da lista). "
-              "Conceitos próximos não são sinônimos: relações conceituais exigem vínculo estrutural (causa, efeito, "
-              "instrumento, etc.), nunca «sinônimo» (outro nome do conceito é da Sinonimologia). "
+              "Conceitos próximos não são sinônimos nem antônimos: relações conceituais exigem vínculo estrutural "
+              "(causa, efeito, instrumento, etc.), nunca «sinônimo» (Sinonimologia), «antônimo» (Antonimologia) nem "
+              "«contexto» (já coberto em Contextos de uso). "
               "Os traços da consciência que o conceito amplia ou desenvolve (autocognição, discernimento) são do "
               "card Atributos, não das Características nem das Relações.",
     "foco": "O que o corpus responde à intenção da pesquisa (o foco), pelos trechos de maior nota para ela.",

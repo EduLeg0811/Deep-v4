@@ -37,7 +37,7 @@ function legacyCanon(canon?: CanonBase): CanonBase | undefined {
     })),
   };
 }
-const DOSSIE = "Compreensão aprofundada";
+const DOSSIE = "Dossiê";
 const levelKey = (x: Pick<CanonItem, "level" | "pinned">) => (x.level ? `nota ${x.level}` : x.pinned ? "fixo (sem nota)" : "sem nota");
 // faixa da nota contínua (0–10, largura 1; o 10 exato fica na de cima); sem ela, a nota de 1 a 5
 const band = (s: number) => Math.min(9, Math.floor(s));
@@ -547,7 +547,7 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
           repetidos (também a mesma ideia com outra redação), até {canon.max} trechos, com um mínimo por obra e por aspecto. O verbete e as definições literais do glossário
           entram fixos, primeiro; depois, as fórmulas curtas «{canon.term}: …», com qualquer nota (a escala pune a
           brevidade). {thematic
-            ? "Depois, a triagem por bloco: cada bloco ideativo (Sinonímia, Desambiguação, Parafatos…) faz a sua pergunta a todos os trechos da base, e a IA dá a cada um uma nota de 0 a 10. A base temática do bloco são os fixos mais os trechos no corte dele ou acima, até o teto; se faltarem trechos para o mínimo, entram os logo abaixo do corte. A compreensão aprofundada lê a base inteira (ver «O que cada bloco leu»)."
+            ? "Depois, a triagem por bloco: cada bloco ideativo (Sinonímia, Desambiguação, Parafatos…) faz a sua pergunta a todos os trechos da base, e a IA dá a cada um uma nota de 0 a 10. A base temática do bloco são os fixos mais os trechos no corte dele ou acima, até o teto; se faltarem trechos para o mínimo, entram os logo abaixo do corte. O Dossiê lê a base canônica geral (ver «O que cada bloco leu»)."
             : "Sem a triagem por bloco, todos os blocos sobre o conceito leram esta mesma base."}</>}
         </InfoTip>}>
         <FlowDiagram titles={["Base de entrada", "Avaliação", "Destino", "Quem lê"]}

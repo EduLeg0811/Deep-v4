@@ -159,8 +159,8 @@ class ResearchRequest(_AIRoleFields):
     displayOrder: str = "source"  # source | relevance
     sources: list[str] = DEFAULTS["sources"]
     graphPrefetch: bool = DEFAULTS["graphPrefetch"]
-    # o Dossiê é sempre produzido (cards.ABAS_SEMPRE): não é opção de foco
-    focusTab: Literal["", "aprof", "inter", "cosmo", "neo", "sist", "verbetes", "pensatas"] = DEFAULTS["focusTab"]
+    # o Dossiê pode ser escolhido isoladamente em Aba em foco
+    focusTab: Literal["", "dossie", "aprof", "inter", "cosmo", "neo", "sist", "verbetes", "pensatas"] = DEFAULTS["focusTab"]
     showcaseTotal: int = Field(default=DEFAULTS["showcaseTotal"], ge=0, le=60)
     comparisonTables: bool = DEFAULTS["comparisonTables"]
     termScope: Literal["ask", "campo", "literal"] = DEFAULTS["termScope"]

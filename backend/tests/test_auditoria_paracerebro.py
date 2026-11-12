@@ -39,6 +39,7 @@ def test_teto_dos_blocos_da_compreensao_e_40():
 def test_dossie_vai_direto_ao_conteudo_e_le_a_analogia_da_essencia():
     assert "não narre as fontes" in DOSSIE_TASK and "não sinonímia estrita" in DOSSIE_TASK
     assert "derivado conceitual" in RELATION_TYPES and "derivado" not in RELATION_TYPES
+    assert not ({"antônimo", "sinônimo", "contexto"} & set(RELATION_TYPES))
     assert "autocognição" in DOSSIE_TASK  # o efeito na consciência é atributo, não característica
 
 
@@ -154,10 +155,10 @@ def test_desambiguacao_mostra_o_vies():
     assert "- **Paracérebro:** o cérebro extrafísico [T1]\n" in md  # sem viés no termo consultado
 
 
-def test_muitas_secoes_apontadas_refazem_o_dossie_inteiro():
+def test_muitas_secoes_apontadas_refazem_em_paralelo():
     from app import run_concept
 
-    assert run_concept.SECTIONS_WHOLE == 3  # 1.4.223: 3 das 4 seções (sem as Distinções)
+    assert run_concept.SECTIONS_WHOLE >= 5  # todas as seções apontadas com `secs` usam refação paralela por seção
 
 
 def test_desambiguacao_absorve_as_distincoes():

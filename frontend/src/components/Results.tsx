@@ -14,7 +14,7 @@ import { DEFAULT_VIEW_MODE, ViewModeContext, type ViewMode } from "../lib/viewMo
 import { ResultsLayout } from "./ViewMode";
 
 import { ErrorBoundary } from "./ErrorBoundary";
-import { DossieView, dossieCardCount } from "./DossieView";
+import { DossieSummaryCard, DossieView, dossieCardCount } from "./DossieView";
 import { EntriesShowcase, EntryPane, ThoughtsShowcase } from "./Showcase";
 import { thesaurusCardCount, ThesaurusView } from "./ThesaurusView";
 import { familyCount, FamilyView, useFamily } from "./FamilyView";
@@ -53,14 +53,13 @@ const GraphView = lazy(() => import("./GraphView").then((m) => ({ default: m.Gra
 const EMPTY_RESULT: ResearchResult = { modules: {} };
 // abas cujos cards têm regra própria de cores (cada obra, cada verbete, cada pensata)
 // abas montadas pela IA: com uma aba em foco (Ajustes), as outras não são produzidas (1.4.218)
-const AI_TABS: Tab[] = ["cosmo", "neo", "aprof", "inter", "sist", "verbetes", "pensatas", "grafo"];
+const AI_TABS: Tab[] = ["dossie", "cosmo", "neo", "aprof", "inter", "sist", "verbetes", "pensatas", "grafo"];
 // 1.5.004: a etapa de que cada aba depende (a aba vazia por erro da etapa diz que ela falhou)
 const TAB_STEPS: Partial<Record<Tab, string>> = { lexica: "lexica", semantica: "semantica", neo: "neologia",
   dossie: "dossie", sist: "sistema", verbetes: "vitrines", pensatas: "vitrines", grafo: "grafo", base: "dossie" };
 const OWN_TONE_TABS: Tab[] = ["lexica", "lexexp", "semantica", "verbetes", "pensatas", "familia"];
 // abas cujo texto cita o corpus [T#]: o trecho clicado abre no painel de citações (nas outras, numa janela junto à marca);
 // a Terminologia é análise linguística, sem citações
-// (o Dossiê não está em AI_TABS: é sempre produzido, qualquer que seja a aba em foco, 1.4.224)
 const CITE_TABS: Tab[] = ["dossie", "aprof", "inter", "sist", "neo"];
 
 export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, onForceCard, allSources = [], graphState = null, prices }: {
@@ -449,6 +448,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
               <ResultsLayout><SearchTerms research={research} /></ResultsLayout>
               {rareNote && <ResultsLayout>{rareNote}</ResultsLayout>}
               {rAll.focus && <ResultsLayout><FocusCard focus={rAll.focus} running={running} /></ResultsLayout>}
+              {!multi && r.dossie && <ResultsLayout><DossieSummaryCard text={r.dossie} defNote={defNote} onOpenDossie={() => setTab("dossie")} /></ResultsLayout>}
               {selector}
               <Panoramas r={r} lexSources={lexSources} running={running} onPick={pickSource} withSemantic={!multi}
                 // obras sem ocorrência: só na consulta inteira (por conceito, os zeros não foram contados)
@@ -469,7 +469,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
               ) : (
                 <>
                   {rareNote && <ResultsLayout>{rareNote}</ResultsLayout>}
-                  {r.dossie ? <DossieView text={r.dossie} defNote={defNote} /> : (
+                  {r.dossie ? <DossieView text={r.dossie} defNote={defNote} onResearch={onResearch} /> : (
                     <ResultsLayout>
                       {running && !selectedError && !r.dossieNote ? (
                         <ToneCard tone="indigo" title="Em preparação…" icon={<FileText size={14} />}><Skeleton lines={5} /></ToneCard>

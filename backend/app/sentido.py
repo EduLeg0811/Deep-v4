@@ -21,7 +21,7 @@ ORIGINS = {
 
 READERS: list[dict[str, Any]] = [
     {"group": "completo", "label": "Leem o Sentido inteiro, com as notas", "items": [
-        {"name": "Compreensão aprofundada (dossiê)",
+        {"name": "Dossiê",
          "how": "na instrução de sistema, junto com a base canônica; a revisão do dossiê lê a mesma instrução"},
         {"name": "Cards sobre o conceito",
          "how": "Sinonimologia, Desambiguação, Especialidades e as Analogias (campos, parafatos, atributos e "
@@ -48,7 +48,8 @@ READERS: list[dict[str, Any]] = [
 ]
 
 NOTES = {"irmas": "Expressões irmãs", "familia": "Formas da mesma família", "locucoes": "Locuções do termo",
-         "sinonimos": "Trechos pelos sinônimos", "natureza": "Natureza ontológica"}
+         "sinonimos": "Trechos pelos sinônimos", "natureza": "Natureza ontológica",
+         "polaridade": "Conotação evolutiva"}
 
 NEAR_LAYERS = ("sinonimos", "vizinhanca")  # as camadas em que o trecho traz outra palavra, próxima do termo
 
@@ -86,6 +87,49 @@ _TERM_PROCESS = re.compile(
     re.I,
 )
 _TERM_QUALITY = re.compile(r"(?:icidade|osidade|bilidade|ividade)$", re.I)
+
+
+_POLARIDADE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("homeostatico", re.compile(
+        r"\b(?:homeost[aá]tic[oa]|sadio|sadia|trafor|traforal|ortopensene|ortopens[eé]nico|"
+        r"cosmo[eé]tic[oa]|evolutiv[oa]|positivo|positiva|interassist[eê]ncial|tar[ií]stic[oa]|"
+        r"proexol[oó]gic[oa]|recinog[eê]nic[oa]|recinog[eê]nese|lucidez|autodiscernimento)\b", re.I)),
+    ("nosografico", re.compile(
+        r"\b(?:nosogr[aá]fic[oa]|patol[oó]gic[oa]|patopensene|patopens[eé]nico|anti-?cosmo[eé]tic[oa]|"
+        r"trafar|trafaral|parapatolog(?:ia|ias)|assediad[oa]|assediador|antievocativo|intrus[aã]o|"
+        r"parapsicopatia|megatrafar|desvio|autocorrup[cç][aã]o|subcerebralidade)\b", re.I)),
+    ("neutro", re.compile(
+        r"\b(?:neutr[oa]|instrumental|fisiol[oó]gic[oa]|funcional|heur[ií]stic[oa]|estrutural)\b", re.I)),
+)
+
+
+def infer_polaridade(term: str, sense_text: str = "") -> str:
+    """Deduz a conotação evolutiva / polaridade axiológica («homeostatico», «nosografico» ou «neutro»)
+    a partir do termo e do texto de referência do Sentido (verbete/definição)."""
+    text = f"{term} {plain(sense_text or '')}"
+    scores = {"homeostatico": 0, "nosografico": 0, "neutro": 0}
+    for pol, pat in _POLARIDADE_PATTERNS:
+        scores[pol] = len(pat.findall(text))
+    if scores["homeostatico"] > scores["nosografico"] and scores["homeostatico"] > 0:
+        return "homeostatico"
+    if scores["nosografico"] > scores["homeostatico"] and scores["nosografico"] > 0:
+        return "nosografico"
+    if scores["neutro"] > 0 and scores["homeostatico"] == 0 and scores["nosografico"] == 0:
+        return "neutro"
+    return ""
+
+
+def polaridade_note(term: str, pol: str) -> str:
+    """Nota curta no Sentido com a conotação evolutiva do conceito para orientar cards de Atributos, Antagônicos e Dossiê."""
+    if not pol:
+        return ""
+    rules = {
+        "homeostatico": "é uma condição ou realidade HOMEOSTÁTICA / EVOLUTIVA (traforal, ortopensênica ou interassistencial): nos Atributos enfatizam-se fatores sinérgicos e predisponentes; nos Antagônicos, os contrapontos e bloqueios nosográficos correspondentes.",
+        "nosografico": "é uma condição NOSOGRÁFICA / PARAPATOLÓGICA (trafaral, patopensênica ou antievolutiva): nos Atributos apontam-se as raízes, predisposições ou consequências da patologia; nos Antagônicos, a terapêutica, a profilaxia e o trafor corretivo oposto.",
+        "neutro": "é uma realidade NEUTRA / INSTRUMENTAL (veículo, fenômeno, princípio neutro ou ferramenta operativa): Atributos e Antagônicos devem considerar a finalidade do emprego cosmoético versus desvios de uso.",
+    }
+    desc = rules.get(pol)
+    return f"\n\nCONOTAÇÃO EVOLUTIVA («{term}»): {pol} — {desc}" if desc else ""
 
 
 def infer_natureza(term: str, sense_text: str = "") -> str:

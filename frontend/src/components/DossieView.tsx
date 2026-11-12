@@ -7,7 +7,7 @@ import { Markdown, ToneCard } from "./ui";
 import { ResultsLayout } from "./ViewMode";
 
 /**
- * "Compreensão aprofundada" estruturada: cada seção do dossiê ganha o formato que
+ * "Dossiê" estruturado: cada seção do dossiê ganha o formato que
  * combina com o seu conteúdo (citação, grade de atributos, glossário de relações,
  * lista de obras, cards de "não confundir"), cada uma no seu próprio card. Se o
  * texto não vier no formato esperado, volta ao Markdown comum num card só.
@@ -132,7 +132,32 @@ function NuclearBox({ paragraphs }: { paragraphs: string[] }) {
   );
 }
 
-export function DossieView({ text, extra, before, after, only, omit, defNote }: {
+/** Resumo da Definição nuclear do Dossiê para a aba Visão geral, com atalho para o Dossiê completo. */
+export function DossieSummaryCard({ text, defNote, onOpenDossie }: {
+  text: string;
+  defNote?: string;
+  onOpenDossie: () => void;
+}) {
+  const sec = parse(text).find((s) => kindOf(s.title) === "definicao");
+  if (!sec || (!sec.paragraphs.length && !sec.items.length)) return null;
+  return (
+    <ToneCard tone="indigo" title={sec.title || "Definição nuclear"} icon={<Quote size={14} />}
+      audit={`dossie:definicao|${sec.title}`}
+      aside={
+        <button type="button" onClick={onOpenDossie}
+          className="rounded-lg border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--tone)] transition-colors hover:brightness-95">
+          Abrir Dossiê completo →
+        </button>
+      }>
+      <div className="pt-1">
+        <NuclearBox paragraphs={[...sec.paragraphs, ...sec.items]} />
+        {defNote && <CompositeNote note={defNote} inCard />}
+      </div>
+    </ToneCard>
+  );
+}
+
+export function DossieView({ text, extra, before, after, only, omit, defNote, onResearch }: {
   text: string;
   /** Nota da definição composta (o termo não é verbete nem glossário): rodapé do card Definição Nuclear. */
   defNote?: string;
@@ -145,6 +170,8 @@ export function DossieView({ text, extra, before, after, only, omit, defNote }: 
   only?: Kind[];
   /** Todas as seções menos as destes tipos (aba Compreensão). */
   omit?: Kind[];
+  /** Inicia uma nova pesquisa ao clicar num conceito relacionado. */
+  onResearch?: (term: string) => void;
 }) {
   const all = parse(text);
   const sections = all.filter((s) => (!only || only.includes(kindOf(s.title))) && !omit?.includes(kindOf(s.title)));
@@ -155,7 +182,7 @@ export function DossieView({ text, extra, before, after, only, omit, defNote }: 
     return (
       <ResultsLayout>
         {defNote && <CompositeNote note={defNote} />}
-        <ToneCard tone="lav" title="Compreensão aprofundada" icon={<Quote size={14} />} audit="dossie:outro">
+        <ToneCard tone="lav" title="Dossiê" icon={<Quote size={14} />} audit="dossie:outro">
           <Markdown>{text}</Markdown>
         </ToneCard>
         {ORDER.map((k) => <Fragment key={k}>{before?.[k]}{after?.[k]}</Fragment>)}
@@ -218,9 +245,16 @@ export function DossieView({ text, extra, before, after, only, omit, defNote }: 
                 <div key={j} className="grid gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[minmax(9rem,13rem)_1fr]">
                   <dt>
                     {pair ? (
-                      <span className="inline-block rounded-lg border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2 py-0.5 text-[13px] font-semibold text-[var(--tone)]">
-                        {pair[0]}
-                      </span>
+                      onResearch ? (
+                        <button type="button" onClick={() => onResearch(pair[0])} title={`Pesquisar «${pair[0]}»`}
+                          className="inline-block rounded-lg border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2 py-0.5 text-left text-[13px] font-semibold text-[var(--tone)] transition-colors hover:brightness-95">
+                          {pair[0]}
+                        </button>
+                      ) : (
+                        <span className="inline-block rounded-lg border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2 py-0.5 text-[13px] font-semibold text-[var(--tone)]">
+                          {pair[0]}
+                        </span>
+                      )
                     ) : null}
                   </dt>
                   <dd className="font-serif text-[1.02rem] leading-[var(--prose-lh,1.7)] text-ink-soft">
@@ -246,7 +280,15 @@ export function DossieView({ text, extra, before, after, only, omit, defNote }: 
                   <span className="font-serif text-[1.02rem] leading-[var(--prose-lh,1.7)] text-ink-soft">
                     {pair ? (
                       <>
-                        <b className="font-semibold text-ink">{pair[0]}:</b> <InlineCorpus text={pair[1]} />
+                        {onResearch ? (
+                          <button type="button" onClick={() => onResearch(pair[0])} title={`Pesquisar «${pair[0]}»`}
+                            className="font-semibold text-ink underline decoration-[var(--tone-bd)] underline-offset-2 transition-colors hover:text-[var(--tone)]">
+                            {pair[0]}:
+                          </button>
+                        ) : (
+                          <b className="font-semibold text-ink">{pair[0]}:</b>
+                        )}{" "}
+                        <InlineCorpus text={pair[1]} />
                       </>
                     ) : (
                       <InlineCorpus text={it} />

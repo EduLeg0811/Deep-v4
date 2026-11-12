@@ -71,6 +71,6 @@ def test_acepcao_proposta_e_lida_pelos_cards(tmp_path, monkeypatch):
     job = _run(tmp_path, monkeypatch, fake, acepcao="o ser: a conscin ou consciex", acepcaoOutras=["a lucidez"])
     assert job.status == "done", job.error
     with_acep = [c for c in calls if "ACEPÇÃO ESTUDADA" in c]
-    assert any("COMPREENSÃO APROFUNDADA" in c for c in with_acep)  # o dossiê
+    assert any("DOSSIÊ CONCEITUAL" in c for c in with_acep)  # o dossiê
     assert len(with_acep) >= 4  # e os cards de conteúdo
     assert not any("ACEPÇÃO ESTUDADA" in x for x in rated)  # a nota (Decisions) não muda

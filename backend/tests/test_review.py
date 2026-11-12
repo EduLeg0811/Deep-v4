@@ -149,7 +149,7 @@ def test_revisao_le_o_objetivo_de_cada_card(monkeypatch):
     rows = {r["card"]: r for r in json.loads(asked["user"].split("CARDS:\n", 1)[1])}
     assert "Opõe:" in rows["analogias_antagonicos"]["objetivo"] and "Bloqueia:" in rows["analogias_antagonicos"]["objetivo"]
     assert rows["analogias_antagonicos"]["objetivo"].endswith("(card \"Desambiguação\").")  # inteiro, sem corte
-    assert rows["dossie"]["objetivo"].startswith("A compreensão aprofundada")
+    assert rows["dossie"]["objetivo"].startswith("O dossiê conceitual")
     assert "pelo objetivo DELE" in asked["system"]
     assert "TRAÇO DA CONSCIÊNCIA" in review.goal_of("analogias_atributos")
     assert review.goal_of("sinonimologia").startswith("Tarefa:")

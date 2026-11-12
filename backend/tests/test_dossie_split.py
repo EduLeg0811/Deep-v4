@@ -63,15 +63,18 @@ def test_compreensao_em_json_vira_o_markdown_de_sempre():
     """1.4.60: a compreensão sai em JSON; o código monta o Markdown, com o tipo da relação (lista fechada) em negrito."""
     import json
 
-    from app.prompts import RELATION_TYPES, dossie_markdown, dossie_schema
-    from app.steps import _dossie_text
+    from app.prompts import DOSSIE_MAX_ITEMS, RELATION_TYPES, dossie_markdown, dossie_nuclear, dossie_schema, dossie_to_data
+    from app.steps import _dossie_text, dedupe_dossie_internal
 
     schema = dossie_schema()
-    assert schema["required"] == ["definicao", "caracteristicas", "contextos", "relacoes"]
+    assert schema["required"] == ["definicao", "papel_teatico", "caracteristicas", "contextos", "relacoes"]
+    assert DOSSIE_MAX_ITEMS == 8
     tipo = schema["properties"]["relacoes"]["items"]["properties"]["tipo"]
     assert tipo["enum"] == RELATION_TYPES and "veículo/instrumento" in RELATION_TYPES
     assert dossie_schema(["relacoes"])["required"] == ["relacoes"]
+    assert dossie_schema(["definicao"])["required"] == ["definicao", "papel_teatico"]
     data = {"definicao": "A *autocrítica* é o exame de si. [T1]",
+            "papel_teatico": "Qualifica a autopesquisa e acelera reciclagens íntimas. [T2]",
             "caracteristicas": [{"sintese": "realismo sobre si:", "texto": "desfaz a imagem idealizada. [T2]"}],
             "contextos": [],
             "relacoes": [{"termo": "Autavaliação", "tipo": "veículo/instrumento",
@@ -79,9 +82,19 @@ def test_compreensao_em_json_vira_o_markdown_de_sempre():
                          {"termo": "Heterocrítica", "tipo": "pré-requisito", "explicacao": "antecede. [T4]"}]}
     md = _dossie_text(json.dumps(data), 1)
     assert md == ("### Definição nuclear\n**Definição.** A *autocrítica* é o exame de si. [T1]\n\n"
+                  "**Síntese teática.** Qualifica a autopesquisa e acelera reciclagens íntimas. [T2]\n\n"
                   "### Características\n- **Realismo sobre si:** desfaz a imagem idealizada. [T2]\n\n"
                   "### Relações conceituais\n- **Autavaliação:** **veículo/instrumento** — a autocrítica sustenta a "
                   "análise dos próprios atos. [T10]")
+    assert "**Síntese teática.**" in dossie_nuclear(md)
+    parsed = dossie_to_data(md)
+    assert parsed["papel_teatico"] == "Qualifica a autopesquisa e acelera reciclagens íntimas. [T2]"
+    assert parsed["relacoes"][0]["termo"] == "Autavaliação" and parsed["relacoes"][0]["tipo"] == "veículo/instrumento"
+    d_esp = ("### Contextos de uso no corpus\n"
+             "- **Estudo da Paracerebrologia:** insere-se na ciência. [T1]\n"
+             "- **Estado projetado:** ocorre na projeção. [T2]")
+    cleaned, rem = dedupe_dossie_internal(d_esp, {"especialidades": {"content": "- **Paracerebrologia:** ciência. [T1]"}})
+    assert rem == 1 and "Paracerebrologia" not in cleaned and "Estado projetado" in cleaned
     assert dossie_markdown(data).count("\n- ") == 3  # sem teto, as duas relações
     assert _dossie_text("### Definição nuclear\nTexto.", 5) == "### Definição nuclear\nTexto."  # sem JSON, como veio
     # o texto continua a frase depois do termo: minúscula no artigo ou preposição, nunca no nome próprio

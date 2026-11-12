@@ -26,12 +26,14 @@ log = logging.getLogger("deepresearch.bridge")
 CARDS = ("definicao_lexicografica", "sinonimia", "traducao", "etimologia", "cognatos")
 NATURES = ("comum", "neologismo", "sigla", "locucao_comum", "locucao_tecnica")
 NEEDS = ("neologismo", "sigla", "locucao_tecnica")
+ONTOLOGIAS = ("ser", "processo", "qualidade", "fenomeno")
 SENSE_CHARS = 1500
 
 SYSTEM = """Você é terminólogo da Conscienciologia e lexicógrafo da língua portuguesa.
 
 Dado um TERMO e o sentido dele no corpus da Conscienciologia, diga:
 - «natureza»: «comum» (palavra dicionarizada da língua geral, mesmo com acepção técnica no corpus, ex.: «cadeira», «gratidão»); «neologismo» (palavra criada no corpus, fora dos dicionários gerais, ex.: «proéxis», «tenepes», «conscin»); «sigla» (ex.: «CCCI», «EV»); «locucao_comum» (expressão de palavras comuns com sentido composto pelo das palavras, ex.: «cadeira elétrica»); «locucao_tecnica» (expressão cunhada no corpus, cujo sentido os dicionários não dão, ex.: «técnica das 3 cadeiras», «estado vibracional»);
+- «ontologia»: categoria ontológica do conceito no paradigma consciencial: «ser» (consciência ou veículo/órgão dela), «processo» (ação, prática, técnica, especialidade), «qualidade» (traço, atributo, condição íntima) ou «fenomeno» (parafato, vivência parapsíquica);
 - «expansao»: na sigla, a forma por extenso como o corpus a usa; senão, vazio;
 - «ponte»: a palavra ou expressão curta do PORTUGUÊS COMUM (de dicionário, fora do jargão da Conscienciologia) que melhor resume a ideia do termo segundo o sentido dado (ex.: «proéxis» → «missão de vida»; «tenepes» → «assistência energética diária»; «conscin» → «pessoa viva»); 1 a 4 palavras, sem aspas; na natureza comum ou locucao_comum, vazio;
 - «sentido»: o sentido do termo no corpus, numa frase curta (até 25 palavras), em português comum.
@@ -39,8 +41,10 @@ Dado um TERMO e o sentido dele no corpus da Conscienciologia, diga:
 Não invente: apoie-se no sentido dado; sem base para a ponte, deixe-a vazia."""
 
 SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["natureza", "expansao", "ponte", "sentido"],
-    "properties": {"natureza": {"type": "string", "enum": list(NATURES)}, "expansao": {"type": "string"},
+    "type": "object", "additionalProperties": False, "required": ["natureza", "ontologia", "expansao", "ponte", "sentido"],
+    "properties": {"natureza": {"type": "string", "enum": list(NATURES)},
+                   "ontologia": {"type": "string", "enum": list(ONTOLOGIAS)},
+                   "expansao": {"type": "string"},
                    "ponte": {"type": "string"}, "sentido": {"type": "string"}},
 }
 
@@ -66,10 +70,14 @@ def parse(data: dict[str, Any]) -> dict[str, str] | None:
     nature = str(data.get("natureza") or "")
     bridge = str(data.get("ponte") or "").strip().strip("«»\"'").strip()
     expansion = str(data.get("expansao") or "").strip()
+    ontologia = str(data.get("ontologia") or "").strip()
     if nature not in NEEDS or not (bridge or expansion):
         return None
-    return {"nature": nature, "expansion": expansion if nature == "sigla" else "", "bridge": bridge,
-            "sense": str(data.get("sentido") or "").strip()}
+    res: dict[str, str] = {"nature": nature, "expansion": expansion if nature == "sigla" else "", "bridge": bridge,
+                           "sense": str(data.get("sentido") or "").strip()}
+    if ontologia in ONTOLOGIAS:
+        res["ontologia"] = ontologia
+    return res
 
 
 ABBREV_SKIP = {"a", "o", "as", "os", "de", "da", "do", "das", "dos", "e", "em", "na", "no", "nas", "nos"}

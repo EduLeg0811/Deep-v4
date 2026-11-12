@@ -118,7 +118,7 @@ def test_cards_leem_a_base_tematica(tmp_path, monkeypatch):
     assert all(x["ref"] in ids for x in rated if x["status"] == "base")
     assert all(len(x["text"]) <= 700 and x["status"] in ("abaixo", "repetido", "fora") for x in rated if x["status"] != "base")
     # o dossiê lê a base canônica inteira (das duas obras)
-    whole = [s for s, u in calls if "BASE CANÔNICA (12 trechos)" in s and "COMPREENSÃO APROFUNDADA" in u]
+    whole = [s for s, u in calls if "BASE CANÔNICA (12 trechos)" in s and "DOSSIÊ CONCEITUAL" in u]
     assert len(whole) == 1
     assert whole[0].count("[T") >= 12 and ("Lexico" in whole[0] or "Léxico" in whole[0]) and "Dicionário" in whole[0]
     # cada card sobre o conceito lê a sua base temática (a triagem dá nota alta a todos: o teto de cada bloco)

@@ -24,8 +24,8 @@ from .usage import (  # noqa: F401
 )
 from .prompts import (ANALOGIAS_FIELDS, ANALOGIAS_SCHEMA, ANALOGIAS_TIPOS, NATUREZAS, SER_EMPTY_NOTE, typed_lines,
                       JSON_CARDS, MODULES, TABELAS_CITE, TABELAS_SCHEMA, TABELAS_SYSTEM,
-                      DOSSIE_FIELDS, DOSSIE_SECTION_NAMES, analogias_task, dossie_markdown, dossie_part_user,
-                      dossie_schema, dossie_user, fix_article,
+                      DOSSIE_FIELDS, DOSSIE_MAX_ITEMS, DOSSIE_SECTION_NAMES, analogias_task, dossie_markdown,
+                      dossie_part_user, dossie_schema, dossie_user, fix_article,
                       module_task, module_user, tabelas_user, task_text)
 from . import funnel
 from .textutil import contains_term, is_boolean, norm, plain, trim_list_paragraph
@@ -312,7 +312,7 @@ def _cache_mode(st: dict[str, Any]) -> str:
     return "use" if st.get("llmCache", DEFAULTS["llmCache"]) else "refresh"
 
 
-NO_EVIDENCE_NOTE = ("Sem evidência no corpus para esta seção: como a compreensão aprofundada, ela não foi redigida "
+NO_EVIDENCE_NOTE = ("Sem evidência no corpus para esta seção: como o dossiê, ela não foi redigida "
                     "para não inventar.")
 
 
@@ -325,7 +325,7 @@ def card_model(card: str, st: dict[str, Any]) -> tuple[str, str]:
     """(modelo, esforço) de um card."""
     if card.startswith("analogias_"):  # os quatro blocos das analogias, cada um na sua chamada
         card = "analogias"
-    if card == "dossie":  # a Compreensão aprofundada tem ajuste próprio
+    if card == "dossie":  # o Dossiê tem ajuste próprio
         return role_model(st, "compreensao")
     if card in REASONING_CARDS:
         return role_model(st, "raciocinio")
@@ -571,22 +571,23 @@ def _make_dossie(term: str, canon: str, found: int, has_sense: bool, st: dict[st
     composta (`composite`), sem trecho a articulação entre os conceitos seria inventada."""
     if not (found or has_sense) or (composite and not found):
         return "", (f"Sem evidência no corpus: nenhum trecho, verbete ou entrada de glossário traz «{term}». "
-                    "A compreensão aprofundada não foi redigida para não inventar.")
+                    "O dossiê não foi redigido para não inventar.")
     model, effort = card_model("dossie", st)
+    dossie_cap = min(comp_items(st), DOSSIE_MAX_ITEMS)
     try:
         raw = ms.llm(
             canon,
-            dossie_user(term, composite, comp_items(st), techs),
+            dossie_user(term, composite, dossie_cap, techs),
             model=model,
             effort=effort,
             verbosity="medium",
             rag=False,
             trace=llm_trace,
-            hedge_after=60,  # compreensão profunda é naturalmente mais longa (13–42 s)
+            hedge_after=60,  # o dossiê é naturalmente mais longo (13–42 s)
             cache=_cache_mode(st),
             response_schema=dossie_schema(),
         )
-        text = _dossie_text(raw, comp_items(st), term)
+        text = _dossie_text(raw, dossie_cap, term)
     except Cancelled:
         raise
     except Exception:  # noqa: BLE001
@@ -610,7 +611,8 @@ def _dossie_part(term: str, canon: str, st: dict[str, Any], llm_trace: list[dict
     `said`: as outras seções, já redigidas, que esta parte não deve repetir (refação por seção, 1.4.222).
     `current`: a versão atual desta seção, que a refação corrige sem cortar o que a revisão não apontou (1.4.225)."""
     model, effort = card_model("dossie", st)
-    user = dossie_part_user(term, i, nuclear, composite, comp_items(st), techs)
+    dossie_cap = min(comp_items(st), DOSSIE_MAX_ITEMS)
+    user = dossie_part_user(term, i, nuclear, composite, dossie_cap, techs)
     if current.strip():
         user += f"\n\n{CURRENT_RULE}\n{current.strip()}"
     if said.strip():
@@ -620,7 +622,7 @@ def _dossie_part(term: str, canon: str, st: dict[str, Any], llm_trace: list[dict
     raw = ms.llm(canon, user, model=model, effort=effort,
                  verbosity="medium", rag=False, trace=llm_trace, hedge_after=45, cache=_cache_mode(st),
                  response_schema=dossie_schema([DOSSIE_FIELDS[i]]))
-    text = _dossie_text(raw, comp_items(st), term)
+    text = _dossie_text(raw, dossie_cap, term)
     body = re.sub(r"^###[^\n]*\n?", "", text.strip()).strip()
     return f"### {DOSSIE_SECTION_NAMES[i]}\n{body}" if body else ""
 
@@ -776,15 +778,28 @@ def dedupe_dossie(dossie: str, modules: dict[str, dict[str, Any]]) -> tuple[str,
     return "".join(chunks), removed
 
 
-def dedupe_dossie_internal(dossie: str, _modules: dict[str, dict[str, Any]] | None = None) -> tuple[str, int]:
-    """1.5.013: deduplica apenas entre as próprias seções internas do dossiê (não corta itens do dossiê por
-    coincidirem em título com cards especializados da aba Interrelações)."""
+def dedupe_dossie_internal(dossie: str, modules: dict[str, dict[str, Any]] | None = None) -> tuple[str, int]:
+    """1.5.013: deduplica entre as próprias seções internas do dossiê e remove de «Contextos de uso» especialidades
+    (-logias) já cobertas pelo card Especialidades (antes da Revisão do Orquestrador)."""
     secs = dossie_sections(dossie)
     if not secs:
         return dossie, 0
+    removed = 0
+    esp = ((modules or {}).get("especialidades") or {}).get("content") or ""
+    if esp and "Contextos de uso no corpus" in secs:
+        esp_names = {n for ln in esp.splitlines() if (n := item_name(ln)) and n.endswith("logia")}
+        if esp_names:
+            kept = []
+            for ln in secs["Contextos de uso no corpus"].splitlines():
+                name = item_name(ln)
+                if name and any(e in name for e in esp_names) and "logia" in name:
+                    removed += 1
+                    continue
+                kept.append(ln)
+            secs["Contextos de uso no corpus"] = "\n".join(kept)
     head = secs.pop("Definição nuclear", "")
     lists, n = dedupe_items(list(secs.values()))
-    return tidy_lists(head, lists), n
+    return tidy_lists(head, lists), removed + n
 
 
 def _entries_text(entries: list[dict[str, Any]], bank: CitationBank | None, chars: int = 2200,

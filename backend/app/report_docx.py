@@ -591,7 +591,7 @@ NEO_MODULES = ("sinonimologia", "analogias_antagonicos")
 INTER_MODULES = ("analogias_campos", "especialidades")
 APROF_MODULES = tuple(k for d in (APROF_BEFORE, APROF_AFTER) for keys in d.values() for k in keys) + INTER_MODULES + NEO_MODULES
 STEP_LABELS = {
-    "dossie": "Compreensão aprofundada", "associados": "Termos Associados", "neologia": "Neologia (etimologia)", "relacao": "Relação entre os conceitos",
+    "dossie": "Dossiê", "associados": "Termos Associados", "neologia": "Neologia (etimologia)", "relacao": "Relação entre os conceitos",
     "tabelas": "Tabelas comparativas", "semantica": "Busca semântica (expansão)", "outros": "Outras chamadas",
     "decisoes": "Decisions API (notas e conferências)", "grafo": "Grafo relacional",
 }

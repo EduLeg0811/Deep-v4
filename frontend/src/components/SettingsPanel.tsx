@@ -31,6 +31,7 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
 
 const FOCUS_TABS: { value: NonNullable<Settings["focusTab"]>; label: string }[] = [
   { value: "", label: "Todas as abas" },
+  { value: "dossie", label: "Dossiê" },
   { value: "aprof", label: "Compreensão" },
   { value: "inter", label: "Interrelações" },
   { value: "cosmo", label: "Terminologia" },
@@ -508,7 +509,7 @@ export function SettingsPanel({
               {FOCUS_TABS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </Block>
-          <Row label="Itens por lista" info="Teto de itens de cada lista da Compreensão (Características, Contextos, Relações) e de cada bloco das analogias (Parafatos, Atributos, Antagônicos, Campos). É teto, não meta: só entra item que a base temática do bloco sustenta.">
+          <Row label="Itens por lista" info="Teto de itens de cada lista do Dossiê (Características, Contextos, Relações) e de cada bloco das analogias (Parafatos, Atributos, Antagônicos, Campos). É teto, não meta: só entra item que a base temática do bloco sustenta.">
             <Stepper value={settings.compItems ?? 12} min={4} max={30} onChange={(v) => set("compItems", v)} />
           </Row>
           <SubHead title="Sistematização" />

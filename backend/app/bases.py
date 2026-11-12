@@ -126,7 +126,9 @@ def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
     fixed = {id(e) for e in chosen[:n_fixed]}
     found = [e for e in chosen if id(e) not in fixed]
     general = geral(found, term)
-    text = _entries_text(chosen[:n_fixed] + general, bank)  # os mesmos números: o banco reconhece cada trecho
+    shown_entries = chosen[:n_fixed] + general
+    text = _entries_text(shown_entries, bank)  # os mesmos números: o banco reconhece cada trecho
+    text_ids = [cid[id(e)] for e in shown_entries if id(e) in cid]
     # a Neologia e os Termos Associados: ([T#], texto) de cada trecho da canônica (1.4.197: só dela, ADR 0001)
     keyed = [(c, str(e["item"].get("text") or "")) for e, c in zip(chosen, ids)]
     formulas = {id(e) for e in chosen[n_fixed:n_fixed + stats["formulas"]]}
@@ -141,8 +143,8 @@ def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
     public = public_base(term, chosen, ids, entries, fate, fixed, formulas, stats, k, True, cut(st),
                          **({"geral": len(general)} if len(general) < len(found) else {}))
     below = [e for e in entries if fate.get(id(e), ("fora", None))[0] in ("abaixo", "fora")]
-    out = {"entries": chosen, "ids": ids, "text": text, "read": n_fixed + len(general), "found": len(found),
-           "focus": focus, "below": below, "public": public, "keyed": keyed}
+    out = {"entries": chosen, "ids": ids, "text_ids": text_ids, "text": text, "read": n_fixed + len(general),
+           "found": len(found), "focus": focus, "below": below, "public": public, "keyed": keyed}
     run.handoffs.put(CANONICA, term, out)
     run.canon_numbered()  # com todas as canônicas numeradas, o banco é selado
     return out
