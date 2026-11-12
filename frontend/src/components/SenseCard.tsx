@@ -36,13 +36,21 @@ export function SenseCard({ sense }: { sense: SenseInfo }) {
         <p className="text-[12.5px] leading-snug text-muted">{senseOrigin(sense)}</p>
         <div className="flex items-center gap-1.5">
           {!!sense.natureza && (
-            <span className="rounded border border-indigo-500/20 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-600 uppercase dark:text-indigo-400">
+            <span
+              className="rounded border border-indigo-500/20 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-600 uppercase dark:text-indigo-400"
+              title={sense.confianca?.natureza ? `Classificação Decisions API: ${sense.confianca.natureza}% de confiança` : undefined}
+            >
               {sense.natureza}
+              {sense.confianca?.natureza ? ` (${sense.confianca.natureza}%)` : ""}
             </span>
           )}
           {!!sense.polaridade && POL_LABEL[sense.polaridade] && (
-            <span className={`rounded border px-2 py-0.5 text-[11px] font-medium uppercase ${POL_LABEL[sense.polaridade].badge}`}>
+            <span
+              className={`rounded border px-2 py-0.5 text-[11px] font-medium uppercase ${POL_LABEL[sense.polaridade].badge}`}
+              title={sense.confianca?.polaridade ? `Classificação Decisions API: ${sense.confianca.polaridade}% de confiança` : undefined}
+            >
               {POL_LABEL[sense.polaridade].label}
+              {sense.confianca?.polaridade ? ` (${sense.confianca.polaridade}%)` : ""}
             </span>
           )}
         </div>

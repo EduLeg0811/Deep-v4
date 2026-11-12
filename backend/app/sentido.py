@@ -164,11 +164,11 @@ def infer_natureza(term: str, sense_text: str = "") -> str:
     return ""
 
 
-def classify_semantics_decisions(term: str, sense_text: str) -> dict[str, str]:
+def classify_semantics_decisions(term: str, sense_text: str) -> dict[str, Any]:
     """Classifica semanticamente a natureza e a polaridade do conceito usando a Decisions API (gpt-6-luna),
-    como refinamento de alta precisão sem tokens de saída gerados. Devolve {'natureza': ..., 'polaridade': ...}."""
+    como refinamento de alta precisão sem tokens de saída gerados. Devolve {'natureza': ..., 'polaridade': ..., 'confianca': ...}."""
     if not term or not sense_text:
-        return {"natureza": "", "polaridade": ""}
+        return {"natureza": "", "polaridade": "", "confianca": {}}
     from . import mainserver as ms
 
     input_text = f"Termo pesquisado: «{term}».\nSentido técnico no corpus: {plain(sense_text)[:1200]}"
@@ -195,16 +195,18 @@ def classify_semantics_decisions(term: str, sense_text: str) -> dict[str, str]:
             ],
         },
     ]
-    out = {"natureza": "", "polaridade": ""}
+    out: dict[str, Any] = {"natureza": "", "polaridade": "", "confianca": {}}
     try:
         answers = ms.decide(input_text, questions)
         for a in answers:
             name = a.get("name")
             probs = a.get("probabilities") or []
-            if probs and name in out:
+            if probs and name in ("natureza", "polaridade"):
                 best = max(probs, key=lambda x: x.get("probability", 0))
-                if best.get("probability", 0) >= 0.45:
+                prob = float(best.get("probability", 0))
+                if prob >= 0.45:
                     out[name] = best.get("value", "")
+                    out["confianca"][name] = round(prob * 100)
     except Exception:  # noqa: BLE001
         log.warning("Classificação via Decisions API indisponível para %r", term, exc_info=True)
     return out

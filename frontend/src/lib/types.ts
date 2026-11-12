@@ -576,6 +576,7 @@ export interface SenseInfo {
   base: string;
   natureza?: string;
   polaridade?: string;
+  confianca?: Record<string, number>;
   origins: { key: string; label: string }[];
   notes: { key: string; label: string; text: string }[];
   readers: { group: "completo" | "base" | "proprio" | "nao"; label: string; items: { name: string; how: string }[] }[];

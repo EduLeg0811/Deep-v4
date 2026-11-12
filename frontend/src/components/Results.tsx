@@ -274,7 +274,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
         onResearch={key === "especialidades" || key === "sinonimologia" ? onResearch : undefined}
       />
     ) : (
-      <Markdown>{text}</Markdown>
+      <Markdown onResearch={key.startsWith("analogias_") || key === "desambiguacao" ? onResearch : undefined}>{text}</Markdown>
     );
 
   // o aviso «Lido como…» (neologismo, sigla ou termo fora dos dicionários) vale para a aba inteira: só no primeiro card

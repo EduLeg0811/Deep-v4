@@ -249,10 +249,12 @@ class MultiSteps:
             # 1.5.001: a família na base; 1.5.002: as locuções do conceito; 1.5.003: o card da Canônica
             nat = sentido.infer_natureza(part, defin_text or gl_text)
             pol = sentido.infer_polaridade(part, defin_text or gl_text)
+            confianca: dict[str, int] = {}
             if (not nat or not pol) and (defin_text or gl_text):
                 dec = sentido.classify_semantics_decisions(part, defin_text or gl_text)
                 nat = nat or dec.get("natureza", "")
                 pol = pol or dec.get("polaridade", "")
+                confianca = dec.get("confianca") or {}
             notes = [("familia", radical.family_note(part, base["entries"])),
                      ("locucoes", neology.locutions_note(part, base.get("keyed") or [])),
                      ("sinonimos", sentido.synonym_note(part, base["entries"], base.get("ids") or [])),  # 1.5.005
@@ -266,6 +268,8 @@ class MultiSteps:
                 slot["sense"]["natureza"] = nat
             if pol:
                 slot["sense"]["polaridade"] = pol
+            if confianca:
+                slot["sense"]["confianca"] = confianca
             prefix = canon_system(part, sense, base["text"], base["read"], True)  # a temática geral
             has_sense = bool(pinned or gl_text)
             # o mesmo caminho do termo simples: a compreensão e, no fim, os repetidos

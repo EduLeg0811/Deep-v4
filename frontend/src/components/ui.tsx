@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Info, ScanSearch, X } from "lucide-react";
 import { motion } from "motion/react";
@@ -63,10 +63,47 @@ const MD_COMPONENTS: Components = {
     ),
 };
 
-export function Markdown({ children, className }: { children: string; className?: string }) {
+export function Markdown({
+  children,
+  className,
+  onResearch,
+}: {
+  children: string;
+  className?: string;
+  onResearch?: (term: string) => void;
+}) {
+  const components: Components = useMemo(() => {
+    if (!onResearch) return MD_COMPONENTS;
+    return {
+      ...MD_COMPONENTS,
+      strong: ({ children, ...rest }: { children?: ReactNode }) => {
+        const text = typeof children === "string" ? children.trim() : "";
+        // Se for um termo substantivo curto (1 a 4 palavras) e não um rótulo fixo como "Predispõe:" ou "Bloqueia:"
+        const isLabel = /^(?:predispõe|decorre|opõe|bloqueia|definição|síntese|nota|exemplo)\s*:?$/i.test(text);
+        if (text && !isLabel && text.split(/\s+/).length <= 5) {
+          const clean = text.replace(/[:.]+$/, "").trim();
+          return (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onResearch(clean);
+              }}
+              title={`Pesquisar «${clean}»`}
+              className="font-semibold text-ink underline decoration-dotted underline-offset-2 transition-colors hover:text-[var(--tone)]"
+            >
+              {children}
+            </button>
+          );
+        }
+        return <strong {...rest}>{children}</strong>;
+      },
+    };
+  }, [onResearch]);
+
   return (
     <div className={cx("prose-cons", className)}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={MD_COMPONENTS}>{citeLinks(children)}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{citeLinks(children)}</ReactMarkdown>
     </div>
   );
 }

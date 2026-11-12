@@ -616,11 +616,13 @@ class ConceptSteps:
         # 1.5.001: a família na base; 1.5.002: as locuções (a de um verbete não é a definição do termo)
         nat = sentido.infer_natureza(term, self.sense_text())
         pol = sentido.infer_polaridade(term, self.sense_text())
+        confianca: dict[str, int] = {}
         if (not nat or not pol) and self.sense_text():
             # Refinamento semântico ultra-rápido via Decisions API quando regex deixa lacuna
             dec = sentido.classify_semantics_decisions(term, self.sense_text())
             nat = nat or dec.get("natureza", "")
             pol = pol or dec.get("polaridade", "")
+            confianca = dec.get("confianca") or {}
         notes = [("irmas", self.sisters_note()), ("familia", radical.family_note(term, chosen)),
                  ("locucoes", neology.locutions_note(term, base.get("keyed") or [])),
                  ("sinonimos", sentido.synonym_note(term, chosen, base.get("ids") or [])),  # 1.5.005
@@ -633,6 +635,8 @@ class ConceptSteps:
             r["sense"]["natureza"] = nat
         if pol:
             r["sense"]["polaridade"] = pol
+        if confianca:
+            r["sense"]["confianca"] = confianca
         prefix = canon_system(term, sense, base["text"], base["read"], True)  # a temática geral (bases.geral)
         has_sense = bool(pinned or (self.compound_glossary() if self.compound else r["glossary"]["context"]))
         composite = ""
