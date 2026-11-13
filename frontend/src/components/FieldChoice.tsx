@@ -1,9 +1,10 @@
-/** Porteira, «o que vamos estudar?»: o termo literal, o campo semântico ou o campo ampliado, numa órbita só que se
- *  abre em três passos (porteira/FieldOrbit, 1.4.161). 1.4.150: a figura é a única forma de escolher. Três anéis em volta do termo-cabeça, cada um com o seu papel na
- *  busca: as flexões e variantes (o núcleo, somado por OU), a Família — prefixados e derivados (apoio no funil) e os
- *  sinônimos (apoio). Na porteira em Auto, a lista de termos entra nos anéis (a família da mesma raiz e as expressões
- *  irmãs na Família; os sinônimos do corpus, de outra raiz e as entradas do glossário nos Sinônimos), e os outros
- *  candidatos a termo-cabeça ficam no «Você quis dizer…?». Cada palavra, ou o anel inteiro, entra ou sai da busca. */
+/** Porteira, «o que vamos estudar?»: Termo literal, Família Léxica (mesmo radical) ou Campo Semântico (sinônimos e
+ *  equivalentes), numa órbita só que se abre em três passos (porteira/FieldOrbit, 1.4.161). 1.4.150: a figura é a única
+ *  forma de escolher. Três anéis em volta do termo-cabeça, cada um com o seu papel na busca: as flexões e variantes (o
+ *  núcleo, somado por OU), a Família Léxica — prefixados, sufixados e compostos (apoio no funil) e os sinônimos de outros
+ *  radicais no Campo Semântico (apoio). Na porteira em Auto, a lista de termos entra nos anéis (a família da mesma raiz e
+ *  as expressões irmãs na Família; os sinônimos do corpus, de outra raiz e as entradas do glossário no Campo Semântico),
+ *  e os outros candidatos a termo-cabeça ficam no «Você quis dizer…?». Cada palavra, ou o anel inteiro, entra ou sai da busca. */
 import { motion } from "motion/react";
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { api, type TermField } from "../lib/api";

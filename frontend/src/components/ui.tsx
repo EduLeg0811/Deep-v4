@@ -18,7 +18,7 @@ export function cx(...parts: (string | false | null | undefined)[]) {
 export function InfoTip({ children, label = "Mais informações" }: { children: ReactNode; label?: string }) {
   const btn = useRef<HTMLButtonElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const width = Math.min(320, window.innerWidth - 24);
+  const width = Math.min(320, (typeof window !== "undefined" ? window.innerWidth : 1024) - 24);
   const show = () => {
     const r = btn.current?.getBoundingClientRect();
     if (r) setPos({ top: r.bottom + 6, left: Math.max(12, Math.min(r.right - width, window.innerWidth - width - 12)) });

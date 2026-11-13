@@ -1,16 +1,17 @@
-/** Porteira em órbitas: um diagrama só (1.4.161), que se abre em três passos — o termo literal (o termo e as flexões,
- *  em cinza), o campo semântico (+ a família no Thesaurus, em verde) e o campo ampliado (+ os sinônimos de mesmo
- *  sentido, em lilás). Cada palavra é uma pastilha do tamanho dos parágrafos dela (a de contorno tracejado veio da
- *  IA); tocar numa palavra a tira da busca. O passo se escolhe no seletor (ou nas setas), e Enter começa a pesquisa. */
+/** Porteira em órbitas: um diagrama só (1.4.161), que se abre em três passos — Termo literal (o termo e as flexões,
+ *  em cinza), Família Léxica (+ derivados do mesmo radical: prefixados, sufixados e compostos, em verde) e Campo
+ *  Semântico (+ sinônimos e equivalentes de mesmo sentido, inclusive de outros radicais, em lilás). Cada palavra é uma
+ *  pastilha do tamanho dos parágrafos dela (a de contorno tracejado veio da IA); tocar numa palavra a tira da busca.
+ *  O passo se escolhe no seletor (ou nas setas), e Enter começa a pesquisa. */
 import { motion, useReducedMotion } from "motion/react";
 import { Loader2 } from "lucide-react";
 import { useEffect, createContext, useContext, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { fold, fmt } from "../../lib/text";
 import { formLabel } from "../../lib/forms";
-import { cx } from "../ui";
+import { InfoTip, cx } from "../ui";
 
 export type Scope = "literal" | "campo";
-/** O passo da porteira: o literal, o campo semântico (sem os sinônimos) e o campo ampliado (com eles). */
+/** O passo da porteira: Termo literal, Família Léxica (mesmo radical, sem sinônimos) e Campo Semântico (com sinônimos). */
 export type Step = "literal" | "campo" | "amplo";
 /** `variants` (1.5.000): as flexões que vão à busca junto (decantada, decantados); `note`: a origem dita na dica
  *  (pelo radical, outro sentido no corpus…). */
@@ -182,11 +183,15 @@ export type Layer = OrbWord["layer"];
 /** O «Cancelar» da moldura da porteira (PorteiraShell), que vai para a barra de ação das órbitas. */
 export const PorteiraCancel = createContext<(() => void) | null>(null);
 export type RingState = "all" | "some" | "none";
-const RING_PT = { infl: "Flexões e variantes", fam: "Família — prefixados e derivados", syn: "Sinônimos" } as const;
+const RING_PT = {
+  infl: "Flexões e variantes",
+  fam: "Família Léxica — mesmo radical",
+  syn: "Campo Semântico — outros radicais",
+} as const;
 const RING_HINT = {
   infl: "somam por OU com o termo na busca",
-  fam: "lidas como apoio no funil",
-  syn: "lidos como apoio no funil",
+  fam: "prefixados, sufixados e compostos · apoio no funil",
+  syn: "sinônimos e equivalentes de mesmo sentido · apoio no funil",
 } as const;
 const DOT = {
   infl: "border border-[var(--orb-infl)]",
@@ -262,8 +267,8 @@ function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, o
   );
 }
 
-/** Os anéis que cada passo mostra: o termo literal (o termo e as flexões), o campo semântico (+ a Família) e o
- *  campo ampliado (+ os Sinônimos). */
+/** Os anéis que cada passo mostra: Termo literal (o termo e as flexões), Família Léxica (+ derivados do radical) e
+ *  Campo Semântico (+ sinônimos e equivalentes). */
 export const STEP_LAYERS: Record<Step, Layer[]> = { literal: ["infl"], campo: ["infl", "fam"], amplo: ["infl", "fam", "syn"] };
 const STEPS: Step[] = ["literal", "campo", "amplo"];
 
@@ -403,7 +408,16 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
       </button>
     );
   };
-  const label = step === "literal" ? `Estudar «${term}»` : step === "campo" ? `Estudar a ideia de «${term}»` : `Estudar a ideia ampliada de «${term}»`;
+  const label = step === "literal"
+    ? `Estudar termo literal «${term}»`
+    : step === "campo"
+      ? `Estudar família léxica de «${term}»`
+      : `Estudar campo semântico de «${term}»`;
+  const stepGuide = step === "literal"
+    ? `Termo literal: apenas «${term}», suas flexões e eventuais siglas.`
+    : step === "campo"
+      ? "Família Léxica: soma palavras do mesmo radical (prefixados, sufixados e compostos) como apoio no funil."
+      : "Campo Semântico: acrescenta sinônimos e expressões equivalentes de outros radicais com o mesmo sentido.";
 
   return (
     <div ref={root} onKeyDown={onKey} className="flex w-full flex-col items-center">
@@ -411,16 +425,26 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
       {/* 1.4.161: um só diagrama; o seletor, em três passos, abre os anéis um a um */}
       <div role="radiogroup" aria-label="O que a pesquisa estuda" className="grid w-full max-w-2xl grid-cols-3 gap-1 rounded-2xl border border-line bg-paper p-1">
         {seg("literal", <><circle r={4.5} fill="var(--orb-infl)" /><circle r={8} fill="none" stroke="var(--orb-infl-ring)" /></>,
-          <i>«{term}»</i>, "o termo literal")}
+          "Termo literal", `«${term}» e flexões`)}
         {seg("campo", <><circle r={10} fill="var(--orb-fam-fill)" stroke="var(--orb-fam)" strokeWidth={0.8} /><circle r={6} fill="var(--surface)" stroke="var(--orb-infl-ring)" /><circle r={3.5} fill="var(--orb-infl)" /></>,
-          "Campo semântico", "com a família")}
+          "Família Léxica", "+ derivados do radical")}
         {seg("amplo", <><circle r={12} fill="none" stroke="var(--orb-syn)" strokeDasharray="1 2.5" strokeLinecap="round" /><circle r={8.5} fill="var(--orb-fam-fill)" stroke="var(--orb-fam)" strokeWidth={0.8} /><circle r={5} fill="var(--surface)" stroke="var(--orb-infl-ring)" /><circle r={3} fill="var(--orb-infl)" /></>,
-          "Campo ampliado", "com os sinônimos")}
+          "Campo Semântico", "+ sinônimos e equivalentes")}
+      </div>
+      <div className="mt-2 flex max-w-2xl items-center justify-center gap-1.5 px-2 text-center text-[12px] text-muted">
+        <p className="leading-snug">{stepGuide}</p>
+        <InfoTip label="Como funcionam Termo literal, Família Léxica e Campo Semântico">
+          <b>Termo literal:</b> busca apenas o termo digitado, flexões e siglas ou formas por extenso.<br />
+          <b>Família Léxica:</b> inclui palavras derivadas da <b>mesma raiz/radical</b> (prefixos, sufixos e compostos)
+          como apoio no funil.<br />
+          <b>Campo Semântico:</b> amplia a busca com <b>sinônimos e expressões equivalentes de outros radicais</b> que
+          compartilham o mesmo sentido.
+        </InfoTip>
       </div>
 
-      <div className="mt-6 flex w-full flex-col items-center">
+      <div className="mt-5 flex w-full flex-col items-center">
         <svg viewBox={`${-HALF.w} ${-HALF.h} ${2 * HALF.w} ${2 * HALF.h}`} className="h-auto w-full max-w-[700px]" role="img"
-          aria-label={step === "literal" ? "O termo e as flexões" : "O campo semântico do termo"}>
+          aria-label={step === "literal" ? "Termo literal e flexões" : step === "campo" ? "Família léxica do termo" : "Campo semântico do termo"}>
           <Defs gid={gid} />
           {/* as faixas: a dos sinônimos (um halo lilás, aberto por fora) e a da família (verde, cheia até o anel) */}
           {shows("syn") && ring(R.syn, 1, { fill: `url(#${gid}-syn)`, stroke: "var(--orb-syn)", strokeWidth: 1.4, strokeOpacity: 0.75, strokeDasharray: "0.5 7", strokeLinecap: "round" }, state("syn") === "none")}
@@ -478,7 +502,7 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
               {" "}A busca traria sobretudo trechos que não falam do conceito, e os cards perderiam o foco.
             </p>
             <p className="mt-1.5">Sugestão: tire {noisy.length === 1 ? "essa forma" : "essas formas"} da busca
-              {step === "amplo" && by("syn").some((w) => noisy.includes(w)) ? " ou fique no Campo semântico" : ""}.</p>
+              {step === "amplo" && by("syn").some((w) => noisy.includes(w)) ? " ou fique na Família Léxica" : ""}.</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <button type="button" onClick={() => noisy.forEach((w) => onToggle(w.form))}
                 className="rounded-full border px-3 py-1 text-[12.5px] hover:opacity-80" style={{ borderColor: "var(--tone-amber-bd)" }}>
@@ -487,7 +511,7 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
               {step === "amplo" && ok("campo") && (
                 <button type="button" onClick={() => pick("campo")}
                   className="rounded-full border px-3 py-1 text-[12.5px] hover:opacity-80" style={{ borderColor: "var(--tone-amber-bd)" }}>
-                  Ficar no Campo semântico
+                  Ficar na Família Léxica
                 </button>
               )}
             </div>

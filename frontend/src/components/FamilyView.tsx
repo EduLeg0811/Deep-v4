@@ -69,9 +69,12 @@ function parseEtymology(md?: string) {
 }
 
 /** Do card Cognatos: os nomes da lista numerada («**01.** **Assistir:** …»). */
-function parseCognates(md?: string): string[] {
+export function parseCognates(md?: string): string[] {
   if (!md) return [];
-  return [...md.matchAll(/\*\*\d+\.\*\*\s*\*\*([^*]+?)\*\*/g)].map((m) => m[1].replace(/:$/, "").trim()).slice(0, 8);
+  return [...md.matchAll(/(?:^|\n)\s*(?:\*\*)?\d+\.(?:\*\*)?\s*\*\*([^*]+?)\*\*/g)]
+    .map((m) => m[1].replace(/:$/, "").trim())
+    .filter(Boolean)
+    .slice(0, 8);
 }
 
 type Usage = "busca" | "funil";
@@ -134,7 +137,7 @@ function band(a0: number, a1: number, r0: number, r1: number) {
 const VIEW = 1000, ZOOM_MIN = 0.6, ZOOM_MAX = 6;
 type View = { x: number; y: number; w: number; h: number };
 
-/** Zoom com a roda do mouse no ponto do cursor, arrastar para mover e duplo clique para voltar ao enquadramento (w × h). */
+/** Arrastar para mover; o zoom é ajustado apenas pelo controle no rodapé inferior esquerdo. */
 function usePanZoom(w: number, h: number) {
   const key = `${w}x${h}`;
   const home = useMemo<View>(() => ({ x: 0, y: 0, w, h }), [w, h]);
@@ -150,19 +153,6 @@ function usePanZoom(w: number, h: number) {
   const reset = useCallback(() => setState({ key, v: home }), [key, home]);
   const ref = useRef<SVGSVGElement>(null);
   const dragged = useRef(false);
-  useEffect(() => {
-    const svg = ref.current;
-    if (!svg) return;
-    const onWheel = (e: WheelEvent) => {
-      const ctm = svg.getScreenCTM();
-      if (!ctm) return;
-      e.preventDefault();
-      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-      zoomAt(Math.exp(e.deltaY * 0.0015), p.x, p.y);
-    };
-    svg.addEventListener("wheel", onWheel, { passive: false });
-    return () => svg.removeEventListener("wheel", onWheel);
-  }, [zoomAt]);
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     const ctm = ref.current?.getScreenCTM();
     if (e.button !== 0 || !ctm) return;
@@ -185,7 +175,7 @@ function usePanZoom(w: number, h: number) {
     window.addEventListener("pointerup", up);
   };
   const svgProps = {
-    ref, viewBox: `${view.x} ${view.y} ${view.w} ${view.h}`, onPointerDown, onDoubleClick: reset,
+    ref, viewBox: `${view.x} ${view.y} ${view.w} ${view.h}`, onPointerDown,
     onClickCapture: (e: { stopPropagation: () => void }) => { if (dragged.current) e.stopPropagation(); },
     className: "size-full cursor-grab touch-none outline-none select-none active:cursor-grabbing",
   };
@@ -205,7 +195,7 @@ function ZoomControls({ pz }: { pz: ReturnType<typeof usePanZoom> }) {
           {b.icon}
         </button>
       ))}
-      <span className="px-2 text-[11.5px] tabular-nums text-muted" title="Roda do mouse: zoom · arrastar: mover · duplo clique: enquadrar">
+      <span className="px-2 text-[11.5px] tabular-nums text-muted" title="Arrastar: mover · zoom nos botões do controle">
         {Math.round(pz.zoom * 100)}%
       </span>
     </div>
@@ -213,15 +203,12 @@ function ZoomControls({ pz }: { pz: ReturnType<typeof usePanZoom> }) {
 }
 
 type Focus = { kind: "leaf"; branch: Branch; leaf: Leaf } | { kind: "branch"; branch: Branch } | null;
+type MapMode = "radial" | "horizontal";
 
-function FamilyMap({ f, cognates, tones, used, labels, onResearch }: {
-  f: FamilyResult; cognates: string[]; tones: Map<string, Tone>; used: Map<string, Usage>; labels: Map<string, string>;
-  onResearch?: (t: string) => void;
+function FamilyRadialChart({ f, branches, focus, used, setHover, setPinned }: {
+  f: FamilyResult; branches: Branch[]; focus: Focus; used: Map<string, Usage>;
+  setHover: (f: Focus) => void; setPinned: (f: Focus) => void;
 }) {
-  const branches = useMemo(() => buildBranches(f, cognates, tones), [f, cognates, tones]);
-  const [hover, setHover] = useState<Focus>(null);
-  const [pinned, setPinned] = useState<Focus>(null);
-  const focus = hover ?? pinned;
 
   // posições: cada folha numa fatia do círculo, um vão entre os ramos e um maior entre os grupos; a base centrada no alto
   const { layout, sectors, borders } = useMemo(() => {
@@ -268,11 +255,8 @@ function FamilyMap({ f, cognates, tones, used, labels, onResearch }: {
   const read = useContext(ReadCtx);
 
   return (
-    // a legenda ao lado só quando o card tem largura (com o painel de leitura aberto, ela desce para baixo do mapa)
-    <div className="@container">
-    <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
-      <div className="relative h-[min(82vh,980px)] min-h-[520px] min-w-0 overflow-hidden rounded-xl border border-line bg-paper/40">
-      <svg {...pz.svgProps} role="img" aria-label={`Mapa da família léxica de ${f.headTerm}`} onMouseLeave={() => setHover(null)}>
+    <div className="relative h-[min(82vh,980px)] min-h-[520px] min-w-0 overflow-hidden rounded-xl border border-line bg-paper/40">
+    <svg {...pz.svgProps} role="img" aria-label={`Mapa da família léxica de ${f.headTerm}`} onMouseLeave={() => setHover(null)}>
         <defs>
           <radialGradient id="fam-core" cx="50%" cy="40%" r="65%">
             <stop offset="0%" stopColor="var(--tone-clay-bg)" />
@@ -378,10 +362,6 @@ function FamilyMap({ f, cognates, tones, used, labels, onResearch }: {
         </motion.g>
       </svg>
         <ZoomControls pz={pz} />
-      </div>
-
-      <FocusPanel focus={focus} pinned={!!pinned && !hover} f={f} labels={labels} used={used} onResearch={onResearch} branches={branches} />
-    </div>
     </div>
   );
 }
@@ -400,19 +380,15 @@ const DOT = 4; // os círculos do mapa horizontal: todos iguais, só a situaçã
 const RIBBON = (docs: number, max: number) => 1.5 + 6 * Math.sqrt(docs / max);
 
 /** O mapa da família na horizontal, como um funil: dos termos às pílulas dos afixos e daí ao radical. */
-function FamilyFunnel({ f, cognates, tones, used, labels, etymon, onResearch }: {
-  f: FamilyResult; cognates: string[]; tones: Map<string, Tone>; used: Map<string, Usage>; labels: Map<string, string>;
-  etymon?: { lang: string; word: string } | null; onResearch?: (t: string) => void;
+function FamilyHorizontalChart({ f, branches, focus, used, etymon, setHover, setPinned }: {
+  f: FamilyResult; branches: Branch[]; focus: Focus; used: Map<string, Usage>;
+  etymon?: { lang: string; word: string } | null; setHover: (f: Focus) => void; setPinned: (f: Focus) => void;
 }) {
-  const branches = useMemo(() => buildBranches(f, cognates, tones), [f, cognates, tones]);
   // ramos abertos de início (todos os termos à vista); «recolher tudo» os fecha
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(branches.map((b) => b.key)));
   const [az, setAz] = useState(false);
   const [onlyUsed, setOnlyUsed] = useState(false);
   const [q, setQ] = useState("");
-  const [hover, setHover] = useState<Focus>(null);
-  const [pinned, setPinned] = useState<Focus>(null);
-  const focus = hover ?? pinned;
   const hoverBranch = focus?.kind === "branch" ? focus.branch.key : null;
   const boxRef = useRef<HTMLDivElement>(null);
   const read = useContext(ReadCtx);
@@ -665,8 +641,6 @@ function FamilyFunnel({ f, cognates, tones, used, labels, etymon, onResearch }: 
         )}
       </div>
 
-      <div className="@container">
-      <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
       <div ref={boxRef} style={{ height: boxH }} className="relative min-w-0 overflow-hidden rounded-xl border border-line bg-paper/40">
         <svg {...pz.svgProps} role="img" aria-label={`Mapa horizontal da família léxica de ${f.headTerm}`} onMouseLeave={() => setHover(null)}>
           <rect x={-L.w} y={-L.h} width={L.w * 3} height={L.h * 3} fill="transparent" onClick={() => setPinned(null)} />
@@ -692,21 +666,74 @@ function FamilyFunnel({ f, cognates, tones, used, labels, etymon, onResearch }: 
         </svg>
         <ZoomControls pz={pz} />
       </div>
-      {/* o mesmo card do Mapa da família: o resumo e a legenda; com o mouse num termo ou ramo, os dados dele */}
-      <FocusPanel focus={focus} pinned={!!pinned && !hover} f={f} labels={labels} used={used} onResearch={onResearch} branches={branches}
-        extra={<>
-          <p className="font-serif text-[13px]">
-            <span style={{ color: "var(--tone-rose-fg)" }}>prefixo</span> · <span style={{ color: "var(--tone-clay-fg)" }}>radical</span> ·{" "}
-            <span style={{ color: "var(--tone-sage-fg)" }}>sufixo</span>
-          </p>
-          <p className="flex items-center gap-2">
-            <svg width={16} height={8} className="shrink-0"><rect x={0} y={2} width={16} height={4} rx={2} fill="var(--tone-sage-fg)" fillOpacity={0.35} /></svg>
-            barra e número = parágrafos
-          </p>
-        </>} />
-      </div>
-      </div>
     </div>
+  );
+}
+
+/** Card único do Mapa da família com seletor superior para alternar o gráfico central (Radial / Horizontal). */
+function FamilyMapCard({ f, cognates, tones, used, labels, etymon, onResearch }: {
+  f: FamilyResult; cognates: string[]; tones: Map<string, Tone>; used: Map<string, Usage>; labels: Map<string, string>;
+  etymon?: { lang: string; word: string } | null; onResearch?: (t: string) => void;
+}) {
+  const [mode, setMode] = useState<MapMode>("radial");
+  const branches = useMemo(() => buildBranches(f, cognates, tones), [f, cognates, tones]);
+  const [hover, setHover] = useState<Focus>(null);
+  const [pinned, setPinned] = useState<Focus>(null);
+  const focus = hover ?? pinned;
+  const hasCognates = cognates.length > 0;
+
+  return (
+    <ToneCard
+      tone={mode === "radial" ? "plum" : "teal"}
+      fixedTone
+      title="Mapa da família"
+      icon={mode === "radial" ? <TreeDeciduous size={14} /> : <ListTree size={14} />}
+      aside={
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="hidden text-xs text-muted sm:inline">
+            {mode === "radial" ? "prefixos à esquerda · sufixos à direita" : "das palavras ao radical, como um funil"}
+          </span>
+          <div role="tablist" aria-label="Formato do mapa da família"
+            className="inline-flex rounded-xl border border-line bg-paper/70 p-0.5 text-[12px]">
+            {([
+              ["radial", "Radial", <TreeDeciduous key="r" size={13} />],
+              ["horizontal", "Horizontal", <ListTree key="h" size={13} />],
+            ] as const).map(([k, label, ic]) => (
+              <button key={k} type="button" role="tab" aria-selected={mode === k}
+                onClick={() => { setMode(k); setHover(null); }}
+                className={cx("inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1 font-medium transition-colors",
+                  mode === k ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}>
+                {ic}{label}
+              </button>
+            ))}
+          </div>
+        </div>
+      }
+    >
+      <div className="@container">
+        <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
+          {mode === "radial" ? (
+            <FamilyRadialChart f={f} branches={branches} focus={focus} used={used} setHover={setHover} setPinned={setPinned} />
+          ) : (
+            <FamilyHorizontalChart f={f} branches={branches} focus={focus} used={used} etymon={etymon} setHover={setHover} setPinned={setPinned} />
+          )}
+          <FocusPanel focus={focus} pinned={!!pinned && !hover} f={f} labels={labels} used={used} onResearch={onResearch}
+            branches={branches} hasCognates={hasCognates}
+            extra={mode === "horizontal" ? (
+              <>
+                <p className="font-serif text-[13px]">
+                  <span style={{ color: "var(--tone-rose-fg)" }}>prefixo</span> · <span style={{ color: "var(--tone-clay-fg)" }}>radical</span> ·{" "}
+                  <span style={{ color: "var(--tone-sage-fg)" }}>sufixo</span>
+                </p>
+                <p className="flex items-center gap-2">
+                  <svg width={16} height={8} className="shrink-0"><rect x={0} y={2} width={16} height={4} rx={2} fill="var(--tone-sage-fg)" fillOpacity={0.35} /></svg>
+                  barra e número = parágrafos
+                </p>
+              </>
+            ) : undefined} />
+        </div>
+      </div>
+    </ToneCard>
   );
 }
 
@@ -749,6 +776,7 @@ function FormationTable({ f, used }: { f: FamilyResult; used: Map<string, Usage>
   const root = f.root ?? "";
   const heat = (docs: number) => Math.round(10 + (55 * Math.log10(docs + 1)) / Math.log10(T.max + 1));
   const on = (r: string, c: string) => hover && (hover.r === r || hover.c === c);
+  if (!T.n) return null;
 
   return (
     <ToneCard tone="olive" fixedTone title="Tabela de formação" icon={<Table2 size={14} />}
@@ -827,9 +855,9 @@ function FormationTable({ f, used }: { f: FamilyResult; used: Map<string, Usage>
 
 /** O card ao lado dos dois mapas: sem foco, o resumo e a legenda; com o mouse num termo ou num ramo, os dados dele
  *  (o clique fixa). `extra`: linhas a mais da legenda (as do mapa horizontal). */
-function FocusPanel({ focus, pinned, f, labels, used, onResearch, branches, extra }: {
+function FocusPanel({ focus, pinned, f, labels, used, onResearch, branches, hasCognates = false, extra }: {
   focus: Focus; pinned: boolean; f: FamilyResult; labels: Map<string, string>; used: Map<string, Usage>;
-  onResearch?: (t: string) => void; branches: Branch[]; extra?: ReactNode;
+  onResearch?: (t: string) => void; branches: Branch[]; hasCognates?: boolean; extra?: ReactNode;
 }) {
   const root = f.root ?? "";
   const byForm = new Map((f.members ?? []).map((m) => [m.form, m]));
@@ -842,7 +870,7 @@ function FocusPanel({ focus, pinned, f, labels, used, onResearch, branches, extr
           clique para fixar e ler os parágrafos no painel.
         </p>
         {extra}
-        <Legend sized={!extra} />
+        <Legend sized={!extra} hasCognates={hasCognates} />
       </aside>
     );
   }
@@ -917,7 +945,7 @@ function Badge({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
 }
 
 /** `sized`: o tamanho do círculo diz os parágrafos (no mapa redondo; no horizontal, dizem a barra e o número). */
-function Legend({ sized = true }: { sized?: boolean }) {
+function Legend({ sized = true, hasCognates = false }: { sized?: boolean; hasCognates?: boolean }) {
   const dot = (fill: string, stroke: string, dash?: string, r = 6) => (
     <svg width={16} height={16} className="shrink-0"><circle cx={8} cy={8} r={r} fill={fill} stroke={stroke} strokeWidth={1.8} strokeDasharray={dash} /></svg>
   );
@@ -931,7 +959,7 @@ function Legend({ sized = true }: { sized?: boolean }) {
         <svg width={16} height={16} className="shrink-0"><circle cx={8} cy={8} r={4} fill={bg} stroke={fg} /><circle cx={8} cy={8} r={7} fill="none" stroke={fg} strokeOpacity={0.4} /></svg>
         verbete próprio no tesauro
       </li>
-      <li className="flex items-center gap-2">{dot("none", "var(--muted)", "2 2", 4)}cognato, fora do corpus</li>
+      {hasCognates && <li className="flex items-center gap-2">{dot("none", "var(--muted)", "2 2", 4)}cognato, fora do corpus</li>}
       {sized && <li className="flex items-center gap-2">
         <svg width={16} height={16} className="shrink-0"><circle cx={4} cy={8} r={2.5} fill={bg} stroke={fg} /><circle cx={11} cy={8} r={4.5} fill={bg} stroke={fg} /></svg>
         tamanho = parágrafos
@@ -1089,11 +1117,12 @@ function Chip({ term, n, tone, solid }: { term: string; n?: number; tone: Tone; 
 
 function InResearch({ f, used }: { f: FamilyResult; used: Map<string, Usage> }) {
   const members = [...(f.members ?? [])].sort((a, b) => b.docs - a.docs);
-  const groups: [string, Tone, FamilyMember[], boolean][] = [
+  const groups = ([
     ["Na busca", "clay", members.filter((m) => used.get(foldWords(m.form)) === "busca"), true],
     ["Lidos no funil", "sage", members.filter((m) => used.get(foldWords(m.form)) === "funil"), true],
     ["Fora da pesquisa", "lav", members.filter((m) => !used.has(foldWords(m.form))), false],
-  ];
+  ] as [string, Tone, FamilyMember[], boolean][]).filter(([, , list]) => list.length > 0);
+  if (!groups.length) return null;
   return (
     <ToneCard tone="rose" fixedTone title="A família na pesquisa" icon={<Search size={14} />}>
       <div className="space-y-3">
@@ -1103,7 +1132,6 @@ function InResearch({ f, used }: { f: FamilyResult; used: Map<string, Usage> }) 
             <div className="flex flex-wrap gap-1.5">
               {list.slice(0, 14).map((m) => <Chip key={m.form} term={m.term} n={m.docs} tone={tone} solid={solid} />)}
               {list.length > 14 && <span className="self-center text-[12px] text-muted">+{list.length - 14}</span>}
-              {!list.length && <span className="text-[12px] text-muted">nenhum</span>}
             </div>
           </div>
         ))}
@@ -1133,7 +1161,7 @@ function Phrases({ f }: { f: FamilyResult }) {
 
 function Heat({ f, labels }: { f: FamilyResult; labels: Map<string, string> }) {
   const h = f.heat;
-  if (!h || h.sources.length < 2) return null;
+  if (!h || h.sources.length < 2 || !h.forms.length) return null;
   const by = new Map((f.members ?? []).map((m) => [m.form, m]));
   const max = Math.max(1, ...h.forms.flatMap((x) => h.sources.map((s) => h.counts[x]?.[s] ?? 0)));
   return (
@@ -1220,14 +1248,7 @@ export function FamilyView({ research, term, family, modules, allSources, onRese
         </p>
       )}
       <Anatomy f={f} ety={ety} used={used} sources={scope} />
-      <ToneCard tone="plum" fixedTone title="Mapa da família" icon={<TreeDeciduous size={14} />}
-        aside={<span className="text-xs text-muted">prefixos à esquerda · sufixos à direita</span>}>
-        <FamilyMap f={f} cognates={cognates} tones={tones} used={used} labels={labels} onResearch={onResearch} />
-      </ToneCard>
-      <ToneCard tone="teal" fixedTone title="Mapa da família · horizontal" icon={<ListTree size={14} />}
-        aside={<span className="text-xs text-muted">das palavras ao radical, como um funil</span>}>
-        <FamilyFunnel f={f} cognates={cognates} tones={tones} used={used} labels={labels} etymon={ety?.etymon} onResearch={onResearch} />
-      </ToneCard>
+      <FamilyMapCard f={f} cognates={cognates} tones={tones} used={used} labels={labels} etymon={ety?.etymon} onResearch={onResearch} />
       <FormationTable f={f} used={used} />
       <Lineage f={f} ety={ety} />
       <div className="grid gap-5 md:grid-cols-2">

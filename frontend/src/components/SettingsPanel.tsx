@@ -467,17 +467,18 @@ export function SettingsPanel({
               ]} />
           </Block>
           <Block label="O que estudar" info={<>
-            <b>A ideia</b> (campo semântico): a base canônica lê o termo, as formas do Thesaurus (variantes, siglas,
-            compostos, sinônimos registrados no corpus), os <b>sinônimos de mesmo sentido</b> sugeridos pela IA (contados
-            nas obras) e a busca semântica do termo. A nota da IA continua filtrando pelo sentido do termo.<br />
-            <b>Só o termo:</b> a expressão literal e as variantes dela (plural, flexões, siglas).<br />
-            <b>Perguntar:</b> a porteira pergunta a cada pesquisa, com a ideia em destaque e o campo para desmarcar.
+            <b>Campo Semântico:</b> a base canônica lê o termo literal, a <b>Família Léxica</b> (derivados do mesmo
+            radical — prefixos, sufixos e compostos — no Thesaurus) e o <b>Campo Semântico</b> (sinônimos e equivalentes
+            de outros radicais no corpus ou sugeridos pela IA), além da busca semântica pelo sentido.<br />
+            <b>Termo literal:</b> apenas a expressão literal e as variantes diretas dela (plural, flexões, siglas).<br />
+            <b>Perguntar:</b> a porteira abre os três níveis (<i>Termo literal</i> → <i>Família Léxica</i> →{" "}
+            <i>Campo Semântico</i>) para você escolher e ajustar anel por anel.
           </>}>
             <Segmented full compact value={settings.termScope ?? "ask"} onChange={(v) => set("termScope", v)}
               options={[
                 { value: "ask", label: "Perguntar" },
-                { value: "campo", label: "A ideia" },
-                { value: "literal", label: "Só o termo" },
+                { value: "campo", label: "Campo Semântico" },
+                { value: "literal", label: "Termo literal" },
               ]} />
           </Block>
         </Group>
