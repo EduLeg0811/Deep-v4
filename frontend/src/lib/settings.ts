@@ -48,7 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   aiCanon: 400,
   aiCanonCut: 3,
   reasoningModel: "gpt-6.1-terra",
-  compModel: "gpt-6-luna",
+  compModel: "gpt-6.1-terra",
   compEffort: "medium",
   sistematizacao: true,
   sistModel: "gpt-6-luna",
@@ -57,8 +57,8 @@ export const DEFAULT_SETTINGS: Settings = {
   llmCache: true,
 };
 
-// Padrões revistos em 11/11/2026 (obras padrão ["ec","lo","dac"] e calibragem empírica da Base canônica: 1.000/obra, 6.000 somadas, 400 na canônica).
-const DEFAULTS_REVISION = "2026-11-11";
+// Padrões revistos em 12/11/2026 (Dossiê em gpt-6.1-terra; obras padrão ["ec","lo","dac"] e Base canônica 1.000/6.000/400).
+const DEFAULTS_REVISION = "2026-11-12";
 
 /** Migrações únicas dos ajustes salvos; devolve true se alguma foi aplicada. */
 function migrateStored(stored: Partial<Settings>): boolean {

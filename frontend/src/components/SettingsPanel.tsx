@@ -20,12 +20,12 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
     ["searchType", "tipo"], ["lexicalMatch", "correspondência"], ["lexicalStem", "prefixo"],
     ["semanticMinScore", "similaridade"],
   ],
-  list: [["lexicalPerSource", "trechos por obra"], ["ordering", "quais mostrar"], ["displayOrder", "ordem"]],
+  list: [["lexicalPerSource", "trechos por obra"], ["ordering", "quais mostrar"], ["displayOrder", "ordem"], ["viewMode", "exibição"]],
   base: [
     ["aiPool", "avaliados por obra"], ["aiTotal", "teto somado"], ["aiCanonCut", "corte da nota"], ["aiCanon", "trechos na base"],
   ],
-  writing: [["focusTab", "aba em foco"], ["compItems", "itens por lista"], ["comparisonTables", "tabelas"], ["orchestratorReview", "revisão"], ["sistematizacao", "sistematização"], ["llmCache", "cache"]],
-  extra: [["showcaseTotal", "vitrines"], ["thesaurusRelated", "Thesaurus"], ["graphPrefetch", "grafo"], ["viewMode", "exibição"]],
+  writing: [["focusTab", "aba em foco"], ["compItems", "itens por lista"], ["comparisonTables", "tabelas"], ["orchestratorReview", "revisão"]],
+  extra: [["showcaseTotal", "vitrines"], ["thesaurusRelated", "Thesaurus"], ["graphPrefetch", "grafo"], ["llmCache", "cache"]],
   models: AI_ROLES.flatMap((r): [keyof Settings, string][] => [[r.model, r.name], [r.effort, r.name]]),
 };
 
@@ -43,6 +43,41 @@ const FOCUS_TABS: { value: NonNullable<Settings["focusTab"]>; label: string }[] 
 
 /** Nomes do esforço de raciocínio (o valor enviado à OpenAI segue em inglês). */
 const EFFORT_LABELS: Record<string, string> = { none: "nenhum", low: "baixo", medium: "médio", high: "alto" };
+
+type RoleId = (typeof AI_ROLES)[number]["id"];
+const ROLE_BY_ID = Object.fromEntries(AI_ROLES.map((r) => [r.id, r])) as Record<RoleId, (typeof AI_ROLES)[number]>;
+
+/** Agrupamento dos 12 papéis por afinidade e similaridade de tarefa. */
+const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; adjusts: string; info: string }[] = [
+  {
+    id: "sintese",
+    name: "Síntese e raciocínio",
+    roles: ["compreensao", "raciocinio"],
+    adjusts: "Dossiê, Desambiguação, Foco, Relação e Tabelas",
+    info: "Redação densa a partir da base canônica e comparação entre conceitos.",
+  },
+  {
+    id: "cards",
+    name: "Cards, Sistematização e Grafo",
+    roles: ["secoes", "sistematizacao", "grafo"],
+    adjusts: "Seções dos cards, Sistematização e Grafo",
+    info: "Cards das abas (Terminologia, Compreensão, Interrelações, Neologia, Termos Associados), seções da Sistematização e temas/descrições do Grafo.",
+  },
+  {
+    id: "orquestracao",
+    name: "Orquestração e leitura",
+    roles: ["orquestrador", "leitura"],
+    adjusts: "Orquestrador (roteiro/revisão) e Leitura da consulta",
+    info: "Interpretação inicial da pergunta na Porteira, roteiro das abas e revisão final dos cards.",
+  },
+  {
+    id: "porteira",
+    name: "Porteira, sinônimos e ponte",
+    roles: ["corretor", "conferencia", "conferencia2", "ponte", "raro"],
+    adjusts: "Corretor, Conferência no corpus (1ª/2ª), Ponte e Sinônimos",
+    info: "Etapas auxiliares de normalização, busca de formas no corpus, ponte terminológica e expansão de sinônimos.",
+  },
+];
 
 function same(a: unknown, b: unknown): boolean {
   const k = (v: unknown) => JSON.stringify(Array.isArray(v) ? [...v].sort() : v ?? null);
@@ -297,8 +332,18 @@ export function SettingsPanel({
   const visibleSelected = visibleSources.filter((s) => selected.includes(s.indexId)).length;
   // os esforços que o modelo escolhido aceita; ao trocar de modelo, o esforço que ele não aceita vira o padrão
   const efforts = (model: string) => effortsFor(options, model).map((e) => ({ value: e, label: EFFORT_LABELS[e] ?? e }));
-  const setModel = (k: keyof Settings) => (v: string) =>
-    setSettings(options ? fitToOptions({ ...settings, [k]: v }, options) : { ...settings, [k]: v });
+  const setGroupModel = (roleIds: readonly RoleId[]) => (v: string) => {
+    if (v === "__mixed__") return;
+    const next: Settings = { ...settings };
+    for (const id of roleIds) next[ROLE_BY_ID[id].model] = v;
+    setSettings(options ? fitToOptions(next, options) : next);
+  };
+  const setGroupEffort = (roleIds: readonly RoleId[]) => (v: string) => {
+    if (v === "__mixed__") return;
+    const next: Settings = { ...settings };
+    for (const id of roleIds) next[ROLE_BY_ID[id].effort] = v;
+    setSettings(options ? fitToOptions(next, options) : next);
+  };
   const models = (options?.models ?? [settings.model]).map((m) => ({ value: m, label: m }));
   const type = settings.searchType;
 
@@ -473,11 +518,16 @@ export function SettingsPanel({
                 { value: "source_order", label: "Início" },
               ]} />
           </Block>
-          <Block label="Exibir na ordem" info="Depois de escolhidos: na ordem em que aparecem na obra ou do mais relevante ao menos.">
+          <Block label="Exibição na ordem" info="Depois de escolhidos: na ordem em que aparecem na obra ou do mais relevante ao menos.">
             <Segmented full compact value={settings.displayOrder} onChange={(v) => set("displayOrder", v)}
               options={[{ value: "source", label: "Da obra" }, { value: "relevance", label: "Relevância" }]} />
           </Block>
         </>}
+        {advanced && (
+          <Block label="Exibição das abas" info="Linhas: um card por linha. Cards: vários por linha. Texto: corrido, sem cards. Vale para todas as abas, menos Grafos; cada aba tem seu próprio seletor.">
+            <Segmented full compact value={settings.viewMode} onChange={(v) => set("viewMode", v)} options={VIEW_MODES} />
+          </Block>
+        )}
       </Group>
 
       {advanced && <>
@@ -512,13 +562,6 @@ export function SettingsPanel({
           <Row label="Itens por lista" info="Teto de itens de cada lista do Dossiê (Características, Contextos, Relações) e de cada bloco das analogias (Parafatos, Atributos, Antagônicos, Campos). É teto, não meta: só entra item que a base temática do bloco sustenta.">
             <Stepper value={settings.compItems ?? 12} min={4} max={30} onChange={(v) => set("compItems", v)} />
           </Row>
-          <SubHead title="Sistematização" />
-          <Switch
-            label="Aba Sistematização"
-            info="O tema nas seções técnicas (Definologia, Caracterologia, Taxologia… Remissiologia), em chamadas próprias à IA: a Decisions API põe cada trecho na seção a que mais serve, um roteiro diz o foco de cada seção e cada seção é redigida à parte, em paralelo. A Remissiologia sai dos verbetes e pensatas da base de entrada. Sem busca própria no corpus: a seção sem trechos da pesquisa não é redigida."
-            checked={settings.sistematizacao ?? true}
-            onChange={(v) => set("sistematizacao", v)}
-          />
           <SubHead title="Vários conceitos" />
           <Switch
             label="Tabelas comparativas"
@@ -526,22 +569,16 @@ export function SettingsPanel({
             checked={settings.comparisonTables ?? true}
             onChange={(v) => set("comparisonTables", v)}
           />
-          <SubHead title="Geral" />
+          <SubHead title="Revisão" />
           <Switch
             label="Revisão do Orquestrador"
             info="No fim, o Orquestrador lê o resumo de cada card de conteúdo e aprova ou manda refazer, com o motivo e uma instrução (uma rodada, até 3 cards; o card refeito pode ler uma base temática um pouco maior). O veredito fica no verso de cada card. Uma chamada a mais por conceito, e as dos cards refeitos."
             checked={settings.orchestratorReview ?? true}
             onChange={(v) => set("orchestratorReview", v)}
           />
-          <Switch
-            label="Respostas em cache"
-            info="Vale para todas as chamadas à IA (porteira, base, redação, grafo), inclusive as notas da Decisions (cada trecho já avaliado com a mesma pergunta). Repetir a mesma pergunta ao modelo reaproveita a resposta guardada (sem custo). Desligue para pedir tudo de novo."
-            checked={settings.llmCache ?? true}
-            onChange={(v) => set("llmCache", v)}
-          />
         </Group>
 
-        <Group tone="teal" icon={<LayoutGrid size={11} />} title="Abas extras e exibição" {...gp("extra")}>
+        <Group tone="teal" icon={<LayoutGrid size={11} />} title="Abas extras e sistema" {...gp("extra")}>
           <Row label="Verbetes e pensatas" info="Quantos sugerir em cada vitrine (abas Verbetes e Pensatas), escolhidos entre os parágrafos que a pesquisa encontrou na Enciclopédia e no Léxico de Ortopensatas, pela nota da IA; sem a obra entre as fontes, a vitrine fica vazia. 0 = sem vitrines.">
             <Stepper value={settings.showcaseTotal ?? 12} min={0} max={60} onChange={(v) => set("showcaseTotal", v)} />
           </Row>
@@ -554,9 +591,13 @@ export function SettingsPanel({
             checked={settings.graphPrefetch}
             onChange={(v) => set("graphPrefetch", v)}
           />
-          <Block label="Exibição" info="Linhas: um card por linha. Cards: vários por linha. Texto: corrido, sem cards. Vale para todas as abas, menos Grafos; cada aba tem seu próprio seletor.">
-            <Segmented full compact value={settings.viewMode} onChange={(v) => set("viewMode", v)} options={VIEW_MODES} />
-          </Block>
+          <SubHead title="Sistema" />
+          <Switch
+            label="Respostas em cache"
+            info="Vale para todas as chamadas à IA (porteira, base, redação, grafo), inclusive as notas da Decisions (cada trecho já avaliado com a mesma pergunta). Repetir a mesma pergunta ao modelo reaproveita a resposta guardada (sem custo). Desligue para pedir tudo de novo."
+            checked={settings.llmCache ?? true}
+            onChange={(v) => set("llmCache", v)}
+          />
         </Group>
       </>}
 
@@ -573,14 +614,22 @@ export function SettingsPanel({
             Padrões indicados
           </button>
         </div>
-        {AI_ROLES.map((r) => {
-          const model = settings[r.model] ?? defaults[r.model] ?? "";
+        {MODEL_GROUPS.map((g) => {
+          const groupModels = [...new Set(g.roles.map((id) => settings[ROLE_BY_ID[id].model] ?? defaults[ROLE_BY_ID[id].model] ?? ""))];
+          const groupEfforts = [...new Set(g.roles.map((id) => settings[ROLE_BY_ID[id].effort] ?? defaults[ROLE_BY_ID[id].effort] ?? ""))];
+          const mixedModel = groupModels.length > 1;
+          const mixedEffort = groupEfforts.length > 1;
+          const modelVal = mixedModel ? "__mixed__" : groupModels[0];
+          const effortVal = mixedEffort ? "__mixed__" : groupEfforts[0];
+          const effortRefModel = mixedModel ? (settings[ROLE_BY_ID[g.roles[0]].model] ?? defaults[ROLE_BY_ID[g.roles[0]].model] ?? "") : modelVal;
+          const modelOpts = mixedModel ? [{ value: "__mixed__", label: "Misto (padrão)" }, ...models] : models;
+          const effortOpts = mixedEffort ? [{ value: "__mixed__", label: "Misto" }, ...efforts(effortRefModel)] : efforts(effortRefModel);
           return (
-            <Block key={r.id} label={r.name} info={r.info}>
+            <Block key={g.id} label={g.name} info={g.info}>
+              <p className="-mt-0.5 text-[10.5px] leading-snug text-muted">Ajusta: {g.adjusts}</p>
               <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-1">
-                <MiniSelect label={`Modelo · ${r.name}`} value={model} onChange={setModel(r.model)} options={models} />
-                <MiniSelect label={`Esforço · ${r.name}`} value={settings[r.effort] ?? defaults[r.effort] ?? ""}
-                  onChange={(v) => set(r.effort, v)} options={efforts(model)} />
+                <MiniSelect label={`Modelo · ${g.name}`} value={modelVal} onChange={setGroupModel(g.roles)} options={modelOpts} />
+                <MiniSelect label={`Esforço · ${g.name}`} value={effortVal} onChange={setGroupEffort(g.roles)} options={effortOpts} />
               </div>
             </Block>
           );

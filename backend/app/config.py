@@ -104,7 +104,7 @@ DEFAULTS = {
     # modelo dos cards de raciocínio: Relação, Tabelas e Foco (a Desambiguação usa o das seções desde a 1.4.215) ("" = o modelo principal); o terra é o
     # indicado pela OpenAI para escrita a partir do material dado, pela metade do preço do sol (02/11)
     "reasoningModel": "gpt-6.1-terra",
-    "compModel": "gpt-6-luna",  # modelo do dossiê (ajuste próprio)
+    "compModel": "gpt-6.1-terra",  # modelo do dossiê (síntese central de até 200 trechos)
     "compEffort": "medium",  # esforço do dossiê
     "searchType": "hybrid",  # lexical | semantic | hybrid (1.4.219: híbrida por padrão, para a Busca semântica)
     "lexicalMatch": "auto",  # auto (como digitado) | all (todas as palavras) | any (qualquer uma) | phrase (frase exata)
