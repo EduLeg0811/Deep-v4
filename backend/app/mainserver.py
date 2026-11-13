@@ -23,6 +23,7 @@ from requests.adapters import HTTPAdapter
 
 from .config import (DECISIONS_MAX_CONCURRENT, HTTP_TIMEOUT, LLM_CACHE_DIR, LLM_CACHE_TTL_DAYS, LLM_MAX_CONCURRENT,
                      LLM_TIMEOUT, MAINSERVER_URL, VECTOR_STORE_ID, VECTOR_STORE_LABEL)
+from .encyclopedia import EC, EC_AUTHORS, EC_WV, in_division
 
 _session = requests.Session()
 # Várias etapas consultam o MainServer em paralelo (até ~20 threads): pool maior evita reabrir conexões.
@@ -248,7 +249,17 @@ def health() -> dict[str, Any]:
 
 def lexical_sources() -> list[dict[str, Any]]:
     data = _check(_session.get(_url("/api/lexical/sources"), timeout=HTTP_TIMEOUT), "fontes léxicas")
-    return data.get("sources") or []
+    sources = list(data.get("sources") or [])
+    ids = {s.get("indexId") for s in sources}
+    ec_src = next((s for s in sources if s.get("indexId") == EC), None)
+    if ec_src:
+        if EC_WV not in ids:
+            sources.append({**ec_src, "indexId": EC_WV, "id": EC_WV,
+                            "label": "Enciclopédia da Conscienciologia — Waldo Vieira"})
+        if EC_AUTHORS not in ids:
+            sources.append({**ec_src, "indexId": EC_AUTHORS, "id": EC_AUTHORS,
+                            "label": "Enciclopédia da Conscienciologia — Demais autores"})
+    return sources
 
 
 def term_context(term: str, mode: str = "full", version: str = "active") -> dict[str, Any]:
@@ -262,24 +273,38 @@ def term_context(term: str, mode: str = "full", version: str = "active") -> dict
 def occurrences(term: str, source_id: str, page_size: int, ordering: str = "bm25", whole: int = 0) -> dict[str, Any]:
     """Parágrafos completos que contêm o termo, numa fonte, com total e metadados. O MainServer devolve até 200 por
     página: acima disso, as páginas seguintes vêm pelo cursor, até `page_size` ou o fim. Se a obra tem até `whole`
-    parágrafos com o termo, vêm todos."""
+    parágrafos com o termo, vêm todos. Para divisões virtuais da Enciclopédia (`ec_wv`/`ec_authors`), consulta `ec` e
+    filtra pelo autor."""
+    is_div = source_id in (EC_WV, EC_AUTHORS)
+    actual_id = EC if is_div else source_id
     want = max(1, int(page_size), int(whole))
-    payload = {"term": term, "sourceIds": [source_id], "ordering": ordering, "pageSize": min(200, want)}
+    req_page = 200 if is_div else min(200, want)
+    payload = {"term": term, "sourceIds": [actual_id], "ordering": ordering, "pageSize": req_page}
     data = _check(
         _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
         f"busca léxica em {source_id}",
     )
     if int(data.get("totalFound") or 0) > whole:
         want = max(1, int(page_size))
-    rows = list(data.get("results") or [])
-    while len(rows) < want and data.get("nextCursor"):
-        payload = {**payload, "cursor": data["nextCursor"], "pageSize": min(200, want - len(rows))}
+    raw_rows = list(data.get("results") or [])
+    rows = [r for r in raw_rows if in_division(r, source_id)] if is_div else raw_rows
+    seen_cursors: set[str] = set()
+    cursor = str(data.get("nextCursor") or "")
+    while len(rows) < want and cursor and raw_rows and cursor not in seen_cursors:
+        seen_cursors.add(cursor)
+        next_page = 200 if is_div else min(200, want - len(rows))
+        payload = {**payload, "cursor": cursor, "pageSize": next_page}
         data = _check(
             _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
             f"busca léxica em {source_id}",
         )
-        rows += data.get("results") or []
-    return {**data, "results": rows[:want]}
+        raw_rows = list(data.get("results") or [])
+        rows += [r for r in raw_rows if in_division(r, source_id)] if is_div else raw_rows
+        cursor = str(data.get("nextCursor") or "")
+    out = {**data, "results": rows[:want]}
+    if is_div and not cursor:
+        out["totalFound"] = len(rows)
+    return out
 
 
 def occurrences_forms(term: str, variants: list[str], page_size: int = 100, cursor: str = "",
@@ -315,15 +340,18 @@ def occurrences_multi(term: str, source_ids: list[str], page_size: int = 200, or
 
 def boolean_search(query: str, source_id: str, limit: int) -> dict[str, Any]:
     """Busca booleana (& | ! "frase" curinga*) numa obra — o mecanismo de `/api/lexical/search`."""
+    is_div = source_id in (EC_WV, EC_AUTHORS)
+    actual_id = EC if is_div else source_id
+    req_limit = max(int(limit), 200) if is_div else int(limit)
     data = _check(
-        _session.post(_url("/api/lexical/search"), json={"book": source_id, "term": query, "limit": int(limit)},
+        _session.post(_url("/api/lexical/search"), json={"book": actual_id, "term": query, "limit": req_limit},
                       timeout=HTTP_TIMEOUT),
         f"busca booleana em {source_id}",
     )
     results = []
     for row in data.get("results") or []:
         md = dict(row.get("data") or {})
-        results.append({
+        item = {
             "id": f"{source_id}:{row.get('row')}",
             "row": row.get("row"),
             "title": row.get("title") or md.get("title"),
@@ -331,8 +359,12 @@ def boolean_search(query: str, source_id: str, limit: int) -> dict[str, Any]:
             "text": md.get("text") or row.get("text"),
             "score": 0,
             "metadata": md,
-        })
-    return {"totalFound": int(data.get("totalFound") or 0), "results": results}
+        }
+        if is_div and not in_division(item, source_id):
+            continue
+        results.append(item)
+    total = len(results) if is_div else int(data.get("totalFound") or 0)
+    return {"totalFound": total, "results": results[:int(limit)]}
 
 
 def paragraphs(source_id: str, after_id: int, limit: int) -> list[dict[str, Any]]:
@@ -347,21 +379,27 @@ def paragraphs(source_id: str, after_id: int, limit: int) -> list[dict[str, Any]
 
 def occurrences_all(term: str, source_id: str, ordering: str = "bm25", max_items: int = 1000) -> dict[str, Any]:
     """Pagina pelo cursor até `max_items` resultados."""
+    is_div = source_id in (EC_WV, EC_AUTHORS)
+    actual_id = EC if is_div else source_id
     items: list[dict[str, Any]] = []
     cursor = ""
+    seen_cursors: set[str] = set()
     total = 0
     while True:
-        payload = {"term": term, "sourceIds": [source_id], "ordering": ordering, "pageSize": 200, "cursor": cursor}
+        payload = {"term": term, "sourceIds": [actual_id], "ordering": ordering, "pageSize": 200, "cursor": cursor}
         data = _check(
             _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
             f"busca léxica em {source_id}",
         )
         total = int(data.get("totalFound") or 0)
-        items.extend(data.get("results") or [])
-        cursor = data.get("nextCursor") or ""
-        if not cursor or len(items) >= max_items:
+        raw_rows = list(data.get("results") or [])
+        items.extend([r for r in raw_rows if in_division(r, source_id)] if is_div else raw_rows)
+        next_cursor = str(data.get("nextCursor") or "")
+        if not next_cursor or not raw_rows or next_cursor in seen_cursors or len(items) >= max_items:
             break
-    return {"totalFound": total, "results": items[:max_items]}
+        seen_cursors.add(next_cursor)
+        cursor = next_cursor
+    return {"totalFound": len(items) if is_div and not cursor else total, "results": items[:max_items]}
 
 
 def semantic_overview(

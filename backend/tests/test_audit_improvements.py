@@ -322,3 +322,50 @@ def test_graph_dossie_relations_direcao_e_ruido_locucao():
     assert graph._is_noisy_locucao("direito cósmico", ["locução"]) is False
     assert graph._is_noisy_locucao("paradireito significa", ["conceito"]) is False
 
+
+def test_mainserver_occurrences_nao_entra_em_loop_e_filtra_ec_wv(monkeypatch):
+    from app import mainserver as ms
+
+    calls = []
+
+    class FakeResp:
+        ok = True
+        status_code = 200
+
+        def __init__(self, data):
+            self._data = data
+
+        def json(self):
+            return self._data
+
+    def fake_post(url, json=None, timeout=None):
+        calls.append((url, json))
+        if len(calls) <= 2:
+            # Simula resposta com 0 resultados mas nextCursor repetido (loop infinito antigo)
+            return FakeResp({"totalFound": 266, "results": [], "nextCursor": "same-cursor"})
+        return FakeResp({"totalFound": 2, "results": [
+            {"sourceId": "ec", "title": "A", "metadata": {"author": "Waldo Vieira"}},
+            {"sourceId": "ec", "title": "B", "metadata": {"author": "Outro Autor"}},
+        ], "nextCursor": ""})
+
+    monkeypatch.setattr(ms._session, "post", fake_post)
+    out = ms.occurrences("paradireito", "ec_wv", 5)
+    assert len(calls) == 1  # para imediatamente quando raw_rows vem vazio
+    assert out["results"] == []
+
+    calls.clear()
+    # Agora força o 3º retorno direto:
+    def fake_post_ec(url, json=None, timeout=None):
+        calls.append((url, json))
+        return FakeResp({"totalFound": 2, "results": [
+            {"sourceId": "ec", "title": "A", "metadata": {"author": "Waldo Vieira"}},
+            {"sourceId": "ec", "title": "B", "metadata": {"author": "Outro Autor"}},
+        ], "nextCursor": ""})
+
+    monkeypatch.setattr(ms._session, "post", fake_post_ec)
+    out2 = ms.occurrences("paradireito", "ec_wv", 5)
+    assert calls[0][1]["sourceIds"] == ["ec"]
+    assert [r["title"] for r in out2["results"]] == ["A"]
+    assert out2["totalFound"] == 1
+
+
