@@ -47,35 +47,53 @@ const EFFORT_LABELS: Record<string, string> = { none: "nenhum", low: "baixo", me
 type RoleId = (typeof AI_ROLES)[number]["id"];
 const ROLE_BY_ID = Object.fromEntries(AI_ROLES.map((r) => [r.id, r])) as Record<RoleId, (typeof AI_ROLES)[number]>;
 
-/** Agrupamento dos 12 papéis por afinidade e similaridade de tarefa. */
-const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; adjusts: string; info: string }[] = [
+/** Agrupamento dos 12 papéis: apenas os que compartilham o mesmo modelo e esforço padrão ficam juntos;
+ * os que têm modelo ou esforço próprio ficam em controles separados (zero «Misto» no padrão). */
+const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; adjusts?: string; info: string }[] = [
   {
     id: "sintese",
     name: "Síntese e raciocínio",
     roles: ["compreensao", "raciocinio"],
     adjusts: "Dossiê, Desambiguação, Foco, Relação e Tabelas",
-    info: "Redação densa a partir da base canônica e comparação entre conceitos.",
+    info: "Redação densa a partir da base canônica e comparação entre conceitos (padrão: gpt-6.1-terra · médio).",
   },
   {
     id: "cards",
-    name: "Cards, Sistematização e Grafo",
-    roles: ["secoes", "sistematizacao", "grafo"],
-    adjusts: "Seções dos cards, Sistematização e Grafo",
-    info: "Cards das abas (Terminologia, Compreensão, Interrelações, Neologia, Termos Associados), seções da Sistematização e temas/descrições do Grafo.",
+    name: "Cards e Grafo",
+    roles: ["secoes", "grafo"],
+    adjusts: "Seções dos cards e Grafo",
+    info: "Cards das abas (Terminologia, Compreensão, Interrelações, Neologia, Termos Associados) e temas/descrições do Grafo (padrão: gpt-6-luna · baixo).",
   },
   {
-    id: "orquestracao",
-    name: "Orquestração e leitura",
-    roles: ["orquestrador", "leitura"],
-    adjusts: "Orquestrador (roteiro/revisão) e Leitura da consulta",
-    info: "Interpretação inicial da pergunta na Porteira, roteiro das abas e revisão final dos cards.",
+    id: "sistematizacao",
+    name: "Sistematização",
+    roles: ["sistematizacao"],
+    info: ROLE_BY_ID.sistematizacao.info,
   },
   {
-    id: "porteira",
-    name: "Porteira, sinônimos e ponte",
-    roles: ["corretor", "conferencia", "conferencia2", "ponte", "raro"],
-    adjusts: "Corretor, Conferência no corpus (1ª/2ª), Ponte e Sinônimos",
-    info: "Etapas auxiliares de normalização, busca de formas no corpus, ponte terminológica e expansão de sinônimos.",
+    id: "orquestrador",
+    name: "Orquestrador",
+    roles: ["orquestrador"],
+    info: ROLE_BY_ID.orquestrador.info,
+  },
+  {
+    id: "porteira_aux",
+    name: "Porteira, ponte e sinônimos",
+    roles: ["leitura", "conferencia", "ponte", "raro"],
+    adjusts: "Leitura da consulta, Conferência (1ª), Ponte e Sinônimos",
+    info: "Etapas rápidas de interpretação na Porteira, 1ª conferência no corpus, ponte terminológica e sinônimos do conceito (padrão: gpt-6-luna · baixo).",
+  },
+  {
+    id: "corretor",
+    name: "Corretor e sinônimos",
+    roles: ["corretor"],
+    info: ROLE_BY_ID.corretor.info,
+  },
+  {
+    id: "conferencia2",
+    name: "Conferência · 2ª tentativa",
+    roles: ["conferencia2"],
+    info: ROLE_BY_ID.conferencia2.info,
   },
 ];
 
@@ -626,7 +644,7 @@ export function SettingsPanel({
           const effortOpts = mixedEffort ? [{ value: "__mixed__", label: "Misto" }, ...efforts(effortRefModel)] : efforts(effortRefModel);
           return (
             <Block key={g.id} label={g.name} info={g.info}>
-              <p className="-mt-0.5 text-[10.5px] leading-snug text-muted">Ajusta: {g.adjusts}</p>
+              {g.adjusts && <p className="-mt-0.5 text-[10.5px] leading-snug text-muted">Ajusta: {g.adjusts}</p>}
               <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-1">
                 <MiniSelect label={`Modelo · ${g.name}`} value={modelVal} onChange={setGroupModel(g.roles)} options={modelOpts} />
                 <MiniSelect label={`Esforço · ${g.name}`} value={effortVal} onChange={setGroupEffort(g.roles)} options={effortOpts} />
