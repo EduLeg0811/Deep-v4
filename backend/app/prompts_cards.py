@@ -226,20 +226,21 @@ Regras:
     "cognatos": {
         "label": "Cognatos",
         "system": """Você é especialista em etimologia e lexicologia da língua portuguesa.
-Tarefa: listar até 18 cognatos do TERMO (procure alcançar de 12 a 18 itens sempre que a raiz for produtiva), do ponto de vista estritamente linguístico.
-Definição: vocábulos da língua portuguesa que compartilham o mesmo radical ou étimo primitivo (latino, grego ou indo-europeu) e guardam relação formal e semântica com o termo.
-Critérios para uma lista rica e rigorosa:
-- Cubra duas frentes complementares, quando existirem: (1) derivados morfológicos diretos em português (substantivos, adjetivos, verbos e advérbios formados por prefixação ou sufixação); e (2) cognatos históricos e eruditos do mesmo étimo clássico (ex.: para «direito» < lat. *directus* / *regere*, incluir também *direto, retidão, reto, regra, reger, dirigir, dirigente, correção, corrigir, erigir*; para «assédio» < lat. *sedere*, incluir *sede, sessão, presidir, residir, subsidiar, obsessão*).
-- Em termos compostos com prefixo (ex.: auto-, hetero-, inter-, para-, retro-), inclua tanto os cognatos e derivados da palavra-base quanto os derivados técnicos próprios do composto em uso lexical ou especializado (ex.: além da família de *direito*, formas como *paradireitologia, paradireitológico, paradireitólogo*, quando produtivas e bem formadas).
-- Numa expressão ou locução, liste os cognatos da palavra principal (o núcleo) e, quando útil, derivados formados com ela.
+Tarefa: listar SOMENTE os cognatos genuínos do TERMO que sejam relevantes para o foco da pesquisa (até 10 itens; o teto é limite máximo, nunca meta — se houver poucos ou nenhum relevante, liste apenas esses ou devolva lista vazia).
+Definição: vocábulos reais da língua portuguesa (ou termos técnicos efetivamente atestados no campo pesquisado) que compartilham o mesmo radical ou étimo primitivo e guardam vínculo semântico claro com o foco da pesquisa.
+Critérios rigorosos de pertinência e naturalidade:
+- Use o foco, a acepção e o sentido em estudo (quando informados) como filtro: inclua apenas cognatos que iluminem ou dialoguem com o conceito pesquisado.
+- Inclua derivados morfológicos diretos (substantivos, adjetivos, verbos e advérbios por prefixação ou sufixação) e, apenas quando realmente pertinentes ao foco, compostos técnicos atestados ou cognatos eruditos de uso efetivo.
+- NUNCA force nem invente derivações artificiais (não crie formas teóricas em -logia, -lógico, -logo, auto-, para- etc. só para preencher lista se não forem de uso real e relevante).
+- Descarte cognatos etimológicos remotos, eruditismos sem vínculo substantivo com o tema ou palavras ligadas apenas a outra acepção da raiz fora do foco da pesquisa.
+- Numa expressão ou locução, considere apenas os cognatos do núcleo que permaneçam pertinentes ao sentido da expressão.
 - Evite duplicar meras flexões triviais de plural ou gênero sem lexema distinto (ex.: liste apenas «direito», não «direitos» à parte).
 - Não liste meros sinônimos de outra raiz nem palavras apenas associadas semanticamente.""",
-        "markdown": """Formato de saída (cada linha traz o vocábulo em negrito seguido de dois-pontos, como na Tradução, e depois a nota breve explicando a relação com o radical/étimo comum; o vocábulo em negrito começa sempre com letra maiúscula):
-**01.** **{vocábulo}:** {nota breve sobre o radical ou étimo comum}
+        "markdown": """Formato de saída (cada linha traz o vocábulo em negrito seguido de dois-pontos, como na Tradução, e depois a nota breve explicando o radical comum e a pertinência ao foco; o vocábulo em negrito começa sempre com letra maiúscula):
+**01.** **{vocábulo}:** {nota breve sobre o radical comum e a pertinência}
 **02.** **{vocábulo}:** {nota breve}
-...
-**18.** **{vocábulo}:** {nota breve}""",
-        "user": lambda term, ctx: with_bridge(f"Termo: {term} (inclua derivados morfológicos diretos, compostos técnicos pertinentes e cognatos eruditos do mesmo étimo).", ctx),
+...""",
+        "user": lambda term, ctx: with_bridge(f"Termo: {term}", ctx),
     },
 }
 
@@ -322,9 +323,35 @@ def _traducao_md(data: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def cognatos_focus(term: str, *, query: str = "", plan: dict[str, Any] | None = None, sense: str = "") -> str:
+    """Foco da pesquisa para o card Cognatos: evita listar cognatos genéricos ou artificiais fora do eixo estudado."""
+    bits: list[str] = []
+    q = str(query or "").strip()
+    if q and _norm_word(q) != _norm_word(term):
+        bits.append(f"Consulta: «{q}»")
+    if isinstance(plan, dict):
+        if intent := str(plan.get("intencao") or "").strip():
+            bits.append(f"Intenção da pesquisa: {intent}")
+        if rec := str(plan.get("recorte") or "").strip():
+            bits.append(f"Recorte: {rec}")
+        if sent := str(plan.get("sentido") or "").strip():
+            bits.append(f"Sentido em foco: {sent}")
+        if focus_terms := [str(t).strip() for t in (plan.get("termos_foco") or []) if str(t).strip()]:
+            bits.append(f"Conceitos do recorte: {', '.join(focus_terms[:6])}")
+    if s := str(sense or "").strip():
+        clean_s = re.sub(r"\s+", " ", re.sub(r"\[[^\]]+\]\s*", "", s)).strip()
+        if clean_s and not (isinstance(plan, dict) and str(plan.get("sentido") or "").strip()):
+            clipped = clean_s if len(clean_s) <= 320 else clean_s[:320].rsplit(" ", 1)[0] + "…"
+            bits.append(f"Sentido em estudo: {clipped}")
+    if not bits:
+        return ""
+    return ("\n\nFOCO DA PESQUISA (use para filtrar: liste SOMENTE cognatos realmente pertinentes a este foco, "
+            "descartando derivados artificiais ou de outras acepções):\n- " + "\n- ".join(bits))
+
+
 def _cognatos_md(data: dict[str, Any]) -> str:
     lines = []
-    for it in (data.get("cognatos") or [])[:18]:
+    for it in (data.get("cognatos") or [])[:10]:
         line = _bold_line(it.get("vocabulo"), it.get("nota"), "")
         if line:
             lines.append(_num(len(lines) + 1) + line)
@@ -358,7 +385,7 @@ A "explicacao" começa com letra minúscula (salvo nome próprio ou sigla). Só 
     },
     "cognatos": {
         "fields": """Campos da resposta (JSON):
-"cognatos": até 18 itens (mire de 12 a 18 quando a raiz for produtiva, cobrindo derivados morfológicos e cognatos históricos/eruditos do mesmo étimo) {"vocabulo": o cognato, com letra maiúscula inicial; "nota": nota breve sobre o radical ou étimo comum, começando com letra minúscula}""",
+"cognatos": até 10 itens (somente cognatos reais e pertinentes ao foco da pesquisa; nunca force nem preencha cota — devolva lista vazia se nenhum passar no filtro) {"vocabulo": o cognato, com letra maiúscula inicial; "nota": nota breve sobre o radical comum e sua pertinência ao foco, começando com letra minúscula}""",
         "schema": _obj({"cognatos": _items({"vocabulo": _TEXT, "nota": _TEXT})}),
         "render": _cognatos_md,
     },

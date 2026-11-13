@@ -57,7 +57,7 @@ describe("FamilyView", () => {
     expect(html).not.toContain("Roda do mouse: zoom");
   });
 
-  it("só mostra Cognatos na legenda e sub-blocos em pesquisa quando há itens", () => {
+  it("omite o ramo Cognatos e a legenda fora do corpus no Mapa da família, e oculta sub-blocos vazios", () => {
     const withoutCog = renderToStaticMarkup(
       <FamilyView
         research={mockResearch()}
@@ -82,7 +82,8 @@ describe("FamilyView", () => {
         allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
       />,
     );
-    expect(withCog).toContain("cognato, fora do corpus");
+    expect(withCog).not.toContain("cognato, fora do corpus");
+    expect(withCog).not.toContain("parentes fora do corpus");
   });
 
   it("parseCognates extrai cognatos e ignora vazio", () => {

@@ -396,15 +396,27 @@ def test_specialty_form_consistente_para_especialista_feminino_e_masculino(monke
     assert "paradireitologa" in familia and "paradireitologo" in familia and "paradireitologia" in familia
 
 
-def test_cognatos_prompt_enriquecido_e_sem_jargao():
-    from app.prompts import JSON_CARDS, MODULES, _cognatos_md
+def test_cognatos_sem_forcar_e_com_foco():
+    from app.prompts import JSON_CARDS, MODULES, _cognatos_md, cognatos_focus
 
-    assert "Conscienciologia" not in str(MODULES["cognatos"]["system"])
-    assert "18" in str(MODULES["cognatos"]["system"])
-    assert "18" in str(JSON_CARDS["cognatos"]["fields"])
-    data = {"cognatos": [{"vocabulo": f"Termo{i}", "nota": f"raiz {i}"} for i in range(1, 20)]}
+    sys_prompt = str(MODULES["cognatos"]["system"])
+    fields_prompt = str(JSON_CARDS["cognatos"]["fields"])
+    assert "Conscienciologia" not in sys_prompt
+    assert "12 a 18" not in sys_prompt and "procure alcançar" not in sys_prompt
+    assert "NUNCA force" in sys_prompt and "foco da pesquisa" in sys_prompt
+    assert "mire de" not in fields_prompt and "nunca force" in fields_prompt.lower()
+    assert cognatos_focus("ofiex") == ""
+    focused = cognatos_focus(
+        "ofiex",
+        query="ofiex na interassistência",
+        plan={"intencao": "examinar o papel assistencial da ofiex", "termos_foco": ["interassistência"]},
+        sense="[LO] Oficina extrafísica voltada à assistência extrafísica.",
+    )
+    assert "FOCO DA PESQUISA" in focused and "ofiex na interassistência" in focused and "Oficina extrafísica" in focused
+    assert _cognatos_md({"cognatos": []}) == ""
+    data = {"cognatos": [{"vocabulo": f"Termo{i}", "nota": f"raiz {i}"} for i in range(1, 15)]}
     rendered = _cognatos_md(data)
-    assert len(rendered.splitlines()) == 18
+    assert len(rendered.splitlines()) == 10
 
 
 def test_neology_apply_defs_descarta_vacuo_e_guardas_sistemicas():

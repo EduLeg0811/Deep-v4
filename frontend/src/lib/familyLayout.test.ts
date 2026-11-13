@@ -28,12 +28,12 @@ function family(nComp = 3, nLoc = 2): FamilyResult {
 const branchesOf = (f: FamilyResult, cognates: string[] = []) => buildBranches(f, cognates, new Map());
 
 describe("ramos da família", () => {
-  it("separa flexões, sufixos, prefixos, compostos, locuções e cognatos, com as flexões primeiro", () => {
+  it("separa flexões, sufixos, prefixos, compostos e locuções sem incluir cognatos sem trechos no corpus", () => {
     const bs = branchesOf(family(), ["Reciclagem"]);
-    expect(bs.map((b) => b.key)).toEqual(["base", "s:ologia", "s:ologo", "composto", "locucao", "cognato", "p:auto"]);
+    expect(bs.map((b) => b.key)).toEqual(["base", "s:ologia", "s:ologo", "composto", "locucao", "p:auto"]);
     expect(bs[0].leaves.map((l) => l.term)).toEqual(["recin", "recins"]); // a cabeça à frente
-    expect(bs.find((b) => b.key === "cognato")?.leaves[0]).toMatchObject({ term: "reciclagem", dashed: true });
-    expect(bs.map((b) => groupOf(b.key))).toEqual(["base", "suf", "suf", "jun", "jun", "jun", "pre"]);
+    expect(bs.find((b) => b.key === "cognato")).toBeUndefined();
+    expect(bs.map((b) => groupOf(b.key))).toEqual(["base", "suf", "suf", "jun", "jun", "pre"]);
   });
 
   it("guarda no ramo no máximo 7 folhas à vista, e as outras em `hidden`", () => {
@@ -89,6 +89,13 @@ describe("mapa horizontal", () => {
     const tall = layoutFunnel(bs, all, false, 0.5);
     expect(wide.w / wide.h).toBeGreaterThan(tall.w / tall.h);
     expect(wide.band!.w).toBeGreaterThan(tall.band!.w);
+  });
+
+  it("mantém a faixa de junções e locuções próxima ao corpo central", () => {
+    const out = layoutFunnel(branchesOf(family(4, 3)), new Set(), false, 1.5);
+    const rb = out.cy + out.radH / 2;
+    expect(out.band).not.toBeNull();
+    expect(out.bandY - rb).toBeLessThanOrEqual(80);
   });
 
   it("sem junções nem locuções não há faixa", () => {

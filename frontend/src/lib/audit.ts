@@ -105,7 +105,7 @@ export const PROMPT_SUMMARY: Record<string, string> = {
   etimologia: "Explica a origem, a formação e as raízes do termo, do ponto de vista só linguístico; não lê o corpus.",
   sinonimia: "Lista até 10 sinônimos do termo no sentido da língua geral; não lê o corpus.",
   traducao: "Traduz o termo, no sentido usual da língua, para os idiomas da lista (com a transliteração no chinês, no grego e no sânscrito); não lê o corpus.",
-  cognatos: "Lista até 10 cognatos do termo (palavras do mesmo radical), com uma nota sobre o radical comum; não lê o corpus.",
+  cognatos: "Lista somente os cognatos reais e relevantes ao foco da pesquisa (até 10, sem forçar derivados artificiais); não lê o corpus.",
   sinonimologia: "Lista até 10 sinônimos diretos do termo no sentido técnico que ele tem no corpus, sustentados pela base [T#].",
   analogias: "Um bloco da constelação analógica (Especialidades Conscienciológicas, Parafatos, Atributos e Posturas, Antagônicos): lista os itens do bloco, do mais ao menos relevante, sustentados pela base temática dele [T#]; depois, sai o item que repete um bloco anterior.",
   desambiguacao: "Nota técnica de desambiguação: as acepções do termo, os termos com que se confunde e a diferença de cada um, e o critério prático de distinção, com citações [T#].",

@@ -13,7 +13,7 @@ export interface Branch { key: string; label: string; meaning: string; tone: Ton
 export type Group = "base" | "suf" | "jun" | "pre";
 export const groupOf = (key: string): Group => (key === "base" ? "base" : key.startsWith("s:") ? "suf" : key.startsWith("p:") ? "pre" : "jun");
 
-export function buildBranches(f: FamilyResult, cognates: string[], tones: Map<string, Tone>): Branch[] {
+export function buildBranches(f: FamilyResult, _cognates: string[], tones: Map<string, Tone>): Branch[] {
   const members = f.members ?? [];
   const by = new Map(members.map((m) => [m.form, m]));
   const leaf = (m: FamilyMember): Leaf => ({ id: m.form, term: m.term, docs: m.docs, member: m });
@@ -41,10 +41,7 @@ export function buildBranches(f: FamilyResult, cognates: string[], tones: Map<st
   if (comp.length) out.push(branch("composto", "compostos", "junções com outra palavra", "lav", comp));
   const phrases = (f.phrases ?? []).map((p) => ({ id: `loc:${p.form}`, term: p.term, docs: p.docs }));
   if (phrases.length) out.push(branch("locucao", "locuções", "termos de mais de uma palavra com o radical", "sky", phrases));
-  if (cognates.length) {
-    out.push(branch("cognato", "cognatos", "parentes fora do corpus (card Cognatos)", "amber",
-      cognates.map((c) => ({ id: `cog:${c}`, term: c.toLowerCase(), dashed: true })), true));
-  }
+  // Cognatos sem ocorrência no corpus não entram no Mapa da família para não gerar ramo vazio ao ler trechos.
   const pre = split(f.prefixes, PRE_MAX);
   rest("p", pre.rest);
   for (const b of [...pre.main].reverse()) out.push(branch(`p:${b.key}`, b.label, b.meaning, tones.get(`p:${b.key}`) ?? "rose", pick(b.forms)));
@@ -54,9 +51,9 @@ export function buildBranches(f: FamilyResult, cognates: string[], tones: Map<st
 // ---------- mapa horizontal ----------
 
 export const FOLD_AT = 5; // termos visíveis num ramo recolhido
-export const ROW = 30, BGAP = 30, GROUP_GAP = 30, TITLE_ROW = 40, TOP = 18, HUB_D = 118, LEAF_D = 104, RAD_W = 170, BAR_W = 44, CH = 7.9; // CH: largura média de uma letra
+export const ROW = 28, BGAP = 20, GROUP_GAP = 22, TITLE_ROW = 34, TOP = 12, HUB_D = 110, LEAF_D = 96, RAD_W = 166, BAR_W = 44, CH = 7.9; // CH: largura média de uma letra
 // a faixa das junções e locuções, abaixo do radical: a fileira das pílulas, o espaço entre os ramos e o tronco até ela
-export const BAND_PILL = 52, BAND_GAP = 40, BAND_DROP = 44;
+export const BAND_PILL = 38, BAND_GAP = 30, BAND_DROP = 18;
 export const SIDE_TONE: Record<Group, Tone> = { pre: "rose", suf: "sage", base: "clay", jun: "lav" };
 export const SECTION_TITLE: Record<Group, string> = { pre: "PREFIXOS", base: "FLEXÕES", suf: "SUFIXOS", jun: "JUNÇÕES E LOCUÇÕES" };
 export const sideOrder = (bs: Branch[]) => [...bs].sort((a, b) => Number(a.key.endsWith(":outros")) - Number(b.key.endsWith(":outros")) || b.docs - a.docs);
@@ -78,9 +75,11 @@ export function placeColumn(groups: Group[], branches: Branch[], expanded: Set<s
   for (const g of groups) {
     const bs = sideOrder(branches.filter((b) => groupOf(b.key) === g));
     if (!bs.length) continue;
+    if (titles.length) y += GROUP_GAP; // respiro entre os blocos, sem folga sobrando após o último
     titles.push({ text: SECTION_TITLE[g], tone: SIDE_TONE[g], y: y + TITLE_ROW / 2 + 4, g });
     y += TITLE_ROW;
-    for (const b of bs) {
+    for (const [bi, b] of bs.entries()) {
+      if (bi > 0) y += BGAP;
       const all = [...b.leaves, ...b.hidden].sort((p, q) => (az ? p.term.localeCompare(q.term, "pt") : (q.docs ?? 0) - (p.docs ?? 0)));
       const foldable = all.length > FOLD_AT + 1;
       const open = !foldable || expanded.has(b.key);
@@ -95,9 +94,7 @@ export function placeColumn(groups: Group[], branches: Branch[], expanded: Set<s
         y += ROW;
       }
       items.push({ b, tone: SIDE_TONE[g], all, open, foldable, leaves, hubY, toggleY });
-      y += BGAP;
     }
-    y += GROUP_GAP; // respiro entre os blocos (Prefixos, Flexões, Sufixos, Junções)
   }
   const tw = Math.max(90, ...items.flatMap((it) => it.all.map((l) => Math.min(26, l.term.length) * CH)));
   return { titles, items, h: y, tw };
@@ -150,14 +147,16 @@ export function layoutFunnel(branches: Branch[], expanded: Set<string>, az: bool
   const left = placeColumn(["pre"], branches, expanded, az);
   const right = placeColumn(["base", "suf"], branches, expanded, az);
   const half = (tw: number) => RAD_W / 2 + HUB_D + LEAF_D + 12 + tw + 14 + BAR_W + 8 + 36 + 12;
-  const radH = Math.min(280, Math.max(140, Math.max(left.items.length, right.items.length) * 18));
-  const inner = Math.max(left.h, right.h, radH + 40);
+  const colH = Math.max(left.h, right.h);
+  // o corpo central acompanha melhor a altura das colunas para aproximar o tronco de «Junções e locuções»
+  const radH = Math.min(Math.max(220, Math.round(colH * 0.72)), Math.max(150, colH || 150));
+  const inner = Math.max(colH, radH + 16);
   const lw = half(left.tw), rw = half(right.tw);
   const layout = (band: ReturnType<typeof placeBand>) => {
     const cx = Math.max(lw, (band?.w ?? 0) / 2);
     const w = cx + Math.max(rw, (band?.w ?? 0) / 2);
     const bandY = TOP + inner + BAND_DROP;
-    return { band, cx, w, bandY, h: (band ? bandY + band.h : TOP + inner) + 46 }; // embaixo, o espaço da legenda
+    return { band, cx, w, bandY, h: (band ? bandY + band.h : TOP + inner) + 14 };
   };
   let best = layout(placeBand(branches, expanded, az, 1));
   if (best.band) {

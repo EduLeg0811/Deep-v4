@@ -7,8 +7,8 @@ from typing import Any
 
 from . import acepcao as acepcao_mod, bases, blocks, bridge, cards as cards_mod, durations, funnel, interdisciplinar, neology, radical, review as review_mod, sentido, sistematizacao, synonyms
 from . import mainserver as ms
-from .prompts import (MODULES, SER_EMPTY_NOTE, canon_system, dossie_composite, dossie_to_data, items_line,
-                      remember_article, specialties_line, specialty_line)
+from .prompts import (MODULES, SER_EMPTY_NOTE, canon_system, cognatos_focus, dossie_composite, dossie_to_data,
+                      items_line, remember_article, specialties_line, specialty_line)
 from .rerank import sense_input
 from .run_common import (CANON_TEXT, DOSSIE_TYPICAL_MS, LAYER_FORMS, LAYER_KINDS, NOTES_SHARE, RATED_TEXT,
                          SECTIONS_TYPICAL_MS, SYNONYMS_NONE_NOTE, THEMATIC_NONE_NOTE,
@@ -485,14 +485,24 @@ class ConceptSteps:
                 return [(unit, cards_mod.execute(self, unit, assoc, part=term if self.parts else ""))]
             if reads == "word":  # Terminologia: só o termo (e a ponte, no neologismo e na sigla); não espera a triagem
                 b = get_bridge()
+                focus_ctx = ""
+                if unit == "cognatos":
+                    raw_sense = self.sense_text() if hasattr(self, "sense_text") else sense
+                    focus_ctx = cognatos_focus(
+                        term,
+                        query=str(getattr(self, "query", "") or ""),
+                        plan=getattr(self, "plan", None),
+                        sense=raw_sense,
+                    )
                 payload = cards_mod.execute(
                     self, unit, lambda: _module_payload(unit, term, st, self.tagged(f"secao:{unit}"),
-                                                        extra=extras(unit) + bridge.line(unit, b, term)),
+                                                        extra=extras(unit) + bridge.line(unit, b, term) + focus_ctx),
                     part=term if self.parts else "")
                 if (sh := bridge.shown(unit, b)) and not payload.get("error"):
                     payload["bridge"] = sh
                 if not payload.get("error") and not str(payload.get("content") or "").strip() and not payload.get("note"):
-                    payload["note"] = WORD_EMPTY_NOTE  # o card vazio diz que ficou vazio (antes, nada)
+                    payload["note"] = ("Nenhum cognato pertinente ao foco da pesquisa." if unit == "cognatos"
+                                       else WORD_EMPTY_NOTE)  # o card vazio diz que ficou vazio (antes, nada)
                 return [(unit, payload)]
             if why := self.skipped(unit):
                 return [(unit, skip_payload(unit, why))]

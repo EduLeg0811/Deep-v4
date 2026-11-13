@@ -81,6 +81,7 @@ from .prompts_cards import (  # noqa: F401
     _traducao_md,
     _cognatos_md,
     analogias_task,
+    cognatos_focus,
     legacy_modules,
     module_task,
     module_user,

@@ -405,11 +405,11 @@ function FamilyHorizontalChart({ f, branches, focus, used, etymon, setHover, set
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const aspect = box.w / (0.7 * box.vh);
+  const aspect = box.w / (0.82 * box.vh);
 
   const L = useMemo(() => layoutFunnel(branches, expanded, az, aspect), [branches, expanded, az, aspect]);
-  // de início, 65% do tamanho em que o desenho caberia inteiro na largura (o zoom aproxima e afasta)
-  const boxH = Math.round(Math.max(300, 0.65 * Math.min(0.85 * box.vh, (box.w * L.h) / L.w)));
+  // preenche a largura disponível do card sem encolher o diagrama horizontal
+  const boxH = Math.round(Math.max(320, Math.min(0.84 * box.vh, (box.w * L.h) / L.w)));
   const pz = usePanZoom(L.w, L.h);
   const allLeaves = branches.flatMap((b) => [...b.leaves, ...b.hidden]);
   const maxLeaf = Math.max(1, ...allLeaves.map((l) => l.docs ?? 0));
@@ -680,7 +680,7 @@ function FamilyMapCard({ f, cognates, tones, used, labels, etymon, onResearch }:
   const [hover, setHover] = useState<Focus>(null);
   const [pinned, setPinned] = useState<Focus>(null);
   const focus = hover ?? pinned;
-  const hasCognates = cognates.length > 0;
+  const hasCognates = branches.some((b) => b.key === "cognato");
 
   return (
     <ToneCard
