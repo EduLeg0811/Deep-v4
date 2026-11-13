@@ -496,7 +496,8 @@ class ConceptSteps:
                     # o tipo de item: só fica o que é outro nome do mesmo conceito (não o vizinho, o caso particular);
                     # 1.4.228: com o sentido, onde vêm as definições («Definição. Paracérebro: cérebro extrafísico…»)
                     payload["content"], gone = synonyms.check_card(term, payload["content"], syn["text"] + "\n\n" + (sense or ""),
-                                                                         registered=thesaurus_equivalents(term))
+                                                                         registered=thesaurus_equivalents(term),
+                                                                         warn=self.warnings.add)
                     if gone:
                         payload["synonymsRemoved"] = gone
                         if not payload["content"]:
@@ -520,6 +521,8 @@ class ConceptSteps:
                 for key, payload in fut.result():
                     made[key] = payload
                     put(key, payload)
+                    if payload.get("error"):
+                        self.warnings.add(f"Card «{payload.get('label') or key}»: falha na geração ({str(payload['error'])[:120]}).")
                     done += 1
                     if not label:  # com vários conceitos, o pill vai pelo tempo de todos (finish_multi)
                         self.timed_bump("modulos", done / len(self.order), self.sections_t0, self.sections_typical)
@@ -621,7 +624,7 @@ class ConceptSteps:
         confianca: dict[str, int] = {}
         if (not nat or not pol) and self.sense_text():
             # Refinamento semântico ultra-rápido via Decisions API quando regex deixa lacuna
-            dec = sentido.classify_semantics_decisions(term, self.sense_text())
+            dec = sentido.classify_semantics_decisions(term, self.sense_text(), warn=self.warnings.add)
             nat = nat or dec.get("natureza", "")
             pol = pol or dec.get("polaridade", "")
             confianca = dec.get("confianca") or {}
@@ -714,6 +717,7 @@ class ConceptSteps:
         except Exception as exc:  # noqa: BLE001
             r["dossie"] = ""
             job.step("dossie", "error", str(exc)[:300])
+            self.warnings.add(f"Dossiê: falha na geração ({str(exc)[:120]}).")
         job.check()
 
         # as seções partiram junto com a compreensão: aqui só se espera que terminem

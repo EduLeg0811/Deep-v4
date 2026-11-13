@@ -77,6 +77,11 @@ PREFIXES = {"pre", "pos", "pro", "anti", "mini", "maxi", "mega", "auto", "hetero
             "semi", "super", "hiper", "micro", "macro", "multi", "poli", "mono", "neo", "pseudo", "proto", "contra",
             "ante", "sub", "sobre", "ultra", "omni", "cosmo", "trans", "re", "des"}
 
+_REMEDIATION_STEMS = (
+    "desassedi", "desbloquei", "desintrus", "desobss", "eliminac", "superac",
+    "profilax", "autoterap", "terapeut", "antidot", "erradicac", "neutralizac",
+    "libertac", "desconstruc", "combate a", "combate ao", "combate dos", "combate das"
+)
 _HOMEO_STEMS = (
     "orto", "cosmo", "mega", "maxi", "higio", "homeo", "amparo", "tar", "assist", "frater",
     "lucid", "teatic", "tares", "recin", "evoluc", "autodiscern", "desassombr", "reciclag",
@@ -90,11 +95,14 @@ _NOSO_STEMS = (
 
 def infer_item_polarity(form: str, group: str = "") -> str:
     """Classifica a polaridade evolutiva de uma locução ou derivado neológico:
-    'homeostatico' (traço/processo evolutivo, ortopensênico),
+    'homeostatico' (traço/processo evolutivo, ortopensênico ou de remediação),
     'nosografico' (patologia, assédio, trafar, bloqueio) ou 'neutro'."""
     f = norm(form).lower()
     if group == "sindromes":
         return "nosografico"
+    for stem in _REMEDIATION_STEMS:
+        if stem in f:
+            return "homeostatico"
     for stem in _NOSO_STEMS:
         if stem in f:
             return "nosografico"
@@ -612,6 +620,7 @@ Regras estritas:
 - Formação: decomponha o termo nos elementos que são termos ou prefixos do corpus (ex.: «tenepes» = tarefa energética pessoal; «pensene» = pen + sen + ene), com o sentido conscienciológico de cada um. Os prefixos e sufixos de uso consagrado no corpus têm esse sentido sem precisar de trecho: para- (além do físico, extrafísico: parapsiquismo, paracorpo), auto- (de si mesmo), hetero- (do outro), inter- (entre), intra- (dentro), mega-/maxi- (grande, máximo), mini- (pequeno), -logia (a especialidade que estuda). Quando a formação não for desse tipo e os trechos não a explicarem, diga só o que a forma sugere.
 - Propósito epistemológico e desconstrução: sintetize em uma a duas frases por que o termo foi cunhado ou empregado tecnicamente no corpus: que viés místico, vulgar, ambíguo ou reducionista da língua comum ele busca superar/desconstruir, ou qual precisão paradigmática (holossomática, bioenergética, evolutiva) ele introduz.
 - Proposições neológicas: quando pertinente, sugira 1 a 3 correlações neológicas ou formas derivadas potenciais segundo a matriz morfogenética da Conscienciologia (prefixos auto-, hetero-, inter-, orto-, para- etc. combinados com o núcleo do termo).
+- Ortografia: revise a grafia dos compostos e neologismos em português (ex.: mantenha vogais de ligação como em «automolestação», ou a elisão consagrada pelo corpus como em «autassédio» e «heterassédio»), evitando erros de digitação.
 - Cada afirmação apoiada num trecho termina com o número dele entre colchetes, ex.: [T3]. Só os números recebidos, e só no que o trecho de fato diz (o trecho que define o termo como «cérebro extrafísico» sustenta o para-; não cite trecho para o que ele não diz).
 - Não comente a base nem os trechos: nada de «o corpus não explica», «os trechos não dizem», «não há registro»; o card fala do termo.
 - Não redefina o conceito (a Definologia tem card próprio), não liste sinônimos nem cognatos.
@@ -628,7 +637,8 @@ Formato exato de saída:
 {Uma a duas frases explicando o objetivo técnico da cunhagem e a desconstrução semântica/precisão paradigmática}
 
 **Proposições e correlações neológicas:**
-{1 a 3 correlações neológicas potenciais ou termos derivados segundo a matriz morfogenética da Conscienciologia}"""
+- **{neologismo 1}**: {sentido breve segundo a matriz morfogenética da Conscienciologia}
+- **{neologismo 2}**: {sentido breve (1 a 3 proposições no máximo)}"""
 
 
 _ETYM_HEAD = re.compile(r"^\s*\*\*([^*:]+):?\*\*:?")

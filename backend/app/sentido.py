@@ -164,7 +164,7 @@ def infer_natureza(term: str, sense_text: str = "") -> str:
     return ""
 
 
-def classify_semantics_decisions(term: str, sense_text: str) -> dict[str, Any]:
+def classify_semantics_decisions(term: str, sense_text: str, warn: Any = None) -> dict[str, Any]:
     """Classifica semanticamente a natureza e a polaridade do conceito usando a Decisions API (gpt-6-luna),
     como refinamento de alta precisão sem tokens de saída gerados. Devolve {'natureza': ..., 'polaridade': ..., 'confianca': ...}."""
     if not term or not sense_text:
@@ -211,6 +211,8 @@ def classify_semantics_decisions(term: str, sense_text: str) -> dict[str, Any]:
                     out["confianca"][name] = round(prob * 100)
     except Exception:  # noqa: BLE001
         log.warning("Classificação via Decisions API indisponível para %r", term, exc_info=True)
+        if warn:
+            warn(f"Classificação ontológica de «{term}» (Decisions API) indisponível — usando heurística local.")
     return out
 
 

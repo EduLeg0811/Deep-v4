@@ -304,7 +304,8 @@ def definition_piece(term: str, name: str, base: str, registered: list[str] | tu
 
 
 def check_card(term: str, content: str, base: str = "",
-               registered: list[str] | tuple[str, ...] = ()) -> tuple[str, list[str]]:
+               registered: list[str] | tuple[str, ...] = (),
+               warn: Any = None) -> tuple[str, list[str]]:
     """Card Sinonimologia: de cada item, a pergunta «designa um conceito diferente?»; o vetado com clareza sai (o
     vizinho, a especialidade, o caso particular) e, na dúvida, fica; a lista é renumerada. O nome que o autor declara
     equivalente ao termo num trecho da `base` fica sem a pergunta. Devolve (conteúdo, itens retirados); sem a Decisions
@@ -329,13 +330,15 @@ def check_card(term: str, content: str, base: str = "",
     kept_by_author = {name for _, _, name in items if declared(term, name, base)}
     questions = [{"type": "predicate", "name": f"s{i}", "instructions": (
         f"Na Conscienciologia, «{name}» designa um conceito DIFERENTE de «{term}» (a especialidade que o estuda, a "
-        "área-mãe, um conceito vizinho ou irmão, uma parte, um tipo, um caso particular, um código, uma instituição, "
-        "uma técnica, uma causa, um efeito ou um atributo dele), e não outro nome do mesmo conceito?")} for i, (_, _, name) in enumerate(items)]
+        "área-mãe, um conceito vizinho ou irmão, um mecanismo psicológico correlato, uma parte, um tipo, um caso particular, "
+        "um código, uma instituição, uma técnica, uma causa, um efeito ou um atributo dele), e não outro nome do mesmo conceito?")} for i, (_, _, name) in enumerate(items)]
     # sem a definição do termo: com ela, o vizinho que a definição cita («megafraternidade») escapava do veto
     try:
         answers = ms.decide(STAGE2_INPUT, questions, timeout=ms.DECISIONS_FAST)
     except Exception:  # noqa: BLE001
         log.warning("Conferência da Sinonimologia indisponível; o card fica como veio.", exc_info=True)
+        if warn:
+            warn("Sinonimologia: conferência automática (Decisions API) indisponível — o card seguiu sem filtro de conceitos distintos.")
         if not pieces:
             return content, []
         answers = [{} for _ in items]  # sem a API, só os pedaços da definição saem

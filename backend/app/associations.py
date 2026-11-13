@@ -382,17 +382,19 @@ def associated_terms(term: str, selected: list[str], all_ids: list[str], *, mode
         cand = by_key.get(_key(norm(name))) or next(
             (c for c in cands if norm(c["term"]) in norm(name) or norm(name) in norm(c["term"])), None
         )
-        aliases = alias_map.get(cand["term"], []) if cand else []
+        if not cand:
+            continue
+        aliases = alias_map.get(cand["term"], [])
         hits: list = []
-        for k in ([cand["key"]] if cand else []) + [_key(norm(a)) for a in aliases]:
+        for k in [cand["key"]] + [_key(norm(a)) for a in aliases]:
             hits += [h for h in refs.get(k, []) if h not in hits]
         items.append({
-            "term": name,
+            "term": cand["term"],
             **({"hits": hits} if refs else {}),
             "aliases": aliases,
             "description": str(it.get("descricao") or "").strip(),
-            "cooccurrences": cand["cooccurrences"] if cand else None,
-            "corpusTotal": cand["corpusTotal"] if cand else None,
+            "cooccurrences": cand["cooccurrences"],
+            "corpusTotal": cand["corpusTotal"],
         })
     content = "\n".join(
         f"**{i:02d}.** **{it['term']}**"

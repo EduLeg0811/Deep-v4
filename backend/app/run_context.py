@@ -31,6 +31,13 @@ class ContextSteps:
             self.warnings.add(f"Glossário: sentido técnico de «{t}» indisponível agora — a pesquisa seguiu sem ele.")
             return {}
 
+    def full_glossary_context(self, t: str) -> dict[str, Any]:
+        """Consulta o glossário completo de um conceito (uso na ponte terminológica quando o modo padrão não retornou)."""
+        try:
+            return ms.term_context(t, mode="full") or {}
+        except Exception:  # noqa: BLE001
+            return {}
+
 
     def glossary_slot(self, ctx: dict[str, Any], term: str) -> dict[str, Any]:
         """O glossário de um conceito como o resultado o guarda (card Definologia: a definição principal e a fonte).

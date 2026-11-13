@@ -44,14 +44,14 @@ from .textutil import contains_term, norm, plain, term_regexes
 
 log = logging.getLogger("deepresearch.graph")
 
-RING1 = 28          # nós do anel 1 vindos do levantamento léxico e dos conceitos
-RING1_SEMANTIC = 6  # nós extras vindos da busca semântica
-RING1_VERBETES = 6  # verbetes da Enciclopédia que tratam do termo
-EXPAND_TOP = 10     # nós do anel 1 que ganham vizinhos próprios
-RING2_PER_NODE = 5
+RING1 = 18          # nós do anel 1 vindos do levantamento léxico e dos conceitos (além dos promovidos pelo Dossiê)
+RING1_SEMANTIC = 4  # nós extras vindos da busca semântica
+RING1_VERBETES = 4  # verbetes da Enciclopédia que tratam do termo
+EXPAND_TOP = 5      # nós do anel 1 que ganham vizinhos próprios
+RING2_PER_NODE = 3
 TOTALS_TOP = 30     # candidatos por nó cujo total no corpus é consultado (expansão interativa)
 RING2_TOTALS_TOP = 20  # idem no anel 2 (só RING2_PER_NODE entram; cada total custa ~35 ms em fila)
-KIND_CAP = {"família": 8, "ênfase": 8, "locução": 4, "conceito": 12}  # composição do anel 1
+KIND_CAP = {"família": 6, "ênfase": 6, "locução": 3, "conceito": 10}  # composição do anel 1
 VERIFY_TOP = 45       # termos léxicos do anel 1 que passam pelos filtros de sinônimos e de relevância
 CONCEPT_TOP = 30      # conceitos do Thesaurus por levantamento (todos passam pelo filtro de conceitos)
 RING2_CONCEPTS = 15   # conceitos verificados por nó no anel 2 e na expansão
@@ -131,11 +131,40 @@ def _paragraphs(term: str, source_ids: list[str] | None = None) -> list[dict[str
             if (not keep or (p.get("ref") or {}).get("sourceId") in keep) and contains_term(plain(p["text"]), pats)]
 
 
+# Fragmentos verbais/colocações sintáticas que não devem virar nós de conceito quando classificados só como locução.
+_LOCUCAO_VERB_NOISE = frozenset({
+    "significa", "significam", "constitui", "constituem", "representa", "representam",
+    "define", "definem", "refere", "referem", "trata", "tratam", "implica", "implicam",
+    "exige", "exigem", "permite", "permitem", "torna", "tornam", "possui", "possuem",
+    "tem", "têm", "sao", "são", "era", "eram", "foi", "foram", "sera", "será",
+    "pode", "podem", "deve", "devem", "faz", "fazem", "gera", "geram", "causa", "causam",
+    "leva", "levam", "traz", "trazem", "mostra", "mostram", "indica", "indicam",
+    "envolve", "envolvem", "inclui", "incluem", "abrange", "abrangem",
+    "compreende", "compreendem", "caracteriza", "caracterizam", "expressa", "expressam",
+    "traduz", "traduzem",
+})
+
+
+def _is_noisy_locucao(label: str, kinds_list: list[str]) -> bool:
+    if _kind(kinds_list) != "locução":
+        return False
+    return any(w in _LOCUCAO_VERB_NOISE for w in norm(label).split())
+
+
 def _rank(term: str, paras: list[dict[str, Any]], totals: _Totals, top: int, min_df: int = MIN_DF,
           concepts: bool = True) -> list[dict[str, Any]]:
     snippet_refs: dict[str, Any] = {}
     df, forms, kinds, snippets = _mine([p["text"] for p in paras], term, [p.get("ref") for p in paras], snippet_refs)
-    pool = sorted(((k, c) for k, c in df.items() if c >= min_df), key=lambda x: -x[1])[:top]
+    pool = []
+    for k, c in sorted(df.items(), key=lambda x: -x[1]):
+        if c < min_df:
+            continue
+        label = forms[k].most_common(1)[0][0]
+        if _is_noisy_locucao(label, kinds[k]):
+            continue
+        pool.append((k, c))
+        if len(pool) >= top:
+            break
     ranked: list[dict[str, Any]] = []
     if pool:
         display = {k: forms[k].most_common(1)[0][0] for k, _ in pool}
@@ -510,6 +539,40 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
         add_link(root_key, k, 0.3 + 0.4 * min(v["n"], vb_max) / vb_max, "árvore")
         added_vb += 1
 
+    # promove conceitos explícitos de «Relações conceituais» do Dossiê para o Anel 1
+    dossie_getter = res.get("_dossieGetter")
+    dossie_text = str(res.get("dossie") or (dossie_getter() if callable(dossie_getter) else "") or "")
+    dmap = dossie_relations(dossie_text) if dossie_text else {}
+    if dmap:
+        ranked_by_key = {c["key"]: c for c in ranked}
+        root_alias_keys = {_key(norm(a)) for a in root_aliases}
+        for _dnorm, (d_label, _d_rel, d_expl, d_flip) in dmap.items():
+            dk = _key(norm(d_label))
+            if not dk or dk == root_key or dk in root_alias_keys or dk in noise_keys:
+                continue
+            if dk not in nodes:
+                rc = ranked_by_key.get(dk)
+                add_node(
+                    dk,
+                    rc["term"] if rc else d_label,
+                    1,
+                    kind=_kind(rc["kinds"]) if rc else "conceito",
+                    corpusTotal=(rc["corpusTotal"] if rc else th_docs(d_label)) or None,
+                    cooccurrences=rc["cooccurrences"] if rc else None,
+                    snippet=(rc["snippet"] if rc and rc.get("snippet") else d_expl[:240]),
+                    ref=rc.get("ref") if rc else None,
+                    aliases=rc.get("aliases", []) if rc else [],
+                )
+            src, tgt = (dk, root_key) if d_flip else (root_key, dk)
+            pair = tuple(sorted((src, tgt)))
+            if pair not in links:
+                links[pair] = {"source": src, "target": tgt, "weight": 0.85, "type": "dossie"}
+            else:
+                links[pair]["source"] = src
+                links[pair]["target"] = tgt
+                if links[pair]["weight"] < 0.85:
+                    links[pair]["weight"] = 0.85
+
     # anel 2 -----------------------------------------------------------------
     expand = sorted((c for c in ring1 if c["key"] in nodes), key=lambda c: (_kind(c["kinds"]) == "locução", -c["score"]))[:EXPAND_TOP]
     node_paras: dict[str, list[dict[str, Any]]] = {root_key: root_paras}
@@ -592,16 +655,6 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
 
     # temas e descrições, e o tipo de cada ligação (ao mesmo tempo) ------------
     progress("Organizando os termos em temas e nomeando as ligações…")
-    dossie_getter = res.get("_dossieGetter")
-    dossie_text = str(res.get("dossie") or (dossie_getter() if callable(dossie_getter) else "") or "")
-    if dossie_text:
-        dmap = dossie_relations(dossie_text)
-        if dmap:
-            for k, n in nodes.items():
-                if k != root_key and norm(n["label"]) in dmap and (root_key, k) not in links and (k, root_key) not in links:
-                    add_link(root_key, k, 0.75, "dossie")
-                    nodes[k]["degree"] = nodes[k].get("degree", 0) + 1
-                    nodes[root_key]["degree"] = nodes[root_key].get("degree", 0) + 1
     labels = {k: n["label"] for k, n in nodes.items()}
     (clusters, descr), _ = parallel(
         (lambda: _themes(term, [n for n in nodes.values() if n["level"] > 0], model, effort, warnings.add, sense),),
@@ -969,7 +1022,7 @@ def _assign_themes(term: str, nodes: list[dict[str, Any]], model: str, effort: s
 # Tipo de cada ligação: o que o termo de destino é em relação ao de origem (lido como «destino é <rótulo> origem»).
 RELATIONS = [
     ("espécie", "é um tipo, modalidade ou caso particular de"),
-    ("gênero", "é a categoria mais ampla que abrange"),
+    ("gênero", "é o todo ou categoria mais ampla que abrange"),
     ("parte", "é parte, componente ou etapa de"),
     ("causa", "causa, gera ou favorece"),
     ("efeito", "é consequência ou resultado de"),
@@ -1010,26 +1063,29 @@ def _evidence(fa: list[str], fb: list[str], pool_paras: list[tuple[dict[str, Any
     return fallback
 
 
-_DOSSIE_TO_GRAPH_REL = {
-    "parte de": "parte",
-    "inclui": "parte",
-    "hiperônimo": "gênero",
-    "hipônimo": "espécie",
-    "causa": "causa",
-    "efeito": "efeito",
-    "derivado conceitual": "efeito",
-    "veículo/instrumento": "instrumento",
-    "aplicação": "instrumento",
-    "pré-requisito": "afinidade",
-    "condição": "afinidade",
+# Mapeamento de `### Relações conceituais` do Dossiê → (tipo_grafo, inverter_direcao).
+# Na UI, toda aresta é lida como «target <verbo> source». Quando `flip=True`, o termo-raiz é o sujeito (target)
+# e o termo relacionado é o objeto (source); quando `flip=False`, o termo relacionado é o sujeito (target).
+_DOSSIE_TO_GRAPH_REL: dict[str, tuple[str, bool]] = {
+    "parte de": ("parte", True),          # raiz é parte de termo → target=raiz, source=termo
+    "inclui": ("parte", False),           # raiz inclui termo → termo é parte de raiz
+    "hiperônimo": ("gênero", False),      # termo é gênero de raiz
+    "hipônimo": ("espécie", False),       # termo é espécie de raiz
+    "causa": ("causa", False),            # termo é causa de raiz
+    "efeito": ("efeito", False),          # termo é efeito de raiz
+    "derivado conceitual": ("efeito", False),
+    "veículo/instrumento": ("instrumento", False),
+    "aplicação": ("instrumento", True),   # raiz é meio/aplicação para termo
+    "pré-requisito": ("afinidade", False),
+    "condição": ("afinidade", False),
 }
 _DOSSIE_REL_LINE = re.compile(r"^\s*[-*•]\s+\*\*(.+?):\*\*\s+\*\*([^*]+?)\*\*\s+[—–-]\s+(.+)$")
 
 
-def dossie_relations(dossie_md: str) -> dict[str, tuple[str, str]]:
-    """Extrai de `### Relações conceituais` do Dossiê `{norm(termo): (tipo_grafo, explicacao)}`."""
+def dossie_relations(dossie_md: str) -> dict[str, tuple[str, str, str, bool]]:
+    """Extrai de `### Relações conceituais` do Dossiê `{norm(termo): (termo, tipo_grafo, explicacao, flip)}`."""
     in_rel = False
-    out: dict[str, tuple[str, str]] = {}
+    out: dict[str, tuple[str, str, str, bool]] = {}
     for line in (dossie_md or "").splitlines():
         s = line.strip()
         if s.startswith("### "):
@@ -1043,7 +1099,7 @@ def dossie_relations(dossie_md: str) -> dict[str, tuple[str, str]]:
         termo, raw_type, expl = m.group(1).strip(), m.group(2).strip().lower(), m.group(3).strip()
         mapped = _DOSSIE_TO_GRAPH_REL.get(raw_type)
         if termo and mapped:
-            out[norm(termo)] = (mapped, expl)
+            out[norm(termo)] = (termo, mapped[0], expl, mapped[1])
     return out
 
 
@@ -1051,17 +1107,23 @@ def _name_relations(term: str, sense: str, links: list[dict[str, Any]], labels: 
                     forms: dict[str, list[str]], pool_paras: list[tuple[dict[str, Any], str]], warn=lambda _msg: None,
                     *, root_key: str = "", dossie: str = "") -> None:
     """Grava em cada ligação o tipo de relação (`relation`) e o trecho que o mostra (`evidence`), aproveitando as
-    relações já tipadas pelo Dossiê quando disponíveis e consultando a Decisions API para as demais."""
+    relações já tipadas pelo Dossiê (com orientação corrigida) quando disponíveis e consultando a Decisions API para as demais."""
     dossie_map = dossie_relations(dossie) if dossie else {}
+    dossie_by_key = {_key(norm(v[0])): v for v in dossie_map.values()}
     asked: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for lk in links:
         a, b = lk["source"], lk["target"]
         other = b if a == root_key else (a if b == root_key else "")
-        hit = dossie_map.get(norm(labels.get(other, ""))) if other and dossie_map else None
+        hit = None
+        if other and dossie_map:
+            hit = dossie_map.get(norm(labels.get(other, ""))) or dossie_by_key.get(other)
         ev = _evidence(forms[a], forms[b], pool_paras) if a in forms and b in forms else None
         if hit:
-            lk["relation"] = hit[0]
-            lk["evidence"] = ev or {"text": hit[1], "ref": {"source": "Dossiê"}}
+            _d_label, rel, expl, flip = hit
+            lk["source"] = other if flip else root_key
+            lk["target"] = root_key if flip else other
+            lk["relation"] = rel
+            lk["evidence"] = ev or {"text": expl, "ref": {"source": "Dossiê"}}
             continue
         if ev:
             asked.append((lk, ev))

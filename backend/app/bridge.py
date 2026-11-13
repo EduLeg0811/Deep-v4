@@ -82,8 +82,8 @@ def parse(data: dict[str, Any]) -> dict[str, str] | None:
             return None
     elif not (bridge or expansion):
         return None
-    res: dict[str, str] = {"nature": nature, "expansion": expansion if nature == "sigla" else "", "bridge": bridge,
-                           "sense": str(data.get("sentido") or "").strip()}
+    res: dict[str, str] = {"nature": nature, "expansion": expansion if nature == "sigla" else "",
+                           "bridge": bridge, "sense": str(data.get("sentido") or "").strip()}
     if neossinonimo and nature in ("comum", "locucao_comum"):
         res["neossinonimo"] = neossinonimo
     if ontologia in ONTOLOGIAS:
@@ -118,14 +118,20 @@ def expansion_of(term: str, forms: list[str]) -> str:
 
 
 def with_expansion(b: dict[str, str] | None, term: str, forms: list[str]) -> dict[str, str] | None:
-    """A ponte com a forma por extenso do Thesaurus quando a IA não a deu (ela leu «recin» como neologismo e os
-    Cognatos procuraram cognatos da palavra «recin»): a etimologia e os cognatos passam a ler a forma por extenso."""
+    """A ponte com a forma por extenso do Thesaurus (ou da própria ponte/glosa) quando a IA não a deu:
+    a etimologia e os cognatos passam a ler a forma por extenso."""
     if b and b.get("expansion"):
         return b
-    full = expansion_of(term, forms)
+    cands = [*(forms or ())]
+    if b and b.get("bridge"):
+        cands.append(b["bridge"])
+    full = expansion_of(term, cands)
     if not full:
         return b
-    return {**(b or {"nature": "neologismo", "bridge": "", "sense": ""}), "expansion": full}
+    base = dict(b) if b else {"nature": "neologismo", "bridge": full, "sense": ""}
+    if not base.get("bridge"):
+        base["bridge"] = full
+    return {**base, "expansion": full}
 
 
 NATURE_PT = {"neologismo": "neologismo da Conscienciologia", "sigla": "sigla da Conscienciologia",

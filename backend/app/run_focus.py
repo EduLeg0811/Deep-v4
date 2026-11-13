@@ -164,11 +164,17 @@ class FocusSteps:
                 term, sense, base, [], self.st, self.tagged("sistema"), self.bank,
                 _cache_mode(self.st), sense_input(term, sense),
                 sources=[x for x in self.works() if x != "__none__"], found=list(base["entries"]))
+            if err := slot["sistematizacao"].get("error"):
+                self.warnings.add(f"Sistematização: {str(err)[:160]}")
+            for sec in slot["sistematizacao"].get("sections") or []:
+                if sec.get("error"):
+                    self.warnings.add(f"Sistematização ({sec.get('label') or sec.get('key')}): falha na redação ({str(sec['error'])[:120]}).")
         except Cancelled:
             raise
         except Exception as exc:  # noqa: BLE001
             log.warning("Sistematização de %r falhou", term, exc_info=True)
             slot["sistematizacao"] = {"sections": [], "error": str(exc)[:300], "ms": 0}
+            self.warnings.add(f"Sistematização: falha na execução ({str(exc)[:120]}).")
         job.touch_result()
 
 

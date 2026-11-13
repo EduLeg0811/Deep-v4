@@ -44,7 +44,7 @@ Entry = dict[str, Any]
 SECTIONS: dict[str, tuple[str, str]] = {
     "definologia": ("Definologia", "natureza, conteúdo e finalidade: o que o conceito é, segundo as fontes"),
     "caracterologia": ("Caracterologia", "traços, propriedades e características distintivas"),
-    "holossomatologia": ("Holossomatologia", "manifestação e repercussões nos veículos do holossoma (soma, energossoma, psicossoma, mentalsoma)"),
+    "holossomatologia": ("Holossomatologia", "manifestação e repercussões nos veículos do holossoma (soma/físico, energossoma/energético/chacras, psicossoma/emocional, mentalsoma/intelectual)"),
     "taxologia": ("Taxologia", "tipos, variantes, modalidades e classificações"),
     "criteriologia": ("Criteriologia", "critérios, condições, abrangência e requisitos"),
     "paratecnologia": ("Paratecnologia", "técnicas, procedimentos, modos de elaborar, aplicar e organizar"),

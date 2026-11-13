@@ -50,6 +50,7 @@ Diretrizes:
 - Classe gramatical e, nos substantivos e adjetivos, gênero e número; nas locuções, o tipo (locução substantiva, adjetiva, verbal, adverbial etc.).
 - As acepções correntes na língua (até 4), da mais à menos usual, cada uma com a rubrica de uso quando houver (fig., p.ext., téc., pop. etc.).
 - Se o termo for neologismo ou não estiver dicionarizado, diga isso e descreva o sentido que a sua formação sugere, sem atribuí-lo a autor ou doutrina.
+- Nunca repita o próprio termo definido dentro do texto da acepção (evite definição circular).
 - Sem etimologia, sinônimos, traduções nem cognatos (há seções próprias). Sem preâmbulos nem marcadores 【...】.
 
 Formato exato de saída:
@@ -97,6 +98,7 @@ Critérios:
 - Sinônimos perfeitos, quase-sinônimos ou expressões substitutivas da língua portuguesa, do mais ao menos próximo.
 - Numa expressão ou locução, os equivalentes da expressão inteira (outra expressão ou uma palavra só), não os de cada palavra isolada.
 - Se o termo tiver mais de uma acepção usual, prefira a principal; não misture sentidos sem necessidade.
+- Evite repetir várias paráfrases quase idênticas entre si; prefira variedade lexical real.
 - Não confunda sinônimos com hiperônimos vagos, categorias, causas, efeitos ou termos meramente associados.
 - Neologismo sem sinônimo consagrado: as paráfrases e expressões equivalentes que a língua oferece; menos de 10 itens, se não houver mais.
 - Sem explicações, comentários, preâmbulos nem marcadores 【...】.
@@ -116,11 +118,11 @@ Formato exato de saída:
 
 Critérios:
 - Sinônimo é OUTRO NOME DO MESMO CONCEITO. Teste de cada item: ele pode ocupar o lugar do termo numa frase do corpus sem mudar o que a frase diz? Se não pode, não entra.
-- Prefira os nomes que o próprio corpus usa no lugar do termo: o nome entre parênteses, o aposto, o «também chamado», o «ou» de equivalência («consciência ou inteligência»), a forma por extenso ou a sigla, o nome de outra língua consagrado no corpus. A EQUIVALÊNCIA QUE O AUTOR DECLARA vale como sinônimo mesmo quando, fora do corpus, o outro nome seria só uma faculdade ou aspecto do conceito: o corpus manda. Mas «A, ou seja, B», «isto é», «A é B» e «em A, ou mais tecnicamente, em B» entre a essência e um atributo, veículo ou faculdade são analogia, continência ou sede de manifestação, não sinonímia; e a forma qualificada por adjetivo restritivo iguala o outro nome a um ESTADO do termo, não ao termo. Os EQUIVALENTES REGISTRADOS NO TESAURO, quando vierem abaixo, são os primeiros candidatos, mas só entram se um trecho da base usar o nome: o tesauro aponta, o trecho confirma.
-- NEOSSINÔNIMOS CONSCIENCIOLÓGICOS: se o sinônimo for um neologismo técnico ou sigla cunhado no corpus da Conscienciologia para designar o conceito (ex.: «conscin», «dessoma», «mentalsoma», «holopensene», «proéxis», «tenepes»), coloque o nome em negrito e adicione a marca «(neossinônimo)» logo após o nome. Se for um termo ou expressão da língua comum/geral com acepção equivalente no corpus, coloque apenas o nome em negrito.
-- NÃO são sinônimos: a especialidade que o estuda (-logia), a área-mãe, conceitos vizinhos ou irmãos, partes e componentes, tipos e casos particulares, códigos, instituições e técnicas, causas, efeitos, atributos, agentes ou categorias.
+- Prefira os nomes que o próprio corpus usa no lugar do termo: o nome entre parênteses, o aposto, o «também chamado», o «ou» de equivalência («consciência ou inteligência»), a forma por extenso ou a sigla, o nome de outra língua consagrado no corpus. A EQUIVALÊNCIA QUE O AUTOR DECLARA vale como sinônimo mesmo quando, fora do corpus, o outro nome seria só uma faculdade ou aspecto do conceito: o corpus manda. Mas «A, ou seja, B», «isto é», «A é B» e «em A, ou mais tecnicamente, em B» entre a essência e um atributo, veículo ou faculdade são analogia, continência ou sede de manifestação, não sinonímia; e a forma qualificada por adjetivo restritivo iguala o outro nome a um ESTADO do termo, não ao termo. Os EQUIVALENTES REGISTRADOS NO TESAURO, quando vierem abaixo, são os primeiros candidatos, mas só entram se um trecho da base usar o nome: o tesauro aponta, o trecho confirma. Se o termo consultado for uma locução sem verbete homônimo e o SENTIDO ou os trechos indicarem o nome consagrado de um verbete ou expressão equivalente direta (ex.: «Parapsiquismo Intelectual» para «parapsiquismo mentalsomático», ou «parapercepção mentalsomática»), inclua esse equivalente com o [T#] correspondente.
+- NEOSSINÔNIMOS CONSCIENCIOLÓGICOS: se o sinônimo for um neologismo técnico ou sigla cunhado no corpus da Conscienciologia para designar o conceito (ex.: «conscin», «dessoma», «mentalsoma», «holopensene», «proéxis», «tenepes»), coloque o nome em negrito e adicione a marca «(neossinônimo)» logo após o nome. Se for um termo ou expressão da língua comum/geral com acepção equivalente no corpus — ou composição transparente já corrente em português (ex.: «autoengano», «autodesonestidade») —, coloque apenas o nome em negrito.
+- NÃO são sinônimos: a especialidade que o estuda (-logia), a área-mãe, conceitos ou patologias vizinhas/irmãs, mecanismos psicológicos correlatos (não tome uma causa, efeito ou mecanismo próximo pelo próprio conceito), partes e componentes, tipos e casos particulares, códigos, instituições e técnicas, agentes ou categorias.
 - Cada item é um NOME: termo, neologismo ou expressão nominal curta. Não inclua paráfrases descritivas nem pedaços da definição (o gênero com a diferença, como «cérebro do psicossoma»): a definição já está no card Definologia.
-- Poucos itens certos valem mais que uma lista cheia: menos de 10, e até nenhum, se a base não trouxer mais nomes.
+- Poucos itens certos valem mais que uma lista cheia: menos de 10 — inclusive apenas 1–2 ou nenhum — se a base não trouxer equivalentes nominais diretos.
 - Sem explicações, comentários, preâmbulos nem marcadores 【...】.
 - Cada item começa com a primeira letra maiúscula.
 
@@ -225,6 +227,7 @@ Tarefa: listar até 10 cognatos do TERMO, do ponto de vista estritamente linguí
 Definição: vocábulos que compartilham a mesma origem etimológica e apresentam relação formal e semântica derivada de um radical comum.
 Regras:
 - Inclua apenas cognatos plausíveis do ponto de vista etimológico, da língua portuguesa (de preferência vocábulos dicionarizados).
+- Em termos compostos com prefixo (ex.: auto-, hetero-, para-), inclua também os derivados cognatos próprios do composto no uso técnico (ex.: além da família da palavra-base, derivados como «autassediado», «autassediador», «autassediante», «autassediologia», quando aplicável).
 - Numa expressão ou locução, os cognatos da palavra principal (o núcleo).
 - Não liste meros sinônimos ou palavras apenas associadas semanticamente.""",
         "markdown": """Formato de saída (cada linha traz o vocábulo em negrito seguido de dois-pontos, como na Tradução, e depois a nota breve; o vocábulo em negrito começa sempre com letra maiúscula):
@@ -309,7 +312,7 @@ def _traducao_md(data: dict[str, Any]) -> str:
         if not text:
             continue
         tr = str(v.get("transliteracao") or "").strip().strip("()")
-        if key in _SCRIPT_LANGS and tr and tr != text:
+        if key in _SCRIPT_LANGS and tr and tr != text and f"({tr})" not in text and tr.lower() not in text.lower():
             text += f" ({tr})"
         lines.append(f"{_num(len(lines) + 1)}**{name}:** {text}")
     return "\n".join(lines)
@@ -535,7 +538,7 @@ Para o TERMO «{term}», monte os quatro blocos da constelação analógica:
 Regras:
 - Até {max(1, int(items))} itens por bloco, do mais ao menos relevante: o teto é limite, não meta (só os itens que passam no critério do bloco). Cada item pertence a UM bloco só; não repita o próprio termo.
 - {COVERAGE_RULE}
-- "termo": o termo ou expressão-síntese, começando com letra maiúscula. "explicacao": explicação breve{" (com as citações [T#] ao fim, quando a base sustentar o item)" if cite else ""}.
+- "termo": o termo ou expressão-síntese exata do corpus, começando com letra maiúscula e com ortografia íntegra (nunca parta ou abrevie palavras compostas nem neologismos, ex.: «autorretrocognição»). "explicacao": explicação breve{" (com as citações [T#] ao fim, quando a base sustentar o item)" if cite else ""}.
 - Nos blocos atributos e antagonicos, cada item tem também "tipo" ("predispoe" ou "decorre"; "opoe" ou "bloqueia"), um só, pelo teste do tipo; a explicação vai SEM o rótulo (o sistema o põe).
 - {NATUREZA_RULE}.
 - Sem listas genéricas, sem citações inventadas, sem marcadores 【...】.{extra}""" + focus_line(focus or [])

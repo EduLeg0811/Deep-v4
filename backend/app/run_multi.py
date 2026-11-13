@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from concurrent.futures import Future
 from typing import Any
 
-from . import bases, blocks, cards as cards_mod, durations, funnel, neology, orchestrator, radical, rare as rare_mod, review as review_mod, sentido
+from . import bases, blocks, bridge, cards as cards_mod, durations, funnel, neology, orchestrator, radical, rare as rare_mod, review as review_mod, sentido
 from . import mainserver as ms
 from .config import DEFAULTS
 from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, canon_system, dossie_nuclear, dossie_to_data, plan_focus,
@@ -251,7 +252,7 @@ class MultiSteps:
             pol = sentido.infer_polaridade(part, defin_text or gl_text)
             confianca: dict[str, int] = {}
             if (not nat or not pol) and (defin_text or gl_text):
-                dec = sentido.classify_semantics_decisions(part, defin_text or gl_text)
+                dec = sentido.classify_semantics_decisions(part, defin_text or gl_text, warn=self.warnings.add)
                 nat = nat or dec.get("natureza", "")
                 pol = pol or dec.get("polaridade", "")
                 confianca = dec.get("confianca") or {}
@@ -319,17 +320,42 @@ class MultiSteps:
         keys = [k for k in blocks.card_units(self.order)
                 if not blocks.group_members(k, self.order) and blocks.CARDS.get(k, {}).get("reads") == "word"]
         try:
+            b: dict[str, str] | None = None
+            if self.st.get("termBridge", True):
+                verb = self.concept_verbete(part) or {}
+                ctx = self.part_ctx[part].result() if part in self.part_ctx else {}
+                verb_sense = str(verb.get("text") or verb.get("definologia") or (ctx or {}).get("context") or "").strip()
+                if not verb_sense:
+                    full_ctx = self.full_glossary_context(part)
+                    verb_sense = str(full_ctx.get("context") or "").strip()
+                if verb_sense:
+                    b = bridge.find(part, verb_sense, self.st, self.tagged("secao:ponte"), _cache_mode(self.st))
+                full = self.term_expansion(part)
+                parens = [p.strip() for p in re.findall(r"\(([^()]{3,80})\)", verb_sense)] if verb_sense else []
+                b = bridge.with_expansion(b, part, ([full] if full else []) + parens)
             with ms.ContextPool(max_workers=len(keys) or 1, thread_name_prefix=f"dr-terms-{i}") as ex:
-                futs = {k: ex.submit(_module_payload, k, part, self.st, self.tagged(f"secao:{k}")) for k in keys}
+                futs = {
+                    k: ex.submit(
+                        _module_payload, k, part, self.st, self.tagged(f"secao:{k}"),
+                        extra=bridge.line(k, b, part),
+                    )
+                    for k in keys
+                }
                 for k in keys:
-                    slot["modules"][k] = futs[k].result()
-                    self.job.detail("modulos", f"{part}: {slot['modules'][k]['label']}")
+                    payload = futs[k].result()
+                    if (sh := bridge.shown(k, b)) and not payload.get("error"):
+                        payload["bridge"] = sh
+                    if payload.get("error"):
+                        self.warnings.add(f"Terminologia ({part} · {payload.get('label') or k}): falha na geração ({str(payload['error'])[:120]}).")
+                    slot["modules"][k] = payload
+                    self.job.detail("modulos", f"{part}: {payload['label']}")
                     self.job._touch()
         except Cancelled:
             raise
         except Exception as exc:  # noqa: BLE001
             log.warning("Terminologia de %r falhou", part, exc_info=True)
             slot["error"] = str(exc)[:300]
+            self.warnings.add(f"Terminologia ({part}): falha na geração ({str(exc)[:120]}).")
             self.job._touch()
 
 

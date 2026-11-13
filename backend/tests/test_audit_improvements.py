@@ -200,6 +200,11 @@ def test_neologia_polaridade_locucoes_e_derivados():
     assert neology.infer_item_polarity("ortopensene") == "homeostatico"
     assert neology.infer_item_polarity("patopensene") == "nosografico"
     assert neology.infer_item_polarity("autossuperação da interprisão") == "homeostatico"
+    assert neology.infer_item_polarity("eliminação dos autassédios") == "homeostatico"
+    assert neology.infer_item_polarity("autodesassédio") == "homeostatico"
+    assert neology.infer_item_polarity("superação do autassédio") == "homeostatico"
+    assert neology.infer_item_polarity("condição de autassédio", "sindromes") == "nosografico"
+    assert neology.infer_item_polarity("autassédio mentalsomático") == "nosografico"
     assert neology.infer_item_polarity("síndrome da ectopia consciencial", "sindromes") == "nosografico"
     assert neology.infer_item_polarity("princípio da descrença", "principios") == "homeostatico"
     assert neology.infer_item_polarity("técnica da assistencialidade", "tecnicas") == "homeostatico"
@@ -236,4 +241,84 @@ def test_sinonimologia_marca_neossinonimo_limpa_para_verificacao():
     assert "(neossinônimo)" in checked
     assert not removed
 
+
+def test_traducao_md_nao_duplica_transliteracao():
+    from app import prompts_cards
+
+    md = prompts_cards._traducao_md({
+        "ingles": {"traducao": "self-harassment", "transliteracao": ""},
+        "chines": {
+            "traducao": "自我毁灭性的思维反刍 (zìwǒ huǐmièxìng de sīwéi fǎnchú)",
+            "transliteracao": "zìwǒ huǐmièxìng de sīwéi fǎnchú",
+        },
+        "grego": {"traducao": "αυτοκαταστροφικός", "transliteracao": "autokatastrophikós"},
+    })
+    assert md.count("zìwǒ huǐmièxìng de sīwéi fǎnchú") == 1
+    assert "(autokatastrophikós)" in md
+
+
+def test_decisions_falha_emite_aviso_ao_usuario(monkeypatch):
+    from app import mainserver as ms_mod, sentido, synonyms
+
+    def boom(*_a, **_k):
+        raise ms_mod.MainServerError("Decisions API: HTTP 502 — Decision inference is unavailable.")
+
+    monkeypatch.setattr(ms_mod, "decide", boom)
+    seen: list[str] = []
+    sentido.classify_semantics_decisions("paradireito", "Ciência das paraleis.", warn=seen.append)
+    synonyms.check_card("paradireito", "01. **Paralei** [T1]", base="paralei", warn=seen.append)
+    assert len(seen) == 2
+    assert any("Classificação ontológica" in w for w in seen)
+    assert any("Sinonimologia" in w for w in seen)
+
+
+def test_bridge_with_expansion_promove_acronimo_neologico():
+    from app import bridge
+
+    # Caso Equipex: bridge.find deu bridge="equipe extrafísica" mas expansion=""
+    b1 = bridge.with_expansion({"nature": "neologismo", "expansion": "", "bridge": "equipe extrafísica", "sense": ""},
+                               "Equipex", [])
+    assert b1 is not None and b1["expansion"] == "equipe extrafísica"
+    assert bridge.shown("etimologia", b1)["read"] == "equipe extrafísica"
+    assert bridge.shown("cognatos", b1)["read"] == "equipe extrafísica"
+
+    # Caso Equipin: sem bridge da IA, mas com forma entre parênteses do glossário
+    b2 = bridge.with_expansion(None, "Equipin", ["equipes intrafísicas"])
+    assert b2 is not None and b2["expansion"] == "equipes intrafísicas"
+    assert b2["bridge"] == "equipes intrafísicas"
+    assert bridge.shown("traducao", b2)["read"] == "equipes intrafísicas"
+    assert bridge.shown("cognatos", b2)["read"] == "equipes intrafísicas"
+
+
+def test_graph_dossie_relations_direcao_e_ruido_locucao():
+    from app import graph
+
+    dossie = """### Relações conceituais
+- **Paradireitologia:** **parte de** — Paradireito é parte da Paradireitologia [T1].
+- **Paradever:** **inclui** — Paradireito inclui o paradever [T2].
+- **Cosmoética:** **hiperônimo** — Cosmoética abrange o Paradireito [T3].
+- **Interassistência:** **aplicação** — Paradireito é aplicado na interassistência [T4].
+"""
+    dmap = graph.dossie_relations(dossie)
+    assert dmap["paradireitologia"][1:] == ("parte", "Paradireito é parte da Paradireitologia [T1].", True)
+    assert dmap["paradever"][1:] == ("parte", "Paradireito inclui o paradever [T2].", False)
+    assert dmap["cosmoetica"][1:] == ("gênero", "Cosmoética abrange o Paradireito [T3].", False)
+    assert dmap["interassistencia"][1:] == ("instrumento", "Paradireito é aplicado na interassistência [T4].", True)
+
+    links = [
+        {"source": "paradireit", "target": "paradireitolog", "weight": 0.8, "type": "árvore"},
+        {"source": "paradireit", "target": "paradev", "weight": 0.8, "type": "árvore"},
+    ]
+    labels = {"paradireit": "paradireito", "paradireitolog": "Paradireitologia", "paradev": "Paradever"}
+    graph._name_relations("paradireito", "", links, labels, {}, [], root_key="paradireit", dossie=dossie)
+    # "parte de" -> target=paradireit, source=paradireitolog ("paradireito é parte de Paradireitologia")
+    assert links[0]["source"] == "paradireitolog" and links[0]["target"] == "paradireit"
+    assert links[0]["relation"] == "parte"
+    # "inclui" -> target=paradev, source=paradireit ("Paradever é parte de paradireito")
+    assert links[1]["source"] == "paradireit" and links[1]["target"] == "paradev"
+    assert links[1]["relation"] == "parte"
+
+    assert graph._is_noisy_locucao("paradireito significa", ["locução"]) is True
+    assert graph._is_noisy_locucao("direito cósmico", ["locução"]) is False
+    assert graph._is_noisy_locucao("paradireito significa", ["conceito"]) is False
 
