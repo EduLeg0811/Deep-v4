@@ -329,19 +329,26 @@ export function FieldOrbit({ term, words, termDocs, loadingSyn, loading, step, o
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); move(e.key === "ArrowRight" ? 1 : -1); }
     else if (e.key === "Enter") { e.preventDefault(); onConfirm(); }
   };
-  const seg = (s: Step, glyph: ReactNode, l1: ReactNode, l2: string) => (
-    <button type="button" role="radio" aria-checked={step === s} disabled={!ok(s)} onClick={() => pick(s)}
-      title={ok(s) ? undefined : s === "campo" ? (loading ? "A família está chegando…" : "Sem outra forma com ocorrência na família") : (loading || loadingSyn ? "Os sinônimos estão chegando…" : "Sem sinônimo com ocorrência")}
-      className={cx("flex min-w-0 items-center gap-2.5 rounded-xl py-2.5 pr-2 pl-2.5 text-left transition sm:pr-4 sm:pl-3",
-        !ok(s) && "cursor-not-allowed opacity-45",
-        step === s ? "bg-surface shadow-[0_0_0_0.5px_var(--line-strong),0_1px_2px_rgba(0,0,0,0.04)]" : ok(s) && "hover:bg-surface/50")}>
-      <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden className="hidden shrink-0 sm:block">{glyph}</svg>
-      <span className="min-w-0">
-        <span className={cx("block font-serif text-[15.5px] leading-tight break-words transition-colors", step === s ? "text-ink" : "text-muted")}>{l1}</span>
-        <span className="block text-[11.5px] leading-snug text-muted">{l2}</span>
-      </span>
-    </button>
-  );
+  const seg = (s: Step, glyph: ReactNode, l1: ReactNode, l2: string) => {
+    const busy = (s === "campo" && loading) || (s === "amplo" && (loading || loadingSyn));
+    const sub = busy ? (s === "campo" ? "carregando família…" : "carregando sinônimos…") : l2;
+    return (
+      <button type="button" role="radio" aria-checked={step === s} aria-busy={busy || undefined} disabled={!ok(s)} onClick={() => pick(s)}
+        title={ok(s) ? undefined : s === "campo" ? (loading ? "A família está chegando…" : "Sem outra forma com ocorrência na família") : (loading || loadingSyn ? "Os sinônimos estão chegando…" : "Sem sinônimo com ocorrência")}
+        className={cx("flex min-w-0 items-center gap-2.5 rounded-xl py-2.5 pr-2 pl-2.5 text-left transition sm:pr-4 sm:pl-3",
+          busy ? "cursor-wait opacity-75 animate-pulse" : !ok(s) && "cursor-not-allowed opacity-45",
+          step === s ? "bg-surface shadow-[0_0_0_0.5px_var(--line-strong),0_1px_2px_rgba(0,0,0,0.04)]" : ok(s) && "hover:bg-surface/50")}>
+        <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden className="hidden shrink-0 sm:block">{glyph}</svg>
+        <span className="min-w-0 flex-1">
+          <span className={cx("flex items-center gap-1.5 font-serif text-[15.5px] leading-tight break-words transition-colors", step === s ? "text-ink" : "text-muted")}>
+            <span className="min-w-0 break-words">{l1}</span>
+            {busy && <Loader2 size={13} aria-hidden className={cx("shrink-0 animate-spin", s === "campo" ? "text-[var(--orb-fam)]" : "text-[var(--orb-syn)]")} />}
+          </span>
+          <span className="block text-[11.5px] leading-snug text-muted">{sub}</span>
+        </span>
+      </button>
+    );
+  };
   const label = step === "literal" ? `Estudar «${term}»` : step === "campo" ? `Estudar a ideia de «${term}»` : `Estudar a ideia ampliada de «${term}»`;
 
   return (
