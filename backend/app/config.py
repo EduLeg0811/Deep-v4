@@ -106,6 +106,9 @@ DEFAULTS = {
     "reasoningModel": "gpt-6.1-terra",
     "compModel": "gpt-6.1-terra",  # modelo do dossiê (síntese central de até 200 trechos)
     "compEffort": "medium",  # esforço do dossiê
+    "interModel": "gpt-6.1-terra",  # Relações Interdisciplinares (curadoria + pesquisa paralela por área)
+    "interEffort": "high",  # esforço alto por padrão para pesquisa interdisciplinar profunda
+    "interWebSearch": True,  # busca na internet via Responses API (web_search) nas áreas externas
     "searchType": "hybrid",  # lexical | semantic | hybrid (1.4.219: híbrida por padrão, para a Busca semântica)
     "lexicalMatch": "auto",  # auto (como digitado) | all (todas as palavras) | any (qualquer uma) | phrase (frase exata)
     "lexicalStem": False,  # léxica: palavras do termo viram prefixos (projeç*)
@@ -164,9 +167,10 @@ DEFAULTS = {
 
 # Cada papel de IA do app e as chaves dos Ajustes com o modelo e o esforço dele (Ajustes › Modelos e esforços)
 AI_ROLES: dict[str, tuple[str, str]] = {
-    "secoes": ("model", "effort"),  # Terminologia, Compreensão, Interrelações, Neologia, Termos Associados
+    "secoes": ("model", "effort"),  # Terminologia, Compreensão, Campos, Neologia, Termos Associados
     "compreensao": ("compModel", "compEffort"),  # a aba Dossiê, que lê a base canônica inteira (até 200 trechos)
     "raciocinio": ("reasoningModel", "dossieEffort"),  # Desambiguação, Foco, Relação, Tabelas
+    "interdisciplinar": ("interModel", "interEffort"),  # Relações Interdisciplinares (curadoria + aprofundamento web)
     "sistematizacao": ("sistModel", "sistEffort"),  # seções, roteiro, técnicas e Remissiologia
     "orquestrador": ("orchestratorModel", "orchestratorEffort"),
     "leitura": ("interpretModel", "interpretEffort"),

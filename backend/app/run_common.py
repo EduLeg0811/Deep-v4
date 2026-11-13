@@ -61,7 +61,7 @@ FUNNEL_KINDS = ("variant", "alias", "expansion")
 FUNNEL_FORMS = 8   # formas por pesquisa (as de mais ocorrências nas obras lidas)
 # camadas do léxico além do núcleo (sempre ligadas quando se estuda a ideia): os tipos de forma do Thesaurus de cada uma, quantas formas,
 # quantos parágrafos por obra e que parte do teto da base cada uma pode ocupar
-LAYER_KINDS = {"familia": ("prefixed", "compound"), "vizinhanca": ("synonym",)}
+LAYER_KINDS = {"familia": ("prefixed", "compound", "derived"), "vizinhanca": ("synonym",)}
 LAYER_FORMS = 6
 FAMILY_MAX = 12  # formas da Família da porteira que o funil lê como apoio (as mais frequentes)
 LAYER_EXTRA = 30
@@ -210,7 +210,7 @@ class StepTrace:
                              "system": _clip(system or ""), "user": _clip(user or "")})
 
 
-_SPECIALTY_ENDS = ("logia", "logias", "logico", "logica", "logicos", "logicas", "logista", "logistas", "logo", "logos")
+_SPECIALTY_ENDS = ("logia", "logias", "logico", "logica", "logicos", "logicas", "logista", "logistas", "logo", "loga", "logos", "logas")
 
 
 def specialty_form(term: str, form: str) -> bool:
@@ -221,6 +221,22 @@ def specialty_form(term: str, form: str) -> bool:
         return False
     stem = own[:-1] if own[-1] in "aeo" else own
     return f.startswith(stem) and any(f.endswith(e) for e in _SPECIALTY_ENDS)
+
+
+def variant_kind(term: str, form_entry: dict[str, Any], group_kind: str) -> str:
+    """Resolve o tipo efetivo de uma forma do Thesaurus: quando o tesauro já traz a classificação semântica via IA
+    (`semantic`: 'flexao' | 'derivado' | 'ruido'), derivados sobem para 'derived' (Família) e ruídos saem como 'noise';
+    sem a marca (ex.: fixtures sintéticas), aplica `specialty_form` para mover especialidades para 'prefixed'."""
+    if group_kind != "variant":
+        return group_kind
+    sem = form_entry.get("semantic")
+    if sem == "derivado":
+        return "derived"
+    if sem == "ruido":
+        return "noise"
+    if sem == "flexao":
+        return "variant"
+    return "prefixed" if specialty_form(term, form_entry["form"]) else "variant"
 
 
 def thesaurus_funnel_forms(term: str, source_ids: list[str], kinds: tuple[str, ...] = FUNNEL_KINDS,
@@ -239,17 +255,14 @@ def thesaurus_funnel_forms(term: str, source_ids: list[str], kinds: tuple[str, .
         return []
     own = norm(term)
 
-    def kind_of(g: dict[str, Any], f: dict[str, Any]) -> str:
-        # o nome da especialidade («paracerebrologia», «paracerebrológico») é outro conceito, da Família: não soma por
-        # OU com o termo (1.4.219; o Thesaurus o dá como variante)
-        return "prefixed" if g["kind"] == "variant" and specialty_form(term, f["form"]) else g["kind"]
-
     forms = [f for g in look.get("groups") or [] for f in g["forms"]
-             if kind_of(g, f) in kinds and (f.get("docs") or 0) > 0 and norm(f["form"]) != own and not any(c.isdigit() for c in f["form"])]
+             if variant_kind(term, f, g["kind"]) in kinds and (f.get("docs") or 0) > 0
+             and norm(f["form"]) != own and not any(c.isdigit() for c in f["form"])]
     forms.sort(key=lambda f: -(f.get("docs") or 0))
-    # as formas da especialidade vindas do núcleo não tiram a vaga da Família de sempre
+    # as formas movidas para a Família («derived» ou especialidade vinda do núcleo) não tiram a vaga de sempre
     moved = sum(1 for g in look.get("groups") or [] if g["kind"] == "variant" for f in g["forms"]
-                if "prefixed" in kinds and specialty_form(term, f["form"]) and (f.get("docs") or 0) > 0)
+                if variant_kind(term, f, g["kind"]) in ("prefixed", "derived") and variant_kind(term, f, g["kind"]) in kinds
+                and (f.get("docs") or 0) > 0)
     return [f["form"] for f in forms[:limit + moved]]
 
 

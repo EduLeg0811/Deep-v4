@@ -327,6 +327,8 @@ def card_model(card: str, st: dict[str, Any]) -> tuple[str, str]:
         card = "analogias"
     if card == "dossie":  # o Dossiê tem ajuste próprio
         return role_model(st, "compreensao")
+    if card == "especialidades":  # Relações Interdisciplinares têm modelo/esforço próprios (gpt-6.1-terra · high + web_search)
+        return role_model(st, "interdisciplinar")
     if card in REASONING_CARDS:
         return role_model(st, "raciocinio")
     return role_model(st, "secoes")
@@ -371,9 +373,12 @@ def _module_payload(key: str, term: str, st: dict[str, Any], llm_trace: list[dic
             if isinstance(data, dict) and "natureza" in jc["schema"].get("properties", {}):
                 from . import sentido
                 nat_sense = sentido.infer_natureza(term, sense) if sense else ""
-                if nat_sense == "ser" or data.get("natureza") not in NATUREZAS:
-                    if nat_sense in NATUREZAS:
-                        data["natureza"] = nat_sense
+                if nat_sense in NATUREZAS and (
+                    nat_sense == "ser"
+                    or data.get("natureza") not in NATUREZAS
+                    or (data.get("natureza") == "ser" and nat_sense != "ser")
+                ):
+                    data["natureza"] = nat_sense
             content = jc["render"](data)
             meta = jc["meta"](data) if "meta" in jc else {}  # a natureza do conceito e os itens que saíram pelo tipo
         elif key in ("sinonimia", "sinonimologia"):
@@ -407,7 +412,11 @@ def _analogias_payload(term: str, st: dict[str, Any], llm_trace: list[dict[str, 
         if sense:
             from . import sentido
             nat_sense = sentido.infer_natureza(term, sense)
-            if (nat_sense == "ser" or nat not in NATUREZAS) and nat_sense in NATUREZAS:
+            if nat_sense in NATUREZAS and (
+                nat_sense == "ser"
+                or nat not in NATUREZAS
+                or (nat == "ser" and nat_sense != "ser")
+            ):
                 nat = nat_sense
         for key, field in ANALOGIAS_FIELDS.items():
             lines = []

@@ -149,14 +149,18 @@ _JUNK = re.compile(r"^[a-z]+$")
 
 def _corpus_words(root: str, word: str) -> list[tuple[str, int]]:
     """1.5.000: as palavras do corpus inteiro com o radical (o vocabulário do MainServer, em cache no tesauro): as que
-    começam por ele e as prefixadas (prefixo do catálogo + radical). O tesauro só conhece os termos da
-    Conscienciologia; «decantar», palavra comum, só vem daqui. [] se o vocabulário não estiver disponível."""
-    if len(root) < ROOT_MIN + 1:
+    começam por ele e as prefixadas (prefixo do catálogo + radical). Para raízes de 4 letras (ex.: «soma», «foco»),
+    aceita apenas palavras com prefixo válido seguido da base ou plural («psicossoma», «megafocos»), evitando ruído."""
+    if len(root) < ROOT_MIN:
         return []
     try:
         from . import contagens
 
-        out = contagens.words_with_root(root, lambda before: parse_prefixes(before, root) is not None)
+        if len(root) == ROOT_MIN:
+            ends = {word, _singular(word), word + "s"}
+            out = contagens.words_with_suffix(ends, parse_prefixes)
+        else:
+            out = contagens.words_with_root(root, lambda before: parse_prefixes(before, root) is not None)
     except Exception:  # noqa: BLE001 — sem o MainServer, a família fica só com o tesauro
         log.warning("Vocabulário do corpus indisponível para o radical %r", root, exc_info=True)
         return []

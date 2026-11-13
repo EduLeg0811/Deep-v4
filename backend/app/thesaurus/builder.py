@@ -77,6 +77,61 @@ def stems_of(term: str) -> list[str]:
     return stems
 
 
+def _strip_prefixes(word: str, prefixes: tuple[str, ...], depth: int = 2) -> list[tuple[str, bool]]:
+    """Devoluções (resto, elidido) após remover 1 ou 2 prefixos (ordem: prefixos plenos antes de elisão vocálica).
+    Suporta r/s dobrados após vogal («autorrecin», «holossoma») e elisão de vogal final diante de vogal («autofiex»)."""
+    out: list[tuple[str, bool]] = []
+    seen: set[tuple[str, bool]] = set()
+
+    def walk(cur: str, left: int, elided_used: bool) -> None:
+        if cur != word and (cur, elided_used) not in seen:
+            seen.add((cur, elided_used))
+            out.append((cur, elided_used))
+        if left <= 0:
+            return
+        # 1) prefixos plenos + consoante dobrada r/s após vogal
+        for p in prefixes:
+            if cur.startswith(p) and len(cur) > len(p):
+                rest = cur[len(p):]
+                walk(rest, left - 1, elided_used)
+                if p[-1] in _VOWELS and len(rest) > 2 and rest[0] in "rs" and rest[1] == rest[0]:
+                    walk(rest[1:], left - 1, elided_used)
+        # 2) elisão de vogal final do prefixo diante de radical iniciado por vogal (ex.: auto + ofiex -> autofiex)
+        for p in prefixes:
+            if p[-1] in _VOWELS and len(p) > 2:
+                cut = p[:-1]
+                if cur.startswith(cut) and len(cur) > len(cut):
+                    rest = cur[len(cut):]
+                    if rest[0] in _VOWELS:
+                        walk(rest, left - 1, True)
+
+    walk(word, depth, False)
+    return out
+
+
+def preserve_semantic(data: dict[str, Any], old_path: Path) -> int:
+    """Preserva marcas semânticas (`semantic`: flexao/derivado/ruido) e metadado de classificação de um tesauro prévio."""
+    if not old_path.exists():
+        return 0
+    try:
+        old = json.loads(old_path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return 0
+    old_terms = old.get("terms") or {}
+    kept = 0
+    for head, entry in (data.get("terms") or {}).items():
+        prev_forms = {f.get("form"): f.get("semantic") for f in (old_terms.get(head) or {}).get("forms") or []
+                      if f.get("kind") == "variant" and f.get("semantic")}
+        for f in entry.get("forms") or []:
+            if f.get("kind") == "variant" and f.get("form") in prev_forms:
+                f["semantic"] = prev_forms[f["form"]]
+                kept += 1
+    ts = (old.get("meta") or {}).get("variant_semantic_classified_at")
+    if ts and kept:
+        data.setdefault("meta", {})["variant_semantic_classified_at"] = ts
+    return kept
+
+
 def phrase_plural(phrase: str) -> str:
     out = []
     for w in phrase.split():
@@ -290,21 +345,25 @@ def build(stats: CorpusStats, glossary: Iterable[dict[str, Any]], glossary_label
     for h, plural in phrase_candidates.items():
         add_form(h, plural, "variant", pc[plural])
 
-    # prefixados: uma varredura do vocabulário
-    prefixes = tuple(cfg.PREFIXES)
+    # prefixados: uma varredura do vocabulário inteiro (inclusive termos que também são cabeças no tesauro)
+    prefixes = tuple(sorted(cfg.PREFIXES, key=len, reverse=True))
+    short_heads = {h for h in heads if " " not in h and cfg.MIN_PREFIXED_WHOLE_HEAD <= len(h) < cfg.MIN_STEM}
     for w, docs in vocab.items():
-        if w in heads or not w.startswith(prefixes):
+        if len(w) <= cfg.MIN_PREFIXED_WHOLE_HEAD or " " in w:
             continue
-        for p in prefixes:
-            if not w.startswith(p):
-                continue
-            rest = w[len(p):]
-            if len(rest) < cfg.MIN_STEM:
-                continue
-            for cut in range(len(rest), cfg.MIN_STEM - 1, -1):
-                for h in stem_index.get(rest[:cut], ()):
-                    if suffix_kind(rest[:cut], rest) == "variant":
-                        add_form(h, w, "prefixed", docs)
+        matched_heads: set[str] = set()
+        for rest, elided in _strip_prefixes(w, prefixes):
+            if len(rest) >= cfg.MIN_STEM:
+                for cut in range(len(rest), cfg.MIN_STEM - 1, -1):
+                    for h in stem_index.get(rest[:cut], ()):
+                        if h not in matched_heads and suffix_kind(rest[:cut], rest) == "variant":
+                            add_form(h, w, "prefixed", docs)
+                            matched_heads.add(h)
+            elif not elided and len(rest) >= cfg.MIN_PREFIXED_WHOLE_HEAD:
+                base = rest[:-1] if rest.endswith("s") and rest[:-1] in short_heads else rest
+                if base in short_heads and base not in matched_heads:
+                    add_form(base, w, "prefixed", docs)
+                    matched_heads.add(base)
 
     # aliases do glossário
     alias_pairs = []

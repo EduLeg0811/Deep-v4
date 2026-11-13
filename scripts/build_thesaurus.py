@@ -28,9 +28,10 @@ def main() -> None:
     stats = CorpusStats(args.corpus)
     glossary = builder.read_glossary(args.glossary)
     data = builder.build(stats, glossary, str(args.glossary) if glossary else "")
+    kept_sem = builder.preserve_semantic(data, args.out)
     size = builder.save(data, args.out)
     print(f"termos: {data['meta']['head_terms']} | siglas: {data['meta']['acronyms']} | "
-          f"{size / 1e6:.1f} MB em {args.out} | {time.time() - t0:.0f} s")
+          f"semantic preservados: {kept_sem} | {size / 1e6:.1f} MB em {args.out} | {time.time() - t0:.0f} s")
 
 
 if __name__ == "__main__":

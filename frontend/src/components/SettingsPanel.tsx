@@ -26,7 +26,7 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
   ],
   writing: [["focusTab", "aba em foco"], ["compItems", "itens por lista"], ["comparisonTables", "tabelas"], ["orchestratorReview", "revisão"]],
   extra: [["showcaseTotal", "vitrines"], ["thesaurusRelated", "Thesaurus"], ["graphPrefetch", "grafo"], ["llmCache", "cache"]],
-  models: AI_ROLES.flatMap((r): [keyof Settings, string][] => [[r.model, r.name], [r.effort, r.name]]),
+  models: [...AI_ROLES.flatMap((r): [keyof Settings, string][] => [[r.model, r.name], [r.effort, r.name]]), ["interWebSearch", "Relações Interdisciplinares"]],
 };
 
 const FOCUS_TABS: { value: NonNullable<Settings["focusTab"]>; label: string }[] = [
@@ -58,11 +58,17 @@ const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; adjust
     info: "Redação densa a partir da base canônica e comparação entre conceitos (padrão: gpt-6.1-terra · médio).",
   },
   {
+    id: "interdisciplinar",
+    name: "Relações Interdisciplinares",
+    roles: ["interdisciplinar"],
+    info: ROLE_BY_ID.interdisciplinar.info,
+  },
+  {
     id: "cards",
     name: "Cards e Grafo",
     roles: ["secoes", "grafo"],
     adjusts: "Seções dos cards e Grafo",
-    info: "Cards das abas (Terminologia, Compreensão, Interrelações, Neologia, Termos Associados) e temas/descrições do Grafo (padrão: gpt-6-luna · baixo).",
+    info: "Cards das abas (Terminologia, Compreensão, Campos Conscienciológicos, Neologia, Termos Associados) e temas/descrições do Grafo (padrão: gpt-6-luna · baixo).",
   },
   {
     id: "sistematizacao",
@@ -649,6 +655,16 @@ export function SettingsPanel({
                 <MiniSelect label={`Modelo · ${g.name}`} value={modelVal} onChange={setGroupModel(g.roles)} options={modelOpts} />
                 <MiniSelect label={`Esforço · ${g.name}`} value={effortVal} onChange={setGroupEffort(g.roles)} options={effortOpts} />
               </div>
+              {g.id === "interdisciplinar" && (
+                <div className="pt-1">
+                  <Switch
+                    label="Busca na web (Responses API)"
+                    info="Permite consultar fontes na internet em cada área externa para confirmar obras (título e ano) e citações ipsis litteris reais."
+                    checked={settings.interWebSearch ?? true}
+                    onChange={(v) => set("interWebSearch", v)}
+                  />
+                </div>
+              )}
             </Block>
           );
         })}

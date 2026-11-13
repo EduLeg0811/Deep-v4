@@ -753,9 +753,11 @@ Regras:
 - Sem o trecho ou sem base, descreva pela formação, com cautela («pela formação, …»).
 - Português do Brasil, sem aspas nem marcadores; uma frase por expressão, todas as expressões recebidas.
 
-DEFINIÇÕES (D1, D2…): para cada parágrafo recebido, devolva o id e
-- a SÍNTESE: 2 a 5 palavras, com inicial maiúscula, que dizem o que o conceito é segundo aquele parágrafo (o gênero ou o traço central: «Conjunto de valores», «Especialidade da Conscienciologia», «Essência da higiene consciencial»); sem repetir o termo;
-- o TRECHO: a parte do parágrafo que define o termo, copiada LITERALMENTE (as mesmas palavras, na mesma ordem, sem reticências, sem rótulos como «Definologia.» ou «Definição.»), de preferência uma frase só, até umas 40 palavras."""
+DEFINIÇÕES (D1, D2…): para cada parágrafo recebido, verifique antes se ele de fato define ou caracteriza afirmativamente o PRÓPRIO termo pesquisado (e NÃO o seu contrário ou privação).
+- ATENÇÃO CRÍTICA: se o parágrafo define ou descreve o **vácuo**, a **ausência**, a **falta**, a **carência**, a **negação**, a **distorção** ou o **oposto** do termo (ex.: «O vácuo do Paradireito é a ausência de algum princípio…»), ou se define outro conceito usando o termo apenas como complemento, NÃO o trate como traço nem definição do termo — devolva `sintese: ""` e `trecho: ""` para esse id.
+- Quando o parágrafo de fato define ou traz uma formulação por traço do próprio termo, devolva o id e:
+  - a SÍNTESE: 2 a 5 palavras, com inicial maiúscula, que dizem o que o conceito é segundo aquele parágrafo (o gênero ou o traço central afirmativo: «Conjunto de valores», «Especialidade da Conscienciologia», «Essência da higiene consciencial»); sem repetir o termo e sem inverter a polaridade do texto;
+  - o TRECHO: a parte do parágrafo que define ou formula o traço do termo, copiada LITERALMENTE (as mesmas palavras, na mesma ordem, sem reticências, sem rótulos como «Definologia.» ou «Definição.»), de preferência uma frase só, até umas 40 palavras."""
 
 GLOSS_SCHEMA = {
     "type": "object",
@@ -837,15 +839,28 @@ def glosses(term: str, data: dict[str, Any], defs: list[dict[str, Any]], texts: 
 
 def apply_defs(data: dict[str, Any], dd: dict[str, dict[str, str]], forms: list[str]) -> None:
     """Cada definição ganha a síntese (`synth`) e o trecho que define o termo (`excerpt`). O trecho da IA só vale se
-    estiver no parágrafo, palavra por palavra (sem caixa nem espaços); senão, a primeira frase com o termo."""
-    for i, d in enumerate(data.get("definitions") or []):
-        got = dd.get(f"D{i + 1}") or {}
-        synth, cut = got.get("sintese", "").strip(" .:"), _LABEL.sub("", got.get("trecho", "")).strip(" «»\"")
+    estiver no parágrafo, palavra por palavra (sem caixa nem espaços); senão, a primeira frase com o termo.
+    Se a IA descartar explicitamente o D# (devolvendo síntese e trecho vazios, ex.: parágrafo sobre o vácuo ou a
+    ausência do conceito), o item é removido da lista."""
+    defs = data.get("definitions") or []
+    kept: list[dict[str, Any]] = []
+    for i, d in enumerate(defs):
+        fid = f"D{i + 1}"
+        if fid in dd:
+            got = dd[fid] or {}
+            synth = got.get("sintese", "").strip(" .:")
+            cut = _LABEL.sub("", got.get("trecho", "")).strip(" «»\"")
+            if not synth and not cut:
+                continue
+        else:
+            synth, cut = "", ""
         flat = _flat(d.get("text") or "").lower()
         ok = len(cut) >= 15 and re.sub(r"\s+", " ", cut).lower().rstrip(".") in flat
         d["excerpt"] = cut if ok else def_excerpt(d.get("text") or "", forms)
         if synth and len(synth.split()) <= 8:
             d["synth"] = synth[0].upper() + synth[1:]
+        kept.append(d)
+    defs[:] = kept
 
 
 def apply_glosses(data: dict[str, Any], gl: dict[str, Any], forms: list[str] | None = None) -> None:

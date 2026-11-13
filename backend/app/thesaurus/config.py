@@ -21,6 +21,7 @@ WEAK_ORIGINS = ("lo",)
 MIN_TERM_CHARS = 3
 MAX_TERM_WORDS = 5
 MIN_STEM = 5
+MIN_PREFIXED_WHOLE_HEAD = 4
 MAX_COMPOUNDS_PER_TERM = 30
 MAX_SYNONYM_ITEMS = 40
 
@@ -42,7 +43,9 @@ KNOWN_SUFFIXES = (
 
 PREFIXES = (
     "auto hetero para mega mini maxi neo anti macro micro multi pre pos super ultra hiper extra intra "
-    "inter contra proto cosmo holo pseudo semi trans omni poli mono re"
+    "inter contra proto cosmo holo pseudo semi trans omni poli mono re "
+    "retro pro des sub sobre infra bio psico socio tele onto orto pato crono cronos grafo magno quadri "
+    "ante morfo gino andro"
 ).split()
 
 ALIAS_REJECT_PREFIXES = ("da ", "do ", "de ", "das ", "dos ")

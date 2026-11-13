@@ -177,6 +177,7 @@ class ResearchRequest(_AIRoleFields):
     aiCanon: int = Field(default=DEFAULTS["aiCanon"], ge=10, le=2000)
     aiCanonCut: int = Field(default=DEFAULTS["aiCanonCut"], ge=0, le=10)
     compItems: int = Field(default=DEFAULTS["compItems"], ge=4, le=30)
+    interWebSearch: bool = DEFAULTS["interWebSearch"]
     llmCache: bool = DEFAULTS["llmCache"]
     thesaurusRelated: int = Field(default=DEFAULTS["thesaurusRelated"], ge=10, le=200)
     orchestratorReview: bool = DEFAULTS["orchestratorReview"]

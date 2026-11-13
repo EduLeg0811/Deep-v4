@@ -232,6 +232,7 @@ class NeologySteps:
             data["etymology"] = et_f.result()
             try:
                 neology.apply_glosses(data, gl_f.result(), forms)
+                data["defChronology"] = neology.def_chronology(data["definitions"] + rest)
             except Exception:  # noqa: BLE001
                 log.warning("Neologia: frases das listas indisponíveis", exc_info=True)
                 neology.apply_defs(data, {}, forms)  # sem a IA, o trecho de cada definição sai pela primeira frase

@@ -14,7 +14,15 @@ export type Scope = "literal" | "campo";
 export type Step = "literal" | "campo" | "amplo";
 /** `variants` (1.5.000): as flexões que vão à busca junto (decantada, decantados); `note`: a origem dita na dica
  *  (pelo radical, outro sentido no corpus…). */
-export interface OrbWord { form: string; docs?: number; layer: "infl" | "fam" | "syn"; origin: string; variants?: string[]; note?: string }
+export interface OrbWord {
+  form: string;
+  docs?: number;
+  layer: "infl" | "fam" | "syn";
+  origin: string;
+  variants?: string[];
+  note?: string;
+  isHead?: boolean;
+}
 
 /** A origem da palavra, como a dica a diz (a IA, o radical e o sentido conferido dele). */
 export function originNote(w: OrbWord): string {
@@ -22,8 +30,8 @@ export function originNote(w: OrbWord): string {
   return w.origin === "ia" ? " · sugerido pela IA" : "";
 }
 
-/** Quantas palavras cabem em cada anel sem se encostarem; as demais ficam no «+N». */
-const CAP = { infl: 8, fam: 12, syn: 14 } as const;
+/** Quantas palavras cabem em cada anel sem se encostarem; na Família, `CAP.fam` coincide com `FAMILY_MAX` no backend. */
+export const CAP = { infl: 8, fam: 12, syn: 14 } as const;
 const LAYER_PT = { infl: "flexão", fam: "família", syn: "sinônimo" } as const;
 // raios: o termo, a faixa das flexões, a da família e a dos sinônimos (as pastilhas vão no meio de cada faixa)
 const R = { term: 54, infl: 126, fam: 208, syn: 288 };
@@ -92,8 +100,8 @@ function layout(rings: [OrbWord[], number, number][], max: number, half = HALF, 
 const Bar = ({ children }: { children: ReactNode }) => (
   <div className="mt-2 flex h-6 w-full items-center justify-center gap-2.5" aria-live="polite">{children}</div>
 );
-const Num = ({ children }: { children: ReactNode }) => (
-  <span className="text-[14px] font-medium text-ink tabular-nums">{children}<span className="ml-1 text-[12px] font-normal text-muted">¶</span></span>
+const Num = ({ children, title }: { children: ReactNode; title?: string }) => (
+  <span title={title} className="text-[14px] font-medium text-ink tabular-nums">{children}<span className="ml-1 text-[12px] font-normal text-muted">¶</span></span>
 );
 
 const INK = { infl: "var(--orb-infl)", fam: "var(--orb-fam-ink)", syn: "var(--orb-syn-ink)" } as const;
@@ -197,8 +205,9 @@ function Band({ r0, r1, label, state, onClick }: { r0: number; r1: number; label
 }
 
 /** A lista completa de um anel, abaixo da figura: o cabeçalho liga e desliga o anel; cada palavra, só ela. */
-function RingList({ layer, words, off, onToggle, onRing, state, note }: {
+function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, onFocusHead }: {
   layer: Layer; words: OrbWord[]; off: Set<string>; onToggle: (f: string) => void; onRing: (l: Layer) => void; state: RingState; note?: string;
+  overCap?: Set<string>; onFocusHead?: (form: string) => void;
 }) {
   const n = words.filter((w) => !off.has(fold(w.form))).length;
   return (
@@ -220,18 +229,30 @@ function RingList({ layer, words, off, onToggle, onRing, state, note }: {
       </button>
       <ul className="mt-1 flex flex-wrap gap-1.5 px-1">
         {words.map((w) => {
-          const isOff = off.has(fold(w.form));
+          const k = fold(w.form);
+          const isOff = off.has(k);
+          const capped = !isOff && !!overCap?.has(k);
+          const canFocus = layer === "fam" && !!w.isHead && !!onFocusHead;
+          const label = formLabel(w.form);
           return (
-            <li key={w.form}>
+            <li key={w.form} className="inline-flex items-center gap-0.5">
               <button type="button" onClick={() => onToggle(w.form)} aria-pressed={!isOff}
-                title={`${formLabel(w.form)}${originNote(w)}${w.docs != null ? ` · ${fmt(w.docs)} ¶` : ""} · toque para ${isOff ? "pôr" : "tirar"}`}
+                title={`${label}${originNote(w)}${w.docs != null ? ` · ${fmt(w.docs)} ¶` : ""}${capped ? ` · além do teto de ${CAP.fam} formas lidas no funil (desmarque uma acima para incluir)` : ""} · toque para ${isOff ? "pôr" : "tirar"}`}
                 className={cx("rounded-full border px-2.5 py-[3px] text-[12.5px] leading-tight transition",
-                  isOff ? "border-dashed border-line text-muted line-through opacity-60" : "bg-surface",
+                  isOff ? "border-dashed border-line text-muted line-through opacity-60" : capped ? "bg-surface/60 opacity-65" : "bg-surface",
                   !isOff && (w.origin === "ia" || w.origin.startsWith("radical-")) && "border-dashed")}
-                style={isOff ? undefined : { color: INK[layer], borderColor: `color-mix(in srgb, ${EDGE[layer]} 55%, transparent)` }}>
-                {formLabel(w.form)}
+                style={isOff ? undefined : { color: INK[layer], borderColor: `color-mix(in srgb, ${EDGE[layer]} ${capped ? "30%" : "55%"}, transparent)` }}>
+                {label}
                 {w.docs != null && <span className="ml-1 text-[11px] text-muted tabular-nums">{fmt(w.docs)}</span>}
+                {capped && <span className="ml-1 text-[10px] text-muted">· fora do teto</span>}
               </button>
+              {canFocus && (
+                <button type="button" onClick={() => onFocusHead(label)}
+                  title={`Estudar «${label}» como conceito principal`}
+                  className="rounded-full border border-line px-1.5 py-[3px] text-[10.5px] leading-tight text-muted transition hover:border-ink hover:text-ink">
+                  focar
+                </button>
+              )}
             </li>
           );
         })}
@@ -246,12 +267,16 @@ function RingList({ layer, words, off, onToggle, onRing, state, note }: {
 export const STEP_LAYERS: Record<Step, Layer[]> = { literal: ["infl"], campo: ["infl", "fam"], amplo: ["infl", "fam", "syn"] };
 const STEPS: Step[] = ["literal", "campo", "amplo"];
 
-export function FieldOrbit({ term, words, termDocs, loadingSyn, loading, step, onStep, onConfirm, off, onToggle, onRing, above, cta, notes }: {
+export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, loading, aiError, onRetryAi, onFocusHead, step, onStep, onConfirm, off, onToggle, onRing, above, cta, notes }: {
   term: string;
   words: OrbWord[];
   termDocs?: number;
+  loadingFam?: boolean;
   loadingSyn: boolean;
   loading: boolean;
+  aiError?: string | null;
+  onRetryAi?: () => void;
+  onFocusHead?: (form: string) => void;
   step: Step;
   onStep: (s: Step) => void;
   onConfirm: () => void;
@@ -288,8 +313,16 @@ export function FieldOrbit({ term, words, termDocs, loadingSyn, loading, step, o
     .filter((_, i) => i < layers.length), max, HALF, true, 6, size, R.term + 7);
   const visible = words.filter((w) => shows(w.layer));
   const outside = visible.length - placed.length;
-  // os parágrafos de cada camada (soma das formas: um parágrafo com duas conta duas vezes, daí o «~»)
-  const sum = (l: Layer) => (shows(l) ? by(l).filter(on).reduce((n, w) => n + (w.docs ?? 0), 0) : 0);
+  // os parágrafos de cada camada; na Família o backend lê até CAP.fam (`FAMILY_MAX = 12`), então a soma segue o mesmo teto
+  const famAllOn = by("fam").filter(on);
+  const famActive = famAllOn.slice(0, CAP.fam);
+  const famOverflow = famAllOn.length - famActive.length;
+  const famOverSet = new Set(famAllOn.slice(CAP.fam).map((x) => fold(x.form)));
+  const sum = (l: Layer) => {
+    if (!shows(l)) return 0;
+    const active = l === "fam" ? famActive : by(l).filter(on);
+    return active.reduce((n, w) => n + (w.docs ?? 0), 0);
+  };
   const lit = (termDocs ?? 0) + sum("infl");
   const fam = sum("fam");
   const syn = sum("syn");
@@ -309,18 +342,37 @@ export function FieldOrbit({ term, words, termDocs, loadingSyn, loading, step, o
   const wordDelay = (i: number) => (reduce ? 0 : 0.35 + i * 0.02);
   const band = (l: Layer) => (e: React.MouseEvent) => { e.stopPropagation(); onRing(l); };
   // 1.4.169: o passo só se habilita quando o seu anel tem palavras (e já chegaram: o Thesaurus, depois os sinônimos)
-  const ok = (s: Step) => s === "literal" || (s === "campo" ? !loading && by("fam").length > 0
-    : !loading && !loadingSyn && by("syn").length > 0);
+  const famLen = by("fam").length;
+  const synLen = by("syn").length;
+  const ok = (s: Step) => s === "literal" || (s === "campo" ? !loading && famLen > 0
+    : !loading && !loadingSyn && synLen > 0);
   // o passo de partida (o da porteira) e se a pessoa já escolheu um: enquanto não escolhe, o passo acompanha o que chega
   const pref = useRef(step);
   const touched = useRef(false);
   const pick = (s: Step) => { touched.current = true; onStep(s); };
   useEffect(() => {
-    if (loading || loadingSyn || touched.current) return;  // chegando: o passo fica; escolhido pela pessoa: não se mexe
-    // o de partida, se tem o que mostrar; senão o mais rico que tem (sem Família, mas com sinônimos, abre nos sinônimos)
-    const to = ok(pref.current) ? pref.current : ok("amplo") ? "amplo" : ok("campo") ? "campo" : "literal";
-    if (step !== to) onStep(to);
-  });
+    if (loading || touched.current) return;
+    const campoOk = famLen > 0;
+    const amploOk = !loadingSyn && synLen > 0;
+    if (pref.current === "campo") {
+      if (campoOk) {
+        if (step !== "campo") onStep("campo");
+      } else if (!loadingFam && !loadingSyn) {
+        const to: Step = amploOk ? "amplo" : "literal";
+        if (step !== to) onStep(to);
+      } else if (!loadingFam && loadingSyn && step === "campo") {
+        onStep("literal");
+      }
+      return;
+    }
+    if (pref.current === "amplo") {
+      if (amploOk) { if (step !== "amplo") onStep("amplo"); }
+      else if (!loadingSyn) {
+        const to: Step = campoOk ? "campo" : "literal";
+        if (step !== to) onStep(to);
+      }
+    }
+  }, [loading, loadingFam, loadingSyn, famLen, synLen, step, onStep]);
   const move = (d: number) => {
     for (let i = STEPS.indexOf(step) + d; i >= 0 && i < STEPS.length; i += d) if (ok(STEPS[i])) return pick(STEPS[i]);
   };
@@ -330,11 +382,13 @@ export function FieldOrbit({ term, words, termDocs, loadingSyn, loading, step, o
     else if (e.key === "Enter") { e.preventDefault(); onConfirm(); }
   };
   const seg = (s: Step, glyph: ReactNode, l1: ReactNode, l2: string) => {
-    const busy = (s === "campo" && loading) || (s === "amplo" && (loading || loadingSyn));
-    const sub = busy ? (s === "campo" ? "carregando família…" : "carregando sinônimos…") : l2;
+    const busy = (s === "campo" && (loading || !!loadingFam)) || (s === "amplo" && (loading || loadingSyn));
+    const sub = busy
+      ? (s === "campo" ? (loading || famLen === 0 ? "buscando família…" : "ampliando família…") : "carregando sinônimos…")
+      : l2;
     return (
       <button type="button" role="radio" aria-checked={step === s} aria-busy={busy || undefined} disabled={!ok(s)} onClick={() => pick(s)}
-        title={ok(s) ? undefined : s === "campo" ? (loading ? "A família está chegando…" : "Sem outra forma com ocorrência na família") : (loading || loadingSyn ? "Os sinônimos estão chegando…" : "Sem sinônimo com ocorrência")}
+        title={ok(s) ? undefined : s === "campo" ? (loading || loadingFam ? "A família está chegando…" : "Sem outra forma com ocorrência na família") : (loading || loadingSyn ? "Os sinônimos estão chegando…" : "Sem sinônimo com ocorrência")}
         className={cx("flex min-w-0 items-center gap-2.5 rounded-xl py-2.5 pr-2 pl-2.5 text-left transition sm:pr-4 sm:pl-3",
           busy ? "cursor-wait opacity-75 animate-pulse" : !ok(s) && "cursor-not-allowed opacity-45",
           step === s ? "bg-surface shadow-[0_0_0_0.5px_var(--line-strong),0_1px_2px_rgba(0,0,0,0.04)]" : ok(s) && "hover:bg-surface/50")}>
@@ -393,13 +447,27 @@ export function FieldOrbit({ term, words, termDocs, loadingSyn, loading, step, o
               <span key={c} className="h-full rounded-full transition-[width] duration-500" style={{ width: w(n), background: `var(${c})` }} />
             ))}
           </span>
-          <Num>{loading ? "…" : `${approx}${fmt(all)}`}</Num>
+          <Num title={all > (termDocs ?? 0) ? "Soma bruta das formas ativas (parágrafos que trazem mais de uma forma contam em cada uma)" : undefined}>
+            {loading ? "…" : `${approx}${fmt(all)}`}
+          </Num>
           {shows("syn") && loadingSyn && <Loader2 size={12} className="animate-spin text-[var(--orb-syn)]" aria-label="Sinônimos a caminho" />}
         </Bar>
         <p className="mt-2 text-center text-[12px] text-muted">
           Toque numa palavra para tirá-la ou num anel para tirar o anel inteiro · contorno tracejado: sugerido pela IA
           {outside > 0 && ` · ${outside} ${outside === 1 ? "forma só" : "formas só"} nas listas`}
+          {shows("fam") && famOverflow > 0 && ` · +${famOverflow} além do teto de ${CAP.fam} na Família (não entram no funil)`}
         </p>
+        {aiError && (
+          <div role="status" className="mt-2.5 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-line bg-paper px-3.5 py-2 text-[12px] text-muted">
+            <span>{aiError}</span>
+            {onRetryAi && (
+              <button type="button" onClick={onRetryAi}
+                className="font-medium text-ink underline decoration-[var(--line-strong)] underline-offset-2 hover:decoration-ink">
+                Tentar novamente
+              </button>
+            )}
+          </div>
+        )}
         {!loading && noisy.length > 0 && (
           <div role="note" className="mt-3 w-full max-w-2xl rounded-xl border px-4 py-3 text-left text-[13px] leading-relaxed"
             style={{ borderColor: "var(--tone-amber-bd)", background: "var(--tone-amber-bg)", color: "var(--tone-amber-fg)" }}>
@@ -426,7 +494,10 @@ export function FieldOrbit({ term, words, termDocs, loadingSyn, loading, step, o
           </div>
         )}
         <div className={cx("mt-4 grid w-full gap-x-5 gap-y-4 text-left", layers.length === 2 && "md:grid-cols-2", layers.length === 3 && "md:grid-cols-3")}>
-          {layers.map((l) => <RingList key={l} layer={l} words={by(l)} off={off} onToggle={onToggle} onRing={onRing} state={state(l)} note={notes?.[l]} />)}
+          {layers.map((l) => (
+            <RingList key={l} layer={l} words={by(l)} off={off} onToggle={onToggle} onRing={onRing} state={state(l)} note={notes?.[l]}
+              overCap={l === "fam" ? famOverSet : undefined} onFocusHead={l === "fam" ? onFocusHead : undefined} />
+          ))}
         </div>
       </div>
 

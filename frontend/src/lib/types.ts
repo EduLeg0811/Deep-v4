@@ -122,6 +122,34 @@ export interface CardRun {
   review?: CardReview;
 }
 
+export type InterMacroDomain =
+  | "conscienciologia"
+  | "direito_etica"
+  | "filosofia"
+  | "psicologia_mente"
+  | "neuro_saude"
+  | "ciencias_sociais"
+  | "educacao"
+  | "espiritualidade"
+  | "ciencias_exatas_sistemas"
+  | "artes_linguagem"
+  | "interdisciplinar";
+
+export interface InterAreaBlock {
+  area: string;
+  eixo?: string;
+  macrodominio?: InterMacroDomain | string;
+  equivalente?: string;
+  sintese?: string;
+  conceitos_analogos: string;
+  aproximacoes: string;
+  distincoes: string;
+  autores: { nome: string; contribuicao: string }[];
+  obras: { titulo: string; ano: string }[];
+  citacoes: { texto: string; autor: string; obra_ano: string }[];
+  pontes?: string;
+}
+
 export interface ModuleResult {
   label: string;
   content: string;
@@ -161,6 +189,10 @@ export interface ModuleResult {
   alerts?: string[];
   /** Com o aviso: até 3 itens de interpretação editorial (acervo CONSTECA, sem citações), no formato do card. */
   editorial?: string;
+  /** Relações Interdisciplinares: blocos completos por área (com citações, autores e obras). */
+  interAreas?: InterAreaBlock[];
+  /** Relações Interdisciplinares: se a pesquisa utilizou busca web via Responses API. */
+  webSearch?: boolean;
 }
 
 /** Trecho do corpus citado como [T#] nos textos gerados. */
@@ -882,6 +914,10 @@ export interface Settings {
   /** Modelo e esforço do Dossiê (ajuste próprio; pesquisas antigas não os têm). */
   compModel?: string;
   compEffort?: string;
+  /** Relações Interdisciplinares (curadoria + pesquisa paralela por área com web_search). */
+  interModel?: string;
+  interEffort?: string;
+  interWebSearch?: boolean;
   /** Aba Sistematização (chamadas próprias à IA) e o modelo e esforço da redação das seções dela. */
   sistematizacao?: boolean;
   sistModel?: string;

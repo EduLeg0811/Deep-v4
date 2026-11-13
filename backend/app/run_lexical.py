@@ -135,10 +135,11 @@ class LexicalSteps:
         """Variantes, siglas e expansões do termo que ocorrem nas obras lidas, as mais frequentes primeiro. A locução
         fora do Thesaurus («conscin lúcida») não tem formas registradas: as flexões saem do corpus (locution_forms)."""
         ids = [s["indexId"] for s in self.lex_srcs]
-        have = {norm(f) for f in self.thesaurus_forms}  # as variantes já estão na busca léxica
+        off = rare.off_forms(self.st)
+        have = {norm(f) for f in self.thesaurus_forms} | off  # as variantes já estão na busca léxica; desmarcadas ficam fora
         forms = [f for f in thesaurus_funnel_forms(self.term, ids) if norm(f) not in have]
         if not forms and len(self.term.split()) > 1 and not self.compound and not is_boolean(self.query):
-            forms = locution_forms(self.term, ids)
+            forms = [f for f in locution_forms(self.term, ids) if norm(f) not in off]
         return forms
 
 

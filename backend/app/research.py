@@ -12,7 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
-from . import bases, cards as cards_mod, glossary, orchestrator
+from . import bases, cards as cards_mod, glossary, orchestrator, rare
 from .prompts import MODULE_ORDER
 from . import mainserver as ms
 from .citations import CitationBank
@@ -135,7 +135,9 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
             # ocorrência nas obras); siglas, compostos e sinônimos vão à Léxica expandida (o funil da base)
             if (len(self.term.split()) == 1 and not self.thesaurus_forms and not st.get("lexicalQuery")
                     and not is_boolean(self.query)):
-                variants = [f for f in thesaurus_funnel_forms(self.term, srcs, ("variant",)) if is_inflection(self.term, f)]
+                off = rare.off_forms(st)
+                variants = [f for f in thesaurus_funnel_forms(self.term, srcs, ("variant",))
+                            if is_inflection(self.term, f) and norm(f) not in off]
                 if variants:
                     self.lex_query, self.thesaurus_forms = or_forms(self.lex_query, variants), variants
         self.lex_fallback: dict[str, Any] | None = None  # consulta alternativa, se a frase exata não ocorre

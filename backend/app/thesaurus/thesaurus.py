@@ -58,7 +58,7 @@ class Thesaurus:
         best: dict[str, tuple[int, str]] = {}
         for head, entry in self.terms.items():
             for f in entry.get("forms", []):
-                if f["kind"] != "variant" or f["form"] in self.terms:
+                if f["kind"] != "variant" or f["form"] in self.terms or f.get("semantic") in ("derivado", "ruido"):
                     continue
                 if f["form"] not in best or f.get("docs", 0) > best[f["form"]][0]:
                     best[f["form"]] = (f.get("docs", 0), head)

@@ -83,12 +83,13 @@ _GENUS_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         r"interassist[eê]ncia|ci[eê]ncia\s+aplicada|especialidade|estudo|pesquisa|opera[cç][aã]o|"
         r"transmiss[aã]o|mobiliza[cç][aã]o|desassimila[cç][aã]o|depura[cç][aã]o|decanta[cç][aã]o|"
         r"remiss[aã]o|autorremiss[aã]o|cura|recupera[cç][aã]o|autossupera[cç][aã]o|elimina[cç][aã]o|"
-        r"desenvolvimento|constru[cç][aã]o)\b", re.I)),
+        r"desenvolvimento|constru[cç][aã]o|oficina|esta[cç][aã]o|posto\s+de\s+assist[eê]ncia|"
+        r"sistema|c[oó]digo|disciplina|paradigma|instrumento|ferramenta|mecanismo|conjunto\s+de\s+normas)\b", re.I)),
 )
 _COPULA = re.compile(r"\b(?:[eé]|s[aã]o|constitui|consiste\s+em|designa|representa|significa|:)\s+([^.;]{3,160})", re.I)
 _DEF_LEAD = re.compile(r"^\s*(?:definologia|defini[cç][aã]o)\s*[.:—-]\s*", re.I)
 _TERM_PROCESS = re.compile(
-    r"(?:\b(?:recin|recexis|reurbex|tenepes|invexis|proexis)\b|(?:[cç][aã]o|mento|logia|terapia)$)",
+    r"(?:\b(?:recin|recexis|reurbex|tenepes|invexis|proexis|ofiex|autofiex|paradireito)\b|(?:[cç][aã]o|mento|logia|terapia)$)",
     re.I,
 )
 _TERM_QUALITY = re.compile(r"(?:icidade|osidade|bilidade|ividade)$", re.I)
@@ -150,9 +151,9 @@ def infer_natureza(term: str, sense_text: str = "") -> str:
     if first:
         m = _COPULA.search(first[:320])
         pred = m.group(1) if m else first[:220]
-        for nat, pat in _GENUS_PATTERNS:
-            if pat.search(pred):
-                return nat
+        hits = [(hit.start(), nat) for nat, pat in _GENUS_PATTERNS if (hit := pat.search(pred))]
+        if hits:
+            return min(hits, key=lambda h: h[0])[1]
     for nat, pat in _GENUS_PATTERNS:
         if pat.search(term):
             return nat

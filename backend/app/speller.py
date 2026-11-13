@@ -425,7 +425,7 @@ AUTO_KINDS = ("variant", "alias", "expansion", "synonym")  # formas do tesauro o
 AUTO_CHECKED = ("typed", "variant", "alias", "expansion")  # marcadas de início: o mesmo conceito
 AUTO_PER_HEAD = 10
 AUTO_MAX = 36
-FAMILY_KINDS = ("prefixed", "compound")  # Família: outros conceitos da mesma raiz, oferecidos desmarcados
+FAMILY_KINDS = ("prefixed", "compound", "derived")  # Família: outros conceitos da mesma raiz, oferecidos desmarcados
 FAMILY_MAX = 12
 FAMILY_MIN_DOCS = 2
 FAMILY_TAIL = 8  # composto com mais que isto além da raiz é junção de palavras («assediadoreslideres»), não derivado
@@ -443,17 +443,28 @@ def _tail(head: str, form: str) -> int:
 
 
 def _root_heads(head: str, sources: list[str]) -> list[dict[str, Any]]:
-    """Termos-cabeça do tesauro da mesma raiz (Assistência → Interassistência, Interassistenciologia): são verbetes
-    próprios, por isso não estão entre as formas da cabeça. Só os de uma palavra, com a grafia do tesauro e os
-    parágrafos nas obras dadas."""
+    """Termos-cabeça do tesauro da mesma raiz (Assistência → Interassistência, Interassistenciologia; Soma → Psicossoma):
+    são verbetes próprios, por isso podem ser cabeças ligadas ao termo-base. Só os de uma palavra, com a grafia do
+    tesauro e os parágrafos nas obras dadas."""
+    from .family import ROOT_MIN as FAM_ROOT_MIN, parse_prefixes
     from .thesaurus import service
 
     th = service.current()
-    root = re.sub(r"[aeiou]+$", "", head)
-    if len(root) < ROOT_MIN or not len(th):
+    if not len(th):
         return []
-    found = sorted((k for k in th.terms if " " not in k and k != head and root in k and th.resolve(k) != head),
-                   key=lambda k: -int(th.terms[k].get("docs") or 0))[:ROOT_HEADS]
+    root = re.sub(r"[aeiou]+$", "", head)
+    if len(root) >= ROOT_MIN:
+        cands = [k for k in th.terms if " " not in k and k != head and root in k and th.resolve(k) != head]
+    elif " " not in head and len(head) >= FAM_ROOT_MIN:
+        ends = {head, head + "s"}
+        cands = [
+            k for k in th.terms
+            if " " not in k and k != head and th.resolve(k) != head
+            and any(k.endswith(t) and len(k) > len(t) and parse_prefixes(k[:-len(t)], t) is not None for t in ends)
+        ]
+    else:
+        return []
+    found = sorted(cands, key=lambda k: -int(th.terms[k].get("docs") or 0))[:ROOT_HEADS]
     if not found:
         return []
     counts = service._corpus().scoped_counts(found, sources) if sources else {k: th.terms[k].get("docs") for k in found}
@@ -468,6 +479,7 @@ def auto_terms(typed: str, glossary: dict[str, Any] | None, sources: list[str]) 
     A Família do digitado (prefixados e derivados e as cabeças da mesma raiz, `family`) vem por último e desmarcada; os compostos que são
     junção de palavras ficam de fora (`FAMILY_TAIL`).
     `head`: o candidato sugerido como cabeça (o recomendado pela escolha do glossário). None se não há o que escolher."""
+    from .run_common import variant_kind
     from .thesaurus import service
 
     opts = (glossary or {}).get("options") or []
@@ -496,10 +508,12 @@ def auto_terms(typed: str, glossary: dict[str, Any] | None, sources: list[str]) 
             continue
         if look.get("docs") is not None:
             rows[-1]["docs"] = look["docs"]
-        # sinônimo do tesauro (outra raiz) vira «neighbor», para não se confundir com o sinônimo do corpus (candidato)
+        # sinônimo do tesauro (outra raiz) vira «neighbor», para não se confundir com o sinônimo do corpus (candidato);
+        # derivados e especialidades marcados em `variant` pertencem à Família, nunca ao núcleo, e ruídos saem
         forms = [{"term": f["form"], "kind": "neighbor" if g["kind"] == "synonym" else g["kind"], "docs": f.get("docs")}
-                 for g in look.get("groups") or [] if g["kind"] in AUTO_KINDS for f in g["forms"]
-                 if not any(c.isdigit() for c in f["form"])]
+                 for g in look.get("groups") or [] for f in g["forms"]
+                 if variant_kind(h["term"], f, g["kind"]) in AUTO_KINDS
+                 and not any(c.isdigit() for c in f["form"])]
         forms.sort(key=lambda f: -(f["docs"] or 0))
         n = 0
         for f in forms:
@@ -509,9 +523,10 @@ def auto_terms(typed: str, glossary: dict[str, Any] | None, sources: list[str]) 
                 n += 1
         if h["kind"] == "typed":  # a família só do termo digitado: a das outras cabeças alongaria demais a lista
             fam = [{"term": f["form"], "kind": "family", "docs": f.get("docs")}
-                   for g in look.get("groups") or [] if g["kind"] in FAMILY_KINDS for f in g["forms"]
+                   for g in look.get("groups") or [] for f in g["forms"]
                    if (f.get("docs") or 0) >= FAMILY_MIN_DOCS and not any(c.isdigit() for c in f["form"])
-                   and (g["kind"] == "prefixed" or _tail(look.get("head") or h["term"], f["form"]) <= FAMILY_TAIL)]
+                   and ((vk := variant_kind(h["term"], f, g["kind"])) in ("prefixed", "derived")
+                        or (vk == "compound" and _tail(look.get("head") or h["term"], f["form"]) <= FAMILY_TAIL))]
             try:
                 fam += [f for f in _root_heads(look.get("head") or norm(h["term"]), sources)
                         if (f["docs"] or 0) >= FAMILY_MIN_DOCS]

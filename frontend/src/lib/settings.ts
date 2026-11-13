@@ -50,6 +50,9 @@ export const DEFAULT_SETTINGS: Settings = {
   reasoningModel: "gpt-6.1-terra",
   compModel: "gpt-6.1-terra",
   compEffort: "medium",
+  interModel: "gpt-6.1-terra",
+  interEffort: "high",
+  interWebSearch: true,
   sistematizacao: true,
   sistModel: "gpt-6-luna",
   sistEffort: "medium",
@@ -57,8 +60,8 @@ export const DEFAULT_SETTINGS: Settings = {
   llmCache: true,
 };
 
-// Padrões revistos em 12/11/2026 (Dossiê em gpt-6.1-terra; obras padrão ["ec","lo","dac"] e Base canônica 1.000/6.000/400).
-const DEFAULTS_REVISION = "2026-11-12";
+// Padrões revistos em 13/11/2026 (Relações Interdisciplinares em gpt-6.1-terra · alto + web_search).
+const DEFAULTS_REVISION = "2026-11-13";
 
 /** Migrações únicas dos ajustes salvos; devolve true se alguma foi aplicada. */
 function migrateStored(stored: Partial<Settings>): boolean {
@@ -131,6 +134,9 @@ function migrateStored(stored: Partial<Settings>): boolean {
     delete stored.aiCanon;
     delete stored.compModel;
     delete stored.compEffort;
+    delete stored.interModel;
+    delete stored.interEffort;
+    delete stored.interWebSearch;
     delete stored.aiPool;
     delete stored.aiTotal;
     delete (stored as Record<string, unknown>).allMax;
@@ -173,11 +179,13 @@ export function effortsFor(o: Options | null | undefined, model: string): string
  * backend/tests/test_settings_contract.py), na ordem do bloco «Modelos e esforços». */
 export const AI_ROLES = [
   { id: "secoes", name: "Seções", model: "model", effort: "effort",
-    info: "Os cards da Terminologia, da Compreensão e das Interrelações, a Neologia e os Termos Associados." },
+    info: "Os cards da Terminologia, da Compreensão e dos Campos Conscienciológicos, a Neologia e os Termos Associados." },
   { id: "compreensao", name: "Dossiê", model: "compModel", effort: "compEffort",
     info: "A aba Dossiê (Definição nuclear, Características, Contextos e Relações), que lê a base canônica geral." },
   { id: "raciocinio", name: "Raciocínio", model: "reasoningModel", effort: "dossieEffort",
     info: "Desambiguação, Foco, Relação e Tabelas comparativas." },
+  { id: "interdisciplinar", name: "Relações Interdisciplinares", model: "interModel", effort: "interEffort",
+    info: "Curadoria dinâmica de áreas e aprofundamento paralelo por área com busca na internet (padrão: gpt-6.1-terra · alto)." },
   { id: "sistematizacao", name: "Sistematização", model: "sistModel", effort: "sistEffort",
     info: "A aba Sistematização inteira: o roteiro, as seções, as técnicas e a Remissiologia." },
   { id: "orquestrador", name: "Orquestrador", model: "orchestratorModel", effort: "orchestratorEffort",

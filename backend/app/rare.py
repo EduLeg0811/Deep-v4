@@ -88,7 +88,8 @@ def corpus_excerpts(term: str, sources: list[str], n: int = 12, chars: int = 420
 
 
 def synonyms(concept: str, sense: str, sources: list[str], have: list[str], *, trace: Any = None,
-             cache: Any = "use", excerpts: list[str] | None = None, st: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+             cache: Any = "use", excerpts: list[str] | None = None, st: dict[str, Any] | None = None,
+             errors: list[str] | None = None) -> list[dict[str, Any]]:
     """Os sinônimos do conceito que o corpus usa, contados nas obras: [{form, docs, reason}], só os que existem nelas
     (até SYN_MAX). `have`: as formas que a busca já tem (não se repetem)."""
     user = f"CONCEITO: {concept}" + (f"\nSENTIDO NA PESQUISA: {sense}" if sense else "")
@@ -99,8 +100,10 @@ def synonyms(concept: str, sense: str, sources: list[str], have: list[str], *, t
         # 1.4.197 (ADR 0001): sem a busca nos arquivos (vector store): a IA lê só os trechos do corpus dados acima
         out = json.loads(ms.llm(SYN_SYSTEM, user, model=model, effort=effort, verbosity="low", rag=False,
                                 max_output_tokens=600, response_schema=SYN_SCHEMA, trace=trace, cache=cache))
-    except Exception:  # noqa: BLE001 — sem os sinônimos, a busca segue com o conceito e as formas do Thesaurus
+    except Exception as exc:  # noqa: BLE001 — sem os sinônimos, a busca segue com o conceito e as formas do Thesaurus
         log.warning("Sinônimos de %r indisponíveis", concept, exc_info=True)
+        if errors is not None:
+            errors.append(str(exc))
         return []
     seen = {norm(x) for x in [concept, *have]}
     cands: list[dict[str, str]] = []
@@ -158,6 +161,15 @@ def field_synonyms(term: str, sense: str, sources: list[str], have: list[str], s
     return [x for x in synonyms(term, sense, sources, have, trace=trace, cache=cache, st=st) if norm(x["form"]) not in off]
 
 
+def _head_keys() -> dict[str, Any]:
+    from .thesaurus import service
+
+    try:
+        return service.current().terms
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = True,
                   st: dict[str, Any] | None = None) -> dict[str, Any]:
     """O campo semântico do termo para a porteira: [{form, origin, docs}] do Thesaurus e os sinônimos da IA."""
@@ -181,26 +193,29 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
                 seen.add(norm(f))
                 forms.append({"form": f, "layer": layer, "origin": kinds.get(norm(f), "thesaurus")})
     got = counts([term, *(x["form"] for x in forms)], sources)
+    heads = _head_keys()
     for x in forms:
         x["docs"] = got.get(x["form"], 0)
         if is_inflection(term, x["form"]):  # plural, gênero, grau: entram até na busca literal
             x["inflection"] = True
+        if x["layer"] == "familia" and norm(x["form"]) in heads:
+            x["isHead"] = True
     shown = _accented(term, forms)
     if not ai:  # a chamada rápida (o Thesaurus): a família pelo radical vem na chamada da IA, com o sentido conferido
         return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": [], "formDisplay": shown}
-    rad = _radical(term, sources, seen, forms)
-    from concurrent.futures import ThreadPoolExecutor
-
     from . import acepcao
 
-    excerpts = corpus_excerpts(term, sources)
-    with ThreadPoolExecutor(max_workers=2) as ex:  # os sinônimos e as acepções, dos mesmos trechos, em paralelo
-        syn_f = ex.submit(synonyms, term, "", sources, [term, *(x["form"] for x in forms)], cache=cache,
-                          excerpts=excerpts, st=st)
+    have_base = [term, *(x["form"] for x in forms)]
+    syn_err: list[str] = []
+    with ms.ContextPool(max_workers=3, thread_name_prefix="dr-field-") as ex:
+        rad_f = ex.submit(_radical, term, sources, seen, forms)
+        excerpts = corpus_excerpts(term, sources)
+        syn_f = ex.submit(synonyms, term, "", sources, have_base, cache=cache, excerpts=excerpts, st=st, errors=syn_err)
         acep_f = ex.submit(lambda: acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache))
-        syn, acep = syn_f.result(), acep_f.result()
+        rad, syn, acep = rad_f.result(), syn_f.result(), acep_f.result()
     return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": syn, "formDisplay": shown, **rad,
-            **({"acepcoes": acep} if acep else {})}
+            **({"acepcoes": acep} if acep else {}),
+            **({"aiError": "Ampliação por IA indisponível; exibindo apenas o Thesaurus local."} if syn_err else {})}
 
 
 def _radical(term: str, sources: list[str], seen: set[str], forms: list[dict[str, Any]]) -> dict[str, Any]:
@@ -214,13 +229,16 @@ def _radical(term: str, sources: list[str], seen: set[str], forms: list[dict[str
     except Exception:  # noqa: BLE001
         log.warning("Família pelo radical indisponível para %r", term, exc_info=True)
         return {}
+    heads = _head_keys()
     for g in rad.get("groups") or []:
         k = norm(g["key"])
         if k in seen or norm(g["form"]) in seen:
             continue
         seen.add(k)
+        is_head = k in heads or norm(g["form"]) in heads
         forms.append({"form": g["form"], "layer": "radical", "origin": "radical", "docs": g["docs"],
                       "variants": g.get("variants") or [], "sense": g.get("sense") or "unknown",
+                      **({"isHead": True} if is_head else {}),
                       **({"snippet": g["snippet"]} if g.get("snippet") else {})})
     return {"radical": {"root": rad["root"], "rootDisplay": rad.get("rootDisplay") or rad["root"]}} if rad.get("root") else {}
 

@@ -98,7 +98,7 @@ Critérios:
 - Sinônimos perfeitos, quase-sinônimos ou expressões substitutivas da língua portuguesa, do mais ao menos próximo.
 - Numa expressão ou locução, os equivalentes da expressão inteira (outra expressão ou uma palavra só), não os de cada palavra isolada.
 - Se o termo tiver mais de uma acepção usual, prefira a principal; não misture sentidos sem necessidade.
-- Evite repetir várias paráfrases quase idênticas entre si; prefira variedade lexical real.
+- Evite repetir várias paráfrases quase idênticas ou variações combinatórias mecânicas (trocando apenas o substantivo genérico como «posto / estação / ponto / núcleo / centro / unidade de X»); prefira sinônimos lexicais distintos, equivalentes dicionarizados e expressões realmente variadas no uso da língua (menos de 10 itens quando não houver variedade genuína).
 - Não confunda sinônimos com hiperônimos vagos, categorias, causas, efeitos ou termos meramente associados.
 - Neologismo sem sinônimo consagrado: as paráfrases e expressões equivalentes que a língua oferece; menos de 10 itens, se não houver mais.
 - Sem explicações, comentários, preâmbulos nem marcadores 【...】.
@@ -117,12 +117,15 @@ Formato exato de saída:
         "system": """Tarefa: listar até 10 sinônimos ou equivalentes semânticos diretos do TERMO, no sentido técnico que ele tem no corpus.
 
 Critérios:
-- Sinônimo é OUTRO NOME DO MESMO CONCEITO. Teste de cada item: ele pode ocupar o lugar do termo numa frase do corpus sem mudar o que a frase diz? Se não pode, não entra.
-- Prefira os nomes que o próprio corpus usa no lugar do termo: o nome entre parênteses, o aposto, o «também chamado», o «ou» de equivalência («consciência ou inteligência»), a forma por extenso ou a sigla, o nome de outra língua consagrado no corpus. A EQUIVALÊNCIA QUE O AUTOR DECLARA vale como sinônimo mesmo quando, fora do corpus, o outro nome seria só uma faculdade ou aspecto do conceito: o corpus manda. Mas «A, ou seja, B», «isto é», «A é B» e «em A, ou mais tecnicamente, em B» entre a essência e um atributo, veículo ou faculdade são analogia, continência ou sede de manifestação, não sinonímia; e a forma qualificada por adjetivo restritivo iguala o outro nome a um ESTADO do termo, não ao termo. Os EQUIVALENTES REGISTRADOS NO TESAURO, quando vierem abaixo, são os primeiros candidatos, mas só entram se um trecho da base usar o nome: o tesauro aponta, o trecho confirma. Se o termo consultado for uma locução sem verbete homônimo e o SENTIDO ou os trechos indicarem o nome consagrado de um verbete ou expressão equivalente direta (ex.: «Parapsiquismo Intelectual» para «parapsiquismo mentalsomático», ou «parapercepção mentalsomática»), inclua esse equivalente com o [T#] correspondente.
-- NEOSSINÔNIMOS CONSCIENCIOLÓGICOS: se o sinônimo for um neologismo técnico ou sigla cunhado no corpus da Conscienciologia para designar o conceito (ex.: «conscin», «dessoma», «mentalsoma», «holopensene», «proéxis», «tenepes»), coloque o nome em negrito e adicione a marca «(neossinônimo)» logo após o nome. Se for um termo ou expressão da língua comum/geral com acepção equivalente no corpus — ou composição transparente já corrente em português (ex.: «autoengano», «autodesonestidade») —, coloque apenas o nome em negrito.
+- Critérios de seleção: examine atentamente todos os trechos e inclua até o limite os equivalentes nominais que o corpus efetivamente usa para o mesmo conceito:
+  1. a forma por extenso de uma sigla ou a sigla do termo por extenso (ex.: «Oficina Extrafísica» ↔ «ofiex»; «Programação Existencial» ↔ «proéxis»);
+  2. o aposto, o termo entre parênteses, o «também chamado», o «denominado», o «ou» de equivalência («consciência ou inteligência») e nomes consagrados em verbetes ou expressões equivalentes (ex.: «Direito Cósmico», «Parapercepção», «Parapsiquismo Intelectual»);
+  3. o equivalente declarado diretamente pelo autor («X significa Y», «X constitui Y» quando os dois nomes são empregados de modo intercambiável no corpus) e os EQUIVALENTES REGISTRADOS NO TESAURO quando confirmados por um trecho da base (o tesauro aponta, o trecho confirma).
+- Critério de exclusão: «A, ou seja, B», «isto é» e «A é B» entre a essência e um atributo, veículo ou faculdade são analogia, continência ou sede de manifestação, não sinonímia; e a forma qualificada por adjetivo restritivo iguala o outro nome a um ESTADO do termo, não ao termo.
+- NEOSSINÔNIMOS CONSCIENCIOLÓGICOS: se o sinônimo for um neologismo técnico ou sigla cunhado no corpus da Conscienciologia para designar o conceito (ex.: «conscin», «dessoma», «mentalsoma», «holopensene», «proéxis», «tenepes», «autofiex»), coloque o nome em negrito e adicione a marca «(neossinônimo)» logo após o nome. Se for um termo ou expressão da língua comum/geral com acepção equivalente no corpus — ou composição transparente já corrente em português (ex.: «autoengano», «autodesonestidade», «oficina extrafísica») —, coloque apenas o nome em negrito.
 - NÃO são sinônimos: a especialidade que o estuda (-logia), a área-mãe, conceitos ou patologias vizinhas/irmãs, mecanismos psicológicos correlatos (não tome uma causa, efeito ou mecanismo próximo pelo próprio conceito), partes e componentes, tipos e casos particulares, códigos, instituições e técnicas, agentes ou categorias.
-- Cada item é um NOME: termo, neologismo ou expressão nominal curta. Não inclua paráfrases descritivas nem pedaços da definição (o gênero com a diferença, como «cérebro do psicossoma»): a definição já está no card Definologia.
-- Poucos itens certos valem mais que uma lista cheia: menos de 10 — inclusive apenas 1–2 ou nenhum — se a base não trouxer equivalentes nominais diretos.
+- Cada item é um NOME: termo, neologismo ou expressão nominal curta. Não inclua paráfrases descritivas nem pedaços da definição (como «cérebro do psicossoma»): a definição já está no card Definologia.
+- Priorize precisão sem subextrair equivalentes reais confirmados nos trechos; só devolva lista vazia (ou apenas 1–2 itens) quando a base genuinamente não trouxer nenhum outro nome direto para o conceito.
 - Sem explicações, comentários, preâmbulos nem marcadores 【...】.
 - Cada item começa com a primeira letra maiúscula.
 
@@ -223,19 +226,20 @@ Regras:
     "cognatos": {
         "label": "Cognatos",
         "system": """Você é especialista em etimologia e lexicologia da língua portuguesa.
-Tarefa: listar até 10 cognatos do TERMO, do ponto de vista estritamente linguístico.
-Definição: vocábulos que compartilham a mesma origem etimológica e apresentam relação formal e semântica derivada de um radical comum.
-Regras:
-- Inclua apenas cognatos plausíveis do ponto de vista etimológico, da língua portuguesa (de preferência vocábulos dicionarizados).
-- Em termos compostos com prefixo (ex.: auto-, hetero-, para-), inclua também os derivados cognatos próprios do composto no uso técnico (ex.: além da família da palavra-base, derivados como «autassediado», «autassediador», «autassediante», «autassediologia», quando aplicável).
-- Numa expressão ou locução, os cognatos da palavra principal (o núcleo).
-- Não liste meros sinônimos ou palavras apenas associadas semanticamente.""",
-        "markdown": """Formato de saída (cada linha traz o vocábulo em negrito seguido de dois-pontos, como na Tradução, e depois a nota breve; o vocábulo em negrito começa sempre com letra maiúscula):
-**01.** **{vocábulo}:** {nota breve sobre o radical comum}
+Tarefa: listar até 18 cognatos do TERMO (procure alcançar de 12 a 18 itens sempre que a raiz for produtiva), do ponto de vista estritamente linguístico.
+Definição: vocábulos da língua portuguesa que compartilham o mesmo radical ou étimo primitivo (latino, grego ou indo-europeu) e guardam relação formal e semântica com o termo.
+Critérios para uma lista rica e rigorosa:
+- Cubra duas frentes complementares, quando existirem: (1) derivados morfológicos diretos em português (substantivos, adjetivos, verbos e advérbios formados por prefixação ou sufixação); e (2) cognatos históricos e eruditos do mesmo étimo clássico (ex.: para «direito» < lat. *directus* / *regere*, incluir também *direto, retidão, reto, regra, reger, dirigir, dirigente, correção, corrigir, erigir*; para «assédio» < lat. *sedere*, incluir *sede, sessão, presidir, residir, subsidiar, obsessão*).
+- Em termos compostos com prefixo (ex.: auto-, hetero-, inter-, para-, retro-), inclua tanto os cognatos e derivados da palavra-base quanto os derivados técnicos próprios do composto em uso lexical ou especializado (ex.: além da família de *direito*, formas como *paradireitologia, paradireitológico, paradireitólogo*, quando produtivas e bem formadas).
+- Numa expressão ou locução, liste os cognatos da palavra principal (o núcleo) e, quando útil, derivados formados com ela.
+- Evite duplicar meras flexões triviais de plural ou gênero sem lexema distinto (ex.: liste apenas «direito», não «direitos» à parte).
+- Não liste meros sinônimos de outra raiz nem palavras apenas associadas semanticamente.""",
+        "markdown": """Formato de saída (cada linha traz o vocábulo em negrito seguido de dois-pontos, como na Tradução, e depois a nota breve explicando a relação com o radical/étimo comum; o vocábulo em negrito começa sempre com letra maiúscula):
+**01.** **{vocábulo}:** {nota breve sobre o radical ou étimo comum}
 **02.** **{vocábulo}:** {nota breve}
 ...
-**10.** **{vocábulo}:** {nota breve}""",
-        "user": lambda term, ctx: with_bridge(f"Termo: {term}", ctx),
+**18.** **{vocábulo}:** {nota breve}""",
+        "user": lambda term, ctx: with_bridge(f"Termo: {term} (inclua derivados morfológicos diretos, compostos técnicos pertinentes e cognatos eruditos do mesmo étimo).", ctx),
     },
 }
 
@@ -320,7 +324,7 @@ def _traducao_md(data: dict[str, Any]) -> str:
 
 def _cognatos_md(data: dict[str, Any]) -> str:
     lines = []
-    for it in (data.get("cognatos") or [])[:10]:
+    for it in (data.get("cognatos") or [])[:18]:
         line = _bold_line(it.get("vocabulo"), it.get("nota"), "")
         if line:
             lines.append(_num(len(lines) + 1) + line)
@@ -354,7 +358,7 @@ A "explicacao" começa com letra minúscula (salvo nome próprio ou sigla). Só 
     },
     "cognatos": {
         "fields": """Campos da resposta (JSON):
-"cognatos": até 10 itens {"vocabulo": o cognato, com letra maiúscula inicial; "nota": nota breve sobre o radical comum, começando com letra minúscula}""",
+"cognatos": até 18 itens (mire de 12 a 18 quando a raiz for produtiva, cobrindo derivados morfológicos e cognatos históricos/eruditos do mesmo étimo) {"vocabulo": o cognato, com letra maiúscula inicial; "nota": nota breve sobre o radical ou étimo comum, começando com letra minúscula}""",
         "schema": _obj({"cognatos": _items({"vocabulo": _TEXT, "nota": _TEXT})}),
         "render": _cognatos_md,
     },
@@ -411,15 +415,13 @@ ANALOGIAS_BLOCKS: dict[str, tuple[str, str]] = {
     ),
     "analogias_antagonicos": (
         "Antagônicos e Contrapontos",
-        "o que se contrapõe ao termo, em dois tipos: \"Opõe:\" (o OPOSTO do conceito: a noção contrária, o antônimo "
-        "do corpus, o trafar que é o avesso do termo; teste: quem está em <item> está no avesso de <termo>) e "
-        "\"Bloqueia:\" (o que impede, atrasa ou desvia o termo, e a condição que o termo combate ou remedia; teste: "
-        "<item> impede <termo>, ou <termo> combate <item>). Considere a polaridade do Sentido (se o termo for nosográfico, «Opõe:» é o trafor corretivo/antídoto e «Bloqueia:» são os fatores profiláticos que o desarmam; se homeostático, «Opõe:» é a postura nosográfica contrária e «Bloqueia:» são os trafares e assédios impeditivos). O que o termo combate é sempre \"Bloqueia:\", nunca "
-        "\"Opõe:\". Num conceito que é um SER, só \"Opõe:\" (o que o corpus contrapõe ao ser); obstáculos à evolução "
-        "dele não entram, e poucos itens bastam. Cada item é um termo ou noção do corpus sustentado por trecho da base, com o "
-        "nome curto que o corpus usa; a explicação diz a oposição, não o que o item não é (\"sem ser sinônimo de…\"); "
-        "nunca construções por negação (\"Não-X\", \"Ausência de X\", \"Falta de X\"). Não são noções que só se "
-        "confundem com o termo, por serem vizinhas (card \"Desambiguação\")",
+        "o que se contrapõe ao termo, em dois tipos: \"Opõe:\" (o OPOSTO: noção contrária, antônimo do corpus "
+        "— inclua listas de Antonímia e Antagonismos — ou polaridade inversa; teste: <item> é o polo oposto ou avesso de <termo>) e "
+        "\"Bloqueia:\" (o que impede, atrasa, vulnerabiliza ou desvia o termo, e o que o termo combate ou elimina; teste: "
+        "<item> impede <termo>, ou <termo> combate/elimina <item>). Extraia tanto \"Opõe:\" quanto \"Bloqueia:\" até o teto pela polaridade do Sentido "
+        "(nosográfico: Opõe = trafor corretivo, Bloqueia = profilaxia; homeostático: Opõe = realidade/postura contrária, Bloqueia = trafares e assédios impeditivos). "
+        "O que o termo combate é sempre \"Bloqueia:\", nunca \"Opõe:\". Em SER/veículo estrito, só \"Opõe:\". Cada item traz o nome curto do corpus com [T#] e diz a oposição (não o que o item não é), "
+        "sem negações (\"Não-X\", \"Falta de X\") nem confusão com noções vizinhas (card \"Desambiguação\")",
     ),
 }
 
@@ -430,10 +432,13 @@ ANALOGIAS_LABELS = {"analogias_atributos": ("Predispõe", "Decorre"), "analogias
 ANALOGIAS_TIPOS = {"analogias_atributos": ("predispoe", "decorre"), "analogias_antagonicos": ("opoe", "bloqueia")}
 NATUREZAS = ("ser", "qualidade", "processo", "fenomeno")
 SER_TIPO = {"analogias_atributos": "decorre", "analogias_antagonicos": "opoe"}  # o único tipo num conceito que é um ser
-NATUREZA_RULE = ('"natureza": o que o conceito é, decidido antes dos itens: "ser" (uma consciência ou um veículo dela: '
-                 'consciência, conscin, consciex, psicossoma), "qualidade" (traço, virtude ou estado da consciência: '
-                 'lucidez, cosmoética), "processo" (prática, técnica, tarefa ou mudança: recin, tenepes, reurbex, '
-                 'proéxis) ou "fenomeno" (parafenômeno ou ocorrência: projeção consciente, estado vibracional)')
+NATUREZA_RULE = ('"natureza": o que o conceito é, decidido antes dos itens: "ser" (estritamente uma consciência ou '
+                 'um veículo de manifestação dela: consciência, conscin, consciex, amparador, psicossoma, mentalsoma; '
+                 'NUNCA classifique oficina, ofiex, técnica, sistema, código, direito ou ciência como "ser"), '
+                 '"qualidade" (traço, virtude, postura ou estado da consciência: lucidez, cosmoética), "processo" '
+                 '(prática, técnica, tarefa, oficina, sistema, norma, direito, especialidade ou mudança: recin, tenepes, '
+                 'ofiex, reurbex, proéxis, paradireito) ou "fenomeno" (parafenômeno ou ocorrência: projeção consciente, '
+                 'estado vibracional)')
 _LABEL_LEAD = re.compile(r"^\s*(?:Predisp[õo]e|Decorre|Op[õo]e|Bloqueia)\s*:\s*", re.I)
 
 

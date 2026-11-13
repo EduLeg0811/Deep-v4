@@ -155,7 +155,9 @@ Abas:
   analogias_antagonicos (o que se opõe ao conceito).
 - cards.pular: os cards que não servem a ESTA consulta e só gastariam a chamada, cada um com o motivo (uma frase).
   Quase sempre vazio: pule só o que a leitura torna claramente irrelevante. Só destes: sinonimologia (outros nomes do
-  conceito), desambiguacao, especialidades e os blocos acima das analogias. No máximo 4. A pessoa pode gerá-lo depois.
+  conceito), desambiguacao, especialidades e os blocos acima das analogias. Nunca pule 'especialidades' só porque o termo
+  é neologismo da Conscienciologia (conceitos conscienciológicos têm diálogos interdisciplinares férteis fora do corpus);
+  só pule 'especialidades' se a própria consulta já restringiu toda a pesquisa a uma única área externa específica. No máximo 4. A pessoa pode gerá-lo depois.
 Em cada aba, `porque`: uma frase curta, em português, dizendo por que essa escolha serve à consulta.
 A Compreensão sempre abre com a definição da consulta (regra fixa, decidida fora daqui): o objetivo trata do que ela
 estuda depois da definição, sem excluí-la.

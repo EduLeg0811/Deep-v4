@@ -99,6 +99,7 @@ SISTEMATIZAÇÃO do tema «{term}»: o tema organizado nas seções técnicas da
 
 Regras:
 - O sentido do termo é o técnico e próprio do corpus (SENTIDO abaixo e trechos), não o da língua geral.
+- Nunca atribua ao conceito o que um trecho diz sobre a sua ausência, vácuo, falta, distorção ou oposto (ex.: «o vácuo de X é a ausência de…» caracteriza a privação ou o contrário de X, jamais o que X é ou faz; só mencione como contraste explícito na Terapeuticologia/Cosmoeticologia se aplicável).
 - Cada item é sustentado pelos TRECHOS desta seção; não invente obras, casos, números nem sentidos.
 - Preserve a diferença entre os tipos de afirmação e marque cada item com o seu:
   definicao = o que o conceito é, dito pelas fontes; descricao = como é, traços, casos e fatos relatados;

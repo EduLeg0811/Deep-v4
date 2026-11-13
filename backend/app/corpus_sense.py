@@ -52,14 +52,18 @@ DEF_LEVELS = [
 
 
 def _def_q(term: str) -> str:
-    """Definição canônica, não associação: «X é a essência de Y» atribui um traço a X, não diz o que X é."""
-    return (f"Este parágrafo é uma DEFINIÇÃO CANÔNICA e completa de «{term}» — diz o que o conceito É (a sua "
+    """Definição canônica, não associação: «X é a essência de Y» atribui um traço a X, não diz o que X é;
+    «o vácuo/ausência/contrário de X é…» define a privação ou oposto de X, não o próprio conceito."""
+    return (f"Este parágrafo é uma DEFINIÇÃO CANÔNICA e completa de «{term}» — diz o que o próprio conceito É (a sua "
             "natureza, o gênero a que pertence e o que o distingue), como a abertura de um verbete? FALSO se o "
             "parágrafo só atribui ao conceito uma característica, função, valor, efeito ou relação com outro "
             f"conceito, mesmo na forma «{term} é…» ou «{term} significa…» (ex., com outro termo: «a Cosmoética é a "
             "essência da Higiene Consciencial»; «a Cosmoética é a unidade de medida do autodiscernimento»; «a "
-            "Cosmoética significa o mesmo código moral para todas as consciências»); FALSO também se define outro "
-            f"conceito, uma locução composta mais restrita («{term} de …») ou só usa o termo.")
+            "Cosmoética significa o mesmo código moral para todas as consciências»); FALSO ainda se define ou descreve "
+            f"o VÁCUO, a AUSÊNCIA, a FALTA, a CARÊNCIA, a NEGAÇÃO, o ABUSO ou o OPOSTO de «{term}» (ex.: «o vácuo de "
+            f"{term} é a ausência de…»), pois isso caracteriza a privação ou o contrário do conceito, e não o que "
+            f"«{term}» é; FALSO também se define outro conceito, uma locução composta mais restrita («{term} de …») ou "
+            "só usa o termo.")
 
 
 _DEF_HEAD = re.compile(r"^\s*(defini[cç][aã]o|definologia)\s*[.:]", re.I)
@@ -158,7 +162,7 @@ def build(term: str, items: list[dict[str, Any]], glossary_text: str = "") -> di
         ex = _excerpt(it["text"])
         rate_qs.append({"type": "predicate", "name": f"d{i}", "instructions": f"{_def_q(term)}\nParágrafo: «{ex}»"})
         rate_qs.append({"type": "score", "name": f"e{i}", "levels": DEF_LEVELS,
-                        "instructions": f"Quão explícita é a definição de «{term}» neste parágrafo?\nParágrafo: «{ex}»"})
+                        "instructions": f"Quão explícita é a definição ou caracterização positiva de «{term}» neste parágrafo? Se o trecho define apenas o VÁCUO, a AUSÊNCIA, a FALTA, a CARÊNCIA, a NEGAÇÃO ou o OPOSTO de «{term}» (ex.: «o vácuo de {term} é…»), ou apenas outro conceito, atribua nível 1.\nParágrafo: «{ex}»"})
     sup_qs = [{"type": "predicate", "name": f"g{i}", "instructions": f"{_support_q(term)}\nTrecho: «{_excerpt(it['text'])}»"}
               for i, it in enumerate(items)] if glossary_text else []
     # as duas rodadas em paralelo: a da conferência leva a definição do glossário no texto comum

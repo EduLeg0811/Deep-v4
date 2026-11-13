@@ -369,3 +369,321 @@ def test_mainserver_occurrences_nao_entra_em_loop_e_filtra_ec_wv(monkeypatch):
     assert out2["totalFound"] == 1
 
 
+def test_specialty_form_consistente_para_especialista_feminino_e_masculino(monkeypatch):
+    from app.run_common import FUNNEL_KINDS, LAYER_KINDS, specialty_form, thesaurus_funnel_forms
+    from app.thesaurus import service
+
+    assert specialty_form("paradireito", "paradireitologo")
+    assert specialty_form("paradireito", "paradireitologos")
+    assert specialty_form("paradireito", "paradireitóloga")
+    assert specialty_form("paradireito", "paradireitólogas")
+    assert specialty_form("paradireito", "paradireitologia")
+    assert not specialty_form("paradireito", "paradireitos")
+
+    monkeypatch.setattr(service, "lookup", lambda term, sources: {
+        "found": True,
+        "groups": [{"kind": "variant", "forms": [
+            {"form": "paradireitos", "docs": 4},
+            {"form": "paradireitologia", "docs": 304},
+            {"form": "paradireitologo", "docs": 3},
+            {"form": "paradireitologa", "docs": 1},
+            {"form": "paradireitologas", "docs": 1},
+        ]}],
+    })
+    nucleo = thesaurus_funnel_forms("paradireito", [], FUNNEL_KINDS)
+    familia = thesaurus_funnel_forms("paradireito", [], LAYER_KINDS["familia"])
+    assert nucleo == ["paradireitos"]
+    assert "paradireitologa" in familia and "paradireitologo" in familia and "paradireitologia" in familia
+
+
+def test_cognatos_prompt_enriquecido_e_sem_jargao():
+    from app.prompts import JSON_CARDS, MODULES, _cognatos_md
+
+    assert "Conscienciologia" not in str(MODULES["cognatos"]["system"])
+    assert "18" in str(MODULES["cognatos"]["system"])
+    assert "18" in str(JSON_CARDS["cognatos"]["fields"])
+    data = {"cognatos": [{"vocabulo": f"Termo{i}", "nota": f"raiz {i}"} for i in range(1, 20)]}
+    rendered = _cognatos_md(data)
+    assert len(rendered.splitlines()) == 18
+
+
+def test_neology_apply_defs_descarta_vacuo_e_guardas_sistemicas():
+    from app import corpus_sense, neology, prompts, prompts_common, prompts_multi, sistematizacao as si
+
+    data = {"definitions": [
+        {"text": "**Vácuo.** O vácuo do Paradireito é a ausência de algum princípio fundamental da Paradireitologia.", "trait": True},
+        {"text": "**Definição.** O Paradireito é a ciência aplicada à justiça cósmica e multidimensional.", "trait": False},
+    ]}
+    neology.apply_defs(data, {
+        "D1": {"sintese": "", "trecho": ""},
+        "D2": {"sintese": "Ciência da justiça cósmica", "trecho": "O Paradireito é a ciência aplicada à justiça cósmica e multidimensional"},
+    }, ["paradireito"])
+    assert len(data["definitions"]) == 1
+    assert data["definitions"][0]["synth"] == "Ciência da justiça cósmica"
+
+    assert "VÁCUO" in corpus_sense._def_q("paradireito")
+    assert "vácuo" in neology.GLOSS_SYSTEM.lower()
+    assert "vácuo" in prompts_common.CANON_SYSTEM.lower()
+    assert "VÁCUO" in prompts.DOSSIE_TASK
+    assert "vácuo" in si.SYSTEM.lower()
+    assert "vácuo" in prompts_multi.RELACAO_SYSTEM.lower()
+    assert "vácuo" in prompts_multi.TABELAS_SYSTEM.lower()
+
+
+def test_variant_kind_semantic_routing(monkeypatch):
+    from app.run_common import FUNNEL_KINDS, LAYER_KINDS, thesaurus_funnel_forms, variant_kind
+    from app.thesaurus import service
+
+    assert variant_kind("pessoa", {"form": "pessoas", "semantic": "flexao"}, "variant") == "variant"
+    assert variant_kind("pessoa", {"form": "pessoal", "semantic": "ruido"}, "variant") == "noise"
+    assert variant_kind("consciência", {"form": "consciencial", "semantic": "derivado"}, "variant") == "derived"
+    assert variant_kind("termo", {"form": "sinon", "semantic": "ruido"}, "synonym") == "synonym"
+
+    monkeypatch.setattr(service, "lookup", lambda term, sources: {
+        "found": True,
+        "groups": [{"kind": "variant", "forms": [
+            {"form": "pessoas", "docs": 100, "semantic": "flexao"},
+            {"form": "pessoal", "docs": 50, "semantic": "ruido"},
+            {"form": "pessoalidade", "docs": 12, "semantic": "derivado"},
+        ]}],
+    })
+    nucleo = thesaurus_funnel_forms("pessoa", [], FUNNEL_KINDS)
+    familia = thesaurus_funnel_forms("pessoa", [], LAYER_KINDS["familia"])
+    assert nucleo == ["pessoas"]
+    assert familia == ["pessoalidade"]
+
+
+def test_interdisciplinar_duas_etapas_e_web_search(monkeypatch):
+    import json
+    from app import interdisciplinar
+    from app.citations import CitationBank
+    from app.config import DEFAULTS
+
+    assert DEFAULTS["interModel"] == "gpt-6.1-terra"
+    assert DEFAULTS["interEffort"] == "high"
+    assert DEFAULTS["interWebSearch"] is True
+
+    calls: list[dict] = []
+
+    def fake_llm(system, user, **kw):
+        calls.append({"system": system, "user": user, "kw": kw})
+        props = (kw.get("response_schema") or {}).get("properties") or {}
+        if "areas" in props:
+            return json.dumps({"areas": [
+                {"area": "Conscienciologia — Paradireitologia", "eixo": "conscienciologia",
+                 "macrodominio": "conscienciologia", "equivalente": "", "foco": "Base consciencial",
+                 "conceitos_alvo": "Cosmoética"},
+                {"area": "Filosofia do Direito", "eixo": "nucleo", "macrodominio": "direito_etica",
+                 "equivalente": "Direito natural", "foco": "Norma suprapositiva", "conceitos_alvo": "Jusnaturalismo"},
+            ]})
+        return json.dumps({
+            "area": "Filosofia do Direito",
+            "equivalente": "Direito natural",
+            "sintese": "Fundamenta princípios de justiça supralegais análogos ao paradireito.",
+            "conceitos_analogos": "Fundamenta normas acima da lei posta [T1].",
+            "convergencias": "Converge na busca de justiça supralegal.",
+            "divergencias": "Opera sem holossoma ou bioenergias [T99].",
+            "autores": [{"nome": "Immanuel Kant", "contribuicao": "Razão prática e direito cosmopolita"}],
+            "obras": [{"titulo": "A Paz Perpétua", "ano": "1795"}],
+            "citacoes": [{"texto": "O direito cosmopolita deve limitar-se às condições da hospitalidade universal.",
+                          "autor": "Immanuel Kant", "obra_ano": "A Paz Perpétua (1795)"}],
+            "pontes": "Articular direito cosmopolita com maxiproéxis grupal.",
+        })
+
+    monkeypatch.setattr(interdisciplinar.ms, "llm", fake_llm)
+    bank = CitationBank()
+    bank.add("HSR — Waldo Vieira", {"text": "O paradireito é multidimensional e cosmoético.", "row": 10}, "hsr")
+
+    out = interdisciplinar.run(
+        "paradireito",
+        {"interModel": "gpt-6.1-terra", "interEffort": "high", "interWebSearch": True},
+        [],
+        canon="BASE TEMÁTICA (1 trecho)",
+        sense="Ciência da justiça multidimensional.",
+        bank=bank,
+        th_text="[T1] O paradireito é multidimensional.",
+    )
+    assert out["error"] is None
+    assert out["webSearch"] is True
+    # Conscienciologia retornada pelo planner é filtrada por ser redundante
+    assert len(out["interAreas"]) == 1
+    assert out["interAreas"][0]["area"] == "Filosofia do Direito"
+    assert out["interAreas"][0]["sintese"]
+    assert "[T1]" in out["interAreas"][0]["conceitos_analogos"]
+    assert "[T99]" not in out["interAreas"][0]["distincoes"]
+    assert out["citationsRemoved"] == 1
+    assert "Conscienciologia — Paradireitologia" not in out["content"]
+    assert "### 01. Filosofia do Direito — *Direito natural*" in out["content"]
+    assert "*A Paz Perpétua* (1795)" in out["content"]
+
+    # Verifica que apenas áreas externas recebem pesquisa com web_search no modelo/esforço configurados
+    ext_calls = [c for c in calls if "Filosofia do Direito" in c["user"] and "tools" in c["kw"]]
+    cons_calls = [c for c in calls if "Conscienciologia — Paradireitologia" in c["user"]]
+    assert len(cons_calls) == 0
+    assert len(ext_calls) == 1
+    assert ext_calls[0]["kw"].get("tools") == [{"type": "web_search"}]
+    assert ext_calls[0]["kw"]["model"] == "gpt-6.1-terra"
+    assert ext_calls[0]["kw"]["effort"] == "high"
+
+
+def test_thesaurus_builder_preserva_prefixados_cabecas_elisao_e_curtas(tmp_path, monkeypatch):
+    from app import speller
+    from app.thesaurus import builder as b, service
+    from app.thesaurus.thesaurus import Thesaurus
+
+    vocab = {
+        "ofiex": 636,
+        "autofiex": 151,
+        "autofiexologia": 43,
+        "retrofiexes": 3,
+        "proofiex": 2,
+        "soma": 2399,
+        "psicossoma": 3040,
+        "holossoma": 504,
+    }
+
+    class FakeStats:
+        base = "fake"
+        total_docs = 5000
+
+        def vocab(self):
+            return dict(vocab)
+
+        def iter_texts(self):
+            return iter([])
+
+        def doc_counts(self, terms):
+            return {t: vocab.get(t, 0) for t in terms}
+
+        def words_with_prefix(self, stem):
+            return [w for w in vocab if w.startswith(stem)]
+
+    glossary = [{"termo": t.capitalize(), "aliases": []} for t in ("ofiex", "autofiex", "soma", "psicossoma")]
+    old_path = tmp_path / "old.json"
+    old_path.write_text(
+        '{"meta":{"variant_semantic_classified_at":"2026-11-13T00:00:00Z"},"terms":{'
+        '"ofiex":{"forms":[{"form":"ofiexes","kind":"variant","docs":37,"semantic":"flexao"}]}}}',
+        encoding="utf-8",
+    )
+    vocab["ofiexes"] = 37
+    data = b.build(FakeStats(), glossary, "fake")
+    assert b.preserve_semantic(data, old_path) == 1
+    assert data["meta"]["variant_semantic_classified_at"] == "2026-11-13T00:00:00Z"
+    assert next(f["semantic"] for f in data["terms"]["ofiex"]["forms"] if f["form"] == "ofiexes") == "flexao"
+
+    ofiex_pref = {f["form"] for f in data["terms"]["ofiex"]["forms"] if f["kind"] == "prefixed"}
+    assert {"autofiex", "autofiexologia", "retrofiexes", "proofiex"} <= ofiex_pref
+    soma_pref = {f["form"] for f in data["terms"]["soma"]["forms"] if f["kind"] == "prefixed"}
+    assert {"psicossoma", "holossoma"} <= soma_pref
+
+    th = Thesaurus(data["terms"])
+    assert th.resolve("autofiex") == "autofiex"  # continua resolvendo para si mesmo
+    monkeypatch.setattr(service, "current", lambda: th)
+    rh = speller._root_heads("soma", [])
+    assert {x["term"] for x in rh} >= {"Psicossoma"}
+
+
+def test_porteira_field_off_head_e_erro_ia(monkeypatch):
+    from types import SimpleNamespace
+    from app import rare, run_lexical
+    from app.thesaurus import service
+
+    monkeypatch.setattr(run_lexical, "thesaurus_funnel_forms", lambda term, ids, *a, **k: ["ofiexes", "ofiexada"])
+    fake_lex = SimpleNamespace(
+        term="ofiex",
+        query="ofiex",
+        lex_srcs=[{"indexId": "ec"}],
+        thesaurus_forms=[],
+        compound=None,
+        st={"fieldOff": ["ofiexes"]},
+    )
+    assert run_lexical.LexicalSteps.funnel_forms(fake_lex) == ["ofiexada"]
+
+    monkeypatch.setattr(service, "lookup", lambda term, sources: {
+        "found": True,
+        "groups": [{"kind": "prefixed", "forms": [{"form": "autofiex", "docs": 151}, {"form": "paraofiex", "docs": 2}]}],
+    })
+    monkeypatch.setattr(service, "current", lambda: SimpleNamespace(terms={"autofiex": {"term": "Autofiex"}}))
+    monkeypatch.setattr(rare, "counts", lambda forms, sources: {"ofiex": 636, "autofiex": 151, "paraofiex": 2})
+    monkeypatch.setattr(rare, "corpus_excerpts", lambda term, sources: [])
+    monkeypatch.setattr(rare.ms, "llm", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("credit_balance_exhausted")))
+
+    from app import radical, acepcao
+    monkeypatch.setattr(radical, "options", lambda term, sources: {"root": "ofiex", "groups": []})
+    monkeypatch.setattr(acepcao, "sample", lambda term, sources: [])
+    monkeypatch.setattr(acepcao, "propose", lambda *a, **k: None)
+
+    out = rare.field_preview("ofiex", ["ec"], ai=True)
+    by_form = {f["form"]: f for f in out["forms"]}
+    assert by_form["autofiex"].get("isHead") is True
+    assert "isHead" not in by_form["paraofiex"]
+    assert out.get("aiError")
+
+
+def test_interdisciplinar_clean_text_remove_dominios_web_search():
+    from app.interdisciplinar import _clean_text
+
+    # Markdown citation inteira entre parênteses vira vazio (nunca sobra `(pubmed.ncbi.nlm.nih.gov)`)
+    s1 = "Fenômenos de experiência de quase-morte ([pubmed.ncbi.nlm.nih.gov](https://pubmed.ncbi.nlm.nih.gov/123/?utm_source=openai))."
+    assert _clean_text(s1) == "Fenômenos de experiência de quase-morte."
+
+    # Tag residual só com domínio entre parênteses também sai (em obra_ano, prosa ou contribuição)
+    s2 = "Near-Death Experiences (1975) (doi.org) e repositório (repositorio.ufpb.br) em terapia intensiva (UTI)."
+    assert _clean_text(s2) == "Near-Death Experiences (1975) e repositório em terapia intensiva (UTI)."
+
+    # Abreviações, anos e siglas legítimas ficam preservados
+    s3 = "Unidade de Terapia Intensiva (UTI) segundo Moody (1975), DSM-5 (APA)."
+    assert _clean_text(s3) == s3
+
+
+def test_ofiex_e_paradireito_natureza_processo_nao_perdem_bloqueia(monkeypatch):
+    import json
+    from app import mainserver as ms_mod, sentido, steps
+
+    sense_ofiex = "**Ofiex**. A ofiex é uma oficina extrafísica sob a responsabilidade de uma conscin."
+    assert sentido.infer_natureza("Ofiex", sense_ofiex) == "processo"
+    assert sentido.infer_natureza("Paradireito", "**Definologia**. O Paradireito é a Ciência aplicada aos estudos...") == "processo"
+
+    # Mesmo se a IA devolver natureza="ser" por engano, steps corrige para "processo" e preserva itens "bloqueia"
+    monkeypatch.setattr(ms_mod, "llm", lambda *a, **k: json.dumps({
+        "natureza": "ser",
+        "itens": [
+            {"termo": "Barathrum", "tipo": "opoe", "explicacao": "Ambiente extrafísico patológico. [T1]"},
+            {"termo": "Hackers extrafísicos", "tipo": "bloqueia", "explicacao": "Assediadores que rondam a ofiex. [T2]"},
+        ],
+    }))
+    out = steps._module_payload("analogias_antagonicos", "Ofiex", {"model": "m"}, [], sense=sense_ofiex)
+    assert out["natureza"] == "processo"
+    assert "tipoRemoved" not in out
+    assert "Opõe:" in out["content"] and "Bloqueia:" in out["content"]
+
+
+def test_synonym_base_inclui_marcadores_de_sinonimia_e_prompts_fortalecidos(monkeypatch):
+    from types import SimpleNamespace
+    from app import prompts_cards, run_concept
+
+    assert "combinatórias" in prompts_cards.MODULES["sinonimia"]["system"]
+    assert "também chamado" in prompts_cards.MODULES["sinonimologia"]["system"]
+    assert "polo oposto" in prompts_cards.ANALOGIAS_BLOCKS["analogias_antagonicos"][1]
+
+    fake = SimpleNamespace(
+        synonym_forms=lambda term: [],
+        bank=None,
+    )
+    entries = [
+        {"item": {"id": "p0", "title": "Fixo", "text": "Fixo."}, "aspects": {"definicao": 0.9}},
+        {"item": {"id": "p1", "title": "Uso", "text": "Texto comum sem sinônimo."}, "aspects": {"contextos": 0.9}},
+        {"item": {"id": "p2", "title": "Sinonímia", "text": "Paradireito, também chamado Direito Cósmico."}, "aspects": {"relacoes": 0.9}},
+    ]
+    base = {"entries": entries, "ids": ["T1", "T2", "T3"], "public": {"stats": {"pinned": 1}}}
+    monkeypatch.setattr(run_concept, "_entries_text", lambda read, bank: "\n".join(e["item"]["text"] for e in read))
+    out = run_concept.ConceptSteps.synonym_base(fake, "Paradireito", base)
+    assert "T3" in out["ids"]
+    assert out["weak"] is False
+
+
+
+
+
+
+

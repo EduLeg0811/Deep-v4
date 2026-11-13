@@ -5,7 +5,7 @@ import time
 from concurrent.futures import as_completed
 from typing import Any
 
-from . import acepcao as acepcao_mod, bases, blocks, bridge, cards as cards_mod, durations, funnel, neology, radical, review as review_mod, sentido, sistematizacao, synonyms
+from . import acepcao as acepcao_mod, bases, blocks, bridge, cards as cards_mod, durations, funnel, interdisciplinar, neology, radical, review as review_mod, sentido, sistematizacao, synonyms
 from . import mainserver as ms
 from .prompts import (MODULES, SER_EMPTY_NOTE, canon_system, dossie_composite, dossie_to_data, items_line,
                       remember_article, specialties_line, specialty_line)
@@ -325,10 +325,21 @@ class ConceptSteps:
 
         named = [e for e in found if has_form(e)]
         taken = {id(e) for e in named}
+        # 1.5.026: trechos com marcadores explícitos de sinonímia/equivalência (ex.: «Sinonimologia», «também chamado»)
+        # ajudam quando o tesauro tem poucos equivalentes cadastrados (ex.: Paradireito -> Direito Cósmico)
+        from .textutil import strip_accents
+        syn_cues = ("sinonim", "tambem chamad", "denominad", "conhecid", "equivale", "ou seja", "significa")
+        marked = [
+            e for e in found if id(e) not in taken and any(
+                c in strip_accents(plain(f"{e['item'].get('title') or ''} {e['item'].get('text') or ''}")).lower()
+                for c in syn_cues
+            )
+        ]
+        taken.update(id(e) for e in marked)
         defs = [e for e in found if id(e) not in taken and funnel.main_aspect(e) == "definicao"][:SYN_DEFS]
-        chosen = (named + defs)[:SYN_MAX]
+        chosen = (named + marked + defs)[:SYN_MAX]
         read = fixed + chosen
-        return {"ids": [cid[id(e)] for e in chosen], "read": len(read), "weak": not named,
+        return {"ids": [cid[id(e)] for e in chosen], "read": len(read), "weak": not (named or marked),
                 "text": _entries_text(read, self.bank), "named": len(named)}
 
 
@@ -395,8 +406,15 @@ class ConceptSteps:
                         **mark}
             system = canon_system(term, sense, th["text"], th["read"], True, thematic=True,
                                   weak=th["weak"])
-            out = {**_module_payload(key, term, st, self.tagged(step, f"secao:{key}"), canon=system, extra=extra,
-                                     bank=bank, sense=sense), **mark}
+            if key == "especialidades":
+                out = interdisciplinar.run(
+                    term, st, self.tagged(step, f"secao:{key}"),
+                    canon=system, sense=sense, extra=extra, bank=bank,
+                    no_evidence=no_evidence, th_text=th["text"], thematic_meta=mark,
+                )
+            else:
+                out = {**_module_payload(key, term, st, self.tagged(step, f"secao:{key}"), canon=system, extra=extra,
+                                         bank=bank, sense=sense), **mark}
             if (not wide and not out.get("content") and not out.get("error") and not th.get("widened")
                     and out.get("note") != SER_EMPTY_NOTE and term in self.theme_raw):
                 wide_th = self.widen_theme(term, key)
@@ -506,6 +524,15 @@ class ConceptSteps:
             themes = get_themes()
             if themes is not None and unit in themes:
                 return thematic(unit, f"secao:{unit}", extras(unit) + more, wide=bool(instr))
+            if unit == "especialidades":
+                f_ids = focus(unit)
+                return interdisciplinar.run(
+                    term, st, self.tagged(f"secao:{unit}"),
+                    canon=prefix, sense=sense, extra=extras(unit, items=False) + more,
+                    focus=f_ids, bank=bank, no_evidence=no_evidence,
+                    th_text=_entries_text(base["entries"], bank) if bank is not None else "",
+                    thematic_meta={"focus": f_ids} if f_ids else None,
+                )
             return _module_payload(unit, term, st, self.tagged(f"secao:{unit}"), canon=prefix,
                                    extra=extras(unit, items=False) + more, focus=focus(unit), bank=bank,
                                    no_evidence=no_evidence, sense=sense)

@@ -174,8 +174,13 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
     dispatch({ type: "CLOSE_FIELD" });
     if (!f || f.seq !== startSeq.current) return;
     fieldAnswer.current = a;
+    const head = a.head || f.term;
+    if (a.head && a.head.toLowerCase() !== f.term.toLowerCase()) {
+      dispatch({ type: "SET_CORRECTION", correction: { original: f.term, term: a.head, reason: "", kind: "glossary" } });
+      typedRef.current.reason = [typedRef.current.reason, "termo-cabeça escolhido na porteira"].filter(Boolean).join("; ");
+    }
     try {
-      await launch(f.seq, f.term, ...f.args);
+      await launch(f.seq, head, ...f.args);
     } catch (e) {
       if (f.seq !== startSeq.current) return;
       onCurrent(null);

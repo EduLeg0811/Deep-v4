@@ -773,6 +773,7 @@ def llm(
     verbosity: str = "medium",
     rag: bool = False,
     vector_store: str | None = None,
+    tools: list[dict[str, Any]] | None = None,
     max_output_tokens: int | None = None,
     response_schema: dict[str, Any] | None = None,
     trace: list[dict[str, Any]] | None = None,
@@ -800,6 +801,8 @@ def llm(
     if rag or vector_store:  # `vector_store`: um id (vs_…) ou rótulo explícito no lugar do padrão
         payload["vectorStores"] = [vector_store or VECTOR_STORE_LABEL]
         payload["vectorMaxResults"] = 8
+    if tools:
+        payload["tools"] = tools
     if max_output_tokens:
         payload["maxOutputTokens"] = max_output_tokens
     if response_schema:

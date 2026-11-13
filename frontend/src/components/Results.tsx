@@ -14,7 +14,7 @@ import { DEFAULT_VIEW_MODE, ViewModeContext, type ViewMode } from "../lib/viewMo
 import { ResultsLayout } from "./ViewMode";
 
 import { ErrorBoundary } from "./ErrorBoundary";
-import { DossieSummaryCard, DossieView, dossieCardCount } from "./DossieView";
+import { DossieView, dossieCardCount } from "./DossieView";
 import { EntriesShowcase, EntryPane, ThoughtsShowcase } from "./Showcase";
 import { thesaurusCardCount, ThesaurusView } from "./ThesaurusView";
 import { familyCount, FamilyView, useFamily } from "./FamilyView";
@@ -23,6 +23,7 @@ import { ReportView } from "./ReportView";
 import { CadernoView } from "./CadernoView";
 import { CanonView } from "./CanonView";
 import { CitationPane } from "./CitationPane";
+import { InterdisciplinarAreaCards, InterdisciplinarSummary, visibleInterAreas } from "./results/InterdisciplinarView";
 import { sistCount, SistematizacaoView } from "./SistematizacaoView";
 import { SidePanelLayout } from "./SidePanel";
 import { ConceptTabs, RELATION_TAB } from "./ConceptTabs";
@@ -200,7 +201,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
       count: (sel === REL ? dossieCardCount(r.dossie ?? "") : APROF_MODULES.filter((k) => !INTER_MODULES.includes(k) && !NEO_MODULES.includes(k) && filled(k)).length) || undefined },
     { id: "inter", label: "Interrelações", icon: <Share2 size={14} />, tone: "amber", group: 0,
       count: multi?.mode === "relation" ? ((rAll.relation?.pairVerbetes?.length ? 1 : 0) + (commonTerms(rAll.thesaurus?.expand?.concepts ?? []).length ? 1 : 0)) || undefined
-        : sel === REL ? undefined : INTER_MODULES.filter(filled).length || undefined },
+        : sel === REL ? undefined : (INTER_MODULES.filter(filled).length + visibleInterAreas(r.modules.especialidades?.interAreas).length) || undefined },
     // a sistematização só nas pesquisas que a fizeram (a partir da 1.4.47, ligada nos Ajustes)
     ...(sist || (stepStatus("sistema") && stepStatus("sistema") !== "skipped") ? [
       { id: "sist", label: "Sistematização", icon: <ListTree size={14} />, tone: "plum", group: 0,
@@ -266,8 +267,10 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
 
 
   // o texto de um card (ou a sua interpretação editorial), no formato do card
-  const body = (key: string, text: string) =>
-    LIST_MODULES[key] ? (
+  const body = (key: string, text: string, mod?: ModuleResult) =>
+    key === "especialidades" && visibleInterAreas(mod?.interAreas).length > 0 && mode !== "text" ? (
+      <InterdisciplinarSummary areas={mod!.interAreas!} onResearch={onResearch} />
+    ) : LIST_MODULES[key] ? (
       <NumberedList
         text={text}
         columns={LIST_MODULES[key] === 2 && mode !== "cards"}
@@ -349,7 +352,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                             </button>
                           )}
                         </div>
-                      ) : mod?.content ? body(key, mod.content) : mod?.note ? (
+                      ) : mod?.content ? body(key, mod.content, mod) : mod?.note ? (
                         <>
                           <p className="text-sm text-muted">{mod.note}</p>
                           {mod.editorial && (
@@ -456,7 +459,6 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
               <ResultsLayout><SearchTerms research={research} /></ResultsLayout>
               {rareNote && <ResultsLayout>{rareNote}</ResultsLayout>}
               {rAll.focus && <ResultsLayout><FocusCard focus={rAll.focus} running={running} /></ResultsLayout>}
-              {!multi && r.dossie && <ResultsLayout><DossieSummaryCard text={r.dossie} defNote={defNote} onOpenDossie={() => setTab("dossie")} /></ResultsLayout>}
               {selector}
               <Panoramas r={r} lexSources={lexSources} running={running} onPick={pickSource} withSemantic={!multi}
                 // obras sem ocorrência: só na consulta inteira (por conceito, os zeros não foram contados)
@@ -543,8 +545,13 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                   As interrelações são feitas por conceito. {multi?.mode === "each" ? "Escolha um deles acima." : "Esta pesquisa foi feita só sobre a relação entre os conceitos; a relação entre eles está na Compreensão."}
                 </p>
               ) : (
-                // os campos correlatos e as especialidades (as Relações conceituais estão na aba Dossiê, 1.4.224)
-                <ResultsLayout>{INTER_MODULES.map((k, i) => renderModule(k, i + 1))}</ResultsLayout>
+                // os campos correlatos, a síntese interdisciplinar e 1 card próprio por área analisada
+                <ResultsLayout>
+                  {INTER_MODULES.map((k, i) => renderModule(k, i + 1))}
+                  {mode !== "text" && visibleInterAreas(r.modules.especialidades?.interAreas).length > 0 ? (
+                    <InterdisciplinarAreaCards areas={r.modules.especialidades!.interAreas!} onResearch={onResearch} />
+                  ) : null}
+                </ResultsLayout>
               )}
             </>
           )}

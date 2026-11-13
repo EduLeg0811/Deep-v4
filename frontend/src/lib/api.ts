@@ -25,12 +25,16 @@ export interface TermField {
   docs: number;
   forms: { form: string; layer: "nucleo" | "familia" | "vizinhanca" | "radical"; origin: string; docs: number; inflection?: boolean;
     /** 1.5.000, camada «radical»: as flexões do lema, o sentido conferido e o trecho da conferência. */
-    variants?: string[]; sense?: "same" | "other" | "unknown"; snippet?: string }[];
+    variants?: string[]; sense?: "same" | "other" | "unknown"; snippet?: string;
+    /** 1.5.025: o termo da família também é termo-cabeça próprio no Thesaurus (pode ser focado como principal). */
+    isHead?: boolean }[];
   /** 1.5.000: o radical da família (decant-), na chamada com a IA. */
   radical?: { root: string; rootDisplay: string };
   synonyms: { form: string; docs: number; reason?: string }[];
   /** 1.4.211: o termo tem mais de uma acepção no corpus; `estudada`, a que a IA propõe. */
   acepcoes?: { lista: { rotulo: string; descricao: string }[]; estudada: number };
+  /** 1.5.025: aviso discreto quando a ampliação por IA falhou parcialmente. */
+  aiError?: string;
 }
 
 export type TemplateKind = "caderno" | "megacons";

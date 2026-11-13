@@ -50,6 +50,18 @@ def words_with_root(root: str, prefixed=lambda before: False) -> dict[str, int]:
     return out
 
 
+def words_with_suffix(ends: set[str], prefixed) -> dict[str, int]:
+    """1.5.024: palavras prefixadas do vocabulário cujo final coincide com uma das formas-alvo (`ends`) e cujo
+    prefixo é validado por `prefixed(antes, fim)` — usado para cabeças curtas de 4 letras (ex.: «soma», «foco»)."""
+    from .thesaurus import service
+
+    vocab = service._corpus().vocab()  # noqa: SLF001
+    return {
+        w: n for w, n in vocab.items()
+        if any(w.endswith(t) and len(w) > len(t) and prefixed(w[:-len(t)], t) is not None for t in ends)
+    }
+
+
 def counts_by_source(forms: list[str], sources: list[str]) -> dict[str, dict[str, int]]:
     """Parágrafos com cada forma, obra por obra (~50 ms por obra)."""
     forms = list(dict.fromkeys(f for f in forms if f))

@@ -175,7 +175,7 @@ function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel,
           onPick={onPickSet} above={above} />
       ) : (
         <OrbitChoice key={center} term={center} sources={sources} cache={cache} extras={fold(center) === fold(base) ? extras : []}
-          onAnswer={(a) => (onRead && onPlan ? onPlan(a) : onPick(center, undefined, a))} above={above} />
+          onAnswer={(a, h) => (onRead && onPlan && fold(h) === fold(read!) ? onPlan(a) : onPick(h || center, undefined, a))} above={above} />
       )}
     </PorteiraShell>
   );

@@ -83,7 +83,7 @@ function splitRelation(text: string): { type: string; body: string } | null {
 function relBadgeClass(type: string): string {
   const t = fold(type);
   if (/^(parte|inclui|hiper|hipo)/.test(t)) {
-    return "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800/50 dark:bg-indigo-950/40 dark:text-indigo-300";
+    return "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/50 dark:bg-rose-950/40 dark:text-rose-300";
   }
   if (/^(causa|efeito|pre-requisito|condic)/.test(t)) {
     return "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-300";
