@@ -9,6 +9,24 @@ import { cx } from "./ui";
 
 export type DrawerStatus = "idle" | "queued" | "running" | "warn" | "error" | "done";
 
+/** Tempo de exibição após concluir sem avisos/erros antes de recolher lentamente (ms). */
+export const DRAWER_LINGER_MS = 2000;
+
+/** Curva e destino da saída da gaveta: lenta e voltada ao botão no fechamento automático; ágil no fechamento manual. */
+export function drawerExitSpec(slow: boolean) {
+  return slow
+    ? {
+        panel: { x: 320, y: -12, scale: 0.96, opacity: 0 },
+        panelTransition: { duration: 0.78, ease: [0.4, 0, 0.2, 1] as const },
+        backdropDuration: 0.65,
+      }
+    : {
+        panel: { x: 360, y: 0, scale: 1, opacity: 0 },
+        panelTransition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] as const },
+        backdropDuration: 0.2,
+      };
+}
+
 const SCOPE_LABELS: Record<string, string> = {
   ask: "Perguntar na porteira",
   campo: "Campo Semântico",
@@ -226,6 +244,7 @@ function Content({
   onCancel,
   onResume,
   resuming = false,
+  autoClosing = false,
   allSources,
 }: {
   research: Research | null;
@@ -233,6 +252,7 @@ function Content({
   onCancel: () => void;
   onResume?: () => void;
   resuming?: boolean;
+  autoClosing?: boolean;
   allSources: SourceInfo[];
 }) {
   const [copied, setCopied] = useState(false);
@@ -274,40 +294,89 @@ function Content({
   return (
     <div className="space-y-4">
       {badge && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span
-            style={toneVars(badge.tone)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--tone)]"
-          >
-            <span aria-hidden className={cx("size-1.5 rounded-full", DOT[st])} />
-            {research.status === "cancelled" ? "Cancelada" : badge.label}
-            {total ? ` · ${total}` : ""}
-          </span>
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <motion.span
+              key={st}
+              style={toneVars(badge.tone)}
+              initial={st === "done" ? { scale: 0.94, opacity: 0.7 } : false}
+              animate={st === "done"
+                ? { scale: [0.94, 1.05, 1], opacity: 1 }
+                : { scale: 1, opacity: 1 }}
+              transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+              className={cx(
+                "inline-flex items-center gap-1.5 rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--tone)]",
+                st === "done" && "ring-2 ring-[var(--tone)]/15",
+              )}
+            >
+              {st === "done" ? (
+                <motion.span
+                  initial={{ scale: 0.3, opacity: 0 }}
+                  animate={{ scale: [0.3, 1.25, 1], opacity: 1 }}
+                  transition={{ type: "spring", stiffness: 460, damping: 20 }}
+                  className="inline-flex items-center"
+                >
+                  <Check size={12} strokeWidth={2.5} />
+                </motion.span>
+              ) : (
+                <span aria-hidden className={cx("size-1.5 rounded-full", DOT[st])} />
+              )}
+              {research.status === "cancelled" ? "Cancelada" : badge.label}
+              {total ? ` · ${total}` : ""}
+            </motion.span>
 
-          <div className="flex items-center gap-1.5">
-            {research.interrupted && onResume && (
-              <button
-                type="button"
-                onClick={onResume}
-                disabled={resuming}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--tone-amber-fg)] transition-opacity hover:opacity-85 disabled:opacity-60"
-              >
-                {resuming ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
-                {resuming ? "Retomando…" : "Retomar"}
-              </button>
-            )}
-            {(notes.length > 0 || steps.some((s) => s.status === "error")) && (
-              <button
-                type="button"
-                onClick={copyDiagnostic}
-                title="Copiar resumo de diagnóstico para a área de transferência"
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-0.5 text-[11px] text-muted transition-colors hover:text-ink"
-              >
-                {copied ? <Check size={11} className="text-[var(--tone-sage-fg)]" /> : <Copy size={11} />}
-                {copied ? "Copiado" : "Copiar diagnóstico"}
-              </button>
-            )}
+            <div className="flex items-center gap-1.5">
+              {autoClosing && st === "done" && (
+                <span className="text-[10.5px] text-muted" title="Passe o mouse ou clique no painel para manter aberto">
+                  recolhendo…
+                </span>
+              )}
+              {research.interrupted && onResume && (
+                <button
+                  type="button"
+                  onClick={onResume}
+                  disabled={resuming}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--tone-amber-fg)] transition-opacity hover:opacity-85 disabled:opacity-60"
+                >
+                  {resuming ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
+                  {resuming ? "Retomando…" : "Retomar"}
+                </button>
+              )}
+              {(notes.length > 0 || steps.some((s) => s.status === "error")) && (
+                <button
+                  type="button"
+                  onClick={copyDiagnostic}
+                  title="Copiar resumo de diagnóstico para a área de transferência"
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-0.5 text-[11px] text-muted transition-colors hover:text-ink"
+                >
+                  {copied ? <Check size={11} className="text-[var(--tone-sage-fg)]" /> : <Copy size={11} />}
+                  {copied ? "Copiado" : "Copiar diagnóstico"}
+                </button>
+              )}
+            </div>
           </div>
+
+          <AnimatePresence>
+            {autoClosing && st === "done" && (
+              <motion.div
+                key={`linger-${research.id}`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="h-0.5 w-full overflow-hidden rounded-full bg-[var(--tone-sage-bg)]"
+                title="O painel fechará automaticamente em 2 s; interaja para mantê-lo aberto"
+              >
+                <motion.div
+                  initial={{ scaleX: 1 }}
+                  animate={{ scaleX: 0 }}
+                  transition={{ duration: DRAWER_LINGER_MS / 1000, ease: "linear" }}
+                  style={{ transformOrigin: "left center" }}
+                  className="h-full w-full rounded-full bg-[var(--tone-sage-fg)]/65"
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       )}
 
@@ -360,6 +429,21 @@ function Content({
   );
 }
 
+const BACKDROP_VARIANTS = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { duration: 0.2 } },
+  exit: (slow: boolean) => ({ opacity: 0, transition: { duration: drawerExitSpec(slow).backdropDuration } }),
+};
+
+const PANEL_VARIANTS = {
+  hidden: { x: 360, y: 0, scale: 1, opacity: 0 },
+  visible: { x: 0, y: 0, scale: 1, opacity: 1, transition: { duration: 0.26, ease: [0.22, 1, 0.36, 1] as const } },
+  exit: (slow: boolean) => {
+    const spec = drawerExitSpec(slow);
+    return { ...spec.panel, transition: spec.panelTransition };
+  },
+};
+
 /** Gaveta da direita: no modo fixado (tela larga) ocupa uma coluna; senão, sobrepõe o conteúdo. */
 export function Drawer({
   research,
@@ -372,6 +456,8 @@ export function Drawer({
   onCancel,
   onResume,
   resuming = false,
+  autoClosing = false,
+  slowExit = false,
   onInteract,
   allSources = [],
 }: {
@@ -386,6 +472,8 @@ export function Drawer({
   onCancel: () => void;
   onResume?: () => void;
   resuming?: boolean;
+  autoClosing?: boolean;
+  slowExit?: boolean;
   onInteract?: () => void;
 }) {
   const inFlow = pinned && canPin;
@@ -430,6 +518,7 @@ export function Drawer({
         onCancel={onCancel}
         onResume={onResume}
         resuming={resuming}
+        autoClosing={autoClosing && !inFlow}
         allSources={allSources}
       />
     </>
@@ -450,15 +539,16 @@ export function Drawer({
   }
 
   return (
-    <AnimatePresence>
+    <AnimatePresence custom={slowExit}>
       {open && (
         <>
           <motion.div
             key="drawer-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            custom={slowExit}
+            variants={BACKDROP_VARIANTS}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
             onClick={onClose}
             aria-hidden
             className="fixed inset-0 z-30 bg-ink/10 backdrop-blur-[1px]"
@@ -467,10 +557,11 @@ export function Drawer({
             key="drawer"
             role="dialog"
             aria-label="Painel da pesquisa"
-            initial={{ x: 360, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 360, opacity: 0 }}
-            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            custom={slowExit}
+            variants={PANEL_VARIANTS}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
             onPointerDown={onInteract}
             onMouseEnter={onInteract}
             className="fixed top-0 right-0 z-40 h-full w-[min(350px,92vw)] overflow-y-auto border-l border-line bg-paper px-4 py-5 shadow-[-12px_0_40px_-20px_rgba(30,25,15,0.35)]"

@@ -3,7 +3,7 @@
  *  Semântico (+ sinônimos e equivalentes de mesmo sentido, inclusive de outros radicais, em lilás). Cada palavra é uma
  *  pastilha do tamanho dos parágrafos dela (a de contorno tracejado veio da IA); tocar numa palavra a tira da busca.
  *  O passo se escolhe no seletor (ou nas setas), e Enter começa a pesquisa. */
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Loader2 } from "lucide-react";
 import { useEffect, createContext, useContext, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { fold, fmt } from "../../lib/text";
@@ -121,7 +121,9 @@ function Word({ p, off, onToggle, delay }: { p: Placed; off: boolean; onToggle: 
     <motion.g role="checkbox" aria-checked={!off} tabIndex={0} onKeyDown={key}
       aria-label={`${formLabel(p.w.form)}, ${LAYER_PT[p.w.layer]}${originNote(p.w).replace(" · ", ", ")}${p.w.docs != null ? `, ${fmt(p.w.docs)} parágrafos` : ""}, ${off ? "fora da busca" : "na busca"}`}
       onClick={(e) => { e.stopPropagation(); onToggle(); }}
-      initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35, delay }}
+      initial={reduce ? false : { opacity: 0, scale: 0.88 }} animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.42, delay, ease: [0.22, 1, 0.36, 1] }}
+      style={{ transformBox: "fill-box", transformOrigin: "center" }}
       className="orb-word cursor-pointer outline-none">
       <title>{`${formLabel(p.w.form)} · ${LAYER_PT[p.w.layer]}${originNote(p.w)}${p.w.docs != null ? ` · ${fmt(p.w.docs)} ¶` : ""} · toque para ${off ? "pôr" : "tirar"}`}</title>
       <rect className="orb-pill" x={p.x - tw / 2 - 7} y={p.y - p.size * 0.78 - 4.5} width={tw + 14} height={h} rx={h / 2}
@@ -175,7 +177,91 @@ function Defs({ gid }: { gid: string }) {
       <filter id={`${gid}-shadow`} x="-50%" y="-50%" width="200%" height="200%">
         <feDropShadow dx="0" dy="3" stdDeviation="5" floodColor="var(--orb-shadow)" floodOpacity="1" />
       </filter>
+      <filter id={`${gid}-glow`} x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="2.4" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
     </defs>
+  );
+}
+
+function arcPath(r: number, a0: number, a1: number): string {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const x0 = +(Math.cos(rad(a0)) * r).toFixed(2);
+  const y0 = +(Math.sin(rad(a0)) * r).toFixed(2);
+  const x1 = +(Math.cos(rad(a1)) * r).toFixed(2);
+  const y1 = +(Math.sin(rad(a1)) * r).toFixed(2);
+  return `M ${x0} ${y0} A ${r} ${r} 0 0 ${a1 > a0 ? 1 : 0} ${x1} ${y1}`;
+}
+
+const GHOST_ANGLES: Record<Layer, number[]> = {
+  infl: [-140, -35, 45, 145],
+  fam: [-155, -70, 15, 110],
+  syn: [-130, -55, 25, 95, 165],
+};
+
+/** Animação orbital exibida apenas enquanto os anéis estão sendo montados/buscados; some ao concluir. */
+function OrbitBuildTrack({ gid, layer, r, mid, dur, dir, showGhosts, reduce }: {
+  gid: string; layer: Layer; r: number; mid: number; dur: number; dir: 1 | -1; showGhosts: boolean; reduce: boolean | null;
+}) {
+  const edge = EDGE[layer];
+  const segments: [number, number, number, number][] = dir === 1
+    ? [[-98, -42, 0.22, 1.3], [-44, -15, 0.52, 1.7], [-17, 0, 0.92, 2.2]]
+    : [[98, 42, 0.22, 1.3], [44, 15, 0.52, 1.7], [17, 0, 0.92, 2.2]];
+  return (
+    <motion.g
+      className="pointer-events-none"
+      initial={reduce ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.45, ease: "easeOut" } }}
+      transition={{ duration: 0.35 }}
+    >
+      {/* Trilho guia pulsante */}
+      <motion.circle
+        cx={0} cy={0} r={r} fill="none" stroke={edge} strokeWidth={1} strokeDasharray="3 6"
+        animate={reduce ? undefined : { strokeOpacity: [0.16, 0.4, 0.16] }}
+        transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+      />
+      {/* Cauda luminosa + satélite em órbita harmônica ao redor de (0, 0) */}
+      <motion.g
+        style={{ transformBox: "fill-box", transformOrigin: "center" }}
+        animate={reduce ? undefined : { rotate: dir * 360 }}
+        transition={{ duration: dur, repeat: Infinity, ease: "linear" }}
+      >
+        <circle cx={0} cy={0} r={r + 8} fill="none" stroke="none" />
+        {segments.map(([a0, a1, op, sw], idx) => (
+          <path key={idx} d={arcPath(r, a0, a1)} fill="none" stroke={edge} strokeOpacity={op} strokeWidth={sw} strokeLinecap="round" />
+        ))}
+        <circle cx={r} cy={0} r={7.5} fill={edge} fillOpacity={0.22} />
+        <circle cx={r} cy={0} r={2.9} fill="var(--surface)" stroke={edge} strokeWidth={1.8} filter={`url(#${gid}-glow)`} />
+        <circle cx={-r} cy={0} r={1.8} fill={edge} fillOpacity={0.55} />
+      </motion.g>
+      {/* Silhuetas fantasma suaves enquanto as palavras do anel ainda não chegaram */}
+      {showGhosts && GHOST_ANGLES[layer].map((deg, idx) => {
+        const a = (deg * Math.PI) / 180;
+        const w = layer === "syn" ? 64 : 54;
+        const h = 18;
+        return (
+          <motion.rect
+            key={deg}
+            x={Math.cos(a) * mid - w / 2}
+            y={Math.sin(a) * mid - h / 2}
+            width={w}
+            height={h}
+            rx={h / 2}
+            fill="var(--surface)"
+            stroke={edge}
+            strokeWidth={0.9}
+            strokeDasharray="3 3"
+            animate={reduce ? { opacity: 0.28 } : { opacity: [0.12, 0.42, 0.12] }}
+            transition={{ duration: 1.8, delay: idx * 0.28, repeat: Infinity, ease: "easeInOut" }}
+          />
+        );
+      })}
+    </motion.g>
   );
 }
 
@@ -183,6 +269,28 @@ export type Layer = OrbWord["layer"];
 /** O «Cancelar» da moldura da porteira (PorteiraShell), que vai para a barra de ação das órbitas. */
 export const PorteiraCancel = createContext<(() => void) | null>(null);
 export type RingState = "all" | "some" | "none";
+
+/** Decide o passo automático ao chegar cada camada: prioriza `pref` e cai para o anel disponível ao fim da busca. */
+export function resolveDefaultStep({ pref, step, loading, loadingFam, loadingSyn, famLen, synLen }: {
+  pref: Step; step: Step; loading: boolean; loadingFam?: boolean; loadingSyn: boolean; famLen: number; synLen: number;
+}): Step | null {
+  if (loading) return null;
+  const campoOk = famLen > 0;
+  const amploOk = !loadingSyn && synLen > 0;
+  let next: Step | null = null;
+  if (pref === "campo") {
+    if (campoOk) next = "campo";
+    else if (!loadingFam && !loadingSyn) next = amploOk ? "amplo" : "literal";
+    else if (!loadingFam && loadingSyn && step === "campo") next = "literal";
+  } else if (pref === "amplo") {
+    if (amploOk) next = "amplo";
+    else if (!loadingSyn) {
+      if (campoOk) next = "campo";
+      else if (!loadingFam) next = "literal";
+    }
+  }
+  return next && next !== step ? next : null;
+}
 const RING_PT = {
   infl: "Flexões e variantes",
   fam: "Família Léxica — mesmo radical",
@@ -346,6 +454,17 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
   );
   const wordDelay = (i: number) => (reduce ? 0 : 0.35 + i * 0.02);
   const band = (l: Layer) => (e: React.MouseEvent) => { e.stopPropagation(); onRing(l); };
+  const buildingInfl = loading;
+  const buildingFam = shows("fam") && (loading || !!loadingFam);
+  const buildingSyn = shows("syn") && (loading || loadingSyn);
+  const buildingAny = buildingInfl || buildingFam || buildingSyn;
+  const buildLabel = loading
+    ? "montando órbitas…"
+    : buildingSyn
+      ? "buscando sinônimos…"
+      : "ampliando família…";
+  const labelY = buildingSyn ? -R.syn + 5 : buildingFam ? -R.fam + 5 : -R.infl + 5;
+  const labelInk = buildingSyn ? "var(--orb-syn-ink)" : buildingFam ? "var(--orb-fam-ink)" : "var(--orb-infl)";
   // 1.4.169: o passo só se habilita quando o seu anel tem palavras (e já chegaram: o Thesaurus, depois os sinônimos)
   const famLen = by("fam").length;
   const synLen = by("syn").length;
@@ -356,27 +475,17 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
   const touched = useRef(false);
   const pick = (s: Step) => { touched.current = true; onStep(s); };
   useEffect(() => {
-    if (loading || touched.current) return;
-    const campoOk = famLen > 0;
-    const amploOk = !loadingSyn && synLen > 0;
-    if (pref.current === "campo") {
-      if (campoOk) {
-        if (step !== "campo") onStep("campo");
-      } else if (!loadingFam && !loadingSyn) {
-        const to: Step = amploOk ? "amplo" : "literal";
-        if (step !== to) onStep(to);
-      } else if (!loadingFam && loadingSyn && step === "campo") {
-        onStep("literal");
-      }
-      return;
-    }
-    if (pref.current === "amplo") {
-      if (amploOk) { if (step !== "amplo") onStep("amplo"); }
-      else if (!loadingSyn) {
-        const to: Step = campoOk ? "campo" : "literal";
-        if (step !== to) onStep(to);
-      }
-    }
+    if (touched.current) return;
+    const next = resolveDefaultStep({
+      pref: pref.current,
+      step,
+      loading,
+      loadingFam,
+      loadingSyn,
+      famLen,
+      synLen,
+    });
+    if (next) onStep(next);
   }, [loading, loadingFam, loadingSyn, famLen, synLen, step, onStep]);
   const move = (d: number) => {
     for (let i = STEPS.indexOf(step) + d; i >= 0 && i < STEPS.length; i += d) if (ok(STEPS[i])) return pick(STEPS[i]);
@@ -446,18 +555,67 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
         <svg viewBox={`${-HALF.w} ${-HALF.h} ${2 * HALF.w} ${2 * HALF.h}`} className="h-auto w-full max-w-[700px]" role="img"
           aria-label={step === "literal" ? "Termo literal e flexões" : step === "campo" ? "Família léxica do termo" : "Campo semântico do termo"}>
           <Defs gid={gid} />
-          {/* as faixas: só exibe anéis com formas (ou em carregamento dos sinônimos) para não mostrar camadas vazias */}
+          {/* as faixas: só exibe anéis com formas (ou em carregamento) para não mostrar camadas vazias */}
           {shows("syn") && (loadingSyn || by("syn").length > 0) && ring(R.syn, 1, { fill: `url(#${gid}-syn)`, stroke: "var(--orb-syn)", strokeWidth: 1.4, strokeOpacity: 0.75, strokeDasharray: "0.5 7", strokeLinecap: "round" }, state("syn") === "none")}
           {shows("fam") && by("fam").length > 0 && ring(R.fam, 0, { fill: `url(#${gid}-fam)`, stroke: "var(--orb-fam)", strokeOpacity: 0.55, strokeWidth: 1 }, state("fam") === "none")}
           {by("infl").length > 0 && <circle r={R.infl} fill="var(--surface)" stroke="var(--orb-infl-ring)" strokeWidth={1} opacity={state("infl") === "none" ? 0.4 : 1} />}
+          {/* animação orbital apenas enquanto as camadas ativas estão sendo montadas/buscadas */}
+          <AnimatePresence>
+            {buildingAny && (
+              <motion.g
+                key="orb-building"
+                data-orb-building="true"
+                className="pointer-events-none"
+                initial={reduce ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0.5, ease: "easeOut" } }}
+              >
+                {!reduce && [0, 1.2].map((d) => (
+                  <motion.circle
+                    key={d}
+                    cx={0} cy={0} r={R.term}
+                    fill="none" stroke="var(--orb-infl)" strokeWidth={1.1}
+                    style={{ transformBox: "fill-box", transformOrigin: "center" }}
+                    initial={{ scale: 0.95, opacity: 0.48 }}
+                    animate={{ scale: 2.15, opacity: 0 }}
+                    transition={{ duration: 2.4, delay: d, repeat: Infinity, ease: [0.16, 1, 0.3, 1] }}
+                  />
+                ))}
+                {buildingInfl && (
+                  <OrbitBuildTrack gid={gid} layer="infl" r={R.infl} mid={MID.infl} dur={6.5} dir={1}
+                    showGhosts={by("infl").length === 0} reduce={reduce} />
+                )}
+                {buildingFam && (
+                  <OrbitBuildTrack gid={gid} layer="fam" r={R.fam} mid={MID.fam} dur={10.5} dir={-1}
+                    showGhosts={by("fam").length === 0} reduce={reduce} />
+                )}
+                {buildingSyn && (
+                  <OrbitBuildTrack gid={gid} layer="syn" r={R.syn} mid={MID.syn} dur={14.5} dir={1}
+                    showGhosts={by("syn").length === 0} reduce={reduce} />
+                )}
+              </motion.g>
+            )}
+          </AnimatePresence>
           {shows("syn") && by("syn").length > 0 && <Band r0={R.fam} r1={R.syn} label={RING_PT.syn} state={state("syn")} onClick={band("syn")} />}
           {shows("fam") && by("fam").length > 0 && <Band r0={R.infl} r1={R.fam} label={RING_PT.fam} state={state("fam")} onClick={band("fam")} />}
           {by("infl").length > 0 && <Band r0={R.term} r1={R.infl} label={RING_PT.infl} state={state("infl")} onClick={band("infl")} />}
           <Sun term={term} r={R.term} gid={gid} />
           {placed.map((p, i) => <Word key={p.w.form} p={p} off={!on(p.w)} onToggle={() => onToggle(p.w.form)} delay={wordDelay(i)} />)}
-          {shows("syn") && loadingSyn && (
-            <text x={0} y={-R.syn + 5} textAnchor="middle" fontSize={12} fill="var(--orb-syn-ink)" className="pointer-events-none animate-pulse">sinônimos a caminho…</text>
-          )}
+          <AnimatePresence>
+            {buildingAny && (
+              <motion.text
+                key={buildLabel}
+                x={0} y={labelY} textAnchor="middle" fontSize={11.5} fill={labelInk}
+                className="pointer-events-none font-medium"
+                initial={reduce ? false : { opacity: 0 }}
+                animate={reduce ? { opacity: 0.85 } : { opacity: [0.55, 1, 0.55] }}
+                exit={{ opacity: 0, transition: { duration: 0.3 } }}
+                transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+              >
+                {buildLabel}
+              </motion.text>
+            )}
+          </AnimatePresence>
         </svg>
         {/* quanto a escolha busca: a barra em camadas */}
         <Bar>

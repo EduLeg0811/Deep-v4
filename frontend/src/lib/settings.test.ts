@@ -115,6 +115,7 @@ describe("modelos e esforços", () => {
       expect(back[r.effort]).toBe(opts.defaults[r.effort] ?? DEFAULT_SETTINGS[r.effort]);
     }
     expect(cheap.lexicalPerSource).toBe(DEFAULT_SETTINGS.lexicalPerSource); // só os modelos e esforços mudam
+    expect(DEFAULT_SETTINGS.interdisciplinar).toBe(true);
     expect(DEFAULT_SETTINGS.interModel).toBe("gpt-6.1-terra");
     expect(DEFAULT_SETTINGS.interEffort).toBe("high");
     expect(DEFAULT_SETTINGS.interWebSearch).toBe(true);

@@ -109,6 +109,8 @@ export function Progress({
   const [canceling, setCanceling] = useState(false);
 
   const summary = computeProgress(steps, now);
+  const allCleanDone = summary.total > 0 && summary.pct === 100 && !hasRunning && !queued
+    && !steps.some((s) => s.status === "error");
   const hasEstimated = steps.some((s) => s.status === "running" && stepFill(s, now)?.estimated);
   const startMs = createdAt ? new Date(createdAt).getTime() : NaN;
   const endMs = finishedAt ? new Date(finishedAt).getTime() : hasRunning || queued ? now : NaN;
@@ -201,15 +203,32 @@ export function Progress({
   return (
     <div className={cx(!compact && "rounded-2xl border border-line bg-surface p-5 shadow-sm")}>
       <div className="mb-2.5 flex items-center gap-2.5">
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-line/70">
+        <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-line/70">
           <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-[var(--tone-sky-fg)] via-[var(--tone-lav-fg)] to-clay"
+            className={cx(
+              "relative h-full overflow-hidden rounded-full transition-colors duration-500",
+              allCleanDone
+                ? "bg-gradient-to-r from-[var(--tone-sage-fg)] via-[var(--tone-teal-fg)] to-[var(--tone-sage-fg)]"
+                : "bg-gradient-to-r from-[var(--tone-sky-fg)] via-[var(--tone-lav-fg)] to-clay",
+            )}
             initial={false}
             animate={{ width: `${Math.max(summary.pct > 0 ? 4 : 0, summary.pct)}%` }}
             transition={{ duration: 0.5, ease: "easeOut" }}
-          />
+          >
+            {allCleanDone && (
+              <motion.span
+                aria-hidden
+                initial={{ x: "-100%", opacity: 0.9 }}
+                animate={{ x: "200%", opacity: 0 }}
+                transition={{ duration: 1.05, ease: "easeOut" }}
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+              />
+            )}
+          </motion.div>
         </div>
-        <span className="shrink-0 text-xs font-semibold tabular-nums text-ink">{summary.pct}%</span>
+        <span className={cx("shrink-0 text-xs font-semibold tabular-nums transition-colors duration-300", allCleanDone ? "text-[var(--tone-sage-fg)]" : "text-ink")}>
+          {summary.pct}%
+        </span>
         {onCancel && (
           <button
             type="button"

@@ -52,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reasoningModel: "gpt-6.1-terra",
   compModel: "gpt-6.1-terra",
   compEffort: "medium",
+  interdisciplinar: true,
   interModel: "gpt-6.1-terra",
   interEffort: "high",
   interWebSearch: true,

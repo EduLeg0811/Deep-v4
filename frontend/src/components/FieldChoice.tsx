@@ -234,7 +234,7 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
 
 /** O termo literal ou a ideia dele, em órbitas, com a resposta pronta para a pesquisa. Com `auto` (porteira em Auto),
  *  a lista de termos entra nos anéis e os candidatos a termo-cabeça aparecem acima, no «Você quis dizer…?». */
-export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, initial = "campo", auto }: {
+export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, initial = "amplo", auto }: {
   term: string;
   sources: string[];
   cache: boolean;
@@ -247,6 +247,7 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, ini
   const [head, setHead] = useState(auto?.head ?? term);
   const [step, setStep] = useState<Step>(initial);
   const store = useRef(new Map<string, OrbitSnapshot>());
+  const focusHead = (next: string) => { setHead(next); setStep(initial); };
   // os candidatos a termo-cabeça: o digitado, os que a lista do Auto propõe e o retorno ao termo inicial após focar outro
   const baseHead = auto?.typed ?? term;
   const heads = auto
@@ -261,7 +262,7 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, ini
       {alts.slice(0, 4).map((t, i) => (
         <span key={t}>
           {i > 0 && (i === Math.min(alts.length, 4) - 1 ? " ou " : ", ")}
-          <button type="button" onClick={() => setHead(t)}
+          <button type="button" onClick={() => focusHead(t)}
             className="font-serif text-[15px] text-ink italic underline decoration-[var(--line-strong)] underline-offset-4 hover:decoration-ink">{t}</button>
         </span>
       ))}
@@ -270,7 +271,7 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, ini
   );
   return (
     <Orbit key={head} term={head} sources={sources} cache={cache} extras={auto ? [] : extras} auto={mine} store={store}
-      step={step} onStep={setStep} onFocusHead={(f) => setHead(f)} onAnswer={(a) => onAnswer(a, head)} above={<>{above}{choose}</>} />
+      step={step} onStep={setStep} onFocusHead={focusHead} onAnswer={(a) => onAnswer(a, head)} above={<>{above}{choose}</>} />
   );
 }
 

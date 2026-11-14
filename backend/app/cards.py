@@ -58,12 +58,13 @@ _ANALOGIA = ("citacoes", "repetidos_no_grupo")
 RELACAO_DEFS = 10  # na Relação, trechos de definição e características de cada conceito, além do verbete dele
 
 
-def _bloco(key: str, aba: str, titulo: str, conferencias: tuple[str, ...] = ("citacoes",)) -> Card:
+def _bloco(key: str, aba: str, titulo: str, conferencias: tuple[str, ...] = ("citacoes",),
+           ajuste: str | None = None) -> Card:
     """Um card de conteúdo com triagem por bloco (blocks.BLOCKS dá o mínimo e o máximo; blocks.CARDS, os extras)."""
     b = blocks.BLOCKS[key]
     bc = blocks.CARDS[key]
     return Card(key, aba, titulo, "conteudo", "tematica", "cards", "blocos", int(b["min"]), int(b["max"]),
-                extras=tuple(bc.get("extras", ())), conferencias=conferencias, grupo=bc.get("group"))
+                extras=tuple(bc.get("extras", ())), conferencias=conferencias, grupo=bc.get("group"), ajuste=ajuste)
 _LIST: list[Card] = [
     # Visão geral
     Card("termos_da_pesquisa", "geral", "Termos da pesquisa", "visualizacao", "dados", "tela"),
@@ -87,7 +88,7 @@ _LIST: list[Card] = [
          "relacao", conferencias=("citacoes",), por_conceito=False, ajuste="comparisonTables"),
     # Interrelações
     _bloco("analogias_campos", "inter", "Campos", _ANALOGIA),
-    _bloco("especialidades", "inter", "Especialidades"),
+    _bloco("especialidades", "inter", "Especialidades", ajuste="interdisciplinar"),
     Card("par_no_corpus", "inter", "O par no corpus", "visualizacao", "dados", "tela", por_conceito=False),
     # Sistematização
     Card("sistematizacao", "sist", "Sistematização", "conteudo", "canonica", "sistematizacao.run",
@@ -177,8 +178,8 @@ def tab_on(aba: str, st: dict[str, Any]) -> bool:
 
 
 def active_order(order: list[str], st: dict[str, Any]) -> list[str]:
-    """Os cards de `order` (prompts.MODULE_ORDER) cuja aba está ativa."""
-    return [k for k in order if k not in CARDS or tab_on(CARDS[k].aba, st)]
+    """Os cards de `order` (prompts.MODULE_ORDER) cuja aba está ativa e cujo Ajuste está ligado."""
+    return [k for k in order if k not in CARDS or enabled(k, st)]
 
 
 def enabled(key: str, st: dict[str, Any]) -> bool:

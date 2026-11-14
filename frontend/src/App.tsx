@@ -6,7 +6,7 @@ import { TermChoice } from "./components/TermChoice";
 import { AutoOrbitChoice, byDocs, FieldChoice, FieldModels, PorteiraShell } from "./components/FieldChoice";
 import { TermMatch } from "./components/TermMatch";
 import { TermSetChoice } from "./components/TermSetChoice";
-import { Drawer, DrawerTrigger, drawerStatus } from "./components/Drawer";
+import { DRAWER_LINGER_MS, Drawer, DrawerTrigger, drawerStatus } from "./components/Drawer";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Results } from "./components/Results";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -291,7 +291,8 @@ export default function App() {
   const wide = useMediaQuery("(min-width: 1280px)");
   const [pinned, setPinned] = useStoredState("dr.drawerPinned", false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [linger, setLinger] = useState(false); // acabou de terminar sem avisos/erros: dá 5 s para ver o desfecho
+  const [linger, setLinger] = useState(false); // acabou de terminar sem avisos/erros: dá 2 s antes de recolher lentamente
+  const [slowExit, setSlowExit] = useState(false);
   const porteiraOpen = Boolean(choice || field || match);
   const phase = `${running}|${porteiraOpen}|${current?.id ?? ""}`;
   const [seenPhase, setSeenPhase] = useState(phase);
@@ -300,12 +301,17 @@ export default function App() {
     const cleanDone = finished && drawerStatus(current, graphState) === "done";
     setSeenPhase(phase);
     setLinger(cleanDone);
-    if (running && !porteiraOpen) setDrawerOpen(true); // durante a porteira o Painel fica recolhido
-    else if (!finished) setDrawerOpen(false);
+    if (running && !porteiraOpen) {
+      setSlowExit(false);
+      setDrawerOpen(true); // durante a porteira o Painel fica recolhido
+    } else if (!finished) {
+      setSlowExit(false);
+      setDrawerOpen(false);
+    }
   }
   useEffect(() => {
     if (!linger) return;
-    const t = setTimeout(() => { setDrawerOpen(false); setLinger(false); }, 5000);
+    const t = setTimeout(() => { setSlowExit(true); setDrawerOpen(false); setLinger(false); }, DRAWER_LINGER_MS);
     return () => clearTimeout(t);
   }, [linger]);
   const drawerShown = !porteiraOpen && ((pinned && wide) || drawerOpen);
@@ -510,7 +516,7 @@ export default function App() {
       </main>
 
       {!drawerShown && current && !porteiraOpen && (
-        <DrawerTrigger research={current} graphState={graphState} onClick={() => { setLinger(false); setDrawerOpen(true); }} />
+        <DrawerTrigger research={current} graphState={graphState} onClick={() => { setSlowExit(false); setLinger(false); setDrawerOpen(true); }} />
       )}
       <Drawer
         research={porteiraOpen ? null : current}
@@ -519,8 +525,10 @@ export default function App() {
         open={drawerOpen}
         pinned={pinned}
         canPin={wide}
-        onClose={() => { setLinger(false); setDrawerOpen(false); if (pinned) setPinned(false); }}
-        onTogglePin={() => { setLinger(false); setPinned(!pinned); }}
+        autoClosing={linger}
+        slowExit={slowExit}
+        onClose={() => { setSlowExit(false); setLinger(false); setDrawerOpen(false); if (pinned) setPinned(false); }}
+        onTogglePin={() => { setSlowExit(false); setLinger(false); setPinned(!pinned); }}
         onCancel={() => {
           if (!current) return;
           if (current.id.startsWith("pending-")) { abortPending(); return; }
@@ -528,7 +536,7 @@ export default function App() {
         }}
         onResume={resumeInterrupted}
         resuming={resuming}
-        onInteract={() => setLinger(false)}
+        onInteract={() => { setSlowExit(false); setLinger(false); }}
       />
     </div>
   );

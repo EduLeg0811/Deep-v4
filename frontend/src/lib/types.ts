@@ -923,6 +923,7 @@ export interface Settings {
   compModel?: string;
   compEffort?: string;
   /** Relações Interdisciplinares (curadoria + pesquisa paralela por área com web_search). */
+  interdisciplinar?: boolean;
   interModel?: string;
   interEffort?: string;
   interWebSearch?: boolean;

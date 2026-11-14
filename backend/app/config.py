@@ -106,6 +106,7 @@ DEFAULTS = {
     "reasoningModel": "gpt-6.1-terra",
     "compModel": "gpt-6.1-terra",  # modelo do dossiê (síntese central de até 200 trechos)
     "compEffort": "medium",  # esforço do dossiê
+    "interdisciplinar": True,  # Relações Interdisciplinares (curadoria + pesquisa paralela por área)
     "interModel": "gpt-6.1-terra",  # Relações Interdisciplinares (curadoria + pesquisa paralela por área)
     "interEffort": "high",  # esforço alto por padrão para pesquisa interdisciplinar profunda
     "interWebSearch": True,  # busca na internet via Responses API (web_search) nas áreas externas

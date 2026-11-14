@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { FieldOrbit, type OrbWord, type Step } from "./FieldOrbit";
+import { FieldOrbit, resolveDefaultStep, type OrbWord, type Step } from "./FieldOrbit";
 
 const WORDS: OrbWord[] = [
   { form: "ofiexs", docs: 5, layer: "infl", origin: "thesaurus" },
@@ -8,14 +8,19 @@ const WORDS: OrbWord[] = [
   { form: "intercambialidade", docs: 300, layer: "syn", origin: "ia" },
 ];
 
-function renderOrbit(step: Step, words = WORDS) {
+function renderOrbit(
+  step: Step,
+  words = WORDS,
+  flags: { loading?: boolean; loadingFam?: boolean; loadingSyn?: boolean } = {},
+) {
   return renderToStaticMarkup(
     <FieldOrbit
       term="ofiex"
       words={words}
       termDocs={12}
-      loading={false}
-      loadingSyn={false}
+      loading={flags.loading ?? false}
+      loadingFam={flags.loadingFam}
+      loadingSyn={flags.loadingSyn ?? false}
       step={step}
       onStep={vi.fn()}
       onConfirm={vi.fn()}
@@ -71,5 +76,48 @@ describe("FieldOrbit", () => {
     expect(htmlEmpty).not.toContain("nenhuma forma");
     expect(htmlEmpty).not.toContain("nenhuma outra forma com ocorrência");
     expect(htmlEmpty).not.toContain('aria-label="Família Léxica — mesmo radical"');
+  });
+
+  it("exibe animação orbital apenas enquanto as órbitas estão sendo montadas", () => {
+    const htmlLoading = renderOrbit("campo", [], { loading: true });
+    expect(htmlLoading).toContain('data-orb-building="true"');
+    expect(htmlLoading).toContain("montando órbitas…");
+
+    const htmlFam = renderOrbit("campo", [], { loading: false, loadingFam: true, loadingSyn: false });
+    expect(htmlFam).toContain('data-orb-building="true"');
+    expect(htmlFam).toContain("ampliando família…");
+
+    const htmlSyn = renderOrbit("amplo", WORDS, { loading: false, loadingFam: false, loadingSyn: true });
+    expect(htmlSyn).toContain('data-orb-building="true"');
+    expect(htmlSyn).toContain("buscando sinônimos…");
+
+    const htmlDone = renderOrbit("amplo", WORDS, { loading: false, loadingFam: false, loadingSyn: false });
+    expect(htmlDone).not.toContain('data-orb-building="true"');
+  });
+
+  it("prioriza o campo semântico amplo ao final quando há sinônimos e faz fallback limpo", () => {
+    // Ainda carregando: mantém o passo atual até as camadas concluírem
+    expect(resolveDefaultStep({
+      pref: "amplo", step: "amplo", loading: false, loadingFam: true, loadingSyn: true, famLen: 2, synLen: 0,
+    })).toBeNull();
+
+    // Sinônimos chegaram: mantém (ou promove para) "amplo"
+    expect(resolveDefaultStep({
+      pref: "amplo", step: "campo", loading: false, loadingFam: false, loadingSyn: false, famLen: 2, synLen: 4,
+    })).toBe("amplo");
+    expect(resolveDefaultStep({
+      pref: "amplo", step: "amplo", loading: false, loadingFam: false, loadingSyn: false, famLen: 2, synLen: 4,
+    })).toBeNull();
+
+    // Sem sinônimos ao fim das animações: recua para família léxica ou termo literal
+    expect(resolveDefaultStep({
+      pref: "amplo", step: "amplo", loading: false, loadingFam: false, loadingSyn: false, famLen: 3, synLen: 0,
+    })).toBe("campo");
+    expect(resolveDefaultStep({
+      pref: "amplo", step: "amplo", loading: false, loadingFam: false, loadingSyn: false, famLen: 0, synLen: 0,
+    })).toBe("literal");
+    expect(resolveDefaultStep({
+      pref: "amplo", step: "amplo", loading: false, loadingFam: true, loadingSyn: false, famLen: 0, synLen: 0,
+    })).toBeNull();
   });
 });

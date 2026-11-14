@@ -550,7 +550,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
               ) : (
                 // os campos correlatos, a síntese interdisciplinar e 1 card próprio por área analisada
                 <ResultsLayout>
-                  {INTER_MODULES.map((k, i) => renderModule(k, i + 1))}
+                  {INTER_MODULES.filter((k) => k !== "especialidades" || (research.settings.interdisciplinar ?? true) || !!r.modules.especialidades)
+                    .map((k, i) => renderModule(k, i + 1))}
                   {mode !== "text" && visibleInterAreas(r.modules.especialidades?.interAreas).length > 0 ? (
                     <InterdisciplinarAreaCards areas={r.modules.especialidades!.interAreas!} onResearch={onResearch} />
                   ) : null}

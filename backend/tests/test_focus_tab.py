@@ -41,3 +41,12 @@ def test_enabled_respeita_a_aba_e_o_ajuste():
 def test_ajuste_aceita_so_abas_conhecidas():
     assert ResearchRequest(term="x").focusTab == ""
     assert ResearchRequest(term="x", focusTab="aprof").focusTab == "aprof"
+
+
+def test_ajuste_interdisciplinar_desabilita_especialidades():
+    assert ResearchRequest(term="x").interdisciplinar is True
+    assert ResearchRequest(term="x", interdisciplinar=False).interdisciplinar is False
+    assert cards.enabled("especialidades", {})
+    assert not cards.enabled("especialidades", {"interdisciplinar": False})
+    assert "especialidades" in cards.active_order(MODULE_ORDER, {})
+    assert "especialidades" not in cards.active_order(MODULE_ORDER, {"interdisciplinar": False})

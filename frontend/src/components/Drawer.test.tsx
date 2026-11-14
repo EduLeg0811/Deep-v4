@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { NO_SOURCES } from "../lib/config";
 import type { Research, Step } from "../lib/types";
-import { buildPanelSteps, Drawer, drawerStatus, DrawerTrigger } from "./Drawer";
+import { buildPanelSteps, DRAWER_LINGER_MS, Drawer, drawerExitSpec, DrawerTrigger, drawerStatus } from "./Drawer";
 import { computeProgress, Progress, STEP_META } from "./Progress";
 
 function makeResearch(overrides: Partial<Research> = {}): Research {
@@ -123,5 +123,30 @@ describe("Progress & Drawer (Painel da pesquisa)", () => {
     const queued = makeResearch({ queued: true });
     const triggerQueue = renderToStaticMarkup(<DrawerTrigger research={queued} onClick={vi.fn()} />);
     expect(triggerQueue).toContain("Na fila…");
+  });
+
+  it("aguarda 2 s e usa saída lenta no fechamento automático quando concluído sem avisos", () => {
+    expect(DRAWER_LINGER_MS).toBe(2000);
+    const fast = drawerExitSpec(false);
+    const slow = drawerExitSpec(true);
+    expect(slow.panelTransition.duration).toBeGreaterThan(fast.panelTransition.duration);
+    expect(slow.panel.y).toBeLessThan(0);
+    expect(slow.panel.scale).toBeLessThan(1);
+
+    const done = makeResearch({
+      status: "done",
+      finishedAt: "2026-11-14T06:01:00-03:00",
+      steps: [{ id: "contexto", label: "Preparando a pesquisa", status: "done", detail: "2 obras", ms: 210 }],
+    });
+    const flutuante = renderToStaticMarkup(
+      <Drawer research={done} open pinned={false} canPin autoClosing onClose={vi.fn()} onTogglePin={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(flutuante).toContain("Concluída");
+    expect(flutuante).toContain("recolhendo…");
+
+    const fixado = renderToStaticMarkup(
+      <Drawer research={done} open pinned canPin autoClosing onClose={vi.fn()} onTogglePin={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(fixado).not.toContain("recolhendo…");
   });
 });

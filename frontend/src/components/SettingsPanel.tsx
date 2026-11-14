@@ -29,7 +29,11 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
     ["showcaseTotal", "vitrines"], ["showcaseMode", "origem das vitrines"], ["showcaseCut", "corte das vitrines"],
     ["thesaurusRelated", "Thesaurus"], ["graphPrefetch", "grafo"], ["llmCache", "cache"],
   ],
-  models: [...AI_ROLES.flatMap((r): [keyof Settings, string][] => [[r.model, r.name], [r.effort, r.name]]), ["interWebSearch", "Relações Interdisciplinares"]],
+  models: [
+    ...AI_ROLES.flatMap((r): [keyof Settings, string][] => [[r.model, r.name], [r.effort, r.name]]),
+    ["interdisciplinar", "Relações Interdisciplinares"],
+    ["interWebSearch", "Relações Interdisciplinares"],
+  ],
 };
 
 const FOCUS_TABS: { value: NonNullable<Settings["focusTab"]>; label: string }[] = [
@@ -664,22 +668,35 @@ export function SettingsPanel({
           const effortRefModel = mixedModel ? (settings[ROLE_BY_ID[g.roles[0]].model] ?? defaults[ROLE_BY_ID[g.roles[0]].model] ?? "") : modelVal;
           const modelOpts = mixedModel ? [{ value: "__mixed__", label: "Misto (padrão)" }, ...models] : models;
           const effortOpts = mixedEffort ? [{ value: "__mixed__", label: "Misto" }, ...efforts(effortRefModel)] : efforts(effortRefModel);
+          const interOn = settings.interdisciplinar ?? true;
           return (
             <Block key={g.id} label={g.name} info={g.info}>
               {g.adjusts && <p className="-mt-0.5 text-[10.5px] leading-snug text-muted">Ajusta: {g.adjusts}</p>}
-              <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-1">
-                <MiniSelect label={`Modelo · ${g.name}`} value={modelVal} onChange={setGroupModel(g.roles)} options={modelOpts} />
-                <MiniSelect label={`Esforço · ${g.name}`} value={effortVal} onChange={setGroupEffort(g.roles)} options={effortOpts} />
-              </div>
               {g.id === "interdisciplinar" && (
-                <div className="pt-1">
-                  <Switch
-                    label="Busca na web (Responses API)"
-                    info="Permite consultar fontes na internet em cada área externa para confirmar obras (título e ano) e citações ipsis litteris reais."
-                    checked={settings.interWebSearch ?? true}
-                    onChange={(v) => set("interWebSearch", v)}
-                  />
-                </div>
+                <Switch
+                  label="Gerar cards interdisciplinares"
+                  info="Curadoria de áreas externas e pesquisa paralela com um card por disciplina (etapa mais demorada da pesquisa). Desative para acelerar quando não precisar dessa parte."
+                  checked={interOn}
+                  onChange={(v) => set("interdisciplinar", v)}
+                />
+              )}
+              {(g.id !== "interdisciplinar" || interOn) && (
+                <>
+                  <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-1">
+                    <MiniSelect label={`Modelo · ${g.name}`} value={modelVal} onChange={setGroupModel(g.roles)} options={modelOpts} />
+                    <MiniSelect label={`Esforço · ${g.name}`} value={effortVal} onChange={setGroupEffort(g.roles)} options={effortOpts} />
+                  </div>
+                  {g.id === "interdisciplinar" && (
+                    <div className="pt-1">
+                      <Switch
+                        label="Busca na web (Responses API)"
+                        info="Permite consultar fontes na internet em cada área externa para confirmar obras (título e ano) e citações ipsis litteris reais."
+                        checked={settings.interWebSearch ?? true}
+                        onChange={(v) => set("interWebSearch", v)}
+                      />
+                    </div>
+                  )}
+                </>
               )}
             </Block>
           );

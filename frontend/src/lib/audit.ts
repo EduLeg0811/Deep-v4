@@ -69,6 +69,7 @@ export const SETTING_LABELS: Partial<Record<keyof Settings, string>> = {
   dossieEffort: "Esforço de raciocínio",
   compModel: "Modelo da compreensão",
   compEffort: "Esforço da compreensão",
+  interdisciplinar: "Cards de relações interdisciplinares",
   interModel: "Modelo das relações interdisciplinares",
   interEffort: "Esforço das relações interdisciplinares",
   interWebSearch: "Busca web nas relações interdisciplinares",
