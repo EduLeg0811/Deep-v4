@@ -96,6 +96,110 @@ _lock = threading.Lock()
 _cache: dict[tuple[Any, ...], dict[str, Any]] = {}
 _words: tuple[int, dict[str, str]] | None = None
 _vocab_cache: tuple[int, set[str]] | None = None
+# prefixos opacos em palavras fusionadas do português (contudo ≠ tudo; procura ≠ cura)
+_HEAD_OPAQUE = frozenset({"con", "com", "pro", "co"})
+# prefixos curtos ou ambíguos que só destacam base quando a base é frequente e ligada/dominante
+_HEAD_STRICT = frozenset({"in", "im", "i", "re", "pre", "bi", "tri", "uni", "sub", "dis"})
+# substantivos que são apenas sufixos puros (evita "inter-ação" → "ação", "uni-dade" → "idade")
+_SUFFIX_BASES = frozenset({
+    "acao", "acoes", "idade", "idades", "logia", "logias", "ismo", "ismos",
+    "ista", "istas", "mente", "mento", "mentos", "dor", "dora", "dores",
+    "ador", "adora", "adores", "ivo", "iva", "ivos", "ivas", "avel", "ivel",
+})
+_rev_pref_cache: tuple[int, dict[str, set[str]]] | None = None
+
+
+def _rev_prefixed(th) -> dict[str, set[str]]:
+    """Mapa reverso: forma prefixada normalizada → bases no tesauro que a listam em forms."""
+    global _rev_pref_cache
+    if _rev_pref_cache is not None and _rev_pref_cache[0] == id(th):
+        return _rev_pref_cache[1]
+    rev: dict[str, set[str]] = {}
+    for k, e in th.terms.items():
+        if " " in k:
+            continue
+        for f in e.get("forms") or ():
+            if f.get("kind") == "prefixed":
+                rev.setdefault(f["form"], set()).add(k)
+    _rev_pref_cache = (id(th), rev)
+    return rev
+
+
+def _prefix_splits(p: str, acc: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], str]]:
+    """Partições (cadeia_de_prefixos, base) da palavra `p` mantendo base >= ROOT_MIN."""
+    out: list[tuple[tuple[str, ...], str]] = []
+    if acc and len(p) >= ROOT_MIN:
+        out.append((acc, p))
+    for c in _PREFIX_ORDER:
+        cuts = (c, c[:-1]) if c[-1] in "aeiou" and len(c) > 2 else (c,)
+        for cut in cuts:
+            if not p.startswith(cut):
+                continue
+            rest = p[len(cut):]
+            if len(rest) < ROOT_MIN:
+                continue
+            if cut != c and rest[:1] not in "aeiou":
+                continue
+            if c in PREFIX_BEFORE and rest[:1] not in PREFIX_BEFORE[c]:
+                continue
+            tails = [rest]
+            if rest[:1] in "rs" and rest[:2] == rest[:1] * 2 and cut[-1] in "aeiou":
+                tails.append(rest[1:])
+            for r in tails:
+                if len(r) >= ROOT_MIN:
+                    out.extend(_prefix_splits(r, (*acc, c)))
+    return out
+
+
+def _morph_base(word: str, th) -> str:
+    """Resolve a base morfológica de palavra prefixada no tesauro, filtrando prefixos opacos ou ruído."""
+    if " " in word or len(word) < ROOT_MIN + 2:
+        return word
+    w_entry = th.terms.get(word)
+    w_docs = int((w_entry or {}).get("docs") or 0)
+    listed_bases = _rev_prefixed(th).get(word, set())
+    splits = _prefix_splits(word)
+    if not splits:
+        return word
+
+    best: tuple[tuple[int, int, int, int], str] | None = None
+    for pre, r in splits:
+        if pre[0] in _HEAD_OPAQUE or r in _SUFFIX_BASES:
+            continue
+        r_entry = th.terms.get(r)
+        if not r_entry or " " in r:
+            continue
+        r_docs = int(r_entry.get("docs") or 0)
+        if r_docs < 2:
+            continue
+        listed = r in listed_bases
+        if any(p in _HEAD_STRICT for p in pre):
+            if r_docs < 50 or not (listed or r_docs >= max(50, w_docs // 3)):
+                continue
+        score = (1 if (r_docs >= 5 or listed) else 0, -len(r), 1 if listed else 0, r_docs)
+        if best is None or score > best[0]:
+            best = (score, r)
+    if best is not None:
+        return best[1]
+
+    transparent = [
+        r for pre, r in splits
+        if len(r) >= 6 and r not in _SUFFIX_BASES
+        and not any(p in _HEAD_OPAQUE or p in _HEAD_STRICT for p in pre)
+    ]
+    derivs = {d for r in transparent if len(d := derivational_root(r)) >= 5}
+    if not derivs:
+        return word
+    fb_best: tuple[int, str] | None = None
+    for bk, be in th.terms.items():
+        if " " in bk or bk == word or bk in _SUFFIX_BASES:
+            continue
+        b_docs = int(be.get("docs") or 0)
+        if b_docs < 10:
+            continue
+        if root_of(bk, []) in derivs and (fb_best is None or b_docs > fb_best[0]):
+            fb_best = (b_docs, bk)
+    return fb_best[1] if fb_best is not None else word
 
 
 def _singular(w: str) -> str:
@@ -192,8 +296,8 @@ def parse_prefixes(p: str, nxt: str = "") -> list[str] | None:
 
 # o que pode vir entre o radical e o último sufixo: corpos de sufixos (ressom-átic-ológico, recex-ibil-idade,
 # materi-al-iz-ado, exempl-ific-ar) e as vogais de ligação (consciênci-o-métrica)
-_BODIES = sorted(["atic", "ic", "ibil", "abil", "al", "iz", "ific", "ament", "ment", "ist", "olog", "metr", "centr",
-                  "terapeut", "graf", "gram", "iv", "ari", "io", "i", "o"], key=len, reverse=True)
+_BODIES = sorted(["atic", "acion", "icion", "cion", "ic", "ibil", "abil", "al", "iz", "ific", "ament", "ment", "ist", "olog",
+                  "metr", "centr", "terapeut", "graf", "gram", "iv", "ari", "io", "i", "o"], key=len, reverse=True)
 
 
 def _chained(mid: str) -> bool:
@@ -321,14 +425,18 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
     head_term = str(entry["term"])
     # num termo de várias palavras, a família é a da primeira palavra de peso (Comunidade Extrafísica → comunidade)
     word = next((w for w in head.split() if len(w) >= 5), max(head.split(), key=len))
-    forms = entry.get("forms") or []
+    base_word = _morph_base(word, th)
+    base_entry = th.terms.get(base_word) or entry
+    base_term = str(base_entry["term"]) if base_word != word and base_word in th.terms else head_term
+    base_forms = base_entry.get("forms") or []
+    forms = (entry.get("forms") or []) if base_entry is entry else [*base_forms, *(entry.get("forms") or [])]
     variants = [f["form"] for f in sorted(forms, key=lambda f: -int(f.get("docs") or 0))
-                if f["kind"] == "variant" and int(f.get("docs") or 0) >= max(2, int(entry["docs"] or 0) // 100)]
-    root = root_of(word, variants)
-    head_tail = word[len(root):] if word.startswith(root) else ""
+                if f["kind"] == "variant" and int(f.get("docs") or 0) >= max(2, int(base_entry["docs"] or 0) // 100)]
+    root = root_of(base_word, variants)
+    head_tail = base_word[len(root):] if base_word.startswith(root) else ""
     base_tails = {head_tail, _singular(head_tail), head_tail + "s", ""}
 
-    # candidatos: as formas da cabeça (variantes, prefixados, derivados) e os termos-cabeça da mesma raiz
+    # candidatos: as formas da cabeça e da base (variantes, prefixados, derivados) e os termos-cabeça da mesma raiz
     cand: dict[str, dict[str, Any]] = {}
     for f in forms:
         if f["kind"] in ("variant", "prefixed", "compound") and " " not in f["form"] and root in f["form"]:
@@ -351,11 +459,14 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
             c["entry"] = True
     if " " not in head:
         cand.setdefault(head, {"corpus": int(entry["docs"] or 0), "kind": "entry"})["entry"] = True
-    for w, n in _corpus_words(root, word):  # 1.5.000: as palavras comuns da mesma raiz (decantar)
+    if base_word != word and base_word in th.terms:
+        cand.setdefault(base_word, {"corpus": int(base_entry["docs"] or 0), "kind": "entry"})["entry"] = True
+    for w, n in _corpus_words(root, base_word):  # 1.5.000: as palavras comuns da mesma raiz (decantar)
         cand.setdefault(w, {"corpus": n, "kind": "corpus", "fromCorpus": True})
     words = sorted(cand, key=lambda k: -cand[k]["corpus"])[:WORDS_MAX]
-    if head in cand and head not in words:
-        words.append(head)
+    for keep in (head, base_word):
+        if keep in cand and keep not in words:
+            words.append(keep)
     top_phrases = sorted(phrases, key=lambda k: -phrases[k])[:PHRASES_MAX * 3]
     pref_keys = sorted(prefixed, key=lambda k: -prefixed[k][1])[:WORDS_MAX]
     if sources:
@@ -374,14 +485,14 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
         suffix = classify_suffix(w[i + len(root):], base_tails)
         if pre is None:  # o que vem antes do radical não é prefixo conhecido: outra palavra
             pre, suffix = [], "+"
-        if suffix == "+" and not pre and w != word and not joins_word(w[:i], w[i + len(root):], vocab, w, word):
+        if suffix == "+" and not pre and w not in (word, base_word) and not joins_word(w[:i], w[i + len(root):], vocab, w, base_word):
             continue  # nem derivado nem junção com outra palavra: só começa igual ao radical
         kind = "prefixo" if pre else "composto" if suffix == "+" else "sufixo" if suffix else "base"
         docs = int(counts.get(w) or 0)
         if w != word and docs <= 0:
             continue
         members.append({
-            "form": w, "term": th.terms[w]["term"].lower() if w in th.terms and w != head else display(w, word, head_term, known),
+            "form": w, "term": th.terms[w]["term"].lower() if w in th.terms and w != head else display(w, base_word, base_term, known),
             "docs": docs, "corpus": cand[w]["corpus"], "entry": bool(cand[w].get("entry")),
             "prefixes": pre, "suffix": suffix if suffix not in ("+", None) else None, "kind": kind, "head": w == word,
             **({"fromCorpus": True} if cand[w].get("fromCorpus") else {}),
@@ -392,15 +503,18 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
             members.append({"form": k, "term": th.terms[k]["term"].lower(), "docs": int(counts[k]), "corpus": corpus,
                             "entry": True, "prefixes": pre, "suffix": None, "kind": "prefixo", "head": False})
     if word == head and not any(m["head"] for m in members):
+        head_pre = parse_prefixes(word[:word.find(root)], root) if root in word else None
+        head_pre = head_pre or []
         members.append({"form": head, "term": head_term, "docs": int(counts.get(head) or 0), "corpus": int(entry["docs"] or 0),
-                        "entry": True, "prefixes": [], "suffix": None, "kind": "base", "head": True})
+                        "entry": True, "prefixes": head_pre, "suffix": None,
+                        "kind": "prefixo" if head_pre else "base", "head": True})
     for m in members:
         if m["head"]:
             m["term"] = head_term
     junctions = sorted((m for m in members if m["kind"] == "composto"), key=lambda m: -m["docs"])
     drop = {m["form"] for m in junctions[COMPOUNDS_MAX:]} | {m["form"] for m in junctions if m["docs"] < COMPOUND_MIN_DOCS}
     members = [m for m in members if m["form"] not in drop]
-    members.sort(key=lambda m: (not m["head"], -m["docs"]))
+    members.sort(key=lambda m: (not m["head"], m["form"] != base_word, -m["docs"]))
     members = members[:MEMBERS_MAX]
     # as junções que o vocabulário colou («conscincobaia») voltam com o hífen do corpus, e a marca de gênero com os
     # parênteses, só na grafia exibida
@@ -419,8 +533,9 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
     locs = sorted((l for l in locs if l["docs"] > 0), key=lambda l: -l["docs"])[:PHRASES_MAX]
 
     out = {
-        "found": True, "term": term, "head": head, "headTerm": head_term, "word": word,
-        "root": root, "rootDisplay": _root_display(root, word, head_term),
+        "found": True, "term": term, "head": head, "headTerm": head_term, "word": base_word,
+        **({"baseTerm": base_term} if base_word != word else {}),
+        "root": root, "rootDisplay": _root_display(root, base_word, base_term),
         "scope": sources, "members": members, "phrases": locs,
         "prefixes": _branches(members, "prefixo"), "suffixes": _branches(members, "sufixo"),
         "lineage": _lineage(members),
@@ -483,9 +598,10 @@ def _link(members: list[dict[str, Any]]) -> None:
     derivado (assediador, assediadores) são irmãs."""
     by_form = {m["form"]: m for m in members}
     head = next((m for m in members if m["head"]), None)
+    root_m = next((m for m in members if m["kind"] == "base" and not m["prefixes"]), None) or head
     for m in members:
         m["parent"] = None
-        if m["head"]:
+        if m is root_m:
             continue
         if m["prefixes"]:
             first = m["prefixes"][0]
@@ -501,7 +617,7 @@ def _link(members: list[dict[str, Any]]) -> None:
         if m["parent"] is None:
             # entre os de mesmos prefixos: interassistenciológico → interassistenciologia
             best = _derived_from(m, [o for o in members if o is not m and o["prefixes"] == m["prefixes"]])
-            m["parent"] = (best or head or {}).get("form")
+            m["parent"] = (best or root_m or {}).get("form")
 
 
 def _derived_from(m: dict[str, Any], pool: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -520,8 +636,9 @@ def _derived_from(m: dict[str, Any], pool: list[dict[str, Any]]) -> dict[str, An
 
 
 def _lineage(members: list[dict[str, Any]]) -> list[str]:
-    """A cadeia de derivação mais longa a partir da cabeça (desempate: a que termina no membro mais frequente)."""
+    """A cadeia de derivação mais longa a partir da base (desempate: a que termina no membro mais frequente)."""
     by_form = {m["form"]: m for m in members}
+    root_form = next((m["form"] for m in members if m["parent"] is None), "")
 
     def chain(m: dict[str, Any]) -> list[str]:
         out, seen = [], set()
@@ -531,7 +648,7 @@ def _lineage(members: list[dict[str, Any]]) -> list[str]:
             m = by_form.get(m["parent"]) if m["parent"] else None
         return out[::-1]
 
-    chains = [c for c in (chain(m) for m in members) if c and by_form[c[0]]["head"]]
+    chains = [c for c in (chain(m) for m in members) if c and c[0] == root_form]
     if not chains:
         return []
     best = max(chains, key=lambda c: (len(c), by_form[c[-1]]["docs"]))

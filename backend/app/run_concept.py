@@ -7,11 +7,12 @@ from typing import Any
 
 from . import acepcao as acepcao_mod, bases, blocks, bridge, cards as cards_mod, durations, funnel, interdisciplinar, neology, radical, review as review_mod, sentido, sistematizacao, synonyms
 from . import mainserver as ms
+from .config import role_model
 from .prompts import (MODULES, SER_EMPTY_NOTE, canon_system, cognatos_focus, dossie_composite, dossie_to_data,
                       items_line, remember_article, specialties_line, specialty_line)
 from .rerank import sense_input
 from .run_common import (CANON_TEXT, DOSSIE_TYPICAL_MS, LAYER_FORMS, LAYER_KINDS, NOTES_SHARE, RATED_TEXT,
-                         SECTIONS_TYPICAL_MS, SYNONYMS_NONE_NOTE, THEMATIC_NONE_NOTE,
+                         REVIEW_TYPICAL_MS, SECTIONS_TYPICAL_MS, SYNONYMS_NONE_NOTE, THEMATIC_NONE_NOTE,
                          definologia_entry, log, reading_of, thesaurus_funnel_forms)
 from .steps import (_cache_mode, _analogias_payload, _dossie_redo_parts, _entries_text, _make_dossie, _module_payload,
                     _semantic_as_sources, card_model, comp_items, dedupe_analogias, dedupe_dossie_internal,
@@ -102,6 +103,59 @@ class ConceptSteps:
             part=term if self.parts else "", view=lambda res: {"content": res[0], "note": res[1]})
 
 
+    def _review_key(self) -> str:
+        return "revisao:" + ":".join(role_model(self.st, "orquestrador"))
+
+    def start_review_step(self, label: str = "") -> None:
+        """Coloca a etapa «revisao» em curso (idempotente entre threads no modo multiconceito)."""
+        detail = f"{label}: auditando cards e dossiê…" if label else "Auditando cards e dossiê…"
+        with self.feed_lock:
+            step = next((s for s in self.job.steps if s["id"] == "revisao"), None)
+            if not step or step["status"] != "running":
+                self.job.step("revisao", "running", detail)
+                self.rev_t0 = time.perf_counter()
+                self.job.estimate("revisao", 0.0, durations.typical(self._review_key(), REVIEW_TYPICAL_MS))
+            elif label:
+                self.job.detail("revisao", detail)
+
+    def _review_stage(self, msg: str, label: str = "") -> None:
+        prefix = f"{label}: " if label else ""
+        self.job.progress("revisao", 0.45)
+        self.job.estimate("revisao", 0.45, max(2000.0, REVIEW_TYPICAL_MS * 0.55))
+        self.job.detail("revisao", f"{prefix}{msg}")
+
+    def _on_review_done(self, info: dict[str, Any], label: str = "", *, close: bool = False) -> None:
+        """Registra o resultado de uma revisão; fecha a etapa no conceito único ou atualiza o resumo acumulado."""
+        line = review_mod.verdict_line(info, label)
+        with self.feed_lock:
+            self.r.setdefault("reviews", []).append(info)
+            lines = self.__dict__.setdefault("_rev_lines", [])
+            if line:
+                lines.append(line)
+            summary = " · ".join(lines) or "pronta"
+        if close:
+            self.finish_review_step(summary)
+        else:
+            self.job.detail("revisao", summary)
+
+    def finish_review_step(self, summary: str = "") -> None:
+        """Fecha a etapa «revisao» ao fim das revisões (conceito único ou encerramento de multiconceito)."""
+        revs = self.r.get("reviews") or []
+        active = [x for x in revs if x.get("cards") or x.get("error")]
+        if not active:
+            self.job.step("revisao", "skipped", "Nenhum card para revisar")
+            return
+        errors = [x.get("error") for x in active if x.get("error")]
+        if not errors and hasattr(self, "rev_t0"):
+            durations.record(self._review_key(), 1000 * (time.perf_counter() - self.rev_t0))
+        if not summary:
+            lines = self.__dict__.get("_rev_lines") or []
+            summary = " · ".join(lines) or "pronta"
+        if len(errors) == len(active):
+            self.job.step("revisao", "error", str(errors[0])[:300])
+        else:
+            self.job.step("revisao", "done", summary)
+
     def review_concept(self, term: str, slot: dict[str, Any], prefix: str, base: dict[str, Any], has_sense: bool,
                        composite: str = "") -> None:
         """A revisão do Orquestrador sobre os cards de conteúdo de um conceito (review.py; ADR 0002, decisão 8): os
@@ -110,8 +164,7 @@ class ConceptSteps:
         if not review_mod.on(self.st):
             return
         part = term if self.parts else ""
-        before = next((s.get("detail") or "" for s in self.job.steps if s["id"] == "modulos"), "")
-        self.job.detail("modulos", f"{part + ': ' if part else ''}revisão do Orquestrador…")
+        self.start_review_step(part)
         got = self.card_redo.get(term) or {}
         redo = dict(got.get("redo") or {})
         cards = {k: p for k, p in (slot.get("modules") or {}).items()
@@ -156,15 +209,13 @@ class ConceptSteps:
         items = (base.get("public") or {}).get("items") or []
         info = review_mod.run_review(self, term, part, cards, redo, objective,
                                      passages={x["id"]: str(x.get("text") or "") for x in items if x.get("id")},
-                                     fixed={x["id"] for x in items if x.get("pinned") and x.get("id")})
+                                     fixed={x["id"] for x in items if x.get("pinned") and x.get("id")},
+                                     on_stage=lambda m: self._review_stage(m, part))
         # o veredito dos cards que não estão em `modules` (o verso deles o lê em cardRuns; o dossiê, também aqui)
         mark = (self.r.get("cardRuns", {}).get(f"{part}::dossie" if part else "dossie") or {}).get("review")
         if mark:
             slot["dossieReview"] = mark
-        with self.feed_lock:
-            self.r.setdefault("reviews", []).append(info)
-        # 1.4.219: a etapa volta ao seu resumo, com o da revisão (antes ficava «revisão do Orquestrador…» depois do fim)
-        self.job.detail("modulos", " · ".join(x for x in (before, review_mod.verdict_line(info, part)) if x))
+        self._on_review_done(info, part, close=not self.parts)
 
 
     def dedupe_into(self, slot: dict[str, Any]) -> None:

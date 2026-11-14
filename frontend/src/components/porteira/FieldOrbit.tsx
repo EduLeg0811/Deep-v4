@@ -214,6 +214,7 @@ function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, o
   layer: Layer; words: OrbWord[]; off: Set<string>; onToggle: (f: string) => void; onRing: (l: Layer) => void; state: RingState; note?: string;
   overCap?: Set<string>; onFocusHead?: (form: string) => void;
 }) {
+  if (!words.length) return null;
   const n = words.filter((w) => !off.has(fold(w.form))).length;
   return (
     <section className="min-w-0" aria-label={RING_PT[layer]} onClick={(e) => e.stopPropagation()}>
@@ -261,7 +262,6 @@ function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, o
             </li>
           );
         })}
-        {!words.length && <li className="text-[12px] text-muted">nenhuma forma</li>}
       </ul>
     </section>
   );
@@ -446,22 +446,17 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
         <svg viewBox={`${-HALF.w} ${-HALF.h} ${2 * HALF.w} ${2 * HALF.h}`} className="h-auto w-full max-w-[700px]" role="img"
           aria-label={step === "literal" ? "Termo literal e flexões" : step === "campo" ? "Família léxica do termo" : "Campo semântico do termo"}>
           <Defs gid={gid} />
-          {/* as faixas: a dos sinônimos (um halo lilás, aberto por fora) e a da família (verde, cheia até o anel) */}
-          {shows("syn") && ring(R.syn, 1, { fill: `url(#${gid}-syn)`, stroke: "var(--orb-syn)", strokeWidth: 1.4, strokeOpacity: 0.75, strokeDasharray: "0.5 7", strokeLinecap: "round" }, state("syn") === "none")}
-          {shows("fam") && ring(R.fam, 0, by("fam").length
-            ? { fill: `url(#${gid}-fam)`, stroke: "var(--orb-fam)", strokeOpacity: 0.55, strokeWidth: 1 }
-            : { fill: "none", stroke: "var(--orb-fam)", strokeOpacity: 0.3, strokeWidth: 1 }, state("fam") === "none")}
-          <circle r={R.infl} fill="var(--surface)" stroke="var(--orb-infl-ring)" strokeWidth={1} opacity={state("infl") === "none" ? 0.4 : 1} />
-          {shows("syn") && <Band r0={R.fam} r1={R.syn} label={RING_PT.syn} state={state("syn")} onClick={band("syn")} />}
-          {shows("fam") && <Band r0={R.infl} r1={R.fam} label={RING_PT.fam} state={state("fam")} onClick={band("fam")} />}
-          <Band r0={R.term} r1={R.infl} label={RING_PT.infl} state={state("infl")} onClick={band("infl")} />
+          {/* as faixas: só exibe anéis com formas (ou em carregamento dos sinônimos) para não mostrar camadas vazias */}
+          {shows("syn") && (loadingSyn || by("syn").length > 0) && ring(R.syn, 1, { fill: `url(#${gid}-syn)`, stroke: "var(--orb-syn)", strokeWidth: 1.4, strokeOpacity: 0.75, strokeDasharray: "0.5 7", strokeLinecap: "round" }, state("syn") === "none")}
+          {shows("fam") && by("fam").length > 0 && ring(R.fam, 0, { fill: `url(#${gid}-fam)`, stroke: "var(--orb-fam)", strokeOpacity: 0.55, strokeWidth: 1 }, state("fam") === "none")}
+          {by("infl").length > 0 && <circle r={R.infl} fill="var(--surface)" stroke="var(--orb-infl-ring)" strokeWidth={1} opacity={state("infl") === "none" ? 0.4 : 1} />}
+          {shows("syn") && by("syn").length > 0 && <Band r0={R.fam} r1={R.syn} label={RING_PT.syn} state={state("syn")} onClick={band("syn")} />}
+          {shows("fam") && by("fam").length > 0 && <Band r0={R.infl} r1={R.fam} label={RING_PT.fam} state={state("fam")} onClick={band("fam")} />}
+          {by("infl").length > 0 && <Band r0={R.term} r1={R.infl} label={RING_PT.infl} state={state("infl")} onClick={band("infl")} />}
           <Sun term={term} r={R.term} gid={gid} />
           {placed.map((p, i) => <Word key={p.w.form} p={p} off={!on(p.w)} onToggle={() => onToggle(p.w.form)} delay={wordDelay(i)} />)}
           {shows("syn") && loadingSyn && (
             <text x={0} y={-R.syn + 5} textAnchor="middle" fontSize={12} fill="var(--orb-syn-ink)" className="pointer-events-none animate-pulse">sinônimos a caminho…</text>
-          )}
-          {!loading && step !== "literal" && !by("fam").length && (!shows("syn") || !by("syn").length) && (
-            <text x={0} y={R.fam + 26} textAnchor="middle" fontSize={12.5} className="pointer-events-none fill-muted">nenhuma outra forma com ocorrência</text>
           )}
         </svg>
         {/* quanto a escolha busca: a barra em camadas */}
@@ -517,12 +512,17 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
             </div>
           </div>
         )}
-        <div className={cx("mt-4 grid w-full gap-x-5 gap-y-4 text-left", layers.length === 2 && "md:grid-cols-2", layers.length === 3 && "md:grid-cols-3")}>
-          {layers.map((l) => (
-            <RingList key={l} layer={l} words={by(l)} off={off} onToggle={onToggle} onRing={onRing} state={state(l)} note={notes?.[l]}
-              overCap={l === "fam" ? famOverSet : undefined} onFocusHead={l === "fam" ? onFocusHead : undefined} />
-          ))}
-        </div>
+        {(() => {
+          const listLayers = layers.filter((l) => by(l).length > 0);
+          return listLayers.length > 0 && (
+            <div className={cx("mt-4 grid w-full gap-x-5 gap-y-4 text-left", listLayers.length === 2 && "md:grid-cols-2", listLayers.length === 3 && "md:grid-cols-3")}>
+              {listLayers.map((l) => (
+                <RingList key={l} layer={l} words={by(l)} off={off} onToggle={onToggle} onRing={onRing} state={state(l)} note={notes?.[l]}
+                  overCap={l === "fam" ? famOverSet : undefined} onFocusHead={l === "fam" ? onFocusHead : undefined} />
+              ))}
+            </div>
+          );
+        })()}
       </div>
 
       {/* a barra de ação (1.4.161: só o botão, com o total, e o «Cancelar»); fixa no rodapé */}

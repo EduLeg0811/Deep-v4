@@ -82,6 +82,8 @@ export const SETTING_LABELS: Partial<Record<keyof Settings, string>> = {
   glossaryMode: "Glossário",
   llmCache: "Cache de respostas",
   showcaseTotal: "Itens das vitrines",
+  showcaseMode: "Origem das vitrines",
+  showcaseCut: "Corte das vitrines (0–10)",
 };
 
 // os ajustes de cada família de card (o modelo e o esforço certos de cada um: steps.card_model no backend)

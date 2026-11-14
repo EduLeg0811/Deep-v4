@@ -91,5 +91,93 @@ describe("FamilyView", () => {
     expect(parseCognates(undefined)).toEqual([]);
     expect(parseCognates("**01.** **Reciclar:** a\n02. **Ciclo:** b")).toEqual(["Reciclar", "Ciclo"]);
   });
+
+  it("Anatomia da palavra aplica tons corretos (prefixo rose, radical clay, sufixo sage) e exibe baseTerm acentuado", () => {
+    const fam = {
+      ...mockFamily(),
+      term: "autorganização",
+      head: "autorganizacao",
+      headTerm: "Autorganização",
+      word: "organizacao",
+      baseTerm: "Organização",
+      root: "organiz",
+      rootDisplay: "organiz",
+      members: [
+        { form: "autorganizacao", term: "Autorganização", docs: 30, corpus: 30, kind: "prefixo", prefixes: ["auto"], suffix: null, head: true, entry: true, parent: "organizacao" },
+        { form: "organizacao", term: "organização", docs: 500, corpus: 500, kind: "base", prefixes: [], suffix: null, head: false, entry: true, parent: null },
+      ],
+    } as unknown as FamilyResult;
+    const html = renderToStaticMarkup(
+      <FamilyView
+        research={mockResearch(["autorganização"])}
+        term="autorganização"
+        family={{ data: fam }}
+        modules={{
+          etimologia: {
+            content: "**Formação:** Derivação\n\n**Decomposição dos Elementos Formadores:**\n- **auto-**: si mesmo\n- **organiz-**: estruturar\n- **-ação**: ato ou efeito\n\n**Síntese Etimológica e Evolução:**\nEvolução.",
+          },
+        }}
+        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+      />,
+    );
+    expect(html).toContain("família de «organização»");
+    expect(html).toMatch(/--tone:var\(--tone-rose-fg\)[^"]*">.*?auto-/);
+    expect(html).toMatch(/--tone:var\(--tone-clay-fg\)[^"]*">.*?organiz-/);
+    expect(html).toMatch(/--tone:var\(--tone-sage-fg\)[^"]*">.*?-ação/);
+  });
+
+  it("Morph preserva hífens e acentos ao colorir prefixo, radical e sufixo", () => {
+    const fam = {
+      ...mockFamily(),
+      term: "auto-organização",
+      head: "autoorganizacao",
+      headTerm: "auto-organização",
+      word: "organizacao",
+      baseTerm: "Organização",
+      root: "organiz",
+      rootDisplay: "organiz",
+      members: [
+        { form: "autoorganizacao", term: "auto-organização", docs: 30, corpus: 30, kind: "prefixo", prefixes: ["auto"], suffix: null, head: true, entry: true, parent: null },
+      ],
+    } as unknown as FamilyResult;
+    const html = renderToStaticMarkup(
+      <FamilyView
+        research={mockResearch(["auto-organização"])}
+        term="auto-organização"
+        family={{ data: fam }}
+        modules={{}}
+        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+      />,
+    );
+    expect(html).toContain(">auto-</span>");
+    expect(html).toContain(">organiz</span>");
+    expect(html).toContain(">ação</span>");
+  });
+
+  it("mapa horizontal inicia com zoom padrão de 65% enquanto o radial mantém 100%", () => {
+    const radialHtml = renderToStaticMarkup(
+      <FamilyView
+        research={mockResearch()}
+        term="recin"
+        family={{ data: mockFamily() }}
+        modules={{}}
+        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+      />,
+    );
+    expect(radialHtml).toContain(">100%</span>");
+
+    const horizontalHtml = renderToStaticMarkup(
+      <FamilyView
+        research={mockResearch()}
+        term="recin"
+        family={{ data: mockFamily() }}
+        modules={{}}
+        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+        initialMode="horizontal"
+      />,
+    );
+    expect(horizontalHtml).toContain(">65%</span>");
+    expect(horizontalHtml).toContain("Mapa horizontal da família léxica");
+  });
 });
 

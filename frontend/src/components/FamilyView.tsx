@@ -92,15 +92,44 @@ function usageMap(research: Research, term: string): Map<string, Usage> {
   return out;
 }
 
-/** Prefixos, radical e final do membro (as posições da forma valem para a grafia com acento). */
+/** Prefixos, radical e final do membro, preservando hífens e acentos de `m.term`. */
 function morph(m: { form: string; term: string }, root: string) {
-  const i = m.form.indexOf(root);
-  if (i < 0 || m.term.length !== m.form.length) return [{ t: m.term, k: "root" as const }];
+  if (!root) return [{ t: m.term, k: "root" as const }];
+  const starts: number[] = [];
+  let norm = "";
+  let pos = 0;
+  for (const ch of Array.from(m.term)) {
+    const folded = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (/^[a-z0-9]$/.test(folded)) {
+      for (const c of folded) {
+        starts.push(pos);
+        norm += c;
+      }
+    }
+    pos += ch.length;
+  }
+  const idx = norm.indexOf(root);
+  if (idx < 0 || idx + root.length > starts.length) return [{ t: m.term, k: "root" as const }];
+  const s0 = starts[idx];
+  const lastStart = starts[idx + root.length - 1];
+  const nextStart = starts[idx + root.length] ?? m.term.length;
+  let rootEnd = lastStart + 1;
+  while (rootEnd < nextStart && /[\u0300-\u036f]/.test(m.term[rootEnd])) rootEnd++;
   return ([
-    { t: m.term.slice(0, i), k: "pre" as const },
-    { t: m.term.slice(i, i + root.length), k: "root" as const },
-    { t: m.term.slice(i + root.length), k: "suf" as const },
+    { t: m.term.slice(0, s0), k: "pre" as const },
+    { t: m.term.slice(s0, rootEnd), k: "root" as const },
+    { t: m.term.slice(rootEnd), k: "suf" as const },
   ]).filter((x) => x.t);
+}
+
+/** Tom semântico de cada bloco de anatomia: prefixos antes do radical (rose), radical (clay), sufixos (sage). */
+function anatomyTone(blocks: { el: string }[], idx: number): Tone {
+  if (/^-/.test(blocks[idx].el)) return "sage";
+  const nonSuf = blocks.map((b, i) => ({ el: b.el, i })).filter((b) => !/^-/.test(b.el));
+  if (nonSuf.length >= 2 && nonSuf[0].el.endsWith("-")) {
+    return idx === nonSuf[nonSuf.length - 1].i ? "clay" : "rose";
+  }
+  return idx === (nonSuf[0]?.i ?? 0) ? "clay" : "amber";
 }
 
 const MORPH_TONE = { pre: "rose", root: "clay", suf: "sage" } as const;
@@ -134,13 +163,17 @@ function band(a0: number, a1: number, r0: number, r1: number) {
   const [x0, y0] = polar(a0, r1), [x1, y1] = polar(a1, r1), [x2, y2] = polar(a1, r0), [x3, y3] = polar(a0, r0);
   return `M${x0},${y0} A${r1},${r1} 0 ${big} 1 ${x1},${y1} L${x2},${y2} A${r0},${r0} 0 ${big} 0 ${x3},${y3} Z`;
 }
-const VIEW = 1000, ZOOM_MIN = 0.6, ZOOM_MAX = 6;
+const VIEW = 1000, ZOOM_MIN = 0.4, ZOOM_MAX = 6;
+const HORIZONTAL_INITIAL_ZOOM = 0.65;
 type View = { x: number; y: number; w: number; h: number };
 
 /** Arrastar para mover; o zoom é ajustado apenas pelo controle no rodapé inferior esquerdo. */
-function usePanZoom(w: number, h: number) {
-  const key = `${w}x${h}`;
-  const home = useMemo<View>(() => ({ x: 0, y: 0, w, h }), [w, h]);
+function usePanZoom(w: number, h: number, initialZoom = 1) {
+  const key = `${w}x${h}x${initialZoom}`;
+  const home = useMemo<View>(() => {
+    const vw = w / initialZoom, vh = h / initialZoom;
+    return { x: (w - vw) / 2, y: (h - vh) / 2, w: vw, h: vh };
+  }, [w, h, initialZoom]);
   const [state, setState] = useState<{ key: string; v: View }>({ key, v: home });
   const view = state.key === key ? state.v : home;
   // o enquadramento k vezes maior (k < 1 aproxima), com o ponto (px, py) parado
@@ -408,9 +441,9 @@ function FamilyHorizontalChart({ f, branches, focus, used, etymon, setHover, set
   const aspect = box.w / (0.82 * box.vh);
 
   const L = useMemo(() => layoutFunnel(branches, expanded, az, aspect), [branches, expanded, az, aspect]);
-  // preenche a largura disponível do card sem encolher o diagrama horizontal
-  const boxH = Math.round(Math.max(320, Math.min(0.84 * box.vh, (box.w * L.h) / L.w)));
-  const pz = usePanZoom(L.w, L.h);
+  // mantém altura harmônica com o Radial e inicia o diagrama horizontal em 65% de zoom
+  const boxH = Math.round(Math.max(420, Math.min(0.82 * box.vh, (box.w * L.h) / L.w)));
+  const pz = usePanZoom(L.w, L.h, HORIZONTAL_INITIAL_ZOOM);
   const allLeaves = branches.flatMap((b) => [...b.leaves, ...b.hidden]);
   const maxLeaf = Math.max(1, ...allLeaves.map((l) => l.docs ?? 0));
   const maxBranch = Math.max(1, ...branches.map((b) => b.docs));
@@ -671,11 +704,11 @@ function FamilyHorizontalChart({ f, branches, focus, used, etymon, setHover, set
 }
 
 /** Card único do Mapa da família com seletor superior para alternar o gráfico central (Radial / Horizontal). */
-function FamilyMapCard({ f, cognates, tones, used, labels, etymon, onResearch }: {
+function FamilyMapCard({ f, cognates, tones, used, labels, etymon, onResearch, initialMode = "radial" }: {
   f: FamilyResult; cognates: string[]; tones: Map<string, Tone>; used: Map<string, Usage>; labels: Map<string, string>;
-  etymon?: { lang: string; word: string } | null; onResearch?: (t: string) => void;
+  etymon?: { lang: string; word: string } | null; onResearch?: (t: string) => void; initialMode?: MapMode;
 }) {
-  const [mode, setMode] = useState<MapMode>("radial");
+  const [mode, setMode] = useState<MapMode>(initialMode);
   const branches = useMemo(() => buildBranches(f, cognates, tones), [f, cognates, tones]);
   const [hover, setHover] = useState<Focus>(null);
   const [pinned, setPinned] = useState<Focus>(null);
@@ -994,10 +1027,10 @@ function Anatomy({ f, ety, used, sources }: {
   const blocks = ety?.parts.length ? ety.parts : null;
   return (
     <ToneCard tone="clay" fixedTone title="Anatomia da palavra" icon={<Dna size={14} />}
-      aside={f.word && f.headTerm && foldWords(f.headTerm) !== f.word ? <span className="text-xs text-muted">família de «{f.word}»</span> : null}>
+      aside={f.word && f.headTerm && foldWords(f.headTerm) !== f.word ? <span className="text-xs text-muted">família de «{(f.baseTerm ?? f.word).toLowerCase()}»</span> : null}>
       <div className="flex flex-wrap items-stretch gap-2">
         {blocks ? blocks.map((p, i) => {
-          const tone: Tone = /^-/.test(p.el) ? "sage" : /-$/.test(p.el) && i > 0 ? "rose" : i === 0 ? "clay" : "amber";
+          const tone = anatomyTone(blocks, i);
           return (
             <motion.div key={i} style={toneVars(tone)} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}
               className="max-w-[17rem] min-w-[7rem] flex-1 rounded-xl border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-3 py-2">
@@ -1205,13 +1238,14 @@ function Heat({ f, labels }: { f: FamilyResult; labels: Map<string, string> }) {
 
 // ---------- aba ----------
 
-export function FamilyView({ research, term, family, modules, allSources, onResearch }: {
+export function FamilyView({ research, term, family, modules, allSources, onResearch, initialMode = "radial" }: {
   research: Research;
   term: string;
   family: { data?: FamilyResult; error?: string };
   modules: Record<string, { content?: string } | undefined>;
   allSources: { indexId: string; label: string }[];
   onResearch?: (t: string) => void;
+  initialMode?: MapMode;
 }) {
   const f = family.data;
   const ety = useMemo(() => parseEtymology(modules.etimologia?.content), [modules.etimologia?.content]);
@@ -1248,7 +1282,7 @@ export function FamilyView({ research, term, family, modules, allSources, onRese
         </p>
       )}
       <Anatomy f={f} ety={ety} used={used} sources={scope} />
-      <FamilyMapCard f={f} cognates={cognates} tones={tones} used={used} labels={labels} etymon={ety?.etymon} onResearch={onResearch} />
+      <FamilyMapCard f={f} cognates={cognates} tones={tones} used={used} labels={labels} etymon={ety?.etymon} onResearch={onResearch} initialMode={initialMode} />
       <FormationTable f={f} used={used} />
       <Lineage f={f} ety={ety} />
       <div className="grid gap-5 md:grid-cols-2">

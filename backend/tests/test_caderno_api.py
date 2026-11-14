@@ -43,3 +43,47 @@ def test_template_upload_and_reset(tmp_path, monkeypatch):
     ok = c.post("/api/template", files={"file": ("meu.docx", buf.getvalue(), "application/octet-stream")}).json()
     assert ok["custom"] is True and ok["name"] == "meu.docx" and config.active_template() == custom
     assert c.delete("/api/template").json()["custom"] is False and not custom.exists()
+
+
+def test_caderno_inclui_lexexp_sistematizacao_e_verbetes_do_par(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(pipeline, "load_saved", lambda jid: json.loads((tmp_path / jid / "result.json").read_text(encoding="utf-8")))
+    (tmp_path / JOB).mkdir()
+    snap = {
+        "id": JOB, "term": "Proéxis", "query": "Proéxis", "status": "done", "settings": {},
+        "createdAt": "2026-10-23T12:00:00", "finishedAt": "2026-10-23T12:01:00", "steps": [],
+        "result": {
+            "dossie": "", "modules": {}, "docx": "Proéxis.docx",
+            "lexical": {
+                "sources": [], "totalFound": 0,
+                "alsoRead": [{
+                    "indexId": "lo", "label": "Léxico de Ortopensatas", "code": "LO", "total": 2, "shown": 1,
+                    "items": [{"row": 10, "rank": 0, "title": "Autoproéxis", "text": "Trecho expandido 1", "meta": []}],
+                    "more": [{"row": 11, "rank": 1, "title": "Proéxis Grupal", "text": "Trecho expandido 2", "meta": []}],
+                }],
+            },
+            "sistematizacao": {
+                "sections": [
+                    {"key": "definologia", "label": "Definologia", "focus": "Definir o termo.",
+                     "items": [{"kind": "definicao", "head": "Essência", "text": "Conceito técnico."}]},
+                    {"key": "remissiologia", "label": "Remissiologia", "focus": "Ver também.",
+                     "items": [{"kind": "verbetes", "title": "Maxiproéxis (WV)", "text": "afinidade direta"}]},
+                ],
+            },
+        },
+    }
+    (tmp_path / JOB / "result.json").write_text(json.dumps(snap), encoding="utf-8")
+    c = TestClient(main.app)
+    got = c.get(f"/api/research/{JOB}/caderno").json()
+    ids = [it["id"] for it in got["catalog"]]
+    assert "lexexp:lo" in ids
+    assert "sist:definologia" in ids
+    assert "sist:remissiologia" in ids
+    assert c.put(
+        f"/api/research/{JOB}/caderno",
+        json={"sections": ["sist:definologia", "sist:remissiologia", "lexexp:lo"], "counts": {"lexexp:lo": 2}},
+    ).json()["ok"]
+    text = "\n".join(p.text for p in docx.Document(str(tmp_path / JOB / "Proéxis.docx")).paragraphs)
+    assert "Conceito técnico." in text
+    assert "Maxiproéxis (WV)" in text
+    assert "Trecho expandido 1" in text and "Trecho expandido 2" in text

@@ -118,3 +118,74 @@ def test_build_family(monkeypatch):
 def test_unknown_term(monkeypatch):
     _setup(monkeypatch)
     assert family.build("xyzzy")["found"] is False
+
+
+def test_prefixed_head_resolves_true_root(monkeypatch):
+    th = Thesaurus({
+        "organizacao": _term("Organização", 600, [("variant", "organizacoes", 250), ("prefixed", "autorganizacao", 20)]),
+        "autorganizacao": _term("Autorganização", 30),
+        "organizador": _term("Organizador", 180),
+        "organizacional": _term("Organizacional", 90),
+        "desorganizacao": _term("Desorganização", 80),
+        "autoorganizacao": _term("Autoorganização", 25),
+        "autorganizaciologia": _term("Autorganizaciologia", 12),
+        "assedio": _term("Assédio", 400),
+        "desassedio": _term("Desassédio", 120),
+        "autodesassedio": _term("Autodesassédio", 25),
+    })
+    family._cache.clear()
+    family._words = None
+    family._rev_pref_cache = None
+    monkeypatch.setattr(service, "current", lambda: th)
+    monkeypatch.setattr(family, "_corpus_words", lambda root, word: [])
+    monkeypatch.setattr(family, "_vocab", lambda: (set(), set()))
+
+    out = family.build("Autorganização")
+    by = {m["form"]: m for m in out["members"]}
+    assert out["root"] == "organiz"
+    assert out["word"] == "organizacao"
+    assert out["baseTerm"] == "Organização"
+    assert by["autorganizacao"]["head"] and by["autorganizacao"]["prefixes"] == ["auto"]
+    assert by["autorganizacao"]["parent"] == "organizacao"
+    assert by["organizacao"]["parent"] is None
+    assert {"organizador", "organizacional", "desorganizacao", "autoorganizacao"} <= set(by)
+    assert {b["label"] for b in out["prefixes"]} >= {"auto-", "des-"}
+    assert out["lineage"][0] == "organizacao"
+
+    # prefixos empilhados: autodesassédio → desassédio → assédio
+    out2 = family.build("Autodesassédio")
+    assert out2["word"] == "assedio" and out2["root"] == "assed"
+    assert {m["form"]: m["parent"] for m in out2["members"]}["autodesassedio"] == "desassedio"
+
+
+def test_morph_base_avoids_opaque_false_positives(monkeypatch):
+    th = Thesaurus({
+        "contudo": _term("Contudo", 300), "tudo": _term("Tudo", 500),
+        "contexto": _term("Contexto", 400), "texto": _term("Texto", 350),
+        "procura": _term("Procura", 200), "cura": _term("Cura", 150),
+        "projecao": _term("Projeção", 400),
+        "paradigma": _term("Paradigma", 600),
+        "unidade": _term("Unidade", 300), "idade": _term("Idade", 200),
+        "interacao": _term("Interação", 250), "acao": _term("Ação", 450),
+        "influencia": _term("Influência", 500), "fluencia": _term("Fluência", 8),
+        "impacto": _term("Impacto", 300), "pacto": _term("Pacto", 12),
+    })
+    family._rev_pref_cache = None
+    for w in ("contudo", "contexto", "procura", "projecao", "paradigma", "unidade", "interacao", "influencia", "impacto"):
+        assert family._morph_base(w, th) == w
+
+
+def test_morph_base_secondary_fallback(monkeypatch):
+    th = Thesaurus({
+        "autorganizada": _term("Autorganizada", 20),
+        "organizacao": _term("Organização", 150),
+    })
+    family._cache.clear()
+    family._words = None
+    family._rev_pref_cache = None
+    monkeypatch.setattr(service, "current", lambda: th)
+    monkeypatch.setattr(family, "_corpus_words", lambda root, word: [])
+    monkeypatch.setattr(family, "_vocab", lambda: (set(), set()))
+
+    out = family.build("autorganizada")
+    assert out["word"] == "organizacao" and out["root"] == "organiz"

@@ -17,11 +17,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
-from . import cards as cards_mod
+from . import cards as cards_mod, durations
 from . import mainserver as ms  # noqa: F401  (testes e módulos antigos acessam pipeline.ms)
 from .citations import CitationBank
 from .config import DEFAULTS, MAX_CONCURRENT_JOBS, REPORTS_DIR
 from .research import EARLY_GRAPHS, ResearchRun
+from .run_common import REPORT_TYPICAL_MS
 from .steps import (  # noqa: F401  (reexportados: main.py, graph.py e os testes usam pipeline.<nome>)
     META_FIELDS, PROMPTS_VERSION, Cancelled, _comparison_tables, add_graph_usage, _find_definologia, _lexical_item,
     _llm_summary, _make_dossie, _module_payload, _multi_query, _pretty_label, _safe_filename, _semantic_items,
@@ -44,6 +45,7 @@ STEPS = [
     ("dossie", "Dossiê"),
     ("modulos", "Seções"),
     ("sistema", "Sistematização"),
+    ("revisao", "Revisão do Orquestrador"),
     ("semantica", "Busca semântica"),
     ("tesauro", "Thesaurus: formas e relações"),
     ("neologia", "Neologia: o termo no corpus"),
@@ -68,6 +70,8 @@ def unused_steps(st: dict[str, Any]) -> dict[str, str]:
         out["sistema"] = "desativado nos Ajustes"
     elif st.get("multiMode") == "relation":
         out["sistema"] = "só a relação entre os conceitos"
+    if not st.get("orchestratorReview", DEFAULTS["orchestratorReview"]):
+        out["revisao"] = "desativado nos Ajustes"
     if int(st.get("showcaseTotal", DEFAULTS["showcaseTotal"]) or 0) <= 0:
         out["vitrines"] = "desativado nos Ajustes"
     # Ajuste «Aba em foco»: as etapas das outras abas nem começam
@@ -335,13 +339,21 @@ def _pipeline(job: Job) -> None:
     ResearchRun(job).run()
 
     # 7. Relatório
-    job.step("relatorio", "running", "Montando o caderno no template…")
+    if not any(s["id"] == "relatorio" and s["status"] == "running" for s in job.steps):
+        job.step("relatorio", "running", "Preparando o caderno…")
+    rel_t0 = time.perf_counter()
+    rel_typical = durations.typical("relatorio", REPORT_TYPICAL_MS)
+    job.estimate("relatorio", 0.15, rel_typical)
     from .report_docx import build_report  # import tardio: python-docx é pesado
 
+    job.progress("relatorio", 0.35)
+    job.estimate("relatorio", 0.35, max(1000.0, rel_typical * 0.7))
+    job.detail("relatorio", "Montando o caderno no template…")
     filename = f"Caderno de Estudos ({_safe_filename(job.term)}).docx"
     out_dir = REPORTS_DIR / job.id
     out_dir.mkdir(parents=True, exist_ok=True)
     build_report(job.snapshot(), out_dir / filename)
+    durations.record("relatorio", 1000 * (time.perf_counter() - rel_t0))
     job.result["docx"] = filename
     job.step("relatorio", "done", filename)
 

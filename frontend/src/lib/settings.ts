@@ -21,6 +21,8 @@ export const DEFAULT_SETTINGS: Settings = {
   graphPrefetch: true,
   focusTab: "",
   showcaseTotal: 12,
+  showcaseMode: "canon",
+  showcaseCut: 5,
   thesaurusRelated: 80,
   comparisonTables: true,
   orchestratorReview: true,

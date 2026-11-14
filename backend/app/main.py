@@ -162,6 +162,9 @@ class ResearchRequest(_AIRoleFields):
     # o Dossiê pode ser escolhido isoladamente em Aba em foco
     focusTab: Literal["", "dossie", "aprof", "inter", "cosmo", "neo", "sist", "verbetes", "pensatas"] = DEFAULTS["focusTab"]
     showcaseTotal: int = Field(default=DEFAULTS["showcaseTotal"], ge=0, le=60)
+    showcaseMode: Literal["canon", "independent"] = DEFAULTS["showcaseMode"]
+    showcaseCut: int = Field(default=DEFAULTS["showcaseCut"], ge=0, le=10)
+    encMode: Literal["wv", "authors", "all"] | None = None
     comparisonTables: bool = DEFAULTS["comparisonTables"]
     termScope: Literal["ask", "campo", "literal"] = DEFAULTS["termScope"]
     # campo semântico conferido na porteira: os sinônimos marcados (None = a pesquisa os pede à IA) e as formas

@@ -145,3 +145,34 @@ def test_sentido_vai_ao_card_da_canonica():
     assert {g["group"] for g in got["readers"]} == {"completo", "base", "nao"}
     assert 'r["sense"] = sentido.payload' in inspect.getsource(run_concept)
     assert 'slot["sense"] = sentido.payload' in inspect.getsource(run_multi)
+
+
+def test_lemmas_prioritizes_same_prefix_for_prefixed_term():
+    members = [
+        {"form": "autorganizacao", "term": "Autorganização", "head": True, "prefixes": ["auto"], "docs": 30},
+        {"form": "autorganizaciologia", "term": "autorganizaciologia", "prefixes": ["auto"], "kind": "prefixo", "docs": 5},
+        {"form": "autorganizada", "term": "autorganizada", "prefixes": ["auto"], "kind": "prefixo", "docs": 4, "fromCorpus": True},
+        {"form": "organizador", "term": "organizador", "prefixes": [], "kind": "sufixo", "docs": 250},
+        *[{"form": f"organizad{i}", "term": f"organizad{i}", "prefixes": [], "kind": "sufixo", "docs": 200 - i}
+          for i in range(16)],
+    ]
+    got = radical.lemmas("Autorganização", members)
+    keys = [g["key"] for g in got]
+    assert keys[:2] == ["autorganizaciologia", "autorganizada"]
+
+
+def test_nota_para_termo_prefixado(monkeypatch):
+    th = Thesaurus({
+        "organizacao": _term("Organização", 500),
+        "autorganizacao": _term("Autorganização", 40),
+    })
+    family._rev_pref_cache = None
+    monkeypatch.setattr(service, "current", lambda: th)
+    monkeypatch.setattr(family, "_known_words", lambda: {})
+    entries = [
+        {"item": {"form": "autorganizada", "layer": "familia"}},
+        {"item": {"form": "organizacao", "layer": "familia"}},
+    ]
+    note = radical.family_note("Autorganização", entries)
+    assert "«autorganizada» (1 parágrafo): a mesma ideia de «Autorganização»" in note
+    assert "«organização» (1 parágrafo): da mesma família" in note

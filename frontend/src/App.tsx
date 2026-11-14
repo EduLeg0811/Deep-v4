@@ -6,7 +6,7 @@ import { TermChoice } from "./components/TermChoice";
 import { AutoOrbitChoice, byDocs, FieldChoice, FieldModels, PorteiraShell } from "./components/FieldChoice";
 import { TermMatch } from "./components/TermMatch";
 import { TermSetChoice } from "./components/TermSetChoice";
-import { Drawer, DrawerTrigger } from "./components/Drawer";
+import { Drawer, DrawerTrigger, drawerStatus } from "./components/Drawer";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Results } from "./components/Results";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -17,7 +17,7 @@ import { api, follow } from "./lib/api";
 import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
 import { DEFAULT_SETTINGS, fitToOptions, loadSettings, roleValues, useStoredState } from "./lib/settings";
 import { usePorteira } from "./lib/usePorteira";
-import type { HistoryItem, Options, Research, RuntimeMetrics, Settings } from "./lib/types";
+import type { GraphWatchState, HistoryItem, Options, Research, RuntimeMetrics, Settings } from "./lib/types";
 
 /** Larguras da coluna dos resultados, da central até a total. */
 const WIDTH_CLASSES = ["max-w-5xl", "max-w-6xl", "max-w-7xl", "max-w-[100rem]", "max-w-[120rem]", "max-w-none 2xl:px-14"];
@@ -291,14 +291,16 @@ export default function App() {
   const wide = useMediaQuery("(min-width: 1280px)");
   const [pinned, setPinned] = useStoredState("dr.drawerPinned", false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [linger, setLinger] = useState(false); // acabou de terminar: dá 5 s para ver o desfecho
-  const phase = `${running}|${!!choice}|${current?.id ?? ""}`;
+  const [linger, setLinger] = useState(false); // acabou de terminar sem avisos/erros: dá 5 s para ver o desfecho
+  const porteiraOpen = Boolean(choice || field || match);
+  const phase = `${running}|${porteiraOpen}|${current?.id ?? ""}`;
   const [seenPhase, setSeenPhase] = useState(phase);
   if (seenPhase !== phase) {
     const finished = seenPhase.startsWith("true|") && !running;
+    const cleanDone = finished && drawerStatus(current, graphState) === "done";
     setSeenPhase(phase);
-    setLinger(finished);
-    if (running && !choice) setDrawerOpen(true); // durante a pergunta do glossário o Painel fica fechado
+    setLinger(cleanDone);
+    if (running && !porteiraOpen) setDrawerOpen(true); // durante a porteira o Painel fica recolhido
     else if (!finished) setDrawerOpen(false);
   }
   useEffect(() => {
@@ -306,7 +308,7 @@ export default function App() {
     const t = setTimeout(() => { setDrawerOpen(false); setLinger(false); }, 5000);
     return () => clearTimeout(t);
   }, [linger]);
-  const drawerShown = !choice && ((pinned && wide) || drawerOpen);
+  const drawerShown = !porteiraOpen && ((pinned && wide) || drawerOpen);
 
   return (
     <div className="flex h-full">
@@ -507,35 +509,40 @@ export default function App() {
         </FieldModels.Provider>
       </main>
 
-      {!drawerShown && current && !choice && <DrawerTrigger research={current} onClick={() => setDrawerOpen(true)} />}
+      {!drawerShown && current && !porteiraOpen && (
+        <DrawerTrigger research={current} graphState={graphState} onClick={() => { setLinger(false); setDrawerOpen(true); }} />
+      )}
       <Drawer
-        research={choice ? null : current}
+        research={porteiraOpen ? null : current}
         graphState={graphState}
         allSources={options?.sources ?? []}
         open={drawerOpen}
         pinned={pinned}
         canPin={wide}
-        onClose={() => { setDrawerOpen(false); if (pinned) setPinned(false); }}
-        onTogglePin={() => setPinned(!pinned)}
+        onClose={() => { setLinger(false); setDrawerOpen(false); if (pinned) setPinned(false); }}
+        onTogglePin={() => { setLinger(false); setPinned(!pinned); }}
         onCancel={() => {
           if (!current) return;
           if (current.id.startsWith("pending-")) { abortPending(); return; }
           api.cancel(current.id);
         }}
+        onResume={resumeInterrupted}
+        resuming={resuming}
+        onInteract={() => setLinger(false)}
       />
     </div>
   );
 }
 
 /** Acompanha o grafo que o servidor constrói em segundo plano depois da pesquisa (null = nada a mostrar). */
-/** Grafo em segundo plano: «building» enquanto é construído; pronto, o número de termos (a aba Grafos o mostra). */
-function useGraphWatch(research: Research | null): "building" | number | null {
+/** Grafo em segundo plano: «building» enquanto é construído; pronto, o número de termos; «error» se falhar. */
+function useGraphWatch(research: Research | null): GraphWatchState {
   // o estado guarda a pesquisa de que veio: trocada a pesquisa, volta a null sem apagá-lo no efeito
-  const [got, setGot] = useState<{ id: string; v: "building" | number | null } | null>(null);
+  const [got, setGot] = useState<{ id: string; v: GraphWatchState } | null>(null);
   const id = research?.status === "done" && research.settings.graphPrefetch !== false ? research.id : null;
   useEffect(() => {
     if (!id) return;
-    const setState = (v: "building" | number | null) => setGot({ id, v });
+    const setState = (v: GraphWatchState) => setGot({ id, v });
     let alive = true;
     let none = 0;
     let timer: ReturnType<typeof setTimeout>;
@@ -544,7 +551,8 @@ function useGraphWatch(research: Research | null): "building" | number | null {
       if (!alive) return;
       if (g?.status === "running") { setState("building"); none = 0; }
       else if (g?.status === "done") { setState(g.graph?.nodes.length ?? null); return; }
-      else if (g?.status === "error" || ++none >= 3) { setState(null); return; } // sem grafo em andamento: nada a acompanhar
+      else if (g?.status === "error") { setState("error"); return; }
+      else if (++none >= 3) { setState(null); return; } // sem grafo em andamento: nada a acompanhar
       timer = setTimeout(tick, 4000);
     };
     tick();

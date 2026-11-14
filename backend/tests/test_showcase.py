@@ -84,3 +84,70 @@ def test_nota_zero_vale_mais_que_sem_nota_entre_repetidos():
              _found("ec", "Outro", 0.9, row=2)]
     out = showcase.from_found(found, showcase.EC)
     assert [s["row"]["title"] for s in out] == ["Outro"]  # o Recin ficou com a nota 0 (abaixo do mínimo), não sem nota
+
+
+def test_corte_configuravel_nas_vitrines():
+    found = [_found("ec", "Alto", 0.7, row=1), _found("ec", "Medio", 0.42, row=2), _found("ec", "Baixo", 0.1, row=3)]
+    assert [s["row"]["title"] for s in showcase.from_found(found, showcase.EC)] == ["Alto"]
+    assert [s["row"]["title"] for s in showcase.from_found(found, showcase.EC, min_rate=0.4)] == ["Alto", "Medio"]
+    assert [s["row"]["title"] for s in showcase.from_found(found, showcase.EC, min_rate=0.0)] == ["Alto", "Medio", "Baixo"]
+
+
+def test_semantic_entries_e_divisao_ec():
+    sem = {
+        "groups": [{
+            "matches": [
+                {"index_id": "ec", "text": "def wv", "score": 0.62,
+                 "metadata": {"title": "Recin", "author": "Waldo Vieira", "number": 10, "area": "Invexologia"}},
+                {"index_id": "ec", "text": "def autor", "score": 0.78,
+                 "metadata": {"title": "Recin Grupal", "author": "Marta Ramiro", "number": 11}},
+            ]
+        }]
+    }
+    entries = showcase.semantic_entries(sem, showcase.EC)
+    assert [s["row"]["title"] for s in showcase.from_found(entries, showcase.EC, "ec_wv")] == ["Recin"]
+    assert [s["row"]["title"] for s in showcase.from_found(entries, showcase.EC, "ec_authors")] == ["Recin Grupal"]
+    assert [s["row"]["title"] for s in showcase.from_found(entries, showcase.EC, "ec")] == ["Recin Grupal", "Recin"]
+
+
+def test_vitrine_modo_canonico_passa_corte_e_modo_independente_usa_semantica_vetorial_e_encmode(tmp_path, monkeypatch):
+    from app import pipeline, run_side
+    from .test_pipeline_offline import FakeMS, _run
+
+    calls: list[dict] = []
+
+    class SpyMS(FakeMS):
+        def install(self, mp):
+            super().install(mp)
+            mp.setattr(pipeline.ms, "semantic_overview", lambda term, limit, min_score, use_rag=True,
+                       context_model=None, context_effort=None, source_ids=None, exclude_lexical=True:
+                       calls.append({"term": term, "source_ids": source_ids, "min_score": min_score,
+                                     "use_rag": use_rag, "exclude_lexical": exclude_lexical}) or {"groups": []})
+
+    seen_canon = {}
+    monkeypatch.setattr(run_side, "suggested_entries",
+                        lambda found, n, index=None, min_rate=showcase.RATE_MIN:
+                        seen_canon.update(index=index, min_rate=min_rate) or [{"title": "C1"}])
+    monkeypatch.setattr(run_side, "selected_thoughts",
+                        lambda found, n, min_rate=showcase.RATE_MIN: [{"title": "P1"}])
+
+    # 1) Base canônica passa showcaseCut / 10.0 como min_rate
+    calls.clear()
+    job_canon = _run(tmp_path, monkeypatch, SpyMS(), showcaseTotal=4, showcaseMode="canon", showcaseCut=3, sources=["ec_wv"])
+    assert job_canon.status == "done", job_canon.error
+    assert seen_canon == {"index": "ec_wv", "min_rate": 0.3}
+    assert all(not (c["use_rag"] and c["exclude_lexical"] is False) for c in calls)
+
+    # 2) Independente chama semantic_overview para EC e LO e respeita encMode mesmo sem EC nas obras
+    calls.clear()
+    seen_ind = {}
+    monkeypatch.setattr(run_side, "suggested_entries",
+                        lambda found, n, index=None, min_rate=showcase.RATE_MIN:
+                        seen_ind.update(index=index) or [{"title": "I1"}])
+    job_ind = _run(tmp_path, monkeypatch, SpyMS(), showcaseTotal=4, showcaseMode="independent",
+                   encMode="authors", sources=["lo"], semanticMinScore=0.55)
+    assert job_ind.status == "done", job_ind.error
+    assert seen_ind == {"index": "ec_authors"}
+    ind_calls = [c for c in calls if c["use_rag"] and c["exclude_lexical"] is False]
+    assert sorted(c["source_ids"] for c in ind_calls) == [["ec"], ["lo"]]
+    assert all(c["min_score"] == 0.55 for c in ind_calls)

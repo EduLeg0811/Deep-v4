@@ -1,6 +1,7 @@
 import type { CardUsage } from "./audit";
 export type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
 export type JobStatus = "running" | "done" | "error" | "cancelled";
+export type GraphWatchState = "building" | number | "error" | null;
 
 export interface Step {
   id: string;
@@ -792,6 +793,7 @@ export interface FamilyResult {
   head?: string;
   headTerm?: string;
   word?: string;
+  baseTerm?: string;
   root?: string;
   rootDisplay?: string;
   scope?: string[];
@@ -865,6 +867,8 @@ export interface HistoryItem {
 
 /** Card Fontes, seção «Autores»: a Enciclopédia de Waldo Vieira, a dos demais autores ou a completa. */
 export type EncMode = "wv" | "authors" | "all";
+/** Abas extras (Verbetes e Pensatas): escolhidos na Base canônica ou por busca vetorial semântica própria. */
+export type ShowcaseMode = "canon" | "independent";
 
 export interface Settings {
   lexicalPerSource: number;
@@ -884,6 +888,10 @@ export interface Settings {
   /** Aba em foco (1.4.218): só ela e as abas que não dependem da IA são produzidas; vazio = todas. */
   focusTab?: "" | "dossie" | "aprof" | "inter" | "cosmo" | "neo" | "sist" | "verbetes" | "pensatas";
   showcaseTotal: number;
+  /** Origem das vitrines (Verbetes e Pensatas): Base canônica ou busca vetorial semântica dedicada. */
+  showcaseMode?: ShowcaseMode;
+  /** Nota mínima da IA (0–10) na Base canônica para entrar nas vitrines (padrão 5 = 0.50). */
+  showcaseCut?: number;
   thesaurusRelated: number;
   comparisonTables: boolean;
   /** A revisão do Orquestrador no fim dos cards (1.4.205). */

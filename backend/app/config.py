@@ -162,6 +162,8 @@ DEFAULTS = {
     "compItems": 12,  # teto de itens por lista do dossiê e por bloco das analogias (aba Compreensão)
     "llmCache": True,  # reaproveita respostas já pagas do LLM (mesma pergunta, modelo e esforço); desligado = pede de novo
     "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)
+    "showcaseMode": "canon",  # canon (Base canônica) | independent (busca vetorial semântica própria)
+    "showcaseCut": 5,  # nota mínima da IA (0–10) na Base canônica para entrar nas vitrines (5 = 0.50)
     "sources": ["ec", "lo", "dac"],  # Enciclopédia, Léxico de Ortopensatas e Dicionário de Argumentos ([] = todas as obras)
 }
 

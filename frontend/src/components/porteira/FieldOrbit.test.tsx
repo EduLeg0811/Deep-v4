@@ -59,4 +59,17 @@ describe("FieldOrbit", () => {
     expect(htmlAmplo).toContain("Estudar campo semântico de «ofiex»");
     expect(htmlAmplo).toContain("Ficar na Família Léxica");
   });
+
+  it("omite elementos, listas e anéis vazios na porteira", () => {
+    const htmlNoInfl = renderOrbit("campo", [{ form: "autofiex", docs: 24, layer: "fam", origin: "radical" }]);
+    expect(htmlNoInfl).not.toContain("nenhuma forma");
+    expect(htmlNoInfl).not.toContain("nenhuma outra forma com ocorrência");
+    expect(htmlNoInfl).not.toContain('aria-label="Flexões e variantes"');
+    expect(htmlNoInfl).toContain('aria-label="Família Léxica — mesmo radical"');
+
+    const htmlEmpty = renderOrbit("campo", []);
+    expect(htmlEmpty).not.toContain("nenhuma forma");
+    expect(htmlEmpty).not.toContain("nenhuma outra forma com ocorrência");
+    expect(htmlEmpty).not.toContain('aria-label="Família Léxica — mesmo radical"');
+  });
 });

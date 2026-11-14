@@ -295,15 +295,32 @@ mark.term-var {
     background-position: 200% 0;
   }
 }
+@keyframes stripes {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 24px 0;
+  }
+}
 .shimmer {
-  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--tone, var(--clay)) 18%, transparent), transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--tone, var(--clay)) 24%, transparent), transparent);
   background-size: 200% 100%;
-  animation: shimmer 1.8s linear infinite;
+  animation: shimmer 1.8s ease-in-out infinite;
 }
 
-/* Painel: andamento estimado pelo tempo (etapa de uma chamada só) — listras finas sobre a parte cheia */
+/* Painel: andamento estimado pelo tempo — listras diagonais suaves em movimento, sem competir com o shimmer */
 .fill-estimated {
-  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone) 10%, transparent) 0 6px, transparent 6px 12px);
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone) 14%, transparent) 0 6px, transparent 6px 12px);
+  background-size: 24px 24px;
+  animation: stripes 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer,
+  .fill-estimated {
+    animation: none;
+  }
 }
 
 /* Busca léxica: itens mais compactos (parágrafos internos e rodapé de metadados mais próximos). */

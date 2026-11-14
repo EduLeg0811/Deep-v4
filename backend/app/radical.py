@@ -35,6 +35,7 @@ def lemmas(term: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
     from .family import _stem
 
     head = norm(term)
+    head_pre = next((tuple(m.get("prefixes") or ()) for m in members if m.get("head") or m.get("form") == head), ())
     groups: dict[str, dict[str, Any]] = {}
     for m in members:
         f = str(m.get("form") or "")
@@ -45,18 +46,20 @@ def lemmas(term: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
             key = f
         if key == _stem(head):
             continue
-        g = groups.setdefault(key, {"forms": [], "docs": 0, "corpus": False, "kind": m.get("kind")})
+        pre = tuple(m.get("prefixes") or ())
+        same_pre = bool(head_pre) and pre[:len(head_pre)] == head_pre
+        g = groups.setdefault(key, {"forms": [], "docs": 0, "corpus": False, "kind": m.get("kind"), "same_pre": False})
         g["forms"].append((f, int(m.get("docs") or 0), str(m.get("term") or f)))
         g["docs"] += int(m.get("docs") or 0)
         g["corpus"] = g["corpus"] or bool(m.get("fromCorpus"))
+        g["same_pre"] = g["same_pre"] or same_pre
     out = []
-    for g in groups.values():
+    for g in sorted(groups.values(), key=lambda x: (not x["same_pre"], -x["docs"]))[:GROUPS_MAX]:
         g["forms"].sort(key=lambda x: -x[1])
         lead = g["forms"][0]
         out.append({"form": lead[2], "key": lead[0], "variants": [x[2] for x in g["forms"][1:]], "docs": g["docs"],
                     "kind": g["kind"], "fromCorpus": g["corpus"]})
-    out.sort(key=lambda x: -x["docs"])
-    return out[:GROUPS_MAX]
+    return out
 
 
 def _snippet(form: str, sources: list[str]) -> str:
@@ -148,7 +151,7 @@ def family_note(term: str, entries: list[dict[str, Any]]) -> str:
     radical) é a mesma ideia; a prefixada é da mesma família, mas o prefixo muda o alcance, e a diferença se diz."""
     from collections import Counter
 
-    from .family import root_of
+    from .family import _morph_base, parse_prefixes, root_of
 
     got: Counter = Counter()
     shown: dict[str, str] = {}
@@ -168,8 +171,21 @@ def family_note(term: str, entries: list[dict[str, Any]]) -> str:
     except Exception:  # noqa: BLE001
         pass
     words = [w for w in norm(term).split() if len(w) >= 5] or norm(term).split()
-    root = root_of(words[0], []) if words else ""
-    same = [k for k in got if root and k.startswith(root)]
+    head_w = words[0] if words else ""
+    base_w = head_w
+    try:
+        from .thesaurus import service
+
+        if head_w:
+            base_w = _morph_base(head_w, service.current())
+    except Exception:  # noqa: BLE001
+        pass
+    root = root_of(base_w, []) if base_w else ""
+    head_pre = tuple(parse_prefixes(head_w[:head_w.find(root)], root) or ()) if root and base_w != head_w and root in head_w else ()
+    if head_pre:
+        same = [k for k in got if root in k and tuple(parse_prefixes(k[:k.find(root)], root) or ()) == head_pre]
+    else:
+        same = [k for k in got if root and k.startswith(root)]
     pref = [k for k in got if k not in same]
     def say(ks: list[str]) -> str:
         return ", ".join(f"«{shown[k]}» ({got[k]} {'parágrafo' if got[k] == 1 else 'parágrafos'})" for k in ks)

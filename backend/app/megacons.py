@@ -24,8 +24,8 @@ from docx.shared import Pt, RGBColor
 
 from . import mainserver as ms
 from .config import MEGACONS_TEMPLATE, active_template
-from .report_docx import (BLOCK_TITLES, Report, _block, _display_term, _lex_items, _render_definologia, _render_panorama,
-                          legacy_modules, render_item)
+from .report_docx import (BLOCK_TITLES, Report, _block, _display_term, _lex_items, _lexexp_map, _render_definologia,
+                          _render_panorama, legacy_modules, render_item)
 from .textutil import inline_runs, norm, plain
 
 log = logging.getLogger("deepresearch.megacons")
@@ -406,9 +406,10 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
     # as demais seções marcadas na aba, na ordem dela, cada bloco do caderno em Heading 2
     extra = [sid for sid in plan if sid not in OWN and not sid.startswith("lex:") and sid in (items or {})]
     if extra and items:
+        also_sources, lexexp_items = _lexexp_map(res, settings, extra, counts or {})
         ctx = {"snapshot": snapshot, "res": res, "term": _display_term(snapshot), "folder": Path(out_path).parent,
-               "sources": sources, "lex_items": {}, "modules": legacy_modules(res.get("modules") or {}),
-               "counts": counts or {}}
+               "sources": sources, "lex_items": {}, "also_sources": also_sources, "lexexp_items": lexexp_items,
+               "modules": legacy_modules(res.get("modules") or {}), "counts": counts or {}}
         h3 = _style(rep, "Heading 3")
 
         def sub(label: str) -> None:

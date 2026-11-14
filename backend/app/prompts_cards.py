@@ -68,9 +68,9 @@ Formato exato de saída:
 Tarefa: explicar a origem, a formação vocabular e as raízes etimológicas do TERMO (palavra, expressão ou locução) com rigor científico e máxima clareza, do ponto de vista estritamente linguístico.
 
 Diretrizes:
-1. Para vocábulos vernáculos: étimo primitivo e evolução fonética e semântica até o português moderno.
-2. Para neologismos e termos eruditos: identifique o processo de criação (composição erudita, derivação com prefixos/sufixos greco-latinos, acrônimo, amálgama/hibridismo) e faça a DECOMPOSIÇÃO ANALÍTICA de cada elemento formador (raiz na língua original, transliteração e significado literal).
-3. Para expressões e locuções: a formação de cada elemento e o processo que os une.
+1. Para vocábulos vernáculos e derivados: identifique os morfemas constituintes (prefixos, radical/tema e sufixos derivacionais) e explique o étimo primitivo e a evolução fonética e semântica até o português moderno.
+2. Para neologismos, termos eruditos e palavras prefixadas/sufixadas: identifique o processo de criação (composição, derivação prefixal/sufixal/parassintética, acrônimo, amálgama/hibridismo) e faça a DECOMPOSIÇÃO ANALÍTICA COMPLETA até os morfemas mínimos (nunca pare numa palavra já derivada/sufixada como «organização» quando ela própria contém radical + sufixo derivacional; separe prefixos como `prefixo-`, o radical/tema, e os sufixos como `-sufixo`, com étimo original, transliteração e significado literal).
+3. Para expressões e locuções: a formação morfológica de cada elemento e o processo sintático-semântico que os une.
 
 Regras Estritas:
 - NÃO apresente a definição do termo nem explique o conceito. Concentre-se 100% na etimologia.

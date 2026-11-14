@@ -7,7 +7,7 @@ import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { fold } from "../lib/text";
 import { MODULE_TONES, toneVars } from "../lib/tones";
 import { useMultiSelection } from "../lib/useMultiSelection";
-import type { Citation, ModuleResult, Prices, Research, ResearchResult } from "../lib/types";
+import type { Citation, GraphWatchState, ModuleResult, Prices, Research, ResearchResult } from "../lib/types";
 import { InfoTip, Markdown, TabToneContext, ToneCard } from "./ui";
 import { DEFAULT_TYPO, type Typography } from "./ViewToolbar";
 import { DEFAULT_VIEW_MODE, ViewModeContext, type ViewMode } from "../lib/viewMode";
@@ -67,8 +67,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   research: Research;
   /** Tabela de preços da OpenAI (Relatório). */
   prices?: Prices;
-  /** Grafo em construção em segundo plano ("building") ou recém-concluído ("ready"). */
-  graphState?: "building" | number | null;
+  /** Grafo em construção em segundo plano ("building"), erro ("error") ou total de termos. */
+  graphState?: GraphWatchState;
   allSources?: { indexId: string; label: string }[];
   typo?: Typography;
   /** Exibição global (Ajustes); cada aba pode ter a sua. */
@@ -240,7 +240,10 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     alsoCounted: [...(!multi ? ["thesaurus" as Tab] : []), ...(family.data ? ["familia" as Tab] : []),
       ...(stepStatus("grafo") === "skipped" ? ["grafo" as Tab] : [])],
     skip: sel === REL ? ["dossie", "cosmo", "neo", "aprof", "inter", "sist"] : [],
-    failed: (Object.entries(TAB_STEPS) as [Tab, string][]).filter(([, step]) => stepStatus(step) === "error").map(([id]) => id),
+    failed: [
+      ...(Object.entries(TAB_STEPS) as [Tab, string][]).filter(([, step]) => stepStatus(step) === "error").map(([id]) => id),
+      ...(graphState === "error" ? ["grafo" as Tab] : []),
+    ],
   }) }));
 
   const pickSource = (id: string) => {

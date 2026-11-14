@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { Fragment, type ReactNode } from "react";
 import { toneVars, type Tone } from "../../lib/tones";
 import type { ViewMode } from "../../lib/viewMode";
+import type { GraphWatchState } from "../../lib/types";
 import { cx } from "../ui";
 import { ViewModeSelect } from "../ViewMode";
 import type { Tab } from "./shared";
@@ -42,7 +43,7 @@ export function TabBar({ tabs, tab, onTab, graphState, mode, onMode, onResetMode
   tabs: TabSpec[];
   tab: Tab;
   onTab: (t: Tab) => void;
-  graphState: "building" | number | null;
+  graphState: GraphWatchState;
   mode: ViewMode;
   onMode: (v: ViewMode) => void;
   /** Definido quando a aba tem exibição própria: volta a seguir o ajuste global. */

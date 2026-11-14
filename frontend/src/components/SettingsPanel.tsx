@@ -1,7 +1,7 @@
 import { Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Cpu, Database, DoorOpen, LayoutGrid, Library, List, Minus, PenLine, Plus, RotateCcw, Search } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
-import type { EncMode, GlossaryMode, Options, Settings } from "../lib/types";
+import type { EncMode, GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
 import { toneVars, type Tone } from "../lib/tones";
 import { allButtonSources, ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../lib/config";
 import { AI_ROLES, allRoles, effortsFor, fitToOptions, resetRoles } from "../lib/settings";
@@ -25,7 +25,10 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
     ["aiPool", "avaliados por obra"], ["aiTotal", "teto somado"], ["aiCanonCut", "corte da nota"], ["aiCanon", "trechos na base"],
   ],
   writing: [["focusTab", "aba em foco"], ["compItems", "itens por lista"], ["comparisonTables", "tabelas"], ["orchestratorReview", "revisão"]],
-  extra: [["showcaseTotal", "vitrines"], ["thesaurusRelated", "Thesaurus"], ["graphPrefetch", "grafo"], ["llmCache", "cache"]],
+  extra: [
+    ["showcaseTotal", "vitrines"], ["showcaseMode", "origem das vitrines"], ["showcaseCut", "corte das vitrines"],
+    ["thesaurusRelated", "Thesaurus"], ["graphPrefetch", "grafo"], ["llmCache", "cache"],
+  ],
   models: [...AI_ROLES.flatMap((r): [keyof Settings, string][] => [[r.model, r.name], [r.effort, r.name]]), ["interWebSearch", "Relações Interdisciplinares"]],
 };
 
@@ -604,9 +607,21 @@ export function SettingsPanel({
         </Group>
 
         <Group tone="teal" icon={<LayoutGrid size={11} />} title="Abas extras e sistema" {...gp("extra")}>
-          <Row label="Verbetes e pensatas" info="Quantos sugerir em cada vitrine (abas Verbetes e Pensatas), escolhidos entre os parágrafos que a pesquisa encontrou na Enciclopédia e no Léxico de Ortopensatas, pela nota da IA; sem a obra entre as fontes, a vitrine fica vazia. 0 = sem vitrines.">
+          <Row label="Verbetes e pensatas" info="Quantos sugerir em cada vitrine (abas Verbetes e Pensatas). 0 = sem vitrines.">
             <Stepper value={settings.showcaseTotal ?? 12} min={0} max={60} onChange={(v) => set("showcaseTotal", v)} />
           </Row>
+          <Block label="Origem das vitrines" info={<>
+            <b>Base canônica:</b> escolhe entre os parágrafos já avaliados da Base canônica pela nota da IA (sem a obra entre as fontes, a vitrine fica vazia).<br />
+            <b>Independente:</b> faz busca vetorial semântica específica na Enciclopédia (sempre usando a divisão escolhida em Autores: Waldo Vieira, Demais autores ou Inteira) e no Léxico de Ortopensatas, com a Similaridade mínima da busca semântica.
+          </>}>
+            <Segmented<ShowcaseMode> full compact value={settings.showcaseMode ?? "canon"} onChange={(v) => set("showcaseMode", v)}
+              options={[{ value: "canon", label: "Base canônica" }, { value: "independent", label: "Independente" }]} />
+          </Block>
+          {(settings.showcaseMode ?? "canon") === "canon" && (
+            <Row label="Corte das vitrines (0–10)" info="Nota mínima da IA (0–10) para um verbete ou pensata da Base canônica entrar nas vitrines (5 = «relacionado ao conceito» para cima; 0 = sem corte).">
+              <Stepper value={settings.showcaseCut ?? 5} min={0} max={10} onChange={(v) => set("showcaseCut", v)} />
+            </Row>
+          )}
           <Row label="Termos do Thesaurus" info="Máximo de termos que andam com o conceito, no mapa de relações (aba Thesaurus).">
             <Stepper value={settings.thesaurusRelated ?? 80} min={10} max={200} onChange={(v) => set("thesaurusRelated", v)} />
           </Row>

@@ -788,8 +788,7 @@ class MultiSteps:
         rel = self.r.get("relation")
         if not rel or rel.get("error") or not review_mod.on(self.st):
             return
-        before = next((s.get("detail") or "" for s in self.job.steps if s["id"] == "modulos"), "")
-        self.job.detail("modulos", "Relação: revisão do Orquestrador…")
+        self.start_review_step("Relação")
         canon = rel.get("canon") or {}
         # os parágrafos conjuntos que o card leu (em «cada um», os marcados na canônica da relação)
         joint = [x["id"] for x in canon.get("items") or [] if x.get("layer") == "relacao"
@@ -803,13 +802,12 @@ class MultiSteps:
         items = canon.get("items") or []
         info = review_mod.run_review(self, "relação", "", cards, redo, objective,
                                      passages={x["id"]: str(x.get("text") or "") for x in items if x.get("id")},
-                                     fixed={x["id"] for x in items if x.get("pinned") and x.get("id")})
+                                     fixed={x["id"] for x in items if x.get("pinned") and x.get("id")},
+                                     on_stage=lambda m: self._review_stage(m, "Relação"))
         mark = (self.r.get("cardRuns", {}).get("relacao") or {}).get("review")
         if mark:
             rel["review"] = mark
-        with self.feed_lock:
-            self.r.setdefault("reviews", []).append(info)
-        self.job.detail("modulos", " · ".join(x for x in (before, review_mod.verdict_line(info, "Relação")) if x))
+        self._on_review_done(info, "Relação", close=False)
 
 
     def finish_multi(self) -> None:
@@ -840,6 +838,8 @@ class MultiSteps:
                 durations.record(tables_key, 1000 * (time.perf_counter() - t_tables))
             job._touch()
         self.review_relation()
+        if review_mod.on(self.st):
+            self.finish_review_step()
         bad = [x["term"] for x in r["parts"] if x.get("error")]
         if not bad:
             durations.record(self.multi_key, 1000 * (time.perf_counter() - self.multi_t0))

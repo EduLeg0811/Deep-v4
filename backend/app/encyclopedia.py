@@ -9,12 +9,18 @@ from .textutil import norm
 
 EC, EC_WV, EC_AUTHORS = "ec", "ec_wv", "ec_authors"
 EC_INDEXES = (EC, EC_AUTHORS, EC_WV)
+ENC_MODE_INDEX = {"wv": EC_WV, "authors": EC_AUTHORS, "all": EC}
 WV_AUTHOR = norm("Waldo Vieira")
 
 
 def ec_index(source_ids: Iterable[str]) -> str:
     """A divisão da Enciclopédia entre as obras da pesquisa; sem nenhuma, a inteira."""
     return next((i for i in source_ids if i in EC_INDEXES), EC)
+
+
+def mode_index(enc_mode: str | None, source_ids: Iterable[str]) -> str:
+    """A divisão da Enciclopédia pelo ajuste `encMode` (`wv` / `authors` / `all`), ou pelas obras selecionadas."""
+    return ENC_MODE_INDEX.get(enc_mode or "", "") or ec_index(source_ids)
 
 
 def in_division(row: dict[str, Any], index: str) -> bool:

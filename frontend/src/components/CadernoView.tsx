@@ -1,6 +1,6 @@
 import {
-  ArrowDown, ArrowUp, BookA, Brain, Check, Download, ExternalLink, Feather, FileText, FileUp, Languages, Layers, Library, Lightbulb, Loader2,
-  Lock, Network, Orbit, PieChart, Quote, RotateCcw, Search, Telescope, type LucideIcon
+  ArrowDown, ArrowUp, BookA, Brain, Check, Download, ExternalLink, Feather, FileText, FileUp, Languages, Layers, Library, Lightbulb, ListTree, Loader2,
+  Lock, Network, Orbit, PieChart, Quote, RotateCcw, Search, SearchCode, Share2, Telescope, type LucideIcon
 } from "lucide-react";
 import { motion } from "motion/react";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -11,11 +11,13 @@ import { cx, ToneCard } from "./ui";
 
 // as cores e os ícones das abas do app
 const TAB_TONES: Record<string, Tone> = {
-  geral: "clay", dossie: "indigo", aprof: "lav", cosmo: "sage", neo: "olive", lexica: "sky", semantica: "teal", citados: "sky", verbetes: "amber", pensatas: "rose",
+  geral: "clay", dossie: "indigo", aprof: "lav", inter: "amber", cosmo: "sage", neo: "olive", sist: "plum",
+  lexica: "sky", lexexp: "sky", semantica: "teal", citados: "sky", verbetes: "amber", pensatas: "rose",
   thesaurus: "indigo", grafo: "plum", relatorio: "teal", base: "olive",
 };
 const TAB_ICONS: Record<string, LucideIcon> = {
-  geral: Telescope, dossie: FileText, aprof: Brain, cosmo: Languages, neo: Feather, lexica: Search, semantica: Network, citados: Quote, verbetes: Library,
+  geral: Telescope, dossie: FileText, aprof: Brain, inter: Share2, cosmo: Languages, neo: Feather, sist: ListTree,
+  lexica: Search, lexexp: SearchCode, semantica: Network, citados: Quote, verbetes: Library,
   pensatas: Lightbulb, thesaurus: BookA, grafo: Orbit, relatorio: PieChart, base: Layers,
 };
 
@@ -52,7 +54,13 @@ function QtyField({ count, value, onChange, label, lexical }: {
   );
 }
 
-type Row = CadernoItem & { on: boolean };
+export type CadernoRow = CadernoItem & { on: boolean };
+
+/** Alterna todos os itens de uma seção: desmarca se todos estiverem marcados; caso contrário, marca todos. */
+export function toggleTabRows(rows: CadernoRow[], tab: string): CadernoRow[] {
+  const allOn = rows.every((r) => r.tab !== tab || r.on);
+  return rows.map((r) => (r.tab === tab ? { ...r, on: !allOn } : r));
+}
 
 // MEGACONS: as seções que têm bloco e quantidade próprios; as demais obras somam os 10 melhores em Fontes Diversas.
 // A Enciclopédia e o Léxico vêm das vitrines (Verbetes e Pensatas); a EC e o LO da busca só valem sem vitrine
@@ -67,7 +75,7 @@ const megaconsRow = (r: CadernoItem) =>
 /** Aba Caderno: quais seções entram no .docx e em que ordem, e o template do Word. `megacons`: cliques no botão
  *  Megacons do título da aba (cada um marca as seções do MEGACONS e liga o modo). */
 export function CadernoView({ research, megacons = 0 }: { research: Research; megacons?: number }) {
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<CadernoRow[] | null>(null);
   const [mega, setMega] = useState(false);
   const [defaults, setDefaults] = useState<string[]>([]);
   const [counts, setCounts] = useState<Record<string, CadernoQty>>({});
@@ -112,7 +120,7 @@ export function CadernoView({ research, megacons = 0 }: { research: Research; me
     setDone(null);
   }
 
-  const touch = (next: Row[]) => { setRows(next); setDone(null); };
+  const touch = (next: CadernoRow[]) => { setRows(next); setDone(null); };
   const move = (from: number, to: number) => {
     if (!rows || to < 0 || to >= rows.length || from === to) return;
     const next = [...rows];
@@ -121,6 +129,7 @@ export function CadernoView({ research, megacons = 0 }: { research: Research; me
     touch(next);
   };
   const toggle = (i: number) => rows && touch(rows.map((r, j) => (j === i ? { ...r, on: !r.on } : r)));
+  const toggleTab = (tab: string) => rows && touch(toggleTabRows(rows, tab));
   const setCount = (id: string, v: CadernoQty | undefined) => {
     setCounts((c) => {
       const next = { ...c };
@@ -212,14 +221,21 @@ export function CadernoView({ research, megacons = 0 }: { research: Research; me
             const Icon = TAB_ICONS[r.tab] ?? FileText;
             // título da aba do app onde começa um bloco dela
             const head = i === 0 || rows[i - 1].tab !== r.tab;
+            const tabAllOn = head ? rows.every((x) => x.tab !== r.tab || x.on) : false;
             return (
               <Fragment key={r.id}>
                 {head && (
                   <motion.li layout key={`head-${r.id}`} style={toneVars(tone)}
                     className="flex items-center gap-2 px-1 !mt-4 pb-0.5 text-[12px] font-semibold tracking-wide text-[var(--tone)] uppercase">
-                    <span className="grid size-6 place-items-center rounded-md border border-[var(--tone-bd)] bg-[var(--tone-bg)]">
+                    <button
+                      type="button"
+                      onClick={() => toggleTab(r.tab)}
+                      aria-label={tabAllOn ? `Desmarcar toda a seção ${r.tabLabel}` : `Marcar toda a seção ${r.tabLabel}`}
+                      title={tabAllOn ? `Clique para desmarcar toda a seção ${r.tabLabel}` : `Clique para marcar toda a seção ${r.tabLabel}`}
+                      className="grid size-6 cursor-pointer place-items-center rounded-md border border-[var(--tone-bd)] bg-[var(--tone-bg)] transition hover:brightness-95 active:scale-95"
+                    >
                       <Icon size={13} />
-                    </span>
+                    </button>
                     {r.tabLabel}
                   </motion.li>
                 )}

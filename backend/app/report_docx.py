@@ -563,18 +563,21 @@ GROUP_COLORS = {
     "relatorio": "2F7C72",  # uso e custo
 }
 TAB_LABELS = {
-    "geral": "Visão geral", "dossie": "Dossiê", "aprof": "Compreensão", "inter": "Interrelações", "cosmo": "Terminologia", "neo": "Neologia", "lexica": "Busca léxica", "semantica": "Busca semântica",
-    "citados": "Trechos citados", "verbetes": "Verbetes", "pensatas": "Pensatas",
+    "geral": "Visão geral", "dossie": "Dossiê", "aprof": "Compreensão", "inter": "Interrelações", "cosmo": "Terminologia",
+    "neo": "Neologia", "sist": "Sistematização", "lexica": "Busca léxica", "lexexp": "Léxica expandida",
+    "semantica": "Busca semântica", "citados": "Trechos citados", "verbetes": "Verbetes", "pensatas": "Pensatas",
     "thesaurus": "Thesaurus", "grafo": "Grafos", "relatorio": "Relatório", "base": "Canônica",
 }
-# título (Heading 1) do bloco de cada aba no .docx; na léxica, o bloco é a obra
+# título (Heading 1) do bloco de cada aba no .docx; na léxica (e na léxica expandida), o bloco é a obra
 BLOCK_TITLES = {
-    "geral": "Visão Geral", "dossie": "Dossiê", "aprof": "Compreensão", "inter": "Interrelações", "cosmo": "Terminologia", "neo": "Neologia", "semantica": "Busca Semântica", "citados": "Trechos Citados",
-    "verbetes": "Verbetes Sugeridos", "pensatas": "Pensatas Selecionadas", "thesaurus": "Thesaurus",
-    "grafo": "Grafo Relacional", "relatorio": "Relatório da Pesquisa", "base": "Canônica",
+    "geral": "Visão Geral", "dossie": "Dossiê", "aprof": "Compreensão", "inter": "Interrelações", "cosmo": "Terminologia",
+    "neo": "Neologia", "sist": "Sistematização", "lexexp": "Léxica Expandida", "semantica": "Busca Semântica",
+    "citados": "Trechos Citados", "verbetes": "Verbetes Sugeridos", "pensatas": "Pensatas Selecionadas",
+    "thesaurus": "Thesaurus", "grafo": "Grafo Relacional", "relatorio": "Relatório da Pesquisa", "base": "Canônica",
 }
 # blocos de uma seção só: o conteúdo vem logo abaixo do Heading 1, sem Heading 2
-SOLO_TABS = {"lexica", "semantica", "citados", "verbetes", "pensatas", "grafo", "relatorio", "base"}
+SOLO_TABS = {"lexica", "lexexp", "semantica", "citados", "verbetes", "pensatas", "grafo", "relatorio", "base"}
+SIST_KINDS = {"definicao": "Definição", "descricao": "Descrição", "orientacao": "Orientação"}
 # Dossiê (1.4.224): as seções na ordem de leitura. Compreensão (antes, Aprofundamento): a Definologia e os cards
 # especializados, na ordem do app (aplicar, do intrafísico ao extrafísico › delimitar); ampliar fica na Interrelações.
 DOSSIE_ORDER = ("definicao", "atributos", "contextos", "relacoes", "distincoes", "outro")
@@ -665,6 +668,16 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
                     add(f"termos:{i}", f"{part['term']}: Terminologia", "aprof")
         add("relacao", "Relação entre " + " e ".join(multi["parts"]), "aprof",
             "com as tabelas comparativas" if (res.get("relation") or {}).get("tabelas") else "")
+        pair_v = (res.get("relation") or {}).get("pairVerbetes") or []
+        if pair_v:
+            add("rel:verbetes", "Verbetes cujo título reúne os conceitos", "inter", f"{len(pair_v)} verbetes")
+        if multi.get("mode") == "each":
+            for i, part in enumerate(res.get("parts") or []):
+                for sec in (part.get("sistematizacao") or {}).get("sections") or []:
+                    if sec.get("items") or sec.get("error"):
+                        n_it = len(sec.get("items") or [])
+                        add(f"sist:{i}:{sec['key']}", f"{part['term']}: {sec['label']}", "sist",
+                            f"{n_it} itens" if n_it else "erro")
     else:
         panorama()
         focus = res.get("focus") or {}
@@ -725,10 +738,18 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
         if assoc.get("content"):
             n = len(_assoc_lines(assoc))
             add("mod:termos_associados", "Termos Associados", "neo", "", (20, n, n))
+        for sec in (res.get("sistematizacao") or {}).get("sections") or []:
+            if sec.get("items") or sec.get("error"):
+                n_it = len(sec.get("items") or [])
+                add(f"sist:{sec['key']}", sec["label"], "sist", f"{n_it} itens" if n_it else "erro")
     for s in lexical.get("sources") or []:
         shown, stored = len(s.get("items") or []), len(s.get("items") or []) + len(s.get("more") or [])
         add(f"lex:{s['indexId']}", s["label"], "lexica", f"{s.get('total', shown)} parágrafos na obra",
             (shown, stored, stored))  # 1.4.197: só os guardados pela pesquisa (sem busca extra no corpus)
+    for s in lexical.get("alsoRead") or []:
+        shown, stored = len(s.get("items") or []), len(s.get("items") or []) + len(s.get("more") or [])
+        add(f"lexexp:{s['indexId']}", s["label"], "lexexp", f"{s.get('total', shown)} parágrafos expandidos",
+            (shown, stored, stored))
     sem = res.get("semantic") or {}
     if sem.get("items"):
         n = len(sem["items"]) + len(sem.get("more") or [])
@@ -1277,10 +1298,89 @@ def _render_usage(rep: Report, snapshot: dict[str, Any]) -> None:
                "nada. A leitura da consulta na porteira, antes da pesquisa, não entra.", italic=True, size=META, color=GRAY)
 
 
+def _render_pair_verbetes(rep: Report, verbetes: list[dict[str, Any]]) -> None:
+    """Consulta de relação: verbetes cujo título reúne os conceitos."""
+    for v in verbetes:
+        line = f"- **{v.get('title') or ''}**"
+        if v.get("link"):
+            line += f" ({v['link']})"
+        rep.markdown_block(line)
+
+
+def _sist_section(res: dict[str, Any], sid: str) -> dict[str, Any] | None:
+    """Resolve `sist:<key>` (conceito único) ou `sist:<i>:<key>` (consulta multi `each`)."""
+    tail = sid[5:]
+    if ":" in tail:
+        idx_s, key = tail.split(":", 1)
+        secs = ((res.get("parts") or [])[int(idx_s)].get("sistematizacao") or {}).get("sections") or []
+    else:
+        key = tail
+        secs = (res.get("sistematizacao") or {}).get("sections") or []
+    return next((s for s in secs if s.get("key") == key), None)
+
+
+def _render_sist(rep: Report, sec: dict[str, Any]) -> None:
+    """Uma seção da aba Sistematização (itens tipados e Remissiologia)."""
+    if sec.get("focus"):
+        p = rep.par()
+        rep.run(p, sec["focus"], italic=True, size=SMALL, color=GRAY)
+        rep.blank()
+    if sec.get("fileSearch"):
+        p = rep.par()
+        rep.run(p, "Redigida com busca nos arquivos do corpus (sem trecho conferido; a obra aparece entre parênteses).",
+                italic=True, size=SMALL, color=GRAY)
+        rep.blank()
+    if sec.get("error") and not (sec.get("items") or []):
+        p = rep.par()
+        rep.run(p, sec["error"], italic=True, size=SMALL, color=GRAY)
+        return
+    items = sec.get("items") or []
+    if sec.get("key") == "remissiologia":
+        for kind, title in (("verbetes", "Verbetes da Enciclopédia"), ("pensatas", "Pensatas do Léxico de Ortopensatas")):
+            rows = [it for it in items if it.get("kind") == kind]
+            if not rows:
+                continue
+            rep.label_only(title)
+            for it in rows:
+                head = str(it.get("title") or "").strip()
+                body = str(it.get("text") or "").strip()
+                rep.markdown_block(f"- **{head}**" + (f" — {body}" if body else ""))
+            rep.blank()
+        return
+    facts = [it for it in items if it.get("kind") != "interpretacao"]
+    inferred = [it for it in items if it.get("kind") == "interpretacao"]
+
+    def draw_items(rows: list[dict[str, Any]]) -> None:
+        for it in rows:
+            head = f"**{it['head']}.** " if it.get("head") else ""
+            kind = SIST_KINDS.get(it.get("kind") or "", "")
+            tag = f" *({kind})*" if kind else ""
+            src = f" *({it['source']})*" if sec.get("fileSearch") and it.get("source") else ""
+            rep.markdown_block(f"- {head}{it.get('text') or ''}{tag}{src}")
+
+    draw_items(facts)
+    if inferred:
+        if facts:
+            rep.blank()
+        rep.label_only("Inferências a partir dos trechos")
+        draw_items(inferred)
+
+
+def _lexexp_map(res: dict[str, Any], settings: dict[str, Any], plan: list[str],
+                counts: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    """Fontes e parágrafos selecionados da aba Léxica expandida (`lexical.alsoRead`)."""
+    also = {s["indexId"]: s for s in (res.get("lexical") or {}).get("alsoRead") or []}
+    lexexp_items = {sid[7:]: _lex_items(res, settings, also[sid[7:]], counts[sid])
+                    for sid in plan if sid.startswith("lexexp:") and sid[7:] in also}
+    return also, lexexp_items
+
+
 def _block(it: dict[str, Any]) -> tuple[str, str]:
     """(chave, título em Heading 1) do bloco do .docx em que a seção entra."""
     if it["tab"] == "lexica":
         return it["id"], it["label"]
+    if it["tab"] == "lexexp":
+        return it["id"], f"Léxica Expandida · {it['label']}"
     return it["tab"], BLOCK_TITLES[it["tab"]]
 
 
@@ -1339,8 +1439,16 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
         listed = {k: len(v) for k, v in lex_items.items()}
         listed.update({k[4:]: n for k, n in counts.items() if k.startswith("lex:") and k[4:] not in listed and n})
         _render_panorama(rep, res, listed)
+    elif sid == "rel:verbetes":
+        _render_pair_verbetes(rep, (res.get("relation") or {}).get("pairVerbetes") or [])
+    elif sid.startswith("sist:"):
+        sec = _sist_section(res, sid)
+        if sec is not None:
+            _render_sist(rep, sec)
     elif sid.startswith("lex:"):
         _render_source(rep, sources[sid[4:]], lex_items[sid[4:]])
+    elif sid.startswith("lexexp:"):
+        _render_source(rep, c["also_sources"][sid[7:]], c["lexexp_items"][sid[7:]])
     elif sid == "semantica":
         _render_semantic(rep, res, counts[sid])
     elif sid == "citados":
@@ -1386,6 +1494,7 @@ def build_report(snapshot: dict[str, Any], out_path: Path, plan: list[str] | Non
     sources = {s["indexId"]: s for s in (res.get("lexical") or {}).get("sources") or []}
     lex_items = {sid[4:]: _lex_items(res, settings, sources[sid[4:]], counts[sid])
                  for sid in plan if sid.startswith("lex:")}
+    also_sources, lexexp_items = _lexexp_map(res, settings, plan, counts)
     modules = legacy_modules(res.get("modules") or {})
     block = None
     for sid in plan:
@@ -1406,7 +1515,8 @@ def build_report(snapshot: dict[str, Any], out_path: Path, plan: list[str] | Non
             rep.blank(2)
 
         render_item(rep, sid, it, {"snapshot": snapshot, "res": res, "term": term, "folder": folder, "sources": sources,
-                                   "lex_items": lex_items, "modules": modules, "counts": counts})
+                                   "lex_items": lex_items, "also_sources": also_sources, "lexexp_items": lexexp_items,
+                                   "modules": modules, "counts": counts})
 
     # Nota discreta: partes da pesquisa que seguiram incompletas (result.warnings)
     warnings = res.get("warnings") or []

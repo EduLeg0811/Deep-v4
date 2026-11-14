@@ -237,7 +237,7 @@ def ask(run: "ResearchRun", scope: str, rows: list[dict[str, Any]], objective: s
 def run_review(run: "ResearchRun", scope: str, part: str, cards: dict[str, dict[str, Any]],
                redo: dict[str, Callable[[str], dict[str, Any] | None]], objective: str,
                goals: dict[str, str] | None = None, passages: dict[str, str] | None = None,
-               fixed: set[str] | None = None) -> dict[str, Any]:
+               fixed: set[str] | None = None, on_stage: Callable[[str], None] | None = None) -> dict[str, Any]:
     """Revisa os `cards` ({chave: o que a conferência lê}); `redo[chave](instrução)` refaz o card e devolve o novo
     resultado (ou None, quando o produtor guarda o resultado em outro lugar). `passages` ({T#: texto}) dá à revisão o
     texto dos trechos citados; `fixed`, os trechos fixos (citados por todos, fora da conferência de repetição). Marca o
@@ -286,6 +286,10 @@ def run_review(run: "ResearchRun", scope: str, part: str, cards: dict[str, dict[
             return k, mark, None, exc
 
     if todo:
+        if on_stage is not None:
+            titles = ", ".join(cards_mod.card(v["card"]).titulo for v in todo[:3])
+            suffix = f" (+{len(todo) - 3})" if len(todo) > 3 else ""
+            on_stage(f"Refazendo {len(todo)}: {titles}{suffix}…")
         with ms.ContextPool(max_workers=len(todo), thread_name_prefix="dr-redo") as ex:
             futs = []
             for idx, v in enumerate(todo):

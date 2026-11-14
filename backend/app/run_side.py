@@ -12,8 +12,8 @@ from .config import DEFAULTS, role_model
 from .prompts import MODULES
 from .run_common import (_Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, PENSATAS_POOL, REL_TERMS, REL_WAIT,
                          SEM_POOL_MAX, SEMANTIC_TYPICAL_MS, SHOWCASE_TYPICAL_MS, log)
-from .showcase import selected_thoughts, suggested_entries
-from .encyclopedia import ec_index
+from .showcase import LO, selected_thoughts, semantic_entries, suggested_entries
+from .encyclopedia import EC, EC_AUTHORS, EC_WV, ec_index, mode_index
 from .steps import _cache_mode, _semantic_items, _with_rag
 from .textutil import norm
 
@@ -123,6 +123,11 @@ class SideSteps:
         self.graph_on = cards_mod.enabled("grafo", st) and "__none__" not in self.selected
         if not self.graph_on:
             self.job.step("grafo", "skipped", "Desativado nos Ajustes (Avançado › Grafo)")
+            return
+        if self.parts:
+            # com vários conceitos, o grafo só começa no pós-pesquisa (AFTER_DONE); não marca «running» antes da hora
+            self.job.detail("grafo", "Inicia após a síntese dos conceitos")
+            self.prep_future = None
             return
         self.job.step("grafo", "running", "Construindo em segundo plano…")
         self.graph_typical = durations.typical("grafo", GRAPH_TYPICAL_MS)
@@ -265,8 +270,9 @@ class SideSteps:
 
 
     def start_showcase(self) -> None:
-        """Verbetes Sugeridos / Pensatas Selecionadas, escolhidos na base canônica de cada conceito (showcase.py; 1.4.197,
-        ADR 0001): sem busca própria nem nota nova, esperam só a canônica de cada conceito ficar pronta."""
+        """Verbetes Sugeridos / Pensatas Selecionadas (showcase.py): na origem `canon`, escolhe na base canônica
+        com corte configurável (`showcaseCut`); na origem `independent`, faz busca vetorial semântica dedicada na
+        Enciclopédia (sempre na divisão escolhida: WV / autores / inteira) e no Léxico de Ortopensatas."""
         self.show_n = int(self.st.get("showcaseTotal", DEFAULTS["showcaseTotal"]))
         if self.show_n <= 0:
             self.job.step("vitrines", "skipped", "Desativado nos Ajustes")
@@ -275,22 +281,53 @@ class SideSteps:
             self.job.step("vitrines", "skipped", "Aba fora de foco nos Ajustes")
             self.show_n = 0
             return
-        self.job.step("vitrines", "running", "Escolhendo verbetes e pensatas na base canônica…")
+        mode = str(self.st.get("showcaseMode") or DEFAULTS["showcaseMode"])
+        cut = float(self.st.get("showcaseCut", DEFAULTS["showcaseCut"])) / 10.0
+        target_ec = mode_index(self.st.get("encMode"), self.selected)
+        is_ind = mode == "independent"
+        self.job.step("vitrines", "running",
+                      "Buscando verbetes e pensatas por semântica vetorial…" if is_ind
+                      else "Escolhendo verbetes e pensatas na base canônica…")
         self.show_t0 = self.show_ready = time.perf_counter()
         self.show_typical = durations.typical("vitrines", SHOWCASE_TYPICAL_MS)
         self.job.estimate("vitrines", 0.0, self.show_typical)
         terms = list(self.parts or [self.term])
 
-        def run(key: str, fn, n: int, **extra: Any) -> list[dict[str, Any]]:
+        def run_canon(key: str, fn, n: int, **extra: Any) -> list[dict[str, Any]]:
             found = self.found_of(terms)
             self.show_ready = max(self.show_ready, time.perf_counter())  # a duração aprendida conta daqui, sem a espera
-            return cards_mod.execute(self, key, lambda: fn(found, n, **extra))
+            return cards_mod.execute(self, key, lambda: fn(found, n, min_rate=cut, **extra))
 
-        # os verbetes seguem a divisão da Enciclopédia escolhida nas obras (só Waldo Vieira, só os demais autores)
-        self.show_futures = {
-            "verbetes": self.pool.submit(run, "vitrine_verbetes", suggested_entries, self.show_n * 3, index=ec_index(self.selected)),
-            "pensatas": self.pool.submit(run, "vitrine_pensatas", selected_thoughts, max(self.show_n * 3, PENSATAS_POOL)),
-        }
+        def run_independent(key: str, fn, source_id: str, n: int, **extra: Any) -> list[dict[str, Any]]:
+            def work() -> list[dict[str, Any]]:
+                query = self.tab("semantica").get("consulta") or self.term
+                # Ao filtrar uma divisão da EC (wv ou autores) a partir do índice inteiro, pede margem extra.
+                limit = min(SEM_POOL_MAX, max(40, n * 3 if extra.get("index") in (EC_WV, EC_AUTHORS) else n * 2))
+                sem = ms.semantic_overview(
+                    query,
+                    limit,
+                    float(self.st.get("semanticMinScore", DEFAULTS["semanticMinScore"])),
+                    True,
+                    self.st["model"],
+                    self.st.get("effort") or "low",
+                    source_ids=[source_id],
+                    exclude_lexical=False,
+                )
+                return fn(semantic_entries(sem, source_id), n, **extra)
+
+            return cards_mod.execute(self, key, work)
+
+        if is_ind:
+            self.show_futures = {
+                "verbetes": self.pool.submit(run_independent, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3, index=target_ec),
+                "pensatas": self.pool.submit(run_independent, "vitrine_pensatas", selected_thoughts, "lo", max(self.show_n * 3, PENSATAS_POOL)),
+            }
+        else:
+            # os verbetes seguem a divisão da Enciclopédia escolhida nas obras (só Waldo Vieira, só os demais autores)
+            self.show_futures = {
+                "verbetes": self.pool.submit(run_canon, "vitrine_verbetes", suggested_entries, self.show_n * 3, index=ec_index(self.selected)),
+                "pensatas": self.pool.submit(run_canon, "vitrine_pensatas", selected_thoughts, max(self.show_n * 3, PENSATAS_POOL)),
+            }
         for fut in self.show_futures.values():  # vale a que terminar por último
             fut.add_done_callback(self.showcase_finished)
 

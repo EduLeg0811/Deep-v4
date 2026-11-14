@@ -12,7 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
-from . import bases, cards as cards_mod, glossary, orchestrator, rare
+from . import bases, cards as cards_mod, durations, glossary, orchestrator, rare
 from .prompts import MODULE_ORDER
 from . import mainserver as ms
 from .citations import CitationBank
@@ -20,7 +20,7 @@ from .compound import reading as compound_reading
 from .config import role_model
 from .handoff import Handoffs
 from .rerank import Warnings
-from .run_common import (EARLY_GRAPHS, StepTrace, bank_entries, glossary_primary, log, one_encyclopedia,
+from .run_common import (EARLY_GRAPHS, REPORT_TYPICAL_MS, StepTrace, bank_entries, glossary_primary, log, one_encyclopedia,
                          thesaurus_funnel_forms)
 from .run_concept import ConceptSteps
 from .run_context import ContextSteps
@@ -219,6 +219,8 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
             self.handoffs.close(name)
         self.collect_neology()
         self.pool.shutdown(wait=False)
+        self.job.step("relatorio", "running", "Consolidando termos e grafias…")
+        self.job.estimate("relatorio", 0.0, durations.typical("relatorio", REPORT_TYPICAL_MS))
         if self.sister_future is not None:  # card «Termos da pesquisa» e Família Léxica: as irmãs e as que entraram
             try:
                 used = set(self.sisters_strong())

@@ -49,7 +49,9 @@ def test_aprova_refaz_ate_tres_e_aponta_o_resto(monkeypatch):
         return redo
 
     redo = {k: redo_of(k) for k in keys if k != "foco"}
-    info = review.run_review(run, "Reurbex", "", cards, redo, "o objetivo")
+    stages = []
+    info = review.run_review(run, "Reurbex", "", cards, redo, "o objetivo", on_stage=stages.append)
+    assert stages and stages[0].startswith("Refazendo ")
     assert "o objetivo" in asked["user"] and '"podeRefazer": false' in asked["user"]  # o Foco não pode ser refeito
     can = [k for k in keys if k in redo]
     assert [k for k, _ in got] == can[:review.MAX_REDO]  # na ordem da revisão, até MAX_REDO (5 desde a 1.4.219)
@@ -134,9 +136,15 @@ def test_ajuste_desligado_nao_revisa(tmp_path, monkeypatch):
     job = _run(tmp_path / "a", monkeypatch, FakeMS(), orchestratorReview=False)
     assert job.status == "done", job.error
     assert not calls and "reviews" not in job.result
+    rev_off = next(s for s in job.steps if s["id"] == "revisao")
+    assert rev_off["status"] == "skipped"
     job = _run(tmp_path / "b", monkeypatch, FakeMS())
     assert job.status == "done", job.error
     assert calls and job.result["reviews"]
+    rev_on = next(s for s in job.steps if s["id"] == "revisao")
+    mod_on = next(s for s in job.steps if s["id"] == "modulos")
+    assert rev_on["status"] == "done" and "revisão:" in rev_on["detail"]
+    assert "revisão:" not in mod_on["detail"]
 
 
 def test_revisao_le_o_objetivo_de_cada_card(monkeypatch):

@@ -46,7 +46,45 @@ def _rank(rel: float | None) -> float:
     return -1.0 if rel is None else float(rel)
 
 
-def from_found(found: list[dict[str, Any]], source: str, index: str | None = None) -> list[dict[str, Any]]:
+def _meta_list(md: dict[str, Any]) -> list[dict[str, Any]]:
+    """Converte o dicionário `metadata` da busca semântica no formato `meta` esperado por `_row`."""
+    pairs = (
+        ("number", md.get("number")),
+        ("numverb", md.get("numverb")),
+        ("page", md.get("page") or md.get("pagina")),
+        ("area", md.get("area")),
+        ("theme", md.get("theme")),
+        ("author", md.get("author")),
+        ("date", md.get("date")),
+        ("link", md.get("link")),
+    )
+    return [{"key": k, "label": k, "value": v} for k, v in pairs if v not in (None, "")]
+
+
+def semantic_entries(sem: dict[str, Any], default_source: str) -> list[dict[str, Any]]:
+    """Converte o retorno bruto de `semantic_overview` em entradas compatíveis com `from_found`."""
+    entries: list[dict[str, Any]] = []
+    for g in sem.get("groups") or []:
+        for m in g.get("matches") or g.get("results") or []:
+            md = m.get("metadata") or {}
+            idx = str(m.get("index_id") or default_source or "").lower()
+            entries.append({
+                "indexId": idx,
+                "item": {
+                    "row": m.get("row") or md.get("number"),
+                    "title": str(md.get("title") or m.get("title") or ""),
+                    "text": str(m.get("text") or ""),
+                    "score": float(m.get("score") or 0),
+                    "via": "semantic",
+                    "link": str(md.get("link") or ""),
+                    "meta": _meta_list(md),
+                },
+            })
+    return entries
+
+
+def from_found(found: list[dict[str, Any]], source: str, index: str | None = None,
+               min_rate: float = RATE_MIN) -> list[dict[str, Any]]:
     """Os registros da obra (`source`: EC ou LO) entre os encontrados, um por verbete ou pensata, do mais bem
     avaliado ao menos: [{"row", "score" (0–1), "by", "form"?, "relevance"?}]. `index`: a divisão da Enciclopédia."""
     ids = EC_INDEXES if source == EC else {source}
@@ -64,14 +102,16 @@ def from_found(found: list[dict[str, Any]], source: str, index: str | None = Non
                 **({"form": it["form"]} if it.get("form") else {})}
         key = _key(row, source)
         old = best.get(key)
-        if old is None or _rank(rel) > _rank(old["relevance"]):
+        if old is None or _rank(rel) > _rank(old["relevance"]) or (
+            _rank(rel) == _rank(old["relevance"]) and slot["bm25"] > old["bm25"]
+        ):
             if old is not None:
                 slot["by"] = sorted(set(old["by"]) | set(slot["by"]))
             best[key] = slot
         elif slot["by"][0] not in old["by"]:
             old["by"] = sorted(set(old["by"]) | set(slot["by"]))
     rated = any(s["relevance"] is not None for s in best.values())
-    slots = [s for s in best.values() if not rated or (s["relevance"] or 0) >= RATE_MIN]
+    slots = [s for s in best.values() if not rated or (s["relevance"] or 0) >= min_rate]
     slots.sort(key=lambda s: (-(s["relevance"] if s["relevance"] is not None else -1), -s["bm25"]))
     top = (slots[0]["relevance"] or 0) if slots and rated else 0
     for i, s in enumerate(slots):
@@ -140,9 +180,10 @@ def _entry(slot: dict[str, Any]) -> dict[str, Any]:
     return item
 
 
-def suggested_entries(found: list[dict[str, Any]], n: int, index: str | None = None) -> list[dict[str, Any]]:
+def suggested_entries(found: list[dict[str, Any]], n: int, index: str | None = None,
+                      min_rate: float = RATE_MIN) -> list[dict[str, Any]]:
     """Os `n` verbetes da Enciclopédia (da divisão `index`, se dada) mais bem avaliados entre os encontrados."""
-    slots = from_found(found, EC, index)[:n]
+    slots = from_found(found, EC, index, min_rate=min_rate)[:n]
     with ThreadPoolExecutor(max_workers=6) as ex:
         return list(ex.map(_entry, slots))
 
@@ -180,10 +221,10 @@ def _thought(slot: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def selected_thoughts(found: list[dict[str, Any]], n: int) -> list[dict[str, Any]]:
+def selected_thoughts(found: list[dict[str, Any]], n: int, min_rate: float = RATE_MIN) -> list[dict[str, Any]]:
     """As `n` pensatas do Léxico de Ortopensatas mais bem avaliadas entre os encontrados (sem as repetidas)."""
     out, seen = [], set()
-    for slot in from_found(found, LO):
+    for slot in from_found(found, LO, min_rate=min_rate):
         t = _thought(slot)
         key = norm(t["text"])
         if len(key) < 12 or key in seen:
