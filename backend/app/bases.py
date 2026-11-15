@@ -86,12 +86,12 @@ def title_floor(entries: list[funnel.Entry], term: str, low: float) -> None:
     """1.5.006: o parágrafo que tem por título o próprio termo («Depuração. A segunda dessoma…») sobe ao corte; a nota
     da IA fica em `relevanceRaw`. O autor diz que o parágrafo trata do termo, mesmo quando o aplica a outro assunto
     (memorial seção 7.33). 1.5.007: também o título flexionado e a lista «Sinonímia:»/«Antonímia:» de um verbete com o
-    termo (seção 7.35)."""
-    from .run_common import listed_in_synonymy, titled_by
+    termo (seção 7.35). Também garante piso para cabeçalhos estruturados (Taxologia, Escala, Critérios…) sobre o termo."""
+    from .run_common import listed_in_synonymy, structured_about, titled_by
 
     for e in entries:
         it, s = e["item"], funnel.score10(e)
-        if s is not None and s < low and (titled_by(it, term) or listed_in_synonymy(it, term)):
+        if s is not None and s < low and (titled_by(it, term) or listed_in_synonymy(it, term) or structured_about(it, term)):
             it["relevanceRaw"] = it["relevance"]
             it["relevance"] = round(low / 10, 3)
 

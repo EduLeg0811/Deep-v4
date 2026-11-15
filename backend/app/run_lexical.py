@@ -240,6 +240,7 @@ class LexicalSteps:
         marcadas, que a busca já soma por OU; os verbetes da mesma raiz, como «Anticosmoética», entram, embora não sejam
         formas do termo no Thesaurus); senão, a do Thesaurus."""
         shown = self.st.get("familyForms")
+        limit = max(1, int(self.st.get("familyMax") or FAMILY_MAX))
         if layer == "familia" and shown is not None:
             out: list[str] = []
             seen = {norm(self.term), *picked}
@@ -247,8 +248,9 @@ class LexicalSteps:
                 if f and norm(f) not in seen:
                     seen.add(norm(f))
                     out.append(f)
-            return out[:FAMILY_MAX]
-        return [f for f in thesaurus_funnel_forms(self.term, ids, LAYER_KINDS[layer], LAYER_FORMS) if norm(f) not in picked]
+            return out[:limit]
+        n_forms = limit if layer == "familia" else LAYER_FORMS
+        return [f for f in thesaurus_funnel_forms(self.term, ids, LAYER_KINDS[layer], n_forms) if norm(f) not in picked]
 
     def form_items(self, src: dict[str, Any], seen_rows: set[int]) -> list[dict[str, Any]]:
         """Parágrafos das formas do Thesaurus nesta obra (os que o termo não trouxe), já com nota e aspecto: as do

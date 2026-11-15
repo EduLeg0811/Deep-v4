@@ -55,12 +55,12 @@ export function packFamilyForms(famOn: OrbWord[], max = FAMILY_MAX): string[] {
   const top = [...famOn].sort((a, b) => (b.docs ?? 0) - (a.docs ?? 0)).slice(0, max);
   top.forEach((w) => push(w.form));
   top.forEach((w) => (w.variants ?? []).forEach(push));
-  return out.slice(0, 40);
+  return out.slice(0, Math.max(40, max * 2));
 }
 
 /** A nota do anel da Família: o radical e o teto do funil. */
-export function famNote(on: number, root: string): Partial<Record<Layer, string>> | undefined {
-  const bits = [root ? `radical ${root}-` : "", on > FAMILY_MAX ? `o funil lê as ${FAMILY_MAX} mais frequentes` : ""].filter(Boolean);
+export function famNote(on: number, root: string, max = FAMILY_MAX): Partial<Record<Layer, string>> | undefined {
+  const bits = [root ? `radical ${root}-` : "", on > max ? `o funil lê as ${max} mais frequentes` : ""].filter(Boolean);
   return bits.length ? { fam: bits.join(" · ") } : undefined;
 }
 
@@ -116,7 +116,7 @@ interface OrbitSnapshot {
 }
 
 function useOrbit(term: string, sources: string[], cache: boolean, extras: string[] = [], auto: AutoTerm[] = [],
-  store?: RefObject<Map<string, OrbitSnapshot>>) {
+  store?: RefObject<Map<string, OrbitSnapshot>>, familyMax = FAMILY_MAX) {
   const models = useContext(FieldModels);
   const key = sources.join(",");
   const cacheKey = `${fold(term)}|${key}`;
@@ -227,14 +227,14 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
     const chosen = step === "amplo"
       ? words.filter((w) => w.layer === "syn" && isOn(w) && w.origin !== "synonym").map((w) => w.form).slice(0, 30) : [];
     return { scope: "campo", fieldOff, core, fieldForms: chosen,
-      ...(thes ? { familyForms: packFamilyForms(famOn) } : {}) };
+      ...(thes ? { familyForms: packFamilyForms(famOn, familyMax) } : {}) };
   };
   return { thes, syn, aiError, retryAi, words, off, toggle, toggleRing, answer, famOn: famOn.length, acep, acepIdx, setAcepPick, root: rad?.root ?? "" };
 }
 
 /** O termo literal ou a ideia dele, em órbitas, com a resposta pronta para a pesquisa. Com `auto` (porteira em Auto),
  *  a lista de termos entra nos anéis e os candidatos a termo-cabeça aparecem acima, no «Você quis dizer…?». */
-export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, initial = "amplo", auto }: {
+export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, initial = "amplo", auto, familyMax = FAMILY_MAX }: {
   term: string;
   sources: string[];
   cache: boolean;
@@ -243,6 +243,7 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, ini
   above?: ReactNode;
   initial?: Step;
   auto?: { typed: string; head: string; terms: AutoTerm[] };
+  familyMax?: number;
 }) {
   const [head, setHead] = useState(auto?.head ?? term);
   const [step, setStep] = useState<Step>(initial);
@@ -271,16 +272,16 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, ini
   );
   return (
     <Orbit key={head} term={head} sources={sources} cache={cache} extras={auto ? [] : extras} auto={mine} store={store}
-      step={step} onStep={setStep} onFocusHead={focusHead} onAnswer={(a) => onAnswer(a, head)} above={<>{above}{choose}</>} />
+      step={step} onStep={setStep} onFocusHead={focusHead} familyMax={familyMax} onAnswer={(a) => onAnswer(a, head)} above={<>{above}{choose}</>} />
   );
 }
 
-function Orbit({ term, sources, cache, extras, auto, store, step, onStep, onFocusHead, onAnswer, above }: {
+function Orbit({ term, sources, cache, extras, auto, store, step, onStep, onFocusHead, familyMax = FAMILY_MAX, onAnswer, above }: {
   term: string; sources: string[]; cache: boolean; extras?: string[]; auto: AutoTerm[];
   store: RefObject<Map<string, OrbitSnapshot>>;
-  step: Step; onStep: (s: Step) => void; onFocusHead?: (f: string) => void; onAnswer: (a: FieldAnswer) => void; above?: ReactNode;
+  step: Step; onStep: (s: Step) => void; onFocusHead?: (f: string) => void; familyMax?: number; onAnswer: (a: FieldAnswer) => void; above?: ReactNode;
 }) {
-  const f = useOrbit(term, sources, cache, extras, auto, store);
+  const f = useOrbit(term, sources, cache, extras, auto, store, familyMax);
   // o termo com mais de uma acepção no corpus: a que a pesquisa estuda (a da IA, até a pessoa escolher outra)
   const acepRow = f.acep && step !== "literal" && (
     <div className="mb-5 flex flex-wrap items-center justify-center gap-1.5 text-[13px]">
@@ -300,22 +301,23 @@ function Orbit({ term, sources, cache, extras, auto, store, step, onStep, onFocu
       aiError={f.aiError} onRetryAi={f.retryAi} onFocusHead={onFocusHead}
       step={step} onStep={onStep} onConfirm={() => onAnswer(f.answer(step))} off={f.off} onToggle={f.toggle}
       onRing={f.toggleRing} above={<>{above}{acepRow}</>}
-      notes={famNote(f.famOn, f.root)} />
+      notes={famNote(f.famOn, f.root, familyMax)} familyMax={familyMax} />
   );
 }
 
 /** Porteira em Auto com a pergunta «o que estudar»: a lista de termos dentro das órbitas (1.4.150). */
-export function AutoOrbitChoice({ typed, head, terms, sources, cache, onPick, above }: {
+export function AutoOrbitChoice({ typed, head, terms, sources, cache, familyMax, onPick, above }: {
   typed: string;
   head: string;
   terms: AutoTerm[];
   sources: string[];
   cache: boolean;
+  familyMax?: number;
   onPick: (head: string, extra: string[], a: FieldAnswer) => void;
   above?: ReactNode;
 }) {
   return (
-    <OrbitChoice term={head} sources={sources} cache={cache} auto={{ typed, head, terms }} above={above}
+    <OrbitChoice term={head} sources={sources} cache={cache} auto={{ typed, head, terms }} familyMax={familyMax} above={above}
       onAnswer={(a, h) => onPick(h, a.core ?? [], a)} />
   );
 }
@@ -335,16 +337,17 @@ export function PorteiraShell({ heading, label, onCancel, children }: { heading:
   );
 }
 
-export function FieldChoice({ term, sources, cache, onPick, onCancel }: {
+export function FieldChoice({ term, sources, cache, familyMax, onPick, onCancel }: {
   term: string;
   sources: string[];
   cache: boolean;
+  familyMax?: number;
   onPick: (a: FieldAnswer) => void;
   onCancel: () => void;
 }) {
   return (
     <PorteiraShell heading="O que vamos estudar?" label="Escolher o que a pesquisa estuda" onCancel={onCancel}>
-      <OrbitChoice term={term} sources={sources} cache={cache}
+      <OrbitChoice term={term} sources={sources} cache={cache} familyMax={familyMax}
         onAnswer={(a, h) => onPick(fold(h) !== fold(term) ? { ...a, head: h } : a)} />
     </PorteiraShell>
   );

@@ -67,6 +67,23 @@ def test_auto_without_alternatives_does_not_ask(monkeypatch):
     assert speller.auto_terms("Tenepes", None, []) is None
 
 
+def test_auto_respects_family_max(monkeypatch):
+    from app.thesaurus import service
+
+    calls: list[str] = []
+    _no_ai(monkeypatch, calls)
+    monkeypatch.setattr(service, "lookup", lambda term, sources=None: {
+        "found": True, "docs": 50,
+        "groups": [{"kind": "prefixed", "forms": [{"form": f"p{chr(97 + i)}comunex", "docs": 30 - i} for i in range(20)]}],
+    })
+    monkeypatch.setattr(speller, "_root_heads", lambda head, sources: [])
+    out = speller.check_with_glossary("Comunex", porteira="auto", sources=["lo"], st={"familyMax": 16})
+    fam = [r for r in out["auto"]["terms"] if r["kind"] == "family"]
+    assert len(fam) == 16
+    out_small = speller.check_with_glossary("Comunex", porteira="auto", sources=["lo"], st={"familyMax": 4})
+    assert len([r for r in out_small["auto"]["terms"] if r["kind"] == "family"]) == 4
+
+
 def test_chosen_query_replaces_thesaurus_forms():
     st = {"searchTerms": ["comunexes", "Comunex", "Comunidade Extrafísica", "comunexes"]}
     q, forms = chosen_query("Comunex", "Comunex", st)

@@ -280,7 +280,7 @@ export function ReportView({ research, result, prices }: { research: Research; r
             ...(st.reasoningModel !== undefined ? [["Relação, tabelas e foco", `${st.reasoningModel || model} · ${eff[st.dossieEffort] ?? st.dossieEffort}`]] : []),
             // os demais papéis de IA (Ajustes › Modelos e esforços), nas pesquisas que os gravaram (1.4.178)
             ...AI_ROLES.filter((r) => !OWN_ROWS.includes(r.id) && st[r.model]).map((r) => [r.name, `${st[r.model]} · ${eff[st[r.effort] ?? ""] ?? st[r.effort]}`]),
-            ...(st.aiCanon ? [["Base canônica", `até ${st.aiCanon} trechos · corte da nota ${st.aiCanonCut ?? 3}/10`]] : []),
+            ...(st.aiCanon ? [["Base canônica", `até ${st.aiCanon} trechos · corte da nota ${st.aiCanonCut ?? 2}/10`]] : []),
             ["Tipo de pesquisa", st.searchType],
             ["Obras", st.sources?.length ? `${st.sources.length} selecionadas` : "corpus inteiro"],
             ...(st.porteiraMode ? [["Porteira", ({ grafia: "grafia", variantes: "variantes", auto: "auto" } as Record<string, string>)[st.porteiraMode]]] : []),

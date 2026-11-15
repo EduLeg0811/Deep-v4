@@ -386,14 +386,14 @@ export default function App() {
         <AnimatePresence mode="wait">
           {field ? (
             <FieldChoice key={`field-${field.seq}`} term={field.term} sources={field.sources} cache={settings.llmCache !== false}
-              onPick={pickField} onCancel={cancelChoice} />
+              familyMax={settings.familyMax} onPick={pickField} onCancel={cancelChoice} />
           ) : match ? (
             <TermMatch key="match" typed={match.typed} presence={match.presence} options={match.options} ai={match.ai}
               models={match.models} failed={match.failed} onPick={pickMatch} onCancel={cancelChoice} />
           ) : choice?.auto && (settings.termScope ?? "ask") === "ask" && !choice.answered ? (
             <PorteiraShell key="set-orbit" heading="O que vamos estudar?" label="Escolher o que a pesquisa estuda e os termos da busca" onCancel={cancelChoice}>
               <AutoOrbitChoice typed={choice.typed} head={choice.auto.head} terms={choice.auto.terms}
-                sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false} onPick={pickSet} />
+                sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false} familyMax={settings.familyMax} onPick={pickSet} />
             </PorteiraShell>
           ) : choice?.auto ? (
             <TermSetChoice key="set" typed={choice.typed} head={choice.auto.head} terms={choice.auto.terms} onCancel={cancelChoice}
@@ -401,13 +401,13 @@ export default function App() {
                 // sem as órbitas: com a ideia, a Família do funil é a da lista (1.4.149)
                 const auto = choice.auto!;
                 return pickSet(h, extra, choice.answered || settings.termScope === "literal" ? undefined : {
-                  scope: "campo", familyForms: byDocs(auto.terms.filter((t) => t.kind === "family").map((t) => ({ form: t.term, docs: t.docs })), new Set()).slice(0, 40) });
+                  scope: "campo", familyForms: byDocs(auto.terms.filter((t) => t.kind === "family").map((t) => ({ form: t.term, docs: t.docs })), new Set()).slice(0, Math.max(40, (settings.familyMax ?? 12) * 2)) });
               }} />
           ) : choice ? (
             <TermChoice key="choice" typed={choice.typed} options={choice.options} typedFirst={choice.typedFirst} typedReason={choice.typedReason} multi={choice.multi} cohesion={choice.cohesion} joined={choice.joined} plan={choice.plan} presence={choice.presence} preview={preview} onPick={pickTerm}
               readMissed={choice.readMissed} onRetry={() => start(choice.typed)}
               askField={(settings.termScope ?? "ask") === "ask"} autoNext={choice.autoNext ?? undefined} onPickSet={pickSet} sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false}
-              onPlan={(a) => pickPlan(false, a)} onPlanAll={(a) => pickPlan(true, a)} onCancel={cancelChoice} />
+              familyMax={settings.familyMax} onPlan={(a) => pickPlan(false, a)} onPlanAll={(a) => pickPlan(true, a)} onCancel={cancelChoice} />
           ) : !current ? (
             <motion.div
               key="home"

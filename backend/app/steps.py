@@ -34,17 +34,20 @@ log = logging.getLogger("deepresearch.pipeline")
 
 # Notas da IA (Decisions API) para escolher trechos — ver rerank.py
 EXPLAIN_POOL = 30   # candidatos por obra (melhores por BM25) avaliados quanto ao que acrescentam sobre o conceito
-# a base canônica serve a todos os cards (definição, características, relações, contextos, fenômenos, contrastes):
-# vale o que o trecho acrescenta sobre o conceito em qualquer aspecto, na régua CONTRIB_LEVELS (rerank.py)
-EXPLAIN_Q = ("Quanto este trecho ACRESCENTA sobre o conceito «{term}» — o que é, traços, funcionamento, relações "
-             "com outros conceitos, contextos de uso, exemplos, fenômenos, efeitos ou contrastes —, em vez de apenas "
-             "mencioná-lo ou usá-lo sem dizer nada sobre ele?")
+# a base canônica serve a todos os cards e seções (definição, características, taxologia/escalas, critérios,
+# técnicas, holossoma, relações, contextos, fenômenos, profilaxia e contrastes): vale o que o trecho acrescenta na
+# régua CONTRIB_LEVELS (rerank.py)
+EXPLAIN_Q = ("Quanto este trecho ACRESCENTA sobre o conceito «{term}» — o que é, traços, tipos/modalidades (taxologia), "
+             "escalas ou níveis, critérios, funcionamento, técnicas/procedimentos, repercussões nos veículos (holossoma), "
+             "relações com outros conceitos, contextos de uso, exemplos, fenômenos, efeitos, profilaxia ou contrastes —, "
+             "em vez de apenas mencioná-lo ou usá-lo sem dizer nada sobre ele?")
 # 1.5.008: o trecho que veio por um sinônimo escolhido na porteira (ou pela IA) usa outra palavra; sem dizer isso, a IA
 # dava nota de menção a «a catarse cosmoética é a depuração intencional da consciência» em «decantação» (seção 7.36)
 EXPLAIN_SYN_Q = ("O trecho usa «{form}», que nesta pesquisa vale como outro nome de «{term}», no sentido dado acima. "
-                 "Quanto ele ACRESCENTA sobre esse conceito — o que é, traços, funcionamento, relações com outros "
-                 "conceitos, contextos de uso, exemplos, fenômenos, efeitos ou contrastes —, em vez de apenas mencioná-lo? "
-                 "Se usa «{form}» em outro sentido (o comum, ou o de outra área), é só menção.")
+                 "Quanto ele ACRESCENTA sobre esse conceito — o que é, traços, tipos/modalidades (taxologia), escalas ou "
+                 "níveis, critérios, funcionamento, técnicas, repercussões nos veículos (holossoma), relações com outros "
+                 "conceitos, contextos de uso, exemplos, fenômenos, efeitos, profilaxia ou contrastes —, em vez de apenas "
+                 "mencioná-lo? Se usa «{form}» em outro sentido (o comum, ou o de outra área), é só menção.")
 
 
 def explain_questions(term: str, items: list[dict[str, Any]]) -> list[str]:

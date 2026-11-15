@@ -23,6 +23,7 @@ describe("família pelo radical na porteira", () => {
   it("a nota do anel traz o radical", () => {
     expect(famNote(3, "decant")).toEqual({ fam: "radical decant-" });
     expect(famNote(3, "")).toBeUndefined();
+    expect(famNote(6, "decant", 5)).toEqual({ fam: "radical decant- · o funil lê as 5 mais frequentes" });
   });
 
   it("ordena formas do radical junto com as do tesauro por frequência decrescente", () => {

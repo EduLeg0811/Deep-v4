@@ -107,6 +107,7 @@ type Props = {
   askField?: boolean;
   sources: string[];
   cache: boolean;
+  familyMax?: number;
   /** Porteira em Auto: a lista de termos do digitado; com ela, as órbitas do digitado já trazem os termos da busca. */
   autoNext?: { head: string; terms: AutoTerm[] };
   onPickSet?: (head: string, terms: string[], answer?: FieldAnswer) => void;
@@ -126,7 +127,7 @@ export function TermChoice(props: Props) {
  *  de outro conceito viram uma linha «Você quis dizer…?», que troca o termo do centro.
  *  1.4.157: com a leitura da IA (uma pergunta ou um contexto sobre um conceito), as órbitas são do conceito que ela
  *  leu, não da frase digitada; o botão segue a leitura, e a frase como digitada fica num link. */
-function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel, sources, cache, autoNext, onPickSet }: Props) {
+function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel, sources, cache, familyMax, autoNext, onPickSet }: Props) {
   const read = plan?.term;  // o conceito que a IA leu
   const base = read ?? typed;
   const own = (t: string) => fold(t).includes(fold(base));
@@ -171,10 +172,10 @@ function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel,
   return (
     <PorteiraShell heading="O que vamos estudar?" label="Escolher o que a pesquisa estuda" onCancel={onCancel}>
       {autoNext && onPickSet && !read && center === typed ? (
-        <AutoOrbitChoice key={center} typed={typed} head={autoNext.head} terms={autoNext.terms} sources={sources} cache={cache}
+        <AutoOrbitChoice key={center} typed={typed} head={autoNext.head} terms={autoNext.terms} sources={sources} cache={cache} familyMax={familyMax}
           onPick={onPickSet} above={above} />
       ) : (
-        <OrbitChoice key={center} term={center} sources={sources} cache={cache} extras={fold(center) === fold(base) ? extras : []}
+        <OrbitChoice key={center} term={center} sources={sources} cache={cache} familyMax={familyMax} extras={fold(center) === fold(base) ? extras : []}
           onAnswer={(a, h) => (onRead && onPlan && fold(h) === fold(read!) ? onPlan(a) : onPick(h || center, undefined, a))} above={above} />
       )}
     </PorteiraShell>

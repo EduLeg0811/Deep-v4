@@ -120,6 +120,7 @@ DEFAULTS = {
     # porteira: grafia (só a correção) | variantes (grafia, sinônimos do corpus, glossário) | auto (tudo isso e a
     # lista completa de termos, em que o usuário escolhe o termo-cabeça e o conjunto de busca)
     "porteiraMode": "variantes",
+    "familyMax": 12,  # formas da Família Léxica (Porteira) que o funil do backend lê como apoio (<= ResearchRequest.familyForms)
     # porteira: termo ausente das obras → a IA com busca nos arquivos sugere as formas literais do corpus (sem
     # resultado nas obras, a 2ª tentativa, matchFallbackModel, tenta de novo)
     "porteiraMatchModel": "gpt-6-luna",
@@ -134,7 +135,7 @@ DEFAULTS = {
     "aiPool": 1000,
     "aiTotal": 6000,  # teto da base de entrada somadas as obras (cada obra fica com até aiPool)
     "aiCanon": 400,  # trechos da base canônica (de cada conceito, se forem vários); o verbete entra fixo como T1.
-    "aiCanonCut": 3,  # corte da nota contínua (0–10) para o trecho entrar na base (substitui a nota mínima 1–5)
+    "aiCanonCut": 2,  # corte da nota contínua (0–10) para entrar na base (tolera limítrofes; filtros finos agem depois)
     # aiRelation e aiRelationDef (1.4.204, ADR 0002, decisão 6): viraram o máximo do card da Relação (cards.py)
     # o que a pesquisa estuda (1.4.123): «campo» = a ideia (o campo semântico do termo: o Thesaurus inteiro, os
     # sinônimos de mesmo sentido sugeridos pela IA e a busca semântica do termo) | «literal» = só o termo e as

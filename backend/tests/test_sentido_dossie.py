@@ -113,3 +113,36 @@ def test_polaridade_e_fallback_ontologico():
     data = {"natureza": "neologismo", "ontologia": "processo", "expansao": "", "ponte": "reciclagem", "sentido": "mudar traço"}
     parsed = bridge.parse(data)
     assert parsed["ontologia"] == "processo"
+
+
+def test_corte_janela_taxologia_e_cabecalho_estruturado():
+    from app import bases, blocks, funnel, rerank
+    from app.run_common import structured_about
+
+    # Janela ampliada e recorte ancorado no termo quando aparece no fim do parágrafo
+    assert rerank.PASSAGE_CHARS == 1500
+    long_text = "Cabeçalho do parágrafo. " + ("Contexto introdutório irrelevante. " * 55) + "Na taxologia da depuração energética, distinguem-se 3 tipos essenciais."
+    assert len(long_text) > rerank.PASSAGE_CHARS
+    ex = rerank._excerpt(long_text, "depuração")
+    assert "Cabeçalho do parágrafo." in ex
+    assert "[…]" in ex
+    assert "depuração energética" in ex
+
+    # Aspecto taxologia e critérios nos níveis de contribuição
+    assert "taxologia" in funnel.ASPECTS
+    assert "taxologia" in blocks.BLOCKS["desambiguacao"]["aspects"]
+    assert "taxologia" in blocks.BLOCKS["analogias_campos"]["aspects"]
+    assert any("escala" in lv["description"] and "tipo" in lv["description"] for lv in rerank.CONTRIB_LEVELS)
+
+    # Cabeçalhos estruturados sobre o termo sobem ao corte; parágrafos alheios não sobem
+    assert structured_about({"text": "Taxologia da depuração: 1. Física; 2. Energética."}, "depuração")
+    assert structured_about({"text": "Escala evolutiva de lucidez. Varia em 5 níveis crescentes."}, "lucidez")
+    assert not structured_about({"text": "Holopensene. A depuração ajuda muito."}, "depuração")
+    assert not structured_about({"text": "Assistência. Eis 100 condições: depuração…"}, "depuração")
+    entries = [
+        {"item": {"text": "Taxologia da depuração: 1. Físico; 2. Extrafísico.", "relevance": 0.12}},
+        {"item": {"text": "Holopensene. A depuração ajuda muito.", "relevance": 0.12}},
+    ]
+    bases.title_floor(entries, "depuração", 2)
+    assert entries[0]["item"]["relevance"] == 0.2
+    assert entries[1]["item"]["relevance"] == 0.12

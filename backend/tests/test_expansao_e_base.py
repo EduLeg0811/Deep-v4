@@ -38,7 +38,7 @@ def test_bloco_abaixo_do_minimo_desce_ao_corte_da_canonica():
     strict, weak = blocks.thematic(entries, scores, "analogias_antagonicos")
     assert weak and len(strict) == blocks.BLOCKS["analogias_antagonicos"]["min"]  # completada até o mínimo
     wide, wide_weak = blocks.thematic(entries, scores, "analogias_antagonicos", cut=bases.cut({}))
-    assert not wide_weak and [e["item"]["row"] for e in wide] == [0, 1, 2, 3, 4]  # todos os de nota ≥ 3
+    assert not wide_weak and [e["item"]["row"] for e in wide] == [0, 1, 2, 3, 4, 5]  # todos os de nota ≥ 2 (corte padrão)
 
 
 def test_acepcao_proposta_e_lida_pelos_cards(tmp_path, monkeypatch):

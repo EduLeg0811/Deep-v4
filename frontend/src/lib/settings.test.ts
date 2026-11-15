@@ -116,9 +116,21 @@ describe("modelos e esforços", () => {
     }
     expect(cheap.lexicalPerSource).toBe(DEFAULT_SETTINGS.lexicalPerSource); // só os modelos e esforços mudam
     expect(DEFAULT_SETTINGS.interdisciplinar).toBe(true);
+    expect(DEFAULT_SETTINGS.familyMax).toBe(12);
+    loadSettings();
+    store.set("dr.settings", JSON.stringify({ aiPool: 10, aiCanonCut: 0, familyMax: 99 }));
+    const clamped = loadSettings();
+    expect([clamped.aiPool, clamped.aiCanonCut, clamped.familyMax]).toEqual([50, 1, 40]);
     expect(DEFAULT_SETTINGS.interModel).toBe("gpt-6.1-terra");
     expect(DEFAULT_SETTINGS.interEffort).toBe("high");
     expect(DEFAULT_SETTINGS.interWebSearch).toBe(true);
     expect(AI_ROLES.some((r) => r.id === "interdisciplinar")).toBe(true);
+    expect(DEFAULT_SETTINGS.aiCanonCut).toBe(2);
+    // Migração única dr.migr.cut2: 3 legado vira 2, valor customizado fica
+    store.delete("dr.migr.cut2");
+    store.set("dr.settings", JSON.stringify({ aiCanonCut: 3 }));
+    expect(loadSettings().aiCanonCut).toBe(2);
+    store.set("dr.settings", JSON.stringify({ aiCanonCut: 4 }));
+    expect(loadSettings().aiCanonCut).toBe(4);
   });
 });

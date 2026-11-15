@@ -175,6 +175,36 @@ def listed_in_synonymy(it: dict[str, Any], term: str) -> bool:
     return any(w == own or is_inflection(term, w) for w in (norm(x) for x in _WORDS.findall(text)))
 
 
+_STRUCT_HEAD = (
+    r"(?:taxologia|taxonomia|tipologia|classifica[çc][ãa]o|escala|graduologia|n[íi]veis|crit[ée]rios|"
+    r"criteriologia|paratecnologia|t[ée]cnicas|holossomatologia|parafisiologia|patologia|parapatologia|"
+    r"profilaxia|paraprofilaxia|terap[êe]utica|paraterap[êe]utica|enumerologia|binomiologia|trinomiologia|"
+    r"tetranomiologia|polinomiologia|cosmoeticologia)"
+)
+_STRUCT_DOT_RE = re.compile(rf"^\W*{_STRUCT_HEAD}\b[^.\n]{{0,100}}\.", re.I)
+_STRUCT_COLON_RE = re.compile(rf"^\W*{_STRUCT_HEAD}\b(?:[^.:\n]*\.){{0,1}}[^:\n]{{0,120}}:", re.I)
+
+
+def structured_about(it: dict[str, Any], term: str) -> bool:
+    """Parágrafo estruturado (Taxologia, Escala, Tipologia, Classificação, Criteriologia, Paratecnologia,
+    Holossomatologia, Profilaxia, Enumerologia…) cujo cabeçalho inicial já nomeia o termo pesquisado (ex.:
+    «Taxologia da depuração:», «Escala evolutiva de lucidez.»). Evita perder classificações e escalas curtas
+    mesmo quando a pontuação contínua fica limítrofe."""
+    text = plain(it.get("text") or "")
+    if not text:
+        return False
+    m = _STRUCT_COLON_RE.match(text) or _STRUCT_DOT_RE.match(text)
+    if not m:
+        return False
+    head = m.group(0)
+    own = norm(term)
+    if not own:
+        return False
+    if " " in own:
+        return own in norm(head)
+    return any(w == own or is_inflection(term, w) for w in (norm(x) for x in _WORDS.findall(head)))
+
+
 class _Skipped(Exception):
     pass
 

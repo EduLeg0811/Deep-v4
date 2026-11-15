@@ -318,9 +318,9 @@ function Band({ r0, r1, label, state, onClick }: { r0: number; r1: number; label
 }
 
 /** A lista completa de um anel, abaixo da figura: o cabeçalho liga e desliga o anel; cada palavra, só ela. */
-function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, onFocusHead }: {
+function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, cap, onFocusHead }: {
   layer: Layer; words: OrbWord[]; off: Set<string>; onToggle: (f: string) => void; onRing: (l: Layer) => void; state: RingState; note?: string;
-  overCap?: Set<string>; onFocusHead?: (form: string) => void;
+  overCap?: Set<string>; cap?: number; onFocusHead?: (form: string) => void;
 }) {
   if (!words.length) return null;
   const n = words.filter((w) => !off.has(fold(w.form))).length;
@@ -351,7 +351,7 @@ function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, o
           return (
             <li key={w.form} className="inline-flex items-center gap-0.5">
               <button type="button" onClick={() => onToggle(w.form)} aria-pressed={!isOff}
-                title={`${label}${originNote(w)}${w.docs != null ? ` · ${fmt(w.docs)} ¶` : ""}${capped ? ` · além do teto de ${CAP.fam} formas lidas no funil (desmarque uma acima para incluir)` : ""} · toque para ${isOff ? "pôr" : "tirar"}`}
+                title={`${label}${originNote(w)}${w.docs != null ? ` · ${fmt(w.docs)} ¶` : ""}${capped ? ` · além do teto de ${cap ?? CAP.fam} formas lidas no funil (desmarque uma acima para incluir)` : ""} · toque para ${isOff ? "pôr" : "tirar"}`}
                 className={cx("rounded-full border px-2.5 py-[3px] text-[12.5px] leading-tight transition",
                   isOff ? "border-dashed border-line text-muted line-through opacity-60" : capped ? "bg-surface/60 opacity-65" : "bg-surface",
                   !isOff && (w.origin === "ia" || w.origin.startsWith("radical-")) && "border-dashed")}
@@ -380,7 +380,7 @@ function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, o
 export const STEP_LAYERS: Record<Step, Layer[]> = { literal: ["infl"], campo: ["infl", "fam"], amplo: ["infl", "fam", "syn"] };
 const STEPS: Step[] = ["literal", "campo", "amplo"];
 
-export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, loading, aiError, onRetryAi, onFocusHead, step, onStep, onConfirm, off, onToggle, onRing, above, cta, notes }: {
+export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, loading, aiError, onRetryAi, onFocusHead, step, onStep, onConfirm, off, onToggle, onRing, above, cta, notes, familyMax }: {
   term: string;
   words: OrbWord[];
   termDocs?: number;
@@ -403,7 +403,10 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
   cta?: string;
   /** Uma observação no cabeçalho da lista de um anel (o teto da Família, por exemplo). */
   notes?: Partial<Record<Layer, string>>;
+  /** Teto configurável da camada Família no funil (padrão: CAP.fam = 12). */
+  familyMax?: number;
 }) {
+  const famCap = Math.max(1, familyMax ?? CAP.fam);
   const reduce = useReducedMotion();
   const gid = useId().replace(/:/g, "");
   const root = useRef<HTMLDivElement>(null);
@@ -418,7 +421,7 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
     return !ws.length || n === ws.length ? "all" : n ? "some" : "none";
   };
   const max = Math.max(1, ...words.map((w) => w.docs ?? 0));
-  const shown = { infl: by("infl").slice(0, CAP.infl), fam: by("fam").slice(0, CAP.fam), syn: by("syn").slice(0, CAP.syn) };
+  const shown = { infl: by("infl").slice(0, CAP.infl), fam: by("fam").slice(0, famCap), syn: by("syn").slice(0, CAP.syn) };
   // a letra das pastilhas: 10 a 13,5 conforme os parágrafos (1.4.151: menor)
   const size = (d: number) => 10 + 3.5 * Math.sqrt(d / max);
   // de dentro para fora: o anel que aparece não mexe nas palavras dos de dentro; as que não cabem ficam nas listas
@@ -426,11 +429,11 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
     .filter((_, i) => i < layers.length), max, HALF, true, 6, size, R.term + 7);
   const visible = words.filter((w) => shows(w.layer));
   const outside = visible.length - placed.length;
-  // os parágrafos de cada camada; na Família o backend lê até CAP.fam (`FAMILY_MAX = 12`), então a soma segue o mesmo teto
+  // os parágrafos de cada camada; na Família o backend lê até famCap (`familyMax`, padrão 12), então a soma segue o mesmo teto
   const famAllOn = by("fam").filter(on);
-  const famActive = famAllOn.slice(0, CAP.fam);
+  const famActive = famAllOn.slice(0, famCap);
   const famOverflow = famAllOn.length - famActive.length;
-  const famOverSet = new Set(famAllOn.slice(CAP.fam).map((x) => fold(x.form)));
+  const famOverSet = new Set(famAllOn.slice(famCap).map((x) => fold(x.form)));
   const sum = (l: Layer) => {
     if (!shows(l)) return 0;
     const active = l === "fam" ? famActive : by(l).filter(on);
@@ -632,7 +635,7 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
         <p className="mt-2 text-center text-[12px] text-muted">
           Toque numa palavra para tirá-la ou num anel para tirar o anel inteiro · contorno tracejado: sugerido pela IA
           {outside > 0 && ` · ${outside} ${outside === 1 ? "forma só" : "formas só"} nas listas`}
-          {shows("fam") && famOverflow > 0 && ` · +${famOverflow} além do teto de ${CAP.fam} na Família (não entram no funil)`}
+          {shows("fam") && famOverflow > 0 && ` · +${famOverflow} além do teto de ${famCap} na Família (não entram no funil)`}
         </p>
         {aiError && (
           <div role="status" className="mt-2.5 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-line bg-paper px-3.5 py-2 text-[12px] text-muted">
@@ -676,7 +679,7 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
             <div className={cx("mt-4 grid w-full gap-x-5 gap-y-4 text-left", listLayers.length === 2 && "md:grid-cols-2", listLayers.length === 3 && "md:grid-cols-3")}>
               {listLayers.map((l) => (
                 <RingList key={l} layer={l} words={by(l)} off={off} onToggle={onToggle} onRing={onRing} state={state(l)} note={notes?.[l]}
-                  overCap={l === "fam" ? famOverSet : undefined} onFocusHead={l === "fam" ? onFocusHead : undefined} />
+                  overCap={l === "fam" ? famOverSet : undefined} cap={l === "fam" ? famCap : undefined} onFocusHead={l === "fam" ? onFocusHead : undefined} />
               ))}
             </div>
           );

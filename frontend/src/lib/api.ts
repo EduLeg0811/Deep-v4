@@ -62,11 +62,14 @@ export const api = {
     fetch(`/api/research/${id}/prompts?step=${encodeURIComponent(steps.join(","))}&part=${encodeURIComponent(part)}`)
       .then((r) => json<{ prompts: PromptRow[] }>(r)),
   checkTerm: (term: string, glossaryMode?: GlossaryMode, porteiraMode?: PorteiraMode, sources: string[] = [], interpret = true, timeoutMs = 25_000,
-    models: Record<string, string> = {}, llmCache = true) =>
+    models: Record<string, string> = {}, llmCache = true, familyMax?: number) =>
     fetch("/api/check-term", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ term, glossaryMode, porteiraMode, sources, interpret, ...models, llmCache }),
+      body: JSON.stringify({
+        term, glossaryMode, porteiraMode, sources, interpret, ...models, llmCache,
+        ...(familyMax != null ? { familyMax } : {}),
+      }),
       // a pesquisa não espera a porteira além disso (grafia e sinônimos pela IA, até ~15 s a frio, e as contagens);
       // numa frase ou pergunta, mais (1.4.158): a leitura da IA, a frio, pode passar disso
       signal: AbortSignal.timeout(timeoutMs),

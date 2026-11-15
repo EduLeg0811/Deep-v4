@@ -281,7 +281,7 @@ def assign(input_text: str, term: str, entries: list[Entry]) -> dict[str, list[E
     map_idx: list[int] = []
     choices = [{"value": k} for k in (*TRIAGED, NONE)]
     for e in entries:
-        ex = _excerpt(e["item"].get("text") or "")
+        ex = _excerpt(e["item"].get("text") or "", term)
         key = norm(ex)[:300] or ex
         u = uniq_idx.get(key)
         if u is None:

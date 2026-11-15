@@ -908,6 +908,8 @@ export interface Settings {
   fieldOff?: string[];
   /** A Família que a porteira mostrou (1.4.149): com a ideia, a camada Família do funil. */
   familyForms?: string[];
+  /** Quantas formas da Família Léxica o funil lê como apoio (padrão: 12). */
+  familyMax?: number;
   /** Glossário do MainServer: desligado, só entradas canônicas (conferidas no corpus) ou completo (como antes). */
   glossaryMode: GlossaryMode;
   /** Base canônica: parágrafos avaliados por obra (todos, se a obra tem até tantos), trechos na base; e trechos da relação. */

@@ -47,7 +47,7 @@ BLOCKS: dict[str, dict[str, Any]] = {
                       "faculdade que exerce, o fenômeno que produz, a condição em que aparece) e diz o que os separa?"],
         "levels": _levels("nenhum contraste", "menciona outro termo, sem comparar", "contraste implícito",
                           "diferença dita", "critério de distinção explícito"),
-        "aspects": ("contrapontos", "relacoes", "definicao", "caracteristicas"),
+        "aspects": ("contrapontos", "relacoes", "definicao", "caracteristicas", "taxologia"),
         "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 40,
     },
     "especialidades": {
@@ -65,7 +65,7 @@ BLOCKS: dict[str, dict[str, Any]] = {
                           "o conceito é tratado como objeto da especialidade"),
         # diverse: vagas que vão primeiro a um trecho por especialidade citada (os que só falam da própria
         # especialidade do conceito tiravam nota alta e ocupavam todas as vagas, e as outras não chegavam ao card)
-        "aspects": ("relacoes", "contextos", "definicao"),
+        "aspects": ("relacoes", "contextos", "definicao", "taxologia"),
         "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 12, "diverse": 8,
     },
     "analogias_parafatos": {
@@ -168,7 +168,7 @@ def triage(input_text: str, term: str, entries: list[Entry],
     keys = [k for k in (keys or list(BLOCKS)) if k in BLOCKS]
     if not entries or not keys:
         return {k: [] for k in keys}
-    excerpts = [_excerpt(e["item"].get("text") or "") for e in entries]
+    excerpts = [_excerpt(e["item"].get("text") or "", term) for e in entries]
     norm_keys = [norm(ex)[:300] or ex for ex in excerpts]
     layers = [e["item"].get("layer") or "nucleo" for e in entries]
     use_aspect_filter = len(entries) > ASPECT_FILTER_MIN_ENTRIES

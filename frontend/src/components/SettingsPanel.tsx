@@ -15,7 +15,7 @@ type CardId = "sources" | "porteira" | "search" | "list" | "base" | "writing" | 
  * e abas extras. */
 const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
   sources: [["sources", "obras"], ["encMode", "Enciclopédia"], ["glossaryMode", "glossário"]],
-  porteira: [["porteiraMode", "conferência do termo"], ["termScope", "o que estudar"]],
+  porteira: [["porteiraMode", "conferência do termo"], ["termScope", "o que estudar"], ["familyMax", "formas da família"]],
   search: [
     ["searchType", "tipo"], ["lexicalMatch", "correspondência"], ["lexicalStem", "prefixo"],
     ["semanticMinScore", "similaridade"],
@@ -488,6 +488,9 @@ export function SettingsPanel({
                 { value: "literal", label: "Termo literal" },
               ]} />
           </Block>
+          <Row label="Formas da família no funil" info="Quantas formas da Família Léxica (derivados do mesmo radical mostrados na porteira e na camada Família) o funil do backend lê como apoio no Campo Semântico. Na porteira, as excedentes ficam marcadas como «fora do teto». Padrão: 12.">
+            <Stepper value={settings.familyMax ?? 12} min={1} max={40} onChange={(v) => set("familyMax", v)} />
+          </Row>
         </Group>
       )}
 
@@ -576,8 +579,8 @@ export function SettingsPanel({
             </p>
           )}
           <SubHead title="Escolha dos trechos" />
-          <Row label="Corte da nota (0–10)" info="Nota contínua da IA: quanto o parágrafo acrescenta sobre o conceito (definição, traços, relações, contextos, exemplos, contrastes). Abaixo do corte o trecho fica de fora, mesmo que a base fique menor; quem só menciona o termo (abaixo de 1,5) sai sempre. O verbete, as definições do glossário e as fórmulas «Termo: …» entram sem corte. Vale também para a base da relação e para a aba Busca semântica.">
-            <Stepper value={settings.aiCanonCut ?? 3} min={0} max={10} onChange={(v) => set("aiCanonCut", v)} />
+          <Row label="Corte da nota (1–10)" info="Nota contínua da IA: quanto o parágrafo acrescenta sobre o conceito (definição, taxologias/tipos, escalas, critérios, técnicas, repercussões, contrastes). Abaixo do corte o trecho fica de fora, mesmo que a base fique menor; o piso mínimo real do sistema é 1,5 (quem só menciona o termo sai sempre, portanto 1 equivale a 1,5). O padrão 2 aceita casos limítrofes na entrada para que os filtros finos de blocos, sistematização e síntese façam a seleção depois. O verbete, as definições do glossário, cabeçalhos estruturados sobre o termo e as fórmulas «Termo: …» entram sem corte. Vale também para a base da relação e para a aba Busca semântica.">
+            <Stepper value={Math.max(1, settings.aiCanonCut ?? 2)} min={1} max={10} onChange={(v) => set("aiCanonCut", v)} />
           </Row>
           <Row label="Trechos na base" info="Teto da base canônica (aba Canônica), com mínimo por obra e por aspecto, e com parte do teto para cada camada do léxico (família 25%, vizinhança 15%); o verbete e o glossário entram fixos. A compreensão lê a base inteira (até 200 trechos gerais); cada bloco (Sinonímia, Desambiguação, Especialidades, Analogias) lê só a sua base temática, que a triagem por bloco tira desta base. Teto maior dá mais trechos à triagem e encarece a compreensão. Cada vaga vai para a nota menos a semelhança com os trechos que já entraram: o que diz algo novo passa à frente da paráfrase. Com vários conceitos, a canônica da relação segue o mesmo teto; a base do card da Relação (até 60 parágrafos conjuntos e 10 de cada conceito) é fixa no registro dos cards.">
             <Stepper value={settings.aiCanon ?? 400} min={10} max={2000} step={10} onChange={(v) => set("aiCanon", v)} />

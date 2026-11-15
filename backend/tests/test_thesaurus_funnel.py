@@ -71,3 +71,12 @@ def test_family_layer_follows_porteira(monkeypatch):
     # as marcadas (núcleo) saem antes do teto: o apoio continua com FAMILY_MAX formas
     got = cls.layer_forms(me, "familia", [], {"anticosmoetica", "forma0"})
     assert "Anticosmoética" not in got and "forma0" not in got and len(got) == FAMILY_MAX
+    # com familyMax personalizado nos Ajustes, o funil respeita o novo teto (com e sem Porteira)
+    assert len(cls.layer_forms(SimpleNamespace(st={"familyForms": shown, "familyMax": 5}, term="cosmoética"), "familia", [])) == 5
+    assert len(cls.layer_forms(SimpleNamespace(st={"familyForms": shown, "familyMax": 18}, term="cosmoética"), "familia", [])) == 18
+    seen_limits: list[tuple[str, int]] = []
+    monkeypatch.setattr(run_lexical, "thesaurus_funnel_forms", lambda term, ids, kinds, n: seen_limits.append((term, n)) or [f"f{i}" for i in range(n)])
+    assert len(cls.layer_forms(SimpleNamespace(st={"familyMax": 20}, term="x"), "familia", [])) == 20
+    assert seen_limits[-1] == ("x", 20)
+    cls.layer_forms(SimpleNamespace(st={"familyMax": 20}, term="x"), "vizinhanca", [])
+    assert seen_limits[-1] == ("x", 6)  # vizinhanca segue LAYER_FORMS = 6

@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   comparisonTables: true,
   orchestratorReview: true,
   termScope: "ask",
+  familyMax: 12,
   glossaryMode: "canonical",
   porteiraMode: "variantes",
   porteiraMatchModel: "gpt-6-luna",
@@ -48,7 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   aiPool: 1000,
   aiTotal: 6000,
   aiCanon: 400,
-  aiCanonCut: 3,
+  aiCanonCut: 2,
   reasoningModel: "gpt-6.1-terra",
   compModel: "gpt-6.1-terra",
   compEffort: "medium",
@@ -131,6 +132,13 @@ function migrateStored(stored: Partial<Settings>): boolean {
     localStorage.setItem("dr.migr.hybrid", "1");
     changed = true;
   }
+  if (localStorage.getItem("dr.migr.cut2") !== "1") {
+    if (stored.aiCanonCut === 3) {
+      delete stored.aiCanonCut;
+      changed = true;
+    }
+    localStorage.setItem("dr.migr.cut2", "1");
+  }
   if (localStorage.getItem("dr.defaults.rev") !== DEFAULTS_REVISION) {
     delete stored.sources;
     delete (stored as Record<string, unknown>).graphInReport; // ajuste antigo (grafo no Word), substituído por graphPrefetch
@@ -166,6 +174,13 @@ export function loadSettings(): Settings {
       stored.sources = one;
     }
     const settings = { ...DEFAULT_SETTINGS, ...stored, lexicalQuery: "" };
+    // Alinhamento com os pisos validados pela API (EXPLAIN_POOL = 30, MENTION_FLOOR = 1.5, familyMax 1..40)
+    if (settings.aiPool < 30) { settings.aiPool = 50; migrated = true; }
+    if (settings.aiCanonCut < 1) { settings.aiCanonCut = 1; migrated = true; }
+    if (settings.familyMax != null) {
+      const clamped = Math.max(1, Math.min(40, Math.round(settings.familyMax)));
+      if (clamped !== settings.familyMax) { settings.familyMax = clamped; migrated = true; }
+    }
     if (migrated) localStorage.setItem("dr.settings", JSON.stringify(settings)); // senão o antigo volta ao recarregar
     return settings;
   } catch {

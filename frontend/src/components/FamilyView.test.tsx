@@ -154,7 +154,7 @@ describe("FamilyView", () => {
     expect(html).toContain(">ação</span>");
   });
 
-  it("mapa horizontal inicia com zoom padrão de 65% enquanto o radial mantém 100%", () => {
+  it("mapa horizontal inicia ajustado à janela com respiro (90%) enquanto o radial mantém 100%", () => {
     const radialHtml = renderToStaticMarkup(
       <FamilyView
         research={mockResearch()}
@@ -176,7 +176,7 @@ describe("FamilyView", () => {
         initialMode="horizontal"
       />,
     );
-    expect(horizontalHtml).toContain(">65%</span>");
+    expect(horizontalHtml).toContain(">90%</span>");
     expect(horizontalHtml).toContain("Mapa horizontal da família léxica");
   });
 });

@@ -56,7 +56,7 @@ export const EFFORT_PT: Record<string, string> = {
 
 /** Rótulo de cada ajuste que pode aparecer no verso. */
 export const SETTING_LABELS: Partial<Record<keyof Settings, string>> = {
-  aiCanonCut: "Corte da nota para entrar na base (0–10)",
+  aiCanonCut: "Corte da nota para entrar na base (1–10)",
   aiCanon: "Teto de trechos da base canônica",
   aiPool: "Base de entrada: trechos por obra",
   aiTotal: "Base de entrada: teto somadas as obras",
@@ -80,6 +80,7 @@ export const SETTING_LABELS: Partial<Record<keyof Settings, string>> = {
   searchType: "Tipo de pesquisa",
   lexicalMatch: "Combinação das palavras",
   thesaurusRelated: "Termos relacionados do Thesaurus",
+  familyMax: "Formas da família no funil",
   glossaryMode: "Glossário",
   llmCache: "Cache de respostas",
   showcaseTotal: "Itens das vitrines",

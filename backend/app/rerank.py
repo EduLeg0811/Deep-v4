@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import unicodedata
 from typing import Any, Callable
 
 from . import mainserver as ms
@@ -46,7 +47,7 @@ class Warnings:
 # Avisos (texto para o usuário) quando um refinamento da IA não pôde ser aplicado
 NOISE_FILTER_OFF = "Grafo: filtro de ruído indisponível — pode haver palavras genéricas entre os termos."
 
-PASSAGE_CHARS = 900
+PASSAGE_CHARS = 1500
 TERM_MIN = 0.35  # abaixo disso o candidato é ruído (palavra comum, genérica ou fora do tema)
 
 LEVELS = [
@@ -57,15 +58,17 @@ LEVELS = [
     {"label": "5", "description": "define ou explica o conceito com clareza"},
 ]
 # funil da base canônica: quanto o trecho ACRESCENTA sobre o conceito, em qualquer aspecto (a base serve à definição,
-# mas também às características, relações, contextos, fenômenos e contrastes)
+# mas também às características, taxologia/escalas, critérios, técnicas, holossoma, relações, contextos, fenômenos e contrastes)
 CONTRIB_LEVELS = [
-    {"label": "1", "description": "só menciona o termo, de passagem, ou num título ou lista"},
-    {"label": "2", "description": "usa a palavra no sentido comum ou de passagem, sem caso, traço nem efeito do conceito"},
-    {"label": "3", "description": "traz uma informação sobre o conceito: um traço, uma relação, um contexto, um exemplo, um efeito ou um contraste; "
+    {"label": "1", "description": "só menciona o termo de passagem, em referência bibliográfica ou em tópico solto sem conteúdo conceitual"},
+    {"label": "2", "description": "usa a palavra no sentido comum ou de passagem, sem traço, tipo, escala, critério, caso nem efeito do conceito"},
+    {"label": "3", "description": "traz uma informação relevante sobre o conceito: um traço, tipo ou modalidade, grau em uma escala, critério, técnica, "
+                                  "relação, contexto, repercussão holossomática, exemplo, efeito, profilaxia ou contraste; "
                                   "também quando aplica o conceito a um caso ou objeto («o duplismo é a depuração das relações do passado»: "
                                   "diz a que ele se aplica) ou diz o que ele produz"},
-    {"label": "4", "description": "traz várias informações sobre o conceito, ou uma importante"},
-    {"label": "5", "description": "define ou explica o conceito com clareza"},
+    {"label": "4", "description": "traz várias informações sobre o conceito (ex.: enumera modalidades ou categorias, detalha uma escala ou tipologia, "
+                                  "critérios, técnicas ou múltiplas relações), ou uma explicação importante"},
+    {"label": "5", "description": "define, classifica sistematicamente ou explica o conceito com clareza"},
 ]
 RELEVANCE_LEVELS = [
     {"label": "1", "description": "outro assunto; só coincidência de palavras"},
@@ -114,20 +117,72 @@ def _cut(text: str, n: int) -> str:
     return text if len(text) <= n else text[:n].rsplit(" ", 1)[0] + " […]"
 
 
-def _excerpt(text: str) -> str:
+_INPUT_TERM = re.compile(r"Termo pesquisado:\s*«([^»]+)»")
+
+
+def input_term(input_text: str) -> str:
+    """Extrai o termo pesquisado do preâmbulo padrão (`sense_input`) para centrar excertos longos."""
+    m = _INPUT_TERM.search(input_text or "")
+    return m.group(1).strip() if m else ""
+
+
+def _fold_chars(text: str) -> str:
+    """Normaliza acentos mantendo exatamente o mesmo número de caracteres de `text` (índice 1:1)."""
+    return "".join(
+        next((c for c in unicodedata.normalize("NFD", ch) if unicodedata.category(c) != "Mn"), ch).lower()
+        for ch in text
+    )
+
+
+def _find_anchor(text: str, term: str) -> int | None:
+    q = _fold_chars((term or "").strip())
+    if not q:
+        return None
+    hay = _fold_chars(text)
+    idx = hay.find(q)
+    if idx >= 0:
+        return idx
+    for part in sorted((w for w in re.findall(r"\w+", q) if len(w) >= 4), key=len, reverse=True):
+        p = hay.find(part)
+        if p >= 0:
+            return p
+    return None
+
+
+def _excerpt(text: str, term: str = "") -> str:
+    """Recorte para a Decisions API: preserva até PASSAGE_CHARS; se passar disso e o termo estiver adiante,
+    mantém o cabeçalho inicial (ex.: Taxologia., Escala…) + janela centrada na ocorrência do termo."""
     t = plain(text).replace(" | ", " / ").strip()
-    return t if len(t) <= PASSAGE_CHARS else t[:PASSAGE_CHARS].rsplit(" ", 1)[0] + " […]"
+    if len(t) <= PASSAGE_CHARS:
+        return t
+    idx = _find_anchor(t, term)
+    if idx is not None and idx + len(term.strip()) > PASSAGE_CHARS - 120:
+        head_budget = 460
+        head = t[:head_budget].rsplit(" ", 1)[0] or t[:head_budget]
+        body_budget = max(400, PASSAGE_CHARS - len(head) - 10)
+        start = max(len(head), idx - body_budget // 3)
+        end = min(len(t), start + body_budget)
+        if end == len(t):
+            start = max(len(head), len(t) - body_budget)
+        mid = t[start:end]
+        if start > len(head) and " " in mid:
+            mid = mid.split(" ", 1)[1]
+        if end < len(t) and " " in mid:
+            mid = mid.rsplit(" ", 1)[0]
+        return f"{head} […] {mid}" + (" […]" if end < len(t) else "")
+    return t[:PASSAGE_CHARS].rsplit(" ", 1)[0] + " […]"
 
 
 def rate_passages(input_text: str, question: str, texts: list[str], *,
-                  levels: list[dict[str, str]] | None = None) -> list[float | None] | None:
+                  levels: list[dict[str, str]] | None = None, term: str = "") -> list[float | None] | None:
     """Nota 0–1 (valor esperado da escala) para cada trecho; None no item recusado,
     None no todo se a API falhar."""
     if not texts:
         return []
     lv = levels or LEVELS
+    anchor = term or input_term(input_text)
     questions = [{"type": "score", "name": f"s{i}", "levels": lv,
-                  "instructions": f"{question}\nTrecho: «{_excerpt(t)}»"} for i, t in enumerate(texts)]
+                  "instructions": f"{question}\nTrecho: «{_excerpt(t, anchor)}»"} for i, t in enumerate(texts)]
     try:
         answers = ms.decide(input_text, questions)
     except Exception:  # noqa: BLE001

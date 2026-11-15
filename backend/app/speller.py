@@ -15,6 +15,7 @@ from typing import Any
 
 from . import mainserver as ms
 from .config import DEFAULTS, effort_for, role_model
+from .run_common import FAMILY_MAX
 from .textutil import is_boolean, norm
 
 log = logging.getLogger("deepresearch.speller")
@@ -417,7 +418,8 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
     # Auto: a lista de termos da frase digitada; com conceitos sem conector, ela fica para quando o usuário escolhe
     # a frase como um termo só (a porteira pergunta primeiro como pesquisar)
     if porteira == "auto" and (not parts or (out["multi"] or {}).get("joined")):
-        out["auto"] = auto_terms(out["term"], g, sources or [])
+        family_max = max(1, int((st or {}).get("familyMax") or FAMILY_MAX))
+        out["auto"] = auto_terms(out["term"], g, sources or [], family_max=family_max)
     return out
 
 
@@ -426,7 +428,6 @@ AUTO_CHECKED = ("typed", "variant", "alias", "expansion")  # marcadas de início
 AUTO_PER_HEAD = 10
 AUTO_MAX = 36
 FAMILY_KINDS = ("prefixed", "compound", "derived")  # Família: outros conceitos da mesma raiz, oferecidos desmarcados
-FAMILY_MAX = 12
 FAMILY_MIN_DOCS = 2
 FAMILY_TAIL = 8  # composto com mais que isto além da raiz é junção de palavras («assediadoreslideres»), não derivado
 ROOT_MIN = 5  # raiz mais curta que isto acharia palavras sem parentesco
@@ -471,7 +472,8 @@ def _root_heads(head: str, sources: list[str]) -> list[dict[str, Any]]:
     return [{"term": th.terms[k]["term"], "kind": "family", "docs": counts.get(k)} for k in found]
 
 
-def auto_terms(typed: str, glossary: dict[str, Any] | None, sources: list[str]) -> dict[str, Any] | None:
+def auto_terms(typed: str, glossary: dict[str, Any] | None, sources: list[str],
+               family_max: int = FAMILY_MAX) -> dict[str, Any] | None:
     """Porteira em Auto: todos os termos que a busca poderia usar, com os parágrafos de cada um nas obras
     selecionadas. Os candidatos a termo-cabeça (o digitado, as entradas do glossário e os sinônimos do corpus) e as
     formas do tesauro de cada um (variantes, siglas, expansões e, como «neighbor», sinônimos de outra raiz;
@@ -533,7 +535,7 @@ def auto_terms(typed: str, glossary: dict[str, Any] | None, sources: list[str]) 
             except Exception:  # noqa: BLE001  (sem as contagens, a família fica só com as formas)
                 log.warning("Cabeças da mesma raiz indisponíveis para a porteira", exc_info=True)
             fam.sort(key=lambda f: -(f["docs"] or 0))
-            for f in fam[:FAMILY_MAX]:
+            for f in fam[:max(1, family_max)]:
                 if norm(f["term"]) not in seen:
                     seen.add(norm(f["term"]))
                     rows.append({**f, "of": h["term"]})

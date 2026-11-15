@@ -16,7 +16,7 @@ import re
 from typing import Any
 
 from . import mainserver as ms
-from .rerank import CONTRIB_LEVELS, LEVELS, _excerpt
+from .rerank import CONTRIB_LEVELS, LEVELS, _excerpt, input_term
 from .textutil import norm, plain
 
 log = logging.getLogger("deepresearch.funnel")
@@ -24,10 +24,11 @@ log = logging.getLogger("deepresearch.funnel")
 # aspecto → descrição (vai na pergunta de escolha)
 ASPECTS: dict[str, str] = {
     "definicao": "o que é, natureza, definição",
-    "caracteristicas": "traços, funcionamento, requisitos, condições",
-    "contextos": "aplicação, prática, exemplos, onde e como se manifesta",
+    "caracteristicas": "traços, estrutura, funcionamento, critérios, condições, requisitos e veículos do holossoma",
+    "taxologia": "tipos, modalidades, categorias, classificações, tipologias, escalas, níveis, graus ou fases",
+    "contextos": "aplicação, prática, técnicas, procedimentos, exemplos, onde e como se manifesta",
     "relacoes": "ligação com outros conceitos (causa, efeito, parte, pré-requisito, decorrência)",
-    "contrapontos": "oposições, desvios, bloqueios, erros, o que o conceito não é",
+    "contrapontos": "oposições, desvios, bloqueios, patologias, profilaxia, terapêutica, erros, o que o conceito não é",
     "fenomenos": "parafatos, fenômenos, manifestações e efeitos percebidos",
     "atributos": "posturas, trafores, qualidades e atitudes da consciência",
 }
@@ -36,14 +37,14 @@ ASPECT_MIN = 0.2  # probabilidade mínima para o trecho contar como daquele aspe
 # seção → aspectos que ela busca nos trechos
 SECTION_ASPECTS: dict[str, tuple[str, ...]] = {
     "sinonimologia": ("definicao",),
-    "desambiguacao": ("contrapontos", "relacoes", "definicao"),
+    "desambiguacao": ("contrapontos", "relacoes", "definicao", "taxologia"),
     "especialidades": ("contextos", "relacoes"),
-    "analogias_campos": ("relacoes", "contextos"),
+    "analogias_campos": ("relacoes", "contextos", "taxologia"),
     "analogias_parafatos": ("fenomenos",),
     "analogias_atributos": ("atributos", "caracteristicas"),
     "analogias_antagonicos": ("contrapontos",),
     # as quatro analogias saem de uma chamada só
-    "analogias": ("relacoes", "contextos", "fenomenos", "atributos", "contrapontos"),
+    "analogias": ("relacoes", "contextos", "fenomenos", "atributos", "contrapontos", "taxologia"),
 }
 SECTION_BASE = 5  # trechos de definição que toda seção recebe, como base
 
@@ -51,19 +52,20 @@ Entry = dict[str, Any]  # {"source": rótulo da obra, "indexId": str, "item": it
 
 
 def rate_and_tag(input_text: str, question: str | list[str], texts: list[str], *, aspects: bool = True,
-                 levels: list[dict[str, str]] | None = None) -> list[dict[str, Any]] | None:
+                 levels: list[dict[str, str]] | None = None, term: str = "") -> list[dict[str, Any]] | None:
     """Para cada trecho: {"relevance": 0–1 | None, "aspects": {aspecto: prob}}. None se a API falhar. `question`: a
     mesma para todos, ou uma por trecho (1.5.008: a do trecho que veio por um sinônimo diz a palavra dele).
     Trechos repetidos na chamada (mesma pergunta e mesmo trecho normalizado) são perguntados uma única vez."""
     if not texts:
         return []
     lv = levels or CONTRIB_LEVELS
+    anchor = term or input_term(input_text)
     guide = "Qual aspecto do conceito este trecho aborda PRINCIPALMENTE? " + "; ".join(f"{k} = {v}" for k, v in ASPECTS.items()) + "."
     questions: list[dict[str, Any]] = []
     uniq_idx: dict[tuple[str, str], int] = {}
     map_idx: list[int] = []
     for i, t in enumerate(texts):
-        ex = _excerpt(t)
+        ex = _excerpt(t, anchor)
         q = question[i] if isinstance(question, list) else question
         key = (q, norm(ex)[:300] or ex)
         u = uniq_idx.get(key)
@@ -104,18 +106,19 @@ def apply(items: list[dict[str, Any]], ratings: list[dict[str, Any]] | None) -> 
             it["aspects"] = rt["aspects"]
 
 
-def tag_aspects(input_text: str, entries: list[Entry]) -> None:
+def tag_aspects(input_text: str, entries: list[Entry], term: str = "") -> None:
     """Classifica o aspecto principal apenas dos trechos que ainda não o têm (ex.: os aprovados para a Base Canônica,
     evitando cobrar a pergunta de aspecto sobre os candidatos reprovados no corte da Base de Entrada)."""
     pending = [e for e in entries if not e["item"].get("aspects") and (e["item"].get("text") or "").strip()]
     if not pending:
         return
+    anchor = term or input_term(input_text)
     guide = "Qual aspecto do conceito este trecho aborda PRINCIPALMENTE? " + "; ".join(f"{k} = {v}" for k, v in ASPECTS.items()) + "."
     questions: list[dict[str, Any]] = []
     uniq_idx: dict[str, int] = {}
     map_idx: list[int] = []
     for e in pending:
-        ex = _excerpt(e["item"].get("text") or "")
+        ex = _excerpt(e["item"].get("text") or "", anchor)
         key = norm(ex)[:300] or ex
         u = uniq_idx.get(key)
         if u is None:
@@ -204,8 +207,8 @@ def same_idea(input_text: str, term: str, pairs: list[tuple[Entry, Entry]]) -> s
     if not pairs:
         return set()
     questions = [{"type": "predicate", "name": f"i{n}",
-                  "instructions": f"{IDEA_Q.format(term=term)}\nTrecho A: «{_excerpt(a['item'].get('text') or '')}»\n"
-                                  f"Trecho B: «{_excerpt(b['item'].get('text') or '')}»"}
+                  "instructions": f"{IDEA_Q.format(term=term)}\nTrecho A: «{_excerpt(a['item'].get('text') or '', term)}»\n"
+                                  f"Trecho B: «{_excerpt(b['item'].get('text') or '', term)}»"}
                  for n, (a, b) in enumerate(pairs)]
     try:
         answers = {x.get("name"): x for x in ms.decide(input_text, questions, timeout=ms.DECISIONS_FAST) if isinstance(x, dict)}
@@ -469,7 +472,8 @@ def question_map(input_text: str, questions: list[str], entries: list[Entry], id
         return []
     if not entries:
         return [{"pergunta": q, "ids": [], "scores": {}} for q in questions]
-    excerpts = [_excerpt(e["item"].get("text") or "") for e in entries]
+    anchor = input_term(input_text)
+    excerpts = [_excerpt(e["item"].get("text") or "", anchor) for e in entries]
     norm_keys = [norm(ex)[:300] or ex for ex in excerpts]
     batch: list[dict[str, Any]] = []
     uniq_name: dict[tuple[int, str], str] = {}

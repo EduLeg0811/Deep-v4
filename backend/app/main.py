@@ -157,7 +157,7 @@ class ResearchRequest(_AIRoleFields):
     lexicalStem: bool = DEFAULTS["lexicalStem"]
     ordering: str = DEFAULTS["ordering"]
     displayOrder: str = "source"  # source | relevance
-    sources: list[str] = DEFAULTS["sources"]
+    sources: list[str] = Field(default_factory=lambda: list(DEFAULTS["sources"]), max_length=200)
     graphPrefetch: bool = DEFAULTS["graphPrefetch"]
     # o Dossiê pode ser escolhido isoladamente em Aba em foco
     focusTab: Literal["", "dossie", "aprof", "inter", "cosmo", "neo", "sist", "verbetes", "pensatas"] = DEFAULTS["focusTab"]
@@ -173,12 +173,13 @@ class ResearchRequest(_AIRoleFields):
     fieldOff: list[str] | None = Field(default=None, max_length=120)
     # 1.4.149: a Família que a porteira mostrou (a lista do Auto e a faixa verde das órbitas), da mais frequente à
     # menos; com a ideia, é ela a camada Família do funil (None = a pesquisa a tira do Thesaurus, como antes)
-    familyForms: list[str] | None = Field(default=None, max_length=80)
+    familyForms: list[str] | None = Field(default=None, max_length=120)
+    familyMax: int = Field(default=DEFAULTS["familyMax"], ge=1, le=40)
     glossaryMode: Literal["off", "canonical", "full"] = DEFAULTS["glossaryMode"]
-    aiPool: int = Field(default=DEFAULTS["aiPool"], ge=10, le=5000)
+    aiPool: int = Field(default=DEFAULTS["aiPool"], ge=30, le=5000)
     aiTotal: int = Field(default=DEFAULTS["aiTotal"], ge=100, le=30000)
     aiCanon: int = Field(default=DEFAULTS["aiCanon"], ge=10, le=2000)
-    aiCanonCut: int = Field(default=DEFAULTS["aiCanonCut"], ge=0, le=10)
+    aiCanonCut: int = Field(default=DEFAULTS["aiCanonCut"], ge=1, le=10)
     compItems: int = Field(default=DEFAULTS["compItems"], ge=4, le=30)
     interdisciplinar: bool = DEFAULTS["interdisciplinar"]
     interWebSearch: bool = DEFAULTS["interWebSearch"]
@@ -317,6 +318,7 @@ class CheckTermRequest(BaseModel):
     term: Term = Field(min_length=1, max_length=300)
     porteiraMode: Literal["grafia", "variantes", "auto"] = DEFAULTS["porteiraMode"]
     sources: list[str] = Field(default_factory=list, max_length=200)  # Auto: contagens nas obras selecionadas
+    familyMax: int = Field(default=DEFAULTS["familyMax"], ge=1, le=40)
     glossaryMode: Literal["off", "canonical", "full"] = DEFAULTS["glossaryMode"]
     interpret: bool = True  # a IA lê o que a consulta pede (`plan` na resposta)
     interpretModel: str = DEFAULTS["interpretModel"]
@@ -431,7 +433,7 @@ def search_preview(payload: PreviewRequest) -> dict[str, Any]:
 
 class FieldRequest(BaseModel):
     term: Term = Field(min_length=1, max_length=200)
-    sources: list[str] = Field(default_factory=list, max_length=80)
+    sources: list[str] = Field(default_factory=list, max_length=200)
     llmCache: bool = True
     ai: bool = True  # False: só o Thesaurus (rápido); a porteira pede os sinônimos da IA à parte
     rareModel: str = DEFAULTS["rareModel"]  # Ajustes › Modelos e esforços › Sinônimos do conceito

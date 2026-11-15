@@ -164,7 +164,7 @@ function band(a0: number, a1: number, r0: number, r1: number) {
   return `M${x0},${y0} A${r1},${r1} 0 ${big} 1 ${x1},${y1} L${x2},${y2} A${r0},${r0} 0 ${big} 0 ${x3},${y3} Z`;
 }
 const VIEW = 1000, ZOOM_MIN = 0.4, ZOOM_MAX = 6;
-const HORIZONTAL_INITIAL_ZOOM = 0.65;
+const HORIZONTAL_INITIAL_ZOOM = 0.9; // ajusta à janela deixando respiro nas margens (~5% de cada lado)
 type View = { x: number; y: number; w: number; h: number };
 
 /** Arrastar para mover; o zoom é ajustado apenas pelo controle no rodapé inferior esquerdo. */
@@ -438,11 +438,12 @@ function FamilyHorizontalChart({ f, branches, focus, used, etymon, setHover, set
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const aspect = box.w / (0.82 * box.vh);
+  const maxH = Math.min(0.82 * box.vh, 980);
+  const aspect = box.w / maxH;
 
   const L = useMemo(() => layoutFunnel(branches, expanded, az, aspect), [branches, expanded, az, aspect]);
-  // mantém altura harmônica com o Radial e inicia o diagrama horizontal em 65% de zoom
-  const boxH = Math.round(Math.max(420, Math.min(0.82 * box.vh, (box.w * L.h) / L.w)));
+  // ajusta à janela mantendo altura compatível com o Radial e respiro nas margens
+  const boxH = Math.round(Math.max(420, Math.min(maxH, (box.w * L.h) / L.w)));
   const pz = usePanZoom(L.w, L.h, HORIZONTAL_INITIAL_ZOOM);
   const allLeaves = branches.flatMap((b) => [...b.leaves, ...b.hidden]);
   const maxLeaf = Math.max(1, ...allLeaves.map((l) => l.docs ?? 0));
