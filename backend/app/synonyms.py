@@ -333,14 +333,21 @@ def check_card(term: str, content: str, base: str = "",
         "área-mãe, um conceito vizinho ou irmão, um mecanismo psicológico correlato, uma parte, um tipo, um caso particular, "
         "um código, uma instituição, uma técnica, uma causa, um efeito ou um atributo dele), e não outro nome do mesmo conceito?")} for i, (_, _, name) in enumerate(items)]
     # sem a definição do termo: com ela, o vizinho que a definição cita («megafraternidade») escapava do veto
+    from .bridge import abbreviates
+
+    def _clean_tail(name: str, tail: str) -> str:
+        # A forma por extenso de uma sigla/amálgama («Oficina Extrafísica» para «Ofiex») é composição transparente
+        # da língua comum, não neossinônimo.
+        if " " in name and abbreviates(term, name):
+            return re.sub(r"[ \t]{2,}", " ", _NEO_TAG.sub(" ", tail)).strip()
+        return tail
+
     try:
         answers = ms.decide(STAGE2_INPUT, questions, timeout=ms.DECISIONS_FAST)
     except Exception:  # noqa: BLE001
         log.warning("Conferência da Sinonimologia indisponível; o card fica como veio.", exc_info=True)
         if warn:
             warn("Sinonimologia: conferência automática (Decisions API) indisponível — o card seguiu sem filtro de conceitos distintos.")
-        if not pieces:
-            return content, []
         answers = [{} for _ in items]  # sem a API, só os pedaços da definição saem
     kept, removed = [], []
     for (_, m, name), ans in zip(items, answers):
@@ -348,7 +355,7 @@ def check_card(term: str, content: str, base: str = "",
         if name not in kept_by_author and isinstance(prob, (int, float)) and prob >= CARD_VETO:
             removed.append(name)
             continue
-        kept.append(f"{m.group(1)}{len(kept) + 1:02d}{m.group(3)}{m.group(4)}")
+        kept.append(f"{m.group(1)}{len(kept) + 1:02d}{m.group(3)}{_clean_tail(name, m.group(4))}")
     if removed:
         log.info("Sinonimologia de %r: fora %s", term, removed)
     return "\n".join(kept), pieces + removed

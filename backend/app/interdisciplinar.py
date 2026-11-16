@@ -388,11 +388,12 @@ def run(
             + focus_line(focus or [])
         )
         plan_sys = canon or "Você planeja o mapeamento interdisciplinar do conceito em estudo."
+        plan_effort = "medium" if effort == "high" else effort
         raw_plan = ms.llm(
             plan_sys,
             plan_user,
             model=model,
-            effort=effort,
+            effort=plan_effort,
             verbosity="medium",
             rag=False,
             response_schema=MAP_SCHEMA,
@@ -431,7 +432,7 @@ def run(
                 user_msg,
                 model=model,
                 effort=effort,
-                verbosity="high",
+                verbosity="medium",
                 rag=False,
                 tools=[{"type": "web_search"}] if use_web else None,
                 response_schema=AREA_SCHEMA,

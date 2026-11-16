@@ -8,6 +8,7 @@ from bisect import bisect_left
 from typing import Callable, Iterable, Iterator
 
 import requests
+from requests.adapters import HTTPAdapter
 
 from .config import MAINSERVER_URL
 
@@ -19,6 +20,8 @@ class CorpusStats:
         self.base = base_url.rstrip("/")
         self.timeout = timeout
         self._session = requests.Session()
+        self._session.mount("http://", HTTPAdapter(pool_connections=4, pool_maxsize=32))
+        self._session.mount("https://", HTTPAdapter(pool_connections=4, pool_maxsize=32))
         self._vocab: dict[str, int] | None = None
         self._words: list[str] | None = None
         self._counts: dict[str, int] = {}

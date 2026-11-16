@@ -88,7 +88,7 @@ _LIST: list[Card] = [
          "relacao", conferencias=("citacoes",), por_conceito=False, ajuste="comparisonTables"),
     # Interrelações
     _bloco("analogias_campos", "inter", "Campos", _ANALOGIA),
-    _bloco("especialidades", "inter", "Especialidades", ajuste="interdisciplinar"),
+    _bloco("especialidades", "inter", "Especialidades", (), ajuste="interdisciplinar"),
     Card("par_no_corpus", "inter", "O par no corpus", "visualizacao", "dados", "tela", por_conceito=False),
     # Sistematização
     Card("sistematizacao", "sist", "Sistematização", "conteudo", "canonica", "sistematizacao.run",

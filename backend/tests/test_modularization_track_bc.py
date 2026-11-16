@@ -115,3 +115,44 @@ def test_semantic_overview_cache_e_calibracao_empirica(tmp_path: Path, monkeypat
     assert calls["n"] == 1  # veio determinístico do cache local sem nova chamada RAG
     assert second == first
 
+
+
+def test_phase3_entrada_unification_and_report_graph_modularization():
+    """Fase 3: unificação da Entrada (collect_source_extras) e modularização de report_docx.py e graph.py."""
+    import inspect
+    from pathlib import Path
+    from app import (
+        graph,
+        graph_ai,
+        graph_extract,
+        graph_multi,
+        pipeline,
+        report_docx,
+        report_docx_base,
+        report_docx_renders,
+        report_docx_sections,
+        run_lexical,
+        run_multi,
+    )
+
+    assert hasattr(pipeline.ResearchRun, "collect_source_extras")
+    assert "self.collect_source_extras(" in inspect.getsource(run_lexical.LexicalSteps.form_items)
+    assert "self.collect_source_extras(" in inspect.getsource(run_multi.MultiSteps.form_entrada)
+
+    # Fachada report_docx preserva reexports dos 3 submódulos
+    assert report_docx.Report is report_docx_base.Report
+    assert report_docx.catalog is report_docx_sections.catalog
+    assert report_docx._render_neo is report_docx_renders._render_neo
+    assert report_docx._canon_bases is report_docx_sections._canon_bases
+
+    # Fachada graph preserva reexports de graph_extract, graph_ai e graph_multi
+    assert graph._CANON is graph_extract._CANON
+    assert graph._rank is graph_extract._rank
+    assert graph._assign_themes is graph_ai._assign_themes
+    assert graph._describe is graph_ai._describe
+    assert graph.dossie_relations is graph_ai.dossie_relations
+    assert graph._build_multi is graph_multi._build_multi
+
+    app_dir = Path(report_docx.__file__).resolve().parent
+    assert len((app_dir / "report_docx.py").read_text(encoding="utf-8").splitlines()) < 300
+    assert len((app_dir / "graph.py").read_text(encoding="utf-8").splitlines()) < 600

@@ -694,6 +694,145 @@ def test_synonym_base_inclui_marcadores_de_sinonimia_e_prompts_fortalecidos(monk
     assert out["weak"] is False
 
 
+def test_auditoria_conteudo_prompts_c1_a_c10(monkeypatch):
+    from types import SimpleNamespace
+    from app import (
+        bridge,
+        cards,
+        corpus_sense,
+        family,
+        neology,
+        prompts_cards,
+        prompts_common,
+        review,
+        synonyms,
+    )
+
+    # C1 & C5: review.SYSTEM e review.GOALS alinham Síntese teática no dossiê e contrato real de especialidades
+    assert "Síntese teática" in review.SYSTEM
+    assert "Síntese teática" in review.GOALS["dossie"]
+    assert "especialidades" in review.GOALS
+    assert "áreas externas" in review.GOALS["especialidades"]
+    assert cards.CARDS["especialidades"].conferencias == ()
+
+    # C2: refação que esvazia legitimamente um card defeituoso (com EMPTY_NOTE) substitui o card antigo
+    fake_run = SimpleNamespace(
+        term="paraconexão",
+        st={"model": "m"},
+        r={"cardRuns": {}},
+        feed_lock=threading.Lock(),
+        warnings=set(),
+        tagged=lambda *a, **k: [],
+        job=SimpleNamespace(step=lambda *a, **k: None, detail=lambda *a, **k: None),
+    )
+    monkeypatch.setattr(review, "ask", lambda *a, **k: [
+        {"card": "analogias_parafatos", "veredito": "refazer", "motivo": "Itens impróprios", "instrucao": "Remova todos os itens e deixe o card vazio."},
+    ])
+    live_cards = {
+        "analogias_parafatos": {"label": "Parafatos", "content": "- **Item errado:** texto [T1].", "note": ""},
+    }
+
+    def redo_empty(_instr: str):
+        p = {"label": "Parafatos", "content": "", "note": "", "error": None, "ms": 5}
+        cards.mark_empty(p)
+        return p
+
+    review.run_review(fake_run, "paraconexão", "", live_cards, {"analogias_parafatos": redo_empty}, "")
+    assert live_cards["analogias_parafatos"]["content"] == ""
+    assert live_cards["analogias_parafatos"]["note"] == cards.EMPTY_NOTE
+
+    # C3: article_from reconhece terminação -xão, plurais («as paraconexões») e voto único sem empate
+    assert prompts_common.article_from("paraconexão", ["As paraconexões interassistenciais [T1]."]) == "A"
+    assert prompts_common.article_from("paraconexão", []) == "A"
+    assert prompts_common.article_from("retroconexão", []) == "A"
+
+    # C4: summary de termos_associados filtra hits apenas para itens exibidos em `items` (sem a reserva `contentMore`)
+    assoc_payload = {
+        "content": "**01. Parapsiquismo:** desc.",
+        "items": [{"term": "Parapsiquismo", "desc": "desc."}],
+        "hits": {"Parapsiquismo": ["T1", "T2"], "ReservaOculta": ["T9"]},
+    }
+    s_assoc = review.summary("termos_associados", assoc_payload, review.goal_of("termos_associados"), True)
+    assert s_assoc["trechosPorItem"] == {"Parapsiquismo": ["T1", "T2"]}
+    assert "ReservaOculta" not in s_assoc["trechosPorItem"]
+
+    # C6 & C8: acentuação de -xão/-xões, derivado sufixal de termo prefixado e filtro de derivados comuns da base
+    assert family.display("paraconexoes", "conexao", "conexão", {}) == "paraconexões"
+    assert family.display("retroconexao", "conexao", "conexão", {}) == "retroconexão"
+    fam_para = {
+        "word": "conexao",
+        "members": [
+            {"form": "paraconexao", "term": "paraconexão", "docs": 5, "kind": "prefixo", "prefixes": ["para"], "suffix": None, "head": True},
+            {"form": "paraconexiologia", "term": "paraconexiologia", "docs": 1, "kind": "prefixo", "prefixes": ["para"], "suffix": "ologia"},
+            {"form": "interparaconexao", "term": "interparaconexão", "docs": 1, "kind": "prefixo", "prefixes": ["inter", "para"], "suffix": None},
+            {"form": "desconexao", "term": "desconexão", "docs": 29, "kind": "prefixo", "prefixes": ["des"], "suffix": None},
+            {"form": "conexoes", "term": "conexões", "docs": 55, "kind": "sufixo", "prefixes": [], "suffix": "?"},
+        ],
+    }
+    der_para = neology.derived("paraconexão", fam_para, {})
+    by_f = {d["form"]: d for d in der_para}
+    assert "desconexao" not in by_f
+    assert "conexoes" not in by_f
+    assert by_f["paraconexiologia"]["kind"] == "sufixo"
+    assert by_f["paraconexiologia"]["prefixes"] == []
+    assert by_f["interparaconexao"]["kind"] == "prefixo"
+
+    fam_auto = {
+        "word": "organizacao",
+        "members": [
+            {"form": "autorganizacao", "term": "autorganização", "docs": 300, "kind": "prefixo", "prefixes": ["auto"], "suffix": None, "head": True},
+            {"form": "autorganizada", "term": "autorganizada", "docs": 89, "kind": "prefixo", "prefixes": ["auto"], "suffix": None},
+            {"form": "autooganizacao", "term": "autooganização", "docs": 1, "kind": "prefixo", "prefixes": ["auto"], "suffix": None},
+            {"form": "autorganizaciologia", "term": "autorganizaciologia", "docs": 7, "kind": "prefixo", "prefixes": ["auto"], "suffix": "ologia"},
+        ],
+    }
+    der_auto = {d["form"]: d for d in neology.derived("autorganização", fam_auto, {})}
+    assert "autorganizada" not in der_auto
+    assert "autooganizacao" not in der_auto
+    assert der_auto["autorganizaciologia"]["kind"] == "sufixo"
+
+    etym_text, _ = neology.split_etymology("**Nature:** neologismo da Conscienciologia.\n\n**Formação no corpus:**\n- **para-**: extrafísico.")
+    assert etym_text.startswith("**Natureza:**")
+
+    # C7: desambiguacao veda [T#] em vies/contraste no prompt e remove [T#] em vies/contraste no renderizador
+    task_desamb = prompts_cards.module_task("desambiguacao", "Ofiex", cite=True)
+    assert '"vies" e "contraste" ficam sem citação [T#]' in task_desamb
+    md_desamb = prompts_cards._desambiguacao_md({
+        "acepcoes": [{
+            "descricao": "acepção técnica",
+            "sentido": "contraste com oficina comum.",
+            "termos": [
+                {"termo": "Ofiex", "nao_e": "", "diferenca": "oficina extrafísica assistencial [T1].", "vies": ""},
+                {"termo": "Tenepes", "nao_e": "não é tarefa individual sem amparador fixo [T2].", "diferenca": "a tenepes é pré-requisito da ofiex [T2].", "vies": "confundir os dois [T2]."},
+            ],
+            "contraste": "critério de escolha [T1].",
+        }],
+    })
+    assert "contraste com oficina comum." in md_desamb
+    assert "[T1]" in md_desamb and "[T2]" in md_desamb
+    assert "*Viés:* confundir os dois." in md_desamb
+    assert "**Contraste essencial:** critério de escolha." in md_desamb
+
+    # C9: concordância em bridge.line e limpeza de (neossinônimo) na expansão por extenso da sigla/amálgama
+    b_ofiex = {"nature": "sigla", "expansion": "oficina extrafísica", "bridge": "oficina espiritual", "sense": "oficina"}
+    assert "tradução consagrada)" in bridge.line("traducao", b_ofiex, "Ofiex")
+    assert "sinônimos consagrados)" in bridge.line("sinonimia", b_ofiex, "Ofiex")
+    monkeypatch.setattr(synonyms.ms, "decide", lambda *a, **k: [{"probability": 0.1}, {"probability": 0.1}])
+    cleaned_syn, _ = synonyms.check_card(
+        "Ofiex",
+        "01. **Oficina Extrafísica** (neossinônimo) [T1]\n02. **Autofiex** (neossinônimo) [T2]",
+        base="A ofiex (oficina extrafísica) ou autofiex.",
+    )
+    assert "**Oficina Extrafísica** [T1]" in cleaned_syn
+    assert "**Autofiex** (neossinônimo) [T2]" in cleaned_syn
+
+    # C10: corpus_sense.sense_text com has_glossary=True evita contradição «sem definição do termo isolado»
+    cs_fallback = {"items": [], "more": [{"source": "EC", "page": "10", "text": "Aplicação da paraconexão.", "trait": True}]}
+    assert "complementares" in corpus_sense.sense_text(cs_fallback, has_glossary=True)
+    assert "sem definição do termo isolado" in corpus_sense.sense_text(cs_fallback, has_glossary=False)
+
+
+
 
 
 

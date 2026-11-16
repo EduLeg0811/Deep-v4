@@ -82,8 +82,9 @@ SUFFIX_INFO["?"] = {"label": "outras", "meaning": "derivações sem sufixo catal
 # acentos dos finais mais comuns (as formas do tesauro vêm sem acento)
 _ACCENTS = sorted([
     ("ologico", "ológico"), ("ologica", "ológica"), ("ologo", "ólogo"), ("ologa", "óloga"),
-    ("encia", "ência"), ("ancia", "ância"), ("cao", "ção"), ("coes", "ções"), ("istico", "ístico"),
-    ("istica", "ística"), ("avel", "ável"), ("aveis", "áveis"), ("ivel", "ível"), ("iveis", "íveis"),
+    ("encia", "ência"), ("ancia", "ância"), ("cao", "ção"), ("coes", "ções"),
+    ("xao", "xão"), ("xoes", "xões"), ("sao", "são"), ("soes", "sões"),
+    ("istico", "ístico"), ("istica", "ística"), ("avel", "ável"), ("aveis", "áveis"), ("ivel", "ível"), ("iveis", "íveis"),
     ("edio", "édio"), ("exis", "éxis"), ("fisico", "físico"), ("fisica", "física"),
 ], key=lambda x: -len(x[0]))
 
@@ -435,6 +436,8 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
     root = root_of(base_word, variants)
     head_tail = base_word[len(root):] if base_word.startswith(root) else ""
     base_tails = {head_tail, _singular(head_tail), head_tail + "s", ""}
+    if head_tail.endswith("ao"):
+        base_tails |= {head_tail[:-2] + "oes", head_tail[:-2] + "aes"}
 
     # candidatos: as formas da cabeça e da base (variantes, prefixados, derivados) e os termos-cabeça da mesma raiz
     cand: dict[str, dict[str, Any]] = {}

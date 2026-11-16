@@ -170,12 +170,18 @@ class ConceptSteps:
         self.start_review_step(part)
         got = self.card_redo.get(term) or {}
         redo = dict(got.get("redo") or {})
-        cards = {k: p for k, p in (slot.get("modules") or {}).items()
-                 if k in cards_mod.CARDS and cards_mod.CARDS[k].categoria == "conteudo"}
+        cards: dict[str, dict[str, Any]] = {}
         if slot.get("dossie") or slot.get("dossieNote"):
             # `focus`: os trechos que o dossiê realmente leu (fixos + temática geral), para a revisão conferir os [T#]
             cards["dossie"] = {"content": slot.get("dossie") or "", "note": slot.get("dossieNote") or "",
                                "focus": list(base.get("text_ids") or base.get("ids") or [])}
+        mods = slot.get("modules") or {}
+        for k, p in mods.items():
+            if k != "termos_associados" and k in cards_mod.CARDS and cards_mod.CARDS[k].categoria == "conteudo":
+                cards[k] = p
+        if "termos_associados" in mods and "termos_associados" in cards_mod.CARDS:
+            cards["termos_associados"] = mods["termos_associados"]
+        if slot.get("dossie") or slot.get("dossieNote"):
             if slot.get("dossie"):
                 def redo_dossie(instr: str, secs: list[str] | None = None) -> None:
                     canon = prefix + review_mod.instruction(instr)
@@ -210,8 +216,12 @@ class ConceptSteps:
         if not part and (acep := acepcao_mod.line(self.st).strip()):
             objective = f"{objective} {acep}".strip()
         items = (base.get("public") or {}).get("items") or []
+        passages = {
+            x["id"]: str((self.bank.get(x["id"]) or x).get("text") or "")
+            for x in items if x.get("id")
+        }
         info = review_mod.run_review(self, term, part, cards, redo, objective,
-                                     passages={x["id"]: str(x.get("text") or "") for x in items if x.get("id")},
+                                     passages=passages,
                                      fixed={x["id"] for x in items if x.get("pinned") and x.get("id")},
                                      on_stage=lambda m: self._review_stage(m, part))
         # o veredito dos cards que não estão em `modules` (o verso deles o lê em cardRuns; o dossiê, também aqui)
@@ -594,7 +604,7 @@ class ConceptSteps:
                     term, st, self.tagged(f"secao:{unit}"),
                     canon=prefix, sense=sense, extra=extras(unit, items=False) + more,
                     focus=f_ids, bank=bank, no_evidence=no_evidence,
-                    th_text=_entries_text(base["entries"], bank) if bank is not None else "",
+                    th_text=base.get("text") or (_entries_text(base["entries"], bank) if bank is not None else ""),
                     thematic_meta={"focus": f_ids} if f_ids else None,
                 )
             return _module_payload(unit, term, st, self.tagged(f"secao:{unit}"), canon=prefix,
@@ -629,9 +639,13 @@ class ConceptSteps:
         themes = None if themes_fut is None or not themes_fut.done() or themes_fut.exception() else themes_fut.result()
         redo: dict[str, Any] = {}
 
-        def _keep_if_valid(k: str, payload: dict[str, Any]) -> dict[str, Any]:
+        def _keep_if_valid(k: str, payload: dict[str, Any], instr: str = "") -> dict[str, Any]:
             old = made.get(k) or {}
             old_has = bool(str(old.get("content") or "").strip())
+            if not payload.get("error") and not str(payload.get("content") or "").strip():
+                if review_mod.allows_empty_redo(instr, payload):
+                    cards_mod.mark_empty(payload)
+                    payload["clearedByReview"] = True
             if old_has and (payload.get("error") or (not str(payload.get("content") or "").strip() and not payload.get("note"))):
                 put(k, old)
                 return old
@@ -643,12 +657,12 @@ class ConceptSteps:
             payload = thematic(k, f"secao:{k}", extras(k) + review_mod.instruction(instr, cur), wide=True)
             if k == "analogias_campos":
                 lead({k: payload})
-            return _keep_if_valid(k, payload)
+            return _keep_if_valid(k, payload, instr)
 
         def redo_content(k: str, instr: str) -> dict[str, Any]:
             cur = str((made.get(k) or {}).get("content") or "")
             payload = content(k, instr, cur)
-            return _keep_if_valid(k, payload)
+            return _keep_if_valid(k, payload, instr)
 
         def redo_assoc(instr: str) -> dict[str, Any]:
             # 1.4.226: os Termos Associados (base do corpus, sem a triagem) refazem o levantamento com a instrução

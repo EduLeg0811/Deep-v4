@@ -256,9 +256,12 @@ _SCRIPT_LANGS = {"chines", "grego", "sanscrito"}  # escrita original e translite
 
 
 
+_MISPLACED_CITE = re.compile(r"\s*\[T\d+(?:\s*[,;]\s*T?\d+)*\]")
+
+
 def _vies(t: dict[str, Any]) -> str:
     """O viés de leitura de um termo próximo, depois da nuance (1.4.222): « *Viés:* …»."""
-    v = str(t.get("vies") or "").strip()
+    v = _MISPLACED_CITE.sub("", str(t.get("vies") or "")).strip()
     return f" *Viés:* {v}" if v else ""
 
 
@@ -285,8 +288,9 @@ def _desambiguacao_md(data: dict[str, Any]) -> str:
         lines = [x for x in (_near_line(t) for t in termos) if x]
         block = [f"### {i}. {_cap(desc)}", *([f"**Sentido:** {sentido}"] if sentido else []),
                  *(["**Termos próximos:** " + ", ".join(near)] if near else []), *(["\n".join(lines)] if lines else [])]
-        if str(ac.get("contraste") or "").strip():
-            block.append(f"**Contraste essencial:** {str(ac['contraste']).strip()}")
+        contraste = _MISPLACED_CITE.sub("", str(ac.get("contraste") or "")).strip()
+        if contraste:
+            block.append(f"**Contraste essencial:** {contraste}")
         out.append("\n\n".join(block))
     return "\n\n".join(out)
 
@@ -363,7 +367,7 @@ JSON_CARDS: dict[str, dict[str, Any]] = {
     "desambiguacao": {
         "fields": """Campos da resposta (JSON):
 "acepcoes": 1 a 3 itens {"descricao": descrição sucinta da acepção; "sentido": o contraste com o sentido comum da palavra (no neologismo, com a palavra-base), em uma ou duas frases; "termos": 1 a 7 itens {"termo": o termo consultado (primeiro) e cada palavra, conceito ou fenômeno próximo que passa no teste; "nao_e": em cada próximo, o que o termo NÃO é frente a ele, em uma frase; no termo consultado, vazio; "diferenca": no termo consultado, o significado e o uso distintivo; em cada próximo, a nuance que os separa, específica dele e sempre com a citação [T#]; "vies": em cada próximo, o viés de leitura (o engano de tomá-lo pelo termo e o que se perde); no termo consultado, vazio}; "contraste": critério prático de distinção (o «contraste essencial»)}
-Os campos "nao_e", "diferenca" e "vies" começam com letra minúscula (salvo nome próprio ou sigla); as citações [T#] vão no fim do texto do campo que vem da base (o sentido comum da palavra fica sem citação).""",
+Os campos "nao_e", "diferenca" e "vies" começam com letra minúscula (salvo nome próprio ou sigla); as citações [T#] vão no fim do texto do campo que vem da base (o sentido comum da palavra, "vies" e "contraste" ficam sem citação [T#]).""",
         "schema": _obj({"acepcoes": _items({"descricao": _TEXT, "sentido": _TEXT,
                                             "termos": _items({"termo": _TEXT, "nao_e": _TEXT, "diferenca": _TEXT,
                                                               "vies": _TEXT}),

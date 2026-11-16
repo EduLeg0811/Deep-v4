@@ -93,7 +93,7 @@ class CitationBank:
             pending_keys.append(ckey)
             questions.append({
                 "type": "predicate", "name": f"c{i}",
-                "instructions": f"{SUPPORT_Q}\nAfirmação: «{claim}»\nTrecho: «{_excerpt(self.get(cid)['text'])}»",
+                "instructions": f"{SUPPORT_Q}\nAfirmação: «{claim}»\nTrecho: «{_excerpt(self.get(cid)['text'], claim)}»",
             })
         if questions:
             from . import mainserver as ms  # tardio: o banco não depende do servidor para numerar

@@ -155,7 +155,7 @@ def line(key: str, b: dict[str, str] | None, term: str) -> str:
             return ""
         verb = "Liste os sinônimos" if key == "sinonimia" else "Traduza"
         tail = (f"{verb} do equivalente na língua comum, «{ponte}», que resume a ideia do termo (o termo mesmo não tem "
-                f"{'sinônimos' if key == 'sinonimia' else 'tradução'} consagrados).")
+                f"{'sinônimos consagrados' if key == 'sinonimia' else 'tradução consagrada'}).")
     elif b["expansion"]:  # etimologia e cognatos: na sigla, a forma por extenso
         tail = (f"Analise a formação da forma por extenso, «{b['expansion']}», e diga que «{term}» é a {of} dela."
                 if key == "etimologia" else f"Liste os cognatos da palavra principal da forma por extenso, «{b['expansion']}».")

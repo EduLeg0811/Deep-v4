@@ -252,6 +252,45 @@ class LexicalSteps:
         n_forms = limit if layer == "familia" else LAYER_FORMS
         return [f for f in thesaurus_funnel_forms(self.term, ids, LAYER_KINDS[layer], n_forms) if norm(f) not in picked]
 
+    def collect_source_extras(
+        self,
+        src: dict[str, Any],
+        term: str,
+        groups: list[tuple[str, list[str], int]],
+        seen_rows: set[int],
+        *,
+        sem_rows: list[dict[str, Any]] | None = None,
+        pats: Any = None,
+    ) -> list[dict[str, Any]]:
+        """Coleta unificada de parágrafos extras de uma obra (formas do Thesaurus, camadas, sinônimos e semântica do
+        conceito), com marcação de sinonímia, `own_term` (1.5.006) e enriquecimento de continuidade (`clusters`).
+        Compartilhada entre o conceito único (`form_items`) e cada parte do multiconceito (`run_multi.form_entrada`)."""
+        off = rare.off_forms(self.st)
+        seen = set(seen_rows)
+        items = [it for layer, forms, take in groups
+                 for it in self.form_rows(src, layer, [f for f in forms if norm(f) not in off], take, seen)]
+        for it in items:
+            if it.get("layer") == "sinonimos":
+                it["via"] = "sinonimo"
+        own_term(items, term)  # 1.5.006
+        if sem_rows:
+            texts = {rare.text_key(it["text"]) for it in items}
+            use_pats = pats if pats is not None else self.pats
+            for k, row in enumerate(sem_rows, start=1):
+                if rare.row_index(row) != src["indexId"]:
+                    continue
+                it = _lexical_item(row, EXTRA_RANK + 500 + k, use_pats)
+                key = rare.text_key(it["text"])
+                if (it["row"] and it["row"] in seen) or key in texts:
+                    continue
+                seen.add(it["row"])
+                texts.add(key)
+                it.update(via="semantic", form=term)
+                items.append(it)
+        if items:
+            clusters.enrich_items(src["indexId"], items, st=self.st)
+        return items
+
     def form_items(self, src: dict[str, Any], seen_rows: set[int]) -> list[dict[str, Any]]:
         """Parágrafos das formas do Thesaurus nesta obra (os que o termo não trouxe), já com nota e aspecto: as do
         núcleo (variantes, siglas) e as da Família e da Vizinhança, marcadas pela camada."""
@@ -268,30 +307,11 @@ class LexicalSteps:
         syn = [x["form"] for x in info.get("synonyms") or []]
         if syn:
             groups.append(("sinonimos", syn, LAYER_EXTRA))
-        off = rare.off_forms(self.st)  # desmarcadas na porteira
-        seen = set(seen_rows)
-        items = [it for layer, forms, take in groups
-                 for it in self.form_rows(src, layer, [f for f in forms if norm(f) not in off], take, seen)]
-        for it in items:
-            if it.get("layer") == "sinonimos":
-                it["via"] = "sinonimo"
-        own_term(items, self.term)  # 1.5.006
-        # a busca semântica do termo raro: os trechos desta obra que a léxica não trouxe
-        texts = {rare.text_key(it["text"]) for it in items}
-        for k, row in enumerate(info.get("semantic") or [], start=1):
-            if rare.row_index(row) != src["indexId"]:
-                continue
-            it = _lexical_item(row, EXTRA_RANK + 500 + k, self.pats)
-            key = rare.text_key(it["text"])
-            if (it["row"] and it["row"] in seen) or key in texts:
-                continue
-            seen.add(it["row"])
-            texts.add(key)
-            it.update(via="semantic", form=self.term)
-            items.append(it)
+        items = self.collect_source_extras(
+            src, self.term, groups, seen_rows, sem_rows=info.get("semantic") or [], pats=self.pats,
+        )
         if not items:
             return []
-        clusters.enrich_items(src["indexId"], items, st=self.st)
         funnel.apply(items, funnel.rate_and_tag(self.focused(self.sense_ready()), explain_questions(self.term, items),
                                                 [clusters.item_text(it) for it in items], aspects=False))
         return items
@@ -390,8 +410,8 @@ class LexicalSteps:
         extra = self.form_items(src, {it["row"] for it in rated})
         self.lex_tick()
         label = _pretty_label(src["label"])
-        with self.feed_lock:  # candidatos do funil: o dossiê e as seções escolhem entre eles
-            self.entrada += [{"source": label, "indexId": src["indexId"], "item": it} for it in rated + extra]
+        with self.feed_lock:  # candidatos do funil: o dossiê e as seções escolhem entre eles (cópia isolada da lista léxica)
+            self.entrada += [{"source": label, "indexId": src["indexId"], "item": dict(it)} for it in rated + extra]
             self.forms_extra += len(extra)
         return {"src": src, "data": data, "items": items, "reserve": reserve}
 

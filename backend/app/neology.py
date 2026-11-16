@@ -491,23 +491,49 @@ def locutions_note(term: str, keyed: list[tuple[str, str]]) -> str:
             "definição do termo diz o que é comum a elas, e cada locução entra como uma das aplicações dele.")
 
 # -- neologismos derivados -----------------------------------------------------------------------------------------
+_NEO_PREFIXES = frozenset({
+    "para", "auto", "hetero", "holo", "mega", "maxi", "mini", "orto", "pato",
+    "cosmo", "pluri", "multi", "poli", "omni", "intra", "extra", "retro", "neo",
+})
+_NEO_SUFFIXES = frozenset({"ologia", "ologico", "ologo"})
+
+
 def derived(term: str, fam: dict[str, Any], by_src: dict[str, dict[str, int]]) -> list[dict[str, Any]]:
     """Os parentes de forma que a família léxica classificou por prefixo ou sufixo, com a obra mais antiga (com ano)."""
     out = []
+    base_word = str(fam.get("word") or "")
+    head_member = next((m for m in (fam.get("members") or []) if m.get("head")), None)
+    head_pre = list((head_member or {}).get("prefixes") or [])
+    norm_term_oo = norm(term).replace("oo", "o")
     for m in fam.get("members") or []:
         if m.get("head") or m.get("kind") not in DERIVED_KINDS or int(m.get("docs") or 0) <= 0:
             continue
-        if is_inflection(term, m["form"]) or m.get("hyphen"):
-            continue  # flexão, ou composto com hífen («paradireito-paradever»): não é neologismo derivado
-        if m.get("fromCorpus") and m.get("kind") != "prefixo":
+        form = str(m["form"])
+        if is_inflection(term, form) or (base_word and is_inflection(base_word, form)) or m.get("hyphen"):
+            continue  # flexão do termo ou da palavra-base, ou composto com hífen: não é neologismo derivado
+        if norm(form).replace("oo", "o") == norm_term_oo:
+            continue  # variante ortográfica com vogal dobrada («autooganização» vs «autorganização»)
+        kind = str(m.get("kind") or "")
+        pre = list(m.get("prefixes") or [])
+        suf = m.get("suffix")
+        if kind == "sufixo" and suf in (None, "?"):
+            continue
+        if head_pre:
+            if pre == head_pre:
+                if not suf or suf == "?":
+                    continue  # flexão participial/adjetiva com o mesmo prefixo («autorganizada»)
+                kind, pre = "sufixo", []
+            elif not (any(p in _NEO_PREFIXES for p in pre) or suf in _NEO_SUFFIXES):
+                continue  # derivado comum da palavra-base («desconexão», «interconexão», «reorganização»)
+        if m.get("fromCorpus") and kind != "prefixo":
             # 1.5.000: a palavra comum da mesma raiz, só do vocabulário do corpus (decantar; «decantada», de exaltar),
             # não é neologismo; a prefixada que o tesauro não conhece (interparacerebralidade) é, e fica
             continue
         years = sorted((source_year(s), source_order(s), s) for s, c in by_src.items()
-                       if (c or {}).get(m["form"], 0) and source_year(s))
-        out.append({"form": m["form"], "term": m.get("term") or m["form"], "docs": int(m["docs"]), "kind": m["kind"],
-                    "prefixes": m.get("prefixes") or [], "suffix": m.get("suffix"),
-                    "polarity": infer_item_polarity(m["form"]),
+                       if (c or {}).get(form, 0) and source_year(s))
+        out.append({"form": form, "term": m.get("term") or form, "docs": int(m["docs"]), "kind": kind,
+                    "prefixes": pre, "suffix": suf if suf != "?" else None,
+                    "polarity": infer_item_polarity(form),
                     **({"year": years[0][0], "firstSource": years[0][2]} if years else {})})
     out.sort(key=lambda x: -x["docs"])
     return out[:DERIVED_MAX]
@@ -620,7 +646,8 @@ Regras estritas:
 - Formação: decomponha o termo nos elementos que são termos ou prefixos do corpus (ex.: «tenepes» = tarefa energética pessoal; «pensene» = pen + sen + ene), com o sentido conscienciológico de cada um. Os prefixos e sufixos de uso consagrado no corpus têm esse sentido sem precisar de trecho: para- (além do físico, extrafísico: parapsiquismo, paracorpo), auto- (de si mesmo), hetero- (do outro), inter- (entre), intra- (dentro), mega-/maxi- (grande, máximo), mini- (pequeno), -logia (a especialidade que estuda). Quando a formação não for desse tipo e os trechos não a explicarem, diga só o que a forma sugere.
 - Propósito epistemológico e desconstrução: sintetize em uma a duas frases por que o termo foi cunhado ou empregado tecnicamente no corpus: que viés místico, vulgar, ambíguo ou reducionista da língua comum ele busca superar/desconstruir, ou qual precisão paradigmática (holossomática, bioenergética, evolutiva) ele introduz.
 - Proposições neológicas: quando pertinente, sugira 1 a 3 correlações neológicas ou formas derivadas potenciais segundo a matriz morfogenética da Conscienciologia (prefixos auto-, hetero-, inter-, orto-, para- etc. combinados com o núcleo do termo).
-- Ortografia: revise a grafia dos compostos e neologismos em português (ex.: mantenha vogais de ligação como em «automolestação», ou a elisão consagrada pelo corpus como em «autassédio» e «heterassédio»), evitando erros de digitação.
+- Ortografia: revise a grafia dos compostos e neologismos em português (ex.: mantenha a vogal final de `auto-` e `hetero-` antes de consoante, como em «autoparaconexão», «heteroparaconexão» e «automolestação»; a elisão do `-o` ocorre APENAS antes de vogal, como em «autassédio», «heterassédio» e «autorganização»), evitando erros de digitação.
+- Use sempre os rótulos em português exato (`**Natureza:**`, nunca `**Nature:**`).
 - Cada afirmação apoiada num trecho termina com o número dele entre colchetes, ex.: [T3]. Só os números recebidos, e só no que o trecho de fato diz (o trecho que define o termo como «cérebro extrafísico» sustenta o para-; não cite trecho para o que ele não diz).
 - Não comente a base nem os trechos: nada de «o corpus não explica», «os trechos não dizem», «não há registro»; o card fala do termo.
 - Não redefina o conceito (a Definologia tem card próprio), não liste sinônimos nem cognatos.
@@ -654,6 +681,9 @@ def split_etymology(content: str) -> tuple[str, str]:
         m = _ETYM_HEAD.match(line)
         if m:
             head = m.group(1).strip().lower()
+            if head == "nature":
+                line = re.sub(r"^\s*\*\*nature(:?)\*\*", r"**Natureza\1**", line, flags=re.I)
+                head = "natureza"
             if head.startswith("primeira ocorr"):
                 cur = []
                 continue

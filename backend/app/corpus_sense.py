@@ -214,7 +214,7 @@ def build(term: str, items: list[dict[str, Any]], glossary_text: str = "") -> di
     return out
 
 
-def sense_text(cs: dict[str, Any] | None) -> str:
+def sense_text(cs: dict[str, Any] | None, *, has_glossary: bool = False) -> str:
     """Os parágrafos escolhidos no formato do texto-base das perguntas: «[Obra, p. N] texto».
     1.5.014: quando nenhum parágrafo define o termo isolado (`items` vazio), usa até 2 parágrafos de `more` (definições
     por traço ou de aplicações/locuções, aprovadas em explicitude >= 4) para que os leitores de base não fiquem sem sentido."""
@@ -230,5 +230,9 @@ def sense_text(cs: dict[str, Any] | None) -> str:
         parts.append(f"[{where}] " + (t if len(t) <= SENSE_CHARS else t[:SENSE_CHARS].rsplit(" ", 1)[0] + " […]"))
     if not parts:
         return ""
-    prefix = "(Traços ou aplicações do termo no corpus — sem definição do termo isolado)\n" if fallback else ""
+    if fallback:
+        prefix = ("(Traços ou aplicações complementares do termo no corpus)\n" if has_glossary
+                  else "(Traços ou aplicações do termo no corpus — sem definição do termo isolado)\n")
+    else:
+        prefix = ""
     return prefix + "\n".join(parts)

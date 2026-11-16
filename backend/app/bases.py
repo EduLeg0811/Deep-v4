@@ -38,6 +38,8 @@ RELACAO = "__relacao__"  # a chave da base da relação na entrega CANONICA
 GERAL_MAX = 200
 SHORT_CHARS = 160  # o trecho curto (em geral uma ortopensata de uma frase)
 SHORT_KEEP = 7.0  # nota (0–10) a partir da qual o trecho curto concorre como os demais
+STRONG_QUORUM = 40  # a partir de tantos trechos densos, fragmentos curtos limítrofes (< 3,0) não entram no dossiê
+BORDERLINE_CUT = 3.0
 
 
 def cut(st: dict[str, Any]) -> int:
@@ -65,19 +67,27 @@ class Entrada:
 
 def geral(found: list[funnel.Entry], term: str) -> list[funnel.Entry]:
     """A temática geral: até `GERAL_MAX` trechos da canônica (sem os fixos), com vagas por aspecto, na ordem dela. O
-    trecho curto de nota abaixo de `SHORT_KEEP` só preenche as vagas que os demais não ocupam."""
-    if len(found) <= GERAL_MAX:
-        return list(found)
-
+    trecho curto de nota abaixo de `SHORT_KEEP` só preenche as vagas que os demais não ocupam; fragmentos curtos
+    limítrofes (< 3,0) também saem quando já há quórum forte (`STRONG_QUORUM`)."""
     def short(e: funnel.Entry) -> bool:
         s = funnel.score10(e)
         return len(clusters.item_text(e["item"])) < SHORT_CHARS and (s is None or s < SHORT_KEEP)
 
+    def weak_short(e: funnel.Entry) -> bool:
+        s = funnel.score10(e)
+        return short(e) and s is not None and s < BORDERLINE_CUT
+
     full = [e for e in found if not short(e)]
+    if len(found) <= GERAL_MAX:
+        if len(full) >= STRONG_QUORUM:
+            return [e for e in found if not weak_short(e)]
+        return list(found)
+
     if len(full) >= GERAL_MAX:
         keep = {id(e) for e in funnel.pick_balanced(full, GERAL_MAX, term)}
     else:
-        rest = funnel._order([e for e in found if short(e)])
+        pool_short = [e for e in found if short(e) and (len(full) < STRONG_QUORUM or not weak_short(e))]
+        rest = funnel._order(pool_short)
         keep = {id(e) for e in full} | {id(e) for e in rest[:GERAL_MAX - len(full)]}
     return [e for e in found if id(e) in keep]
 

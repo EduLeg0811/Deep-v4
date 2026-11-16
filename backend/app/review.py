@@ -24,7 +24,7 @@ MAX_REDO = 3  # cards refeitos por revisão (uma rodada)
 # 1.4.219: a revisão lê o card inteiro (antes, os 800 primeiros caracteres) e o texto dos trechos que ele cita, para
 # conferir a fidelidade à base e a repetição entre cards (na auditoria de «Paracérebro» ela aprovava tudo sem vê-los)
 SHOWN = 12000  # caracteres do conteúdo de cada card que a revisão lê
-PASSAGE_CHARS = 700  # caracteres de cada trecho citado que vai à revisão
+PASSAGE_CHARS = 1800  # caracteres de cada trecho citado que vai à revisão (cobre clusters unidos de até maxMergedChars)
 PASSAGES_MAX = 120  # trechos citados (distintos) que vão à revisão, no total
 VERDICTS = ("aprovado", "refazer")
 
@@ -68,7 +68,8 @@ Para cada card, decida:
   ao card que diga o que um item não é («sem ser sinônimo de…»: isso é da Desambiguação), nem que troque o nome curto
   de um item por uma paráfrase longa quando o trecho sustenta o nome.
 No dossiê, diga em «secoes» só as seções que têm o defeito (as outras ficam como estão); nos demais cards, «secoes»
-fica vazio. A Definição nuclear é um parágrafo denso com a definição técnica: não peça para pôr nela o que as listas
+fica vazio. A Definição nuclear traz «**Definição.**» (parágrafo técnico denso) e «**Síntese teática.**» (síntese
+teática apoiada nos trechos; tê-la nessa seção é o formato correto, não defeito): não peça para pôr nela o que as listas
 já dizem (características, relações), nem o que o conceito não é: as distinções frente às noções vizinhas são da
 Desambiguação, que tem, em cada termo próximo, o que o termo não é, a nuance e o viés (o dossiê não tem seção de
 distinções).
@@ -87,7 +88,8 @@ GOAL_MAX = 1300  # caracteres do objetivo de cada card que a revisão lê
 
 # o objetivo dos cards que não estão em MODULES (os demais saem do próprio pedido do card)
 GOALS = {
-    "dossie": "O dossiê conceitual pela base canônica: a definição nuclear, as características, os "
+    "dossie": "O dossiê conceitual pela base canônica: a seção Definição nuclear (composta por «**Definição.**» e "
+              "«**Síntese teática.**»), as características, os "
               "contextos de uso e as relações conceituais, cada afirmação com o trecho [T#] que a sustenta (as "
               "distinções frente às noções vizinhas são do card Desambiguação, não do dossiê). "
               "O tipo de cada relação é um da lista fechada (parte de, inclui, hiperônimo, hipônimo, causa, efeito, "
@@ -98,6 +100,12 @@ GOALS = {
               "«contexto» (já coberto em Contextos de uso). "
               "Os traços da consciência que o conceito amplia ou desenvolve (autocognição, discernimento) são do "
               "card Atributos, não das Características nem das Relações.",
+    "especialidades": "Relações interdisciplinares do conceito com áreas externas do conhecimento (Psicologia, "
+                      "Filosofia, Neurociência, Direito, Sociologia, etc.): como cada área externa nomeia e trata o "
+                      "fenômeno ou equivalente próximo, o paralelo e a diferença frente à abordagem da "
+                      "Conscienciologia, e obras/autores de referência da área externa. Este card foca apenas nas "
+                      "áreas externas em diálogo com o conceito (não exige bloco isolado da Conscienciologia nem "
+                      "citações [T#] do corpus).",
     "foco": "O que o corpus responde à intenção da pesquisa (o foco), pelos trechos de maior nota para ela.",
     "sistematizacao": "O tema nas seções técnicas da Conscienciologia (Definologia, Caracterologia, Taxologia… "
                       "Remissiologia), cada seção com os trechos que mais lhe servem.",
@@ -105,9 +113,11 @@ GOALS = {
                "pontos de contato, pelos parágrafos em que aparecem juntos e pelos de cada um; sem trecho comum, a "
                "relação é inferida e dita como tal.",
     "tabelas_comparativas": "O cotejo entre os conceitos, ponto a ponto, pelos mesmos trechos da Relação.",
-    "termos_associados": "Os termos que andam com o conceito nos trechos da base (derivados, locuções, destaques do "
-                         "autor), com uma descrição de cada um. Os trechos de cada item vão no pill da tela "
-                         "(trechosPorItem), não no texto; associado é outro conceito, não outro nome do termo.",
+    "termos_associados": "Os termos que coocorrem estatisticamente com o conceito nos trechos da base (escolhidos "
+                         "de uma lista fechada de candidatos levantados no corpus), com uma descrição breve de cada "
+                         "um. Os trechos de cada item vão no pill da tela (trechosPorItem), não no texto; associado "
+                         "é outro conceito que anda junto nos trechos, não outro nome ou sinônimo do termo (sinônimos "
+                         "e equivalentes pertencem à Sinonimologia; não peça para incluir candidatos fora da lista).",
 }
 
 
@@ -125,6 +135,24 @@ def goal_of(key: str) -> str:
     # sem a persona da primeira linha, nos pedidos que ainda a têm (os cards do conceito não têm desde a 1.4.216)
     body = system.split("\n", 1)[1].strip() if system.startswith("Você é") and "\n" in system else system.strip()
     return body[:GOAL_MAX] + ("…" if len(body) > GOAL_MAX else "")
+
+
+_ALLOW_EMPTY_RE = re.compile(
+    r"\b(?:deixe\s+o\s+card\s+vazio|ficar\s+vazio|esvazie|remova\s+tod[oa]s|retire\s+tod[oa]s)\b", re.I
+)
+
+
+def allows_empty_redo(instr: str, fresh: dict[str, Any] | None) -> bool:
+    """True quando a revisão mandou explicitamente esvaziar/remover todos os itens do card ou quando o card traz nota
+    de domínio específica (diferente do EMPTY_NOTE padrão)."""
+    if not isinstance(fresh, dict):
+        return False
+    note = str(fresh.get("note") or "").strip()
+    if note and note != cards_mod.EMPTY_NOTE:
+        return True
+    if fresh.get("clearedByReview"):
+        return True
+    return bool(_ALLOW_EMPTY_RE.search(instr or ""))
 
 
 def on(st: dict[str, Any]) -> bool:
@@ -147,10 +175,19 @@ def shared(cards: dict[str, dict[str, Any]], fixed: set[str]) -> dict[str, dict[
     return out
 
 
+def _shown_hits(payload: dict[str, Any]) -> dict[str, list[str]]:
+    """Os trechos por item dos itens efetivamente exibidos no card principal (`items`), sem a reserva (`contentMore`)."""
+    hits = payload.get("hits")
+    if not isinstance(hits, dict):
+        return {}
+    items = payload.get("items")
+    shown = {str(it.get("term") or "") for it in items if isinstance(it, dict) and it.get("term")} if isinstance(items, list) and items else None
+    return {t: list(h)[:4] for t, h in hits.items() if h and (shown is None or t in shown)}
+
+
 def _item_hits(payload: dict[str, Any]) -> list[str]:
     """1.4.226: os trechos de cada item que o card mostra no pill (Termos Associados), até 4 por item."""
-    hits = payload.get("hits")
-    return [h for hs in hits.values() for h in list(hs or [])[:4]] if isinstance(hits, dict) else []
+    return [h for hs in _shown_hits(payload).values() for h in hs]
 
 
 def passages_block(cards: dict[str, dict[str, Any]], passages: dict[str, str]) -> str:
@@ -171,7 +208,7 @@ def summary(key: str, payload: dict[str, Any], goal: str, redo: bool,
     content = str(payload.get("content") or "")
     focus = payload.get("focus")
     # 1.4.226: os Termos Associados levam os trechos de cada item no pill (`hits`), não no texto
-    per_item = {t: list(h)[:4] for t, h in payload["hits"].items() if h} if isinstance(payload.get("hits"), dict) else {}
+    per_item = _shown_hits(payload)
     cites = set(_CITE.findall(content)) | set(_item_hits(payload))
     return {"card": key, "titulo": cards_mod.card(key).titulo, "objetivo": goal,
             "conteudo": content[:SHOWN] + ("…" if len(content) > SHOWN else ""),
@@ -303,8 +340,12 @@ def run_review(run: "ResearchRun", scope: str, part: str, cards: dict[str, dict[
                 continue
             old_card = cards.get(k) if isinstance(cards.get(k), dict) else {}
             old_has = bool(str(old_card.get("content") or "").strip())
+            instr_txt = f"{mark.get('motivo') or ''} {mark.get('instrucao') or ''}"
+            # Se a refação removeu os itens impróprios a pedido da revisão (ou trouxe nota de domínio específica),
+            # aceita o novo estado vazio; se regrediu a vazio por acidente numa refação parcial, preserva a 1ª versão.
             fresh_empty = isinstance(fresh, dict) and (
-                fresh.get("error") or ("vazio" in (fresh.get("alerts") or []) and old_has)
+                fresh.get("error")
+                or ("vazio" in (fresh.get("alerts") or []) and old_has and not allows_empty_redo(instr_txt, fresh))
             )
             marks[k] = {"status": "refeito", **mark}
             info["redone"].append(k)

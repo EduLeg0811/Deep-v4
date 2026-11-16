@@ -7,7 +7,7 @@ import time
 from concurrent.futures import Future
 from typing import Any
 
-from . import bases, blocks, bridge, cards as cards_mod, durations, funnel, neology, orchestrator, radical, rare as rare_mod, review as review_mod, sentido
+from . import bases, blocks, bridge, cards as cards_mod, clusters, durations, funnel, neology, orchestrator, radical, rare as rare_mod, review as review_mod, sentido
 from . import mainserver as ms
 from .config import DEFAULTS
 from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, canon_system, dossie_nuclear, dossie_to_data, plan_focus,
@@ -15,7 +15,7 @@ from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, canon_system, dossie_nucle
 from .encyclopedia import ec_index
 from .rerank import _concept_blocks, sense_input
 from .run_concept import public_base
-from .run_common import (CARD_PART, _form_pats, by_source as concept_sources, _matched_form, _unlabeled, EC_INDEXES, FUNNEL_EXTRA, LAYER_EXTRA, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
+from .run_common import (CARD_PART, _form_pats, by_source as concept_sources, _matched_form, _unlabeled, EC_INDEXES, FAMILY_MAX, FUNNEL_EXTRA, LAYER_EXTRA, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
                          REL_DEF_ASPECTS, REL_DEF_PREF_MIN, REL_DEF_Q, REL_Q, REL_Q_PLAN, REL_SEM_WAIT, SECTIONS_MULTI_TYPICAL_MS, TABLES_SHARE, TABLES_TYPICAL_MS, bank_entries, definologia_entry,
                          log, own_term, reading_of, thesaurus_funnel_forms)
 from .steps import (_cache_mode, _checked, _comparison_tables, _entries_text, _find_definologia, _lexical_item,
@@ -161,6 +161,7 @@ class MultiSteps:
                 return []
             label = _pretty_label(src["label"])
             items = [{**_lexical_item(row, k, part_pats), "form": part} for k, row in enumerate(rows, start=1)]
+            clusters.enrich_items(src["indexId"], items, st=st)
             return [{"source": label, "indexId": src["indexId"], "item": it} for it in items]
 
         if lexical or self.lex_srcs:
@@ -178,8 +179,12 @@ class MultiSteps:
             return out
 
         forms = fresh(thesaurus_funnel_forms(part, ids)) if not boolean else []
-        # estudando a ideia, como no termo sozinho: a Família e a Vizinhança do Thesaurus
-        layers = {x: fresh(thesaurus_funnel_forms(part, ids, LAYER_KINDS[x], LAYER_FORMS)) for x in LAYER_KINDS} if field else {}
+        # estudando a ideia, como no termo sozinho: a Família e a Vizinhança do Thesaurus (respeitando `familyMax`)
+        fam_limit = max(1, int(st.get("familyMax") or FAMILY_MAX))
+        layers = {
+            x: fresh(thesaurus_funnel_forms(part, ids, LAYER_KINDS[x], fam_limit if x == "familia" else LAYER_FORMS))
+            for x in LAYER_KINDS
+        } if field else {}
         syn = [x for x in self.concept_synonyms(part) if norm(x["form"]) not in have and norm(x["form"]) not in off] if not boolean else []
         groups = [("nucleo", forms, FUNNEL_EXTRA), *((x, fs, LAYER_EXTRA) for x, fs in layers.items()),
                   ("sinonimos", [x["form"] for x in syn], LAYER_EXTRA)]
@@ -188,13 +193,7 @@ class MultiSteps:
             def extra(src: dict[str, Any]) -> list[funnel.Entry]:
                 seen = {e["item"]["row"] for e in entries if e["indexId"] == src["indexId"]}
                 label = _pretty_label(src["label"])
-                rows = [it for layer, fs, take in groups for it in self.form_rows(src, layer, fs, take, seen)]
-                for it in rows:
-                    if it.get("layer") == "sinonimos":
-                        it["via"] = "sinonimo"
-                own_term(rows, part)  # 1.5.006
-                from . import clusters
-                clusters.enrich_items(src["indexId"], rows, st=st)
+                rows = self.collect_source_extras(src, part, groups, seen)
                 return [{"source": label, "indexId": src["indexId"], "item": it} for it in rows]
 
             with ms.ContextPool(max_workers=6) as ex:
@@ -516,7 +515,7 @@ class MultiSteps:
                         log.warning("Parágrafos de %r em %s indisponíveis", p, src["indexId"], exc_info=True)
                         continue
                     pats = _form_pats(forms[p])
-                    items = []
+                    raw_items: list[dict[str, Any]] = []
                     for k, row in enumerate(rows, start=1):
                         it = _lexical_item(row, k, term_regexes(groups[p]))
                         if it["row"] in both:
@@ -524,7 +523,9 @@ class MultiSteps:
                         it["form"] = _matched_form(it, pats)
                         if norm(it["form"]) != norm(p):
                             it["via"] = "sinonimo" if norm(it["form"]) in syn_forms.get(p, ()) else "thesaurus"
-                        items.append({"source": label, "indexId": src["indexId"], "item": it})
+                        raw_items.append(it)
+                    clusters.enrich_items(src["indexId"], raw_items, st=st)
+                    items = [{"source": label, "indexId": src["indexId"], "item": it} for it in raw_items]
                     with self.feed_lock:
                         singles[p].extend(items)
 
@@ -537,13 +538,14 @@ class MultiSteps:
                     self.warnings.add(f"Relação: {label} indisponível agora — seguiu sem essa obra.")
                     return None
                 rated = [tag(_lexical_item(row, k, rel_pats)) for k, row in enumerate(data.get("results") or [], start=1)]
+                clusters.enrich_items(src["indexId"], rated, st=st)
                 if self.multi_mode != "each":  # «cada um»: a definição de cada conceito sai da base de entrada dele
                     alone(src, label, {it["row"] for it in rated})
                 total = int(data.get("totalFound") or 0)
                 if total <= 0:
                     return None
                 with self.feed_lock:
-                    entries.extend({"source": label, "indexId": src["indexId"], "item": it} for it in rated)
+                    entries.extend({"source": label, "indexId": src["indexId"], "item": dict(it)} for it in rated)
                 items = rated[:per_src * 3]
                 if st.get("displayOrder", "source") == "source":
                     items = sorted(items, key=lambda it: it["row"])
@@ -615,12 +617,12 @@ class MultiSteps:
                             else REL_Q.format(parts=names))
             with ms.ContextPool(max_workers=1 + len(parts)) as ex:
                 rel_fut = ex.submit(funnel.rate_and_tag, rel_in, rel_question,
-                                    [e["item"]["text"] for e in entries], aspects=False) if entries else None
+                                    [clusters.item_text(e["item"]) for e in entries], aspects=False) if entries else None
                 # só os que ainda não têm nota (na relação, todos; em «cada um», os da semântica)
                 unrated = {p: [e for e in singles[p] if e["item"].get("relevance") is None] for p in parts}
                 def_futs = {p: ex.submit(funnel.rate_and_tag, sense_input(p, sense_of[p]),
                                          REL_DEF_Q.format(term=p),
-                                         [e["item"]["text"] for e in unrated[p]]) for p in parts if unrated[p]}
+                                         [clusters.item_text(e["item"]) for e in unrated[p]]) for p in parts if unrated[p]}
                 ratings = rel_fut.result() if rel_fut else []
                 def_ratings = {p: f.result() for p, f in def_futs.items()}
             if ratings is None or any(x is None for x in def_ratings.values()):
@@ -803,8 +805,12 @@ class MultiSteps:
         redo = {"relacao": self.rel_redo} if getattr(self, "rel_redo", None) and rel.get("dossie") else {}
         objective = self.tab("compreensao").get("objetivo") or (self.plan or {}).get("intencao") or ""
         items = canon.get("items") or []
+        passages = {
+            x["id"]: str((self.bank.get(x["id"]) or x).get("text") or "")
+            for x in items if x.get("id")
+        }
         info = review_mod.run_review(self, "relação", "", cards, redo, objective,
-                                     passages={x["id"]: str(x.get("text") or "") for x in items if x.get("id")},
+                                     passages=passages,
                                      fixed={x["id"] for x in items if x.get("pinned") and x.get("id")},
                                      on_stage=lambda m: self._review_stage(m, "Relação"))
         mark = (self.r.get("cardRuns", {}).get("relacao") or {}).get("review")

@@ -219,8 +219,9 @@ class ContextSteps:
         if r.get("definologia"):
             return plain(r["definologia"]["text"])
         self.wait_context()
-        corpus = corpus_sense.sense_text(r.get("corpusSense"))
-        return "\n".join(x for x in (corpus, self.compound_glossary() or r["glossary"]["context"]) if x)
+        gl_ctx = self.compound_glossary() or r["glossary"]["context"]
+        corpus = corpus_sense.sense_text(r.get("corpusSense"), has_glossary=bool(gl_ctx))
+        return "\n".join(x for x in (corpus, gl_ctx) if x)
 
 
     def sense_origins(self) -> list[str]:

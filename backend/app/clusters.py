@@ -541,12 +541,35 @@ def _heuristically_selected_rows(
     source_id: str,
     window: dict[int, dict[str, Any]],
     cfg: dict[str, Any],
+    matched_rows: set[int] | frozenset[int] = frozenset(),
 ) -> tuple[list[int], int | None]:
     """Determina os parágrafos vizinhos pela heurística local quando não há entrada pré-calculada."""
     row = int(it.get("row") or 0)
     txt = str(it.get("text") or "")
     lead_row: int | None = None
     picked: list[int] = [row]
+
+    # Enunciado de listagem cujo termo só apareceu no cabeçalho (nenhum filho casou na busca): anexa até listMaxItems filhos
+    if is_list_lead(txt) and not is_list_item(txt):
+        children: list[int] = []
+        cur = row + 1
+        steps = 0
+        while steps < 12:
+            cand = window.get(cur)
+            if not cand or not same_chapter(cand, it):
+                break
+            ctext = str(cand.get("text") or "")
+            if is_noise_para(ctext) and plain(ctext).strip().startswith(">"):
+                cur += 1
+                continue
+            if is_list_item(ctext):
+                children.append(cur)
+                cur += 1
+                steps += 1
+            else:
+                break
+        if children and not any(c in matched_rows for c in children):
+            return [row, *children[: int(cfg["listMaxItems"])]], row
 
     # Listagem multi-parágrafo sem mapa: caminha para trás pelos itens numerados/letrados até achar o enunciado
     if is_list_item(txt):
@@ -648,10 +671,18 @@ def enrich_items(
     if not row_nums:
         return items
 
+    matched_rows = set(row_nums)
     need: set[int] = set()
     plan_by_row: dict[int, tuple[list[int], int | None]] = {}
 
     if has_map:
+        list_children_of: dict[int, list[int]] = {}
+        for k_str, v in src_links.items():
+            if isinstance(v, dict) and "l" in v and str(k_str).isdigit():
+                list_children_of.setdefault(int(v["l"]), []).append(int(k_str))
+        for k_lead in list_children_of:
+            list_children_of[k_lead].sort()
+
         for it in items:
             row = int(it.get("row") or 0)
             if row <= 0:
@@ -661,6 +692,14 @@ def enrich_items(
                 lead = int(info["l"])
                 plan_by_row[row] = ([lead, row], lead)
                 need.update([lead, row])
+                continue
+            # Enunciado de lista quando nenhum item filho casou na busca: traz os itens filhos até listMaxItems
+            if row in list_children_of:
+                children = list_children_of[row]
+                if not any(c in matched_rows for c in children):
+                    take_children = children[: int(cfg["listMaxItems"])]
+                    plan_by_row[row] = ([row, *take_children], row)
+                    need.update([row, *take_children])
                 continue
             # Caso intra-parágrafo precedido por lead
             if " | " in str(it.get("text") or "") and "pr" in info:
@@ -681,7 +720,6 @@ def enrich_items(
                 nx = (src_links.get(str(cur)) or {}).get("nx")
                 if not nx or int(nx) in picked:
                     break
-                # Nunca puxa automaticamente itens de lista a partir de um cabeçalho não casado
                 if (src_links.get(str(nx)) or {}).get("l") == row:
                     break
                 picked.append(int(nx))
@@ -695,9 +733,9 @@ def enrich_items(
             if row <= 0:
                 continue
             txt = str(it.get("text") or "")
-            if has_prev_cue(txt, source_id) or is_list_item(txt) or " | " in txt or cfg["maxNextSteps"] > 0:
+            if has_prev_cue(txt, source_id) or is_list_item(txt) or is_list_lead(txt) or " | " in txt or cfg["maxNextSteps"] > 0:
                 lo = max(1, row - (10 if is_list_item(txt) else int(cfg["maxPrevSteps"]) + 1))
-                hi = row + int(cfg["maxNextSteps"]) + 1
+                hi = row + (int(cfg["listMaxItems"]) + 2 if is_list_lead(txt) else int(cfg["maxNextSteps"]) + 1)
                 need.update(range(lo, hi + 1))
 
     if not need:
@@ -720,7 +758,7 @@ def enrich_items(
         else:
             local_win = dict(fetched)
             local_win[row] = {"paragraph": row, "title": it.get("title") or "", "text": it.get("text") or ""}
-            target_rows, lead_row = _heuristically_selected_rows(it, source_id, local_win, cfg)
+            target_rows, lead_row = _heuristically_selected_rows(it, source_id, local_win, cfg, matched_rows)
 
         if len(target_rows) <= 1:
             continue

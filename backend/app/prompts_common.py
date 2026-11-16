@@ -13,27 +13,35 @@ def _lower(term: str) -> str:
 # o modelo o copiava: «O *decantação*» (memorial seção 7.31). O gênero é da palavra, não da pesquisa: a contagem nos
 # trechos da base fica guardada por palavra, para as várias vias de redação do dossiê (inteira, em blocos, refeita).
 _FEM_BEFORE = {"a", "da", "na", "pela", "uma", "numa", "duma", "dessa", "desta", "nessa", "nesta", "essa", "esta",
-               "sua", "à", "tua", "nossa", "toda", "própria", "mesma"}
+               "sua", "à", "tua", "nossa", "toda", "própria", "mesma",
+               "as", "das", "nas", "pelas", "umas", "numas", "dumas", "dessas", "destas", "nessas", "nestas", "essas",
+               "estas", "suas", "às", "tuas", "nossas", "todas", "próprias", "mesmas"}
 _MASC_BEFORE = {"o", "do", "no", "pelo", "um", "num", "dum", "desse", "deste", "nesse", "neste", "esse", "este", "seu",
-                "ao", "teu", "nosso", "todo", "próprio", "mesmo"}
-_FEM_ENDINGS = ("ção", "são", "dade", "tude", "gem", "ice", "ise", "ose", "ia", "ez", "ura", "eza", "éxis", "a")
+                "ao", "teu", "nosso", "todo", "próprio", "mesmo",
+                "os", "dos", "nos", "pelos", "uns", "nuns", "duns", "desses", "destes", "nesses", "nestes", "esses",
+                "estes", "seus", "aos", "teus", "nossos", "todos", "próprios", "mesmos"}
+_FEM_ENDINGS = ("ção", "são", "xão", "ções", "sões", "xões", "dade", "tude", "gem", "ice", "ise", "ose", "ia", "ez", "ura", "eza", "éxis", "a")
 _ARTICLES: dict[str, str] = {}
 _ART_TOK = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
 
 
 def article_from(term: str, texts: list[str]) -> str:
-    """«O» ou «A» para o termo de uma palavra: o artigo (ou a contração, o pronome) antes dele nos trechos; com menos
-    de 2 votos, a terminação (-ção, -dade, -gem… são femininas). Para o termo de mais palavras, a primeira decide."""
+    """«O» ou «A» para o termo de uma palavra: o artigo (ou a contração, o pronome) antes dele nos trechos; sem
+    empate nos trechos, o gênero observado prevalece; sem ocorrência, a terminação (-ção, -xão, -dade, -gem… são
+    femininas). Para o termo de mais palavras, a primeira decide."""
     words = term.strip().lower().split()
     head = words[0] if words else ""
+    heads = {head, head + "s"}
+    if head.endswith("ão"):
+        heads |= {head[:-2] + "ões", head[:-2] + "ães"}
     fem = masc = 0
     for text in texts:
         toks = [t.lower() for t in _ART_TOK.findall(text or "")]
         for i, t in enumerate(toks[1:], start=1):
-            if t == head:
+            if t in heads:
                 fem += toks[i - 1] in _FEM_BEFORE
                 masc += toks[i - 1] in _MASC_BEFORE
-    if fem + masc >= 2 and fem != masc:
+    if fem + masc >= 1 and fem != masc:
         return "A" if fem > masc else "O"
     return "A" if head.endswith(_FEM_ENDINGS) else "O"
 
