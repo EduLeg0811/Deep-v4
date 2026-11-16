@@ -39,9 +39,36 @@ def _first_id(source: str) -> int | None:
     return first
 
 
-def context(source: str, row: Any, n: int = CONTEXT_MAX) -> dict[str, Any]:
-    """O parágrafo `row` da obra com até `n` vizinhos de cada lado: {available, paragraphs:[{paragraph, title, text,
-    cited}], span?}. Sem posição, ou se o corpus não confirmar o número do parágrafo, available=False."""
+def fetch_paragraphs(source: str, wanted: list[int]) -> dict[int, dict[str, Any]]:
+    """Busca em lote os parágrafos pedidos de uma obra (agrupa faixas próximas numa só chamada)."""
+    nums = sorted({int(p) for p in wanted if isinstance(p, int) and p > 0})
+    if not source or not nums:
+        return {}
+    first = _first_id(source)
+    if first is None:
+        return {}
+    ranges: list[list[int]] = []
+    for p in nums:
+        if not ranges or p - ranges[-1][1] > 25:
+            ranges.append([p, p])
+        else:
+            ranges[-1][1] = p
+    out: dict[int, dict[str, Any]] = {}
+    for lo, hi in ranges:
+        rows = ms.paragraphs(source, first + lo - 2, hi - lo + 1)
+        for r in rows:
+            if r.get("sourceId") not in (None, source):
+                continue
+            num = int(r.get("paragraph") or 0)
+            if lo <= num <= hi:
+                out[num] = r
+    return out
+
+
+def context(source: str, row: Any, n: int = CONTEXT_MAX, extra: list[int] | None = None) -> dict[str, Any]:
+    """O parágrafo `row` da obra com até `n` vizinhos de cada lado (mais eventuais `extra` unidos): {available,
+    paragraphs:[{paragraph, title, text, cited}], span?}. Sem posição, ou se o corpus não confirmar o número,
+    available=False."""
     pos = parse_row(row)
     if not source or not pos:
         return {"available": False, "reason": "sem posição no corpus"}
@@ -52,11 +79,20 @@ def context(source: str, row: Any, n: int = CONTEXT_MAX) -> dict[str, Any]:
         return {"available": False, "reason": "obra sem parágrafos"}
     start = max(1, num - n)
     rows = ms.paragraphs(source, first + start - 2, num - start + 1 + n)
-    out = [{"paragraph": int(r.get("paragraph") or 0), "title": r.get("title") or "", "text": r.get("text") or "",
-            "cited": int(r.get("paragraph") or 0) == num}
-           for r in rows if r.get("sourceId") in (None, source)]
-    if not any(p["cited"] for p in out):  # numeração fora do esperado: não arrisca um entorno errado
+    by_p: dict[int, dict[str, Any]] = {}
+    for r in rows:
+        if r.get("sourceId") not in (None, source):
+            continue
+        p = int(r.get("paragraph") or 0)
+        if p > 0:
+            by_p[p] = {"paragraph": p, "title": r.get("title") or "", "text": r.get("text") or "", "cited": p == num}
+    if num not in by_p:  # numeração fora do esperado: não arrisca um entorno errado
         with _lock:
             _first.pop(source, None)
         return {"available": False, "reason": "parágrafo não localizado"}
+    need_extra = [int(x) for x in (extra or []) if isinstance(x, int) and x > 0 and x not in by_p and abs(x - num) <= 30]
+    if need_extra:
+        for p, r in fetch_paragraphs(source, need_extra).items():
+            by_p.setdefault(p, {"paragraph": p, "title": r.get("title") or "", "text": r.get("text") or "", "cited": p == num})
+    out = [by_p[p] for p in sorted(by_p)]
     return {"available": True, "paragraphs": out, **({"span": list(span)} if span else {})}

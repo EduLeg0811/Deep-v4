@@ -45,10 +45,12 @@ class FocusSteps:
         pats = [re.compile(r"(?<!\w)" + re.escape(norm(t)) + r"(?!\w)") if " " in t.strip()
                 else re.compile(r"(?<!\w)" + re.escape(norm(t)[:max(5, len(norm(t)) - 2)]))
                 for t in terms if norm(t)]
+        from .clusters import item_text
+
         per: dict[str, int] = {}
         out: list[funnel.Entry] = []
         for e in funnel._order(entries):
-            text = norm(e["item"].get("text") or "")
+            text = norm(item_text(e["item"]))
             if not any(p.search(text) for p in pats) or per.get(e["indexId"], 0) >= FOCUS_PER_SOURCE:
                 continue
             per[e["indexId"]] = per.get(e["indexId"], 0) + 1

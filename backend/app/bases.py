@@ -18,7 +18,7 @@ import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from . import funnel
+from . import clusters, funnel
 from .config import DEFAULTS
 from .rerank import sense_input
 from .run_common import CANON_FOCUS, CANON_FOCUS_MIN, CANON_FOCUS_SHARE, LAYER_SHARE
@@ -71,7 +71,7 @@ def geral(found: list[funnel.Entry], term: str) -> list[funnel.Entry]:
 
     def short(e: funnel.Entry) -> bool:
         s = funnel.score10(e)
-        return len(str(e["item"].get("text") or "")) < SHORT_CHARS and (s is None or s < SHORT_KEEP)
+        return len(clusters.item_text(e["item"])) < SHORT_CHARS and (s is None or s < SHORT_KEEP)
 
     full = [e for e in found if not short(e)]
     if len(full) >= GERAL_MAX:
@@ -119,10 +119,11 @@ def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
     same = funnel.same_idea(sense_in, term, funnel.idea_pairs(eligible, term))
     caps = {x: max(1, round(LAYER_SHARE[x] * k)) for x in LAYER_SHARE}
     chosen, stats = funnel.build_canon(entries, k, cut(st), pinned, term, fate, same, caps)
+    chosen = clusters.consolidate_entries(chosen, st=st)
     ids: list[str] = []
     _entries_text(chosen, bank, ids_out=ids)  # numera a canônica inteira, na ordem dela
     cid = {id(e): c for e, c in zip(chosen, ids)}
-    n_fixed = stats["pinned"]
+    n_fixed = min(stats["pinned"], len(chosen))
     fixed = {id(e) for e in chosen[:n_fixed]}
     found = [e for e in chosen if id(e) not in fixed]
     general = geral(found, term)
@@ -130,7 +131,7 @@ def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
     text = _entries_text(shown_entries, bank)  # os mesmos números: o banco reconhece cada trecho
     text_ids = [cid[id(e)] for e in shown_entries if id(e) in cid]
     # a Neologia e os Termos Associados: ([T#], texto) de cada trecho da canônica (1.4.197: só dela, ADR 0001)
-    keyed = [(c, str(e["item"].get("text") or "")) for e, c in zip(chosen, ids)]
+    keyed = [(c, clusters.item_text(e["item"])) for e, c in zip(chosen, ids)]
     formulas = {id(e) for e in chosen[n_fixed:n_fixed + stats["formulas"]]}
 
     def focus(key: str) -> list[str] | None:

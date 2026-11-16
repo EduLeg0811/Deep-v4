@@ -22,7 +22,7 @@ import time
 from collections import Counter
 from typing import Any
 
-from . import funnel
+from . import clusters, funnel
 from . import mainserver as ms
 from .citations import CitationBank
 from .config import role_model
@@ -216,7 +216,7 @@ def named_techniques(term: str, entries: list[Entry]) -> list[tuple[str, list[En
 
     if not term.strip() or " " in term.strip():
         return []
-    texts = [(str(i), plain(e["item"].get("text") or "")) for i, e in enumerate(entries)]
+    texts = [(str(i), plain(clusters.item_text(e["item"]))) for i, e in enumerate(entries)]
     words = {w for _, t in texts for w in normalize_for_match(t).split()}
     forms = [term] + sorted(w for w in words if is_inflection(term, w))
     found = extract_locutions([t for _, t in texts], forms)
@@ -281,7 +281,7 @@ def assign(input_text: str, term: str, entries: list[Entry]) -> dict[str, list[E
     map_idx: list[int] = []
     choices = [{"value": k} for k in (*TRIAGED, NONE)]
     for e in entries:
-        ex = _excerpt(e["item"].get("text") or "", term)
+        ex = _excerpt(clusters.item_text(e["item"]), term)
         key = norm(ex)[:300] or ex
         u = uniq_idx.get(key)
         if u is None:
@@ -339,7 +339,7 @@ def outline(term: str, sense: str, groups: dict[str, list[Entry]], remiss: bool,
         if not groups.get(k):
             continue
         label, scope = SECTIONS[k]
-        samples = "\n".join(f"  - {_excerpt(e['item'].get('text') or '')[:260]}" for e in groups[k][:OUTLINE_SNIPPETS])
+        samples = "\n".join(f"  - {_excerpt(clusters.item_text(e['item']))[:260]}" for e in groups[k][:OUTLINE_SNIPPETS])
         blocks.append(f"[{k}] {label} — {scope} ({len(groups[k])} trechos):\n{samples}")
     if remiss:
         blocks.append("[remissiologia] Remissiologia — verbetes e pensatas correlatos (há candidatos no corpus)")

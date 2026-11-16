@@ -16,6 +16,7 @@ from collections import Counter
 from typing import Any, Iterable
 
 from . import mainserver as ms
+from .clusters import item_text
 from .rerank import _excerpt
 from .textutil import norm
 
@@ -168,7 +169,7 @@ def triage(input_text: str, term: str, entries: list[Entry],
     keys = [k for k in (keys or list(BLOCKS)) if k in BLOCKS]
     if not entries or not keys:
         return {k: [] for k in keys}
-    excerpts = [_excerpt(e["item"].get("text") or "", term) for e in entries]
+    excerpts = [_excerpt(item_text(e["item"]), term) for e in entries]
     norm_keys = [norm(ex)[:300] or ex for ex in excerpts]
     layers = [e["item"].get("layer") or "nucleo" for e in entries]
     use_aspect_filter = len(entries) > ASPECT_FILTER_MIN_ENTRIES
@@ -255,7 +256,7 @@ def specialties_in(text: str, skip: Iterable[str] = ()) -> set[str]:
 def specialty_counts(entries: list[Entry], skip: Iterable[str] = ()) -> Counter[str]:
     """Em quantos trechos cada especialidade aparece: o apoio que a base canônica dá a ela."""
     skip = tuple(skip)
-    return Counter(w for e in entries for w in specialties_in(e["item"].get("text") or "", skip))
+    return Counter(w for e in entries for w in specialties_in(item_text(e["item"]), skip))
 
 
 def thematic(entries: list[Entry], scores: list[float | None], key: str,
@@ -277,7 +278,7 @@ def thematic(entries: list[Entry], scores: list[float | None], key: str,
     if spec.get("diverse"):
         skip = tuple(skip)
         support = specialty_counts(entries, skip)
-        names = {id(e): specialties_in(e["item"].get("text") or "", skip) for e in passed}
+        names = {id(e): specialties_in(item_text(e["item"]), skip) for e in passed}
         covered: set[str] = set()
         for name, _ in sorted(support.items(), key=lambda x: (-x[1], x[0])):
             if len(chosen) >= min(int(spec["diverse"]), k_max):

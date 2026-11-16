@@ -5,7 +5,7 @@ import math
 from concurrent.futures import Future
 from typing import Any, Callable
 
-from . import compound, funnel, rare
+from . import clusters, compound, funnel, rare
 from . import mainserver as ms
 from .compound import locution_forms, sister_phrases
 from .config import DEFAULTS
@@ -291,8 +291,9 @@ class LexicalSteps:
             items.append(it)
         if not items:
             return []
+        clusters.enrich_items(src["indexId"], items, st=self.st)
         funnel.apply(items, funnel.rate_and_tag(self.focused(self.sense_ready()), explain_questions(self.term, items),
-                                                [it["text"] for it in items], aspects=False))
+                                                [clusters.item_text(it) for it in items], aspects=False))
         return items
 
 
@@ -328,12 +329,13 @@ class LexicalSteps:
             for it in deep:
                 it["beyondTop"] = True
             items = items[:self.fetch_n] + deep
+        clusters.enrich_items(src["indexId"], items, st=self.st)
         # a base da Compreensão pelo objetivo da consulta (orquestrador); com vários conceitos, cada lista é do seu
         rate_base = self.sense_ready() if self.parts else self.focused(self.sense_ready())
         # 1.4.196: na relação, a base de entrada é a da relação (relation_job): a lista da aba fica na ordem da busca,
         # sem pagar a Decisions por notas que ninguém lê
         rate = bool(items) and not (self.parts and self.multi_mode == "relation")
-        ratings = (funnel.rate_and_tag(rate_base, EXPLAIN_Q.format(term=label), [it["text"] for it in items],
+        ratings = (funnel.rate_and_tag(rate_base, EXPLAIN_Q.format(term=label), [clusters.item_text(it) for it in items],
                                        aspects=False) if rate else [])
         if ratings is None:
             self.warnings.add("Busca léxica: notas da IA indisponíveis em parte das obras — nelas, os trechos seguem "

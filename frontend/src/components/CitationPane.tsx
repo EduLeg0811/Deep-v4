@@ -26,10 +26,11 @@ function loadN(): number {
 
 function fetchContext(c: Citation): Promise<CorpusContext> {
   if (!c.indexId || c.row == null || c.row === "") return Promise.resolve({ available: false, reason: "sem posição no corpus" });
-  const key = `${c.indexId}|${c.row}`;
+  const extra = (c.contextRows ?? []).filter((x) => String(x) !== String(c.row));
+  const key = `${c.indexId}|${c.row}|${extra.join(",")}`;
   let p = cache.get(key);
   if (!p) {
-    p = api.corpusContext(c.indexId, c.row);
+    p = api.corpusContext(c.indexId, c.row, extra);
     p.catch(() => cache.delete(key));
     cache.set(key, p);
   }
@@ -37,6 +38,36 @@ function fetchContext(c: Citation): Promise<CorpusContext> {
 }
 
 const fold = (s: string) => plain(s).replace(/\s+/g, " ").trim().toLowerCase();
+
+export type ContextPara = { paragraph: number; title: string; text: string; cited: boolean };
+
+/** Seleciona a janela do entorno e mantém sempre os parágrafos unidos (`contextRows`), identificando quais entram
+ *  como vizinhos unidos (ou enunciado de listagem) e quando há salto em relação ao anterior exibido. */
+export function selectContextParagraphs(
+  paras: ContextPara[],
+  k: number,
+  n: number,
+  contextRows?: number[],
+  leadRow?: number,
+) {
+  if (k < 0 || !paras[k]) return [];
+  const citedRow = paras[k].paragraph;
+  const joined = new Set((contextRows ?? []).filter((r) => r !== citedRow));
+  const minIdx = Math.max(0, k - n);
+  const maxIdx = k + n;
+  const shown = paras.filter((p, i) => (i >= minIdx && i <= maxIdx) || joined.has(p.paragraph));
+  return shown.map((p, i) => {
+    const isJoined = joined.has(p.paragraph);
+    const isLead = isJoined && (leadRow === p.paragraph || p.paragraph < citedRow - 1);
+    return {
+      ...p,
+      newTitle: i > 0 && Boolean(p.title) && p.title !== shown[i - 1].title,
+      gapFromPrev: i > 0 && p.paragraph - shown[i - 1].paragraph > 1,
+      isJoined,
+      isLead,
+    };
+  });
+}
 
 /** O parágrafo citado; nos itens de lista (« | ») ou linhas que a IA citou só em parte, os pedaços citados marcados. */
 function CitedParagraph({ text, excerpt, re }: { text: string; excerpt: string; re?: RegExp | null }) {
@@ -84,7 +115,10 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
   useEffect(() => {
     try { localStorage.setItem(N_KEY, String(n)); } catch { /* armazenamento indisponível */ }
   }, [n]);
-  const { data: ctx, error } = useFetch(c ? `${c.id}|${c.indexId}|${c.row}` : null, () => fetchContext(c!));
+  const { data: ctx, error } = useFetch(
+    c ? `${c.id}|${c.indexId}|${c.row}|${c.contextRows?.join(",") ?? ""}` : null,
+    () => fetchContext(c!),
+  );
 
   // as marcas na ordem em que aparecem no texto da aba (sem repetir)
   const order = () => [...new Set([...document.querySelectorAll<HTMLElement>(`[data-${attr}]`)].map((el) => el.dataset[attr]!))];
@@ -115,7 +149,7 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
   const head = c ? fold(c.text.replace(/\[…\]/g, " ")).slice(8, 48) : "";
   const mismatch = !!verify && found >= 0 && !!head && !fold(paras[found].text).includes(head);
   const k = mismatch ? -1 : found;
-  const shown = k < 0 ? [] : paras.slice(Math.max(0, k - n), k + n + 1);
+  const shown = selectContextParagraphs(paras, k, n, c?.contextRows, c?.leadRow);
   const loc = c ? [c.page && `Pág. ${c.page}`, c.number && `Nº ${c.number}`].filter(Boolean).join(" · ") : "";
   const iconBtn = "rounded-md p-1 text-muted hover:bg-line/60 hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
 
@@ -157,12 +191,14 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
           {shown.length ? (
             // rolagem própria: a barra do painel (entorno, setas) fica sempre à vista
             <ol className="-mr-3 space-y-3 overflow-y-auto overscroll-contain pr-3" style={{ maxHeight: "calc(100vh - 18rem)" }}>
-              {shown.map((p, i) => {
-                // o título muda entre parágrafos vizinhos (outro verbete, outra ortopensata): uma linha o separa
-                const newTitle = i > 0 && p.title && p.title !== shown[i - 1].title;
-                return (
+              {shown.map((p) => (
                   <li key={p.paragraph}>
-                    {newTitle && (
+                    {p.gapFromPrev && (
+                      <div className="mb-2 flex items-center gap-2 text-[11px] text-muted italic">
+                        <span className="h-px flex-1 bg-line/70" /> itens intermediários não citados <span className="h-px flex-1 bg-line/70" />
+                      </div>
+                    )}
+                    {p.newTitle && (
                       <div className="mb-2 flex items-center gap-2 text-[11px] text-muted">
                         <span className="h-px flex-1 bg-line" /> {p.title} <span className="h-px flex-1 bg-line" />
                       </div>
@@ -171,12 +207,21 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
                       <div ref={citedRef} className="border-l-2 border-[var(--tone-indigo-bd)] pl-3">
                         <CitedParagraph text={p.text} excerpt={c.text} re={re} />
                       </div>
+                    ) : p.isJoined ? (
+                      <div className="rounded-r-lg border-l-2 border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)]/45 py-1.5 pr-2 pl-3">
+                        <div className="mb-1 flex items-center gap-1.5 text-[10.5px] font-medium text-[var(--tone-amber-fg)]">
+                          <span className="rounded bg-[var(--tone-amber-bg)] px-1.5 py-0.5 ring-1 ring-[var(--tone-amber-bd)]">
+                            {p.isLead ? "Enunciado unido ao trecho" : "Vizinho unido ao trecho"}
+                          </span>
+                          <span className="text-muted">§ {p.paragraph}</span>
+                        </div>
+                        <CorpusText text={p.text} re={re} />
+                      </div>
                     ) : (
                       <div className="cite-ctx pl-3"><CorpusText text={p.text} /></div>
                     )}
                   </li>
-                );
-              })}
+              ))}
             </ol>
           ) : (ctx || error) && (
             // sem entorno: o trecho como a pesquisa o guardou

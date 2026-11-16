@@ -27,7 +27,7 @@ from .prompts import (ANALOGIAS_FIELDS, ANALOGIAS_SCHEMA, ANALOGIAS_TIPOS, NATUR
                       DOSSIE_FIELDS, DOSSIE_MAX_ITEMS, DOSSIE_SECTION_NAMES, analogias_task, dossie_markdown,
                       dossie_part_user, dossie_schema, dossie_user, fix_article,
                       module_task, module_user, tabelas_user, task_text)
-from . import funnel
+from . import clusters, funnel
 from .textutil import contains_term, is_boolean, norm, plain, trim_list_paragraph
 
 log = logging.getLogger("deepresearch.pipeline")
@@ -834,7 +834,7 @@ def _entries_text(entries: list[dict[str, Any]], bank: CitationBank | None, char
         else:
             loc = ", ".join(f"{m['label']} {m['value']}" for m in it.get("meta") or [] if m["label"] in ("Pág.", "Nº"))
             head = f"[{e['source']} — {plain(it.get('title') or '')}{(' — ' + loc) if loc else ''}]"
-        body = plain(it.get("text") or "").replace(" | ", " / ")
+        body = plain(clusters.item_text(it)).replace(" | ", " / ")
         if len(body) > chars:
             body = body[:chars].rsplit(" ", 1)[0] + " […]"
         chunks.append(f"{head}\n{body}")
@@ -884,6 +884,7 @@ def _semantic_items(sem, lex_sources, pats, m_total: int, label_by_index, rate_i
         out.append({
             "indexId": idx,
             "source": _pretty_label(label_by_index.get(idx, m.get("index_label") or idx.upper())),
+            "row": int(num) if num is not None and str(num).isdigit() else None,
             "title": str(md.get("title") or ""),
             "text": text,
             "score": round(float(m.get("score") or 0), 4),
@@ -896,8 +897,14 @@ def _semantic_items(sem, lex_sources, pats, m_total: int, label_by_index, rate_i
     # CONTRIB_LEVELS e o aspecto, para o trecho semântico concorrer à base canônica nas mesmas condições. Descarta o
     # que fica abaixo de `min_relevance` e reordena pela combinação nota × similaridade. Sem a API, fica a ordem por
     # similaridade.
+    by_idx: dict[str, list[dict[str, Any]]] = {}
+    for it in out:
+        if it.get("row"):
+            by_idx.setdefault(it["indexId"], []).append(it)
+    for idx, grp in by_idx.items():
+        clusters.enrich_items(idx, grp)
     discarded = 0
-    notes = funnel.rate_and_tag(rate_input, EXPLAIN_Q.format(term=term), [it["text"] for it in out])         if rate_input and out else None
+    notes = funnel.rate_and_tag(rate_input, EXPLAIN_Q.format(term=term), [clusters.item_text(it) for it in out]) if rate_input and out else None
     if notes is None and rate_input and out:
         warn("Busca semântica: filtro de relevância da IA indisponível — trechos por similaridade, sem descarte.")
     if notes:

@@ -193,6 +193,8 @@ class MultiSteps:
                     if it.get("layer") == "sinonimos":
                         it["via"] = "sinonimo"
                 own_term(rows, part)  # 1.5.006
+                from . import clusters
+                clusters.enrich_items(src["indexId"], rows, st=st)
                 return [{"source": label, "indexId": src["indexId"], "item": it} for it in rows]
 
             with ms.ContextPool(max_workers=6) as ex:
@@ -207,9 +209,10 @@ class MultiSteps:
                 seen_keys.add(k)
                 more.append(e)
         entries = entries + more
+        from . import clusters
         unrated = [e for e in entries if e["item"].get("relevance") is None and "aspects" not in e["item"]]
         ratings = funnel.rate_and_tag(self.sense_ready(), explain_questions(part, [e["item"] for e in unrated]),
-                                      [e["item"]["text"] for e in unrated], aspects=False) if unrated else []
+                                      [clusters.item_text(e["item"]) for e in unrated], aspects=False) if unrated else []
         if ratings is None:
             self.warnings.add(f"«{part}»: notas da IA indisponíveis — o dossiê e as seções leem os primeiros trechos da busca.")
         funnel.apply([e["item"] for e in unrated], ratings)

@@ -159,7 +159,9 @@ class NeologySteps:
             return {"term": term, "error": "pesquisa encerrada antes da Neologia"}
         found = bases.keyed_of(self, term)  # type: ignore[arg-type]
         if not found:  # sem canônica do conceito (a relação, um erro): a base de entrada dele, sem trecho a abrir
-            found = [(f"x{i}", str(e["item"].get("text") or ""))
+            from .clusters import item_text
+
+            found = [(f"x{i}", item_text(e["item"]))
                      for i, e in enumerate(bases.entrada_of(self, term)[:neology.TEXTS_MAX])]  # type: ignore[arg-type]
         hits_of = neology.hits_index(found)
         locs = neology.locutions(term, forms, vfull, fam.get("phrases") or [], [t for _k, t in found], hits_of)

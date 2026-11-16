@@ -8,6 +8,7 @@ import re
 import threading
 from typing import Any
 
+from .clusters import item_text
 from .rerank import _excerpt
 from .textutil import norm, plain
 
@@ -16,7 +17,7 @@ log = logging.getLogger("deepresearch.citations")
 # [T3] · [T3, T7] · [T3; T7] · [T3, 7] · [T3][T7]
 CITE_RE = re.compile(r"\[\s*(T\d+(?:\s*[,;]\s*T?\d+)*)\s*\]")
 _ID_RE = re.compile(r"T?(\d+)")
-TEXT_MAX = 1500  # texto guardado de cada trecho (o que a interface e o Word mostram)
+TEXT_MAX = 2200  # texto guardado de cada trecho (alinhado com `_entries_text`, inclusive para clusters unidos)
 
 # Conferência de apoio (Decisions API): o trecho citado sustenta a frase?
 SUPPORT_INPUT = "Conferência de citações numa pesquisa terminológica do corpus da Conscienciologia, preservando todos os autores."
@@ -139,8 +140,11 @@ class CitationBank:
         """As chaves de um trecho: (obra, posição) e (obra, texto). O mesmo texto na mesma obra é o mesmo trecho,
         qualquer que seja a posição: o glossário a grava com o pedaço citado («2187:0-353») e o Sentido pelo corpus só
         com o parágrafo («2187») (1.4.192)."""
-        text = str(item.get("text") or "").strip()
-        key = (index_id or source, str(item.get("row") or item.get("id") or plain(text)[:80]))
+        text = item_text(item).strip()
+        raw_pos = str(item.get("row") or item.get("id") or plain(text)[:80])
+        crows = item.get("contextRows")
+        pos_key = f"{raw_pos}+{'_'.join(str(x) for x in crows)}" if isinstance(crows, list) and len(crows) > 1 else raw_pos
+        key = (index_id or source, pos_key)
         same = (index_id or source, "txt:" + " ".join(plain(text).lower().split())) if text else None
         return key, same
 
@@ -158,7 +162,7 @@ class CitationBank:
         """Número do trecho (o mesmo, se ele já entrou por outro caminho: conceito e relação, por exemplo). Depois de
         selado, None para o trecho que não está nas bases canônicas."""
         # com o Markdown do corpus (negrito, itálico): a interface e o Word o formatam
-        text = str(item.get("text") or "").strip()
+        text = item_text(item).strip()
         key, same = self._keys(source, item, index_id)
         with self._lock:
             for k in (key, same):
@@ -173,10 +177,13 @@ class CitationBank:
                 return None
             cid = f"T{len(self._items) + 1}"
             meta = {m.get("label"): m.get("value") for m in item.get("meta") or []}
+            crows = item.get("contextRows")
             self._items.append({
                 "id": cid, "source": source, "indexId": index_id, "row": item.get("row"),
                 "title": plain(str(item.get("title") or "")), "page": meta.get("Pág.") or "",
                 "number": meta.get("Nº") or "", "text": text[:TEXT_MAX], "trimmed": len(text) > TEXT_MAX,
+                **({"contextRows": [int(x) for x in crows]} if isinstance(crows, list) and len(crows) > 1 else {}),
+                **({"leadRow": int(item["leadRow"])} if item.get("leadRow") is not None else {}),
                 **({"provenance": item["provenance"]} if item.get("provenance") else {}),
             })
             self._by_key[key] = cid
@@ -201,7 +208,16 @@ class CitationBank:
             return [dict(x) for x in self._items if only is None or x["id"] in only]
 
 def head(x: dict[str, Any]) -> str:
-    loc = ", ".join(v for v in (f"Pág. {x['page']}" if x.get("page") else "", f"Nº {x['number']}" if x.get("number") else "") if v)
+    crows = x.get("contextRows")
+    span_note = ""
+    if isinstance(crows, list) and len(crows) > 1:
+        contiguous = crows[-1] - crows[0] == len(crows) - 1
+        span_note = f"§§ {crows[0]}–{crows[-1]}" if contiguous else f"§§ {', '.join(str(r) for r in crows)}"
+    loc = ", ".join(v for v in (
+        f"Pág. {x['page']}" if x.get("page") else "",
+        f"Nº {x['number']}" if x.get("number") else "",
+        span_note,
+    ) if v)
     return f"[{x['id']} · {x['source']} — {x['title']}{(' — ' + loc) if loc else ''}]"
 
 

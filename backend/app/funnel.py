@@ -16,6 +16,7 @@ import re
 from typing import Any
 
 from . import mainserver as ms
+from .clusters import item_text
 from .rerank import CONTRIB_LEVELS, LEVELS, _excerpt, input_term
 from .textutil import norm, plain
 
@@ -109,7 +110,7 @@ def apply(items: list[dict[str, Any]], ratings: list[dict[str, Any]] | None) -> 
 def tag_aspects(input_text: str, entries: list[Entry], term: str = "") -> None:
     """Classifica o aspecto principal apenas dos trechos que ainda não o têm (ex.: os aprovados para a Base Canônica,
     evitando cobrar a pergunta de aspecto sobre os candidatos reprovados no corte da Base de Entrada)."""
-    pending = [e for e in entries if not e["item"].get("aspects") and (e["item"].get("text") or "").strip()]
+    pending = [e for e in entries if not e["item"].get("aspects") and item_text(e["item"]).strip()]
     if not pending:
         return
     anchor = term or input_term(input_text)
@@ -118,7 +119,7 @@ def tag_aspects(input_text: str, entries: list[Entry], term: str = "") -> None:
     uniq_idx: dict[str, int] = {}
     map_idx: list[int] = []
     for e in pending:
-        ex = _excerpt(e["item"].get("text") or "", anchor)
+        ex = _excerpt(item_text(e["item"]), anchor)
         key = norm(ex)[:300] or ex
         u = uniq_idx.get(key)
         if u is None:
@@ -188,7 +189,7 @@ def idea_pairs(entries: list[Entry], term: str) -> list[tuple[Entry, Entry]]:
     """Pares suspeitos de dizer o mesmo com outra redação: mesmo aspecto e boa parte das palavras de conteúdo (sem as
     do termo) em comum. Os mais parecidos primeiro, até IDEA_MAX_PAIRS; o primeiro de cada par vem antes na ordem."""
     skip = _term_words(term)
-    words = [(e, _idea_words(e["item"].get("text") or "", skip)) for e in entries]
+    words = [(e, _idea_words(item_text(e["item"]), skip)) for e in entries]
     words = [(e, w) for e, w in words if len(w) >= IDEA_MIN_WORDS]
     found = []
     for i, (a, wa) in enumerate(words):
@@ -207,8 +208,8 @@ def same_idea(input_text: str, term: str, pairs: list[tuple[Entry, Entry]]) -> s
     if not pairs:
         return set()
     questions = [{"type": "predicate", "name": f"i{n}",
-                  "instructions": f"{IDEA_Q.format(term=term)}\nTrecho A: «{_excerpt(a['item'].get('text') or '', term)}»\n"
-                                  f"Trecho B: «{_excerpt(b['item'].get('text') or '', term)}»"}
+                  "instructions": f"{IDEA_Q.format(term=term)}\nTrecho A: «{_excerpt(item_text(a['item']), term)}»\n"
+                                  f"Trecho B: «{_excerpt(item_text(b['item']), term)}»"}
                  for n, (a, b) in enumerate(pairs)]
     try:
         answers = {x.get("name"): x for x in ms.decide(input_text, questions, timeout=ms.DECISIONS_FAST) if isinstance(x, dict)}
@@ -230,7 +231,7 @@ def dedupe(entries: list[Entry], threshold: float = 0.8, twins: dict[int, Entry]
     (same_idea); deles, também sai o segundo."""
     kept: list[tuple[Entry, set[str]]] = []
     for e in entries:
-        sh = _shingles(e["item"].get("text") or "")
+        sh = _shingles(item_text(e["item"]))
         twin = next((k for k, s2 in kept if len(sh & s2) / max(1, min(len(sh), len(s2))) >= threshold
                      or (same and frozenset((id(e), id(k))) in same)), None)
         if twin is not None:
@@ -295,7 +296,7 @@ def _mmr(cands: list[Entry], k: int, seed: list[Entry] | tuple[Entry, ...] = (),
     skip = _term_words(term)
     words: dict[int, set[str]] = {}
     for e in list(seed) + list(cands):
-        w = _idea_words(e["item"].get("text") or "", skip)
+        w = _idea_words(item_text(e["item"]), skip)
         words[id(e)] = w if len(w) >= IDEA_MIN_WORDS else set()  # pouco texto: sem comparação (falso positivo)
 
     def sim(a: Entry, b: Entry) -> float:
@@ -473,7 +474,7 @@ def question_map(input_text: str, questions: list[str], entries: list[Entry], id
     if not entries:
         return [{"pergunta": q, "ids": [], "scores": {}} for q in questions]
     anchor = input_term(input_text)
-    excerpts = [_excerpt(e["item"].get("text") or "", anchor) for e in entries]
+    excerpts = [_excerpt(item_text(e["item"]), anchor) for e in entries]
     norm_keys = [norm(ex)[:300] or ex for ex in excerpts]
     batch: list[dict[str, Any]] = []
     uniq_name: dict[tuple[int, str], str] = {}

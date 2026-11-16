@@ -12,7 +12,7 @@ function when(iso: string) {
     " · " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
-export type SidebarTab = "pesquisas" | "ajustes";
+export type SidebarTab = "pesquisas" | "ajustes" | "corpus";
 
 type ClearResult = { deleted: number; failed: number; running: number };
 
@@ -128,6 +128,7 @@ export function Sidebar({
         {([
           { id: "pesquisas", label: "Pesquisas", icon: <History size={13} /> },
           { id: "ajustes", label: "Ajustes", icon: <SlidersHorizontal size={13} /> },
+          { id: "corpus", label: "Corpus", icon: <Layers size={13} /> },
         ] as const).map((t) => (
           <button
             key={t.id}
@@ -156,7 +157,19 @@ export function Sidebar({
             exit={{ opacity: 0, x: tab === "ajustes" ? -12 : 12 }}
             transition={{ duration: 0.18 }}
           >
-            {tab === "ajustes" ? settingsPanel : (
+            {tab === "ajustes" ? settingsPanel : tab === "corpus" ? (
+              <div className="mx-3 rounded-2xl border border-line bg-surface p-3 text-xs leading-relaxed text-muted">
+                <p className="font-medium text-ink">Mapa de Continuidade do Corpus</p>
+                <p className="mt-1">Os parâmetros, limites e controles de reconstrução estão abertos no painel principal.</p>
+                <button
+                  type="button"
+                  onClick={() => onTab("pesquisas")}
+                  className="mt-2.5 w-full rounded-xl border border-line bg-paper px-2.5 py-1.5 font-medium text-ink hover:bg-line/50"
+                >
+                  Voltar às pesquisas
+                </button>
+              </div>
+            ) : (
             <nav className="px-2 pb-3">
               <AnimatePresence initial={false}>
                 {items.map((it) => (

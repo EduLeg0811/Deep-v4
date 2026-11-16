@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Loader2, PanelLeftOpen, RotateCcw, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Composer } from "./components/Composer";
+import { CorpusClustersView } from "./components/CorpusClustersView";
 import { TermChoice } from "./components/TermChoice";
 import { AutoOrbitChoice, byDocs, FieldChoice, FieldModels, PorteiraShell } from "./components/FieldChoice";
 import { TermMatch } from "./components/TermMatch";
@@ -377,14 +378,18 @@ export default function App() {
           </button>
         )}
 
-        {current && (
+        {current && sideTab !== "corpus" && (
           <ViewToolbar widthLevel={widthLevel} maxLevel={WIDTH_CLASSES.length - 1}
             onCycleWidth={() => setWidth((widthLevel + 1) % WIDTH_CLASSES.length)} typo={typo} onTypo={setTypo} />
         )}
 
         <FieldModels.Provider value={fieldModels}>
         <AnimatePresence mode="wait">
-          {field ? (
+          {sideTab === "corpus" ? (
+            <ErrorBoundary label="o Mapa do Corpus">
+              <CorpusClustersView key="corpus-clusters" sources={options?.sources ?? []} onBack={() => setSideTab("pesquisas")} />
+            </ErrorBoundary>
+          ) : field ? (
             <FieldChoice key={`field-${field.seq}`} term={field.term} sources={field.sources} cache={settings.llmCache !== false}
               familyMax={settings.familyMax} onPick={pickField} onCancel={cancelChoice} />
           ) : match ? (

@@ -208,6 +208,8 @@ export interface Citation {
   number?: string;
   text: string;
   trimmed?: boolean;
+  contextRows?: number[];
+  leadRow?: number;
 }
 
 /** O entorno de um trecho citado (painel de citações). */
@@ -216,6 +218,50 @@ export interface CorpusContext {
   reason?: string;
   paragraphs?: { paragraph: number; title: string; text: string; cited: boolean }[];
   span?: [number, number];
+}
+
+export interface ClusterConfig {
+  enabled: boolean;
+  sources: string[];
+  useAi: boolean;
+  aiMode: "all" | "hybrid" | "heuristic";
+  prevMin: number;
+  nextMin: number;
+  maxPrevSteps: number;
+  maxNextSteps: number;
+  maxMergedChars: number;
+  listMaxItems: number;
+  consolidateOverlaps: boolean;
+  heuristicFallback: boolean;
+}
+
+export interface ClusterSourceSummary {
+  records: number;
+  links: number;
+  listItems: number;
+  pairsEvaluated: number;
+  builtAt?: string;
+}
+
+export interface ClusterBuildJob {
+  running: boolean;
+  currentSource: string;
+  doneSources: number;
+  totalSources: number;
+  donePairs: number;
+  totalPairs: number;
+  error: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface ClusterStatus {
+  config: ClusterConfig;
+  updatedAt: string | null;
+  meta: { sources?: Record<string, ClusterSourceSummary> };
+  sequentialSources: string[];
+  atomicSources: string[];
+  job: ClusterBuildJob;
 }
 
 export interface Definologia {

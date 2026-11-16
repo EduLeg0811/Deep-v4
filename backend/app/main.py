@@ -379,14 +379,70 @@ def corpus_match(payload: CorpusMatchRequest) -> dict[str, Any]:
 
 
 @app.get("/api/corpus-context")
-def corpus_context(source: str, row: str, n: int = 5) -> dict[str, Any]:
-    """Painel de citações: o parágrafo citado e os vizinhos dele na obra (até 5 de cada lado)."""
+def corpus_context(source: str, row: str, n: int = 5, extra: str = "") -> dict[str, Any]:
+    """Painel de citações: o parágrafo citado e os vizinhos dele na obra (até 5 de cada lado, mais `extra` unidos)."""
     from . import corpus_context as cc
 
+    extra_rows = [int(x) for x in extra.split(",") if x.strip().isdigit()] if extra else None
     try:
-        return cc.context(source, row, n)
+        return cc.context(source, row, n, extra=extra_rows)
     except ms.MainServerError as e:
         raise HTTPException(502, str(e)) from e
+
+
+class ClusterConfigRequest(BaseModel):
+    enabled: bool | None = None
+    sources: list[str] | None = None
+    useAi: bool | None = None
+    aiMode: Literal["all", "hybrid", "heuristic"] | None = None
+    prevMin: float | None = Field(default=None, ge=0.30, le=0.95)
+    nextMin: float | None = Field(default=None, ge=0.30, le=0.95)
+    maxPrevSteps: int | None = Field(default=None, ge=0, le=4)
+    maxNextSteps: int | None = Field(default=None, ge=0, le=4)
+    maxMergedChars: int | None = Field(default=None, ge=600, le=4000)
+    listMaxItems: int | None = Field(default=None, ge=1, le=10)
+    consolidateOverlaps: bool | None = None
+    heuristicFallback: bool | None = None
+
+
+class ClusterBuildRequest(BaseModel):
+    sources: list[str] = Field(default_factory=list, max_length=30)
+    rebuild: bool = True
+
+
+@app.get("/api/clusters/status")
+def clusters_status() -> dict[str, Any]:
+    """Estado do mapa de continuidade entre parágrafos (aba Corpus)."""
+    from . import clusters
+
+    return clusters.builder.status()
+
+
+@app.put("/api/clusters/config")
+def clusters_config(payload: ClusterConfigRequest) -> dict[str, Any]:
+    """Salva parâmetros e limites do construtor e da expansão de continuidade."""
+    from . import clusters
+
+    patch = {k: v for k, v in payload.model_dump().items() if v is not None}
+    cfg = clusters.update_config(patch)
+    return {"config": cfg}
+
+
+@app.post("/api/clusters/build")
+def clusters_build(payload: ClusterBuildRequest | None = None) -> dict[str, Any]:
+    """Inicia em segundo plano a construção/reconstrução do mapa de continuidade a partir do MainServer."""
+    from . import clusters
+
+    req = payload or ClusterBuildRequest()
+    return clusters.builder.start(req.sources or None, rebuild=req.rebuild)
+
+
+@app.post("/api/clusters/cancel")
+def clusters_cancel() -> dict[str, Any]:
+    """Solicita cancelamento da construção do mapa em andamento (preserva obras já concluídas)."""
+    from . import clusters
+
+    return clusters.builder.cancel()
 
 
 @app.get("/api/glossary/review")

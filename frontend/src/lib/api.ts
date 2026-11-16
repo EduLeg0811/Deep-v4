@@ -1,4 +1,4 @@
-import type { GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, AutoTerm, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan } from "./types";
+import type { GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, AutoTerm, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
 import { registerFormDisplay } from "./forms";
 
@@ -91,10 +91,26 @@ export const api = {
       body: JSON.stringify({ term, sources, model, effort, useAi, fallbackModel, fallbackEffort }),
       signal: AbortSignal.timeout(120_000), // dois modelos com file search, no pior caso
     }).then((r) => json<{ term: string; options: CorpusMatchOption[]; models: string[] }>(r)),
-  /** Painel de citações: o parágrafo citado e até 5 vizinhos de cada lado, na ordem da obra. */
-  corpusContext: (source: string, row: string | number) =>
-    fetch(`/api/corpus-context?source=${encodeURIComponent(source)}&row=${encodeURIComponent(String(row))}&n=5`)
-      .then((r) => json<CorpusContext>(r)),
+  /** Painel de citações: o parágrafo citado e até 5 vizinhos de cada lado (mais eventuais `extra` unidos), na ordem da obra. */
+  corpusContext: (source: string, row: string | number, extra?: number[]) => {
+    const q = extra?.length ? `&extra=${encodeURIComponent(extra.join(","))}` : "";
+    return fetch(`/api/corpus-context?source=${encodeURIComponent(source)}&row=${encodeURIComponent(String(row))}&n=5${q}`)
+      .then((r) => json<CorpusContext>(r));
+  },
+  clustersStatus: () => fetch("/api/clusters/status").then((r) => json<ClusterStatus>(r)),
+  clustersConfig: (patch: Partial<ClusterConfig>) =>
+    fetch("/api/clusters/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }).then((r) => json<{ config: ClusterConfig }>(r)),
+  clustersBuild: (sources: string[] = [], rebuild = true) =>
+    fetch("/api/clusters/build", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sources, rebuild }),
+    }).then((r) => json<ClusterStatus>(r)),
+  clustersCancel: () => fetch("/api/clusters/cancel", { method: "POST" }).then((r) => json(r)),
   /** O que a busca usaria para cada termo: consulta léxica e formas do Thesaurus (léxica e funil). */
   /** Porteira, «a ideia»: o campo semântico do termo (o Thesaurus e, com `ai`, os sinônimos sugeridos pela IA). */
   termField: (term: string, sources: string[], llmCache: boolean, ai: boolean, models: Record<string, string> = {}) => {

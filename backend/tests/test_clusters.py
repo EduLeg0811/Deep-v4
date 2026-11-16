@@ -1,0 +1,141 @@
+"""Testes de continuidade entre parágrafos (clusters.py, corpus_context.py, bases.py, citations.py)."""
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from app import bases, citations, clusters, corpus_context as cc, main
+
+
+def test_fontes_atomicas_e_fronteira_de_capitulo_nao_expandem(tmp_path, monkeypatch):
+    monkeypatch.setenv("DEEPRESEARCH_CLUSTERS_PATH", str(tmp_path / "links.json"))
+    clusters.invalidate_cache()
+
+    lo_items = [{"row": 3, "title": "Abastança", "text": "**Abastança**. Isso exige lucidez."}]
+    out_lo = clusters.enrich_items("lo", lo_items, fetcher=lambda *_a: (_ for _ in ()).throw(AssertionError("não deve buscar LO")))
+    assert "contextRows" not in out_lo[0]
+
+    # Troca de título de capítulo bloqueia vizinho mesmo com conectivo explícito
+    win = {
+        147: {"paragraph": 147, "title": "08. FUNDAMENTOS", "text": "**Razão.** Fim do capítulo anterior."},
+        148: {"paragraph": 148, "title": "09. PROCEDIMENTOS", "text": "**Definição.** Nesse sentido, começa novo capítulo."},
+    }
+    proj_items = [{"row": 148, "title": "09. PROCEDIMENTOS", "text": win[148]["text"]}]
+    clusters.enrich_items("proj", proj_items, fetcher=lambda _s, _r: win)
+    assert "contextRows" not in proj_items[0]
+
+
+def test_listagem_multiparagrafo_une_apenas_enunciado_e_itens_da_busca(tmp_path, monkeypatch):
+    monkeypatch.setenv("DEEPRESEARCH_CLUSTERS_PATH", str(tmp_path / "links.json"))
+    clusters.invalidate_cache()
+
+    rows = [
+        {"paragraph": 100, "title": "10. SENSAÇÕES", "text": "**Sensações.** Eis 4 sinais na tenepes:"},
+        {"paragraph": 101, "title": "10. SENSAÇÕES", "text": "**A. Sexochacra.** Calor intenso."},
+        {"paragraph": 102, "title": "10. SENSAÇÕES", "text": "**B. Umbilicochacra.** Pressão leve."},
+        {"paragraph": 103, "title": "10. SENSAÇÕES", "text": "**C. Frontochacra.** Clareza e depuração energética."},
+        {"paragraph": 104, "title": "10. SENSAÇÕES", "text": "**D. Coronochacra.** Dissolução e depuração mental."},
+    ]
+    links, summary = clusters.analyze_source("tnp", rows, clusters.update_config({"useAi": False}, tmp_path / "links.json"))
+    assert summary["listItems"] == 4
+    assert links["103"]["l"] == 100 and links["104"]["l"] == 100
+
+    store = clusters.load_store(tmp_path / "links.json")
+    store["links"]["tnp"] = links
+    store["meta"]["sources"]["tnp"] = summary
+    clusters.save_store(store, tmp_path / "links.json")
+
+    by_p = {r["paragraph"]: r for r in rows}
+    # Só o item C veio na busca -> traz APENAS enunciado (100) + C (103), sem A, B nem D
+    item_c = {"row": 103, "title": "10. SENSAÇÕES", "text": rows[3]["text"]}
+    clusters.enrich_items("tnp", [item_c], fetcher=lambda _s, _r: by_p)
+    assert item_c["contextRows"] == [100, 103]
+    assert item_c["leadRow"] == 100
+    assert "Sexochacra" not in item_c["contextText"]
+    assert "Frontochacra" in item_c["contextText"] and "Eis 4 sinais" in item_c["contextText"]
+    # Parágrafo principal mantido limpo
+    assert item_c["text"] == rows[3]["text"]
+
+    # Quando C e D vêm na busca e entram na canônica, `consolidate_entries` une num único bloco [100, 103, 104]
+    item_d = {"row": 104, "title": "10. SENSAÇÕES", "text": rows[4]["text"]}
+    clusters.enrich_items("tnp", [item_d], fetcher=lambda _s, _r: by_p)
+    merged = clusters.consolidate_entries([
+        {"indexId": "tnp", "source": "Manual da Tenepes", "item": item_c},
+        {"indexId": "tnp", "source": "Manual da Tenepes", "item": item_d},
+    ])
+    assert len(merged) == 1
+    assert merged[0]["item"]["contextRows"] == [100, 103, 104]
+    assert merged[0]["item"]["contextText"].count("Eis 4 sinais") == 1
+
+
+def test_capitulo_inteiro_nao_vira_megabloco_e_pula_divisor_e_biblio(tmp_path, monkeypatch):
+    monkeypatch.setenv("DEEPRESEARCH_CLUSTERS_PATH", str(tmp_path / "links.json"))
+    clusters.invalidate_cache()
+
+    rows = [
+        {"paragraph": 10, "title": "12. SEA", "text": "**Abertura.** Mecanismo inicial da energia."},
+        {"paragraph": 11, "title": "12. SEA", "text": "NÃO PODEMOS ESQUECER A IMPORTÂNCIA DA AUTOCONSCIÊNCIA."},  # epígrafe CAIXA ALTA
+        {"paragraph": 12, "title": "12. SEA", "text": "**Consequência.** Nesse contexto, o efeito aparece rápido."},
+        {"paragraph": 13, "title": "12. SEA", "text": "**Autonomia.** Parágrafo independente sobre o mesmo capítulo."},
+        {"paragraph": 14, "title": "12. SEA", "text": "***Bibiiografia:*** Vieira (2003, p. 12)."},
+    ]
+    links, _ = clusters.analyze_source("hsp", rows, {**clusters.DEFAULT_CONFIG, "useAi": False})
+    # p=12 pula a epígrafe 11 e aponta para p=10; p=13 independente não entra em bola de neve; bibliografia ignorada
+    assert links["12"]["pr"] == 10
+    assert "13" not in links and "14" not in links
+
+    store = clusters.load_store(tmp_path / "links.json")
+    store["links"]["hsp"] = links
+    store["meta"]["sources"]["hsp"] = {"records": 5, "links": 1, "listItems": 0, "pairsEvaluated": 0}
+    clusters.save_store(store, tmp_path / "links.json")
+
+    by_p = {r["paragraph"]: r for r in rows}
+    items = [
+        {"row": 12, "title": "12. SEA", "text": rows[2]["text"]},
+        {"row": 13, "title": "12. SEA", "text": rows[3]["text"]},
+    ]
+    clusters.enrich_items("hsp", items, fetcher=lambda _s, _r: by_p)
+    assert items[0]["contextRows"] == [10, 12]
+    assert "contextRows" not in items[1]
+
+
+def test_decisions_api_build_citacao_e_rotas_api(tmp_path, monkeypatch):
+    monkeypatch.setenv("DEEPRESEARCH_CLUSTERS_PATH", str(tmp_path / "links.json"))
+    clusters.invalidate_cache()
+
+    rows = [
+        {"paragraph": 1, "title": "01. CAP", "text": "**Premissa.** Texto A completo."},
+        {"paragraph": 2, "title": "01. CAP", "text": "**Desdobramento.** Texto B continua o raciocínio sem conectivo óbvio."},
+    ]
+    asked = []
+
+    def fake_decide(_inp, qs):
+        asked.extend(qs)
+        return [
+            {"name": q["name"], "probability": 0.85 if q["name"].startswith("p") else 0.10}
+            for q in qs
+        ]
+
+    links, summary = clusters.analyze_source("hsp", rows, {**clusters.DEFAULT_CONFIG, "useAi": True, "aiMode": "all"}, decide_fn=fake_decide)
+    assert len(asked) == 2 and links["2"]["pr"] == 1 and summary["pairsEvaluated"] == 1
+
+    # CitationBank grava `contextRows` e formata cabeçalho com §§
+    bank = citations.CitationBank()
+    cid = bank.add("HSP", {"row": 2, "title": "01. CAP", "text": "Texto B.", "contextText": "Texto A.\n\nTexto B.", "contextRows": [1, 2]}, "hsp")
+    assert cid == "T1"
+    exported = bank.get("T1")
+    assert exported is not None and exported["contextRows"] == [1, 2]
+    assert "§§ 1–2" in citations.head(exported)
+
+    # `corpus_context` inclui parágrafo `extra` distante (ex.: leadRow=1 quando citado é 8)
+    cc._first.clear()
+    paras = [{"id": 100 + i, "sourceId": "tnp", "paragraph": i, "title": "10. SENSAÇÕES", "text": f"p{i}"} for i in range(1, 15)]
+    monkeypatch.setattr(cc.ms, "paragraphs", lambda sid, after, limit: [p for p in paras if p["id"] > after][:limit])
+    ctx = cc.context("tnp", 8, 1, extra=[1])
+    assert ctx["available"] and [p["paragraph"] for p in ctx["paragraphs"]] == [1, 7, 8, 9]
+
+    # Rotas da nova aba Corpus (/api/clusters/*)
+    client = TestClient(main.app)
+    r1 = client.get("/api/clusters/status")
+    assert r1.status_code == 200 and r1.json()["config"]["enabled"] is True
+    r2 = client.put("/api/clusters/config", json={"maxMergedChars": 2000, "aiMode": "hybrid"})
+    assert r2.status_code == 200 and r2.json()["config"]["maxMergedChars"] == 2000 and r2.json()["config"]["aiMode"] == "hybrid"

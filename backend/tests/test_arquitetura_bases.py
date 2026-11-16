@@ -42,6 +42,7 @@ CATEGORIES: dict[str, dict[str, set[str]]] = {
     },
     # 3. leitura de apoio: o entorno e o verbete inteiro de um trecho da canônica (sem trecho nem número novos)
     "apoio": {
+        "clusters.py": {"paragraphs"},
         "corpus_context.py": {"paragraphs"},
         "showcase.py": {"verbete_full"},
         "megacons.py": {"occurrences", "verbete_full"},
