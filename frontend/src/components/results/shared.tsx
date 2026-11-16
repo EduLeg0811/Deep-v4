@@ -1,5 +1,5 @@
 
-export type Tab = "geral" | "dossie" | "aprof" | "inter" | "sist" | "cosmo" | "neo" | "lexica" | "lexexp" | "semantica" | "base" | "thesaurus" | "familia" | "verbetes" | "pensatas" | "grafo" | "relatorio" | "caderno";
+export type Tab = "geral" | "mapa" | "dossie" | "aprof" | "inter" | "sist" | "cosmo" | "neo" | "lexica" | "lexexp" | "semantica" | "base" | "thesaurus" | "familia" | "verbetes" | "pensatas" | "grafo" | "relatorio" | "caderno";
 
 export function metaParts(meta: { key: string; label: string; value: string }[], skip: string[] = []) {
   return meta

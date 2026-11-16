@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CitationsProvider } from "../lib/citations";
 import { registerFormDisplay } from "../lib/forms";
 import { NO_SOURCES } from "../lib/config";
-import { BookA, Feather, FileText, NotebookPen, SearchCode, PieChart, Brain, GitMerge, Languages, Layers, Lightbulb, Library, ListTree, Network, Orbit, Search, Share2, Telescope, TreeDeciduous } from "lucide-react";
+import { BookA, Feather, FileText, NotebookPen, SearchCode, PieChart, Brain, GitMerge, Languages, Layers, Lightbulb, Library, ListTree, Map as MapIcon, Network, Orbit, Search, Share2, Telescope, TreeDeciduous } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { fold } from "../lib/text";
 import { MODULE_TONES, toneVars } from "../lib/tones";
@@ -15,6 +15,7 @@ import { ResultsLayout } from "./ViewMode";
 
 import { ErrorBoundary } from "./ErrorBoundary";
 import { DossieView, dossieCardCount } from "./DossieView";
+import { DidacticMapView, didacticMapCount } from "./DidacticMapView";
 import { EntriesShowcase, EntryPane, ThoughtsShowcase } from "./Showcase";
 import { thesaurusCardCount, ThesaurusView } from "./ThesaurusView";
 import { familyCount, FamilyView, useFamily } from "./FamilyView";
@@ -60,7 +61,7 @@ const TAB_STEPS: Partial<Record<Tab, string>> = { lexica: "lexica", semantica: "
 const OWN_TONE_TABS: Tab[] = ["lexica", "lexexp", "semantica", "verbetes", "pensatas", "familia"];
 // abas cujo texto cita o corpus [T#]: o trecho clicado abre no painel de citações (nas outras, numa janela junto à marca);
 // a Terminologia é análise linguística, sem citações
-const CITE_TABS: Tab[] = ["dossie", "aprof", "inter", "sist", "neo"];
+const CITE_TABS: Tab[] = ["mapa", "dossie", "aprof", "inter", "sist", "neo"];
 
 export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, onForceCard, allSources = [], graphState = null, prices }: {
   research: Research;
@@ -186,8 +187,9 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const tabsAll: TabSpec[] = [
     // grupos: síntese (conceito → aprofundamento → interrelações → sistematização → léxico/neologia) | leituras | vitrines | explorar | auditoria
     { id: "geral", label: "Visão geral", icon: <Telescope size={14} />, tone: "clay", group: 0 },
-    // 1.4.224: o dossiê (a visão ampla do conceito) numa aba própria; na consulta só da relação, ele é a relação, na Compreensão
     ...(multi?.mode !== "relation" ? [
+      { id: "mapa", label: "Mapa", icon: <MapIcon size={14} />, tone: "teal", group: 0,
+        count: sel === REL ? undefined : didacticMapCount(r) } as TabSpec,
       { id: "dossie", label: "Dossiê", icon: <FileText size={14} />, tone: "indigo", group: 0,
         count: sel === REL ? undefined : dossieCardCount(r.dossie ?? "") || undefined } as TabSpec,
     ] : []),
@@ -468,6 +470,23 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                 // obras sem ocorrência: só na consulta inteira (por conceito, os zeros não foram contados)
                 zero={multi?.mode === "each" && sel ? [] : (r.lexical?.zeroSources ?? []).filter((z) => !lexSources.some((s) => s.indexId === z.indexId))}
                 empty={sel === REL ? "Nenhum parágrafo das obras selecionadas reúne os conceitos." : "Nenhuma ocorrência literal."} />
+            </div>
+          )}
+
+          {tab === "mapa" && (
+            <div className="space-y-3">
+              {selector}
+              {sel === REL ? (
+                <p className="text-sm text-muted">O mapa didático é montado por conceito. Escolha um deles acima.</p>
+              ) : (
+                <DidacticMapView
+                  term={sel && sel !== REL ? sel : displayTerm}
+                  result={r}
+                  running={running}
+                  onOpenTab={setTab}
+                  onResearch={onResearch}
+                />
+              )}
             </div>
           )}
 

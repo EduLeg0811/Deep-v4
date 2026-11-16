@@ -9,6 +9,10 @@ const TAB_INTRO: Partial<Record<Tab, { title: string; text: string }>> = {
     title: "Panorama por obra",
     text: "Quantos parágrafos com o termo cada obra selecionada traz. Clique numa obra para ver os trechos na Busca léxica.",
   },
+  mapa: {
+    title: "Mapa didático do conceito",
+    text: "Visão geral visual, interativa e integrada dos cards gerados, organizada em eixos didáticos para facilitar o estudo e a compreensão na Conscienciologia. Clique nos eixos do diagrama ou expanda qualquer item para ver detalhes e citações.",
+  },
   dossie: {
     title: "Dossiê do conceito",
     text: "A visão ampla do conceito, redigida pela IA a partir da base canônica inteira: a definição nuclear, as características, os contextos de uso e as relações conceituais (as definições literais do corpus estão na aba Neologia). Cada afirmação aponta o trecho [T#] que a sustenta.",

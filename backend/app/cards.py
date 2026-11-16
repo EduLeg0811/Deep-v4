@@ -71,6 +71,7 @@ _LIST: list[Card] = [
     Card("foco", "geral", "Foco da pesquisa", "conteudo", "canonica", "run_focus", "foco",
          conferencias=("citacoes",)),
     Card("panoramas", "geral", "Panoramas", "visualizacao", "contagens", "tela"),
+    Card("mapa", "mapa", "Mapa didático", "visualizacao", "dados", "tela", por_conceito=False),
     Card("orquestracao", "relatorio", "Orquestração", "visualizacao", "dados", "tela", por_conceito=False),
     # Dossiê (1.4.224: aba própria, logo após a Visão geral; antes, repartido entre a Compreensão e as Interrelações):
     # uma chamada, várias seções, sempre produzido (é o eixo da pesquisa)
