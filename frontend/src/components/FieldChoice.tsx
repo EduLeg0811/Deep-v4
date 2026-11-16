@@ -10,7 +10,7 @@ import { createContext, useContext, useEffect, useRef, useState, type KeyboardEv
 import { api, type TermField } from "../lib/api";
 import { fold } from "../lib/text";
 import type { AutoTerm } from "../lib/types";
-import { FieldOrbit, PorteiraCancel, type Layer, type OrbWord, type Step } from "./porteira/FieldOrbit";
+import { FieldOrbit, isNoisy, PorteiraCancel, type Layer, type OrbWord, type Step } from "./porteira/FieldOrbit";
 
 /** Formas da Família que o funil lê como apoio (o mesmo teto do backend, `FAMILY_MAX`). */
 const FAMILY_MAX = 12;
@@ -113,6 +113,7 @@ interface OrbitSnapshot {
   rad: { forms: TermField["forms"]; root: string } | null;
   aiError: string | null;
   offSet: Set<string>;
+  autoCut: Set<string>;
 }
 
 function useOrbit(term: string, sources: string[], cache: boolean, extras: string[] = [], auto: AutoTerm[] = [],
@@ -131,9 +132,10 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   const [aiTry, setAiTry] = useState(0);
   // fora da busca: o que foi tirado (1.4.161: os sinônimos começam dentro, mas só o passo «campo ampliado» os lê)
   const [offSet, setOffSet] = useState<Set<string>>(() => initSnap?.offSet ?? new Set());
+  const autoCutRef = useRef<Set<string>>(initSnap?.autoCut ? new Set(initSnap.autoCut) : new Set());
 
   useEffect(() => {
-    store?.current.set(cacheKey, { thes, syn, acep, acepPick, rad, aiError, offSet });
+    store?.current.set(cacheKey, { thes, syn, acep, acepPick, rad, aiError, offSet, autoCut: autoCutRef.current });
   }, [store, cacheKey, thes, syn, acep, acepPick, rad, aiError, offSet]);
 
   useEffect(() => {
@@ -200,6 +202,19 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   ring("infl", [...fromAuto("infl"), ...forms.filter((x) => x.layer === "nucleo")]);
   ring("fam", [...fromAuto("fam"), ...forms.filter((x) => x.layer === "familia"), ...extras.map((x) => ({ form: x, docs: null, origin: "glossary" })), ...radFam]);
   ring("syn", [...forms.filter((x) => x.layer === "vizinhanca"), ...(syn ?? []).map((x) => ({ ...x, origin: "ia" })), ...fromAuto("syn")]);
+
+  // Formas detectadas como possível ruído já iniciam cortadas da busca (uma vez por forma; o usuário pode habilitar)
+  const noisyPending = thes
+    ? words.filter((w) => w.layer !== "infl" && !autoCutRef.current.has(fold(w.form)) && isNoisy(w.docs, thes.docs))
+        .map((w) => fold(w.form))
+    : [];
+  const noisyKey = noisyPending.join("|");
+  useEffect(() => {
+    if (!noisyKey) return;
+    const keys = noisyKey.split("|");
+    keys.forEach((k) => autoCutRef.current.add(k));
+    setOffSet((s) => new Set([...s, ...keys]));
+  }, [noisyKey]);
 
   const off = offSet;
   const toggle = (f: string) => setOffSet((s) => { const n = new Set(s); const k = fold(f); if (n.has(k)) n.delete(k); else n.add(k); return n; });

@@ -120,4 +120,25 @@ describe("FieldOrbit", () => {
       pref: "amplo", step: "amplo", loading: false, loadingFam: true, loadingSyn: false, famLen: 0, synLen: 0,
     })).toBeNull();
   });
+
+  it("avisa quando o possível ruído já está cortado e oferece botão para habilitar", () => {
+    const htmlCut = renderToStaticMarkup(
+      <FieldOrbit
+        term="ofiex"
+        words={WORDS}
+        termDocs={12}
+        loading={false}
+        loadingSyn={false}
+        step="amplo"
+        onStep={vi.fn()}
+        onConfirm={vi.fn()}
+        off={new Set(["intercambialidade"])}
+        onToggle={vi.fn()}
+        onRing={vi.fn()}
+      />,
+    );
+    expect(htmlCut).toContain("Possível ruído (já cortado da busca):");
+    expect(htmlCut).toContain("Habilitar «intercambialidade»");
+    expect(htmlCut).not.toContain("Tirar «intercambialidade»");
+  });
 });

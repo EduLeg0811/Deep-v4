@@ -276,9 +276,119 @@ def acronym_threshold(sigla: str) -> int:
     return cfg.ACRONYM_MIN_COUNT_SHORT if len(sigla) <= 2 else cfg.ACRONYM_MIN_COUNT
 
 
+# ---------------------------------------------------------------- equivalências inline
+_LEAD_EDGE = re.compile(r"^(?:(?:o|a|os|as|um|uma|uns|umas|d[aeo]s?|n[aeo]s?|a[os]?|pelo|pela|pelos|pelas|em|com)\s+)+")
+_TAIL_EDGE = re.compile(r"(?:\s+(?:o|a|os|as|d[aeo]s?|n[aeo]s?|em|e|ou))+$")
+_PAT_EQ_PAREN = re.compile(r"([A-Za-zÀ-ÿ0-9-]{3,}(?:\s+[A-Za-zÀ-ÿ0-9-]{2,}){0,3})\s*\(([A-Za-zÀ-ÿ0-9-]{3,}(?:\s+[A-Za-zÀ-ÿ0-9-]{2,}){0,3})\)")
+_PAT_EQ_DASH = re.compile(
+    r"([A-Za-zÀ-ÿ0-9-]{3,}(?:\s+[A-Za-zÀ-ÿ0-9-]{2,}){0,3})\s*[-–—]\s*,\s*(?:o|a|os|as)?\s*"
+    r"([A-Za-zÀ-ÿ0-9-]{3,}(?:\s+[A-Za-zÀ-ÿ0-9-]{2,}){0,3}?)(?=\s+(?:d[aeo]s?|em|n[aeo]s?)\b|\s*[-–—,.;])",
+    re.IGNORECASE,
+)
+_PAT_EQ_OU = re.compile(
+    r"([A-Za-zÀ-ÿ0-9-]{3,}(?:\s+[A-Za-zÀ-ÿ0-9-]{2,}){0,3})\s*,?\s*\bou(?:\s+seja,?)?\s+"
+    r"([A-Za-zÀ-ÿ0-9-]{3,}(?:\s+[A-Za-zÀ-ÿ0-9-]{2,}){0,3}?)(?=\s+(?:d[aeo]s?|em|n[aeo]s?)\b|[,.;:\s]|$)",
+    re.IGNORECASE,
+)
+_EQ_DECIDE_INPUT = (
+    "Validação de sinonímia estrita para o Tesauro da Conscienciologia (obra de Waldo Vieira). "
+    "Julgue se os dois termos designam o MESMO conceito ou entidade (sinônimo estrito ou expressão equivalente "
+    "declarada pelo autor), e não meramente conceitos relacionados, subtipos, partes ou alternativas distintas."
+)
+
+
+def _clean_eq_side(raw: str) -> str:
+    s = normalize_for_match(raw)
+    s = _LEAD_EDGE.sub("", s)
+    s = _TAIL_EDGE.sub("", s).strip()
+    return s
+
+
+def _valid_eq_pair(a: str, b: str) -> bool:
+    if not a or not b or a == b:
+        return False
+    if len(a) < 3 or len(b) < 3 or len(a.split()) > cfg.MAX_TERM_WORDS or len(b.split()) > cfg.MAX_TERM_WORDS:
+        return False
+    if is_stopword(a) or is_stopword(b):
+        return False
+    if a.startswith(cfg.SYNONYM_REJECT_PREFIXES) or b.startswith(cfg.SYNONYM_REJECT_PREFIXES):
+        return False
+    if a in b or b in a:
+        return False
+    return True
+
+
+_PREP_SPLIT = re.compile(r"\b(?:d[aeo]s?|n[aeo]s?|em|para|com|o|a|os|as|um|uma|uns|umas)\s+")
+
+
+def _left_candidates(raw: str) -> list[str]:
+    s = _clean_eq_side(raw)
+    if not s:
+        return []
+    out = [s]
+    for m in _PREP_SPLIT.finditer(s):
+        tail = _clean_eq_side(s[m.end():])
+        if tail and tail not in out:
+            out.append(tail)
+    return out
+
+
+def mine_inline_equivalences(text: str) -> list[tuple[str, str, bool]]:
+    """Extrai pares candidatos (termo_a, termo_b, marcador_forte) de equivalências apositivas/disjuntivas inline."""
+    s = _unemphasize(text or "")
+    out: list[tuple[str, str, bool]] = []
+    for pat, strong in ((_PAT_EQ_DASH, True), (_PAT_EQ_PAREN, False), (_PAT_EQ_OU, False)):
+        for m in pat.finditer(s):
+            b = _clean_eq_side(m.group(2))
+            if not b:
+                continue
+            is_strong = strong or (", ou " in m.group(0).lower()) or ("ou seja" in m.group(0).lower())
+            for a in _left_candidates(m.group(1)):
+                if _valid_eq_pair(a, b):
+                    pair = (a, b) if a < b else (b, a)
+                    out.append((pair[0], pair[1], is_strong))
+    return out
+
+
+def _validate_inline_equivalences(candidates: list[tuple[str, str, int, str]],
+                                 decide_fn=None) -> list[tuple[str, str]]:
+    """Valida pares candidatos via Decisions API em lotes; retorna apenas os aprovados."""
+    if not candidates:
+        return []
+    if decide_fn is None:
+        from .. import mainserver as ms
+
+        decide_fn = ms.decide
+    approved: list[tuple[str, str]] = []
+    batch_size = 200
+    for start in range(0, len(candidates), batch_size):
+        batch = candidates[start:start + batch_size]
+        questions = [
+            {
+                "type": "predicate",
+                "name": f"eq{i}",
+                "instructions": (
+                    f"Na Conscienciologia, «{a}» e «{b}» são sinônimos estritos ou expressões equivalentes para o "
+                    f"MESMO conceito (e não conceitos distintos, opostos, subtipos ou meras alternativas)? "
+                    f"Evidência ({cnt} ocorrências no corpus): «{snip}»"
+                ),
+            }
+            for i, (a, b, cnt, snip) in enumerate(batch)
+        ]
+        answers = decide_fn(_EQ_DECIDE_INPUT, questions)
+        for (a, b, cnt, _), ans in zip(batch, answers):
+            prob = ans.get("probability")
+            if prob is None:
+                continue
+            threshold = 0.75 if cnt >= 3 else 0.85
+            if float(prob) >= threshold:
+                approved.append((a, b))
+    return approved
+
+
 # ---------------------------------------------------------------- construção
 def build(stats: CorpusStats, glossary: Iterable[dict[str, Any]], glossary_label: str = "",
-          log=print) -> dict[str, Any]:
+          log=print, *, use_decisions: bool = False, decide_fn=None) -> dict[str, Any]:
     vocab = stats.vocab()
     log(f"vocabulário: {len(vocab)} palavras, {stats.total_docs} parágrafos")
 
@@ -289,6 +399,9 @@ def build(stats: CorpusStats, glossary: Iterable[dict[str, Any]], glossary_label
         add_head(heads, g.get("termo", ""), "glossary")
     syn_blocks: list[tuple[str, list[str]]] = []
     acr_counter: Counter[tuple[str, str]] = Counter()
+    eq_counter: Counter[tuple[str, str]] = Counter()
+    eq_strong: set[tuple[str, str]] = set()
+    eq_snippets: dict[tuple[str, str], str] = {}
     n = 0
     for source, title, text in stats.iter_texts():
         n += 1
@@ -300,6 +413,18 @@ def build(stats: CorpusStats, glossary: Iterable[dict[str, Any]], glossary_label
                 syn_blocks.append(parsed)
         if "(" in text:
             acr_counter.update(set(mine_acronyms(text)))
+        if use_decisions or decide_fn is not None:
+            if "(" in text or " ou " in text.lower() or "-," in text or "–," in text or "—," in text:
+                seen_in_doc: set[tuple[str, str]] = set()
+                for a, b, strong in mine_inline_equivalences(text):
+                    pair = (a, b)
+                    if pair not in seen_in_doc:
+                        seen_in_doc.add(pair)
+                        eq_counter[pair] += 1
+                    if strong:
+                        eq_strong.add(pair)
+                    if pair not in eq_snippets:
+                        eq_snippets[pair] = _unemphasize(text).strip()[:240]
     log(f"{n} parágrafos lidos; {len(heads)} candidatos a termo-cabeça; {len(syn_blocks)} blocos de sinonímia")
 
     # descarta cabeças ausentes do corpus
@@ -386,6 +511,27 @@ def build(stats: CorpusStats, glossary: Iterable[dict[str, Any]], glossary_label
         if target in heads:
             for i in items:
                 add_form(target, i, "synonym", sc[i])
+
+    # equivalências inline validadas pela Decisions API
+    inline_approved = 0
+    if use_decisions or decide_fn is not None:
+        eq_cands = [
+            (a, b, cnt, eq_snippets[(a, b)])
+            for (a, b), cnt in eq_counter.items()
+            if (a in heads or b in heads) and (cnt >= 2 or (a, b) in eq_strong)
+        ]
+        eq_cands.sort(key=lambda x: -x[2])
+        eq_cands = eq_cands[:1200]  # teto de segurança por build (~6 lotes na Decisions API)
+        approved_pairs = _validate_inline_equivalences(eq_cands, decide_fn=decide_fn)
+        eq_terms = {x for pair in approved_pairs for x in pair}
+        eq_counts = stats.doc_counts(eq_terms) if eq_terms else {}
+        for a, b in approved_pairs:
+            if a in heads:
+                add_form(a, b, "synonym", eq_counts.get(b, 0))
+            if b in heads:
+                add_form(b, a, "synonym", eq_counts.get(a, 0))
+            inline_approved += 1
+        log(f"{inline_approved} equivalências inline validadas ({len(eq_cands)} candidatas)")
 
     # siglas
     pairs = {p: c for p, c in acr_counter.items() if c >= acronym_threshold(p[0])}

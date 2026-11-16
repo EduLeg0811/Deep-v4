@@ -111,3 +111,18 @@ def test_porteira_pede_os_sinonimos_com_o_modelo_dos_ajustes(monkeypatch):
     assert seen == {"model": "gpt-6.1-sol", "effort": "medium"}
     bad = TestClient(app).post("/api/term-field", json={"term": "Recin", "rareModel": "gpt-6.1-sol", "rareEffort": "none"})
     assert bad.status_code == 400  # o sol não aceita none
+
+
+def test_corpus_excerpts_prioriza_equivalencias_acima_de_pensatas_curtas(monkeypatch):
+    from app import mainserver as ms
+    from app import rare
+
+    rows = [{"indexId": "lo", "text": f"**Megacons**. Frase curta {i}."} for i in range(15)]
+    rows.append({
+        "indexId": "dac",
+        "text": "A pessoa predisposta à concepção de neoverpons, com a recuperação de megacons -, os cons magnos da Autolucidologia -, amplia as soluções evolutivas.",
+    })
+    monkeypatch.setattr(ms, "occurrences_multi", lambda term, sources, limit, mode: {"results": rows[:limit]})
+    got = rare.corpus_excerpts("megacons", ["lo", "dac"], n=6, pool=20)
+    assert len(got) == 6
+    assert any("cons magnos" in g for g in got)

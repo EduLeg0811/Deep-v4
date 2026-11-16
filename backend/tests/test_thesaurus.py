@@ -249,3 +249,33 @@ def test_italico_dentro_da_palavra_nao_a_separa():
     assert b.mine_acronyms("Gera a *reci*clagem *in*traconsciencial (recin).") == [("recin", "reciclagem intraconsciencial")]
     _, items = b.parse_synonym_block("Recin", "**Sinonímia:** 1. Reciclagem interior; *reci*clagem *in*traconsciencial.")
     assert "reciclagem intraconsciencial" in items and not any("reci clagem" in i for i in items)
+
+
+def test_mine_inline_equivalences_e_build_com_decisions():
+    eq1 = b.mine_inline_equivalences("Com a recuperação de megacons -, os cons magnos da Autolucidologia -.")
+    assert ("cons magnos", "megacons", True) in eq1
+    eq2 = b.mine_inline_equivalences("Recuperar os cons magnos, ou megacons, da Autolucidologia.")
+    assert ("cons magnos", "megacons", True) in eq2
+    eq3 = b.mine_inline_equivalences("Acervo de cons magnos (megacons).")
+    assert ("cons magnos", "megacons", False) in eq3
+
+    class FakeStats:
+        base = "fake"
+        total_docs = 2
+        def vocab(self):
+            return {"megacons": 2, "cons": 2, "magnos": 2}
+        def iter_texts(self):
+            yield ("dac", "Autor", "Com a recuperação de megacons -, os cons magnos da Autolucidologia -.")
+            yield ("lo", "Cons", "Acervo de cons magnos (megacons).")
+        def doc_counts(self, terms):
+            return {t: 2 for t in terms}
+        def words_with_prefix(self, prefix):
+            return []
+
+    data = b.build(
+        FakeStats(),
+        [{"termo": "Megacons"}],
+        decide_fn=lambda _inp, qs: [{"probability": 0.95} for _ in qs],
+    )
+    forms = {f["form"]: f["kind"] for f in data["terms"]["megacons"]["forms"]}
+    assert forms.get("cons magnos") == "synonym"

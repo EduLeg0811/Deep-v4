@@ -443,9 +443,11 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
   const fam = sum("fam");
   const syn = sum("syn");
   const all = lit + fam + syn;
-  // 1.4.219: a forma marcada muito mais frequente que o termo («consciência», em 2487 documentos, para «Paracérebro»,
-  // em 186) traz sobretudo trechos que não falam do conceito: a porteira avisa e propõe o que fazer
-  const noisy = visible.filter((w) => w.layer !== "infl" && on(w) && isNoisy(w.docs, termDocs));
+  // 1.4.219: a forma muito mais frequente que o termo («consciência», em 2487 documentos, para «Paracérebro»,
+  // em 186) traz sobretudo trechos que não falam do conceito: já inicia cortada e a porteira avisa caso queira habilitar
+  const noisyAll = visible.filter((w) => w.layer !== "infl" && isNoisy(w.docs, termDocs));
+  const noisy = noisyAll.filter(on);
+  const noisyOff = noisyAll.filter((w) => !on(w));
   const approx = all > (termDocs ?? 0) ? "~" : "";
   const w = (n: number) => `${all ? Math.max((n / all) * 100, n ? 2 : 0) : 0}%`;
 
@@ -670,6 +672,23 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
                   Ficar na Família Léxica
                 </button>
               )}
+            </div>
+          </div>
+        )}
+        {!loading && noisy.length === 0 && noisyOff.length > 0 && (
+          <div role="note" className="mt-3 w-full max-w-2xl rounded-xl border px-4 py-3 text-left text-[13px] leading-relaxed"
+            style={{ borderColor: "var(--tone-amber-bd)", background: "var(--tone-amber-bg)", color: "var(--tone-amber-fg)" }}>
+            <p>
+              <b className="font-medium">Possível ruído (já cortado da busca):</b>{" "}
+              {noisyOff.map((w, i) => <span key={w.form}>{i ? ", " : ""}«{formLabel(w.form)}» ({fmt(w.docs ?? 0)} parágrafos)</span>)}
+              {" "}{noisyOff.length === 1 ? "é muito mais frequente" : "são muito mais frequentes"} que «{term}» ({fmt(termDocs ?? 0)}).
+              {" "}Deixamos {noisyOff.length === 1 ? "essa forma" : "essas formas"} fora da busca para preservar o foco dos cards.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" onClick={() => noisyOff.forEach((w) => onToggle(w.form))}
+                className="rounded-full border px-3 py-1 text-[12.5px] hover:opacity-80" style={{ borderColor: "var(--tone-amber-bd)" }}>
+                Habilitar {noisyOff.length === 1 ? `«${formLabel(noisyOff[0].form)}»` : `as ${noisyOff.length} formas`}
+              </button>
             </div>
           </div>
         )}

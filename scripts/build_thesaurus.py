@@ -22,12 +22,14 @@ def main() -> None:
     ap.add_argument("--glossary", type=Path, default=config.GLOSSARY_PATH, help="glossário NDJSON (opcional)")
     ap.add_argument("--corpus", default=config.MAINSERVER_URL, help="URL do MainServer que serve o corpus")
     ap.add_argument("--out", type=Path, default=config.THESAURUS_PATH)
+    ap.add_argument("--no-decisions", action="store_true", help="pula validação de equivalências inline pela Decisions API")
     args = ap.parse_args()
 
     t0 = time.time()
     stats = CorpusStats(args.corpus)
     glossary = builder.read_glossary(args.glossary)
-    data = builder.build(stats, glossary, str(args.glossary) if glossary else "")
+    data = builder.build(stats, glossary, str(args.glossary) if glossary else "",
+                         use_decisions=not args.no_decisions)
     kept_sem = builder.preserve_semantic(data, args.out)
     size = builder.save(data, args.out)
     print(f"termos: {data['meta']['head_terms']} | siglas: {data['meta']['acronyms']} | "

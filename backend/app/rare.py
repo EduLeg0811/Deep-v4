@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 from . import mainserver as ms
@@ -74,17 +75,66 @@ def is_rare(forms: list[str], sources: list[str]) -> tuple[bool, int]:
     return bool(got) and n < RARE_MIN, n
 
 
-def corpus_excerpts(term: str, sources: list[str], n: int = 12, chars: int = 420) -> list[str]:
-    """Os `n` parágrafos de maior BM25 com o termo, cortados em `chars`, para a IA ler como o corpus o equipara a
-    outras palavras. [] se a busca falhar (os sinônimos saem como antes)."""
+_EQUIV_CUE = re.compile(
+    r"(?:,\s*ou\b|\bou\s+seja\b|\bisto\s+[eé]\b|\btamb[eé]m\s+chamad|\bsinon[ií]m|\bequivalent|"
+    r"\bdefinologia\.|-\s*,\s*(?:o|a|os|as)\s+|\([^)]{2,60}\))",
+    re.I,
+)
+_OR_CUE = re.compile(r"\bou\b", re.I)
+
+
+def _excerpt_score(text: str, rank: int) -> tuple[int, int, int, int]:
+    """Prioriza trechos com marcadores de equivalência/definição e corpo substancial sem perder os melhores do BM25."""
+    has_equiv = 1 if _EQUIV_CUE.search(text) else 0
+    has_or = 1 if _OR_CUE.search(text) else 0
+    substantive = 1 if len(text) >= 120 else 0
+    return (has_equiv, substantive, has_or, -rank)
+
+
+def corpus_excerpts(term: str, sources: list[str], n: int = 20, chars: int = 420, pool: int = 80) -> list[str]:
+    """Trechos do corpus com o termo para a IA identificar sinônimos e equivalentes explícitos.
+    Busca um pool amplo no BM25 para não ficar preso às pensatas curtas do topo e prioriza parágrafos com
+    marcadores de definição/equivalência (ex.: «X, ou Y», «Definologia», parênteses, travessões)."""
     from .textutil import plain
 
+    fetch = max(n, pool)
     try:
-        rows = ms.occurrences_multi(term, sources, n, "bm25").get("results") or []
+        rows = ms.occurrences_multi(term, sources, fetch, "bm25").get("results") or []
     except Exception:  # noqa: BLE001
         log.warning("Trechos de %r indisponíveis para os sinônimos", term, exc_info=True)
         return []
-    return [plain(r.get("text") or "")[:chars] for r in rows[:n] if r.get("text")]
+    cleaned: list[tuple[int, str, str]] = []
+    seen_txt: set[str] = set()
+    for i, r in enumerate(rows):
+        txt = plain(r.get("text") or "")
+        if not txt:
+            continue
+        key = txt[:120]
+        if key in seen_txt:
+            continue
+        seen_txt.add(key)
+        src = str(r.get("indexId") or r.get("source") or "")
+        cleaned.append((i, src, txt))
+    if not cleaned:
+        return []
+    ranked = sorted(cleaned, key=lambda item: _excerpt_score(item[2], item[0]), reverse=True)
+    chosen: list[str] = []
+    per_src: dict[str, int] = {}
+    cap_per_src = max(4, n // 3)
+    overflow: list[str] = []
+    for _, src, txt in ranked:
+        snippet = txt[:chars]
+        if src and per_src.get(src, 0) >= cap_per_src:
+            overflow.append(snippet)
+            continue
+        if src:
+            per_src[src] = per_src.get(src, 0) + 1
+        chosen.append(snippet)
+        if len(chosen) >= n:
+            break
+    if len(chosen) < n:
+        chosen.extend(overflow[: n - len(chosen)])
+    return chosen[:n]
 
 
 def synonyms(concept: str, sense: str, sources: list[str], have: list[str], *, trace: Any = None,
