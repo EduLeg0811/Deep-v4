@@ -21,7 +21,7 @@ const VIA: Record<string, string> = {
   sinonimo: "sinônimo do corpus",
 };
 // cards que leem a base (o dossiê lê a base inteira) e os da Terminologia (análise linguística: leem só o termo)
-const CONCEPT_CARDS = ["sinonimologia", "desambiguacao", "especialidades", "analogias_campos", "analogias_parafatos",
+const CONCEPT_CARDS = ["sinonimologia", "descritores", "casuistica", "autopesquisa", "desambiguacao", "especialidades", "analogias_campos", "analogias_parafatos",
   "analogias_atributos", "analogias_antagonicos"];
 
 /** Pesquisas anteriores à 1.4.56: o bloco «sinonimia» da triagem é o da atual Sinonimologia. */
@@ -72,11 +72,11 @@ const layerOf = (x: Pick<CanonItem, "pinned" | "via" | "layer">) =>
   x.pinned ? "fixos" : x.via === "semantic" ? "semantica" : x.layer ?? "nucleo";
 // nomes curtos dos blocos (diagrama e colunas do mapa)
 const BLOCK_SHORT: Record<string, string> = {
-  sinonimologia: "Sinonimologia", desambiguacao: "Desambiguação", especialidades: "Especialidades", analogias_campos: "Campos",
+  sinonimologia: "Sinonimologia", descritores: "Descritores", casuistica: "Casuística", autopesquisa: "Autopesquisa", desambiguacao: "Desambiguação", especialidades: "Especialidades", analogias_campos: "Campos",
   analogias_parafatos: "Parafatos", analogias_atributos: "Atributos", analogias_antagonicos: "Antagônicos",
 };
 const BLOCK_ABBR: Record<string, string> = {
-  sinonimologia: "Sinon.", desambiguacao: "Desamb.", especialidades: "Espec.", analogias_campos: "Campos",
+  sinonimologia: "Sinon.", descritores: "Descr.", casuistica: "Casuíst.", autopesquisa: "Autopesq.", desambiguacao: "Desamb.", especialidades: "Espec.", analogias_campos: "Campos",
   analogias_parafatos: "Paraf.", analogias_atributos: "Atrib.", analogias_antagonicos: "Antag.",
 };
 const FATE: Record<Exclude<RatedItem["status"], "base">, string> = {

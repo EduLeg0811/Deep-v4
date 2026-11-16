@@ -191,8 +191,8 @@ def family_note(term: str, entries: list[dict[str, Any]]) -> str:
         return ", ".join(f"«{shown[k]}» ({got[k]} {'parágrafo' if got[k] == 1 else 'parágrafos'})" for k in ks)
     parts = []
     if same:
-        parts.append(f"{say(same)}: a mesma ideia de «{term}» em outra classe de palavra (o verbo, o adjetivo, o "
-                     "particípio); os trechos delas fazem parte do tema: trate-os como trechos do termo")
+        parts.append(f"{say(same)}: a mesma ideia de «{term}» em outra classe de palavra (a especialidade, o adjetivo, "
+                     "o verbo, o particípio); os trechos delas fazem parte do tema: trate-os como trechos do termo")
     if pref:
         parts.append(f"{say(pref)}: da mesma família, com um prefixo que muda o alcance; os trechos fazem parte do "
                      "tema: trate-os junto com o termo, dizendo a diferença quando o corpus a disser")

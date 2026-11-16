@@ -99,6 +99,32 @@ BLOCKS: dict[str, dict[str, Any]] = {
         "aspects": ("contrapontos",),
         "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 40,
     },
+    "descritores": {
+        "questions": ["Este trecho atribui a «{term}» um DESCRITOR, epíteto técnico, qualificador essencial, predicado "
+                      "definicional ou fórmula caracterizadora (o que «{term}» é, significa, representa ou como é "
+                      "qualificado na estrutura ou vivência consciencial)?"],
+        "levels": _levels("nenhum descritor", "menciona o termo sem qualificar", "qualificação implícita",
+                          "descritor ou qualificador explícito", "fórmula descritiva ou predicado definicional claro"),
+        "aspects": ("definicao", "caracteristicas", "taxologia", "atributos"),
+        "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 40,
+    },
+    "casuistica": {
+        "questions": ["Este trecho traz um EXEMPLO CONCRETO, fato histórico, caso prático intrafísico, personalidade, "
+                      "episódio de casuística ou ilustração prática associada a «{term}»?"],
+        "levels": _levels("nenhum exemplo", "menciona contexto genérico", "exemplo implícito",
+                          "exemplo ou caso citado", "casuística ou exemplo concreto detalhado"),
+        "aspects": ("contextos", "caracteristicas", "fenomenos"),
+        "layers": ("nucleo", "familia"), "cut": 5, "min": 0, "max": 25,
+    },
+    "autopesquisa": {
+        "questions": ["Este trecho apresenta PERGUNTA DE AUTOPESQUISA, critério diagnóstico, indicador de "
+                      "autavaliação, questionamento conscienciométrico ou parâmetro prático para a conscin aferir a "
+                      "própria vivência quanto a «{term}»?"],
+        "levels": _levels("nenhum indicador", "conselho genérico", "critério implícito",
+                          "indicador ou critério diagnóstico explícito", "pergunta ou parâmetro de autopesquisa claro"),
+        "aspects": ("atributos", "contextos", "caracteristicas", "taxologia"),
+        "layers": ("nucleo", "familia"), "cut": 5, "min": 0, "max": 25,
+    },
 }
 
 
@@ -122,6 +148,9 @@ CARDS: dict[str, dict[str, Any]] = {
     "analogias_parafatos": {"reads": "thematic", "group": "analogias", "extras": ("relations", "items")},
     "analogias_atributos": {"reads": "thematic", "group": "analogias", "extras": ("relations", "items")},
     "analogias_antagonicos": {"reads": "thematic", "group": "analogias", "extras": ("relations", "items")},
+    "descritores": {"reads": "thematic", "extras": ("items", "equivalents")},
+    "casuistica": {"reads": "thematic", "extras": ("items",)},
+    "autopesquisa": {"reads": "thematic", "extras": ("items",)},
     "termos_associados": {"reads": "corpus"},
     "desambiguacao": {"reads": "thematic", "extras": ("relations", "near")},
     "especialidades": {"reads": "thematic", "extras": ("relations", "specialty")},

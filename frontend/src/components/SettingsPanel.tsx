@@ -41,9 +41,9 @@ const FOCUS_TABS: { value: NonNullable<Settings["focusTab"]>; label: string }[] 
   { value: "dossie", label: "Dossiê" },
   { value: "aprof", label: "Compreensão" },
   { value: "inter", label: "Interrelações" },
-  { value: "cosmo", label: "Terminologia" },
-  { value: "neo", label: "Neologia" },
   { value: "sist", label: "Sistematização" },
+  { value: "neo", label: "Neologia" },
+  { value: "cosmo", label: "Terminologia" },
   { value: "verbetes", label: "Verbetes" },
   { value: "pensatas", label: "Pensatas" },
 ];

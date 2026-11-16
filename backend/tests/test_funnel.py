@@ -123,17 +123,17 @@ def test_cards_leem_a_base_tematica(tmp_path, monkeypatch):
     assert whole[0].count("[T") >= 12 and ("Lexico" in whole[0] or "Léxico" in whole[0]) and "Dicionário" in whole[0]
     # cada card sobre o conceito lê a sua base temática (a triagem dá nota alta a todos: o teto de cada bloco)
     thematic = [(s, u) for s, u in calls if "BASE TEMÁTICA (" in s]
-    # desambiguação, especialidades e as quatro analogias, uma chamada cada, e a Sinonimologia (por formas)
-    assert len(thematic) == 7
+    # desambiguação, especialidades, descritores, casuística, autopesquisa, as quatro analogias (uma chamada cada) e a Sinonimologia (por formas)
+    assert len(thematic) == 10
     # a Sinonimologia lê a sua base temática por formas (ADR 0002, decisão 5), não a triagem por pergunta
     assert any("sinônimos ou equivalentes" in u for _, u in thematic)
     assert not any("MAIS PERTINENTES" in u or "CONSTELAÇÃO ANALÓGICA" in u for _, u in thematic)
     assert reading["sections"]["analogias_campos"] == 12 and reading["sections"]["especialidades"] == 10
     assert r["modules"]["sinonimologia"]["selection"] == "formas" and r["modules"]["desambiguacao"]["thematic"]
     # a aba Canônica guarda em quais bases cada trecho entrou e a nota de cada bloco
-    assert all("desambiguacao" in x["blocks"] and len(x["blockScores"]) == 6 for x in r["canon"]["items"])
+    assert all("desambiguacao" in x["blocks"] and len(x["blockScores"]) == 9 for x in r["canon"]["items"])
     rule = r["canon"]["blocks"]["desambiguacao"]  # a regra de cada bloco, para a aba Canônica
-    assert len(r["canon"]["blocks"]) == 6 and rule["cut"] == 5 and rule["chosen"] == 12 and "DISTINGUE" in rule["questions"][0]
+    assert len(r["canon"]["blocks"]) == 9 and rule["cut"] == 5 and rule["chosen"] == 12 and "DISTINGUE" in rule["questions"][0]
     # o item repetido entre os blocos das analogias sai dos blocos seguintes
     assert r["modules"]["analogias_campos"]["content"]
     # as seções sobre a palavra não leem a base
@@ -217,8 +217,8 @@ def test_sem_triagem_cards_leem_a_base_inteira(tmp_path, monkeypatch):
     job = _run(tmp_path, monkeypatch, fake, aiCanon=12)
     assert job.status == "done", job.error
     concept = [s for s in calls if "BASE CANÔNICA (12 trechos)" in s]
-    # dossiê, desambiguação, especialidades, analogias; a Sinonimologia lê a sua base por formas (não depende da triagem)
-    assert len(set(concept)) == 1 and len(concept) == 4
+    # dossiê, desambiguação, especialidades, analogias, descritores, casuística, autopesquisa; a Sinonimologia lê a sua base por formas (não depende da triagem)
+    assert len(set(concept)) == 1 and len(concept) == 7
     assert job.result["reading"]["sections"]["analogias"] == 6  # a dica por aspecto, como antes
     assert any("Triagem" in w for w in job.result["warnings"])
 

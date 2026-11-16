@@ -21,14 +21,44 @@ _MASC_BEFORE = {"o", "do", "no", "pelo", "um", "num", "dum", "desse", "deste", "
                 "os", "dos", "nos", "pelos", "uns", "nuns", "duns", "desses", "destes", "nesses", "nestes", "esses",
                 "estes", "seus", "aos", "teus", "nossos", "todos", "próprios", "mesmos"}
 _FEM_ENDINGS = ("ção", "são", "xão", "ções", "sões", "xões", "dade", "tude", "gem", "ice", "ise", "ose", "ia", "ez", "ura", "eza", "éxis", "a")
+_MASC_GREEK_ENDINGS = ("soma", "chacra", "grama", "ema", "oma", "ma")
 _ARTICLES: dict[str, str] = {}
 _ART_TOK = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
 
 
-def article_from(term: str, texts: list[str]) -> str:
+def _article_decisions(term: str) -> str:
+    """Consulta a Decisions API para determinar o artigo gramatical («O» ou «A») quando não há evidência nos trechos."""
+    try:
+        from . import mainserver as ms
+
+        ans = ms.decide(
+            "Gramática da língua portuguesa e terminologia da Conscienciologia.",
+            [{
+                "type": "choice",
+                "name": "art",
+                "instructions": f"Em português técnico da Conscienciologia, qual artigo definido acompanha o termo «{term}»?",
+                "choices": [
+                    {"value": "O", "description": "artigo masculino (ex.: o mentalsoma, o paracérebro, o paradireito)"},
+                    {"value": "A", "description": "artigo feminino (ex.: a tenepes, a ofiex, a conscin, a paraconexão)"},
+                ],
+            }],
+            timeout=ms.DECISIONS_FAST,
+        )
+        probs = (ans[0] or {}).get("probabilities") or [] if ans else []
+        valid = [p for p in probs if p.get("value") in ("O", "A")]
+        if valid:
+            best = max(valid, key=lambda p: float(p.get("probability") or 0))
+            if float(best.get("probability") or 0) >= 0.6:
+                return str(best["value"])
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def article_from(term: str, texts: list[str], *, use_decisions: bool = False) -> str:
     """«O» ou «A» para o termo de uma palavra: o artigo (ou a contração, o pronome) antes dele nos trechos; sem
-    empate nos trechos, o gênero observado prevalece; sem ocorrência, a terminação (-ção, -xão, -dade, -gem… são
-    femininas). Para o termo de mais palavras, a primeira decide."""
+    empate nos trechos, o gênero observado prevalece; sem ocorrência, consulta Decisions API (quando `use_decisions`)
+    e cai na terminação (-ção, -xão, -dade, -gem… são femininas; helenismos em -soma/-chacra/-grama são masculinos)."""
     words = term.strip().lower().split()
     head = words[0] if words else ""
     heads = {head, head + "s"}
@@ -43,12 +73,17 @@ def article_from(term: str, texts: list[str]) -> str:
                 masc += toks[i - 1] in _MASC_BEFORE
     if fem + masc >= 1 and fem != masc:
         return "A" if fem > masc else "O"
+    if use_decisions and head:
+        if dec := _article_decisions(term):
+            return dec
+    if head.endswith(_MASC_GREEK_ENDINGS):
+        return "O"
     return "A" if head.endswith(_FEM_ENDINGS) else "O"
 
 
 def remember_article(term: str, texts: list[str]) -> str:
     """Conta e guarda o artigo do termo (a base dele à mão); devolve o artigo."""
-    art = article_from(term, texts)
+    art = article_from(term, texts, use_decisions=True)
     if len(_ARTICLES) > 512:
         _ARTICLES.clear()
     _ARTICLES[term.strip().lower()] = art

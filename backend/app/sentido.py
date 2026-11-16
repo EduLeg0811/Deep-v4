@@ -198,14 +198,21 @@ def classify_semantics_decisions(term: str, sense_text: str, warn: Any = None) -
     ]
     name_map = {"c0": "natureza", "c1": "polaridade"}
     out: dict[str, Any] = {"natureza": "", "polaridade": "", "confianca": {}}
+    valid = {
+        "natureza": {"ser", "qualidade", "processo", "fenomeno"},
+        "polaridade": {"homeostatico", "nosografico", "neutro"},
+    }
     try:
-        answers = ms.decide(input_text, questions)
+        answers = ms.decide(input_text, questions, timeout=ms.DECISIONS_FAST)
         for a in answers:
             raw_name = a.get("name")
             name = name_map.get(raw_name, raw_name)
             probs = a.get("probabilities") or []
-            if probs and name in ("natureza", "polaridade"):
-                best = max(probs, key=lambda x: x.get("probability", 0))
+            if probs and name in valid:
+                cand_probs = [x for x in probs if x.get("value") in valid[name]]
+                if not cand_probs:
+                    continue
+                best = max(cand_probs, key=lambda x: x.get("probability", 0))
                 prob = float(best.get("probability", 0))
                 if prob >= 0.45:
                     out[name] = best.get("value", "")

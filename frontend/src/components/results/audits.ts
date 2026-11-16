@@ -6,7 +6,7 @@ import type { CanonBase, ModuleResult, Reading, Research, ResearchResult, Sistem
 
 const n = (x: number) => x.toLocaleString("pt-BR");
 export const WORD_CARDS = ["definicao_lexicografica", "etimologia", "sinonimia", "traducao", "cognatos"];
-const THEMATIC = ["analogias_campos", "analogias_parafatos", "analogias_atributos", "analogias_antagonicos", "desambiguacao", "especialidades"];
+const THEMATIC = ["analogias_campos", "analogias_parafatos", "analogias_atributos", "analogias_antagonicos", "casuistica", "autopesquisa", "descritores", "desambiguacao", "especialidades"];
 const REASONING = ["desambiguacao"];
 const DOSSIE_LABEL: Record<string, string> = {
   definicao: "Definição nuclear", atributos: "Características", contextos: "Contextos de uso", relacoes: "Relações conceituais",

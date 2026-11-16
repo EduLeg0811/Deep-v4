@@ -1,4 +1,4 @@
-import { Award, BookOpen, Compass, GitCompareArrows, Globe2, Layers, LibraryBig, ListTree, Quote, Scale, Sparkles, Sprout, Telescope, Waypoints } from "lucide-react";
+import { Award, BookOpen, Briefcase, Compass, GitCompareArrows, Globe2, HelpCircle, Layers, LibraryBig, ListTree, Quote, Scale, Sparkles, Sprout, Tags, Telescope, Waypoints } from "lucide-react";
 import { type ReactNode } from "react";
 import { useReveal } from "../ShowMore";
 import { fold, InlineCorpus } from "../../lib/text";
@@ -15,6 +15,9 @@ export const MODULE_ICONS: Record<string, ReactNode> = {
   analogias_parafatos: <Sparkles size={14} />,
   analogias_atributos: <Award size={14} />,
   analogias_antagonicos: <Scale size={14} />,
+  casuistica: <Briefcase size={14} />,
+  autopesquisa: <HelpCircle size={14} />,
+  descritores: <Tags size={14} />,
   termos_associados: <Waypoints size={14} />,
   desambiguacao: <GitCompareArrows size={14} />,
   especialidades: <Telescope size={14} />,
@@ -26,6 +29,8 @@ export const MODULE_ORDER = Object.keys(MODULE_ICONS);
 export const MODULE_LABELS: Record<string, string> = {
   analogias_campos: "Especialidades Conscienciológicas", analogias_parafatos: "Parafatos e Fenômenos Correlatos",
   analogias_atributos: "Atributos Conscienciais e Posturas", analogias_antagonicos: "Antonimologia",
+  casuistica: "Casuística e Exemplos", autopesquisa: "Autopesquisa e Conscienciometria",
+  descritores: "Descritores",
   definicao_editorial: "Definição Editorial", definicao_lexicografica: "Definição Lexicográfica", etimologia: "Etimologia",
   sinonimia: "Sinonímia", sinonimologia: "Sinonimologia",
   termos_associados: "Termos Associados", desambiguacao: "Desambiguação", especialidades: "Relações Interdisciplinares",
@@ -33,9 +38,9 @@ export const MODULE_LABELS: Record<string, string> = {
 };
 // módulos sobre o conceito (não vão para a Terminologia, que é só linguística), na ordem de leitura: definir › aplicar ›
 // delimitar › ampliar
-export const APROF_MODULES = ["sinonimologia", "analogias_parafatos", "analogias_atributos", "desambiguacao", "analogias_antagonicos", "analogias_campos", "especialidades"];
-// deles, os que nomeiam o conceito no corpus (outros nomes, os opostos): ficam na aba Neologia (1.4.135)
-export const NEO_MODULES = ["sinonimologia", "analogias_antagonicos"];
+export const APROF_MODULES = ["sinonimologia", "analogias_parafatos", "analogias_atributos", "casuistica", "autopesquisa", "desambiguacao", "analogias_antagonicos", "descritores", "analogias_campos", "especialidades"];
+// deles, os que nomeiam e qualificam o conceito no corpus (outros nomes, os opostos, os descritores): ficam na aba Neologia
+export const NEO_MODULES = ["sinonimologia", "analogias_antagonicos", "descritores"];
 // deles, os que ligam o conceito a outros campos: ficam na aba Interrelações (os demais, na Compreensão)
 export const INTER_MODULES = ["analogias_campos", "especialidades"];
 
@@ -196,5 +201,75 @@ export function NumberedList({ text, columns, trail, onResearch }: {
         );
       })}
     </ol>
+  );
+}
+
+const AXIS_GROUPS: Record<string, [string, string, string, string]> = {
+  analogias_atributos: ["Predispõe", "Fatores predisponentes (Pré-requisitos)", "Decorre", "Efeitos e aquisições evolutivas"],
+  analogias_antagonicos: ["Opõe", "Antônimos e polos opostos", "Bloqueia", "Fatores bloqueadores e antagônicos"],
+};
+
+/** Renderiza Atributos e Antonimologia estratificados em dois sub-blocos visuais claros (sem perder a compatibilidade com pesquisas antigas). */
+export function TypedAxisList({ moduleKey, text, onResearch }: {
+  moduleKey: string; text: string; onResearch?: (term: string) => void;
+}) {
+  const spec = AXIS_GROUPS[moduleKey];
+  if (!spec) return null;
+  const [tagA, titleA, tagB, titleB] = spec;
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const itemsA: { term: string; body: string }[] = [];
+  const itemsB: { term: string; body: string }[] = [];
+  const other: string[] = [];
+  const re = new RegExp(`^[-*•]\\s+\\*\\*(.+?)\\*\\*\\s*(${tagA}|${tagB}):\\s*(.+)$`, "i");
+  for (const ln of lines) {
+    const m = ln.match(re);
+    if (!m) { other.push(ln); continue; }
+    const term = m[1].replace(/:$/, "").trim();
+    const kind = m[2].toLowerCase();
+    const body = m[3].trim();
+    if (kind === tagA.toLowerCase()) itemsA.push({ term, body });
+    else itemsB.push({ term, body });
+  }
+  if (!itemsA.length && !itemsB.length) return null;
+  const renderRows = (rows: { term: string; body: string }[]) => (
+    <ul className="space-y-1.5">
+      {rows.map((it, i) => (
+        <li key={i} className="flex items-baseline gap-2">
+          <span aria-hidden className="text-muted">•</span>
+          <span className="prose-cons min-w-0 flex-1">
+            {onResearch ? (
+              <button type="button" onClick={() => onResearch(it.term)}
+                className="font-semibold text-ink underline decoration-dotted decoration-[var(--tone-bd)] underline-offset-2 hover:text-[var(--tone)]"
+                title={`Pesquisar «${it.term}»`}>
+                {capFirst(it.term)}
+              </button>
+            ) : <strong className="font-semibold text-ink">{capFirst(it.term)}</strong>}
+            {": "}
+            <InlineCorpus text={it.body} onResearch={onResearch} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="space-y-4">
+      {itemsA.length > 0 && (
+        <div>
+          <h4 className="mb-1.5 text-[11px] font-semibold tracking-wide text-[var(--tone)] uppercase">{titleA}</h4>
+          {renderRows(itemsA)}
+        </div>
+      )}
+      {itemsB.length > 0 && (
+        <div className={itemsA.length ? "border-t border-[var(--line)] pt-3.5" : undefined}>
+          <h4 className="mb-1.5 text-[11px] font-semibold tracking-wide text-[var(--tone)] uppercase">{titleB}</h4>
+          {renderRows(itemsB)}
+        </div>
+      )}
+      {other.length > 0 && (
+        <div className="border-t border-[var(--line)] pt-3 text-sm text-ink-soft">
+          {other.map((o, i) => <p key={i}><InlineCorpus text={o} onResearch={onResearch} /></p>)}
+        </div>
+      )}
+    </div>
   );
 }

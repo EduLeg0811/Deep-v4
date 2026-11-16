@@ -37,6 +37,9 @@ COSMO_LABELS = {
     "analogias_parafatos": "Parafatos e Fenômenos Correlatos",
     "analogias_atributos": "Atributos Conscienciais e Posturas",
     "analogias_antagonicos": "Antonimologia",
+    "casuistica": "Casuística e Exemplos",
+    "autopesquisa": "Autopesquisa e Conscienciometria",
+    "descritores": "Descritores",
     "termos_associados": "Termos Associados",
     "desambiguacao": "Desambiguação",
     "especialidades": "Relações Interdisciplinares",
@@ -73,11 +76,11 @@ APROF_BEFORE = {
     "distincoes": ("desambiguacao",),
 }
 APROF_AFTER = {
-    "contextos": ("analogias_atributos", "analogias_parafatos"),
+    "contextos": ("analogias_atributos", "analogias_parafatos", "casuistica", "autopesquisa"),
 }
-# Neologia (1.4.135): a palavra dentro do corpus, na ordem do app; a Sinonimologia e a Antonimologia vieram da
-# Compreensão, os Termos Associados do Thesaurus
-NEO_MODULES = ("sinonimologia", "analogias_antagonicos")
+# Neologia (1.4.135): a palavra dentro do corpus, na ordem do app; a Sinonimologia, a Antonimologia e os Descritores
+# ficam na Neologia, junto aos Termos Associados
+NEO_MODULES = ("sinonimologia", "analogias_antagonicos", "descritores")
 # Interrelações, como no app: os campos e as especialidades (as Relações conceituais ficam no Dossiê, 1.4.224)
 INTER_MODULES = ("analogias_campos", "especialidades")
 APROF_MODULES = tuple(k for d in (APROF_BEFORE, APROF_AFTER) for keys in d.values() for k in keys) + INTER_MODULES + NEO_MODULES

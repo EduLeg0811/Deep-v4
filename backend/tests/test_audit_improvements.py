@@ -832,6 +832,202 @@ def test_auditoria_conteudo_prompts_c1_a_c10(monkeypatch):
     assert "sem definição do termo isolado" in corpus_sense.sense_text(cs_fallback, has_glossary=False)
 
 
+def test_auditoria_paradireito_p1_a_p6_e_card_descritores(monkeypatch):
+    from types import SimpleNamespace
+    from app import (
+        blocks,
+        cards,
+        descriptors,
+        neology,
+        prompts_cards,
+        radical,
+        report_docx_base,
+        review,
+        run_concept,
+        steps,
+        textutil,
+    )
+
+    # P1: equivalents_line inclui candidatos da Porteira (synonym_forms) e synonym_base inclui qualificadores cósmicos
+    monkeypatch.setattr(steps, "thesaurus_equivalents", lambda term, limit=5: [])
+    eq_line = steps.equivalents_line("paradireito", ["direito cósmico", "direito multidimensional"])
+    assert "direito cósmico" in eq_line and "direito multidimensional" in eq_line
+
+    fake = SimpleNamespace(synonym_forms=lambda term: ["direito cósmico"], bank=None)
+    entries = [
+        {"item": {"id": "p0", "title": "Paradireito", "text": "Fixo."}, "aspects": {"definicao": 0.9}},
+        {"item": {"id": "p1", "title": "CL", "text": "A Ciência da CL é o Paradireito Cósmico."}, "aspects": {"relacoes": 0.9}},
+        {"item": {"id": "p2", "title": "Paradireito", "text": "O Paradireito Multidimensional está sempre alerta."}, "aspects": {"contrapontos": 0.9}},
+    ]
+    base = {"entries": entries, "ids": ["T1", "T2", "T3"], "public": {"stats": {"pinned": 1}}}
+    monkeypatch.setattr(run_concept, "_entries_text", lambda read, bank: "\n".join(e["item"]["text"] for e in read))
+    syn_b = run_concept.ConceptSteps.synonym_base(fake, "paradireito", base)
+    assert set(syn_b["ids"]) == {"T2", "T3"}
+
+    # P2: extract_locutions e _loc_shape descartam verbos como «significa» («paradireito significa»)
+    locs = neology.extract_locutions(
+        ["*Paradireito significa respeito.* O **paradireito cósmico** e os princípios do paradireito."],
+        ["paradireito"],
+    )
+    assert "paradireito significa" not in locs
+    assert "paradireito cosmico" in locs
+    assert "principios do paradireito" in locs
+
+    # P3: derived exclui «direitologia» (sem o prefixo para-) e merge_inflections junta «paradireitólogas» a «paradireitólogos»
+    assert textutil.is_inflection("paradireitologos", "paradireitologas")
+    fam_pd = {
+        "word": "direito",
+        "members": [
+            {"form": "paradireito", "term": "paradireito", "docs": 99, "kind": "prefixo", "prefixes": ["para"], "suffix": None, "head": True},
+            {"form": "paradireitologia", "term": "paradireitologia", "docs": 47, "kind": "prefixo", "prefixes": ["para"], "suffix": "ologia"},
+            {"form": "direitologia", "term": "direitologia", "docs": 2, "kind": "sufixo", "prefixes": [], "suffix": "ologia"},
+            {"form": "omniparadireito", "term": "omniparadireito", "docs": 1, "kind": "prefixo", "prefixes": ["omni", "para"], "suffix": None},
+        ],
+    }
+    der_pd = {d["form"]: d for d in neology.derived("paradireito", fam_pd, {})}
+    assert "direitologia" not in der_pd
+    assert der_pd["paradireitologia"]["kind"] == "sufixo"
+    assert der_pd["omniparadireito"]["kind"] == "prefixo"
+
+    merged_der = neology.merge_inflections([
+        {"form": "paradireitologos", "term": "paradireitólogos", "docs": 4, "hits": ["T1", "T2", "T3", "T4"]},
+        {"form": "paradireitologas", "term": "paradireitólogas", "docs": 1, "hits": ["T5"]},
+    ])
+    assert len(merged_der) == 1 and merged_der[0]["docs"] == 5 and "paradireitologas" in merged_der[0]["variants"]
+
+    # P4: def_chronology prioriza o traço de maior nota `defines` em obras não datadas por dia
+    dc = neology.def_chronology([
+        {"indexId": "lo", "source": "LO", "title": "CL", "row": 10, "trait": True, "defines": 0.0, "text": "A Ciência da CL é o Paradireito Cósmico."},
+        {"indexId": "lo", "source": "LO", "title": "Medidas", "row": 50, "trait": True, "defines": 0.08, "text": "O Paradireito é a medida jurídica da Humanidade e da Para-Humanidade."},
+    ])
+    assert dc[0]["title"] == "Medidas"
+
+    # P5: radical.family_note menciona «a especialidade, o adjetivo, o verbo, o particípio»
+    f_note = radical.family_note("paradireito", [{"item": {"layer": "familia", "form": "paradireitologia"}}])
+    assert "a especialidade, o adjetivo" in f_note
+
+    # Novo card Descritores: registrado em blocks, cards, prompts_cards, review e report_docx_base, com auditoria Decisions API
+    assert "descritores" in blocks.BLOCKS and "descritores" in blocks.CARDS
+    assert cards.CARDS["descritores"].aba == "neo" and cards.CARDS["descritores"].categoria == "conteudo"
+    assert "descritores" in review.GOALS
+    assert "descritores" in report_docx_base.NEO_MODULES
+    md_desc = prompts_cards.JSON_CARDS["descritores"]["render"]({
+        "itens": [
+            {"descritor": "Medida jurídica da Para-Humanidade", "tipo": "Definicional", "explicacao": "Aplica a medida jurídica além do âmbito humano [T121]."},
+            {"descritor": "Direito Cósmico", "tipo": "Definicional", "explicacao": "Outro nome do conceito [T3]."},
+            {"descritor": "Curso Intermissivo", "tipo": "Funcional", "explicacao": "Apenas coocorre no trecho [T58]."},
+        ],
+    })
+    # Simula Decisions API aprovando o 1º item (0.9) e vetando o 3º item (0.1); o 2º item já sai por ser sinônimo conhecido
+    monkeypatch.setattr(descriptors.ms, "decide", lambda *a, **k: [{"probability": 0.9}, {"probability": 0.1}])
+    kept_desc, rem_desc = descriptors.check_card(
+        "paradireito", md_desc, synonyms_known=["direito cósmico"],
+    )
+    assert "**Medida jurídica da Para-Humanidade** (Definicional)" in kept_desc
+    assert "Direito Cósmico" not in kept_desc and "Direito Cósmico" in rem_desc
+    assert "Curso Intermissivo" not in kept_desc and "Curso Intermissivo" in rem_desc
+
+
+def test_decisions_api_aprimoramentos_d1_a_d7(monkeypatch):
+    from app import (
+        associations,
+        mainserver as ms_mod,
+        neology,
+        prompts_cards,
+        prompts_common,
+        sentido,
+        steps,
+        synonyms,
+    )
+
+    # D1: classify_semantics_decisions filtra valores inválidos de choice e respeita confiança >= 0.45
+    monkeypatch.setattr(ms_mod, "decide", lambda *a, **k: [
+        {"name": "c0", "probabilities": [{"value": "processo", "probability": 0.92}, {"value": "ser", "probability": 0.05}]},
+        {"name": "c1", "probabilities": [{"value": "homeostatico", "probability": 0.88}]},
+    ])
+    dec = sentido.classify_semantics_decisions("Ofiex", "Oficina extrafísica.")
+    assert dec["natureza"] == "processo" and dec["polaridade"] == "homeostatico"
+
+    # D2: classify_items_polarity atualiza polaridade de locuções/derivados em lote via Decisions API
+    items_pol = [{"form": "exercício do paradireito", "polarity": "neutro"}]
+    monkeypatch.setattr(neology.ms, "decide", lambda *a, **k: [
+        {"name": "p0", "probabilities": [{"value": "homeostatico", "probability": 0.91}, {"value": "neutro", "probability": 0.09}]},
+    ])
+    neology.classify_items_polarity("paradireito", items_pol)
+    assert items_pol[0]["polarity"] == "homeostatico"
+
+    # D3: validate_corpus_locutions descarta fragmentos verbais/ruído mantendo locuções nominais válidas
+    monkeypatch.setattr(neology.ms, "decide", lambda *a, **k: [
+        {"name": "l0", "probability": 0.90},
+        {"name": "l1", "probability": 0.10},
+    ])
+    kept_locs = neology.validate_corpus_locutions("paradireito", ["paradireito cósmico", "paradireito atua"], [])
+    assert kept_locs == {"paradireito cósmico"}
+
+    # D4: synonyms.check_card envia o contexto da base na pergunta da Decisions API
+    asked_q: list[str] = []
+
+    def decide_syn(_inp, qs, **k):
+        asked_q.extend(q["instructions"] for q in qs)
+        return [{"probability": 0.1} for _ in qs]
+
+    monkeypatch.setattr(synonyms.ms, "decide", decide_syn)
+    out_syn, _ = synonyms.check_card("Paradireito", "01. **Direito Cósmico** [T3]", base="o Direito Cósmico rege as consciências")
+    assert "Direito Cósmico" in out_syn and any("Contexto na base:" in q for q in asked_q)
+
+    # D5: flawed_items_decisions detecta erro semântico mesmo sem palavras literais da regex
+    monkeypatch.setattr(associations.ms, "decide", lambda *a, **k: [
+        {"name": "f0", "probability": 0.85},
+        {"name": "f1", "probability": 0.15},
+    ])
+    bad = associations.flawed_items_decisions("paracérebro", [
+        {"termo": "mentalsoma", "descricao": "Equivale ao próprio conceito em âmbito mental."},
+        {"termo": "psicossoma", "descricao": "Veículo extrafísico que abriga o paracérebro."},
+    ])
+    assert [x["termo"] for x in bad] == ["mentalsoma"]
+
+    # D6: article_from trata helenismos em -soma/-chacra como masculinos e consulta Decisions quando use_decisions=True
+    assert prompts_common.article_from("mentalsoma", []) == "O"
+    assert prompts_common.article_from("holochacra", []) == "O"
+    monkeypatch.setattr(ms_mod, "decide", lambda *a, **k: [
+        {"name": "art", "probabilities": [{"value": "A", "probability": 0.95}]},
+    ])
+    assert prompts_common.article_from("tenepes", [], use_decisions=True) == "A"
+
+    # D7: _NEGATION_TERM inclui «vácuo do» e _filter_tautological_antonyms veta negações tautológicas via Decisions
+    assert prompts_cards._NEGATION_TERM.match("Vácuo do paradireito")
+    monkeypatch.setattr(steps.ms, "decide", lambda *a, **k: [
+        {"name": "n0", "probability": 0.90},
+    ])
+    filtered = steps._filter_tautological_antonyms("paradireito", [
+        {"termo": "Desvio do paradireito", "tipo": "opoe", "explicacao": "x [T1]"},
+        {"termo": "Antidireito", "tipo": "opoe", "explicacao": "y [T2]"},
+    ])
+    assert [x["termo"] for x in filtered] == ["Antidireito"]
+
+
+def test_estudo_cards_abas_casuistica_e_autopesquisa():
+    from app import blocks, cards, funnel, prompts_cards, report_docx_base, review
+
+    for key in ("casuistica", "autopesquisa"):
+        assert key in blocks.BLOCKS and key in blocks.CARDS
+        assert key in funnel.SECTION_ASPECTS
+        assert cards.CARDS[key].aba == "aprof"
+        assert key in review.GOALS
+        assert key in report_docx_base.COSMO_LABELS
+        assert key in report_docx_base.APROF_AFTER["contextos"]
+
+    assert "- **Exemplo:**" in prompts_cards.JSON_CARDS["casuistica"]["render"]({
+        "itens": [{"caso": "Exemplo", "explicacao": "ilustra na prática [T1]."}],
+    })
+    assert "- **Lucidez:**" in prompts_cards.JSON_CARDS["autopesquisa"]["render"]({
+        "itens": [{"criterio": "Lucidez", "pergunta": "qual o nível de lucidez [T2]?"}],
+    })
+
+
+
+
+
 
 
 

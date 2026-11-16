@@ -113,6 +113,16 @@ GOALS = {
                "pontos de contato, pelos parágrafos em que aparecem juntos e pelos de cada um; sem trecho comum, a "
                "relação é inferida e dita como tal.",
     "tabelas_comparativas": "O cotejo entre os conceitos, ponto a ponto, pelos mesmos trechos da Relação.",
+    "casuistica": "Os exemplos concretos, fatos históricos, casos práticos intrafísicos e ilustrações da vivência do "
+                  "conceito no corpus, cada item com uma frase objetiva e a citação [T#] (parafenos parapsíquicos "
+                  "ficam no card Parafatos).",
+    "autopesquisa": "As perguntas norteadoras de autopesquisa, critérios diagnósticos e indicadores práticos de "
+                    "autavaliação conscienciométrica ligados ao conceito no corpus, cada item com citação [T#].",
+    "descritores": "Os descritores conceituais atribuídos ao termo nos trechos da base (epítetos técnicos, sintagmas "
+                   "qualificadores, predicados definicionais curtos e fórmulas caracterizadoras, classificados como "
+                   "Definicional, Qualificador, Funcional ou Axiológico), cada um com uma frase concisa e a citação [T#]. "
+                   "Sinônimos nominais estritos/siglas são da Sinonimologia; conceitos autônomos que só coocorrem são "
+                   "dos Termos Associados.",
     "termos_associados": "Os termos que coocorrem estatisticamente com o conceito nos trechos da base (escolhidos "
                          "de uma lista fechada de candidatos levantados no corpus), com uma descrição breve de cada "
                          "um. Os trechos de cada item vão no pill da tela (trechosPorItem), não no texto; associado "

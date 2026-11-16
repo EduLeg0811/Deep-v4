@@ -38,6 +38,9 @@ ASPECT_MIN = 0.2  # probabilidade mínima para o trecho contar como daquele aspe
 # seção → aspectos que ela busca nos trechos
 SECTION_ASPECTS: dict[str, tuple[str, ...]] = {
     "sinonimologia": ("definicao",),
+    "descritores": ("definicao", "caracteristicas", "taxologia", "atributos"),
+    "casuistica": ("contextos", "caracteristicas", "fenomenos"),
+    "autopesquisa": ("atributos", "contextos", "caracteristicas", "taxologia"),
     "desambiguacao": ("contrapontos", "relacoes", "definicao", "taxologia"),
     "especialidades": ("contextos", "relacoes"),
     "analogias_campos": ("relacoes", "contextos", "taxologia"),

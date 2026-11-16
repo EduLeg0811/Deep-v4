@@ -114,6 +114,48 @@ def infer_item_polarity(form: str, group: str = "") -> str:
     return "neutro"
 
 
+_VALID_POLARITIES = frozenset({"homeostatico", "nosografico", "neutro"})
+
+
+def classify_items_polarity(term: str, items: list[dict[str, Any]], key: str = "form") -> None:
+    """D2: Classifica em lote via Decisions API a polaridade evolutiva ('homeostatico', 'nosografico' ou 'neutro')
+    das locuções e derivados, mantendo o valor heurístico de `infer_item_polarity` como fallback offline."""
+    if not items:
+        return
+    questions = [
+        {
+            "type": "choice",
+            "name": f"p{i}",
+            "instructions": (
+                f"Na Conscienciologia (pesquisa sobre «{term}»), qual é a conotação evolutiva de «{it.get(key) or it.get('term')}»?"
+            ),
+            "choices": [
+                {"value": "homeostatico", "description": "sadio, ortopensênico, evolutivo, interassistencial, terapêutico ou remediador"},
+                {"value": "nosografico", "description": "patológico, patopensênico, assediador, trafaral, síndrome ou antievolutivo"},
+                {"value": "neutro", "description": "descritivo, instrumental, agente, classe, especialidade ou sem carga axiológica marcada"},
+            ],
+        }
+        for i, it in enumerate(items)
+        if it.get(key) or it.get("term")
+    ]
+    if not questions:
+        return
+    try:
+        answers = ms.decide(f"Classificação de polaridade evolutiva de termos derivados e locuções de «{term}».",
+                            questions, timeout=ms.DECISIONS_FAST)
+    except Exception:  # noqa: BLE001
+        return
+    by_name = {a.get("name"): a for a in answers if isinstance(a, dict)}
+    for i, it in enumerate(items):
+        ans = by_name.get(f"p{i}") or {}
+        probs = ans.get("probabilities") or []
+        valid = [p for p in probs if p.get("value") in _VALID_POLARITIES]
+        if valid:
+            best = max(valid, key=lambda p: float(p.get("probability") or 0))
+            if float(best.get("probability") or 0) >= 0.5:
+                it["polarity"] = str(best["value"])
+
+
 # os numerais por extenso e em algarismo («três cadeiras» = «3 cadeiras»), sem acento
 NUM_WORDS = {"dois": "2", "duas": "2", "tres": "3", "quatro": "4", "cinco": "5", "seis": "6", "sete": "7", "oito": "8",
              "nove": "9", "dez": "10", "doze": "12", "vinte": "20", "cem": "100"}
@@ -257,7 +299,9 @@ def def_chronology(defs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         dated = sid.lower() in DATED
         canon = [d for d in ds if not d.get("trait")]
         ds = canon or ds
-        first = min(ds, key=lambda d: (_date_key(d.get("date")) if dated else (0, 0, 0), _row_key(d.get("row"))))
+        first = min(ds, key=lambda d: (_date_key(d.get("date")) if dated else (0, 0, 0),
+                                       0.0 if (dated or canon) else -float(d.get("defines") or 0.0),
+                                       _row_key(d.get("row"))))
         rows.append({k: first[k] for k in ("indexId", "source", "title", "page", "number", "row", "date", "author", "text",
                                            "cid", "verbete") if first.get(k)}
                     | {"docs": len(ds), "year": source_year(sid) or (year_of(first.get("date")) if dated else None),
@@ -282,12 +326,21 @@ def chronology(forms: list[str], sources: list[str], labels: dict[str, str],
 
 
 # -- locuções -----------------------------------------------------------------------------------------------------
+_VERB_NOT_ADJ = frozenset({
+    "significa", "significam", "indica", "indicam", "implica", "implicam", "aplica", "aplicam",
+    "explica", "explicam", "justifica", "qualifica", "modifica", "identifica", "verifica",
+    "classifica", "exemplifica", "intensifica", "amplifica", "especifica", "retifica", "ratifica",
+    "pratica", "comunica", "dedica", "publica", "critica", "constitui", "representa", "estabelece",
+    "existe", "circunda", "envolve", "atua", "permite", "exige", "produz", "gera",
+})
+
+
 def _is_term(tok_f: str, forms_f: set[str]) -> bool:
     return tok_f in forms_f
 
 
 def _content(tok_f: str) -> bool:
-    return len(tok_f) >= 4 and tok_f not in STOP and not _is_num(tok_f)
+    return len(tok_f) >= 4 and tok_f not in STOP and tok_f not in _VERB_NOT_ADJ and not _is_num(tok_f)
 
 
 def _loc_shape(fl: list[str], forms_f: set[str]) -> bool:
@@ -407,6 +460,36 @@ def group_of(form: str) -> str:
     return TYPED.get(first, "outras")
 
 
+def validate_corpus_locutions(term: str, forms: list[str], texts: list[str]) -> set[str]:
+    """D3: Valida via Decisions API os candidatos a locução extraídos apenas por padrão sintático do corpus (`via == 'corpus'`),
+    descartando fragmentos com verbo ou colocações acidentais. Em falha da API, mantém todos."""
+    if not forms:
+        return set()
+    questions = [
+        {
+            "type": "predicate",
+            "name": f"l{i}",
+            "instructions": (
+                f"Na terminologia da Conscienciologia, a expressão «{f}» constitui uma LOCUÇÃO NOMINAL ou expressão "
+                f"técnica coerente formada com «{term}» (e NÃO um fragmento truncado de frase com verbo ou preposição "
+                f"acidental, como «{term} significa» ou «partir do {term}»)?"
+            ),
+        }
+        for i, f in enumerate(forms)
+    ]
+    try:
+        answers = ms.decide(f"Validação de locuções nominais do conceito «{term}».", questions, timeout=ms.DECISIONS_FAST)
+    except Exception:  # noqa: BLE001
+        return set(forms)
+    by_name = {a.get("name"): a for a in answers if isinstance(a, dict)}
+    kept: set[str] = set()
+    for i, f in enumerate(forms):
+        prob = (by_name.get(f"l{i}") or {}).get("probability")
+        if not isinstance(prob, (int, float)) or prob >= 0.35:
+            kept.add(f)
+    return kept
+
+
 def locutions(term: str, forms: list[str], verbete: dict[str, Any] | None, family_phrases: list[dict[str, Any]],
               texts: list[str], hits_of: Callable[[str], list[str]]) -> dict[str, Any]:
     """Os grupos de locuções, cada uma com os trechos dos encontrados da pesquisa em que aparece (`hits`: as chaves
@@ -444,9 +527,11 @@ def locutions(term: str, forms: list[str], verbete: dict[str, Any] | None, famil
         slot["via"] |= origin[k]
         if len(hits) > slot["best"]:
             slot.update(form=shown[k], best=len(hits))
+    corpus_only = [v["form"] for v in merged.values() if v["via"] == {"corpus"}]
+    valid_corpus = validate_corpus_locutions(term, corpus_only, texts) if corpus_only else set()
     items = [{"form": v["form"], "docs": len(v["hits"]), "hits": v["hits"], "via": sorted(v["via"]),
               "group": group_of(v["form"]), "polarity": infer_item_polarity(v["form"], group_of(v["form"]))}
-             for v in merged.values()]
+             for v in merged.values() if v["via"] != {"corpus"} or v["form"] in valid_corpus]
     items.sort(key=lambda x: (-x["docs"], x["form"]))
     items = items[:LOC_MAX]
     groups = []
@@ -523,8 +608,8 @@ def derived(term: str, fam: dict[str, Any], by_src: dict[str, dict[str, int]]) -
                 if not suf or suf == "?":
                     continue  # flexão participial/adjetiva com o mesmo prefixo («autorganizada»)
                 kind, pre = "sufixo", []
-            elif not (any(p in _NEO_PREFIXES for p in pre) or suf in _NEO_SUFFIXES):
-                continue  # derivado comum da palavra-base («desconexão», «interconexão», «reorganização»)
+            elif not pre or not (any(p in _NEO_PREFIXES for p in pre) or (all(p in pre for p in head_pre) and suf in _NEO_SUFFIXES)):
+                continue  # derivado da palavra-base sem o prefixo do termo («direitologia») ou derivado comum («desconexão»)
         if m.get("fromCorpus") and kind != "prefixo":
             # 1.5.000: a palavra comum da mesma raiz, só do vocabulário do corpus (decantar; «decantada», de exaltar),
             # não é neologismo; a prefixada que o tesauro não conhece (interparacerebralidade) é, e fica

@@ -5,7 +5,7 @@ import time
 from concurrent.futures import as_completed
 from typing import Any
 
-from . import acepcao as acepcao_mod, bases, blocks, bridge, cards as cards_mod, durations, funnel, interdisciplinar, neology, radical, review as review_mod, sentido, sistematizacao, synonyms
+from . import acepcao as acepcao_mod, bases, blocks, bridge, cards as cards_mod, descriptors, durations, funnel, interdisciplinar, neology, radical, review as review_mod, sentido, sistematizacao, synonyms
 from . import mainserver as ms
 from .config import role_model
 from .prompts import (MODULES, SER_EMPTY_NOTE, canon_system, cognatos_focus, dossie_composite, dossie_to_data,
@@ -390,13 +390,22 @@ class ConceptSteps:
         named = [e for e in found if has_form(e)]
         taken = {id(e) for e in named}
         # 1.5.026: trechos com marcadores explícitos de sinonímia/equivalência (ex.: «Sinonimologia», «também chamado»)
-        # ajudam quando o tesauro tem poucos equivalentes cadastrados (ex.: Paradireito -> Direito Cósmico)
+        # e variações qualificadoras de escopo cósmico/multidimensional do próprio termo (ex.: «Paradireito Cósmico»,
+        # «Paradireito Multidimensional», «Direito Cósmico») entram na base da Sinonimologia
         from .textutil import strip_accents
-        syn_cues = ("sinonim", "tambem chamad", "denominad", "conhecid", "equivale", "ou seja", "significa")
+        own_flat = strip_accents(plain(term)).lower().strip()
+        syn_cues = (
+            "sinonim", "tambem chamad", "denominad", "conhecid", "equivale", "ou seja", "significa",
+            "direito cosmico", "direito multidimensional", "direito cosmoetico", "direito extrafisico",
+            f"{own_flat} cosmico", f"{own_flat} multidimensional", f"{own_flat} cosmoetico", f"{own_flat} extrafisico",
+        )
         marked = [
-            e for e in found if id(e) not in taken and any(
-                c in strip_accents(plain(f"{e['item'].get('title') or ''} {e['item'].get('text') or ''}")).lower()
-                for c in syn_cues
+            e for e in found if id(e) not in taken and (
+                strip_accents(plain(e["item"].get("title") or "")).lower().strip() == own_flat
+                or any(
+                    c in strip_accents(plain(f"{e['item'].get('title') or ''} {e['item'].get('text') or ''}")).lower()
+                    for c in syn_cues
+                )
             )
         ]
         taken.update(id(e) for e in marked)
@@ -479,8 +488,18 @@ class ConceptSteps:
             else:
                 out = {**_module_payload(key, term, st, self.tagged(step, f"secao:{key}"), canon=system, extra=extra,
                                          bank=bank, sense=sense), **mark}
+                if key == "descritores" and out.get("content") and not out.get("error"):
+                    out["content"], gone = descriptors.check_card(
+                        term, out["content"], th["text"],
+                        synonyms_known=[*thesaurus_equivalents(term), *self.synonym_forms(term)],
+                        warn=self.warnings.add,
+                    )
+                    if gone:
+                        out["descriptorsRemoved"] = gone
+                        if not out["content"]:
+                            out["note"] = descriptors.DESCRIPTORS_NONE_NOTE
             if (not wide and not out.get("content") and not out.get("error") and not th.get("widened")
-                    and out.get("note") != SER_EMPTY_NOTE and term in self.theme_raw):
+                    and out.get("note") not in (SER_EMPTY_NOTE, descriptors.DESCRIPTORS_NONE_NOTE) and term in self.theme_raw):
                 wide_th = self.widen_theme(term, key)
                 if wide_th["read"] > th["read"]:
                     return thematic(key, step, extra, wide=True)
@@ -497,7 +516,7 @@ class ConceptSteps:
                         "termo próximo: entram só as que passam e têm trecho na base): " + ", ".join(cands) + "\n")
             return (acep + (rel_block if "relations" in want else "") + near + (spec if "specialty" in want else "")
                     + (items_line(comp_items(st)) if items and "items" in want else "")
-                    + (equivalents_line(term) if "equivalents" in want else "")
+                    + (equivalents_line(term, self.synonym_forms(term)) if "equivalents" in want else "")
                     + (specialties_line(support) if support else ""))
 
         def skip_payload(key: str, why: str) -> dict[str, Any]:
@@ -579,17 +598,27 @@ class ConceptSteps:
             if unit == "sinonimologia":
                 syn = self.synonym_base(term, base)
                 focus_n[unit] = len(syn["ids"])
-                system = canon_system(term, sense, syn["text"], syn["read"], True, thematic=True, weak=syn["weak"])
+                # Remove da lente da Sinonimologia a nota "TRECHOS PELOS SINÔNIMOS NA BASE" (que instrui o Dossiê a tratar
+                # tais formas apenas como palavras próximas e excluir o que vale para elas), pois aqui elas são os próprios
+                # sinônimos candidatos a avaliar.
+                sense_syn = (sense or "").split("\n\nTRECHOS PELOS SINÔNIMOS NA BASE:")[0] if sense else ""
+                if sense and "\n\nTRECHOS PELOS SINÔNIMOS NA BASE:" in sense:
+                    tail = sense.split("\n\nTRECHOS PELOS SINÔNIMOS NA BASE:", 1)[1]
+                    if "\n\n" in tail:
+                        sense_syn += "\n\n" + tail.split("\n\n", 1)[1]
+                system = canon_system(term, sense_syn, syn["text"], syn["read"], True, thematic=True, weak=syn["weak"])
                 payload = {**_module_payload(unit, term, st, self.tagged(f"secao:{unit}"), canon=system,
                                              extra=extras(unit, items=False) + more, bank=bank,
-                                             no_evidence=no_evidence, sense=sense),
+                                             no_evidence=no_evidence, sense=sense_syn),
                            "thematic": True, "focus": syn["ids"], "selection": "formas", "named": syn["named"]}
                 if payload.get("content") and not payload.get("error"):
                     # o tipo de item: só fica o que é outro nome do mesmo conceito (não o vizinho, o caso particular);
                     # 1.4.228: com o sentido, onde vêm as definições («Definição. Paracérebro: cérebro extrafísico…»)
-                    payload["content"], gone = synonyms.check_card(term, payload["content"], syn["text"] + "\n\n" + (sense or ""),
-                                                                         registered=thesaurus_equivalents(term),
-                                                                         warn=self.warnings.add)
+                    payload["content"], gone = synonyms.check_card(
+                        term, payload["content"], syn["text"] + "\n\n" + (sense_syn or ""),
+                        registered=[*thesaurus_equivalents(term), *self.synonym_forms(term)],
+                        warn=self.warnings.add,
+                    )
                     if gone:
                         payload["synonymsRemoved"] = gone
                         if not payload["content"]:
@@ -607,9 +636,20 @@ class ConceptSteps:
                     th_text=base.get("text") or (_entries_text(base["entries"], bank) if bank is not None else ""),
                     thematic_meta={"focus": f_ids} if f_ids else None,
                 )
-            return _module_payload(unit, term, st, self.tagged(f"secao:{unit}"), canon=prefix,
-                                   extra=extras(unit, items=False) + more, focus=focus(unit), bank=bank,
-                                   no_evidence=no_evidence, sense=sense)
+            out = _module_payload(unit, term, st, self.tagged(f"secao:{unit}"), canon=prefix,
+                                  extra=extras(unit, items=False) + more, focus=focus(unit), bank=bank,
+                                  no_evidence=no_evidence, sense=sense)
+            if unit == "descritores" and out.get("content") and not out.get("error"):
+                out["content"], gone = descriptors.check_card(
+                    term, out["content"], base.get("text") or "",
+                    synonyms_known=[*thesaurus_equivalents(term), *self.synonym_forms(term)],
+                    warn=self.warnings.add,
+                )
+                if gone:
+                    out["descriptorsRemoved"] = gone
+                    if not out["content"]:
+                        out["note"] = descriptors.DESCRIPTORS_NONE_NOTE
+            return out
 
         keys = cards_mod.card_units(self.order)
         made: dict[str, dict[str, Any]] = {}
@@ -723,16 +763,13 @@ class ConceptSteps:
                                   **({"semanticRead": n_sem} if n_sem else {}),
                                   **({"beyondTop": n_deep, "beyondTopRead": sum(1 for e in chosen if e["item"].get("beyondTop"))}
                                      if n_deep else {}))
-        # 1.5.001: a família na base; 1.5.002: as locuções (a de um verbete não é a definição do termo)
-        nat = sentido.infer_natureza(term, self.sense_text())
-        pol = sentido.infer_polaridade(term, self.sense_text())
-        confianca: dict[str, int] = {}
-        if (not nat or not pol) and self.sense_text():
-            # Refinamento semântico ultra-rápido via Decisions API quando regex deixa lacuna
-            dec = sentido.classify_semantics_decisions(term, self.sense_text(), warn=self.warnings.add)
-            nat = nat or dec.get("natureza", "")
-            pol = pol or dec.get("polaridade", "")
-            confianca = dec.get("confianca") or {}
+        # 1.5.001: a família na base; 1.5.002: as locuções; D1: Decisions API primária para natureza e polaridade
+        # com fallback determinístico em infer_natureza / infer_polaridade quando offline.
+        sense_raw = self.sense_text()
+        dec = sentido.classify_semantics_decisions(term, sense_raw, warn=self.warnings.add) if sense_raw else {}
+        nat = dec.get("natureza") or sentido.infer_natureza(term, sense_raw)
+        pol = dec.get("polaridade") or sentido.infer_polaridade(term, sense_raw)
+        confianca = dec.get("confianca") or {}
         notes = [("irmas", self.sisters_note()), ("familia", radical.family_note(term, chosen)),
                  ("locucoes", neology.locutions_note(term, base.get("keyed") or [])),
                  ("sinonimos", sentido.synonym_note(term, chosen, base.get("ids") or [])),  # 1.5.005

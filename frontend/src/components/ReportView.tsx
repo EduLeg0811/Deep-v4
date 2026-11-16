@@ -5,6 +5,7 @@ import { AI_ROLES } from "../lib/settings";
 import { MODULE_TONES, toneVars, type Tone } from "../lib/tones";
 import type { ModuleResult, Prices, Reading, Research, ResearchResult } from "../lib/types";
 import { MODULE_LABELS } from "./results/modules";
+import { OrchestrationCard } from "./results/OrchestrationCard";
 import { cx, InfoTip, ToneCard } from "./ui";
 import { fmt } from "../lib/text";
 
@@ -301,6 +302,10 @@ export function ReportView({ research, result, prices }: { research: Research; r
           </p>
         )}
       </ToneCard>
+
+      {result.orchestration && result.orchestration.tipo !== "conceito" && (
+        <OrchestrationCard orch={result.orchestration} />
+      )}
     </div>
   );
 }

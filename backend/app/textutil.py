@@ -201,6 +201,8 @@ def is_inflection(term: str, form: str) -> bool:
     gender = set()
     if t[-1:] in ("o", "a"):
         gender |= {t[:-1] + ("a" if t.endswith("o") else "o")}
+    if len(t) >= 4 and t[-2:] in ("os", "as"):
+        gender |= {t[:-2] + ("as" if t.endswith("os") else "os"), t[:-2] + "o", t[:-2] + "a"}
     if t.endswith("or"):
         gender.add(t + "a")
     if f in gender or f in {g + "s" for g in gender}:

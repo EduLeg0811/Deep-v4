@@ -166,6 +166,8 @@ class NeologySteps:
         hits_of = neology.hits_index(found)
         locs = neology.locutions(term, forms, vfull, fam.get("phrases") or [], [t for _k, t in found], hits_of)
         derived = neology.merge_inflections(neology.with_hits(derived, "form", hits_of))
+        loc_items = [it for g in locs.get("groups") or [] for it in g.get("items") or []]
+        neology.classify_items_polarity(term, [*loc_items, *derived], key="form")
         spellings = neology.with_hits(spellings, "form", hits_of, keep=1)  # o próprio termo fica sempre
         # o que os três cards vão mostrar: os Termos Associados (que esperam por isto) não os repetem
         self.handoffs.put("shown", term, {norm(x) for x in [*(v for d in derived for v in (d.get("term"), d.get("form"), *d.get("variants", []))),

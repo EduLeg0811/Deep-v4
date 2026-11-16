@@ -22,7 +22,7 @@ from app.config import DEFAULTS
 
 
 def test_prompts_facade_reexports_all_submodules():
-    extra_internal = {"_obj", "_near_line", "_desambiguacao_md", "_especialidades_md", "_traducao_md", "_cognatos_md"}
+    extra_internal = {"_obj", "_near_line", "_desambiguacao_md", "_descritores_md", "_especialidades_md", "_traducao_md", "_cognatos_md"}
     for mod in (prompts_common, prompts_dossie, prompts_cards, prompts_multi):
         for name, val in vars(mod).items():
             if name in {"Any", "Callable", "annotations"} or isinstance(val, type(prompts)):

@@ -280,6 +280,47 @@ def flawed(description: str) -> bool:
     return bool(_FLAW.search(norm(description)))
 
 
+def flawed_items_decisions(term: str, picked: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """D5: Audita em lote via Decisions API se alguma descrição gerada iguala o termo associado a outro nome do
+    termo pesquisado ou narra a fonte («segundo o trecho»); defeitos explícitos de `flawed()` já são reprovados
+    diretamente e os demais passam pela Decisions API."""
+    if not picked:
+        return []
+    bad: list[dict[str, Any]] = []
+    check: list[tuple[int, dict[str, Any]]] = []
+    for i, it in enumerate(picked):
+        if flawed(str(it.get("descricao") or "")):
+            bad.append(it)
+        else:
+            check.append((i, it))
+    if not check:
+        return bad
+    questions = [
+        {
+            "type": "predicate",
+            "name": f"f{i}",
+            "instructions": (
+                f"Na descrição do termo associado «{it.get('termo')}» para a pesquisa sobre «{term}»: "
+                f"«{it.get('descricao')}» — essa frase comete o erro de (a) apresentar «{it.get('termo')}» como "
+                f"sinônimo/outro nome ou denominação mais técnica de «{term}», ou (b) narrar a fonte («segundo o trecho», "
+                f"«o corpus apresenta») em vez de descrever diretamente a relação conceitual?"
+            ),
+        }
+        for i, it in check
+    ]
+    try:
+        answers = ms.decide(f"Auditoria das descrições de Termos Associados de «{term}».", questions,
+                            timeout=ms.DECISIONS_FAST)
+    except Exception:  # noqa: BLE001
+        return bad
+    by_name = {a.get("name"): a for a in answers if isinstance(a, dict)}
+    for i, it in check:
+        prob = (by_name.get(f"f{i}") or {}).get("probability")
+        if isinstance(prob, (int, float)) and prob >= 0.7:
+            bad.append(it)
+    return bad
+
+
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -350,9 +391,9 @@ def associated_terms(term: str, selected: list[str], all_ids: list[str], *, mode
     raw = ms.llm(SYSTEM, user, model=model, effort=effort, verbosity="low", response_schema=SCHEMA,
                  trace=trace, cache=cache)
     picked = json.loads(raw).get("itens") or []
-    # 1.4.228: a descrição que faz de um o nome do outro, ou que narra a fonte, volta uma vez à IA; se insistir, o item
-    # sai da lista descrita (fica no «Mostrar mais», sem descrição)
-    if bad := [it for it in picked[:PICK] if flawed(str(it.get("descricao") or ""))]:
+    # 1.4.228 / D5: a descrição que faz de um o nome do outro, ou que narra a fonte (Decisions API + fallback regex),
+    # volta uma vez à IA; se insistir, o item sai da lista descrita (fica no «Mostrar mais», sem descrição)
+    if bad := flawed_items_decisions(term, picked[:PICK]):
         names = {norm(str(it.get("termo") or "")) for it in bad}
         again = [ln for c, ln in zip(cands, lines) if norm(c["term"]) in names]
         try:

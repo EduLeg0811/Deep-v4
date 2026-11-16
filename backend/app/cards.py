@@ -71,7 +71,7 @@ _LIST: list[Card] = [
     Card("foco", "geral", "Foco da pesquisa", "conteudo", "canonica", "run_focus", "foco",
          conferencias=("citacoes",)),
     Card("panoramas", "geral", "Panoramas", "visualizacao", "contagens", "tela"),
-    Card("orquestracao", "geral", "Orquestração", "visualizacao", "dados", "tela", por_conceito=False),
+    Card("orquestracao", "relatorio", "Orquestração", "visualizacao", "dados", "tela", por_conceito=False),
     # Dossiê (1.4.224: aba própria, logo após a Visão geral; antes, repartido entre a Compreensão e as Interrelações):
     # uma chamada, várias seções, sempre produzido (é o eixo da pesquisa)
     Card("dossie", "dossie", "Dossiê (Definição Nuclear e seções)", "conteudo", "tematica", "write_dossie",
@@ -80,6 +80,8 @@ _LIST: list[Card] = [
     Card("definologia", "aprof", "Definologia (verbete)", "apoio", "apoio", "concept_verbete"),
     _bloco("analogias_atributos", "aprof", "Atributos", _ANALOGIA),
     _bloco("analogias_parafatos", "aprof", "Parafatos", _ANALOGIA),
+    _bloco("casuistica", "aprof", "Casuística e Exemplos"),
+    _bloco("autopesquisa", "aprof", "Autopesquisa e Conscienciometria"),
     _bloco("desambiguacao", "aprof", "Desambiguação"),
     # a base temática da Relação: até 60 parágrafos conjuntos (mínimo 4) e RELACAO_DEFS por conceito (ADR 0002, decisão 6)
     Card("relacao", "aprof", "Relação entre os conceitos", "conteudo", "tematica", "relation_job", "relacao", 4, 60,
@@ -110,6 +112,7 @@ _LIST: list[Card] = [
     Card("sinonimologia", "neo", "Sinonimologia", "conteudo", "tematica", "cards", "formas", 0, 120,
          extras=tuple(blocks.CARDS["sinonimologia"].get("extras", ())), conferencias=("citacoes", "tipo_de_item")),
     _bloco("analogias_antagonicos", "neo", "Antonimologia", _ANALOGIA),
+    _bloco("descritores", "neo", "Descritores", ("citacoes", "tipo_de_item")),
     Card("termos_associados", "neo", "Termos Associados", "conteudo", "canonica", "run_associated"),
     # as bases e os dados da pesquisa
     Card("busca_lexica", "lexica", "Busca léxica", "visualizacao", "entrada", "tela"),

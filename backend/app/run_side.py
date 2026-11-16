@@ -409,12 +409,15 @@ class SideSteps:
             pool = bases.keyed_of(self, t)  # type: ignore[arg-type]
             # o que a Neologia já mostra (derivados, locuções, formas) sai antes de a IA escolher (1.4.155); ela sai
             # logo depois da base (sem IA), e a espera tem teto: sem a lista, os associados seguem como antes
-            shown = None
+            shown: set[str] | None = None
             if t in (self.parts or [self.term]):
                 try:
                     shown = self.handoffs.get("shown", t, timeout=SHOWN_WAIT)
                 except TimeoutError:
                     log.warning("Termos Associados: a lista da Neologia não chegou em %s s; segue sem tirá-la", SHOWN_WAIT)
+            from . import rare as rare_mod
+            if off := rare_mod.off_forms(st):
+                shown = set(shown or ()) | off
             t0 = time.perf_counter()  # o tempo do card conta do levantamento, não da espera pela base
             model, effort = role_model(st, "secoes")
             # 1.4.230: o sentido do termo (a mesma lente dos blocos); num conceito de vários, segue sem ele, como antes

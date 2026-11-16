@@ -327,11 +327,29 @@ def check_card(term: str, content: str, base: str = "",
         items = [x for x in items if x[2] not in pieces]
         if not items:
             return "", pieces
+    def _snippet_for(name: str) -> str:
+        if not base:
+            return ""
+        pat_sn = re.compile(r"\b" + re.escape(_flat(name)) + r"\w{0,2}\b")
+        flat_b = _flat(base)
+        m_sn = pat_sn.search(flat_b)
+        if not m_sn:
+            return ""
+        a = max(0, m_sn.start() - 120)
+        b = min(len(flat_b), m_sn.end() + 120)
+        return flat_b[a:b].strip()
+
     kept_by_author = {name for _, _, name in items if declared(term, name, base)}
-    questions = [{"type": "predicate", "name": f"s{i}", "instructions": (
-        f"Na Conscienciologia, «{name}» designa um conceito DIFERENTE de «{term}» (a especialidade que o estuda, a "
-        "área-mãe, um conceito vizinho ou irmão, um mecanismo psicológico correlato, uma parte, um tipo, um caso particular, "
-        "um código, uma instituição, uma técnica, uma causa, um efeito ou um atributo dele), e não outro nome do mesmo conceito?")} for i, (_, _, name) in enumerate(items)]
+    questions = []
+    for i, (_, _, name) in enumerate(items):
+        sn = _snippet_for(name)
+        ctx_hint = f" Contexto na base: «{sn}»." if sn else ""
+        questions.append({"type": "predicate", "name": f"s{i}", "instructions": (
+            f"Na Conscienciologia, «{name}» designa um conceito DIFERENTE de «{term}» (a especialidade que o estuda, a "
+            "área-mãe, um conceito vizinho ou irmão, um mecanismo psicológico correlato, uma parte, um tipo, um caso particular, "
+            "um código, uma instituição, uma técnica, uma causa, um efeito, um atributo dele ou um substantivo moral genérico "
+            "como «respeito»/«fraternidade»), e não outro nome técnico do mesmo conceito? (Nota: expressões nominais que apenas "
+            f"explicitam o alcance cósmico, multidimensional ou extrafísico do prefixo «para-» são o MESMO conceito → responda FALSO).{ctx_hint}")})
     # sem a definição do termo: com ela, o vizinho que a definição cita («megafraternidade») escapava do veto
     from .bridge import abbreviates
 

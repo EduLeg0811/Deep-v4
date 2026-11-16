@@ -21,7 +21,8 @@ const NATURE: Record<string, string> = {
 /** Quantos cards da aba Neologia têm o que mostrar (o número da aba). */
 export function neologiaCount(neo: Neologia | undefined, moved: number): number | undefined {
   if (!neo) return moved || undefined;
-  const c = [neo.definitions?.length, splitEtymology(neo.etymology?.content).etym, neo.chronology?.length, defRows(neo).length, neo.locutions?.total,
+  const hasChrono = Boolean(neo.chronology?.length || defRows(neo).length);
+  const c = [neo.definitions?.length, splitEtymology(neo.etymology?.content).etym, hasChrono, neo.locutions?.total,
     neo.derived?.length, (neo.spellings?.length ?? 0) > 1].filter(Boolean).length;
   return c + moved || undefined;
 }
@@ -267,32 +268,58 @@ export function defRows(neo?: Neologia): NeoChronoRow[] {
   }).sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || b.docs - a.docs);
 }
 
-function ChronologyCard({ neo, waiting, defs }: { neo?: Neologia; waiting: boolean; defs?: boolean }) {
-  const rows = defs ? defRows(neo) : neo?.chronology ?? [];
-  if (neo && !rows.length) return null;
-  const copy = defs ? DEF_COPY : TERM_COPY;
-  const oldest = rows.find((r) => r.year) ?? (defs ? rows[0] : undefined);
+function CombinedChronologyCard({ neo, waiting }: { neo?: Neologia; waiting: boolean }) {
+  const termRows = neo?.chronology ?? [];
+  const defChrono = defRows(neo);
+  if (neo && !termRows.length && !defChrono.length) return null;
+  const oldestTerm = termRows.find((r) => r.year);
+  const oldestDef = defChrono.find((r) => r.year) ?? defChrono[0];
+  const since = oldestTerm?.year ?? oldestDef?.year;
   return (
-    <ToneCard tone="amber" icon={defs ? <Quote size={14} /> : <History size={14} />} title={copy.title}
-      aside={rows.length ? <span className="text-[11px] text-muted">{oldest ? `desde ${oldest.year} · ` : ""}{rows.length} {rows.length === 1 ? "obra" : "obras"}</span> : null}>
-      {!neo ? (waiting ? <Skeleton lines={5} /> : <p className="text-sm text-muted">{copy.empty}</p>) : (
+    <ToneCard tone="amber" icon={<History size={14} />} title="Cronologia no corpus"
+      aside={termRows.length ? <span className="text-[11px] text-muted">{since ? `desde ${since} · ` : ""}{termRows.length} {termRows.length === 1 ? "obra" : "obras"}</span> : null}>
+      {!neo ? (waiting ? <Skeleton lines={5} /> : <p className="text-sm text-muted">{TERM_COPY.empty}</p>) : (
         <div className={BLOCKS}>
-          {oldest && (
-            <div>
-              <BlockHead icon={Flag} label={copy.oldest} />
-              <p className="font-serif text-[15px] leading-relaxed text-ink">
-                {oldest.text
-                  ? <InlineCorpus text={(defs ? unlabeled(oldest.text) : oldest.text) + (oldest.cid ? ` [${oldest.cid}]` : "")} />
-                  : <span className="text-[13px] italic text-muted">O primeiro parágrafo desta obra não está na base canônica.</span>}
-              </p>
-              <MetaLine parts={[...where(oldest), oldest.edition ? `texto da ${oldest.edition}` : null]} />
+          {termRows.length > 0 && (
+            <div className="space-y-4">
+              {oldestTerm && (
+                <div>
+                  <BlockHead icon={Flag} label={TERM_COPY.oldest} />
+                  <p className="font-serif text-[15px] leading-relaxed text-ink">
+                    {oldestTerm.text
+                      ? <InlineCorpus text={oldestTerm.text + (oldestTerm.cid ? ` [${oldestTerm.cid}]` : "")} />
+                      : <span className="text-[13px] italic text-muted">O primeiro parágrafo desta obra não está na base canônica.</span>}
+                  </p>
+                  <MetaLine parts={[...where(oldestTerm), oldestTerm.edition ? `texto da ${oldestTerm.edition}` : null]} />
+                </div>
+              )}
+              <div>
+                <BlockHead icon={ListOrdered} label={TERM_COPY.list} count={termRows.length} />
+                <Chronology rows={termRows} unit={TERM_COPY.unit} />
+                <p className="mt-1.5 text-[11.5px] text-muted">{TERM_COPY.note}</p>
+              </div>
             </div>
           )}
-          <div>
-            <BlockHead icon={ListOrdered} label={copy.list} count={rows.length} />
-            <Chronology rows={rows} unit={copy.unit} />
-            <p className="mt-1.5 text-[11.5px] text-muted">{copy.note}</p>
-          </div>
+          {defChrono.length > 0 && (
+            <div className="space-y-4">
+              {oldestDef && (
+                <div>
+                  <BlockHead icon={Quote} label={DEF_COPY.oldest} />
+                  <p className="font-serif text-[15px] leading-relaxed text-ink">
+                    {oldestDef.text
+                      ? <InlineCorpus text={unlabeled(oldestDef.text) + (oldestDef.cid ? ` [${oldestDef.cid}]` : "")} />
+                      : <span className="text-[13px] italic text-muted">O primeiro parágrafo desta obra não está na base canônica.</span>}
+                  </p>
+                  <MetaLine parts={[...where(oldestDef), oldestDef.edition ? `texto da ${oldestDef.edition}` : null]} />
+                </div>
+              )}
+              <div>
+                <BlockHead icon={ListOrdered} label={DEF_COPY.list} count={defChrono.length} />
+                <Chronology rows={defChrono} unit={DEF_COPY.unit} />
+                <p className="mt-1.5 text-[11.5px] text-muted">{DEF_COPY.note}</p>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </ToneCard>
@@ -466,7 +493,7 @@ export function NeologiaView({ neo, running, moved, onHits, hitsOpen, glossary, 
   neo?: Neologia; running: boolean;
   /** A definição do glossário, sem verbete homônimo (1.4.156): entra na Definologia. */
   glossary?: ReactNode;
-  moved: { sinonimologia: ReactNode; antonimologia: ReactNode; associados: ReactNode };
+  moved: { sinonimologia: ReactNode; antonimologia: ReactNode; descritores?: ReactNode; associados: ReactNode };
   /** Abre no painel lateral os trechos dos encontrados com a forma (o pill das listas); `hitsOpen`: o aberto. */
   onHits?: OnHits; hitsOpen?: string | null;
   /** Dispara pesquisa do termo ao clicar */
@@ -478,13 +505,13 @@ export function NeologiaView({ neo, running, moved, onHits, hitsOpen, glossary, 
       {neo?.error && !neo.chronology && <p className="text-sm text-[var(--tone-rose-fg)]">{neo.error}</p>}
       <DefinitionsCard defs={neo?.definitions} waiting={waiting} term={neo?.term ?? ""} onHits={onHits} open={hitsOpen} glossary={glossary} />
       <EtymologyCard neo={neo} waiting={waiting || (running && !neo?.etymology)} onResearch={onResearch} />
-      <ChronologyCard neo={neo} waiting={waiting} />
-      <ChronologyCard neo={neo} waiting={waiting} defs />
       {moved.sinonimologia}
       {moved.antonimologia}
+      {moved.descritores}
       <LocutionsCard neo={neo} waiting={waiting} onHits={onHits} open={hitsOpen} />
       <DerivedCard neo={neo} waiting={waiting} onHits={onHits} open={hitsOpen} />
       <FormsCard forms={neo?.spellings ?? []} onHits={onHits} open={hitsOpen} />
+      <CombinedChronologyCard neo={neo} waiting={waiting} />
       {moved.associados}
     </>
   );

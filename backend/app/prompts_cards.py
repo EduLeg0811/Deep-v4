@@ -119,12 +119,12 @@ Formato exato de saída:
 Critérios:
 - Critérios de seleção: examine atentamente todos os trechos e inclua até o limite os equivalentes nominais que o corpus efetivamente usa para o mesmo conceito:
   1. a forma por extenso de uma sigla ou a sigla do termo por extenso (ex.: «Oficina Extrafísica» ↔ «ofiex»; «Programação Existencial» ↔ «proéxis»);
-  2. o aposto, o termo entre parênteses, o «também chamado», o «denominado», o «ou» de equivalência («consciência ou inteligência») e nomes consagrados em verbetes ou expressões equivalentes (ex.: «Direito Cósmico», «Parapercepção», «Parapsiquismo Intelectual»);
-  3. o equivalente declarado diretamente pelo autor («X significa Y», «X constitui Y» quando os dois nomes são empregados de modo intercambiável no corpus) e os EQUIVALENTES REGISTRADOS NO TESAURO quando confirmados por um trecho da base (o tesauro aponta, o trecho confirma).
-- Critério de exclusão: «A, ou seja, B», «isto é» e «A é B» entre a essência e um atributo, veículo ou faculdade são analogia, continência ou sede de manifestação, não sinonímia; e a forma qualificada por adjetivo restritivo iguala o outro nome a um ESTADO do termo, não ao termo.
-- NEOSSINÔNIMOS CONSCIENCIOLÓGICOS: se o sinônimo for um neologismo técnico ou sigla cunhado no corpus da Conscienciologia para designar o conceito (ex.: «conscin», «dessoma», «mentalsoma», «holopensene», «proéxis», «tenepes», «autofiex»), coloque o nome em negrito e adicione a marca «(neossinônimo)» logo após o nome. Se for um termo ou expressão da língua comum/geral com acepção equivalente no corpus — ou composição transparente já corrente em português (ex.: «autoengano», «autodesonestidade», «oficina extrafísica») —, coloque apenas o nome em negrito.
+  2. o aposto, o termo entre parênteses, o «também chamado», o «denominado», o «ou» de equivalência («consciência ou inteligência»), a SUBSTITUIÇÃO CORREFERENCIAL entre o título do verbete e a sua Definologia (ex.: o verbete «Alavancagem Pesquisística do Paradireito» define o tema como estudos sobre o «Direito Multidimensional»; «Interação Democracia-Paradireito» refere-se às paraleis do «Direito Cósmico») e expressões em que o adjetivo explicita o alcance multidimensional/extrafísico do prefixo «para-» (ex.: «Direito Cósmico», «Direito Multidimensional», «Direito Cosmoético», «Paradireito Cósmico», «Paradireito Multidimensional», «Parapercepção», «Parapsiquismo Intelectual»);
+  3. o equivalente nominal declarado pelo autor e os EQUIVALENTES REGISTRADOS NO TESAURO E CANDIDATOS DA PORTEIRA quando confirmados por um trecho da base (o tesauro aponta, o trecho confirma).
+- Critério de exclusão: «A, ou seja, B», «isto é» e «A é B» entre a essência e um atributo, veículo ou faculdade são analogia, continência ou sede de manifestação, não sinonímia; predicações aforísticas de valor moral em que um substantivo abstrato comum resume um efeito ético («Paradireito significa respeito», «X significa fraternidade») não são outro nome técnico do conceito (pertencem ao card Descritores); e a forma qualificada por adjetivo restritivo de condição passageira iguala o outro nome a um ESTADO do termo, não ao termo (mas qualificadores de escopo cósmico/multidimensional/cosmoético que traduzem o próprio «para-» SÃO equivalentes válidos).
+- NEOSSINÔNIMOS CONSCIENCIOLÓGICOS: se o sinônimo for um neologismo técnico ou sigla cunhado no corpus da Conscienciologia para designar o conceito (ex.: «conscin», «dessoma», «mentalsoma», «holopensene», «proéxis», «tenepes», «autofiex», «paradireito cósmico»), coloque o nome em negrito e adicione a marca «(neossinônimo)» logo após o nome. Se for um termo ou expressão da língua comum/geral com acepção equivalente no corpus — ou composição transparente já corrente em português (ex.: «autoengano», «autodesonestidade», «oficina extrafísica», «direito cósmico», «direito multidimensional») —, coloque apenas o nome em negrito.
 - NÃO são sinônimos: a especialidade que o estuda (-logia), a área-mãe, conceitos ou patologias vizinhas/irmãs, mecanismos psicológicos correlatos (não tome uma causa, efeito ou mecanismo próximo pelo próprio conceito), partes e componentes, tipos e casos particulares, códigos, instituições e técnicas, agentes ou categorias.
-- Cada item é um NOME: termo, neologismo ou expressão nominal curta. Não inclua paráfrases descritivas nem pedaços da definição (como «cérebro do psicossoma»): a definição já está no card Definologia.
+- Cada item é um NOME: termo, neologismo ou expressão nominal curta. Não inclua paráfrases descritivas longas nem pedaços da definição (como «cérebro do psicossoma»): a definição já está no card Definologia e as fórmulas descritivas no card Descritores.
 - Priorize precisão sem subextrair equivalentes reais confirmados nos trechos; só devolva lista vazia (ou apenas 1–2 itens) quando a base genuinamente não trouxer nenhum outro nome direto para o conceito.
 - Sem explicações, comentários, preâmbulos nem marcadores 【...】.
 - Cada item começa com a primeira letra maiúscula.
@@ -241,6 +241,61 @@ Critérios rigorosos de pertinência e naturalidade:
 **02.** **{vocábulo}:** {nota breve}
 ...""",
         "user": lambda term, ctx: with_bridge(f"Termo: {term}", ctx),
+    },
+    "descritores": {
+        "cite": True,
+        "label": "Descritores",
+        "system": f"""Tarefa: extrair os DESCRITORES conceituais associados ao TERMO nos trechos da base (até o teto indicado; o teto é limite, não meta).
+
+O que é um DESCRITOR neste card:
+- É o sintagma descritivo, epíteto técnico, qualificador essencial, predicado definicional curto ou fórmula caracterizadora que o autor emprega no corpus para qualificar ou descrever O QUE o termo é, COMO ele se caracteriza ou QUAL o seu estatuto funcional/cosmoético.
+- Exemplos ilustrativos (para «Paradireito»): «Medida jurídica da Humanidade e da Para-Humanidade», «Direito sem prestidigitações», «Código Pessoal de Cosmoética da Consciex Livre», «Orientação da Parajurisprudência da Comunex Evoluída», «Dever de acertar», «Exclusão da criminalidade desde a mais sutil», «Ordenamento jurídico do Cosmos», «Fluxo cosmoético e sincrônico do Cosmos», «Pensenizações justas, íntegras e retas».
+
+Classifique cada descritor em exatamente um dos 4 tipos:
+- «Definicional»: predicado ou gênero próximo que sintetiza a natureza ou essência do conceito (ex.: «Medida jurídica da Para-Humanidade», «Ordenamento jurídico do Cosmos»);
+- «Qualificador»: epíteto, binômio/trinômio adjetival ou propriedade intrínseca que qualifica o conceito (ex.: «Direito sem prestidigitações», «Pensenizações justas, íntegras e retas»);
+- «Funcional»: papel operativo, função prática ou efeito estrutural exercido pelo conceito (ex.: «Orientação da Parajurisprudência da Comunex Evoluída», «Exclusão da criminalidade»);
+- «Axiológico»: princípio evolutivo, critério cosmoético ou valor regente associado ao conceito (ex.: «Dever de acertar», «Fluxo cosmoético e sincrônico do Cosmos»).
+
+Regras de fronteira (o que NÃO entra):
+- NÃO repita o próprio termo isolado nem meras siglas/sinônimos nominais estritos sem carga descritiva (que pertencem ao card Sinonimologia);
+- NÃO liste outros conceitos externos soltos que apenas coocorrem no parágrafo sem qualificar nem descrever o termo (que pertencem a Termos Associados);
+- {COVERAGE_RULE}
+- Cada item deve ser sustentado literalmente por pelo menos um trecho [T#] da base.""",
+        "markdown": """Formato de saída:
+- **{Descritor 1}** ({Definicional | Qualificador | Funcional | Axiológico}): {explicação concisa de uma frase} [T#]
+- **{Descritor 2}** ({tipo}): {explicação concisa de uma frase} [T#]""",
+        "user": lambda term, ctx: with_context(f"Termo: {term}", ctx),
+    },
+    "casuistica": {
+        "cite": True,
+        "label": "Casuística e Exemplos",
+        "system": f"""Tarefa: extrair os EXEMPLOS CONCRETOS, fatos históricos, casos práticos intrafísicos, personalidades-exemplo ou situações ilustrativas associadas ao TERMO nos trechos da base (até o teto indicado; o teto é limite, não meta).
+
+Critérios:
+- Inclua apenas casos concretos, fatos, situações práticas, exemplos históricos ou biográficos citados nos trechos para ilustrar a vivência ou aplicação do conceito (o que é fenômeno parapsíquico/extrafísico vai no card «Parafatos e Fenômenos Correlatos»; não repita abstrações genéricas).
+- Cada item tem o título curto do caso ou exemplo em negrito e uma frase objetiva explicando como ele ilustra o conceito na prática.
+- {COVERAGE_RULE}
+- Cada item deve ser sustentado literalmente por pelo menos um trecho [T#] da base.""",
+        "markdown": """Formato de saída:
+- **{Caso ou exemplo 1}:** {explicação objetiva de como ilustra o conceito} [T#]
+- **{Caso ou exemplo 2}:** {explicação objetiva} [T#]""",
+        "user": lambda term, ctx: with_context(f"Termo: {term}", ctx),
+    },
+    "autopesquisa": {
+        "cite": True,
+        "label": "Autopesquisa e Conscienciometria",
+        "system": f"""Tarefa: extrair as PERGUNTAS DE AUTOPESQUISA, critérios diagnósticos, indicadores de autavaliação ou parâmetros conscienciométricos associados ao TERMO nos trechos da base (até o teto indicado; o teto é limite, não meta).
+
+Critérios:
+- Extraia questionamentos autorreflexivos, critérios de autoavaliação, testes práticos ou indicadores objetivos que permitam à conscin aferir a própria vivência, maturidade ou coerência quanto ao conceito.
+- Cada item traz o foco/critério em negrito e a pergunta ou parâmetro prático sustentado pelo trecho.
+- {COVERAGE_RULE}
+- Cada item deve ser sustentado literalmente por pelo menos um trecho [T#] da base.""",
+        "markdown": """Formato de saída:
+- **{Critério ou indicador 1}:** {pergunta norteadora ou parâmetro de autopesquisa} [T#]
+- **{Critério ou indicador 2}:** {pergunta norteadora ou parâmetro} [T#]""",
+        "user": lambda term, ctx: with_context(f"Termo: {term}", ctx),
     },
 }
 
@@ -362,6 +417,40 @@ def _cognatos_md(data: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+DESCRITOR_TIPOS = ("Definicional", "Qualificador", "Funcional", "Axiológico")
+
+
+def _descritores_md(data: dict[str, Any]) -> str:
+    lines = []
+    for it in (data.get("itens") or [])[:COMP_ITEMS * 2]:
+        desc = _cap(str(it.get("descritor") or "").strip().rstrip(":"))
+        tipo = str(it.get("tipo") or "").strip()
+        expl = _sentence(it.get("explicacao"))
+        if not desc or not expl:
+            continue
+        tag = f" ({tipo})" if tipo in DESCRITOR_TIPOS else ""
+        lines.append(f"- **{desc}**{tag}: {_lower_start(expl)}.")
+    return "\n".join(lines)
+
+
+def _casuistica_md(data: dict[str, Any]) -> str:
+    lines = []
+    for it in (data.get("itens") or [])[:COMP_ITEMS]:
+        line = _bold_line(it.get("caso"), it.get("explicacao"))
+        if line:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def _autopesquisa_md(data: dict[str, Any]) -> str:
+    lines = []
+    for it in (data.get("itens") or [])[:COMP_ITEMS]:
+        line = _bold_line(it.get("criterio"), it.get("pergunta"))
+        if line:
+            lines.append(line)
+    return "\n".join(lines)
+
+
 _TRANSLATION = _obj({"traducao": _TEXT, "transliteracao": _TEXT})
 JSON_CARDS: dict[str, dict[str, Any]] = {
     "desambiguacao": {
@@ -392,6 +481,26 @@ A "explicacao" começa com letra minúscula (salvo nome próprio ou sigla). Só 
 "cognatos": até 10 itens (somente cognatos reais e pertinentes ao foco da pesquisa; nunca force nem preencha cota — devolva lista vazia se nenhum passar no filtro) {"vocabulo": o cognato, com letra maiúscula inicial; "nota": nota breve sobre o radical comum e sua pertinência ao foco, começando com letra minúscula}""",
         "schema": _obj({"cognatos": _items({"vocabulo": _TEXT, "nota": _TEXT})}),
         "render": _cognatos_md,
+    },
+    "descritores": {
+        "fields": """Campos da resposta (JSON):
+"itens": até o teto {"descritor": expressão descritiva, epíteto técnico, qualificador ou predicado definicional curto, com letra maiúscula inicial; "tipo": "Definicional", "Qualificador", "Funcional" ou "Axiológico"; "explicacao": frase concisa explicando como o trecho aplica esse descritor ao termo, terminando obrigatoriamente com a citação [T#]}""",
+        "schema": _obj({"itens": _items({"descritor": _TEXT,
+                                         "tipo": {"type": "string", "enum": list(DESCRITOR_TIPOS)},
+                                         "explicacao": _TEXT})}),
+        "render": _descritores_md,
+    },
+    "casuistica": {
+        "fields": """Campos da resposta (JSON):
+"itens": até o teto {"caso": título curto do caso, exemplo concreto, fato histórico ou personalidade-exemplo, com letra maiúscula inicial; "explicacao": frase objetiva explicando como ilustra o conceito na prática, começando com letra minúscula e terminando com a citação [T#]}""",
+        "schema": _obj({"itens": _items({"caso": _TEXT, "explicacao": _TEXT})}),
+        "render": _casuistica_md,
+    },
+    "autopesquisa": {
+        "fields": """Campos da resposta (JSON):
+"itens": até o teto {"criterio": foco, indicador diagnóstico ou parâmetro de autopesquisa, com letra maiúscula inicial; "pergunta": pergunta norteadora de autopesquisa ou critério de autavaliação conscienciométrica, começando com letra minúscula e terminando com a citação [T#]}""",
+        "schema": _obj({"itens": _items({"criterio": _TEXT, "pergunta": _TEXT})}),
+        "render": _autopesquisa_md,
     },
 }
 
@@ -498,7 +607,9 @@ MODULES.update({k: _analogia(k) for k in ANALOGIAS_BLOCKS})
 
 
 _NEGATION_TERM = re.compile(
-    r"^\s*(?:n[aã]o[-\s]|aus[eê]ncia\s+de\s+|falta\s+de\s+|inexist[eê]ncia\s+de\s+|car[eê]ncia\s+de\s+)", re.I
+    r"^\s*(?:n[aã]o[-\s]|aus[eê]ncia\s+d[aeo]s?\s+|falta\s+d[aeo]s?\s+|inexist[eê]ncia\s+d[aeo]s?\s+|"
+    r"car[eê]ncia\s+d[aeo]s?\s+|v[aá]cuo\s+d[aeo]s?\s+|priva[cç][aã]o\s+d[aeo]s?\s+|omiss[aã]o\s+d[aeo]s?\s+)",
+    re.I,
 )
 
 
@@ -601,6 +712,9 @@ MODULE_ORDER = [
     "analogias_parafatos",
     "analogias_atributos",
     "analogias_antagonicos",
+    "casuistica",
+    "autopesquisa",
+    "descritores",
     "termos_associados",
     "desambiguacao",
     "especialidades",

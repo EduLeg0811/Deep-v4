@@ -705,9 +705,9 @@ function FamilyHorizontalChart({ f, branches, focus, used, etymon, setHover, set
 }
 
 /** Card único do Mapa da família com seletor superior para alternar o gráfico central (Radial / Horizontal). */
-function FamilyMapCard({ f, cognates, tones, used, labels, etymon, onResearch, initialMode = "radial" }: {
-  f: FamilyResult; cognates: string[]; tones: Map<string, Tone>; used: Map<string, Usage>; labels: Map<string, string>;
-  etymon?: { lang: string; word: string } | null; onResearch?: (t: string) => void; initialMode?: MapMode;
+function FamilyMapCard({ f, cognates, tones, used, glosses, labels, etymon, onResearch, initialMode = "radial" }: {
+  f: FamilyResult; cognates: string[]; tones: Map<string, Tone>; used: Map<string, Usage>; glosses?: Map<string, string>;
+  labels: Map<string, string>; etymon?: { lang: string; word: string } | null; onResearch?: (t: string) => void; initialMode?: MapMode;
 }) {
   const [mode, setMode] = useState<MapMode>(initialMode);
   const branches = useMemo(() => buildBranches(f, cognates, tones), [f, cognates, tones]);
@@ -751,7 +751,7 @@ function FamilyMapCard({ f, cognates, tones, used, labels, etymon, onResearch, i
           ) : (
             <FamilyHorizontalChart f={f} branches={branches} focus={focus} used={used} etymon={etymon} setHover={setHover} setPinned={setPinned} />
           )}
-          <FocusPanel focus={focus} pinned={!!pinned && !hover} f={f} labels={labels} used={used} onResearch={onResearch}
+          <FocusPanel focus={focus} pinned={!!pinned && !hover} f={f} labels={labels} used={used} glosses={glosses} onResearch={onResearch}
             branches={branches} hasCognates={hasCognates}
             extra={mode === "horizontal" ? (
               <>
@@ -889,9 +889,9 @@ function FormationTable({ f, used }: { f: FamilyResult; used: Map<string, Usage>
 
 /** O card ao lado dos dois mapas: sem foco, o resumo e a legenda; com o mouse num termo ou num ramo, os dados dele
  *  (o clique fixa). `extra`: linhas a mais da legenda (as do mapa horizontal). */
-function FocusPanel({ focus, pinned, f, labels, used, onResearch, branches, hasCognates = false, extra }: {
+function FocusPanel({ focus, pinned, f, labels, used, glosses, onResearch, branches, hasCognates = false, extra }: {
   focus: Focus; pinned: boolean; f: FamilyResult; labels: Map<string, string>; used: Map<string, Usage>;
-  onResearch?: (t: string) => void; branches: Branch[]; hasCognates?: boolean; extra?: ReactNode;
+  glosses?: Map<string, string>; onResearch?: (t: string) => void; branches: Branch[]; hasCognates?: boolean; extra?: ReactNode;
 }) {
   const root = f.root ?? "";
   const byForm = new Map((f.members ?? []).map((m) => [m.form, m]));
@@ -931,6 +931,7 @@ function FocusPanel({ focus, pinned, f, labels, used, onResearch, branches, hasC
   const l = focus.leaf;
   const m = l.member;
   const u = used.get(foldWords(m?.form ?? l.term));
+  const gloss = glosses?.get(foldWords(m?.form ?? l.term)) ?? glosses?.get(foldWords(l.term));
   // a linhagem: o termo e os ancestrais até a cabeça; e onde ele aparece, obra a obra
   const line: string[] = [];
   for (let x = m, seen = new Set<string>(); x && !seen.has(x.form); x = x.parent ? byForm.get(x.parent) : undefined) {
@@ -942,7 +943,7 @@ function FocusPanel({ focus, pinned, f, labels, used, onResearch, branches, hasC
     <aside style={style} className="self-start rounded-xl border border-[var(--tone-bd)] bg-[var(--tone-bg)] p-4">
       <div className="text-[11px] font-semibold tracking-wide text-[var(--tone)] uppercase">{b.label} {pinned && "· fixado"}</div>
       <div className="mt-1 leading-tight">{m ? <Morph m={m} root={root} size="text-[1.6rem]" /> : <span className="font-serif text-[1.4rem] text-ink">{l.term}</span>}</div>
-      <p className="mt-1 text-[12.5px] text-ink-soft">{b.meaning}</p>
+      <p className="mt-1 text-[12.5px] text-ink-soft">{gloss || b.meaning}</p>
       <dl className="mt-3 space-y-1 text-[12.5px]">
         {l.docs != null && <div><dt className="inline text-muted">Parágrafos nas obras: </dt><dd className="inline font-semibold text-ink tabular-nums">{fmt(l.docs)}</dd></div>}
         {m && m.corpus > 0 && <div><dt className="inline text-muted">No corpus inteiro: </dt><dd className="inline text-ink tabular-nums">{fmt(m.corpus)}</dd></div>}
@@ -1252,6 +1253,22 @@ export function FamilyView({ research, term, family, modules, allSources, onRese
   const ety = useMemo(() => parseEtymology(modules.etimologia?.content), [modules.etimologia?.content]);
   const cognates = useMemo(() => parseCognates(modules.cognatos?.content), [modules.cognatos?.content]);
   const used = useMemo(() => usageMap(research, term), [research, term]);
+  const neoGlosses = useMemo(() => {
+    const map = new Map<string, string>();
+    const neo = research.result?.parts?.find((p) => foldWords(p.term) === foldWords(term))?.neologia ?? research.result?.neologia;
+    for (const d of neo?.derived ?? []) {
+      if (d.gloss) {
+        map.set(foldWords(d.form), d.gloss);
+        if (d.term) map.set(foldWords(d.term), d.gloss);
+      }
+    }
+    for (const g of neo?.locutions?.groups ?? []) {
+      for (const it of g.items ?? []) {
+        if (it.gloss) map.set(foldWords(it.form), it.gloss);
+      }
+    }
+    return map;
+  }, [research.result, term]);
   const tones = useMemo(() => {
     const t = new Map<string, Tone>();
     (f?.prefixes ?? []).forEach((b, i) => t.set(`p:${b.key}`, PRE_TONES[i % PRE_TONES.length]));
@@ -1283,7 +1300,7 @@ export function FamilyView({ research, term, family, modules, allSources, onRese
         </p>
       )}
       <Anatomy f={f} ety={ety} used={used} sources={scope} />
-      <FamilyMapCard f={f} cognates={cognates} tones={tones} used={used} labels={labels} etymon={ety?.etymon} onResearch={onResearch} initialMode={initialMode} />
+      <FamilyMapCard f={f} cognates={cognates} tones={tones} used={used} glosses={neoGlosses} labels={labels} etymon={ety?.etymon} onResearch={onResearch} initialMode={initialMode} />
       <FormationTable f={f} used={used} />
       <Lineage f={f} ety={ety} />
       <div className="grid gap-5 md:grid-cols-2">

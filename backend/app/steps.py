@@ -345,6 +345,39 @@ def comp_items(st: dict[str, Any]) -> int:
         return int(DEFAULTS["compItems"])
 
 
+def _filter_tautological_antonyms(term: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """D7: Quando um item de Antonimologia menciona o próprio `term` (ex.: «Desvio da paraconexão»),
+    consulta a Decisions API para vetar meras paráfrases tautológicas de privação/negação do termo."""
+    own = norm(term)
+    if not own or not items:
+        return items
+    suspects = [i for i, it in enumerate(items) if own in norm(str(it.get("termo") or "")) and norm(str(it.get("termo") or "")) != own]
+    if not suspects:
+        return items
+    questions = [
+        {
+            "type": "predicate",
+            "name": f"n{i}",
+            "instructions": (
+                f"Na pesquisa sobre «{term}», o termo «{items[i].get('termo')}» é apenas uma paráfrase tautológica "
+                f"de privação, negação, vácuo ou falta do próprio «{term}» (e NÃO um conceito/patologia autônoma oposta)?"
+            ),
+        }
+        for i in suspects
+    ]
+    try:
+        answers = ms.decide(f"Filtro de negações tautológicas na Antonimologia de «{term}».", questions,
+                            timeout=ms.DECISIONS_FAST)
+    except Exception:  # noqa: BLE001
+        return items
+    by_name = {a.get("name"): a for a in answers if isinstance(a, dict)}
+    drop = {
+        i for i in suspects
+        if isinstance((p := (by_name.get(f"n{i}") or {}).get("probability")), (int, float)) and p >= 0.75
+    }
+    return [it for i, it in enumerate(items) if i not in drop]
+
+
 def _module_payload(key: str, term: str, st: dict[str, Any], llm_trace: list[dict[str, Any]], *, canon: str = "",
                     sense: str = "", extra: str = "", focus: list[str] | None = None, bank: CitationBank | None = None,
                     no_evidence: bool = False) -> dict[str, Any]:
@@ -375,13 +408,16 @@ def _module_payload(key: str, term: str, st: dict[str, Any], llm_trace: list[dic
             data = json.loads(content)
             if isinstance(data, dict) and "natureza" in jc["schema"].get("properties", {}):
                 from . import sentido
-                nat_sense = sentido.infer_natureza(term, sense) if sense else ""
+                m_nat = re.search(r"NATUREZA DO CONCEITO \([^)]+\):\s*(ser|qualidade|processo|fenomeno)\b", sense) if sense else None
+                nat_sense = m_nat.group(1) if m_nat else (sentido.infer_natureza(term, sense) if sense else "")
                 if nat_sense in NATUREZAS and (
                     nat_sense == "ser"
                     or data.get("natureza") not in NATUREZAS
                     or (data.get("natureza") == "ser" and nat_sense != "ser")
                 ):
                     data["natureza"] = nat_sense
+            if key == "analogias_antagonicos" and isinstance(data, dict) and isinstance(data.get("itens"), list):
+                data["itens"] = _filter_tautological_antonyms(term, data["itens"])
             content = jc["render"](data)
             meta = jc["meta"](data) if "meta" in jc else {}  # a natureza do conceito e os itens que saíram pelo tipo
         elif key in ("sinonimia", "sinonimologia"):
@@ -414,7 +450,8 @@ def _analogias_payload(term: str, st: dict[str, Any], llm_trace: list[dict[str, 
         nat = str(data.get("natureza") or "")
         if sense:
             from . import sentido
-            nat_sense = sentido.infer_natureza(term, sense)
+            m_nat = re.search(r"NATUREZA DO CONCEITO \([^)]+\):\s*(ser|qualidade|processo|fenomeno)\b", sense)
+            nat_sense = m_nat.group(1) if m_nat else sentido.infer_natureza(term, sense)
             if nat_sense in NATUREZAS and (
                 nat_sense == "ser"
                 or nat not in NATUREZAS
@@ -425,7 +462,10 @@ def _analogias_payload(term: str, st: dict[str, Any], llm_trace: list[dict[str, 
             lines = []
             removed = 0
             if key in ANALOGIAS_TIPOS:  # o rótulo e a ordem pelo tipo de cada item (1.4.212)
-                lines, removed = typed_lines(key, data.get(field) or [], nat)
+                raw_items = data.get(field) or []
+                if key == "analogias_antagonicos":
+                    raw_items = _filter_tautological_antonyms(term, raw_items)
+                lines, removed = typed_lines(key, raw_items, nat)
             else:
                 for it in data.get(field) or []:
                     name = str(it.get("termo") or "").strip().rstrip(":")
@@ -512,10 +552,11 @@ def thesaurus_equivalents(term: str, limit: int = 5) -> list[str]:
     return out[:limit]
 
 
-def equivalents_line(term: str) -> str:
-    eq = thesaurus_equivalents(term)
-    return ("\n\nEQUIVALENTES REGISTRADOS NO TESAURO DO CORPUS (sem acentos: escreva-os com a grafia correta; valem "
-            "só os que passam no teste da substituição e que algum trecho da base usa; sem trecho, não entram): " + "; ".join(eq)) if eq else ""
+def equivalents_line(term: str, candidates: list[str] | tuple[str, ...] = ()) -> str:
+    eq = list(dict.fromkeys(x for x in [*thesaurus_equivalents(term), *(candidates or ())] if x and x.strip()))
+    return ("\n\nEQUIVALENTES REGISTRADOS NO TESAURO DO CORPUS E CANDIDATOS DA PORTEIRA (sem acentos: escreva-os com a "
+            "grafia correta; valem só os que passam no teste da substituição e que algum trecho da base usa; sem trecho, "
+            "não entram): " + "; ".join(eq)) if eq else ""
 
 
 def lead_specialties(content: str, term: str, main: str, verbete: str = "") -> str:
