@@ -93,6 +93,7 @@ export function useMultiSelection(
     return [lexKey(s, it), {
       id: lexKey(s, it), source: s.label, indexId: s.indexId, row: it.row, title: (it.title ?? "").replace(/\*+/g, ""),
       page: meta("page"), number: meta("number"), text: it.text, trimmed: it.trimmed,
+      contextRows: it.contextRows, leadRow: it.leadRow,
     }];
   }))), [lexSources, conceptLex, multi, r.lexical?.alsoRead]);
 

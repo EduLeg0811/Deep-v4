@@ -23,4 +23,20 @@ describe("base da relação na aba Canônica", () => {
     expect(html).not.toContain("Abaixo do corte");
     expect(html).not.toContain("Filtrar por aspecto");
   });
+
+  it("exibe o selo e o filtro de parágrafos unidos quando há continuidade ou listagem", () => {
+    const canon: CanonBase = {
+      term: "Ofiex",
+      items: [
+        { ...item("T1"), contextRows: [3864, 3865], leadRow: 3864 },
+        { ...item("T2"), contextRows: [4516, 4517] },
+      ],
+      numbered: true, max: 30,
+      stats: { candidates: 2, rated: 2, belowMin: 0, duplicates: 0, canon: 2, pinned: 0 },
+    };
+    const html = renderToStaticMarkup(<CanonView canon={canon} modules={{}} dossie="" running={false} />);
+    expect(html).toContain("lista · §§ 3864–3865");
+    expect(html).toContain("unidos · §§ 4516–4517");
+    expect(html).toContain("só unidos (2)");
+  });
 });

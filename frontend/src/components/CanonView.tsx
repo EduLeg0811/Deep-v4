@@ -1,6 +1,6 @@
 import { BarChart3, BookMarked, BookOpenText, LayoutGrid, ListChecks, Shapes, Workflow, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { CITE_RE, citeIds, citeNum } from "../lib/citations";
+import { CITE_RE, citeIds, citeNum, useCitationsMap } from "../lib/citations";
 import { fold, InlineCorpus } from "../lib/text";
 import { Fragment, type ReactNode } from "react";
 import type { CanonBase, CanonItem, ModuleResult, RatedItem, ResearchResult, SenseInfo } from "../lib/types";
@@ -46,6 +46,10 @@ const bandKey = (x: Pick<CanonItem, "level" | "pinned" | "score">) => (x.score !
 // ordem da seção «Por nota»: da faixa (ou nota) mais alta à mais baixa, depois os fixos e os sem nota
 const levelRank = (k: string) => (/^\d+–/.test(k) ? -100 - Number(k.split("–")[0]) : k.startsWith("nota ") ? -Number(k.slice(5)) : k.startsWith("fixo") ? 1 : 2);
 const fmtScore = (n: number) => n.toFixed(1).replace(".", ",");
+const formatSpan = (rows: number[]) =>
+  rows.length > 1 && rows[rows.length - 1] - rows[0] === rows.length - 1
+    ? `${rows[0]}–${rows[rows.length - 1]}`
+    : rows.join(", ");
 
 /** Recorte do card «Como a base foi montada» aberto no painel lateral: grupo e valor. */
 /** «card»: a base temática de um card (label = chave do card). */
@@ -125,10 +129,12 @@ function Bars({ rows, total, active, onPick, inBase, cutAfter }: {
 }
 
 /** Um trecho: número (os da base), pills (destino, fixo, fórmula, nota, aspecto, origem, quem citou), texto e obra. */
-function CanonEntry({ x, canon, who, re, status, cards }: {
+function CanonEntry({ x, canon, who, re, status, cards, joinedRows, leadRow }: {
   x: Omit<CanonItem, "id"> & { id?: string }; canon: CanonBase; who?: string[]; re?: RegExp | null; status?: ReactNode;
   /** Blocos em cuja base temática o trecho entrou, com a nota da triagem («Parafatos 7,5»). */
   cards?: string[];
+  joinedRows?: number[];
+  leadRow?: number;
 }) {
   const [open, setOpen] = useState(false);
   const long = x.text.length > 420;
@@ -160,6 +166,13 @@ function CanonEntry({ x, canon, who, re, status, cards }: {
           <Pill tone="olive">também em {x.concepts.filter((c) => c !== canon.term).join(", ")}</Pill>
         )}
         {who && <Pill tone="indigo">citado · {who.join(", ")}</Pill>}
+        {joinedRows && joinedRows.length > 1 && (
+          <Pill tone="amber">
+            <span title="Parágrafos lidos em conjunto pela IA (continuidade ou enunciado de listagem)">
+              {leadRow != null ? "lista" : "unidos"} · §§ {formatSpan(joinedRows)}
+            </span>
+          </Pill>
+        )}
         {!!cards?.length && (
           <Pill tone="sky"><span title={`Nota da triagem em cada bloco: ${cards.join(" · ")}`}>base de {cards.length} {cards.length === 1 ? "bloco" : "blocos"}</span></Pill>
         )}
@@ -190,11 +203,13 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
   re?: RegExp | null;
 }) {
   const canon = useMemo(() => legacyCanon(canonIn), [canonIn]);
+  const citeMap = useCitationsMap();
   // filtros do painel lateral (valem para qualquer recorte aberto)
   const [source, setSource] = useState("");
   const [aspect, setAspect] = useState("");
   const [layer, setLayer] = useState("");
   const [onlyCited, setOnlyCited] = useState(false);
+  const [onlyJoined, setOnlyJoined] = useState(false);
   const [query, setQuery] = useState("");
   // o painel abre com a base canônica inteira
   const [pick, setPick] = useState<PickSel | null>({ group: "base", label: "" });
@@ -379,17 +394,26 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
         : <Pill tone={r.status === "abaixo" ? "rose" : "amber"}>{FATE[r.status]}</Pill>;
   const at = (group: PickSel["group"]) => (pick?.group === group ? pick.label : undefined);
   // filtros sobre o recorte aberto: as opções e as contagens são as do recorte
+  const joinedOf = (x: Shown["x"]) => {
+    const cidRef = x.id ? citeMap.get(x.id) : undefined;
+    return {
+      rows: x.contextRows ?? cidRef?.contextRows,
+      lead: x.leadRow ?? cidRef?.leadRow,
+    };
+  };
+  const joinedN = picked.filter(({ x }) => (joinedOf(x).rows?.length ?? 0) > 1).length;
   const q = fold(query.trim());
   const visible = picked.filter(({ x }) => (!source || book(x.source) === source) && (!aspect || x.aspect === aspect)
     && (!layer || layerOf(x) === layer) && (!onlyCited || (!!x.id && citedBy.has(x.id)))
+    && (!onlyJoined || (joinedOf(x).rows?.length ?? 0) > 1)
     && (!q || fold(`${x.title} ${x.text}`).includes(q)));
   const optCount = (key: (x: Shown["x"]) => string) => {
     const m = new Map<string, number>();
     picked.forEach(({ x }) => { const k = key(x); if (k) m.set(k, (m.get(k) ?? 0) + 1); });
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   };
-  const filtered = !!(source || aspect || layer || onlyCited || q);
-  const clearFilters = () => { setSource(""); setAspect(""); setLayer(""); setOnlyCited(false); setQuery(""); };
+  const filtered = !!(source || aspect || layer || onlyCited || onlyJoined || q);
+  const clearFilters = () => { setSource(""); setAspect(""); setLayer(""); setOnlyCited(false); setOnlyJoined(false); setQuery(""); };
   const sel = "h-7 min-w-0 rounded-lg border border-line bg-surface px-1.5 text-[12px] text-ink outline-none focus:border-[var(--tone-bd)]";
   const panel = pick && (
     <ToneCard tone="amber" fixedTone icon={<BookOpenText size={14} />}
@@ -416,10 +440,17 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
         </select>
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar no texto…"
           aria-label="Buscar no texto dos trechos" className={cx(sel, "px-2.5")} />
-        <div className="flex items-center justify-between gap-2">
-          <label className="inline-flex items-center gap-1.5 text-ink">
-            <input type="checkbox" checked={onlyCited} onChange={(e) => setOnlyCited(e.target.checked)} /> só os citados
-          </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex items-center gap-1.5 text-ink">
+              <input type="checkbox" checked={onlyCited} onChange={(e) => setOnlyCited(e.target.checked)} /> só os citados
+            </label>
+            {(joinedN > 0 || onlyJoined) && (
+              <label className="inline-flex items-center gap-1.5 text-ink" title="Filtrar apenas trechos que tiveram parágrafos vizinhos unidos">
+                <input type="checkbox" checked={onlyJoined} onChange={(e) => setOnlyJoined(e.target.checked)} /> só unidos ({joinedN})
+              </label>
+            )}
+          </div>
           {filtered && (
             <button type="button" onClick={clearFilters} className="text-[11.5px] text-muted hover:text-[var(--tone)] hover:underline">
               limpar
@@ -428,12 +459,15 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
         </div>
       </div>
       <ol className="space-y-4">
-        {visible.map(({ r, x }, i) => (
-          <li key={x.id ?? `r${i}`} className="border-b border-line/50 pb-4 last:border-0 last:pb-0">
-            <CanonEntry x={x} canon={canon} who={x.id ? citedBy.get(x.id) : undefined} re={re} status={fatePill(r)}
-              cards={pick?.group === "card" ? undefined : cardsOf(x)} />
-          </li>
-        ))}
+        {visible.map(({ r, x }, i) => {
+          const j = joinedOf(x);
+          return (
+            <li key={x.id ?? `r${i}`} className="border-b border-line/50 pb-4 last:border-0 last:pb-0">
+              <CanonEntry x={x} canon={canon} who={x.id ? citedBy.get(x.id) : undefined} re={re} status={fatePill(r)}
+                cards={pick?.group === "card" ? undefined : cardsOf(x)} joinedRows={j.rows} leadRow={j.lead} />
+            </li>
+          );
+        })}
         {!visible.length && <li className="text-sm text-muted">{picked.length ? "Nenhum trecho com esses filtros." : "Nenhum trecho neste recorte."}</li>}
       </ol>
     </ToneCard>

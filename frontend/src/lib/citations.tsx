@@ -19,6 +19,10 @@ type CitationsValue = {
 
 const CitationsCtx = createContext<CitationsValue>({ map: new Map() });
 
+export function useCitationsMap(): Map<string, Citation> {
+  return useContext(CitationsCtx).map;
+}
+
 export function CitationsProvider({ items, onOpen, active, children }: {
   items?: Citation[]; onOpen?: (id: string) => void; active?: string | null; children: ReactNode;
 }) {

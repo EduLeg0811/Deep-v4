@@ -20,6 +20,7 @@ export function semCitations(items: SemanticItem[]): Map<string, Citation> {
     return [semKey(i), {
       id: semKey(i), source: it.source, indexId: it.indexId, row: ec ? null : num ?? null, title: it.title.replace(/\*+/g, ""),
       page: meta("pagina"), number: num, text: it.text,
+      contextRows: it.contextRows, leadRow: it.leadRow,
     }];
   }));
 }

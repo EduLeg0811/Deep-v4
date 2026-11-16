@@ -44,11 +44,14 @@ def public_base(term: str, chosen: list[funnel.Entry], ids: list[str], entries: 
         it = e["item"]
         meta = {m.get("label"): m.get("value") for m in it.get("meta") or []}
         raw = str(it.get("text") or "")
+        crows = it.get("contextRows")
         return {"source": e["source"], "indexId": e.get("indexId") or "",
                 "title": plain(str(it.get("title") or "")), "page": meta.get("Pág.") or "",
                 "number": meta.get("Nº") or "", "text": raw[:chars], "trimmed": len(raw) > chars,
                 "level": funnel.level(e), "aspect": funnel.main_aspect(e),
                 "via": it.get("via") or ("semantic" if e.get("via") == "semantic" else "lexical"),
+                **({"contextRows": [int(x) for x in crows]} if isinstance(crows, list) and len(crows) > 1 else {}),
+                **({"leadRow": int(it["leadRow"])} if it.get("leadRow") is not None else {}),
                 **({"layer": it["layer"]} if it.get("layer") else {}),
                 **({"form": it["form"]} if it.get("form") else {}),
                 **({"concept": it["concept"]} if it.get("concept") else {}),

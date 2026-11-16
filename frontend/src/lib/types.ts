@@ -39,6 +39,8 @@ export interface LexicalItem {
   /** Léxica expandida: a forma que trouxe o parágrafo e de onde veio (thesaurus, sinonimo, semantic). */
   form?: string;
   via?: string;
+  contextRows?: number[];
+  leadRow?: number;
 }
 
 export interface LexicalSource {
@@ -62,6 +64,8 @@ export interface SemanticItem {
   score: number;
   semanticScore: number;
   meta: Meta[];
+  contextRows?: number[];
+  leadRow?: number;
 }
 
 export type PorteiraMode = "grafia" | "variantes" | "auto";
@@ -489,6 +493,8 @@ export interface CanonItem {
   reinforced?: string;
   /** Nota da triagem (0–10) de cada card para este trecho. */
   blockScores?: Record<string, number>;
+  contextRows?: number[];
+  leadRow?: number;
 }
 
 /** Parágrafo avaliado pela IA e o seu destino na base: os da base só apontam o trecho (`ref`); os demais levam o
