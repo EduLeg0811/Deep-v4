@@ -288,7 +288,7 @@ def _read_all_paragraphs(source_id: str) -> list[dict[str, Any]]:
             rows.append(r)
             added += 1
         last_id = int(chunk[-1].get("id") or 0)
-        if last_id <= after or added == 0 or len(chunk) < 500:
+        if last_id <= after or added == 0:
             break
         after = last_id
     return rows
@@ -363,7 +363,7 @@ def analyze_source(
             if x[2] or x[3] or source_id in NARRATIVE_SOURCES or len(plain(str(x[1].get("text") or ""))) < 220
         ]
         eval_n = len(to_ask)
-        ask_fn = decide_fn or (lambda inp, qs: ms.decide(inp, qs, timeout=ms.DECISIONS_SLOW))
+        ask_fn = decide_fn or (lambda inp, qs: ms.decide(inp, qs, timeout=45))
         batch_pairs = 40  # 2 perguntas por par => 80 perguntas/lote
         prev_min = float(cfg["prevMin"])
         next_min = float(cfg["nextMin"])
@@ -760,9 +760,16 @@ def enrich_items(
     return items
 
 
-def consolidate_entries(entries: list[dict[str, Any]], *, st: dict[str, Any] | None = None, path: Path | None = None) -> list[dict[str, Any]]:
+def consolidate_entries(
+    entries: list[dict[str, Any]],
+    *,
+    st: dict[str, Any] | None = None,
+    path: Path | None = None,
+    fate: dict[int, tuple[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """Funde entradas aprovadas da mesma obra e capítulo quando compartilham `leadRow` (itens da mesma lista)
-    ou têm janelas `contextRows` sobrepostas/contidas, evitando repetir o enunciado ou o mesmo vizinho ao LLM."""
+    ou têm janelas `contextRows` sobrepostas/contidas, evitando repetir o enunciado ou o mesmo vizinho ao LLM.
+    Se `fate` for fornecido, atualiza entradas absorvidas para `("repetido", prev)` para manter `cid[id(e)]` válido."""
     cfg = normalize_config({**get_config(path), **(st.get("clusters") if isinstance(st, dict) and isinstance(st.get("clusters"), dict) else {})})
     if not entries or not cfg["enabled"] or not cfg["consolidateOverlaps"]:
         return entries
@@ -841,6 +848,12 @@ def consolidate_entries(entries: list[dict[str, Any]], *, st: dict[str, Any] | N
                         merged_asp[k] = v
                 new_it["aspects"] = merged_asp
             prev["item"] = new_it
+            if fate is not None:
+                if id(e) in fate:
+                    fate[id(e)] = ("repetido", prev)
+                for fk, (fst, ftw) in list(fate.items()):
+                    if ftw is e:
+                        fate[fk] = (fst, prev)
             merged_done = True
             break
 

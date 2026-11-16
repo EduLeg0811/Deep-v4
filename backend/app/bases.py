@@ -119,11 +119,12 @@ def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
     same = funnel.same_idea(sense_in, term, funnel.idea_pairs(eligible, term))
     caps = {x: max(1, round(LAYER_SHARE[x] * k)) for x in LAYER_SHARE}
     chosen, stats = funnel.build_canon(entries, k, cut(st), pinned, term, fate, same, caps)
-    chosen = clusters.consolidate_entries(chosen, st=st)
+    n_fixed = min(stats["pinned"], len(chosen))
+    formula_ids = {id(e) for e in chosen[n_fixed:n_fixed + stats["formulas"]]}
+    chosen = chosen[:n_fixed] + clusters.consolidate_entries(chosen[n_fixed:], st=st, fate=fate)
     ids: list[str] = []
     _entries_text(chosen, bank, ids_out=ids)  # numera a canônica inteira, na ordem dela
     cid = {id(e): c for e, c in zip(chosen, ids)}
-    n_fixed = min(stats["pinned"], len(chosen))
     fixed = {id(e) for e in chosen[:n_fixed]}
     found = [e for e in chosen if id(e) not in fixed]
     general = geral(found, term)
@@ -132,7 +133,8 @@ def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
     text_ids = [cid[id(e)] for e in shown_entries if id(e) in cid]
     # a Neologia e os Termos Associados: ([T#], texto) de cada trecho da canônica (1.4.197: só dela, ADR 0001)
     keyed = [(c, clusters.item_text(e["item"])) for e, c in zip(chosen, ids)]
-    formulas = {id(e) for e in chosen[n_fixed:n_fixed + stats["formulas"]]}
+    formulas = {id(e) for e in chosen if id(e) in formula_ids}
+    stats = {**stats, "canon": len(chosen), "formulas": len(formulas)}
 
     def focus(key: str) -> list[str] | None:
         """Os trechos da temática geral que mais servem à seção `key` (pelo aspecto)."""
