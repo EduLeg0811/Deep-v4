@@ -84,18 +84,37 @@ class MultiSteps:
         """Estudando a ideia: os sinônimos de mesmo sentido de cada conceito, pedidos à IA uma vez só, logo no início
         e com a intenção da pesquisa; o dossiê do conceito, a relação, as vitrines e a aba Thesaurus leem os mesmos."""
         self.part_syn: dict[str, Any] = {}
+        # 1.5.037 (ADR 0003, etapa 4): o campo de cada conceito pela triagem da porteira ({synonyms, off, info})
+        self.part_field: dict[str, dict[str, Any]] = {}
         if not rare_mod.field_on(self.st):
             return
         ids = [s["indexId"] for s in self.search_ids]
         ctx = (self.plan or {}).get("intencao") or ""
+        given = {norm(c.get("termo") or ""): c for c in self.st.get("concepts") or [] if isinstance(c, dict)}
 
         def one(p: str) -> list[dict[str, Any]]:
+            from . import triagem
+
             CARD_PART.set(p)  # a chamada vai para o verso dos cards do conceito
-            return rare_mod.field_synonyms(p, ctx, ids, [p, *thesaurus_funnel_forms(p, ids)], {**self.st, "fieldForms": None},
-                                           trace=self.tagged("sinonimos"), cache=_cache_mode(self.st))
+            mine = given.get(norm(p))
+            syn = [] if mine is not None else rare_mod.field_synonyms(
+                p, ctx, ids, [p, *thesaurus_funnel_forms(p, ids)], {**self.st, "fieldForms": None},
+                trace=self.tagged("sinonimos"), cache=_cache_mode(self.st))
+            try:
+                got = triagem.concept_field(p, syn, ids, sense=(mine or {}).get("acepcao") or ctx, given=mine)
+            except Exception:  # noqa: BLE001 — sem a triagem, o conceito segue com os sinônimos da IA, como antes
+                log.warning("Triagem do conceito %r indisponível", p, exc_info=True)
+                got = {"synonyms": syn, "off": set(), "info": {"from": "sem triagem", "fora": [], "asked": 0}}
+            self.part_field[p] = got
+            return got["synonyms"]
 
         self.part_syn = {p: self.pool.submit(one, p) for p in self.parts if not is_boolean(p)}
 
+
+    def concept_off(self, part: str) -> set[str]:
+        """As formas fora da busca deste conceito (a triagem dele ou a porteira), além das desmarcadas na porteira."""
+        self.concept_synonyms(part)  # o campo do conceito chega com os sinônimos
+        return set(rare_mod.off_forms(self.st)) | set((getattr(self, "part_field", {}).get(part) or {}).get("off") or ())
 
     def concept_synonyms(self, part: str, wait: float | None = None) -> list[dict[str, Any]]:
         """Os sinônimos do conceito (vazio sem o campo semântico ou se a IA falhou); `wait`: o máximo de espera, em s."""
@@ -170,7 +189,7 @@ class MultiSteps:
             with ms.ContextPool(max_workers=6) as ex:
                 entries = [e for rows in ex.map(one, self.search_ids) for e in rows]
         ids = [s["indexId"] for s in self.search_ids]
-        off = rare_mod.off_forms(st)  # desmarcadas na porteira
+        off = self.concept_off(part)  # desmarcadas na porteira e as «fora» da triagem do conceito (1.5.037)
         have = {norm(part)}
 
         def fresh(forms: list[str]) -> list[str]:
@@ -849,6 +868,8 @@ class MultiSteps:
         self.review_relation()
         if review_mod.on(self.st):
             self.finish_review_step()
+        if getattr(self, "part_field", None):  # 1.5.037: o que a triagem tirou de cada conceito (ADR 0003)
+            r["conceptField"] = {p: f["info"] for p, f in self.part_field.items()}
         bad = [x["term"] for x in r["parts"] if x.get("error")]
         if not bad:
             durations.record(self.multi_key, 1000 * (time.perf_counter() - self.multi_t0))

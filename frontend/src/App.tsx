@@ -4,9 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Composer } from "./components/Composer";
 import { CorpusClustersView } from "./components/CorpusClustersView";
 import { TermChoice } from "./components/TermChoice";
-import { AutoOrbitChoice, byDocs, FieldChoice, FieldModels, PorteiraShell } from "./components/FieldChoice";
+import { FieldChoice, FieldModels } from "./components/FieldChoice";
 import { TermMatch } from "./components/TermMatch";
-import { TermSetChoice } from "./components/TermSetChoice";
 import { DRAWER_LINGER_MS, Drawer, DrawerTrigger, drawerStatus } from "./components/Drawer";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Results } from "./components/Results";
@@ -195,7 +194,7 @@ export default function App() {
 
   const {
     checking, correction, preview, field, choice, match,
-    start, startAll, pickMatch, pickField, pickTerm, pickPlan, pickSet, cancelChoice, abortPending, clearForOpen,
+    start, startAll, pickMatch, pickField, pickTerm, pickPlan, cancelChoice, abortPending, clearForOpen,
   } = usePorteira({
     settings,
     stopWatch,
@@ -395,23 +394,10 @@ export default function App() {
           ) : match ? (
             <TermMatch key="match" typed={match.typed} presence={match.presence} options={match.options} ai={match.ai}
               models={match.models} failed={match.failed} onPick={pickMatch} onCancel={cancelChoice} />
-          ) : choice?.auto && (settings.termScope ?? "ask") === "ask" && !choice.answered ? (
-            <PorteiraShell key="set-orbit" heading="O que vamos estudar?" label="Escolher o que a pesquisa estuda e os termos da busca" onCancel={cancelChoice}>
-              <AutoOrbitChoice typed={choice.typed} head={choice.auto.head} terms={choice.auto.terms}
-                sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false} familyMax={settings.familyMax} onPick={pickSet} />
-            </PorteiraShell>
-          ) : choice?.auto ? (
-            <TermSetChoice key="set" typed={choice.typed} head={choice.auto.head} terms={choice.auto.terms} onCancel={cancelChoice}
-              onPick={(h, extra) => {
-                // sem as órbitas: com a ideia, a Família do funil é a da lista (1.4.149)
-                const auto = choice.auto!;
-                return pickSet(h, extra, choice.answered || settings.termScope === "literal" ? undefined : {
-                  scope: "campo", familyForms: byDocs(auto.terms.filter((t) => t.kind === "family").map((t) => ({ form: t.term, docs: t.docs })), new Set()).slice(0, Math.max(40, (settings.familyMax ?? 12) * 2)) });
-              }} />
           ) : choice ? (
             <TermChoice key="choice" typed={choice.typed} options={choice.options} typedFirst={choice.typedFirst} typedReason={choice.typedReason} multi={choice.multi} cohesion={choice.cohesion} joined={choice.joined} plan={choice.plan} presence={choice.presence} preview={preview} onPick={pickTerm}
               readMissed={choice.readMissed} onRetry={() => start(choice.typed)}
-              askField={(settings.termScope ?? "ask") === "ask"} autoNext={choice.autoNext ?? undefined} onPickSet={pickSet} sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false}
+              askField={(settings.termScope ?? "ask") === "ask"} sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false}
               familyMax={settings.familyMax} onPlan={(a) => pickPlan(false, a)} onPlanAll={(a) => pickPlan(true, a)} onCancel={cancelChoice} />
           ) : !current ? (
             <motion.div

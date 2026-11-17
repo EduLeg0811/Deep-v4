@@ -63,8 +63,9 @@ def test_sentido_conferido_separa_o_homonimo(monkeypatch):
               {"form": "decantada", "key": "decantada", "fromCorpus": True},
               {"form": "autodecantação", "key": "autodecantacao", "fromCorpus": False},
               {"form": "decantare", "key": "decantare", "fromCorpus": True}]
-    snippets = {"decantar": "Evoluir é decantar o paracérebro.", "decantada": "a tão decantada maternidade", "decantare": ""}
-    monkeypatch.setattr(radical, "_snippet", lambda form, srcs: snippets[form])
+    snippets = {"decantar": ["Evoluir é decantar o paracérebro."], "decantada": ["a tão decantada maternidade"],
+                "decantare": []}
+    monkeypatch.setattr(radical, "_snippets", lambda form, term, srcs: snippets[form])
     asked = {}
 
     def decide(base, qs, **k):
@@ -74,8 +75,28 @@ def test_sentido_conferido_separa_o_homonimo(monkeypatch):
     monkeypatch.setattr(radical.ms, "decide", decide)
     radical.check_sense("decantação", groups, ["lo"], "a decantação das parapatologias")
     assert [g["sense"] for g in groups] == ["same", "other", "same", "unknown"]
-    assert "MESMO SIGNIFICADO" in asked["qs"][0]["instructions"] and "trecho de referência" in asked["base"]
+    assert "MESMO CAMPO DE IDEIA" in asked["qs"][0]["instructions"] and "homônimo" in asked["qs"][0]["instructions"] and "trecho de referência" in asked["base"]
     assert len(asked["qs"]) == 2  # o do tesauro não pergunta; o sem trecho fica «não conferido»
+    assert groups[1]["snippet"] == "a tão decantada maternidade"  # o 1º trecho vai à porteira
+
+
+def test_conferencia_le_dois_trechos_com_o_termo_junto_primeiro(monkeypatch):
+    """1.5.033: um trecho só enganava a conferência; o que traz o termo junto vem primeiro."""
+    rows = [{"text": "O cosmoetificador X de outro assunto."}, {"text": "Outro uso."},
+            {"text": "A cosmoética pede o cosmoetificador lúcido."}]
+    monkeypatch.setattr(radical.ms, "occurrences_multi", lambda form, srcs, n, order: {"results": rows})
+    asked = {}
+
+    def decide(base, qs, **k):
+        asked["qs"] = qs
+        return [{"probability": 0.9}]
+
+    monkeypatch.setattr(radical.ms, "decide", decide)
+    groups = [{"form": "cosmoetificador", "key": "cosmoetificador", "fromCorpus": True}]
+    radical.check_sense("cosmoética", groups, ["lo"])
+    text = asked["qs"][0]["instructions"]
+    assert "1. «A cosmoética pede o cosmoetificador lúcido.»" in text and "2. «O cosmoetificador X" in text
+    assert groups[0]["sense"] == "same"
 
 
 def test_porteira_recebe_a_familia_pelo_radical(monkeypatch):
@@ -176,3 +197,14 @@ def test_nota_para_termo_prefixado(monkeypatch):
     note = radical.family_note("Autorganização", entries)
     assert "«autorganizada» (1 parágrafo): a mesma ideia de «Autorganização»" in note
     assert "«organização» (1 parágrafo): da mesma família" in note
+
+
+
+def test_trecho_sem_a_forma_no_texto_nao_conta(monkeypatch):
+    """1.5.033: a busca acha a forma também pelos metadados; o parágrafo sem ela no texto não é evidência."""
+    rows = [{"text": "primeiro sentido."}, {"text": "Serenão: diamante polido."}]
+    monkeypatch.setattr(radical.ms, "occurrences_multi", lambda form, srcs, n, order: {"results": rows})
+    monkeypatch.setattr(radical.ms, "decide", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sem trecho, sem pergunta")))
+    groups = [{"form": "autoconscienciometrológico", "key": "autoconscienciometrologico", "fromCorpus": True}]
+    radical.check_sense("consciência", groups, ["lo"])
+    assert groups[0]["sense"] == "unknown" and groups[0]["snippet"] == ""

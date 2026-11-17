@@ -539,8 +539,7 @@ def test_interdisciplinar_duas_etapas_e_web_search(monkeypatch):
 
 
 def test_thesaurus_builder_preserva_prefixados_cabecas_elisao_e_curtas(tmp_path, monkeypatch):
-    from app import speller
-    from app.thesaurus import builder as b, service
+    from app.thesaurus import builder as b
     from app.thesaurus.thesaurus import Thesaurus
 
     vocab = {
@@ -590,9 +589,6 @@ def test_thesaurus_builder_preserva_prefixados_cabecas_elisao_e_curtas(tmp_path,
 
     th = Thesaurus(data["terms"])
     assert th.resolve("autofiex") == "autofiex"  # continua resolvendo para si mesmo
-    monkeypatch.setattr(service, "current", lambda: th)
-    rh = speller._root_heads("soma", [])
-    assert {x["term"] for x in rh} >= {"Psicossoma"}
 
 
 def test_porteira_field_off_head_e_erro_ia(monkeypatch):
@@ -624,6 +620,8 @@ def test_porteira_field_off_head_e_erro_ia(monkeypatch):
     monkeypatch.setattr(radical, "options", lambda term, sources: {"root": "ofiex", "groups": []})
     monkeypatch.setattr(acepcao, "sample", lambda term, sources: [])
     monkeypatch.setattr(acepcao, "propose", lambda *a, **k: None)
+    from app import triagem  # ADR 0003: a triagem em sombra fica fora deste teste (sem rede)
+    monkeypatch.setattr(triagem, "triage", lambda *a, **k: {"classes": {}})
 
     out = rare.field_preview("ofiex", ["ec"], ai=True)
     by_form = {f["form"]: f for f in out["forms"]}

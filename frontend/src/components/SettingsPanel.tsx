@@ -455,9 +455,7 @@ export function SettingsPanel({
             O que é conferido no termo antes de a pesquisa começar.<br />
             <b>Grafia:</b> só corrige erros de grafia; sem sinônimos, glossário nem pergunta (mais rápida).<br />
             <b>Variantes:</b> grafia, sinônimos do corpus e glossário; pergunta quando há outra forma.<br />
-            <b>Auto:</b> tudo isso e a lista completa de termos, com os parágrafos de cada um: você escolhe o termo-cabeça e
-            marca os que compõem a busca. A escolha substitui as variantes automáticas do Thesaurus.<br />
-            Em Variantes e Auto, a porteira também:<br />
+            Em Variantes, a porteira também:<br />
             · <b>lê a consulta</b> (IA): uma relação («interação recin-recéxis»), um contraponto, um conceito visto por uma
             área ou num contexto, uma pergunta; a busca segue os conceitos dessa leitura;<br />
             · passa ao <b>Orquestrador</b> (gpt-6.1-terra), que decide o que cada aba estuda, as perguntas que a pesquisa
@@ -470,7 +468,6 @@ export function SettingsPanel({
               options={[
                 { value: "grafia", label: "Grafia" },
                 { value: "variantes", label: "Variantes" },
-                { value: "auto", label: "Auto" },
               ]} />
           </Block>
           <Block label="O que estudar" info={<>

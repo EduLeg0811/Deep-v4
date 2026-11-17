@@ -31,24 +31,15 @@ describe("porteiraReducer", () => {
         typed: "proéxis",
         spell: null,
         options: [],
-        autoNext: { head: "proéxis", terms: [] },
       },
       clearPreview: true,
     });
     expect(porteiraPhase(s)).toBe("choice");
 
-    s = porteiraReducer(s, {
-      type: "PROMOTE_AUTO",
-      auto: { head: "proéxis", terms: [] },
-      answered: true,
-    });
-    expect(s.choice?.auto).toEqual({ head: "proéxis", terms: [] });
-    expect(s.choice?.answered).toBe(true);
-
     s = porteiraReducer(s, { type: "CLOSE_CHOICE" });
     s = porteiraReducer(s, {
       type: "OPEN_FIELD",
-      field: { seq: 1, term: "proéxis", sources: ["lo"], args: [undefined, undefined, undefined] },
+      field: { seq: 1, term: "proéxis", sources: ["lo"], args: [undefined, undefined] },
     });
     expect(porteiraPhase(s)).toBe("field");
 

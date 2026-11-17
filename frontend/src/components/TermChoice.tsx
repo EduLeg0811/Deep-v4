@@ -1,8 +1,9 @@
 import { BookMarked, GitMerge, Layers, Lightbulb, PenLine, Sparkles } from "lucide-react";
 import { useState } from "react";
-import type { AutoTerm, Cohesion, MultiMode, QueryPlan, SearchPreview } from "../lib/types";
+import type { Cohesion, ConceptAnswer, MultiMode, QueryPlan, SearchPreview } from "../lib/types";
 import { fold } from "../lib/text";
-import { AutoOrbitChoice, OrbitChoice, PorteiraShell, type FieldAnswer } from "./FieldChoice";
+import { OrbitChoice, PorteiraShell, type FieldAnswer } from "./FieldChoice";
+import { ConceptsConfirm } from "./porteira/ConceptsConfirm";
 import { PorteiraTree, type Branch } from "./porteira/Tree";
 import { cx } from "./ui";
 
@@ -108,9 +109,6 @@ type Props = {
   sources: string[];
   cache: boolean;
   familyMax?: number;
-  /** Porteira em Auto: a lista de termos do digitado; com ela, as órbitas do digitado já trazem os termos da busca. */
-  autoNext?: { head: string; terms: AutoTerm[] };
-  onPickSet?: (head: string, terms: string[], answer?: FieldAnswer) => void;
   /** A leitura da IA não chegou a tempo para uma frase (1.4.158): a árvore com a frase como um termo e «ler de novo». */
   readMissed?: boolean;
   onRetry?: () => void;
@@ -127,7 +125,7 @@ export function TermChoice(props: Props) {
  *  de outro conceito viram uma linha «Você quis dizer…?», que troca o termo do centro.
  *  1.4.157: com a leitura da IA (uma pergunta ou um contexto sobre um conceito), as órbitas são do conceito que ela
  *  leu, não da frase digitada; o botão segue a leitura, e a frase como digitada fica num link. */
-function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel, sources, cache, familyMax, autoNext, onPickSet }: Props) {
+function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel, sources, cache, familyMax }: Props) {
   const read = plan?.term;  // o conceito que a IA leu
   const base = read ?? typed;
   const own = (t: string) => fold(t).includes(fold(base));
@@ -171,13 +169,8 @@ function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel,
   );
   return (
     <PorteiraShell heading="O que vamos estudar?" label="Escolher o que a pesquisa estuda" onCancel={onCancel}>
-      {autoNext && onPickSet && !read && center === typed ? (
-        <AutoOrbitChoice key={center} typed={typed} head={autoNext.head} terms={autoNext.terms} sources={sources} cache={cache} familyMax={familyMax}
-          onPick={onPickSet} above={above} />
-      ) : (
-        <OrbitChoice key={center} term={center} sources={sources} cache={cache} familyMax={familyMax} extras={fold(center) === fold(base) ? extras : []}
-          onAnswer={(a, h) => (onRead && onPlan && fold(h) === fold(read!) ? onPlan(a) : onPick(h || center, undefined, a))} above={above} />
-      )}
+      <OrbitChoice key={center} term={center} sources={sources} cache={cache} familyMax={familyMax} extras={fold(center) === fold(base) ? extras : []}
+        onAnswer={(a, h) => (onRead && onPlan && fold(h) === fold(read!) ? onPlan(a) : onPick(h || center, undefined, a))} above={above} />
     </PorteiraShell>
   );
 }
@@ -185,7 +178,7 @@ function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel,
 /** A árvore de caminhos: vários conceitos (cada um, a relação, a frase) ou a leitura da IA de uma relação. */
 function TermTree({
   typed, options, typedFirst, typedReason, multi, cohesion, joined, plan, onPick, onPlan, onPlanAll, onCancel, preview, presence,
-  askField, readMissed, onRetry,
+  askField, readMissed, onRetry, sources, cache,
 }: Props) {
   const pv = (t: string) => preview?.[t.toLowerCase()];
   const fmt = (n: number) => n.toLocaleString("pt-BR");
@@ -194,6 +187,13 @@ function TermTree({
   const group = !!multi?.length || plan?.mode === "relation";
   const [scope, setScope] = useState<"campo" | "literal">("campo");
   const ans = (s?: FieldAnswer["scope"]): FieldAnswer | undefined => (askField ? { scope: s ?? (group ? scope : "campo") } : undefined);
+  // 1.5.037 (ADR 0003, etapa 4): vários conceitos com a ideia: antes de pesquisar, o campo de cada um
+  const [confirm, setConfirm] = useState<{ concepts: string[]; action: string; go: (cs: ConceptAnswer[]) => void } | null>(null);
+  const viaConfirm = (concepts: string[], action: string, go: (a?: FieldAnswer) => void) => () => {
+    const a = ans();
+    if (a?.scope === "campo" && concepts.length > 1) setConfirm({ concepts, action, go: (cs) => go({ ...a, concepts: cs }) });
+    else go(a);
+  };
   // ambíguo: a frase digitada também é plausível como unidade, e vem primeiro
   const typedLeads = !!multi?.length && cohesion?.kind === "ambiguous";
   const few = plan?.mode === "relation" && plan.together != null && plan.together < 5;
@@ -227,7 +227,8 @@ function TermTree({
         )}
       </div>
     ),
-    goodFor: "consultas em frase ou em pergunta", recommended: true, action: "Seguir a leitura", onPick: () => onPlan?.(ans()),
+    goodFor: "consultas em frase ou em pergunta", recommended: true, action: "Seguir a leitura",
+    onPick: plan.mode === "relation" ? viaConfirm(plan.conceitos, "Seguir a leitura", (a) => onPlan?.(a)) : () => onPlan?.(ans()),
     secondary: askField && plan.mode !== "relation" ? { label: "só o termo", onPick: () => onPlan?.({ scope: "literal" }) } : undefined,
   } : null;
 
@@ -238,7 +239,7 @@ function TermTree({
       key: "each", tone: "sage", icon: <Layers size={16} />, kicker: "Cada um e juntos", title: list,
       explain: "Cada conceito por si (compreensão, seções, termos associados) e a relação deles onde aparecem juntos.",
       body: chips(multi, false), goodFor: "comparar e relacionar conceitos", recommended: !plan && !typedLeads,
-      action: "Pesquisar assim", onPick: () => onPick(typed, "each", ans()),
+      action: "Pesquisar assim", onPick: viaConfirm(multi, "Pesquisar cada um e juntos", (a) => onPick(typed, "each", a)),
     };
     const relation: Branch = {
       key: "relation", tone: "sky", icon: <GitMerge size={16} />, kicker: "Só a relação", title: multi.join(" + "),
@@ -246,7 +247,8 @@ function TermTree({
         ? `Só ${cohesion.together === 1 ? "1 parágrafo reúne" : `${fmt(cohesion.together)} parágrafos reúnem`} os conceitos: pouca base para a relação.`
         : "Só os parágrafos que reúnem os conceitos, sem as seções de cada um.",
       body: <>{chips(multi, true)}{cohesion && <p className="mt-1 text-muted">juntos em {pars(cohesion.together)}</p>}</>,
-      goodFor: "como os conceitos se articulam", action: "Pesquisar assim", onPick: () => onPick(typed, "relation", ans()),
+      goodFor: "como os conceitos se articulam", action: "Pesquisar assim",
+      onPick: viaConfirm(multi, "Pesquisar a relação", (a) => onPick(typed, "relation", a)),
     };
     const phrase: Branch = {
       key: "phrase", tone: "neutral", icon: <PenLine size={16} />, kicker: joined ? "Expressão" : "A frase como um termo", title: <>«{typed}»</>,
@@ -319,6 +321,15 @@ function TermTree({
     </div>
   ) : undefined;
 
+  if (confirm) {
+    return (
+      <PorteiraShell heading="O que vamos estudar?" label="Confirmar o campo de cada conceito" onCancel={onCancel}>
+        <ConceptsConfirm concepts={confirm.concepts} sources={sources} cache={cache} action={confirm.action}
+          frame={plan ? <><span className="text-muted">A IA leu:</span> {plan.intencao}</> : undefined}
+          onConfirm={confirm.go} onBack={() => setConfirm(null)} />
+      </PorteiraShell>
+    );
+  }
   return (
     <PorteiraTree label={multi?.length ? "Escolher como pesquisar os conceitos" : "Escolher o termo a pesquisar"}
       heading={group || plan ? "Como vamos pesquisar?" : askField ? "O que vamos estudar?" : "Qual termo vamos pesquisar?"}

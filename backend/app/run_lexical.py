@@ -47,7 +47,7 @@ class LexicalSteps:
         # camada da Família, e no grafo
         self.sister_future = (self.pool.submit(sister_phrases, self.term, [s["indexId"] for s in self.lex_srcs])
                               if self.locution and self.lex_srcs and not self.parts else None)
-        if self.lex_srcs and not self.parts and not st.get("lexicalQuery") and not (self.chosen and self.thesaurus_forms):
+        if self.lex_srcs and not self.parts and not st.get("lexicalQuery"):
             # frase sem ocorrência exata: os termos juntos no parágrafo, depois com variações, depois separados
             got = compound.choose(self.term, self.lex_query, self.compound, [s["indexId"] for s in self.lex_srcs],
                                   [s["indexId"] for s in self.sources], self.pool)
@@ -57,17 +57,14 @@ class LexicalSteps:
                 self.pats = term_regexes(self.lex_query)
         if (self.lex_srcs and not self.parts and not self.compound and self.lex_fallback is None
                 and not st.get("lexicalQuery") and not is_boolean(self.query)):
-            # porteira em Auto: o núcleo é o conjunto escolhido; as camadas seguem no funil, sem o que já foi marcado
-            if not self.chosen:
-                self.forms_future = self.pool.submit(self.funnel_forms)
+            self.forms_future = self.pool.submit(self.funnel_forms)
             # o termo raro nas obras: os sinônimos do corpus (uma camada própria) e a busca semântica dele
             self.rare_future = self.pool.submit(self.rare_layer, [s["indexId"] for s in self.lex_srcs])
             # só o termo (termScope «literal»): o núcleo (variantes, siglas) e nada da família, vizinhança ou sinônimos
             layers = list(LAYER_KINDS) if rare.field_on(st) else []
             if layers:
                 ids = [s["indexId"] for s in self.lex_srcs]
-                picked = {norm(f) for f in self.thesaurus_forms} if self.chosen else set()
-                self.layer_future = self.pool.submit(lambda: {x: self.layer_forms(x, ids, picked) for x in layers})
+                self.layer_future = self.pool.submit(lambda: {x: self.layer_forms(x, ids) for x in layers})
         self.lex_halves = 0  # metades de obra prontas: o Painel enche o pill da léxica
         self.lex_searched_n = 0  # obras com a busca pronta (as notas da IA vêm depois, no pill da Compreensão)
         self.notes_n = 0  # obras com as notas da IA prontas: a primeira faixa do pill da Compreensão
@@ -236,7 +233,7 @@ class LexicalSteps:
 
     def layer_forms(self, layer: str, ids: list[str], picked: set[str] = frozenset()) -> list[str]:
         """As formas de uma camada do funil. A Família, quando a porteira a mostrou (`familyForms`, 1.4.149), é a dela:
-        a lista do Auto e a faixa verde das órbitas, as `FAMILY_MAX` mais frequentes fora do núcleo (`picked`, as
+        a Família da tela de resumo e das órbitas, as `FAMILY_MAX` mais frequentes fora do núcleo (`picked`, as
         marcadas, que a busca já soma por OU; os verbetes da mesma raiz, como «Anticosmoética», entram, embora não sejam
         formas do termo no Thesaurus); senão, a do Thesaurus."""
         shown = self.st.get("familyForms")

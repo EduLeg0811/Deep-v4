@@ -48,6 +48,8 @@ async def _lifespan(_app: FastAPI):
     if recovered:
         log.info("Checkpoints interrompidos recuperados na subida: %d", recovered)
     _warm_vocab()
+    # 1.5.034: os .json soltos do cache antigo do LLM vão de uma vez para o SQLite, em segundo plano
+    threading.Thread(target=ms.migrate_legacy_cache, name="llm-cache-migrate", daemon=True).start()
     yield
 
 
@@ -145,6 +147,15 @@ class QueryPlan(BaseModel):
 _AIRoleFields = create_model("_AIRoleFields", **{k: (str, DEFAULTS[k]) for pair in AI_ROLES.values() for k in pair})
 
 
+class ConceptField(BaseModel):
+    """Um conceito como a porteira o confirmou: o termo, a acepção, os termos de apoio (sinônimos e vizinhos que
+    ficaram) e os que a pessoa ou a triagem deixaram fora."""
+    termo: str = Field(min_length=1, max_length=200)
+    acepcao: str = Field(default="", max_length=300)
+    apoio: list[str] = Field(default_factory=list, max_length=40)
+    fora: list[str] = Field(default_factory=list, max_length=120)
+
+
 class ResearchRequest(_AIRoleFields):
     term: Term = Field(min_length=1, max_length=120)
     lexicalQuery: str | None = Field(default=None, max_length=250)
@@ -171,10 +182,13 @@ class ResearchRequest(_AIRoleFields):
     # desmarcadas (de qualquer origem), que ficam fora da busca
     fieldForms: list[str] | None = Field(default=None, max_length=30)
     fieldOff: list[str] | None = Field(default=None, max_length=120)
-    # 1.4.149: a Família que a porteira mostrou (a lista do Auto e a faixa verde das órbitas), da mais frequente à
+    # 1.4.149: a Família que a porteira mostrou (a Família da tela de resumo e das órbitas), da mais frequente à
     # menos; com a ideia, é ela a camada Família do funil (None = a pesquisa a tira do Thesaurus, como antes)
     familyForms: list[str] | None = Field(default=None, max_length=120)
     familyMax: int = Field(default=DEFAULTS["familyMax"], ge=1, le=40)
+    # 1.5.037 (ADR 0003, etapa 4): o campo de cada conceito confirmado na porteira (relação, «cada conceito»); o
+    # conceito que não vem aqui passa pela triagem na própria pesquisa
+    concepts: list[ConceptField] | None = Field(default=None, max_length=8)
     glossaryMode: Literal["off", "canonical", "full"] = DEFAULTS["glossaryMode"]
     aiPool: int = Field(default=DEFAULTS["aiPool"], ge=30, le=5000)
     aiTotal: int = Field(default=DEFAULTS["aiTotal"], ge=100, le=30000)
@@ -192,9 +206,7 @@ class ResearchRequest(_AIRoleFields):
     # «gerar mesmo assim»: os cards que o Orquestrador pulou e a pessoa pediu (a pesquisa refeita com o cache)
     forceCards: list[str] = Field(default_factory=list, max_length=12)
     multiMode: Literal["single", "each", "relation"] = "single"  # consulta com vários conceitos: ver pipeline
-    porteiraMode: Literal["grafia", "variantes", "auto"] = DEFAULTS["porteiraMode"]
-    # porteira em Auto: os termos marcados que a busca léxica soma ao termo-cabeça (None = escolha automática)
-    searchTerms: list[str] | None = Field(default=None, max_length=60)
+    porteiraMode: Literal["grafia", "variantes", "auto"] = DEFAULTS["porteiraMode"]  # «auto» (antigo) = variantes
     # o que a porteira recebeu e por que mudou (card «Termos da pesquisa»); None = o termo seguiu como digitado
     porteiraTyped: str | None = Field(default=None, max_length=300)
     porteiraReason: str | None = Field(default=None, max_length=300)
@@ -316,8 +328,8 @@ def thesaurus_expand(q: str, related: bool = False, sources: str = "", limit: in
 
 class CheckTermRequest(BaseModel):
     term: Term = Field(min_length=1, max_length=300)
-    porteiraMode: Literal["grafia", "variantes", "auto"] = DEFAULTS["porteiraMode"]
-    sources: list[str] = Field(default_factory=list, max_length=200)  # Auto: contagens nas obras selecionadas
+    porteiraMode: Literal["grafia", "variantes", "auto"] = DEFAULTS["porteiraMode"]  # «auto» (antigo) = variantes
+    sources: list[str] = Field(default_factory=list, max_length=200)  # contagens nas obras selecionadas
     familyMax: int = Field(default=DEFAULTS["familyMax"], ge=1, le=40)
     glossaryMode: Literal["off", "canonical", "full"] = DEFAULTS["glossaryMode"]
     interpret: bool = True  # a IA lê o que a consulta pede (`plan` na resposta)
@@ -585,9 +597,9 @@ async def events(job_id: JobId) -> StreamingResponse:
                 version = job.version
                 if need_full:
                     result_version = rv
-                    yield f"data: {json.dumps(job.snapshot(full=True), ensure_ascii=False)}\n\n"
+                    yield f"data: {job.snapshot_json(full=True)}\n\n"
                 else:
-                    yield f"event: steps\ndata: {json.dumps(job.snapshot(full=False), ensure_ascii=False)}\n\n"
+                    yield f"event: steps\ndata: {job.snapshot_json(full=False)}\n\n"
                 if job.status != "running":
                     break
             else:

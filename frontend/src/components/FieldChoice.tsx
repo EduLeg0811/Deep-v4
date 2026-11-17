@@ -1,26 +1,28 @@
-/** Porteira, «o que vamos estudar?»: Termo literal, Família Léxica (mesmo radical) ou Campo Semântico (sinônimos e
- *  equivalentes), numa órbita só que se abre em três passos (porteira/FieldOrbit, 1.4.161). 1.4.150: a figura é a única
- *  forma de escolher. Três anéis em volta do termo-cabeça, cada um com o seu papel na busca: as flexões e variantes (o
- *  núcleo, somado por OU), a Família Léxica — prefixados, sufixados e compostos (apoio no funil) e os sinônimos de outros
- *  radicais no Campo Semântico (apoio). Na porteira em Auto, a lista de termos entra nos anéis (a família da mesma raiz e
- *  as expressões irmãs na Família; os sinônimos do corpus, de outra raiz e as entradas do glossário no Campo Semântico),
- *  e os outros candidatos a termo-cabeça ficam no «Você quis dizer…?». Cada palavra, ou o anel inteiro, entra ou sai da busca. */
+/** Porteira, «o que vamos estudar?» (ADR 0003): o termo isolado abre na tela de uma página (`porteira/ConceptConfirm`,
+ *  1.5.036), que lê a triagem dos candidatos — a ideia ou só o termo, e os termos de busca agrupados em o mesmo conceito
+ *  e conceitos vizinhos, cada um removível. As órbitas (porteira/FieldOrbit) ficam em «ver o campo», com o mesmo
+ *  estado: três anéis em volta do termo-cabeça — as flexões e variantes (o núcleo, somado por OU), a Família Léxica
+ *  (prefixados, sufixados e compostos; apoio no funil) e o Campo Semântico (sinônimos de outros radicais; apoio). Cada
+ *  palavra, ou o anel inteiro, entra ou sai da busca. 1.5.038: sem a porteira em Auto e sem os três passos. */
 import { motion } from "motion/react";
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { api, type TermField } from "../lib/api";
 import { fold } from "../lib/text";
-import type { AutoTerm } from "../lib/types";
+import type { ConceptAnswer } from "../lib/types";
 import { FieldOrbit, isNoisy, PorteiraCancel, type Layer, type OrbWord, type Step } from "./porteira/FieldOrbit";
+import { ConceptConfirm } from "./porteira/ConceptConfirm";
+import { conceptGroups, triageOff, type Triage } from "./porteira/concept";
 
 /** Formas da Família que o funil lê como apoio (o mesmo teto do backend, `FAMILY_MAX`). */
 const FAMILY_MAX = 12;
 
 /** `familyForms` (1.4.149): a Família que a tela mostrou, da mais frequente à menos; com a ideia, o funil a lê como
- *  apoio. `core` (1.4.150): as palavras do anel das flexões e variantes que ficaram (na porteira em Auto, somam por
- *  OU com o termo-cabeça). `head`: quando o usuário promoveu outro termo-cabeça da família. */
-export interface FieldAnswer { scope: "campo" | "literal"; fieldForms?: string[]; fieldOff?: string[]; familyForms?: string[]; core?: string[];
+ *  apoio. `head`: quando o usuário promoveu outro termo-cabeça da família. */
+export interface FieldAnswer { scope: "campo" | "literal"; fieldForms?: string[]; fieldOff?: string[]; familyForms?: string[];
   /** A acepção confirmada (descrição) e as outras (rótulos), quando o termo tem mais de uma no corpus. */
-  acepcao?: string; acepcaoOutras?: string[]; head?: string }
+  acepcao?: string; acepcaoOutras?: string[]; head?: string;
+  /** 1.5.037: vários conceitos (relação, «cada conceito»): o campo de cada um, confirmado na porteira. */
+  concepts?: ConceptAnswer[] }
 
 /** 1.5.000: a origem da palavra da família pelo radical, pelo sentido conferido no corpus. */
 export function radicalOrigin(sense?: string): string {
@@ -92,16 +94,8 @@ export function mergeRingItems<T extends RingCandidate>(xs: T[], seen: Set<strin
   return uniq.sort((a, b) => (b.docs ?? 0) - (a.docs ?? 0));
 }
 
-// os tipos da lista do Auto em cada anel (o termo-cabeça e os candidatos a ele ficam fora: vão ao «Você quis dizer»)
-const AUTO_LAYER: Partial<Record<AutoTerm["kind"], Layer>> = {
-  variant: "infl", alias: "infl", expansion: "infl",
-  family: "fam", sister: "fam", qualified: "fam",
-  synonym: "syn", neighbor: "syn", glossary: "syn",
-};
-
 /** O campo de um termo na porteira: o Thesaurus chega logo; os sinônimos da IA (até ~30 s), depois. `extras`: formas do
- *  glossário com o termo dentro («Recin grupal»), na Família. `auto`: os termos da porteira em Auto que são deste
- *  termo-cabeça. Sai com as palavras de cada anel, o que está fora da busca e a resposta pronta. */
+ *  glossário com o termo dentro («Recin grupal»), na Família. Sai com as palavras de cada anel, o que está fora da busca e a resposta pronta. */
 /** O modelo e o esforço dos sinônimos da IA (Ajustes › Modelos e esforços › Sinônimos do conceito), dados pelo App. */
 export const FieldModels = createContext<Record<string, string>>({});
 
@@ -114,9 +108,10 @@ interface OrbitSnapshot {
   aiError: string | null;
   offSet: Set<string>;
   autoCut: Set<string>;
+  tri: Triage | null;
 }
 
-function useOrbit(term: string, sources: string[], cache: boolean, extras: string[] = [], auto: AutoTerm[] = [],
+function useOrbit(term: string, sources: string[], cache: boolean, extras: string[] = [],
   store?: RefObject<Map<string, OrbitSnapshot>>, familyMax = FAMILY_MAX) {
   const models = useContext(FieldModels);
   const key = sources.join(",");
@@ -134,10 +129,12 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   const [offSet, setOffSet] = useState<Set<string>>(() => initSnap?.offSet ?? new Set());
   // as formas que o corte automático do ruído já tirou da busca (uma vez cada: a pessoa pode devolvê-las)
   const [autoCut, setAutoCut] = useState<Set<string>>(() => (initSnap?.autoCut ? new Set(initSnap.autoCut) : new Set()));
+  // 1.5.035 (ADR 0003): a triagem dos candidatos, que vem com a chamada da IA
+  const [tri, setTri] = useState<Triage | null>(() => initSnap?.tri ?? null);
 
   useEffect(() => {
-    store?.current.set(cacheKey, { thes, syn, acep, acepPick, rad, aiError, offSet, autoCut });
-  }, [store, cacheKey, thes, syn, acep, acepPick, rad, aiError, offSet, autoCut]);
+    store?.current.set(cacheKey, { thes, syn, acep, acepPick, rad, aiError, offSet, autoCut, tri });
+  }, [store, cacheKey, thes, syn, acep, acepPick, rad, aiError, offSet, autoCut, tri]);
 
   useEffect(() => {
     if (thes && (syn || aiError)) return;
@@ -156,8 +153,11 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
         setAiError(r.aiError ?? null);
         const forms = r.forms.filter((x) => x.layer === "radical");
         setRad({ forms, root: r.radical?.rootDisplay ?? "" });
-        // o de outro sentido, ou não conferido, começa fora da busca: a pessoa decide
-        const outside = forms.filter((x) => x.sense !== "same").map((x) => fold(x.form));
+        setTri(r.triage ?? null);
+        // com a triagem (1.5.035), começa fora só o que ela pôs «fora» (o incerto vai como apoio: o funil ainda filtra
+        // o trecho); sem ela, o de outro sentido ou não conferido, como antes
+        const outside = r.triage ? triageOff(r.triage)
+          : forms.filter((x) => x.sense !== "same").map((x) => fold(x.form));
         if (outside.length) setOffSet((s) => new Set([...s, ...outside]));
       }).catch(() => {
         if (!live) return;
@@ -171,8 +171,7 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
 
   const retryAi = () => { setAiError(null); setSyn(null); setAiTry((n) => n + 1); };
 
-  // cada forma num anel só (o de dentro vence) e nunca o próprio termo; no empate, a grafia da lista do Auto (com
-  // acento) vence a do Thesaurus
+  // cada forma num anel só (o de dentro vence) e nunca o próprio termo
   const seen = new Set([fold(term)]);
   const words: OrbWord[] = [];
   const headSet = new Set([...(thes?.forms ?? []), ...(rad?.forms ?? [])].filter((x) => x.isHead).map((x) => fold(x.form)));
@@ -192,7 +191,6 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
       }),
     );
   };
-  const fromAuto = (l: Layer) => auto.filter((t) => AUTO_LAYER[t.kind] === l).map((t) => ({ form: t.term, docs: t.docs, origin: `auto-${t.kind}` }));
   const radFam = (rad?.forms ?? []).map((x) => ({
     form: x.form,
     docs: x.docs,
@@ -200,9 +198,9 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
     ...(x.isHead ? { isHead: true } : {}),
     ...radicalExtra(x, rad?.root ?? ""),
   }));
-  ring("infl", [...fromAuto("infl"), ...forms.filter((x) => x.layer === "nucleo")]);
-  ring("fam", [...fromAuto("fam"), ...forms.filter((x) => x.layer === "familia"), ...extras.map((x) => ({ form: x, docs: null, origin: "glossary" })), ...radFam]);
-  ring("syn", [...forms.filter((x) => x.layer === "vizinhanca"), ...(syn ?? []).map((x) => ({ ...x, origin: "ia" })), ...fromAuto("syn")]);
+  ring("infl", [...forms.filter((x) => x.layer === "nucleo")]);
+  ring("fam", [...forms.filter((x) => x.layer === "familia"), ...extras.map((x) => ({ form: x, docs: null, origin: "glossary" })), ...radFam]);
+  ring("syn", [...forms.filter((x) => x.layer === "vizinhanca"), ...(syn ?? []).map((x) => ({ ...x, origin: "ia" }))]);
 
   // Formas detectadas como possível ruído já iniciam cortadas da busca (uma vez por forma; o usuário pode habilitar)
   const noisyPending = thes
@@ -231,71 +229,57 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
     acepcaoOutras: acep.lista.filter((_, i) => i !== acepIdx).map((x) => x.rotulo) } : {};
   const answer = (step: Step): FieldAnswer => ({ ...answerOf(step), ...acepAnswer });
   const answerOf = (step: Step): FieldAnswer => {
-    // no campo semântico (sem os sinônimos), o anel dos Sinônimos fica todo fora da busca
-    const out = (w: OrbWord) => !isOn(w) || (step !== "amplo" && w.layer === "syn");
+    const out = (w: OrbWord) => !isOn(w);
     const fieldOff = words.filter(out).map((w) => w.form).slice(0, 120);
-    const core = words.filter((w) => w.layer === "infl" && isOn(w)).map((w) => w.form);
-    if (step === "literal") return { scope: "literal", fieldOff, core };
+    if (step === "literal") return { scope: "literal", fieldOff };
     // os sinônimos postos aqui (os da IA, do corpus e do glossário); a lista vai sempre, mesmo vazia: assim a
     // pesquisa não pede outros à IA
-    const chosen = step === "amplo"
-      ? words.filter((w) => w.layer === "syn" && isOn(w) && w.origin !== "synonym").map((w) => w.form).slice(0, 30) : [];
-    return { scope: "campo", fieldOff, core, fieldForms: chosen,
+    const chosen = words.filter((w) => w.layer === "syn" && isOn(w) && w.origin !== "synonym").map((w) => w.form).slice(0, 30);
+    return { scope: "campo", fieldOff, fieldForms: chosen,
       ...(thes ? { familyForms: packFamilyForms(famOn, familyMax) } : {}) };
   };
-  return { thes, syn, aiError, retryAi, words, off, toggle, toggleRing, answer, famOn: famOn.length, acep, acepIdx, setAcepPick, root: rad?.root ?? "" };
+  // as formas do núcleo que são só flexões do termo (a tela da ideia não as mostra)
+  const inflections = new Set(forms.filter((x) => x.layer === "nucleo" && x.inflection).map((x) => fold(x.form)));
+  return { thes, syn, aiError, retryAi, words, off, toggle, toggleRing, answer, famOn: famOn.length, acep, acepIdx, setAcepPick,
+    root: rad?.root ?? "", tri, inflections, autoCut };
 }
 
-/** O termo literal ou a ideia dele, em órbitas, com a resposta pronta para a pesquisa. Com `auto` (porteira em Auto),
- *  a lista de termos entra nos anéis e os candidatos a termo-cabeça aparecem acima, no «Você quis dizer…?». */
-export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, initial = "amplo", auto, familyMax = FAMILY_MAX }: {
+/** O termo literal ou a ideia dele (1.5.038, ADR 0003): a tela de resumo, que lê a triagem; as órbitas ficam em «ver o
+ *  campo», com o mesmo estado. Focar um termo da família como principal troca o termo do centro (e «Você digitou»
+ *  volta). */
+export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, familyMax = FAMILY_MAX }: {
   term: string;
   sources: string[];
   cache: boolean;
   extras?: string[];
   onAnswer: (a: FieldAnswer, head: string) => void;
   above?: ReactNode;
-  initial?: Step;
-  auto?: { typed: string; head: string; terms: AutoTerm[] };
   familyMax?: number;
 }) {
-  const [head, setHead] = useState(auto?.head ?? term);
-  const [step, setStep] = useState<Step>(initial);
+  const [head, setHead] = useState(term);
+  const [step, setStep] = useState<Step>("amplo");
   const store = useRef(new Map<string, OrbitSnapshot>());
-  const focusHead = (next: string) => { setHead(next); setStep(initial); };
-  // os candidatos a termo-cabeça: o digitado, os que a lista do Auto propõe e o retorno ao termo inicial após focar outro
-  const baseHead = auto?.typed ?? term;
-  const heads = auto
-    ? [...new Set([auto.typed, ...auto.terms.filter((t) => t.of === t.term).map((t) => t.term)])]
-    : [term];
-  const alts = heads.filter((t) => fold(t) !== fold(head));
-  const mine = auto ? auto.terms.filter((t) => fold(t.term) !== fold(head) && !heads.some((h) => fold(h) === fold(t.term))
-    && (fold(t.of) === fold(head) || (fold(head) === fold(auto.typed) && AUTO_LAYER[t.kind] === "fam"))) : [];
-  const choose = alts.length > 0 && (
+  const focusHead = (next: string) => { setHead(next); setStep("amplo"); };
+  const choose = fold(head) !== fold(term) && (
     <p className="mb-5 text-center text-[13.5px] text-muted">
-      {fold(head) === fold(baseHead) ? "Você quis dizer " : "Você digitou "}
-      {alts.slice(0, 4).map((t, i) => (
-        <span key={t}>
-          {i > 0 && (i === Math.min(alts.length, 4) - 1 ? " ou " : ", ")}
-          <button type="button" onClick={() => focusHead(t)}
-            className="font-serif text-[15px] text-ink italic underline decoration-[var(--line-strong)] underline-offset-4 hover:decoration-ink">{t}</button>
-        </span>
-      ))}
-      {fold(head) === fold(baseHead) ? "?" : ""}
+      Você digitou{" "}
+      <button type="button" onClick={() => focusHead(term)}
+        className="font-serif text-[15px] text-ink italic underline decoration-[var(--line-strong)] underline-offset-4 hover:decoration-ink">{term}</button>
     </p>
   );
   return (
-    <Orbit key={head} term={head} sources={sources} cache={cache} extras={auto ? [] : extras} auto={mine} store={store}
+    <Orbit key={head} term={head} sources={sources} cache={cache} extras={extras} store={store}
       step={step} onStep={setStep} onFocusHead={focusHead} familyMax={familyMax} onAnswer={(a) => onAnswer(a, head)} above={<>{above}{choose}</>} />
   );
 }
 
-function Orbit({ term, sources, cache, extras, auto, store, step, onStep, onFocusHead, familyMax = FAMILY_MAX, onAnswer, above }: {
-  term: string; sources: string[]; cache: boolean; extras?: string[]; auto: AutoTerm[];
+function Orbit({ term, sources, cache, extras, store, step, onStep, onFocusHead, familyMax = FAMILY_MAX, onAnswer, above }: {
+  term: string; sources: string[]; cache: boolean; extras?: string[];
   store: RefObject<Map<string, OrbitSnapshot>>;
   step: Step; onStep: (s: Step) => void; onFocusHead?: (f: string) => void; familyMax?: number; onAnswer: (a: FieldAnswer) => void; above?: ReactNode;
 }) {
-  const f = useOrbit(term, sources, cache, extras, auto, store, familyMax);
+  const f = useOrbit(term, sources, cache, extras, store, familyMax);
+  const [view, setView] = useState<"resumo" | "campo">("resumo");
   // o termo com mais de uma acepção no corpus: a que a pesquisa estuda (a da IA, até a pessoa escolher outra)
   const acepRow = f.acep && step !== "literal" && (
     <div className="mb-5 flex flex-wrap items-center justify-center gap-1.5 text-[13px]">
@@ -310,29 +294,26 @@ function Orbit({ term, sources, cache, extras, auto, store, step, onStep, onFocu
       <span className="basis-full text-center text-[12px] text-muted">{f.acep.lista[f.acepIdx].descricao}</span>
     </div>
   );
+  if (view === "resumo") {
+    return (
+      <ConceptConfirm term={term} termDocs={f.thes?.docs} step={step} onStep={onStep}
+        groups={conceptGroups(f.words, f.off, f.tri, f.inflections, f.autoCut)} onToggle={f.toggle}
+        onConfirm={() => onAnswer(f.answer(step))} onShowField={() => setView("campo")}
+        loading={!f.thes} checking={!f.syn && !f.aiError} aiError={f.aiError} onRetryAi={f.retryAi} above={<>{above}{acepRow}</>} />
+    );
+  }
   return (
     <FieldOrbit term={term} words={f.words} termDocs={f.thes?.docs} loading={!f.thes} loadingFam={!f.syn && !f.aiError} loadingSyn={!f.syn && !f.aiError}
       aiError={f.aiError} onRetryAi={f.retryAi} onFocusHead={onFocusHead}
-      step={step} onStep={onStep} onConfirm={() => onAnswer(f.answer(step))} off={f.off} onToggle={f.toggle}
-      onRing={f.toggleRing} above={<>{above}{acepRow}</>}
-      notes={famNote(f.famOn, f.root, familyMax)} familyMax={familyMax} />
-  );
-}
-
-/** Porteira em Auto com a pergunta «o que estudar»: a lista de termos dentro das órbitas (1.4.150). */
-export function AutoOrbitChoice({ typed, head, terms, sources, cache, familyMax, onPick, above }: {
-  typed: string;
-  head: string;
-  terms: AutoTerm[];
-  sources: string[];
-  cache: boolean;
-  familyMax?: number;
-  onPick: (head: string, extra: string[], a: FieldAnswer) => void;
-  above?: ReactNode;
-}) {
-  return (
-    <OrbitChoice term={head} sources={sources} cache={cache} auto={{ typed, head, terms }} familyMax={familyMax} above={above}
-      onAnswer={(a, h) => onPick(h, a.core ?? [], a)} />
+      step={step} onConfirm={() => onAnswer(f.answer(step))} off={f.off} onToggle={f.toggle}
+      onRing={f.toggleRing}
+      notes={famNote(f.famOn, f.root, familyMax)} familyMax={familyMax}
+      above={<>{above}{acepRow}
+        <p className="mb-4 text-center text-[12.5px]">
+          <button type="button" onClick={() => setView("resumo")}
+            className="text-muted underline decoration-[var(--line-strong)] underline-offset-2 hover:text-ink">voltar ao resumo</button>
+        </p>
+      </>} />
   );
 }
 

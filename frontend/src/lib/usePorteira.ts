@@ -22,13 +22,13 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
   const fieldAnswer = useRef<FieldAnswer | null>(null);
   const typedRef = useRef<{ typed: string; reason: string; asPhrase?: boolean; plan?: QueryPlan }>({ typed: "", reason: "" });
 
-  const launch = useCallback(async (seq: number, term: string, multiMode?: MultiMode, searchTerms?: string[], sources?: string[]) => {
+  const launch = useCallback(async (seq: number, term: string, multiMode?: MultiMode, sources?: string[]) => {
     // um conceito, e a porteira pergunta o que estudar: a pergunta vem antes (retoma por `pickField`)
     if (!multiMode && (settings.termScope ?? "ask") === "ask" && !fieldAnswer.current) {
       const ids = sources ?? sourcesOnce.current ?? settings.sources;
       dispatch({
         type: "OPEN_FIELD",
-        field: { seq, term, sources: ids.filter((id) => id !== NO_SOURCES), args: [multiMode, searchTerms, sources] },
+        field: { seq, term, sources: ids.filter((id) => id !== NO_SOURCES), args: [multiMode, sources] },
       });
       return;
     }
@@ -40,12 +40,13 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
     sourcesOnce.current = null;
     const { typed, reason, asPhrase, plan } = typedRef.current;
     const payload: Partial<Settings> = {
-      ...settings, ...(sources ? { sources } : {}), ...(multiMode ? { multiMode } : {}), ...(searchTerms ? { searchTerms } : {}),
+      ...settings, ...(sources ? { sources } : {}), ...(multiMode ? { multiMode } : {}),
       ...(typed ? { porteiraTyped: typed } : {}), ...(reason ? { porteiraReason: reason } : {}),
       ...(asPhrase ? { asPhrase: true } : {}), ...(plan ? { queryPlan: plan } : {}),
       termScope, ...(ans?.fieldForms ? { fieldForms: ans.fieldForms } : {}), ...(ans?.fieldOff?.length ? { fieldOff: ans.fieldOff } : {}),
       ...(ans?.familyForms ? { familyForms: ans.familyForms } : {}),
       ...(ans?.acepcao ? { acepcao: ans.acepcao, acepcaoOutras: ans.acepcaoOutras ?? [] } : {}),
+      ...(ans?.concepts?.length ? { concepts: ans.concepts } : {}),
     };
     if (!payload.lexicalQuery?.trim()) delete payload.lexicalQuery;
     const job = await api.start(term, payload);
@@ -60,10 +61,6 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
     if (c) {
       const spell = c.changed ? { original: from ?? c.original, term: c.term, reason: c.reason }
         : from ? { original: from, term, reason: "equivalente do corpus" } : null;
-      if (c.auto && !c.multi?.parts.length && !c.plan) {
-        dispatch({ type: "OPEN_CHOICE", choice: { typed: term, spell, options: [], auto: c.auto } });
-        return;
-      }
       if (c.plan || c.multi?.parts.length || c.glossary?.options.length) {
         const asked = [...new Set([...(c.plan?.conceitos ?? []),
           ...(c.multi?.parts.length ? [...c.multi.parts, term] : [term, ...(c.glossary?.options ?? []).map((o) => o.term)])])];
@@ -84,7 +81,6 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
             multi: c.multi?.parts,
             cohesion: c.multi?.cohesion,
             joined: c.multi?.joined,
-            autoNext: c.multi?.parts.length || c.plan ? c.auto : null,
             plan: c.plan,
             presence: c.presence,
           },
@@ -191,13 +187,9 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
   const pickTerm = useCallback(async (picked: string, mode?: MultiMode, answer?: FieldAnswer) => {
     if (!state.choice) return;
     fieldAnswer.current = answer ?? null;
-    const { typed, spell, joined, multi, autoNext } = state.choice;
+    const { typed, spell, joined, multi } = state.choice;
     const asParts = joined && multi?.length && (mode === "each" || mode === "relation");
     if (joined && !asParts && picked === typed) typedRef.current.asPhrase = true;
-    if (!asParts && autoNext && picked === typed) {
-      dispatch({ type: "PROMOTE_AUTO", auto: autoNext, answered: !!answer });
-      return;
-    }
     dispatch({ type: "CLOSE_CHOICE" });
     const seq = ++startSeq.current;
     if (picked === typed) dispatch({ type: "SET_CORRECTION", correction: spell ? { ...spell } : null });
@@ -224,27 +216,7 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
     typedRef.current.plan = plan;
     typedRef.current.reason = [typedRef.current.reason, "leitura da consulta pela IA"].filter(Boolean).join("; ");
     try {
-      await launch(seq, plan.term, plan.mode === "relation" ? "relation" : undefined, undefined, allSources ? [] : undefined);
-    } catch (e) {
-      if (seq !== startSeq.current) return;
-      onCurrent(null);
-      onError((e as Error).message);
-    }
-  }, [state.choice, launch, onCurrent, onError]);
-
-  const pickSet = useCallback(async (head: string, terms: string[], answer?: FieldAnswer) => {
-    if (!state.choice) return;
-    if (answer) fieldAnswer.current = answer;
-    const { typed, spell } = state.choice;
-    dispatch({ type: "CLOSE_CHOICE" });
-    const seq = ++startSeq.current;
-    if (head === typed) dispatch({ type: "SET_CORRECTION", correction: spell ? { ...spell } : null });
-    else {
-      dispatch({ type: "SET_CORRECTION", correction: { original: typed, term: head, reason: "", kind: "glossary" } });
-      typedRef.current.reason = [typedRef.current.reason, "termo-cabeça escolhido na porteira"].filter(Boolean).join("; ");
-    }
-    try {
-      await launch(seq, head, undefined, terms);
+      await launch(seq, plan.term, plan.mode === "relation" ? "relation" : undefined, allSources ? [] : undefined);
     } catch (e) {
       if (seq !== startSeq.current) return;
       onCurrent(null);
@@ -280,7 +252,6 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
     pickField,
     pickTerm,
     pickPlan,
-    pickSet,
     cancelChoice,
     abortPending,
     clearForOpen,

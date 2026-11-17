@@ -70,6 +70,11 @@ const DEFAULTS_REVISION = "2026-11-13";
 /** Migrações únicas dos ajustes salvos; devolve true se alguma foi aplicada. */
 function migrateStored(stored: Partial<Settings>): boolean {
   let changed = false;
+  // 1.5.038 (ADR 0003): a porteira em Auto saiu; quem a usava fica em Variantes
+  if ((stored.porteiraMode as string | undefined) === "auto") {
+    stored.porteiraMode = "variantes";
+    changed = true;
+  }
   // "Explicativos" (nota da IA) virou o padrão: ajustes salvos antes dele passam a usá-lo uma vez
   if (localStorage.getItem("dr.migr.explain") !== "1") {
     delete stored.ordering;

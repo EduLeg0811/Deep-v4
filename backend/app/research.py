@@ -31,7 +31,7 @@ from .run_neology import NeologySteps
 from .run_side import SideSteps
 from .run_state import ConceptState, ContextState, LexicalState, MultiState, RunStateField, SideState
 from .speller import split_concepts
-from .steps import _cache_mode, _llm_summary, _multi_query, chosen_query, lexical_query, or_forms
+from .steps import _cache_mode, _llm_summary, _multi_query, lexical_query, or_forms
 from .textutil import is_boolean, is_inflection, norm, term_regexes
 
 if TYPE_CHECKING:
@@ -107,9 +107,6 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         # a leitura da consulta confirmada na porteira (interpret.py): vale para o termo que ela propôs
         plan = st.get("queryPlan") or None
         self.plan: dict[str, Any] | None = plan if plan and norm(plan.get("term") or "") == norm(self.term) else None
-        # porteira em Auto: o conjunto de termos escolhido pelo usuário (None = escolha automática pelo tesauro)
-        self.chosen = (st.get("searchTerms") is not None and not parts and not st.get("lexicalQuery")
-                       and not is_boolean(self.query))
         # expressão composta («Comunex de Paraprocedência»): a frase não é termo, mas junta conceitos que são
         # (a locução do corpus, como «personalidade antigargalo», fica de fora: é um conceito só)
         # o corpus diz se a frase é uma locução («livro dos credores»: uma unidade, também pela estrutura «X de Y»)
@@ -121,14 +118,11 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
             read = {**read, "parts": None, "locution": True}
         self.locution = bool(read.get("locution"))
         self.read_coh = read.get("cohesion")
-        self.compound = (read.get("parts") if self.search_type != "semantic"
-                         and not (self.chosen and st.get("searchTerms")) else None)
+        self.compound = read.get("parts") if self.search_type != "semantic" else None
         # a locução segue como frase: os prefixos (lexicalStem) a desfariam em palavras soltas (livro* & dos* & …)
         lst = {**st, "lexicalStem": False} if self.locution else st
         if parts:
             self.lex_query, self.thesaurus_forms = _multi_query(parts, st, "relation" if mode == "relation" else "each")
-        elif self.chosen:
-            self.lex_query, self.thesaurus_forms = chosen_query(self.term, self.query, lst)
         else:
             self.lex_query, self.thesaurus_forms = lexical_query(self.term, self.query, lst)
             # a Busca léxica é do termo literal com as variantes dele (plural, gênero, grau: as do Thesaurus com

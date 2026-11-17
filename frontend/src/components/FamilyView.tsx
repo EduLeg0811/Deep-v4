@@ -1171,7 +1171,7 @@ function InResearch({ f, used }: { f: FamilyResult; used: Map<string, Usage> }) 
           </div>
         ))}
       </div>
-      <p className="mt-3 text-[11.5px] text-muted">Os de fora podem entrar pela porteira em Auto (Ajustes › Busca nas obras).</p>
+      <p className="mt-3 text-[11.5px] text-muted">Os de fora podem entrar pela porteira, em «ver o campo».</p>
     </ToneCard>
   );
 }

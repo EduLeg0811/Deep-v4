@@ -5,14 +5,15 @@
  *  O passo se escolhe no seletor (ou nas setas), e Enter começa a pesquisa. */
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Loader2 } from "lucide-react";
-import { useEffect, createContext, useContext, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { fold, fmt } from "../../lib/text";
 import { formLabel } from "../../lib/forms";
 import { InfoTip, cx } from "../ui";
 
 export type Scope = "literal" | "campo";
-/** O passo da porteira: Termo literal, Família Léxica (mesmo radical, sem sinônimos) e Campo Semântico (com sinônimos). */
-export type Step = "literal" | "campo" | "amplo";
+/** O que a pesquisa estuda (1.5.038, ADR 0003: a chave da tela de resumo): só o termo (o núcleo) ou a ideia (os
+ *  três anéis). Antes, três passos; a Família sem os sinônimos é tirar o anel dos sinônimos. */
+export type Step = "literal" | "amplo";
 /** `variants` (1.5.000): as flexões que vão à busca junto (decantada, decantados); `note`: a origem dita na dica
  *  (pelo radical, outro sentido no corpus…). */
 export interface OrbWord {
@@ -270,27 +271,6 @@ export type Layer = OrbWord["layer"];
 export const PorteiraCancel = createContext<(() => void) | null>(null);
 export type RingState = "all" | "some" | "none";
 
-/** Decide o passo automático ao chegar cada camada: prioriza `pref` e cai para o anel disponível ao fim da busca. */
-export function resolveDefaultStep({ pref, step, loading, loadingFam, loadingSyn, famLen, synLen }: {
-  pref: Step; step: Step; loading: boolean; loadingFam?: boolean; loadingSyn: boolean; famLen: number; synLen: number;
-}): Step | null {
-  if (loading) return null;
-  const campoOk = famLen > 0;
-  const amploOk = !loadingSyn && synLen > 0;
-  let next: Step | null = null;
-  if (pref === "campo") {
-    if (campoOk) next = "campo";
-    else if (!loadingFam && !loadingSyn) next = amploOk ? "amplo" : "literal";
-    else if (!loadingFam && loadingSyn && step === "campo") next = "literal";
-  } else if (pref === "amplo") {
-    if (amploOk) next = "amplo";
-    else if (!loadingSyn) {
-      if (campoOk) next = "campo";
-      else if (!loadingFam) next = "literal";
-    }
-  }
-  return next && next !== step ? next : null;
-}
 const RING_PT = {
   infl: "Flexões e variantes",
   fam: "Família Léxica — mesmo radical",
@@ -375,12 +355,10 @@ function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, c
   );
 }
 
-/** Os anéis que cada passo mostra: Termo literal (o termo e as flexões), Família Léxica (+ derivados do radical) e
- *  Campo Semântico (+ sinônimos e equivalentes). */
-export const STEP_LAYERS: Record<Step, Layer[]> = { literal: ["infl"], campo: ["infl", "fam"], amplo: ["infl", "fam", "syn"] };
-const STEPS: Step[] = ["literal", "campo", "amplo"];
+/** Os anéis de cada escolha: só o termo (o termo e as flexões) ou a ideia (+ família e sinônimos). */
+export const STEP_LAYERS: Record<Step, Layer[]> = { literal: ["infl"], amplo: ["infl", "fam", "syn"] };
 
-export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, loading, aiError, onRetryAi, onFocusHead, step, onStep, onConfirm, off, onToggle, onRing, above, cta, notes, familyMax }: {
+export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, loading, aiError, onRetryAi, onFocusHead, step, onConfirm, off, onToggle, onRing, above, cta, notes, familyMax }: {
   term: string;
   words: OrbWord[];
   termDocs?: number;
@@ -391,7 +369,6 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
   onRetryAi?: () => void;
   onFocusHead?: (form: string) => void;
   step: Step;
-  onStep: (s: Step) => void;
   onConfirm: () => void;
   off: Set<string>;
   onToggle: (form: string) => void;
@@ -470,95 +447,30 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
       : "ampliando família…";
   const labelY = buildingSyn ? -R.syn + 5 : buildingFam ? -R.fam + 5 : -R.infl + 5;
   const labelInk = buildingSyn ? "var(--orb-syn-ink)" : buildingFam ? "var(--orb-fam-ink)" : "var(--orb-infl)";
-  // 1.4.169: o passo só se habilita quando o seu anel tem palavras (e já chegaram: o Thesaurus, depois os sinônimos)
-  const famLen = by("fam").length;
-  const synLen = by("syn").length;
-  const ok = (s: Step) => s === "literal" || (s === "campo" ? !loading && famLen > 0
-    : !loading && !loadingSyn && synLen > 0);
-  // o passo de partida (o da porteira) e se a pessoa já escolheu um: enquanto não escolhe, o passo acompanha o que chega
-  const pref = useRef(step);
-  const touched = useRef(false);
-  const pick = (s: Step) => { touched.current = true; onStep(s); };
-  useEffect(() => {
-    if (touched.current) return;
-    const next = resolveDefaultStep({
-      pref: pref.current,
-      step,
-      loading,
-      loadingFam,
-      loadingSyn,
-      famLen,
-      synLen,
-    });
-    if (next) onStep(next);
-  }, [loading, loadingFam, loadingSyn, famLen, synLen, step, onStep]);
-  const move = (d: number) => {
-    for (let i = STEPS.indexOf(step) + d; i >= 0 && i < STEPS.length; i += d) if (ok(STEPS[i])) return pick(STEPS[i]);
-  };
   const onKey = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement).closest("[role=checkbox], input, button")) return;
-    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); move(e.key === "ArrowRight" ? 1 : -1); }
-    else if (e.key === "Enter") { e.preventDefault(); onConfirm(); }
+    if (e.key === "Enter") { e.preventDefault(); onConfirm(); }
   };
-  const seg = (s: Step, glyph: ReactNode, l1: ReactNode, l2: string) => {
-    const busy = (s === "campo" && (loading || !!loadingFam)) || (s === "amplo" && (loading || loadingSyn));
-    const sub = busy
-      ? (s === "campo" ? (loading || famLen === 0 ? "buscando família…" : "ampliando família…") : "carregando sinônimos…")
-      : l2;
-    return (
-      <button type="button" role="radio" aria-checked={step === s} aria-busy={busy || undefined} disabled={!ok(s)} onClick={() => pick(s)}
-        title={ok(s) ? undefined : s === "campo" ? (loading || loadingFam ? "A família está chegando…" : "Sem outra forma com ocorrência na família") : (loading || loadingSyn ? "Os sinônimos estão chegando…" : "Sem sinônimo com ocorrência")}
-        className={cx("flex min-w-0 items-center gap-2.5 rounded-xl py-2.5 pr-2 pl-2.5 text-left transition sm:pr-4 sm:pl-3",
-          busy ? "cursor-wait opacity-75 animate-pulse" : !ok(s) && "cursor-not-allowed opacity-45",
-          step === s ? "bg-surface shadow-[0_0_0_0.5px_var(--line-strong),0_1px_2px_rgba(0,0,0,0.04)]" : ok(s) && "hover:bg-surface/50")}>
-        <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden className="hidden shrink-0 sm:block">{glyph}</svg>
-        <span className="min-w-0 flex-1">
-          <span className={cx("flex items-center gap-1.5 font-serif text-[15.5px] leading-tight break-words transition-colors", step === s ? "text-ink" : "text-muted")}>
-            <span className="min-w-0 break-words">{l1}</span>
-            {busy && <Loader2 size={13} aria-hidden className={cx("shrink-0 animate-spin", s === "campo" ? "text-[var(--orb-fam)]" : "text-[var(--orb-syn)]")} />}
-          </span>
-          <span className="block text-[11.5px] leading-snug text-muted">{sub}</span>
-        </span>
-      </button>
-    );
-  };
-  const label = step === "literal"
-    ? `Estudar termo literal «${term}»`
-    : step === "campo"
-      ? `Estudar família léxica de «${term}»`
-      : `Estudar campo semântico de «${term}»`;
+  const label = step === "literal" ? `Pesquisar o termo «${term}»` : `Pesquisar a ideia de «${term}»`;
   const stepGuide = step === "literal"
-    ? `Termo literal: apenas «${term}», suas flexões e eventuais siglas.`
-    : step === "campo"
-      ? "Família Léxica: soma palavras do mesmo radical (prefixados, sufixados e compostos) como apoio no funil."
-      : "Campo Semântico: acrescenta sinônimos e expressões equivalentes de outros radicais com o mesmo sentido.";
+    ? `Só o termo: «${term}», as flexões e eventuais siglas.`
+    : "A ideia: o termo, a Família Léxica (mesmo radical) e o Campo Semântico (sinônimos de outros radicais), como apoio no funil.";
 
   return (
     <div ref={root} onKeyDown={onKey} className="flex w-full flex-col items-center">
       {above}
-      {/* 1.4.161: um só diagrama; o seletor, em três passos, abre os anéis um a um */}
-      <div role="radiogroup" aria-label="O que a pesquisa estuda" className="grid w-full max-w-2xl grid-cols-3 gap-1 rounded-2xl border border-line bg-paper p-1">
-        {seg("literal", <><circle r={4.5} fill="var(--orb-infl)" /><circle r={8} fill="none" stroke="var(--orb-infl-ring)" /></>,
-          "Termo literal", `«${term}» e flexões`)}
-        {seg("campo", <><circle r={10} fill="var(--orb-fam-fill)" stroke="var(--orb-fam)" strokeWidth={0.8} /><circle r={6} fill="var(--surface)" stroke="var(--orb-infl-ring)" /><circle r={3.5} fill="var(--orb-infl)" /></>,
-          "Família Léxica", "+ derivados do radical")}
-        {seg("amplo", <><circle r={12} fill="none" stroke="var(--orb-syn)" strokeDasharray="1 2.5" strokeLinecap="round" /><circle r={8.5} fill="var(--orb-fam-fill)" stroke="var(--orb-fam)" strokeWidth={0.8} /><circle r={5} fill="var(--surface)" stroke="var(--orb-infl-ring)" /><circle r={3} fill="var(--orb-infl)" /></>,
-          "Campo Semântico", "+ sinônimos e equivalentes")}
-      </div>
-      <div className="mt-2 flex max-w-2xl items-center justify-center gap-1.5 px-2 text-center text-[12px] text-muted">
+      <div className="mt-1 flex max-w-2xl items-center justify-center gap-1.5 px-2 text-center text-[12px] text-muted">
         <p className="leading-snug">{stepGuide}</p>
-        <InfoTip label="Como funcionam Termo literal, Família Léxica e Campo Semântico">
-          <b>Termo literal:</b> busca apenas o termo digitado, flexões e siglas ou formas por extenso.<br />
-          <b>Família Léxica:</b> inclui palavras derivadas da <b>mesma raiz/radical</b> (prefixos, sufixos e compostos)
-          como apoio no funil.<br />
-          <b>Campo Semântico:</b> amplia a busca com <b>sinônimos e expressões equivalentes de outros radicais</b> que
-          compartilham o mesmo sentido.
+        <InfoTip label="Os anéis do campo">
+          <b>Flexões e variantes:</b> somam por OU com o termo na busca.<br />
+          <b>Família Léxica:</b> palavras da <b>mesma raiz/radical</b> (prefixos, sufixos e compostos), como apoio no funil.<br />
+          <b>Campo Semântico:</b> <b>sinônimos e expressões equivalentes de outros radicais</b>, como apoio no funil.
         </InfoTip>
       </div>
 
       <div className="mt-5 flex w-full flex-col items-center">
         <svg viewBox={`${-HALF.w} ${-HALF.h} ${2 * HALF.w} ${2 * HALF.h}`} className="h-auto w-full max-w-[700px]" role="img"
-          aria-label={step === "literal" ? "Termo literal e flexões" : step === "campo" ? "Família léxica do termo" : "Campo semântico do termo"}>
+          aria-label={step === "literal" ? "O termo e as flexões" : "O campo do termo"}>
           <Defs gid={gid} />
           {/* as faixas: só exibe anéis com formas (ou em carregamento) para não mostrar camadas vazias */}
           {shows("syn") && (loadingSyn || by("syn").length > 0) && ring(R.syn, 1, { fill: `url(#${gid}-syn)`, stroke: "var(--orb-syn)", strokeWidth: 1.4, strokeOpacity: 0.75, strokeDasharray: "0.5 7", strokeLinecap: "round" }, state("syn") === "none")}
@@ -659,19 +571,12 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
               {" "}{noisy.length === 1 ? "é muito mais frequente" : "são muito mais frequentes"} que «{term}» ({fmt(termDocs ?? 0)}).
               {" "}A busca traria sobretudo trechos que não falam do conceito, e os cards perderiam o foco.
             </p>
-            <p className="mt-1.5">Sugestão: tire {noisy.length === 1 ? "essa forma" : "essas formas"} da busca
-              {step === "amplo" && by("syn").some((w) => noisy.includes(w)) ? " ou fique na Família Léxica" : ""}.</p>
+            <p className="mt-1.5">Sugestão: tire {noisy.length === 1 ? "essa forma" : "essas formas"} da busca.</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <button type="button" onClick={() => noisy.forEach((w) => onToggle(w.form))}
                 className="rounded-full border px-3 py-1 text-[12.5px] hover:opacity-80" style={{ borderColor: "var(--tone-amber-bd)" }}>
                 Tirar {noisy.length === 1 ? `«${formLabel(noisy[0].form)}»` : `as ${noisy.length} formas`}
               </button>
-              {step === "amplo" && ok("campo") && (
-                <button type="button" onClick={() => pick("campo")}
-                  className="rounded-full border px-3 py-1 text-[12.5px] hover:opacity-80" style={{ borderColor: "var(--tone-amber-bd)" }}>
-                  Ficar na Família Léxica
-                </button>
-              )}
             </div>
           </div>
         )}

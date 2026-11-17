@@ -111,17 +111,6 @@ def or_forms(q: str, forms: list[str]) -> str:
     return f'"{q}" | {extra}' if " " in q else f"{q} | {extra}"
 
 
-def chosen_query(term: str, base: str, st: dict[str, Any]) -> tuple[str, list[str]]:
-    """Consulta léxica com o conjunto que o usuário escolheu na porteira (modo Auto, `searchTerms`): o termo-cabeça
-    mais os termos marcados, por OU. A escolha substitui as formas automáticas do tesauro."""
-    q, _ = lexical_query(term, base, st)
-    own = norm(term)
-    seen: set[str] = set()
-    forms = [f for f in (str(x).strip() for x in st.get("searchTerms") or [])
-             if f and norm(f) != own and not (norm(f) in seen or seen.add(norm(f)))]
-    return or_forms(q, forms), forms
-
-
 def _with_rag(sem: dict[str, Any], items: dict[str, Any]) -> dict[str, Any]:
     """Trechos semânticos + a consulta expandida pela IA (cópia: o grafo lê em paralelo). Sem o `pool` (os aprovados
     que vão à base canônica): o resultado guarda só a lista exibida e a reserva."""

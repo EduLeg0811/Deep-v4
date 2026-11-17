@@ -16,6 +16,12 @@ beforeEach(() => {
 const saved = () => JSON.parse(store.get("dr.settings") ?? "null");
 
 describe("ajustes guardados", () => {
+  it("1.5.038: a porteira em Auto salva vira Variantes", () => {
+    store.set("dr.settings", JSON.stringify({ porteiraMode: "auto" }));
+    expect(loadSettings().porteiraMode).toBe("variantes");
+    expect(saved().porteiraMode).toBe("variantes");
+  });
+
   it("sem nada salvo: os padrões, e as migrações ficam marcadas como feitas", () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
     expect(store.get("dr.migr.explain")).toBe("1");

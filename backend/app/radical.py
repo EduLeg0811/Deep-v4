@@ -62,16 +62,37 @@ def lemmas(term: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def _snippet(form: str, sources: list[str]) -> str:
+SNIPPETS = 2  # trechos por forma na pergunta
+POOL = 10  # parágrafos lidos por forma para achar o trecho com o termo junto
+
+
+def has_words(text: str, phrase: str) -> bool:
+    """`phrase` como palavras inteiras em `text` (sem acento nem caixa)."""
+    p = norm(phrase)
+    return bool(p) and f" {p} " in f" {norm(text)} "
+
+
+def snippets(form: str, term: str, sources: list[str]) -> list[str]:
+    """Até SNIPPETS trechos do corpus com `form`: primeiro o parágrafo em que ela aparece junto do termo (o que melhor
+    mostra a relação entre os dois), depois os mais característicos dela (BM25). 1.5.033: com um trecho só, a
+    conferência se enganava («cosmoetificador» e «autoconscienciometrológico» lidos fora do sentido)."""
     from .neology import around
 
     try:
-        rows = ms.occurrences_multi(form, sources, 1, "bm25").get("results") or []
+        rows = ms.occurrences_multi(form, sources, POOL, "bm25").get("results") or []
     except Exception:  # noqa: BLE001
-        log.warning("Trecho de %r indisponível para o radical", form, exc_info=True)
-        return ""
-    text = plain(rows[0].get("text") or "") if rows else ""
-    return around(text, [form], SNIPPET) if text else ""
+        log.warning("Trechos de %r indisponíveis", form, exc_info=True)
+        return []
+    # 1.5.033: só o parágrafo que traz a forma no texto (a busca acha também pelos metadados: «primeiro sentido.»
+    # vinha como trecho de «autoconscienciometrológico», e a conferência julgava sem evidência)
+    key = norm(form)
+    texts = [t for t in (plain(r.get("text") or "") for r in rows) if t and key in norm(t)]
+    together = next((t for t in texts if has_words(t, term)), None)
+    picked = list(dict.fromkeys([*([together] if together else []), *texts]))[:SNIPPETS]
+    return [around(t, [term, *form.split()], SNIPPET) for t in picked]
+
+
+_snippets = snippets  # o nome que a conferência usa (os testes o trocam)
 
 
 def check_sense(term: str, groups: list[dict[str, Any]], sources: list[str], context: str = "") -> None:
@@ -84,21 +105,27 @@ def check_sense(term: str, groups: list[dict[str, Any]], sources: list[str], con
             g["sense"] = "same"
     if not ask:
         return
-    snippets = ms.map_io(lambda g: _snippet(g["key"], sources), ask)
+    got = ms.map_io(lambda g: _snippets(g["key"], term, sources), ask)
     questions, idx = [], []
-    for i, (g, sn) in enumerate(zip(ask, snippets)):
-        g["snippet"] = sn
+    for i, (g, sn) in enumerate(zip(ask, got)):
+        g["snippet"] = sn[0] if sn else ""
         if not sn:
             g["sense"] = "unknown"
             continue
         idx.append(i)
+        listed = "\n".join(f"{k}. «{x}»" for k, x in enumerate(sn, start=1))
         # a pergunta compara os significados (a de «a mesma palavra em outra classe?» dizia sim ao homônimo: o
-        # particípio «decantada», de exaltar, é a mesma forma de «decantar», de depurar)
+        # particípio «decantada», de exaltar, é a mesma forma de «decantar», de depurar). 1.5.033: até dois trechos,
+        # o primeiro com o termo junto; e a pergunta é a do campo de ideia, não a do sinônimo: «o mesmo significado»
+        # reprovava o derivado legítimo («silêncio cosmoetificador»: o que torna cosmoético), e «formada a partir da
+        # mesma ideia… com sufixo» aprovava o homônimo pela grafia («decantada», exaltada). Medida em 7 casos
+        # conhecidos (homônimos e derivados), esta redação acertou todos
         questions.append({"type": "predicate", "name": f"r{i}", "instructions": (
-            f"Compare os SIGNIFICADOS. No trecho «{sn}», a palavra «{g['form']}» tem o MESMO SIGNIFICADO que «{term}» "
-            "tem no trecho de referência (a mesma ação ou ideia, apenas em outra classe de palavra)? Responda não se ali "
-            "a palavra tem outro significado, mesmo com a mesma grafia (homônimo), ou se é de outra língua ou de "
-            "expressão fixa.")})
+            "Ignore a grafia e a etimologia: compare só o que as palavras SIGNIFICAM. Nos trechos abaixo, o significado "
+            f"de «{g['form']}» pertence ao MESMO CAMPO DE IDEIA que «{term}» tem no trecho de referência (a mesma ação "
+            "ou ideia, quem a faz, o que a produz, a sua falta ou o seu estudo)? Responda não se nos trechos a palavra "
+            "significa outra coisa sem ligação com essa ideia (homônimo: a mesma grafia de outra palavra), se é de outra "
+            f"língua ou de expressão fixa.\n{listed}")})
     if not questions:
         return
     base = f"Termo pesquisado: «{term}»." + (f" Sentido dele no corpus (trecho de referência): «{context}»" if context else "")

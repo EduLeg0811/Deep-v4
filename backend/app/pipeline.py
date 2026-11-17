@@ -123,6 +123,8 @@ class Job:
         # os pedidos enviados à LLM (verso de cada card): fora do snapshot, que é relido a cada passo; ao fim, em
         # prompts.json ao lado do result.json
         self.prompts: list[dict[str, Any]] = []
+        self._json_memo: dict[bool, tuple[tuple[Any, ...], str]] = {}
+        self._json_lock = threading.Lock()
 
     # -- progresso -------------------------------------------------------
     def _touch(self) -> None:
@@ -241,6 +243,20 @@ class Job:
                 snap["result"]["citations"] = self.bank.export(self.bank.cited)
         return snap
 
+    def snapshot_json(self, full: bool = True) -> str:
+        """O snapshot serializado para o SSE, reaproveitado enquanto a versão não muda (1.5.034: cada cliente — várias
+        abas, a reconexão — copiava e serializava o resultado inteiro, de centenas de KB, a cada mudança)."""
+        # o status entra na chave: o fim da pesquisa muda o status antes de subir a versão (_run)
+        sig = (self.version, self.result_version, self.status, self.queued)
+        with self._json_lock:
+            hit = self._json_memo.get(full)
+            if hit and hit[0] == sig:
+                return hit[1]
+        text = json.dumps(self.snapshot(full=full), ensure_ascii=False)
+        with self._json_lock:
+            self._json_memo[full] = (sig, text)
+        return text
+
     def _copy_result(self) -> dict[str, Any]:
         """Cópia do resultado: o SSE e a gravação serializam em outra thread enquanto o pipeline ainda
         insere seções, e um dict que muda no meio da serialização derruba o stream."""
@@ -267,7 +283,25 @@ def _valid_id(job_id: str | None) -> bool:
     return bool(job_id) and re.fullmatch(JOB_ID_PATTERN, job_id) is not None
 
 
+UNSAVED_KEEP_S = 3600  # a pesquisa terminada que não pôde ser gravada fica na memória este tempo (para ser vista)
+
+
+def _prune_unsaved(now: datetime | None = None) -> None:
+    """1.5.034: tira da memória a pesquisa terminada há mais de UNSAVED_KEEP_S que não pôde ser gravada (a gravada já
+    sai ao terminar); antes, cada falha de gravação ficava em JOBS até o backend reiniciar."""
+    now = now or datetime.now()
+    for jid, job in list(JOBS.items()):
+        if job.status != "running" and job.finished_at:
+            try:
+                age = (now - datetime.fromisoformat(job.finished_at)).total_seconds()
+            except ValueError:
+                continue
+            if age > UNSAVED_KEEP_S:
+                JOBS.pop(jid, None)
+
+
 def start_job(term: str, settings: dict[str, Any]) -> Job:
+    _prune_unsaved()
     job = Job(term, settings)
     JOBS[job.id] = job
     threading.Thread(target=_run, args=(job,), daemon=True, name=f"job-{job.id}").start()

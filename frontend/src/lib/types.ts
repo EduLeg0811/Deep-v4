@@ -68,7 +68,7 @@ export interface SemanticItem {
   leadRow?: number;
 }
 
-export type PorteiraMode = "grafia" | "variantes" | "auto";
+export type PorteiraMode = "grafia" | "variantes";
 
 /** Várias palavras: o que o corpus faz com elas (porteira). Locução = a frase é a unidade; conceitos = só andam juntos. */
 export type Cohesion = {
@@ -86,19 +86,6 @@ export type Presence = { docs: number; corpus: number };
 /** Forma literal do corpus equivalente a um termo ausente das obras (variação sem IA ou sugestão da IA, conferida). */
 export type CorpusMatchOption = { term: string; reason: string; docs: number; corpus: number; source: "lexical" | "ai"; model?: string; recommended: boolean };
 
-/** Porteira em Auto: um termo que a busca pode usar (candidato a cabeça ou forma do tesauro de um deles). */
-export interface AutoTerm {
-  term: string;
-  /** neighbor: sinônimo do Thesaurus de outra raiz (synonym é o sinônimo do corpus, candidato a cabeça);
-   *  family: prefixado ou derivado do termo digitado (outro conceito da mesma raiz). */
-  kind: "typed" | "glossary" | "synonym" | "variant" | "alias" | "expansion" | "neighbor" | "family" | "sister" | "qualified";
-  /** De qual candidato a cabeça a forma veio (o próprio termo, se for candidato). */
-  of: string;
-  /** Parágrafos com o termo nas obras selecionadas. */
-  docs: number | null;
-  checked: boolean;
-  contextual?: boolean;
-}
 
 /** Porteira: o que a busca usaria para um termo (consulta léxica e formas do Thesaurus). */
 export interface SearchPreview {
@@ -960,6 +947,8 @@ export interface Settings {
   fieldOff?: string[];
   /** A Família que a porteira mostrou (1.4.149): com a ideia, a camada Família do funil. */
   familyForms?: string[];
+  /** 1.5.037 (ADR 0003, etapa 4): o campo de cada conceito confirmado na porteira (relação, «cada conceito»). */
+  concepts?: ConceptAnswer[];
   /** Quantas formas da Família Léxica o funil lê como apoio (padrão: 12). */
   familyMax?: number;
   /** Glossário do MainServer: desligado, só entradas canônicas (conferidas no corpus) ou completo (como antes). */
@@ -1016,7 +1005,7 @@ export interface Settings {
   encMode?: EncMode;
   /** Só no envio: a leitura da consulta confirmada na porteira. */
   queryPlan?: QueryPlan;
-  /** Só no envio (porteira em Auto): os termos marcados que a busca léxica soma ao termo-cabeça. */
+  /** Só nos relatórios antigos (a porteira em Auto saiu na 1.5.038). */
   searchTerms?: string[];
   /** Só no envio: o que entrou na porteira e por que mudou (card «Termos da pesquisa»). */
   porteiraTyped?: string;
@@ -1131,3 +1120,6 @@ export interface RuntimeMetrics {
     llm: EndpointTelemetry;
   };
 }
+
+/** Um conceito como a porteira o confirmou (ADR 0003): a acepção, os termos de apoio e os deixados de fora. */
+export interface ConceptAnswer { termo: string; acepcao?: string; apoio: string[]; fora: string[] }

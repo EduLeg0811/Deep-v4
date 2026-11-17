@@ -5,6 +5,7 @@ são serviços prontos do MainServer (ver D:\\APPS\\SIMPLE\\MainServer\\docs\\RO
 """
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import hashlib
 import json
@@ -16,6 +17,7 @@ import time
 from collections import deque
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from concurrent.futures import TimeoutError as FuturesTimeout
+from pathlib import Path
 from typing import Any, Callable, Literal, TypeVar
 
 import requests
@@ -744,6 +746,44 @@ def _cache_get(payload: dict[str, Any]) -> dict[str, Any] | None:
         return val
     except (OSError, ValueError):
         return None
+
+
+def migrate_legacy_cache(root: Any = None) -> dict[str, int]:
+    """1.5.034: passa de uma vez os .json soltos do cache antigo do LLM (`<2 letras>/<chave>.json`) para a tabela
+    `llm_cache` e apaga os arquivos. A leitura sob demanda (`_cache_get`) só copiava o que era pedido de novo e nunca
+    apagava: milhares de arquivos ficavam. O vencido é só apagado; o que a tabela já tem não é sobrescrito."""
+    base = Path(root) if root is not None else LLM_CACHE_DIR
+    out = {"moved": 0, "expired": 0, "failed": 0}
+    if not base.is_dir():
+        return out
+    oldest = time.time() - LLM_CACHE_TTL_DAYS * 86400
+    try:
+        con = _dcache()
+    except (sqlite3.Error, OSError):
+        log.warning("Cache do LLM: migração dos .json adiada (banco indisponível)", exc_info=True)
+        return out
+    for path in base.glob("??/*.json"):
+        try:
+            mtime = path.stat().st_mtime
+            if mtime < oldest:
+                path.unlink()
+                out["expired"] += 1
+                continue
+            val = json.loads(path.read_text(encoding="utf-8"))
+            with con:
+                con.execute("INSERT OR IGNORE INTO llm_cache (key, value, ts) VALUES (?, ?, ?)",
+                            (path.stem, json.dumps(val, ensure_ascii=False), mtime))
+            path.unlink()
+            out["moved"] += 1
+        except (OSError, ValueError, sqlite3.Error):
+            out["failed"] += 1
+    for d in base.glob("??"):
+        with contextlib.suppress(OSError):
+            d.rmdir()  # só as pastas que ficaram vazias
+    if out["moved"] or out["expired"] or out["failed"]:
+        log.info("Cache do LLM: %d .json passados ao SQLite, %d vencidos apagados, %d com falha",
+                 out["moved"], out["expired"], out["failed"])
+    return out
 
 
 def _cache_put(payload: dict[str, Any], data: dict[str, Any]) -> None:

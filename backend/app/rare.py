@@ -263,9 +263,29 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
         syn_f = ex.submit(synonyms, term, "", sources, have_base, cache=cache, excerpts=excerpts, st=st, errors=syn_err)
         acep_f = ex.submit(lambda: acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache))
         rad, syn, acep = rad_f.result(), syn_f.result(), acep_f.result()
-    return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": syn, "formDisplay": shown, **rad,
-            **({"acepcoes": acep} if acep else {}),
-            **({"aiError": "Ampliação por IA indisponível; exibindo apenas o Thesaurus local."} if syn_err else {})}
+    out = {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": syn, "formDisplay": shown, **rad,
+           **({"acepcoes": acep} if acep else {}),
+           **({"aiError": "Ampliação por IA indisponível; exibindo apenas o Thesaurus local."} if syn_err else {})}
+    out["triage"] = _triage(term, out, sources, acep, excerpts)
+    return out
+
+
+def _triage(term: str, preview: dict[str, Any], sources: list[str], acep: dict[str, Any] | None,
+            excerpts: list[str]) -> dict[str, Any] | None:
+    """ADR 0003, etapa 1: a triagem dos candidatos em sombra (só devolvida e registrada; a tela e a busca não mudam).
+    O sentido de referência é a acepção que a IA propõe, ou o primeiro trecho do corpus com o termo."""
+    from . import triagem
+
+    if acep:
+        a = acep["lista"][acep.get("estudada") or 0]
+        sense = f"{a['rotulo']}: {a['descricao']}"
+    else:
+        sense = excerpts[0] if excerpts else ""
+    try:
+        return triagem.triage(term, triagem.candidates_of(preview), sources, sense=sense, term_docs=preview.get("docs"))
+    except Exception:  # noqa: BLE001 — em sombra: nunca derruba a porteira
+        log.warning("Triagem da porteira falhou para %r", term, exc_info=True)
+        return None
 
 
 def _radical(term: str, sources: list[str], seen: set[str], forms: list[dict[str, Any]]) -> dict[str, Any]:

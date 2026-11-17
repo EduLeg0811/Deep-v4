@@ -24,3 +24,6 @@ benchmarks/*/
 
 # cache de grafia do Thesaurus: o app o recalcula e regrava (thesaurus/hyphen.py)
 data/thesaurus_spelling.json
+
+# handoffs de sessão do Claude Code (notas locais, não vão ao git)
+.claude/handoffs/

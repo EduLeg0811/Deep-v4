@@ -1,6 +1,6 @@
 import type { GlossaryOption } from "../components/TermChoice";
 import type { api } from "./api";
-import type { AutoTerm, Cohesion, CorpusMatchOption, MultiMode, Presence, QueryPlan, SearchPreview } from "./types";
+import type { Cohesion, CorpusMatchOption, MultiMode, Presence, QueryPlan, SearchPreview } from "./types";
 
 export type CheckResult = Awaited<ReturnType<typeof api.checkTerm>>;
 
@@ -15,7 +15,7 @@ export interface PorteiraFieldPrompt {
   seq: number;
   term: string;
   sources: string[];
-  args: [MultiMode | undefined, string[] | undefined, string[] | undefined];
+  args: [MultiMode | undefined, string[] | undefined];
 }
 
 export interface PorteiraChoice {
@@ -27,11 +27,8 @@ export interface PorteiraChoice {
   multi?: string[];
   cohesion?: Cohesion | null;
   joined?: boolean;
-  autoNext?: { head: string; terms: AutoTerm[] } | null;
-  auto?: { head: string; terms: AutoTerm[] };
   plan?: QueryPlan | null;
   presence?: { docs: number; corpus: number } | null;
-  answered?: boolean;
   readMissed?: boolean;
 }
 
@@ -73,7 +70,6 @@ export type PorteiraAction =
   | { type: "UPDATE_MATCH"; patch: Partial<PorteiraMatch> }
   | { type: "CLOSE_MATCH" }
   | { type: "OPEN_CHOICE"; choice: PorteiraChoice; clearPreview?: boolean }
-  | { type: "PROMOTE_AUTO"; auto: { head: string; terms: AutoTerm[] }; answered: boolean }
   | { type: "SET_PREVIEW"; preview: Record<string, SearchPreview> }
   | { type: "CLOSE_CHOICE" }
   | { type: "OPEN_FIELD"; field: PorteiraFieldPrompt }
@@ -117,19 +113,6 @@ export function porteiraReducer(state: PorteiraState, action: PorteiraAction): P
         choice: action.choice,
         preview: action.clearPreview ? undefined : state.preview,
       };
-    case "PROMOTE_AUTO":
-      return state.choice
-        ? {
-            ...state,
-            choice: {
-              typed: state.choice.typed,
-              spell: state.choice.spell,
-              options: [],
-              auto: action.auto,
-              answered: action.answered,
-            },
-          }
-        : state;
     case "SET_PREVIEW":
       return { ...state, preview: action.preview };
     case "CLOSE_CHOICE":

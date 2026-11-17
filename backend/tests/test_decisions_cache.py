@@ -170,3 +170,27 @@ def test_respostas_vencidas_sao_apagadas_e_o_relatorio_nao_conta_chamada_so_do_c
 
     contextvars.copy_context().run(run)
     assert ms.decisions_summary(calls)["calls"] == 1 and ms.decisions_summary(calls)["cached"] == 1
+
+
+def test_migracao_dos_json_antigos_do_llm(tmp_path, monkeypatch):
+    """1.5.034: os .json soltos vão para a tabela e são apagados; o vencido só é apagado; a tabela não é sobrescrita."""
+    import json
+    import os
+    import time
+
+    monkeypatch.setattr(ms, "LLM_CACHE_DIR", tmp_path)
+    payload = {"model": "m", "systemPrompt": "s", "messages": [], "reasoningEffort": "low"}
+    key = ms._llm_cache_key(payload)
+    fresh = tmp_path / key[:2] / f"{key}.json"
+    fresh.parent.mkdir()
+    fresh.write_text(json.dumps({"content": "guardada"}), encoding="utf-8")
+    old = tmp_path / "ff" / ("f" * 64 + ".json")
+    old.parent.mkdir()
+    old.write_text(json.dumps({"content": "velha"}), encoding="utf-8")
+    past = time.time() - (ms.LLM_CACHE_TTL_DAYS + 1) * 86400
+    os.utime(old, (past, past))
+
+    assert ms.migrate_legacy_cache() == {"moved": 1, "expired": 1, "failed": 0}
+    assert not fresh.exists() and not old.exists() and not old.parent.exists()
+    assert ms._json_cache_get(payload) == {"content": "guardada"}
+    assert ms.migrate_legacy_cache() == {"moved": 0, "expired": 0, "failed": 0}  # nada a fazer na 2ª vez

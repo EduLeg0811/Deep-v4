@@ -52,3 +52,39 @@ def test_cancelada_descarta_tarefas_pendentes(tmp_path, monkeypatch):
     time.sleep(0.2)
     assert job.status == "cancelled"
     assert started == [0]  # só a que já rodava; as 4 pendentes foram descartadas
+
+
+def test_snapshot_serializado_e_reaproveitado_ate_mudar():
+    """1.5.034: o SSE reaproveita o snapshot serializado enquanto nada muda; o status entra na chave."""
+    from app import pipeline
+
+    job = pipeline.Job("proéxis", {})
+    calls = []
+    real = job.snapshot
+    job.snapshot = lambda full=True: calls.append(full) or real(full)
+    a = job.snapshot_json(True)
+    assert job.snapshot_json(True) is a and calls == [True]
+    job.status = "done"  # o fim muda o status antes de subir a versão
+    assert '"status": "done"' in job.snapshot_json(True) and len(calls) == 2
+    job.touch_result()
+    job.snapshot_json(True)
+    assert len(calls) == 3
+
+
+def test_pesquisa_nao_gravada_sai_da_memoria_depois_de_uma_hora():
+    from datetime import datetime, timedelta
+
+    from app import pipeline
+
+    old, recent, running = (pipeline.Job(t, {}) for t in ("a", "b", "c"))
+    now = datetime.now()
+    old.status, old.finished_at = "error", (now - timedelta(hours=2)).isoformat(timespec="seconds")
+    recent.status, recent.finished_at = "error", (now - timedelta(minutes=5)).isoformat(timespec="seconds")
+    for j in (old, recent, running):
+        pipeline.JOBS[j.id] = j
+    try:
+        pipeline._prune_unsaved(now)
+        assert old.id not in pipeline.JOBS and recent.id in pipeline.JOBS and running.id in pipeline.JOBS
+    finally:
+        for j in (old, recent, running):
+            pipeline.JOBS.pop(j.id, None)

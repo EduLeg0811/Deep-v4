@@ -15,7 +15,6 @@ from typing import Any
 
 from . import mainserver as ms
 from .config import DEFAULTS, effort_for, role_model
-from .run_common import FAMILY_MAX
 from .textutil import is_boolean, norm
 
 log = logging.getLogger("deepresearch.speller")
@@ -364,8 +363,8 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
                         st: dict[str, Any] | None = None) -> dict[str, Any]:
     """Porteira ortográfica + escolha (glossário e sinônimos do corpus) sobre o termo já corrigido; a ordem das
     opções é decidida pela Decisions API (`rank_choice`). `porteira` (Ajustes › Busca nas obras): «grafia» só
-    corrige; «variantes» também oferece o glossário e os sinônimos; «auto» ainda devolve em `auto` a lista completa
-    de termos (ver `auto_terms`), em que o usuário escolhe o termo-cabeça e o conjunto de busca. `interpret_query`:
+    corrige; «variantes» também oferece o glossário e os sinônimos («auto», a porteira em Auto que a 1.5.038 tirou,
+    vale como «variantes»: ADR 0003). `interpret_query`:
     a IA lê o que a consulta pede (`plan`, ver interpret.plan). `st`: os Ajustes com os modelos da porteira (corretor e
     leitura da consulta)."""
     from . import interpret
@@ -415,176 +414,6 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
                     out["plan"]["togetherAll"] = interpret.together(out["plan"]["conceitos"], [])
         except FuturesTimeout:
             log.warning("Leitura da consulta passou de %.0f s; seguindo sem ela", interpret.DEADLINE)
-    # Auto: a lista de termos da frase digitada; com conceitos sem conector, ela fica para quando o usuário escolhe
-    # a frase como um termo só (a porteira pergunta primeiro como pesquisar)
-    if porteira == "auto" and (not parts or (out["multi"] or {}).get("joined")):
-        family_max = max(1, int((st or {}).get("familyMax") or FAMILY_MAX))
-        out["auto"] = auto_terms(out["term"], g, sources or [], family_max=family_max)
-    return out
-
-
-AUTO_KINDS = ("variant", "alias", "expansion", "synonym")  # formas do tesauro oferecidas no modo Auto
-AUTO_CHECKED = ("typed", "variant", "alias", "expansion")  # marcadas de início: o mesmo conceito
-AUTO_PER_HEAD = 10
-AUTO_MAX = 36
-FAMILY_KINDS = ("prefixed", "compound", "derived")  # Família: outros conceitos da mesma raiz, oferecidos desmarcados
-FAMILY_MIN_DOCS = 2
-FAMILY_TAIL = 8  # composto com mais que isto além da raiz é junção de palavras («assediadoreslideres»), não derivado
-ROOT_MIN = 5  # raiz mais curta que isto acharia palavras sem parentesco
-ROOT_HEADS = 30  # cabeças da mesma raiz contadas nas obras (as de mais parágrafos no corpus)
-
-
-def _tail(head: str, form: str) -> int:
-    """Letras do derivado além do radical comum com a cabeça: assédio → assediadoras = 6 («adoras»)."""
-    a, b = norm(head), norm(form)
-    n = 0
-    while n < min(len(a), len(b)) and a[n] == b[n]:
-        n += 1
-    return len(b) - n
-
-
-def _root_heads(head: str, sources: list[str]) -> list[dict[str, Any]]:
-    """Termos-cabeça do tesauro da mesma raiz (Assistência → Interassistência, Interassistenciologia; Soma → Psicossoma):
-    são verbetes próprios, por isso podem ser cabeças ligadas ao termo-base. Só os de uma palavra, com a grafia do
-    tesauro e os parágrafos nas obras dadas."""
-    from .family import ROOT_MIN as FAM_ROOT_MIN, parse_prefixes
-    from .thesaurus import service
-
-    th = service.current()
-    if not len(th):
-        return []
-    root = re.sub(r"[aeiou]+$", "", head)
-    if len(root) >= ROOT_MIN:
-        cands = [k for k in th.terms if " " not in k and k != head and root in k and th.resolve(k) != head]
-    elif " " not in head and len(head) >= FAM_ROOT_MIN:
-        ends = {head, head + "s"}
-        cands = [
-            k for k in th.terms
-            if " " not in k and k != head and th.resolve(k) != head
-            and any(k.endswith(t) and len(k) > len(t) and parse_prefixes(k[:-len(t)], t) is not None for t in ends)
-        ]
-    else:
-        return []
-    found = sorted(cands, key=lambda k: -int(th.terms[k].get("docs") or 0))[:ROOT_HEADS]
-    if not found:
-        return []
-    counts = service._corpus().scoped_counts(found, sources) if sources else {k: th.terms[k].get("docs") for k in found}
-    return [{"term": th.terms[k]["term"], "kind": "family", "docs": counts.get(k)} for k in found]
-
-
-def auto_terms(typed: str, glossary: dict[str, Any] | None, sources: list[str],
-               family_max: int = FAMILY_MAX) -> dict[str, Any] | None:
-    """Porteira em Auto: todos os termos que a busca poderia usar, com os parágrafos de cada um nas obras
-    selecionadas. Os candidatos a termo-cabeça (o digitado, as entradas do glossário e os sinônimos do corpus) e as
-    formas do tesauro de cada um (variantes, siglas, expansões e, como «neighbor», sinônimos de outra raiz;
-    `of` = de qual candidato).
-    A Família do digitado (prefixados e derivados e as cabeças da mesma raiz, `family`) vem por último e desmarcada; os compostos que são
-    junção de palavras ficam de fora (`FAMILY_TAIL`).
-    `head`: o candidato sugerido como cabeça (o recomendado pela escolha do glossário). None se não há o que escolher."""
-    from .run_common import variant_kind
-    from .thesaurus import service
-
-    opts = (glossary or {}).get("options") or []
-    heads = [{"term": typed, "kind": "typed"}] + [
-        {"term": o["term"], "kind": "synonym" if o.get("kind") == "synonym" else "glossary",
-         **({"contextual": True} if o.get("contextual") else {})} for o in opts]
-    seen = {norm(h["term"]) for h in heads}
-    rows: list[dict[str, Any]] = []
-    for h in heads:
-        rows.append({**h, "of": h["term"], "docs": None})
-        try:
-            look = service.lookup(h["term"], sources)
-        except Exception:  # noqa: BLE001  (sem tesauro, só os candidatos)
-            log.warning("Formas do tesauro indisponíveis para a porteira", exc_info=True)
-            continue
-        if not look.get("found"):
-            if h["kind"] == "typed" and len(h["term"].split()) > 1:
-                # locução fora do Thesaurus: as flexões que o corpus usa («conscins lúcidas») entram como variantes
-                from .compound import locution_forms
-
-                for f in locution_forms(h["term"], sources):
-                    if norm(f) not in seen and len(rows) < AUTO_MAX:
-                        seen.add(norm(f))
-                        rows.append({"term": f, "kind": "variant", "docs": None, "of": h["term"]})
-                rows.extend(_sister_rows(h["term"], sources, seen))
-            continue
-        if look.get("docs") is not None:
-            rows[-1]["docs"] = look["docs"]
-        # sinônimo do tesauro (outra raiz) vira «neighbor», para não se confundir com o sinônimo do corpus (candidato);
-        # derivados e especialidades marcados em `variant` pertencem à Família, nunca ao núcleo, e ruídos saem
-        forms = [{"term": f["form"], "kind": "neighbor" if g["kind"] == "synonym" else g["kind"], "docs": f.get("docs")}
-                 for g in look.get("groups") or [] for f in g["forms"]
-                 if variant_kind(h["term"], f, g["kind"]) in AUTO_KINDS
-                 and not any(c.isdigit() for c in f["form"])]
-        forms.sort(key=lambda f: -(f["docs"] or 0))
-        n = 0
-        for f in forms:
-            if n < AUTO_PER_HEAD and norm(f["term"]) not in seen and len(rows) < AUTO_MAX:
-                seen.add(norm(f["term"]))
-                rows.append({**f, "of": h["term"]})
-                n += 1
-        if h["kind"] == "typed":  # a família só do termo digitado: a das outras cabeças alongaria demais a lista
-            fam = [{"term": f["form"], "kind": "family", "docs": f.get("docs")}
-                   for g in look.get("groups") or [] for f in g["forms"]
-                   if (f.get("docs") or 0) >= FAMILY_MIN_DOCS and not any(c.isdigit() for c in f["form"])
-                   and ((vk := variant_kind(h["term"], f, g["kind"])) in ("prefixed", "derived")
-                        or (vk == "compound" and _tail(look.get("head") or h["term"], f["form"]) <= FAMILY_TAIL))]
-            try:
-                fam += [f for f in _root_heads(look.get("head") or norm(h["term"]), sources)
-                        if (f["docs"] or 0) >= FAMILY_MIN_DOCS]
-            except Exception:  # noqa: BLE001  (sem as contagens, a família fica só com as formas)
-                log.warning("Cabeças da mesma raiz indisponíveis para a porteira", exc_info=True)
-            fam.sort(key=lambda f: -(f["docs"] or 0))
-            for f in fam[:max(1, family_max)]:
-                if norm(f["term"]) not in seen:
-                    seen.add(norm(f["term"]))
-                    rows.append({**f, "of": h["term"]})
-    missing = [r["term"] for r in rows if r["docs"] is None]
-    if missing:
-        try:
-            counts = service._corpus().scoped_counts(missing, sources)
-            for r in rows:
-                if r["docs"] is None and r["term"] in counts:
-                    r["docs"] = counts[r["term"]]
-        except Exception:  # noqa: BLE001  (sem contagem, a linha fica sem número)
-            log.warning("Contagens da porteira indisponíveis", exc_info=True)
-    if len(rows) < 2:
-        return None
-    try:  # as formas do tesauro vêm sem acento («assedios»): a grafia que o corpus usa («assédios»)
-        spelled = corpus_spellings([r["term"] for r in rows if r["kind"] != "typed" and r["term"] == norm(r["term"])],
-                                   sources)
-        for r in rows:
-            r["term"] = spelled.get(r["term"], r["term"])
-    except Exception:  # noqa: BLE001  (sem a grafia do corpus, fica a do tesauro)
-        log.warning("Grafias do corpus indisponíveis para a porteira", exc_info=True)
-    first = typed if not glossary or glossary.get("typedFirst") else opts[0]["term"]
-    for r in rows:
-        # o digitado e as variantes e siglas dele ficam marcados mesmo com outra cabeça: é o termo do usuário
-        r["checked"] = r["kind"] in AUTO_CHECKED and r["of"] in (first, typed) or r["term"] == first or bool(r.pop("strong", None))
-    return {"head": first, "terms": rows}
-
-
-def _sister_rows(typed: str, sources: list[str], seen: set[str]) -> list[dict[str, Any]]:
-    """Expressões irmãs de uma locução fora do Thesaurus (compound.sister_phrases): marcadas de início as do mesmo
-    complemento com outro núcleo que têm ao menos um quarto dos parágrafos da locução."""
-    from .compound import SISTER_MIN, count, sister_phrases
-
-    try:
-        found = sister_phrases(typed, sources)
-        if not found:
-            return []
-        ids = list(sources)
-        phrase = sum(count(f'"{typed}"', sid) for sid in ids) if ids else 0
-    except Exception:  # noqa: BLE001  (sem as irmãs, a lista segue)
-        log.warning("Expressões irmãs indisponíveis para a porteira", exc_info=True)
-        return []
-    floor = max(SISTER_MIN, -(-phrase // 4))
-    out = []
-    for x in found:
-        if norm(x["term"]) not in seen:
-            seen.add(norm(x["term"]))
-            out.append({"term": x["term"], "kind": x["kind"], "docs": x["docs"], "of": typed,
-                        **({"strong": True} if x["kind"] == "sister" and x["docs"] >= floor else {})})
     return out
 
 

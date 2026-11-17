@@ -1,6 +1,7 @@
-import type { GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, AutoTerm, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
+import type { GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
 import { registerFormDisplay } from "./forms";
+import type { Triage } from "../components/porteira/concept";
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -19,8 +20,7 @@ async function json<T>(res: Response): Promise<T> {
   return data as T;
 }
 
-/** O campo semântico de um termo na porteira (POST /api/term-field). */
-export interface TermField {
+/** O campo semântico de um termo na porteira (POST /api/term-field). */export interface TermField {
   term: string;
   docs: number;
   forms: { form: string; layer: "nucleo" | "familia" | "vizinhanca" | "radical"; origin: string; docs: number; inflection?: boolean;
@@ -35,6 +35,8 @@ export interface TermField {
   acepcoes?: { lista: { rotulo: string; descricao: string }[]; estudada: number };
   /** 1.5.025: aviso discreto quando a ampliação por IA falhou parcialmente. */
   aiError?: string;
+  /** 1.5.035 (ADR 0003): a triagem dos candidatos na chamada com a IA (mesmo, vizinho, fora, incerto, contido). */
+  triage?: Triage | null;
 }
 
 export type TemplateKind = "caderno" | "megacons";
@@ -78,7 +80,6 @@ export const api = {
       glossary: { original: string; typedFirst?: boolean; typedReason?: "contextual"; options: { term: string; note: string; recommended: boolean; kind?: "glossary" | "synonym"; contextual?: boolean }[] } | null;
       multi: { parts: string[]; cohesion?: Cohesion | null; joined?: boolean } | null;
       cohesion?: Cohesion | null;
-      auto?: { head: string; terms: AutoTerm[] } | null;
       presence?: Presence | null;
       plan?: QueryPlan | null;
     }>(r)),

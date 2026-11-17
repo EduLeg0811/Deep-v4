@@ -66,6 +66,10 @@ def test_sinonimos_de_cada_conceito_uma_vez_para_todos(monkeypatch):
     monkeypatch.setattr(rare, "field_synonyms", syn)
     monkeypatch.setattr(run_multi, "thesaurus_funnel_forms", lambda *a, **k: [])
     monkeypatch.setattr(rare, "is_rare", lambda forms, ids: (False, 0))
+    from app import triagem  # 1.5.037: a triagem do conceito (testada em test_triagem) deixa tudo passar aqui
+
+    monkeypatch.setattr(triagem, "concept_field",
+                        lambda p, syn, ids, **k: {"synonyms": syn, "off": set(), "info": {"from": "triagem"}})
 
     class Run(MultiSteps, SideSteps):
         st, parts, plan = {}, ["Cadeira", "Mesa"], {"intencao": "móveis"}

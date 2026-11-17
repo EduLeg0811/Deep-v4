@@ -7,6 +7,8 @@ tudo de novo) e as pesquisas são apagadas do histórico depois de copiadas (use
     python scripts/benchmark.py run base                 # linha de base
     python scripts/benchmark.py run esforco-medio        # depois de uma mudança
     python scripts/benchmark.py compare base esforco-medio
+    python scripts/benchmark.py run p-todos --only Proéxis Cosmoética Holomemória --porteira todos
+    python scripts/benchmark.py run p-triagem --only Proéxis Cosmoética Holomemória --porteira triagem
 
 Precisa do backend (8020) e do MainServer no ar. Cada termo custa uma pesquisa real (~25 s, ~45 mil tokens).
 """
@@ -51,8 +53,30 @@ def slug(term: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", term.lower().encode("ascii", "ignore").decode()).strip("-") or "termo"
 
 
-def run_one(term: str, extra: dict[str, Any], dest: Path, keep: bool, overrides: dict[str, Any]) -> dict[str, Any]:
-    job = requests.post(f"{API}/research", json={"term": term, **BASE_SETTINGS, **overrides, **extra}, timeout=30)
+def porteira(term: str, mode: str, sources: list[str], dest: Path) -> dict[str, Any]:
+    """O que a porteira mandaria à pesquisa (ADR 0003, etapa 2). O campo vem do `term-field` com a IA e o cache
+    ligado, para as duas rodadas lerem os mesmos candidatos; a diferença fica só na triagem.
+    «todos»: todos os sinônimos da IA marcados, nada desmarcado. «triagem»: as formas «fora» desmarcadas."""
+    got = requests.post(f"{API}/term-field", json={"term": term, "sources": sources, "llmCache": True, "ai": True},
+                        timeout=300)
+    got.raise_for_status()
+    prev = got.json()
+    tri = prev.get("triage") or {}
+    (dest / f"{slug(term)}.porteira.json").write_text(json.dumps(prev, ensure_ascii=False, indent=1), encoding="utf-8")
+    syn = [x["form"] for x in prev.get("synonyms") or [] if x.get("form")]
+    if mode == "triagem" and "triage" not in prev:  # backend anterior à triagem (1.5.031): a rodada sairia igual
+        raise RuntimeError(f"{term}: o term-field de {API} não devolveu a triagem; reinicie o backend")
+    if mode == "todos":
+        return {"fieldForms": syn}
+    off = sorted(f for f, c in (tri.get("classes") or {}).items() if c == "fora")
+    return {"fieldForms": [f for f in syn if f not in off], "fieldOff": off}
+
+
+def run_one(term: str, extra: dict[str, Any], dest: Path, keep: bool, overrides: dict[str, Any],
+            gate: str = "", sources: list[str] | None = None) -> dict[str, Any]:
+    chosen = porteira(term, gate, sources or [], dest) if gate else {}
+    job = requests.post(f"{API}/research", json={"term": term, **BASE_SETTINGS, **overrides, **chosen, **extra},
+                        timeout=30)
     job.raise_for_status()
     jid = job.json()["id"]
     t0 = time.time()
@@ -67,7 +91,10 @@ def run_one(term: str, extra: dict[str, Any], dest: Path, keep: bool, overrides:
     if not keep:
         requests.delete(f"{API}/research/{jid}", timeout=30)
     print(f"  {term}: {data.get('status')}", flush=True)
-    return metrics(data)
+    row = metrics(data)
+    if gate:
+        row.update(gate=gate, fieldForms=len(chosen.get("fieldForms") or []), fieldOff=chosen.get("fieldOff") or [])
+    return row
 
 
 def _first_para(md: str, heading: str) -> str:
@@ -143,23 +170,25 @@ def parse_overrides(pairs: list[str] | None) -> dict[str, Any]:
     return out
 
 
-def cmd_run(label: str, keep: bool, only: list[str] | None, overrides: dict[str, Any]) -> None:
+def cmd_run(label: str, keep: bool, only: list[str] | None, overrides: dict[str, Any], gate: str = "") -> None:
     dest = OUT / label
     dest.mkdir(parents=True, exist_ok=True)
     try:
         requests.get(f"{API}/health", timeout=10).raise_for_status()
     except Exception as exc:  # noqa: BLE001
         sys.exit(f"Backend indisponível em {API}: {exc}")
-    known = set(requests.get(f"{API}/options", timeout=30).json().get("settingsKeys") or [])
+    opts = requests.get(f"{API}/options", timeout=30).json()
+    known = set(opts.get("settingsKeys") or [])
+    sources = list(((opts.get("defaults") or {}).get("sources")) or [])
     unknown = sorted(k for k in overrides if known and k not in known)
     if unknown:  # Ajuste retirado ou com erro de digitação: o backend o ignoraria em silêncio
         print(f"Aviso: o backend não conhece {', '.join(unknown)}; a rodada segue sem esses ajustes.", flush=True)
     terms = [t for t in TERMS if not only or t[0] in only]
     print(f"Rodada «{label}»: {len(terms)} termos" + (f" · ajustes {overrides}" if overrides else ""), flush=True)
     with ThreadPoolExecutor(PARALLEL) as ex:
-        rows = list(ex.map(lambda t: run_one(t[0], t[1], dest, keep, overrides), terms))
+        rows = list(ex.map(lambda t: run_one(t[0], t[1], dest, keep, overrides, gate, sources), terms))
     (dest / "summary.json").write_text(json.dumps({"label": label, "when": time.strftime("%Y-%m-%d %H:%M"),
-                                                   "overrides": overrides, "rows": rows},
+                                                   "overrides": overrides, "gate": gate, "rows": rows},
                                                   ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Gravado em {dest}")
 
@@ -212,13 +241,15 @@ def main() -> None:
     r.add_argument("label")
     r.add_argument("--keep", action="store_true", help="mantém as pesquisas no histórico do app")
     r.add_argument("--only", nargs="*", help="só estes termos")
+    r.add_argument("--porteira", choices=("todos", "triagem"), default="",
+                   help="passa pela porteira antes (ADR 0003): todos os sinônimos, ou sem as formas «fora» da triagem")
     r.add_argument("--set", nargs="*", dest="overrides", metavar="CHAVE=VALOR", help="ajustes desta rodada")
     c = sub.add_parser("compare")
     c.add_argument("a")
     c.add_argument("b")
     args = p.parse_args()
     if args.cmd == "run":
-        cmd_run(args.label, args.keep, args.only, parse_overrides(args.overrides))
+        cmd_run(args.label, args.keep, args.only, parse_overrides(args.overrides), args.porteira)
     else:
         cmd_compare(args.a, args.b)
 
