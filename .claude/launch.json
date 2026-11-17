@@ -15,6 +15,12 @@
       "env": { "MAINSERVER_URL": "http://127.0.0.1:8000" }
     },
     {
+      "name": "rotular",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "backend/tools/rotular.py", "--port", "8030"],
+      "port": 8030
+    },
+    {
       "name": "frontend-verify",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--port", "5191", "--strictPort"],

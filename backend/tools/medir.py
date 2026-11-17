@@ -15,10 +15,13 @@ import re
 import sys
 import time
 import urllib.request
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 API = "http://127.0.0.1:8021"
+# as abas escolhíveis (app.cards.ABAS_ESCOLHA), copiadas para a ferramenta não importar o backend
+ABAS_ESCOLHA = ("dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "verbetes", "pensatas", "grafo")
 
 
 def call(path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -36,6 +39,39 @@ def card(m: dict[str, Any]) -> dict[str, Any]:
             **({"removed": m["synonymsRemoved"]} if m.get("synonymsRemoved") else {})}
 
 
+_T = re.compile(r"\bT\d+\b")
+
+
+def cites_in(obj: Any) -> set[str]:
+    """Os [T#] citados em qualquer texto dentro de `obj` (o card, o dossiê, a Sistematização inteira)."""
+    if isinstance(obj, str):
+        return set(_T.findall(obj))
+    if isinstance(obj, dict):
+        return set().union(*(cites_in(v) for k, v in obj.items() if k not in ("focus", "citations")), set())
+    if isinstance(obj, list):
+        return set().union(*(cites_in(v) for v in obj), set())
+    return set()
+
+
+def origins(slot: dict[str, Any], canon: dict[str, Any]) -> dict[str, Any]:
+    """ADR 0004, fase 0: os trechos citados por card de conteúdo, a sobreposição entre eles (comuns ÷ menor) e a
+    origem (via) dos trechos na canônica e entre os citados."""
+    via = {str(it.get("id")): str(it.get("via") or "?") for it in canon.get("items") or []}
+    content: dict[str, set[str]] = {k: cites_in(v.get("content") or "") for k, v in (slot.get("modules") or {}).items()
+                                    if isinstance(v, dict)}
+    content["dossie"] = cites_in(slot.get("dossie") or "")
+    content["sistematizacao"] = cites_in(slot.get("sistematizacao") or {})
+    content = {k: v for k, v in content.items() if v}
+    keys = sorted(content)
+    overlap = {f"{a}~{b}": round(len(content[a] & content[b]) / min(len(content[a]), len(content[b])), 2)
+               for i, a in enumerate(keys) for b in keys[i + 1:] if content[a] & content[b]}
+    cited = set().union(*content.values(), set())
+    count = lambda ids: dict(sorted(Counter(via.get(t, "?") for t in ids).items()))  # noqa: E731
+    return {"citadosPorCard": {k: sorted(v, key=lambda t: int(t[1:])) for k, v in content.items()},
+            "sobreposicao": dict(sorted(overlap.items(), key=lambda x: -x[1])),
+            "origemCanonica": count(via), "origemCitados": count(cited)}
+
+
 def concept(slot: dict[str, Any]) -> dict[str, Any]:
     canon = slot.get("canon") or {}
     st = canon.get("stats") or {}
@@ -46,7 +82,9 @@ def concept(slot: dict[str, Any]) -> dict[str, Any]:
             "dossie": {"chars": len(dossie), "cited": len(set(re.findall(r"T\d+", dossie))),
                        "note": slot.get("dossieNote") or None},
             "cards": {k: card(v) for k, v in (slot.get("modules") or {}).items()},
-            "sistematizacao": bool(slot.get("sistematizacao"))}
+            "sistematizacao": bool(slot.get("sistematizacao")),
+            "cardRuns": slot.get("cardRuns"),
+            **origins(slot, canon)}
 
 
 def summary(job: dict[str, Any], wall: float) -> dict[str, Any]:
@@ -84,7 +122,8 @@ def main() -> None:
     for q in a.queries:
         term, _, mode = q.partition("|")
         for k in range(1, a.repeat + 1):
-            body: dict[str, Any] = {"term": term, "llmCache": a.cache}
+            # todas as abas (1.5.039: o padrão deixa a Compreensão, as Interrelações e outras de fora)
+            body: dict[str, Any] = {"term": term, "llmCache": a.cache, "tabs": list(ABAS_ESCOLHA)}
             if mode:
                 body["multiMode"] = mode
             t0 = time.time()
