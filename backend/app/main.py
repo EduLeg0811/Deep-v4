@@ -18,7 +18,7 @@ from pydantic import AfterValidator, BaseModel, Field, create_model
 from . import mainserver as ms
 from . import cards as cards_mod, pipeline, speller
 from .casing import normalize_term
-from .config import (AI_ROLES, DEFAULTS, EFFORTS, MAINSERVER_URL, MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED,
+from .config import (AI_ROLES, DEFAULTS, TABS_PADRAO, EFFORTS, MAINSERVER_URL, MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED,
                      REPORTS_DIR, USD_BRL, effort_ok, role_model)
 from .storage import write_json_atomic
 
@@ -170,8 +170,11 @@ class ResearchRequest(_AIRoleFields):
     displayOrder: str = "source"  # source | relevance
     sources: list[str] = Field(default_factory=lambda: list(DEFAULTS["sources"]), max_length=200)
     graphPrefetch: bool = DEFAULTS["graphPrefetch"]
-    # o Dossiê pode ser escolhido isoladamente em Aba em foco
+    # antigo «Aba em foco» (só vale sem `tabs`)
     focusTab: Literal["", "dossie", "aprof", "inter", "cosmo", "neo", "sist", "verbetes", "pensatas"] = DEFAULTS["focusTab"]
+    # Ajuste «Abas»: as abas produzidas além das essenciais (cards.ABAS_ESCOLHA)
+    tabs: list[Literal["dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "verbetes", "pensatas",
+                       "grafo"]] = Field(default_factory=lambda: list(TABS_PADRAO), max_length=20)
     showcaseTotal: int = Field(default=DEFAULTS["showcaseTotal"], ge=0, le=60)
     showcaseMode: Literal["canon", "independent"] = DEFAULTS["showcaseMode"]
     showcaseCut: int = Field(default=DEFAULTS["showcaseCut"], ge=0, le=10)
@@ -670,6 +673,10 @@ def caderno_put(job_id: JobId, payload: CadernoRequest) -> dict[str, Any]:
         data = pipeline.load_saved(job_id) or data
         data["caderno"] = {"sections": list(dict.fromkeys(payload.sections)), "counts": payload.counts,
                            **({"megacons": True} if payload.megacons else {})}
+        # aba Caderno desligada nos Ajustes: o .docx não saiu no fim da pesquisa e nasce aqui, sob demanda
+        res = data.setdefault("result", {})
+        if not res.get("docx"):
+            res["docx"] = pipeline.docx_name(str(data.get("term") or job_id))
         write_json_atomic(REPORTS_DIR / job_id / "result.json", data, indent=1)
     fresh = _refresh_outputs(job_id, data)
     return {"ok": True, "docxStale": not fresh}

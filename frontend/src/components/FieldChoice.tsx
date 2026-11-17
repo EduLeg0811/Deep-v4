@@ -1,7 +1,7 @@
 /** Porteira, «o que vamos estudar?» (ADR 0003): o termo isolado abre na tela de uma página (`porteira/ConceptConfirm`,
  *  1.5.036), que lê a triagem dos candidatos — a ideia ou só o termo, e os termos de busca agrupados em o mesmo conceito
- *  e conceitos vizinhos, cada um removível. As órbitas (porteira/FieldOrbit) ficam em «ver o campo», com o mesmo
- *  estado: três anéis em volta do termo-cabeça — as flexões e variantes (o núcleo, somado por OU), a Família Léxica
+ *  e conceitos vizinhos, cada um removível. 1.5.040: a figura das órbitas fica ao lado do resumo, com o mesmo estado e
+ *  o realce ligado; as listas completas (porteira/FieldOrbit) abrem no canto dela: três anéis em volta do termo-cabeça — as flexões e variantes (o núcleo, somado por OU), a Família Léxica
  *  (prefixados, sufixados e compostos; apoio no funil) e o Campo Semântico (sinônimos de outros radicais; apoio). Cada
  *  palavra, ou o anel inteiro, entra ou sai da busca. 1.5.038: sem a porteira em Auto e sem os três passos. */
 import { motion } from "motion/react";
@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useRef, useState, type KeyboardEv
 import { api, type TermField } from "../lib/api";
 import { fold } from "../lib/text";
 import type { ConceptAnswer } from "../lib/types";
-import { FieldOrbit, isNoisy, PorteiraCancel, type Layer, type OrbWord, type Step } from "./porteira/FieldOrbit";
+import { FieldOrbit, fieldTotals, isNoisy, OrbitFigure, PorteiraCancel, type Layer, type OrbWord, type Step } from "./porteira/FieldOrbit";
 import { ConceptConfirm } from "./porteira/ConceptConfirm";
 import { conceptGroups, triageOff, type Triage } from "./porteira/concept";
 
@@ -280,6 +280,7 @@ function Orbit({ term, sources, cache, extras, store, step, onStep, onFocusHead,
 }) {
   const f = useOrbit(term, sources, cache, extras, store, familyMax);
   const [view, setView] = useState<"resumo" | "campo">("resumo");
+  const [hover, setHover] = useState<string | null>(null);
   // o termo com mais de uma acepção no corpus: a que a pesquisa estuda (a da IA, até a pessoa escolher outra)
   const acepRow = f.acep && step !== "literal" && (
     <div className="mb-5 flex flex-wrap items-center justify-center gap-1.5 text-[13px]">
@@ -299,7 +300,11 @@ function Orbit({ term, sources, cache, extras, store, step, onStep, onFocusHead,
       <ConceptConfirm term={term} termDocs={f.thes?.docs} step={step} onStep={onStep}
         groups={conceptGroups(f.words, f.off, f.tri, f.inflections, f.autoCut)} onToggle={f.toggle}
         onConfirm={() => onAnswer(f.answer(step))} onShowField={() => setView("campo")}
-        loading={!f.thes} checking={!f.syn && !f.aiError} aiError={f.aiError} onRetryAi={f.retryAi} above={<>{above}{acepRow}</>} />
+        loading={!f.thes} checking={!f.syn && !f.aiError} aiError={f.aiError} onRetryAi={f.retryAi} above={<>{above}{acepRow}</>}
+        hover={hover} onHover={setHover} total={fieldTotals(f.words, f.off, f.thes?.docs, step, familyMax)}
+        figure={<OrbitFigure term={term} words={f.words} step={step} off={f.off} onToggle={f.toggle} onRing={f.toggleRing}
+          loading={!f.thes} loadingFam={!f.syn && !f.aiError} loadingSyn={!f.syn && !f.aiError} famCap={familyMax}
+          hover={hover} onHover={setHover} />} />
     );
   }
   return (

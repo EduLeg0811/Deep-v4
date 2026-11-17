@@ -169,16 +169,24 @@ def reads_of(key: str, cite_fallback: bool = False) -> str:
     return "thematic" if cite_fallback else "word"
 
 
-# Ajuste «Aba em foco» (focusTab, 1.4.218): com uma aba escolhida, só ela e as abas que não dependem de montagem
-# pela IA são produzidas; as outras nem carregam nem chamam a IA. Vazio = todas as abas.
-# O Dossiê foi desacoplado de ABAS_SEMPRE: nenhuma etapa de 1 conceito depende dele para rodar.
-ABAS_SEMPRE = ("geral", "lexica", "lexexp", "semantica", "base")
+# Ajuste «Abas» (tabs, 1.5.039; antes «Aba em foco», focusTab, 1.4.218): só as abas marcadas e as essenciais são
+# produzidas; as outras nem carregam nem chamam a IA. As essenciais mostram o que a pesquisa calcula de qualquer jeito
+# (ou de que as outras etapas dependem). A Relação e as Tabelas comparativas da consulta «A e B» seguem sempre.
+ABAS_SEMPRE = ("geral", "lexica", "lexexp", "semantica", "base", "thesaurus", "familia", "relatorio")
+RELACAO_SEMPRE = ("relacao", "tabelas_comparativas")  # o eixo da consulta «A e B», com ou sem a aba Compreensão
+ABAS_ESCOLHA = ("dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "verbetes", "pensatas", "grafo")
 
 
 def tab_on(aba: str, st: dict[str, Any]) -> bool:
-    """A aba é produzida nesta pesquisa (sem aba em foco, todas; com ela, a escolhida e as sempre ativas)."""
+    """A aba é produzida nesta pesquisa: as essenciais sempre; as outras, se marcadas em `tabs`. Sem `tabs` (pesquisas e
+    clientes antigos), vale o «Aba em foco»: vazio = todas; com uma aba, só ela."""
+    if aba in ABAS_SEMPRE:
+        return True
+    tabs = st.get("tabs")
+    if tabs is not None:
+        return aba in tabs
     focus = str(st.get("focusTab") or "")
-    return not focus or aba == focus or aba in ABAS_SEMPRE
+    return not focus or aba == focus
 
 
 def active_order(order: list[str], st: dict[str, Any]) -> list[str]:
@@ -188,7 +196,7 @@ def active_order(order: list[str], st: dict[str, Any]) -> list[str]:
 
 def enabled(key: str, st: dict[str, Any]) -> bool:
     """O card é produzido: a aba dele está ativa e o Ajuste dele, ligado (sem Ajuste próprio, sempre)."""
-    if not tab_on(card(key).aba, st):
+    if key not in RELACAO_SEMPRE and not tab_on(card(key).aba, st):
         return False
     name = card(key).ajuste
     if name is None:

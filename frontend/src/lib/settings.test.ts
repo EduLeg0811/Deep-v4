@@ -22,6 +22,14 @@ describe("ajustes guardados", () => {
     expect(saved().porteiraMode).toBe("variantes");
   });
 
+  it("1.5.039: a aba em foco salva vira a única aba marcada; «todas» vira o padrão novo", () => {
+    store.set("dr.settings", JSON.stringify({ focusTab: "neo" }));
+    expect(loadSettings().tabs).toEqual(["neo"]);
+    expect(saved().focusTab).toBeUndefined();
+    store.set("dr.settings", JSON.stringify({ focusTab: "" }));
+    expect(loadSettings().tabs).toEqual(["dossie", "mapa", "caderno"]);
+  });
+
   it("sem nada salvo: os padrões, e as migrações ficam marcadas como feitas", () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
     expect(store.get("dr.migr.explain")).toBe("1");

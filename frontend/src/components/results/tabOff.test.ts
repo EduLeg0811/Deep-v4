@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { tabOff } from "./TabBar";
+import type { Tab } from "./shared";
 
 // 1.5.004: as abas sem material ficam esmaecidas na barra
 describe("abas sem material", () => {
-  const ai = ["cosmo", "neo", "verbetes"] as const;
-  const base = { running: false, focus: { id: "neo", label: "Neologia" }, ai: [...ai] };
+  const base = { running: false, disabled: ["cosmo", "verbetes"] as Tab[] };
 
-  it("fora de foco, pelo ajuste de redação", () => {
-    expect(tabOff({ id: "verbetes" }, base)).toContain("Fora de foco");
+  it("desligada nos Ajustes › Abas", () => {
+    expect(tabOff({ id: "verbetes" }, base)).toContain("Ajustes › Abas");
     expect(tabOff({ id: "neo", count: 3 }, base)).toBeUndefined();
-    expect(tabOff({ id: "verbetes" }, { ...base, running: true })).toContain("«Neologia» em foco");
+    expect(tabOff({ id: "verbetes" }, { ...base, running: true })).toContain("Desligada");
   });
 
   it("vazia nesta pesquisa", () => {

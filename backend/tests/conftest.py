@@ -59,3 +59,13 @@ def default_templates(monkeypatch, tmp_path):
 
     monkeypatch.setattr(config, "CUSTOM_TEMPLATE", tmp_path / "custom" / "caderno_template.docx")
     monkeypatch.setattr(config, "CUSTOM_MEGACONS_TEMPLATE", tmp_path / "custom" / "megacons_template.docx")
+
+
+@pytest.fixture(autouse=True)
+def all_tabs(monkeypatch):
+    """Os testes das etapas rodam com todas as abas (o padrão do app, desde a 1.5.039, liga só Dossiê, Mapa e Caderno;
+    test_focus_tab confere esse padrão)."""
+    from app import cards
+    from app.config import DEFAULTS
+
+    monkeypatch.setitem(DEFAULTS, "tabs", list(cards.ABAS_ESCOLHA))

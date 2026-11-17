@@ -24,14 +24,15 @@ export interface TabSpec {
 const COUNTED: Tab[] = ["dossie", "cosmo", "neo", "aprof", "inter", "sist", "lexica", "lexexp", "semantica", "verbetes",
   "pensatas", "base"];
 
-/** O motivo de a aba ficar esmaecida, ou nada. `focus`: a aba em foco nos Ajustes e o nome dela; `ai`: as abas que só
- *  saem com a aba em foco; `alsoCounted`: outras abas cujo número diz o material nesta pesquisa; `skip`: abas sem número
- *  por outro motivo (a relação escolhida na consulta «A e B»); `failed`: abas cuja etapa deu erro. Durante a pesquisa, só
- *  o foco conta. */
-export function tabOff(t: Pick<TabSpec, "id" | "count">, o: { running: boolean; focus?: { id: string; label: string };
-  ai: Tab[]; alsoCounted?: Tab[]; skip?: Tab[]; failed?: Tab[] }): string | undefined {
-  if (o.focus && o.focus.id !== t.id && o.ai.includes(t.id))
-    return `Fora de foco: a pesquisa foi feita com a aba «${o.focus.label}» em foco (Ajustes › Redação › Aba em foco)`;
+export const TAB_OFF_MSG = "Desligada nesta pesquisa (Ajustes › Abas): marque-a e pesquise de novo para produzi-la";
+
+/** O motivo de a aba ficar esmaecida, ou nada. `disabled`: as abas desligadas nos Ajustes (› Abas) nesta pesquisa;
+ *  `alsoCounted`: outras abas cujo número diz o material nesta pesquisa; `skip`: abas sem número por outro motivo (a
+ *  relação escolhida na consulta «A e B»); `failed`: abas cuja etapa deu erro. Durante a pesquisa, só as desligadas
+ *  contam. */
+export function tabOff(t: Pick<TabSpec, "id" | "count">, o: { running: boolean; disabled?: Tab[]; alsoCounted?: Tab[];
+  skip?: Tab[]; failed?: Tab[] }): string | undefined {
+  if (o.disabled?.includes(t.id)) return TAB_OFF_MSG;
   if (o.running || o.skip?.includes(t.id)) return undefined;
   if (o.failed?.includes(t.id) && !t.count) return "A etapa falhou nesta pesquisa (o erro está no painel da pesquisa)";
   if ((COUNTED.includes(t.id) || !!o.alsoCounted?.includes(t.id)) && !t.count) return "Sem material nesta pesquisa";

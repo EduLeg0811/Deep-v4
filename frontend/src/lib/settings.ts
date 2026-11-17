@@ -1,6 +1,7 @@
 /** Ajustes da pesquisa e preferências guardados no navegador: padrões, migrações únicas e estado persistido. */
 import { useEffect, useState } from "react";
 import { oneEncyclopedia } from "./config";
+import { DEFAULT_TABS } from "./tabs";
 import type { Options, Settings } from "./types";
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,7 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sources: ["ec", "lo", "dac"], // Enciclopédia, Léxico de Ortopensatas e Dicionário de Argumentos da Conscienciologia
   encMode: "all",
   graphPrefetch: true,
-  focusTab: "",
+  tabs: [...DEFAULT_TABS],
   showcaseTotal: 12,
   showcaseMode: "canon",
   showcaseCut: 5,
@@ -70,6 +71,12 @@ const DEFAULTS_REVISION = "2026-11-13";
 /** Migrações únicas dos ajustes salvos; devolve true se alguma foi aplicada. */
 function migrateStored(stored: Partial<Settings>): boolean {
   let changed = false;
+  // 1.5.039: «Aba em foco» virou «Abas»; com uma aba em foco, só ela fica marcada (vazio = o padrão novo)
+  if ("focusTab" in stored) {
+    if (stored.focusTab && !stored.tabs) stored.tabs = [stored.focusTab];
+    delete stored.focusTab;
+    changed = true;
+  }
   // 1.5.038 (ADR 0003): a porteira em Auto saiu; quem a usava fica em Variantes
   if ((stored.porteiraMode as string | undefined) === "auto") {
     stored.porteiraMode = "variantes";

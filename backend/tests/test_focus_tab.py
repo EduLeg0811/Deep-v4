@@ -50,3 +50,39 @@ def test_ajuste_interdisciplinar_desabilita_especialidades():
     assert not cards.enabled("especialidades", {"interdisciplinar": False})
     assert "especialidades" in cards.active_order(MODULE_ORDER, {})
     assert "especialidades" not in cards.active_order(MODULE_ORDER, {"interdisciplinar": False})
+
+
+# 1.5.039: Ajuste «Abas» — várias abas marcadas, além das essenciais
+def test_abas_marcadas_e_essenciais():
+    st = {"tabs": ["dossie", "neo"]}
+    for aba in cards.ABAS_SEMPRE + ("dossie", "neo"):
+        assert cards.tab_on(aba, st)
+    for aba in ("aprof", "inter", "cosmo", "sist", "verbetes", "pensatas", "grafo", "mapa", "caderno"):
+        assert not cards.tab_on(aba, st)
+    # `tabs` vale sobre o antigo focusTab; vazio = só as essenciais
+    assert not cards.tab_on("aprof", {"tabs": [], "focusTab": "aprof"})
+    assert cards.tab_on("lexica", {"tabs": []})
+
+
+def test_abas_padrao_dossie_mapa_caderno():
+    assert ResearchRequest(term="x").tabs == ["dossie", "mapa", "caderno"]
+    assert ResearchRequest(term="x", tabs=[]).tabs == []
+    order = cards.active_order(MODULE_ORDER, {"tabs": ["dossie"]})
+    assert not any(cards.CARDS[k].aba in ("aprof", "cosmo", "neo", "inter") for k in order if k in cards.CARDS)
+
+
+def test_relacao_e_tabelas_seguem_sem_a_compreensao():
+    st = {"tabs": [], "comparisonTables": True}
+    assert cards.enabled("tabelas_comparativas", st)
+
+
+def test_caderno_desligado_nao_monta_o_word(monkeypatch):
+    from app import pipeline
+
+    built = []
+    monkeypatch.setattr(pipeline, "ResearchRun", lambda job: type("R", (), {"run": lambda self: None})())
+    monkeypatch.setattr("app.report_docx.build_report", lambda *a: built.append(a))
+    job = pipeline.Job("x", {"tabs": ["dossie"]})
+    pipeline._pipeline(job)
+    rel = next(s for s in job.steps if s["id"] == "relatorio")
+    assert rel["status"] == "done" and "sob demanda" in rel["detail"] and not built and "docx" not in job.result

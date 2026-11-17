@@ -39,7 +39,8 @@ import { semCitations, SemanticList } from "./results/semantic";
 import { LiteralPill, RelationDefinitionCard, unlabeled } from "./results/Definologia";
 import { InlineCorpus } from "../lib/text";
 import { ResultsHeader } from "./results/Header";
-import { TabBar, tabOff, type TabSpec } from "./results/TabBar";
+import { TAB_OFF_MSG, TabBar, tabOff, type TabSpec } from "./results/TabBar";
+import { ALL_TABS, tabOn } from "../lib/tabs";
 import { TabHeader } from "./results/TabHeader";
 import { makeAudit } from "./results/audits";
 import { EquivalentsCard, equivalentsOf } from "./results/Equivalents";
@@ -53,8 +54,6 @@ const nParas = (n: number) => `${n.toLocaleString("pt-BR")} parágrafo${n === 1 
 const GraphView = lazy(() => import("./GraphView").then((m) => ({ default: m.GraphView })));
 const EMPTY_RESULT: ResearchResult = { modules: {} };
 // abas cujos cards têm regra própria de cores (cada obra, cada verbete, cada pensata)
-// abas montadas pela IA: com uma aba em foco (Ajustes), as outras não são produzidas (1.4.218)
-const AI_TABS: Tab[] = ["dossie", "cosmo", "neo", "aprof", "inter", "sist", "verbetes", "pensatas", "grafo"];
 // 1.5.004: a etapa de que cada aba depende (a aba vazia por erro da etapa diz que ela falhou)
 const TAB_STEPS: Partial<Record<Tab, string>> = { lexica: "lexica", semantica: "semantica", neo: "neologia",
   dossie: "dossie", sist: "sistema", verbetes: "vitrines", pensatas: "vitrines", grafo: "grafo", base: "dossie" };
@@ -231,12 +230,14 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     { id: "relatorio", label: "Relatório", icon: <PieChart size={14} />, tone: "teal", group: 4 },
     { id: "caderno", label: "Caderno", icon: <NotebookPen size={14} />, tone: "clay", group: 4 },
   ];
-  // 1.5.004: a aba sem material (fora de foco ou vazia) fica esmaecida na barra, com o motivo; continua clicável
-  const focusId = research.settings.focusTab;
+  // 1.5.004: a aba sem material (desligada nos Ajustes ou vazia) fica esmaecida na barra, com o motivo; continua
+  // clicável. 1.5.039: o Caderno desligado sai sob demanda, na aba; na Relação da consulta «A e B», a Compreensão e as
+  // Interrelações mostram a relação, que sai sempre
+  const disabled = ALL_TABS.filter((t) => !tabOn(t, research.settings) && t !== "caderno"
+    && !(sel === REL && (t === "aprof" || t === "inter"))) as Tab[];
   const tabs: TabSpec[] = tabsAll.map((t) => ({ ...t, off: tabOff(t, {
     running,
-    focus: focusId ? { id: focusId, label: tabsAll.find((x) => x.id === focusId)?.label ?? focusId } : undefined,
-    ai: AI_TABS,
+    disabled,
     // o Thesaurus de um conceito da consulta «A e B» e a Família só têm número depois de carregados; o Grafo, se foi pulado
     alsoCounted: [...(!multi ? ["thesaurus" as Tab] : []), ...(family.data ? ["familia" as Tab] : []),
       ...(stepStatus("grafo") === "skipped" ? ["grafo" as Tab] : [])],
@@ -453,12 +454,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                   onPick={setReadOpen} onClose={() => setReadOpen(null)} />
               </div>
             ) : null}>
-          {AI_TABS.includes(tab) && !!research.settings.focusTab && research.settings.focusTab !== tab && (
+          {disabled.includes(tab) && (
             <div className="rounded-xl border border-dashed border-[var(--line)] px-4 py-6 text-center text-[13.5px] text-[var(--muted)]">
-              Aba desativada nesta fase: a pesquisa foi feita com a aba «{tabs.find((t) => t.id === research.settings.focusTab)?.label ?? research.settings.focusTab}» em foco (Ajustes › Redação › Aba em foco).
+              {TAB_OFF_MSG}.
             </div>
           )}
-          <div className={AI_TABS.includes(tab) && !!research.settings.focusTab && research.settings.focusTab !== tab ? "hidden" : "space-y-5"}>
+          <div className={disabled.includes(tab) ? "hidden" : "space-y-5"}>
           {tab === "geral" && (
             <div className="space-y-3">
               {/* o que se buscou › a resposta ao foco › onde está no corpus › como a pesquisa foi organizada */}

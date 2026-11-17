@@ -95,6 +95,8 @@ def usage_cost(model: str, row: dict) -> float:
             + int(row.get("outputTokens") or 0) * p["output"]) / 1e6
 USD_BRL = float(os.getenv("DEEPRESEARCH_USD_BRL", "5.40"))
 
+TABS_PADRAO = ("dossie", "mapa", "caderno")  # Ajuste «Abas»: o padrão, além das essenciais
+
 DEFAULTS = {
     "lexicalPerSource": 10,
     "semanticMinScore": 0.45,
@@ -115,7 +117,8 @@ DEFAULTS = {
     "lexicalStem": False,  # léxica: palavras do termo viram prefixos (projeç*)
     "ordering": "explain",  # explain (nota da IA sobre o top BM25) | bm25 | source_order
     "graphPrefetch": True,
-    "focusTab": "",  # aba em foco: só ela (e as que não dependem da IA) são produzidas; "" = todas (cards.tab_on)
+    "focusTab": "",  # antigo «Aba em foco»: só vale sem `tabs` (cards.tab_on)
+    "tabs": list(TABS_PADRAO),  # abas produzidas além das essenciais (cards.ABAS_ESCOLHA, cards.tab_on)
     "thesaurusRelated": 80,  # Thesaurus: quantos "termos que andam com" o conceito são calculados e entregues
     # porteira: grafia (só a correção) | variantes (grafia, sinônimos do corpus, glossário) | auto (tudo isso e a
     # lista completa de termos, em que o usuário escolhe o termo-cabeça e o conjunto de busca)

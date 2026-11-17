@@ -1,3 +1,4 @@
+import type { ChoiceTab } from "./tabs";
 import type { CardUsage } from "./audit";
 export type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
 export type JobStatus = "running" | "done" | "error" | "cancelled";
@@ -924,8 +925,10 @@ export interface Settings {
   lexicalQuery?: string;
   sources: string[];
   graphPrefetch: boolean;
-  /** Aba em foco (1.4.218): só ela e as abas que não dependem da IA são produzidas; vazio = todas. */
+  /** Antigo «Aba em foco» (1.4.218): só nas pesquisas antigas (as novas usam `tabs`; lib/tabs.ts `tabsOf`). */
   focusTab?: "" | "dossie" | "aprof" | "inter" | "cosmo" | "neo" | "sist" | "verbetes" | "pensatas";
+  /** Ajuste «Abas» (1.5.039): as abas produzidas além das essenciais (lib/tabs.ts). */
+  tabs?: ChoiceTab[];
   showcaseTotal: number;
   /** Origem das vitrines (Verbetes e Pensatas): Base canônica ou busca vetorial semântica dedicada. */
   showcaseMode?: ShowcaseMode;

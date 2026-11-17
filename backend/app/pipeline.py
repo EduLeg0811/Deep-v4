@@ -75,7 +75,7 @@ def unused_steps(st: dict[str, Any]) -> dict[str, str]:
     if int(st.get("showcaseTotal", DEFAULTS["showcaseTotal"]) or 0) <= 0:
         out["vitrines"] = "desativado nos Ajustes"
     # Ajuste «Aba em foco»: as etapas das outras abas nem começam
-    focus = "aba fora de foco nos Ajustes"
+    focus = "aba desligada nos Ajustes (Abas)"
     if not cards_mod.tab_on("grafo", st):
         out["grafo"] = focus
     if not cards_mod.tab_on("sist", st):
@@ -369,8 +369,15 @@ def _run(job: Job) -> None:
                     log.warning("Tarefa pós-pesquisa falhou (%s)", job.id, exc_info=True)
 
 
+def docx_name(term: str) -> str:
+    return f"Caderno de Estudos ({_safe_filename(term)}).docx"
+
+
 def _pipeline(job: Job) -> None:
     ResearchRun(job).run()
+    if not cards_mod.tab_on("caderno", job.settings):  # Ajuste «Abas»: o caderno sai sob demanda (caderno_put)
+        job.step("relatorio", "done", "Sem o Word: a aba Caderno está desligada nos Ajustes (o caderno sai sob demanda, na aba)")
+        return
 
     # 7. Relatório
     if not any(s["id"] == "relatorio" and s["status"] == "running" for s in job.steps):
@@ -383,7 +390,7 @@ def _pipeline(job: Job) -> None:
     job.progress("relatorio", 0.35)
     job.estimate("relatorio", 0.35, max(1000.0, rel_typical * 0.7))
     job.detail("relatorio", "Montando o caderno no template…")
-    filename = f"Caderno de Estudos ({_safe_filename(job.term)}).docx"
+    filename = docx_name(job.term)
     out_dir = REPORTS_DIR / job.id
     out_dir.mkdir(parents=True, exist_ok=True)
     build_report(job.snapshot(), out_dir / filename)

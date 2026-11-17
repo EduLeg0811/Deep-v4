@@ -6,9 +6,10 @@ import { toneVars, type Tone } from "../lib/tones";
 import { allButtonSources, ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../lib/config";
 import { AI_ROLES, allRoles, effortsFor, fitToOptions, resetRoles } from "../lib/settings";
 import { VIEW_MODES } from "../lib/viewMode";
+import { ALL_TABS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type ChoiceTab } from "../lib/tabs";
 import { cx, InfoTip, Segmented } from "./ui";
 
-type CardId = "sources" | "porteira" | "search" | "list" | "base" | "writing" | "extra" | "models";
+type CardId = "sources" | "porteira" | "search" | "list" | "tabs" | "base" | "writing" | "extra" | "models";
 
 /** Ajustes de cada card (com o nome curto): o ponto no título acende quando algum difere do padrão. Os cards seguem
  * a ordem da pesquisa: fontes, porteira (antes da busca), busca, lista exibida, base canônica (o que a IA lê), redação
@@ -20,11 +21,12 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
     ["searchType", "tipo"], ["lexicalMatch", "correspondência"], ["lexicalStem", "prefixo"],
     ["semanticMinScore", "similaridade"],
   ],
+  tabs: [["tabs", "abas"]],
   list: [["lexicalPerSource", "trechos por obra"], ["ordering", "quais mostrar"], ["displayOrder", "ordem"], ["viewMode", "exibição"]],
   base: [
     ["aiPool", "avaliados por obra"], ["aiTotal", "teto somado"], ["aiCanonCut", "corte da nota"], ["aiCanon", "trechos na base"],
   ],
-  writing: [["focusTab", "aba em foco"], ["compItems", "itens por lista"], ["comparisonTables", "tabelas"], ["orchestratorReview", "revisão"]],
+  writing: [["compItems", "itens por lista"], ["comparisonTables", "tabelas"], ["orchestratorReview", "revisão"]],
   extra: [
     ["showcaseTotal", "vitrines"], ["showcaseMode", "origem das vitrines"], ["showcaseCut", "corte das vitrines"],
     ["thesaurusRelated", "Thesaurus"], ["graphPrefetch", "grafo"], ["llmCache", "cache"],
@@ -35,18 +37,6 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
     ["interWebSearch", "Relações Interdisciplinares"],
   ],
 };
-
-const FOCUS_TABS: { value: NonNullable<Settings["focusTab"]>; label: string }[] = [
-  { value: "", label: "Todas as abas" },
-  { value: "dossie", label: "Dossiê" },
-  { value: "aprof", label: "Compreensão" },
-  { value: "inter", label: "Interrelações" },
-  { value: "sist", label: "Sistematização" },
-  { value: "neo", label: "Neologia" },
-  { value: "cosmo", label: "Terminologia" },
-  { value: "verbetes", label: "Verbetes" },
-  { value: "pensatas", label: "Pensatas" },
-];
 
 /** Nomes do esforço de raciocínio (o valor enviado à OpenAI segue em inglês). */
 const EFFORT_LABELS: Record<string, string> = { none: "nenhum", low: "baixo", medium: "médio", high: "alto" };
@@ -109,6 +99,42 @@ const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; adjust
     info: ROLE_BY_ID.conferencia2.info,
   },
 ];
+
+/** Ajuste «Abas» (1.5.039): quais abas a pesquisa produz. As essenciais saem sempre; desmarcar uma aba poupa as
+ *  chamadas à IA e a carga dela. */
+function TabsChoice({ value, onChange }: { value: ChoiceTab[]; onChange: (v: ChoiceTab[]) => void }) {
+  const on = new Set(value);
+  const flip = (id: ChoiceTab) => onChange(ALL_TABS.filter((t) => (t === id ? !on.has(t) : on.has(t))));
+  const btn = "rounded-md px-1.5 py-0.5 text-[11px] text-[var(--tone)] hover:bg-[var(--tone-bg)] disabled:opacity-40";
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11.5px] text-muted">{value.length} de {ALL_TABS.length} marcadas</span>
+        <span className="flex gap-1">
+          <button type="button" className={btn} disabled={value.length === ALL_TABS.length} onClick={() => onChange([...ALL_TABS])}>Todas</button>
+          <button type="button" className={btn} disabled={!value.length} onClick={() => onChange([])}>Nenhuma</button>
+        </span>
+      </div>
+      <ul className="space-y-0.5">
+        {CHOICE_TABS.map((t) => (
+          <li key={t.id}>
+            <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-0.5 hover:bg-[var(--tone-bg)]/50">
+              <input type="checkbox" checked={on.has(t.id)} onChange={() => flip(t.id)} className="mt-[3px] accent-[var(--tone)]" />
+              <span className="min-w-0 text-[12.5px] leading-snug">
+                <span className="text-ink">{t.label}</span>
+                <span className="block text-[11px] text-muted">{t.hint}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p className="flex items-start gap-1.5 text-[11px] leading-snug text-muted">
+        <Check size={11} className="mt-[2px] shrink-0" aria-hidden />
+        <span>Sempre: {ESSENTIAL_TABS.map((t) => t.label).join(", ")}. Na consulta «A e B», a Relação e as Tabelas comparativas também.</span>
+      </p>
+    </div>
+  );
+}
 
 function same(a: unknown, b: unknown): boolean {
   const k = (v: unknown) => JSON.stringify(Array.isArray(v) ? [...v].sort() : v ?? null);
@@ -562,6 +588,10 @@ export function SettingsPanel({
         )}
       </Group>
 
+      <Group tone="sage" icon={<LayoutGrid size={11} />} title={`Abas · ${tabsOf(settings).length}/${ALL_TABS.length}`} {...gp("tabs")}>
+        <TabsChoice value={tabsOf(settings)} onChange={(v) => set("tabs", v)} />
+      </Group>
+
       {advanced && <>
         <Group tone="lav" icon={<Database size={11} />} title="Base canônica" {...gp("base")}>
           <Row label="Avaliados por obra" info="Parágrafos do termo que a IA (Decisions API: nota e aspecto, sem gerar texto) avalia em cada obra. Se a obra tem até tantos, todos; acima disso, os primeiros pelo BM25 e, mais fundo (até o dobro), os que trazem o termo no título, em negrito ou na Definologia. É a base de entrada: cada parágrafo dela recebe nota uma vez, e o custo da Decisions cresce com ela.">
@@ -585,12 +615,6 @@ export function SettingsPanel({
         </Group>
 
         <Group tone="sage" icon={<PenLine size={11} />} title="Redação" {...gp("writing")}>
-          <Block label="Aba em foco" info="Para ajustar uma aba por vez: só a aba escolhida é produzida (sem as outras, não há chamadas à IA nem carga). A Visão geral, a Busca léxica, a Léxica expandida, a Busca semântica e a Base canônica seguem sempre; a porteira, as bases e o Orquestrador também. «Todas» é o funcionamento normal.">
-            <select value={settings.focusTab ?? ""} onChange={(e) => set("focusTab", e.target.value as Settings["focusTab"])}
-              className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-[13px]">
-              {FOCUS_TABS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </Block>
           <Row label="Itens por lista" info="Teto de itens de cada lista do Dossiê (Características, Contextos, Relações) e de cada bloco das analogias (Parafatos, Atributos, Antagônicos, Campos). É teto, não meta: só entra item que a base temática do bloco sustenta.">
             <Stepper value={settings.compItems ?? 12} min={4} max={30} onChange={(v) => set("compItems", v)} />
           </Row>
