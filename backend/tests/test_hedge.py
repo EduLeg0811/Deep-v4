@@ -107,3 +107,39 @@ def test_decisions_copia_em_metades_mantem_a_ordem_e_prazo_curto_sem_retry(monke
     assert time.perf_counter() - t0 < 0.8
     assert sorted(p[0] for p in posts) == [2, 2, 4]
     assert all(p[1] == ms.DECISIONS_FAST and p[2] == 0 for p in posts)
+
+
+def test_prazo_conta_da_vaga_nao_da_fila():
+    """1.5.030: a espera pelo semáforo não dispara a cópia; só o tempo depois de conseguir a vaga."""
+    calls = []
+    started = threading.Event()
+
+    def call():
+        calls.append(1)
+        time.sleep(0.4)  # "na fila", sem vaga
+        started.set()
+        time.sleep(0.05)  # resposta rápida depois da vaga
+        return "ok"
+
+    assert _hedged(call, 0.1, "t", started=started) == "ok"
+    assert len(calls) == 1
+
+
+def test_cancelamento_chega_a_thread_do_hedging():
+    """1.5.030: o pool do hedging leva o contexto da pesquisa (o `check_cancelled` da chamada vê a pesquisa)."""
+    from app import mainserver as ms
+
+    class Cancelled(Exception):
+        pass
+
+    def check():
+        raise Cancelled()
+
+    def run():
+        ms.set_cancel_check(check)
+        return _hedged(lambda: ms.check_cancelled() or "rodou", 0.5, "t")
+
+    import contextvars
+
+    with pytest.raises(Cancelled):
+        contextvars.copy_context().run(run)

@@ -132,11 +132,12 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   const [aiTry, setAiTry] = useState(0);
   // fora da busca: o que foi tirado (1.4.161: os sinônimos começam dentro, mas só o passo «campo ampliado» os lê)
   const [offSet, setOffSet] = useState<Set<string>>(() => initSnap?.offSet ?? new Set());
-  const autoCutRef = useRef<Set<string>>(initSnap?.autoCut ? new Set(initSnap.autoCut) : new Set());
+  // as formas que o corte automático do ruído já tirou da busca (uma vez cada: a pessoa pode devolvê-las)
+  const [autoCut, setAutoCut] = useState<Set<string>>(() => (initSnap?.autoCut ? new Set(initSnap.autoCut) : new Set()));
 
   useEffect(() => {
-    store?.current.set(cacheKey, { thes, syn, acep, acepPick, rad, aiError, offSet, autoCut: autoCutRef.current });
-  }, [store, cacheKey, thes, syn, acep, acepPick, rad, aiError, offSet]);
+    store?.current.set(cacheKey, { thes, syn, acep, acepPick, rad, aiError, offSet, autoCut });
+  }, [store, cacheKey, thes, syn, acep, acepPick, rad, aiError, offSet, autoCut]);
 
   useEffect(() => {
     if (thes && (syn || aiError)) return;
@@ -205,16 +206,14 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
 
   // Formas detectadas como possível ruído já iniciam cortadas da busca (uma vez por forma; o usuário pode habilitar)
   const noisyPending = thes
-    ? words.filter((w) => w.layer !== "infl" && !autoCutRef.current.has(fold(w.form)) && isNoisy(w.docs, thes.docs))
+    ? words.filter((w) => w.layer !== "infl" && !autoCut.has(fold(w.form)) && isNoisy(w.docs, thes.docs))
         .map((w) => fold(w.form))
     : [];
-  const noisyKey = noisyPending.join("|");
-  useEffect(() => {
-    if (!noisyKey) return;
-    const keys = noisyKey.split("|");
-    keys.forEach((k) => autoCutRef.current.add(k));
-    setOffSet((s) => new Set([...s, ...keys]));
-  }, [noisyKey]);
+  if (noisyPending.length) {
+    // 1.5.030: na própria renderização (antes: ref lido na renderização e setState num effect, 1 render a mais)
+    setAutoCut((s) => new Set([...s, ...noisyPending]));
+    setOffSet((s) => new Set([...s, ...noisyPending]));
+  }
 
   const off = offSet;
   const toggle = (f: string) => setOffSet((s) => { const n = new Set(s); const k = fold(f); if (n.has(k)) n.delete(k); else n.add(k); return n; });

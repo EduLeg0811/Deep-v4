@@ -85,3 +85,32 @@ def test_foreign_host_is_rejected():
     c = TestClient(app)
     assert c.get("/api/health", headers={"host": "evil.example:8020"}).status_code == 403
     assert c.get("/api/health", headers={"host": "localhost:8020"}).status_code != 403
+
+
+def test_termos_associados_nao_apaga_gravacao_concorrente(tmp_path, monkeypatch):
+    """1.5.030: o que outra rota grava durante a chamada à IA (ex.: o grafo fechando a etapa) fica."""
+    import json
+
+    from app import associations, pipeline
+
+    monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
+    (tmp_path / JOB).mkdir()
+    path = tmp_path / JOB / "result.json"
+    base = {"id": JOB, "term": "proéxis", "status": "done", "createdAt": "x", "settings": {"sources": ["a"]},
+            "steps": [{"id": "grafo", "status": "running"}], "result": {"modules": {}}}
+    path.write_text(json.dumps(base), encoding="utf-8")
+
+    def fake_terms(*a, **k):  # enquanto a IA responde, o grafo termina e grava a etapa
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["steps"][0]["status"] = "done"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return {"content": "novo", "items": []}
+
+    monkeypatch.setattr(associations, "associated_terms", fake_terms)
+    monkeypatch.setattr(main.ms, "lexical_sources", lambda: [{"indexId": "a"}])
+    monkeypatch.setattr(main, "_refresh_outputs", lambda *a, **k: True)
+    assert client.post(f"/api/research/{JOB}/associated").status_code == 200
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["steps"][0]["status"] == "done"
+    assert saved["result"]["modules"]["termos_associados"]["content"] == "novo"

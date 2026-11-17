@@ -2,19 +2,15 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowUpRight,
   Award,
-  BookOpen,
   Briefcase,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Compass,
   GitCompareArrows,
-  HelpCircle,
   Layers,
   Maximize2,
   Minimize2,
   Quote,
-  Scale,
   Search,
   Share2,
   Sparkles,
@@ -100,7 +96,7 @@ function parseBulletOrNumbered(content: string | undefined, defaultBadge: string
     // Bullets: "- **Title** (Badge): body" or "- **Title:** body"
     const b = line.match(/^[-*•]\s+\*\*(.+?)\*\*\s*(?:\(([^)]+)\))?\s*[:—–-]?\s*(.*)$/);
     if (b) {
-      let title = b[1].replace(/:$/, "").trim();
+      const title = b[1].replace(/:$/, "").trim();
       let badge = b[2]?.trim() || defaultBadge;
       let body = b[3].trim();
       // Detecta "Predispõe: ..." / "Decorre: ..." / "Opõe: ..." / "Bloqueia: ..."
@@ -117,7 +113,7 @@ function parseBulletOrNumbered(content: string | undefined, defaultBadge: string
     // Numbered: "01. **Title** (neossinônimo) [T1]" or "**01.** **Title** — body"
     const n = line.match(/^\**\s*\d{1,2}[.)]\s*\**\s*\*\*(.+?)\*\*\s*(.*)$/);
     if (n) {
-      let title = n[1].replace(/:$/, "").trim();
+      const title = n[1].replace(/:$/, "").trim();
       let rest = n[2].trim();
       let badge = defaultBadge;
       if (/\(neossin[oô]nimo\)/i.test(rest)) {
@@ -214,7 +210,7 @@ export function DidacticMapView({
   onOpenTab: (t: Tab) => void;
   onResearch?: (term: string) => void;
 }) {
-  const mods: Record<string, ModuleResult | undefined> = result.modules ?? {};
+  const mods = useMemo<Record<string, ModuleResult | undefined>>(() => result.modules ?? {}, [result.modules]);
   const dossie = useMemo(() => parseDossie(result.dossie), [result.dossie]);
 
   const axes = useMemo<MapAxis[]>(() => {

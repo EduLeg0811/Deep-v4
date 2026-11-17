@@ -12,7 +12,7 @@ from .config import DEFAULTS, role_model
 from .prompts import MODULES
 from .run_common import (_Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, PENSATAS_POOL, REL_TERMS, REL_WAIT,
                          SEM_POOL_MAX, SEMANTIC_TYPICAL_MS, SHOWCASE_TYPICAL_MS, log)
-from .showcase import LO, selected_thoughts, semantic_entries, suggested_entries
+from .showcase import selected_thoughts, semantic_entries, suggested_entries
 from .encyclopedia import EC, EC_AUTHORS, EC_WV, ec_index, mode_index
 from .steps import _cache_mode, _semantic_items, _with_rag
 from .textutil import norm

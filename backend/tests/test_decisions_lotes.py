@@ -18,7 +18,7 @@ def _fake(monkeypatch, fails: dict[str, int]):
             raise ms.MainServerError("Decisions API: HTTP 502 — Decision inference is unavailable.")
         return {"answers": [{"name": q["name"], "type": "score", "score": 3} for q in chunk]}
 
-    monkeypatch.setattr(ms, "_hedged", lambda call, after, label, backup=None: call())
+    monkeypatch.setattr(ms, "_hedged", lambda call, after, label, backup=None, **_: call())
     monkeypatch.setattr(ms, "_check", lambda res, label: res)
     monkeypatch.setattr(ms._session, "post", lambda url, json, timeout: post(json["questions"]))
     monkeypatch.setattr(ms, "DECISIONS_MAX", 2)

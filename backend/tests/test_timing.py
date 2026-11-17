@@ -39,7 +39,7 @@ def test_compreensao_tem_modelo_e_esforco_proprios():
 
 
 def test_decisions_registra_espera_nas_threads_da_pesquisa(monkeypatch):
-    def fake_hedged(call, after, label, backup=None):
+    def fake_hedged(call, after, label, backup=None, **_):
         time.sleep(0.05)
         return {"answers": [{"name": "s0", "type": "score", "score": 1}], "durationMs": 20}
 

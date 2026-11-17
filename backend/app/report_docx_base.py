@@ -5,7 +5,6 @@ import copy
 import logging
 import re
 from pathlib import Path
-from typing import Any
 
 import docx
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK

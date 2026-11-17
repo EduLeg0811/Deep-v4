@@ -184,7 +184,9 @@ DECISIONS_MAX = 250           # perguntas por chamada (reduz payload e latência
 DECISIONS_MODEL = "gpt-6-luna"  # o da Decisions no MainServer (preço da entrada no Relatório)
 SLOW_DECISIONS = 4.0          # o Relatório conta como lenta a chamada que passa disto
 HEDGE_LLM_AFTER = 35.0        # seções, temas, descrições: normal p50 ~14.5 s / p95 ~40.7 s; protege caudas lentas
-_hedge_pool = ThreadPoolExecutor(max_workers=32, thread_name_prefix="hedge")
+# ContextPool: a chamada leva o contexto da pesquisa (cancelamento, registro da Decisions); com o pool comum, o
+# `check_cancelled()` dentro dela não via a pesquisa, e a chamada de uma pesquisa cancelada rodava e era paga (1.5.030)
+_hedge_pool = ContextPool(max_workers=32, thread_name_prefix="hedge")
 _decisions_slots = threading.BoundedSemaphore(DECISIONS_MAX_CONCURRENT)
 _decide_pool = ContextPool(max_workers=max(12, DECISIONS_MAX_CONCURRENT), thread_name_prefix="decide")
 _decide_half_pool = ContextPool(max_workers=16, thread_name_prefix="decide-half")
@@ -201,12 +203,19 @@ def map_io(fn: Callable[[Any], T], items: Any) -> list[T]:
     return list(_io_pool.map(fn, seq))
 
 
-def _hedged(call: Callable[[], T], after: float | None, label: str, backup: Callable[[], T] | None = None) -> T:
+def _hedged(call: Callable[[], T], after: float | None, label: str, backup: Callable[[], T] | None = None,
+            started: threading.Event | None = None) -> T:
     """Executa `call`; se não terminar em `after` s, dispara `backup` (ou uma cópia) e devolve a primeira que der
-    certo. Erro antes do prazo propaga como antes (não é pico de latência)."""
+    certo. Erro antes do prazo propaga como antes (não é pico de latência).
+    `started`: a chamada o marca ao conseguir a vaga no semáforo; o prazo conta dali (1.5.030: contava também a
+    espera na fila, e sob carga a cópia ia para a mesma fila, as duas rodavam e as duas eram pagas)."""
     if not after:
         return call()
     first = _hedge_pool.submit(call)
+    if started is not None:
+        while not started.wait(0.25):
+            if first.done():
+                break
     try:
         return first.result(timeout=after)
     except FuturesTimeout:
@@ -477,10 +486,12 @@ def decide(input_text: str, questions: list[dict[str, Any]], *, timeout: float =
     paid: dict[str, int] = {"paid": 0, "inputTokens": 0, "cachedTokens": 0, "cacheWriteTokens": 0}
     paid_lock = threading.Lock()
 
-    def post(chunk: list[dict[str, Any]]) -> dict[str, Any]:
+    def post(chunk: list[dict[str, Any]], started: threading.Event | None = None) -> dict[str, Any]:
         check_cancelled()
         t_http = time.perf_counter()
         with _decisions_slots:
+            if started is not None:
+                started.set()
             check_cancelled()
             with _tel_lock:
                 _telemetry["decisionsCalls"] += 1
@@ -515,8 +526,9 @@ def decide(input_text: str, questions: list[dict[str, Any]], *, timeout: float =
                 "durationMs": max(a.get("durationMs") or 0, b.get("durationMs") or 0)}
 
     def one(chunk: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        payload = _hedged(lambda: post(chunk), HEDGE_DECISIONS_AFTER, f"Decisions ({len(chunk)} perguntas)",
-                          (lambda: halves(chunk)) if len(chunk) > 1 else None)
+        started = threading.Event()
+        payload = _hedged(lambda: post(chunk, started), HEDGE_DECISIONS_AFTER, f"Decisions ({len(chunk)} perguntas)",
+                          (lambda: halves(chunk)) if len(chunk) > 1 else None, started=started)
         if isinstance(payload.get("durationMs"), (int, float)):
             upstream.append(int(payload["durationMs"]))
         return payload.get("answers") or []
@@ -820,9 +832,12 @@ def llm(
         content = str(cached["content"])
         return _clean(content)
 
+    started = threading.Event()  # a 1ª chamada conseguiu a vaga: daqui conta o prazo do hedging
+
     def call() -> dict[str, Any]:
         check_cancelled()
         with _llm_slots:
+            started.set()
             check_cancelled()
             with _tel_lock:
                 _telemetry["llmCalls"] += 1
@@ -850,7 +865,7 @@ def llm(
         return data
 
     check_cancelled()
-    data = _hedged(call, hedge_after, f"LLM ({model})")
+    data = _hedged(call, hedge_after, f"LLM ({model})", started=started)
     downgraded = bool((data.get("rateLimit") or {}).get("modelDowngraded"))
     if cache != "off" and data.get("content") and not downgraded:  # resposta rebaixada não fica guardada
         _cache_put(payload, data)

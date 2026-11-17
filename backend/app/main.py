@@ -902,11 +902,14 @@ def associated_rescope(job_id: JobId) -> dict[str, Any]:
     canon = [(x["id"], str(x.get("text") or "")) for x in (result.get("canon") or {}).get("items") or [] if x.get("id")]
     res = associated_terms(data["term"], st.get("sources") or all_ids, all_ids, model=model, effort=effort,
                            warn=warnings.add, found=canon or None)
-    modules = data.setdefault("result", {}).setdefault("modules", {})
-    module = {"label": (modules.get("termos_associados") or {}).get("label") or "Termos Associados",
+    old = ((data.get("result") or {}).get("modules") or {}).get("termos_associados") or {}
+    module = {"label": old.get("label") or "Termos Associados",
               "error": None, "ms": round((time.perf_counter() - t0) * 1000), **res}
-    modules["termos_associados"] = module
+    # 1.5.030: relê a pesquisa dentro do lock e troca só este card; gravar o `data` lido antes da chamada à IA apagava
+    # o que outra rota gravou nesse intervalo (o grafo em segundo plano: etapa e custo; a escolha do Caderno)
     with _lock(job_id):
+        data = pipeline.load_saved(job_id) or data
+        data.setdefault("result", {}).setdefault("modules", {})["termos_associados"] = module
         write_json_atomic(REPORTS_DIR / job_id / "result.json", data, indent=1)
     try:
         fresh = _refresh_outputs(job_id, data)
@@ -934,7 +937,7 @@ def graph_save(job_id: JobId, payload: GraphSaveRequest) -> dict[str, Any]:
     with _lock(job_id):
         write_json_atomic(path, graph)
     try:
-        fresh = _refresh_outputs(job_id, data, graph)
+        fresh = _refresh_outputs(job_id, data, graph, reload=True)  # 1.5.030: o Caderno atual, não o lido antes
     except Exception:  # noqa: BLE001 — o grafo já está salvo; só a imagem/relatório falharam
         log.warning("Falha ao atualizar imagem/relatório do grafo", exc_info=True)
         fresh = False

@@ -4,3 +4,9 @@ target-version = "py311"
 [lint]
 # `l` é o nome usual de ligação (grafo) e camada (tesauro) nas compreensões; não confunde no contexto.
 ignore = ["E741"]
+
+[lint.per-file-ignores]
+# fachadas: reexportam os nomes dos módulos em que foram divididas (graph_extract/_ai/_multi, report_docx_*); quem
+# chama e os testes (test_modularization_track_bc) usam graph.<nome> e report_docx.<nome>
+"app/graph.py" = ["F401"]
+"app/report_docx.py" = ["F401"]

@@ -204,26 +204,54 @@ export function follow(
   onEnd: () => void,
   onSteps?: (patch: ResearchStepsPatch) => void,
 ): () => void {
-  const es = new EventSource(`/api/research/${id}/events`);
-  es.onmessage = (ev) => {
-    const data = JSON.parse(ev.data) as Research;
-    onUpdate(data);
-    if (data.status !== "running") {
-      es.close();
-      onEnd();
-    }
-  };
-  es.addEventListener("steps", (ev) => {
-    const patch = JSON.parse((ev as MessageEvent).data) as ResearchStepsPatch;
-    onSteps?.(patch);
-    if (patch.status !== "running") {
-      es.close();
-      onEnd();
-    }
-  });
-  es.onerror = () => {
-    es.close();
+  let es: EventSource | null = null;
+  let stopped = false;
+  let retries = 0; // quedas seguidas sem nenhuma mensagem entre elas
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const end = () => {
+    if (stopped) return;
+    stopped = true;
+    es?.close();
     onEnd();
   };
-  return () => es.close();
+  const open = () => {
+    if (stopped) return;
+    es = new EventSource(`/api/research/${id}/events`);
+    es.onmessage = (ev) => {
+      retries = 0;
+      const data = JSON.parse(ev.data) as Research;
+      onUpdate(data);
+      if (data.status !== "running") end();
+    };
+    es.addEventListener("steps", (ev) => {
+      retries = 0;
+      const patch = JSON.parse((ev as MessageEvent).data) as ResearchStepsPatch;
+      onSteps?.(patch);
+      if (patch.status !== "running") end();
+    });
+    // 1.5.030: uma queda do stream (rede, proxy) não encerra o acompanhamento enquanto a pesquisa roda: antes, a
+    // tela ficava parada em «em andamento» até a pesquisa ser reaberta
+    es.onerror = () => {
+      es?.close();
+      if (stopped) return;
+      api
+        .get(id)
+        .then((r) => {
+          if (stopped) return;
+          if (r.status !== "running" || ++retries > FOLLOW_MAX_RETRIES) return end();
+          onUpdate(r);
+          timer = setTimeout(open, FOLLOW_RETRY_MS * retries);
+        })
+        .catch(end);
+    };
+  };
+  open();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    es?.close();
+  };
 }
+
+const FOLLOW_RETRY_MS = 1000;
+const FOLLOW_MAX_RETRIES = 10;

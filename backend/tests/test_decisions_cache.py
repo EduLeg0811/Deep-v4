@@ -8,7 +8,7 @@ def _fake(monkeypatch):
     """Decisions de mentira: responde cada pergunta com a nota = tamanho da instrução; registra o que foi perguntado."""
     asked: list[list[str]] = []
 
-    def hedged(call, after, label, backup=None):
+    def hedged(call, after, label, backup=None, **_):
         return call()
 
     def post(chunk):
@@ -76,7 +76,7 @@ def test_refresh_pergunta_de_novo_e_off_nem_grava(monkeypatch):
 
 def test_recusa_nao_fica_guardada_e_resposta_faltando_vira_recusa(monkeypatch):
     asked: list[int] = []
-    monkeypatch.setattr(ms, "_hedged", lambda call, after, label, backup=None: call())
+    monkeypatch.setattr(ms, "_hedged", lambda call, after, label, backup=None, **_: call())
     monkeypatch.setattr(ms, "_check", lambda res, label: res)
 
     def post(url, json, timeout):
@@ -129,7 +129,7 @@ def test_modelo_novo_do_mainserver_invalida_as_respostas_guardadas(monkeypatch):
     """1.4.188: a chave leva o modelo que o MainServer informa; se ele trocar, as respostas antigas não valem."""
     model = {"now": "gpt-6-luna"}
     asked: list[str] = []
-    monkeypatch.setattr(ms, "_hedged", lambda call, after, label, backup=None: call())
+    monkeypatch.setattr(ms, "_hedged", lambda call, after, label, backup=None, **_: call())
     monkeypatch.setattr(ms, "_check", lambda res, label: res)
 
     def post(url, json, timeout):

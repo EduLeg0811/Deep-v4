@@ -9,9 +9,8 @@ from collections import Counter
 from typing import Any
 
 from . import mainserver as ms
-from .associations import MIN_DF, _WORD, _corpus_total, _key, _mine, _snippet, score_candidate
+from .associations import MIN_DF, _WORD, _key, _snippet, score_candidate
 from .encyclopedia import ec_index
-from .rerank import concept_terms, keep_relevant, parallel
 from .textutil import contains_term, norm, plain, term_regexes
 
 log = logging.getLogger("deepresearch.graph")

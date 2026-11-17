@@ -17,7 +17,7 @@ from .rerank import _concept_blocks, sense_input
 from .run_concept import public_base
 from .run_common import (CARD_PART, _form_pats, by_source as concept_sources, _matched_form, _unlabeled, EC_INDEXES, FAMILY_MAX, FUNNEL_EXTRA, LAYER_EXTRA, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
                          REL_DEF_ASPECTS, REL_DEF_PREF_MIN, REL_DEF_Q, REL_Q, REL_Q_PLAN, REL_SEM_WAIT, SECTIONS_MULTI_TYPICAL_MS, TABLES_SHARE, TABLES_TYPICAL_MS, bank_entries, definologia_entry,
-                         log, own_term, reading_of, thesaurus_funnel_forms)
+                         log, reading_of, thesaurus_funnel_forms)
 from .steps import (_cache_mode, _checked, _comparison_tables, _entries_text, _find_definologia, _lexical_item,
                     _module_payload, _pretty_label, _semantic_as_sources, Cancelled, explain_questions, card_model,
                     lexical_query, pair_verbetes)
