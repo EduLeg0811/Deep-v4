@@ -7,7 +7,7 @@ import time
 from concurrent.futures import Future
 from typing import Any
 
-from . import bases, blocks, bridge, cards as cards_mod, clusters, durations, funnel, neology, orchestrator, radical, rare as rare_mod, review as review_mod, sentido
+from . import bases, bloco, blocks, bridge, cards as cards_mod, clusters, durations, funnel, neology, orchestrator, radical, rare as rare_mod, review as review_mod, sentido
 from . import mainserver as ms
 from .config import DEFAULTS
 from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, canon_system, dossie_nuclear, dossie_to_data, plan_focus,
@@ -302,6 +302,7 @@ class MultiSteps:
             job.check()
 
             def put(key: str, payload: dict[str, Any]) -> None:
+                bloco.capture(self, part, key, payload)  # ADR 0004, fase 4a (result.blocos)
                 slot["modules"][key] = payload
                 job.touch_result()
 

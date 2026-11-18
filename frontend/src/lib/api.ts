@@ -1,4 +1,4 @@
-import type { GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
+import type { Arranjos, Bloco, CardSintese, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
 import { registerFormDisplay } from "./forms";
 import type { Triage } from "../components/porteira/concept";
@@ -47,6 +47,7 @@ export const api = {
   health: () => fetch("/api/health").then((r) => json<{ ok: boolean; mainServer: { ok: boolean; url: string }; runtime?: RuntimeMetrics }>(r)),
   metrics: () => fetch("/api/metrics").then((r) => json<RuntimeMetrics & { ok: boolean }>(r)),
   options: () => fetch("/api/options").then((r) => json<Options>(r)),
+  arranjos: () => fetch("/api/arranjos").then((r) => json<Arranjos>(r)),
   thesaurus: (term: string, sources: string[] = []) => fetch(`/api/thesaurus?term=${encodeURIComponent(term)}&sources=${encodeURIComponent(sources.join(","))}`).then((r) => json<ThesaurusResult>(r)),
   thesaurusExpand: (q: string, related = false, sources: string[] = [], limit = 40) =>
     fetch(`/api/thesaurus/expand?q=${encodeURIComponent(q)}&related=${related}&sources=${encodeURIComponent(sources.join(","))}&limit=${limit}`).then((r) => json<ExpandResult>(r)),
@@ -152,6 +153,11 @@ export const api = {
   docxUrl: (id: string) => `/api/research/${id}/docx`,
   /** Aba Caderno: seções disponíveis desta pesquisa e a escolha salva (ou a padrão). */
   caderno: (id: string) => fetch(`/api/research/${id}/caderno`).then((r) => json<CadernoState>(r)),
+  /** ADR 0004, fase 6c: os blocos de um conceito redigidos sob demanda (e as sínteses refeitas). */
+  gerarBlocos: (id: string, term: string, blocos: string[]) =>
+    fetch(`/api/research/${id}/blocos`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ term, blocos }),
+    }).then((r) => json<{ term: string; blocos: Record<string, Bloco>; sinteses: Record<string, CardSintese> }>(r)),
   saveCaderno: (id: string, sections: string[], counts: Record<string, CadernoQty> = {}, megacons = false) =>
     fetch(`/api/research/${id}/caderno`, {
       method: "PUT",

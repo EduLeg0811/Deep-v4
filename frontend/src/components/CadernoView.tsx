@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, BookA, Brain, Check, Download, ExternalLink, Feather, FileText, FileUp, Languages, Layers, Library, Lightbulb, ListTree, Loader2,
+  ArrowDown, ArrowUp, Blocks, BookA, Brain, Check, Download, ExternalLink, Feather, FileText, FileUp, Languages, Layers, Library, Lightbulb, ListTree, Loader2,
   Lock, Network, Orbit, PieChart, Quote, RotateCcw, Search, SearchCode, Share2, Telescope, type LucideIcon
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -13,12 +13,12 @@ import { cx, ToneCard } from "./ui";
 const TAB_TONES: Record<string, Tone> = {
   geral: "clay", dossie: "indigo", aprof: "lav", inter: "amber", cosmo: "sage", neo: "olive", sist: "plum",
   lexica: "sky", lexexp: "sky", semantica: "teal", citados: "sky", verbetes: "amber", pensatas: "rose",
-  thesaurus: "indigo", grafo: "plum", relatorio: "teal", base: "olive",
+  thesaurus: "indigo", grafo: "plum", relatorio: "teal", base: "olive", blocos: "lav",
 };
 const TAB_ICONS: Record<string, LucideIcon> = {
   geral: Telescope, dossie: FileText, aprof: Brain, inter: Share2, cosmo: Languages, neo: Feather, sist: ListTree,
   lexica: Search, lexexp: SearchCode, semantica: Network, citados: Quote, verbetes: Library,
-  pensatas: Lightbulb, thesaurus: BookA, grafo: Orbit, relatorio: PieChart, base: Layers,
+  pensatas: Lightbulb, thesaurus: BookA, grafo: Orbit, relatorio: PieChart, base: Layers, blocos: Blocks,
 };
 
 /** Quantos itens a seção leva ao .docx: número (o padrão é o da tela) ou «todos». */
@@ -97,7 +97,7 @@ export function CadernoView({ research, megacons = 0 }: { research: Research; me
         // escolhidas na ordem salva; as demais (desmarcadas) depois, na ordem padrão
         const rest = c.catalog.filter((x) => !chosen.includes(x.id));
         setRows([...chosen.map((id) => ({ ...byId.get(id)!, on: true })), ...rest.map((x) => ({ ...x, on: false }))]);
-        setDefaults(c.catalog.map((x) => x.id));
+        setDefaults(c.catalog.filter((x) => !x.optional).map((x) => x.id));  // as opcionais (os blocos) ficam fora
         setCounts(c.counts ?? {});
         setMega(!!c.megacons);
       })

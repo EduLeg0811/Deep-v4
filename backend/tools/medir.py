@@ -21,7 +21,8 @@ from typing import Any
 
 API = "http://127.0.0.1:8021"
 # as abas escolhíveis (app.cards.ABAS_ESCOLHA), copiadas para a ferramenta não importar o backend
-ABAS_ESCOLHA = ("dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "verbetes", "pensatas", "grafo")
+ABAS_ESCOLHA = ("dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "verbetes", "pensatas", "grafo",
+                "blocos")
 
 
 def call(path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -72,6 +73,19 @@ def origins(slot: dict[str, Any], canon: dict[str, Any]) -> dict[str, Any]:
             "origemCanonica": count(via), "origemCitados": count(cited)}
 
 
+def blocos_summary(r: dict[str, Any]) -> dict[str, Any]:
+    """ADR 0004, fase 4: por conceito e bloco, itens, [T#] citados, base, origens."""
+    out: dict[str, Any] = {}
+    for term, blocks in (r.get("blocos") or {}).items():
+        out[term] = {bid: {"itens": len(b.get("itens") or []),
+                           "citados": len({c for i in b.get("itens") or [] for c in i.get("citacoes") or []}),
+                           "base": len(b.get("baseNova") or b.get("base") or []), "fraca": bool(b.get("fraca")),
+                           "origens": b.get("origens"),
+                           **({"vazio": b["meta"]["vazio"]} if (b.get("meta") or {}).get("vazio") else {})}
+                     for bid, b in sorted(blocks.items())}
+    return out
+
+
 def concept(slot: dict[str, Any]) -> dict[str, Any]:
     canon = slot.get("canon") or {}
     st = canon.get("stats") or {}
@@ -99,6 +113,12 @@ def summary(job: dict[str, Any], wall: float) -> dict[str, Any]:
                   "chamadas": llm.get("calls"), "doCache": llm.get("cachedCalls")},
         "decisions": r.get("decisions"), "citacoes": r.get("citationStats"),
         "avisos": r.get("warnings"),
+        # ADR 0004, fase 3: a ficha do trecho em sombra (resumo e custo por conceito; os trechos ficam no result)
+        "blocos": blocos_summary(r) or None, "blocosNovos": r.get("blocosNovos"),
+        "sinteses": {t: {c: {k: v.get(k) for k in ("citacoes", "removidas", "custoUsd", "ms", "nota", "erro")}
+                         for c, v in cs.items()} for t, cs in (r.get("sinteses") or {}).items()} or None,
+        "sombra": {t: ({k: v for k, v in x.items() if k != "trechos"} if isinstance(x, dict) else x)
+                   for t, x in ((r.get("sombra") or {}).get("ficha") or {}).items()} or None,
     }
     if r.get("parts"):
         out["conceitos"] = {p["term"]: concept(p) for p in r["parts"]}
@@ -116,6 +136,9 @@ def main() -> None:
     ap.add_argument("queries", nargs="+", help='consulta, ou "consulta|each" / "consulta|relation"')
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--cache", action="store_true", help="usar o cache do LLM e da Decisions (custo e tempo irreais)")
+    ap.add_argument("--sem-sombra", action="store_true", help="sem a ficha do trecho em sombra (ADR 0004, fase 3)")
+    ap.add_argument("--cards", default="", help="cards de blocos, separados por vírgula (ADR 0004, fase 6)")
+    ap.add_argument("--rotulo", default="", help="sufixo do rótulo de cada consulta")
     a = ap.parse_args()
     folder = Path(a.folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -123,7 +146,10 @@ def main() -> None:
         term, _, mode = q.partition("|")
         for k in range(1, a.repeat + 1):
             # todas as abas (1.5.039: o padrão deixa a Compreensão, as Interrelações e outras de fora)
-            body: dict[str, Any] = {"term": term, "llmCache": a.cache, "tabs": list(ABAS_ESCOLHA)}
+            body: dict[str, Any] = {"term": term, "llmCache": a.cache, "tabs": list(ABAS_ESCOLHA),
+                                    "fichaSombra": not a.sem_sombra, "blocosNovos": not a.sem_sombra}
+            if a.cards:
+                body["cardsBlocos"] = a.cards.split(",")
             if mode:
                 body["multiMode"] = mode
             t0 = time.time()
@@ -135,8 +161,11 @@ def main() -> None:
                 if job.get("status") in ("done", "error", "cancelled"):
                     break
             s = summary(job, time.time() - t0)
-            label = re.sub(r"[^\w]+", "_", q).strip("_") + (f"_{k}" if a.repeat > 1 else "")
+            label = re.sub(r"[^\w]+", "_", q).strip("_") + (f"_{k}" if a.repeat > 1 else "") + a.rotulo
             (folder / f"{label}.json").write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
+            if (job.get("result") or {}).get("sombra"):  # os trechos da sombra, à parte (o resumo vai no arquivo acima)
+                (folder / f"{label}.sombra.json").write_text(
+                    json.dumps(job["result"]["sombra"], ensure_ascii=False, indent=1), encoding="utf-8")
             print(f"  {s['status']} · US$ {s['custo']['total']} · {s['wallSeconds']} s", flush=True)
 
 

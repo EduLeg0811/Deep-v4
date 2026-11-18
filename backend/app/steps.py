@@ -413,9 +413,16 @@ def _module_payload(key: str, term: str, st: dict[str, Any], llm_trace: list[dic
             content = _capitalize_items(content)
         content, cites = _checked(content, bank if concept else None)
         return {"label": spec["label"], "content": content, "error": None, "ms": round((time.perf_counter() - t0) * 1000),
-                **({"focus": focus} if concept and focus else {}), **cites, **meta}
+                **({"focus": focus} if concept and focus else {}), **cites, **meta,
+                # ADR 0004, fase 4a: o JSON vira bloco (bloco.capture o tira do payload antes da tela)
+                **({"_json": data} if jc and key in BLOCO_CARDS and isinstance(data, dict) else {})}
     except Exception as exc:  # noqa: BLE001
         return {"label": spec["label"], "content": "", "error": str(exc)[:300], "ms": round((time.perf_counter() - t0) * 1000)}
+
+
+# os cards cujo JSON vira bloco (bloco._from_card); as analogias guardam o seu em _analogias_payload
+BLOCO_CARDS = frozenset({"casuistica", "autopesquisa", "descritores", "desambiguacao", "especialidades",
+                         "analogias_atributos", "analogias_antagonicos"})
 
 
 def _analogias_payload(term: str, st: dict[str, Any], llm_trace: list[dict[str, Any]], *, canon: str, extra: str = "",
@@ -463,6 +470,7 @@ def _analogias_payload(term: str, st: dict[str, Any], llm_trace: list[dict[str, 
             content, cites = _checked("\n".join(lines), bank)
             typed = key in ANALOGIAS_TIPOS
             out[key] = {"label": labels[key], "content": content, "error": None, "ms": ms_,
+                        "_json": {"natureza": nat, "itens": data.get(field) or []},  # fase 4a (bloco.capture)
                         **({"focus": focus} if focus else {}), **cites,
                         **({"natureza": nat} if typed and nat in NATUREZAS else {}),
                         **({"tipoRemoved": removed} if removed else {}),

@@ -1,6 +1,7 @@
 # 0004 — Blocos, cards e arranjos: o conteúdo em peças independentes
 
-**Data:** 17/11/2026 · **Estado:** proposta (rascunho para discussão; nada implementado)
+**Data:** 17/11/2026 · **Estado:** implementada (fases 0–8, 17–18/11/2026; 1.5.041–1.5.048), atrás da aba
+«Compreensão (blocos)» do Ajuste «Abas»
 
 ## Contexto
 
@@ -101,7 +102,7 @@ deixem de ser independentes no cache e no refazer.
 | | 15 Terapeuticologia | desvios, profilaxia, autoterapia |
 | | 16 Cosmoeticologia | valores, limites, qualificação cosmoética (absorve os descritores axiológicos) |
 | | 17 Interassistenciologia | assistência, tenepes, grupocarma |
-| **E. Com o que se liga** | 18 Relações conceituais | rede tipada (parte de, causa, inclui…) |
+| **E. Com o que se liga** | 18 Relações conceituais | relação dita com outro conceito nomeado, com o tipo (parte de, causa, inclui…) |
 | | 19 Campos | especialidades da Conscienciologia; as áreas externas (E1) como subseção na tela |
 | | 20 Relação A × B | o que liga dois conceitos |
 | | 21 Historiologia do termo | como o termo nasceu e evoluiu no corpus (a atual Etimologia conscienciológica) |
@@ -205,19 +206,112 @@ Rodadas em série: de 7 ou mais para 4 (vocabulário → Sentido pelo corpus →
 
 Cada fase é medida contra uma linha de base antes da seguinte (como na ADR 0002).
 
-0. **Linha de base e conjunto de referência.** Medição com `backend/tools/medir.py` em 4 ou 5 conceitos; cerca de 100
-   trechos por conceito marcados pelo usuário (serve a que bloco? é definição?) para calibrar os cortes.
-1. **Catálogo no papel.** Fronteiras, frases de escopo e perguntas de cada bloco; revisão do usuário.
-2. **Rota de vetores no MainServer**, com testes próprios.
+0. **Linha de base e conjunto de referência** (feita, 17/11). Medição com `backend/tools/medir.py` em 5 consultas;
+   300 trechos rotulados por LLM com régua escrita (`backend/tools/rotular_ia.py`).
+1. **Catálogo no papel** (rascunho, 17/11: `docs/catalogo_blocos.md`). Fronteiras, frases de escopo e perguntas de
+   cada bloco; revisão do usuário.
+2. **Rota de vetores no MainServer**, com testes próprios (feita, 17/11; 1.5.041). `POST /api/semantic/vectors`
+   (vetor de cada parágrafo: média normalizada dos pedaços; rows da léxica por padrão), `POST /api/semantic/embed`
+   (até 64 textos, cache em memória), `vector` em `search` e `overview` (sem vetorizar nem expandir a consulta) e
+   `lexical_row` nos resultados semânticos. Achado: o row semântico é o léxico + 1 nas obras indexadas de planilha
+   e igual nas de JSON (ec, proj1986, zefiro); o MainServer mede o deslocamento por índice comparando os textos com
+   os registros da fonte. Cliente: `ms.vectors`, `ms.embed`, `ms.semantic_overview(vector=…)`.
 3. **Ficha do trecho em sombra.** Roda ao lado da triagem atual e só registra; compara bases temáticas, tempo e
-   cortes (1, 5 e 10 trechos por requisição).
+   cortes (1, 5 e 10 trechos por requisição). *Avaliação feita (17/11; 1.5.042;
+   `reports/ficha_sombra_2026-11/README.md`):* `app/catalogo.py` (o catálogo declarado), `app/ficha.py` (a ficha na
+   Decisions, com a parte fixa em mensagem `developer` e `prompt_cache_key`) e `tools/ficha_avaliar.py`. A relevância
+   da ficha concorda com a referência em 0,83 (Spearman; a nota de hoje, 0,63), 5 trechos por requisição, 1–2 s por
+   conceito. **Os blocos não saem bem da Decisions** (F1 ≈ 0,45; o juiz contra ele mesmo, 0,74) e o pré-filtro por
+   vetores cobre só 44% dos blocos; o `gpt-6.1-terra` em esforço baixo, com a régua escrita, chega a 0,70.
+   **Decisão (17/11): a ficha em duas etapas** — Decisions para relevância e definição de todos os candidatos;
+   `gpt-6.1-terra` (esforço baixo, a régua do juiz com o catálogo) para os blocos dos trechos com relevância ≥ 2,5.
+   *Modo sombra (1.5.043):* Ajuste `fichaSombra` (desligado; o `medir.py` liga), `app/sombra.py` disparado em
+   `bases.build_canonica` e coletado no fim da pesquisa em `result.sombra` (custo à parte). Ao vivo (Holomemória,
+   `reports/sombra_ao_vivo_2026-11-17`): 296 candidatos em 20 s por US$ 0,04 (Decisions US$ 0,016, cache 42%; terra
+   US$ 0,028 em 77 trechos); dos 223 trechos da canônica, 133 com relevância < 2 — 119 dos 138 semânticos e 12 dos 17
+   do Thesaurus, contra 2 dos 65 léxicos; blocos vazios: Antonimologia, Cosmoeticologia, Desambiguação, Taxologia.
 4. **Blocos em JSON pelo executor atual, com cache**, sem mudar a tela. Primeiro os blocos que já existem como card,
-   depois os novos.
+   depois os novos. *Feita (17/11; 1.5.044; `app/bloco.py`):* formato comum em `result.blocos[conceito][bloco]`
+   (itens com título, texto, tipo, citações conferidas e rótulo; base; fraca; origens). **4a:** o JSON que os cards
+   já pediam (Casuística, Autopesquisa, Descritores divididos pelo tipo, Desambiguação, Especialidades, Atributos,
+   Antagônicos — o que «bloqueia» vai à Criteriologia) e o Markdown simples de Campos e Parafatos viram blocos sem
+   chamada nova; o card refeito substitui os seus itens. **4b:** Ajuste `blocosNovos` (o `medir.py` liga): os lotes
+   do catálogo (núcleo, dinâmica, manifestação, prática, valores, isolados) redigidos com a base que a ficha dá a
+   cada bloco (canônica, relevância ≥ 2,5, até o teto). Ao vivo (Holomemória, `reports/blocos_ao_vivo_2026-11-17`):
+   os 18 blocos, 16 com itens, 2 vazios por falta de base (Cosmoeticologia, Taxologia); 5 lotes por US$ 0,005
+   (`gpt-6-luna`, médio); a tela e os cards iguais.
 5. **Cards como receitas e arranjos** (abas, Caderno, MEGACONS); componente genérico na tela; leitura das pesquisas
-   antigas (Markdown por card) mantida.
-6. **Planejador e produção sob demanda.**
-7. **Conferência dos blocos e portão da revisão.**
-8. **Limpeza:** Sistematização, Descritores, analogias, Neologia como produtor, `compDedupe`, `repeated` por título.
+   antigas (Markdown por card) mantida. *Feita (17/11; 1.5.045; `app/arranjos.py`):* oito cards declarados (Dossiê =
+   Definologia + Caracterologia + Relações, com síntese; Tipos e limites; Como funciona; Manifestação; A consciência;
+   Prática; Valores; Campos) e três arranjos (`compreensao_blocos`, `caderno_blocos`, `megacons`, este só declarado),
+   servidos por `GET /api/arranjos`. Na tela, `BlocosView`/`BlocoCard` montam qualquer card do JSON (síntese, blocos
+   como subseções, itens agrupados pelo rótulo quando ele classifica, base fraca marcada, vazios recolhidos) na aba
+   nova «Compreensão (blocos)», que só aparece nas pesquisas com `result.blocos`; as abas de hoje não mudam. A síntese
+   (`gpt-6-luna`, Ajuste `blocosNovos`) lê só os itens dos blocos do card e só cita os [T#] deles
+   (`result.sinteses[conceito][card]`). No Caderno, uma seção opcional por card com item (fora do caderno padrão).
+6. **Planejador e produção sob demanda.** *Feita (18/11; 1.5.046; `app/planejador.py`):* a aba «Compreensão (blocos)»
+   entra no Ajuste «Abas» e liga o caminho dos blocos; dela o planejador tira os cards e os blocos (sem ela, com
+   `blocosNovos`, só o Dossiê; `cardsBlocos` escolhe à mão). A 2ª etapa da ficha classifica só os blocos do plano; o
+   lote do núcleo roda antes e a definição nuclear vai como lente aos outros; a pertinência de cada bloco com base é
+   uma `predicate` na Decisions (abaixo de 0,25, o bloco não é redigido e fica «não pertinente»; a Definologia vale
+   sempre). Sob demanda: `POST /api/research/{id}/blocos` redige depois da pesquisa, com a ficha e os textos
+   guardados, e refaz a síntese; na tela, «Gerar» no bloco não pertinente ou não pedido e «Gerar este card». 6d: os
+   blocos de língua (Definição lexicográfica, Etimologia, Etimologia conscienciológica, Sinonímia, Tradução,
+   Cognatos), a Sinonimologia e o apoio (verbetes e pensatas afins, das vitrines) entram em Markdown, sem chamada
+   nova, nos cards Etimologia, Sinônimos, Terminologia e Remissiologia. *Medição* (`reports/planejador_2026-11-18`):
+   ficha + lotes + síntese custam de US$ 0,03 a 0,07 por conceito; restringir o catálogo da 2ª etapa a 3 blocos
+   **não** baratou (o custo segue o número de trechos com relevância ≥ 2,5); a pertinência pulou a
+   Holossomatologia de «encapsulamento energético» (0,15); o núcleo antes soma ~30 s ao fundo, fora do caminho
+   crítico. Fica para depois: U1 (consulta semântica por bloco), quando a canônica for montada pela ficha.
+7. **Conferência dos blocos e portão da revisão.** *Feita (18/11; 1.5.047; `app/conferencia.py`):* no fim da pesquisa
+   (e depois de cada produção sob demanda), sobre os blocos de conteúdo: sustentação (cada citação de cada item, a
+   pergunta de apoio das citações; a que não sustenta sai e o item sem citação sai), repetição (vetores dos itens;
+   os pares com cosseno ≥ 0,86 vão a uma `predicate`; o repetido sai do bloco que vem depois no catálogo), fronteira
+   (uma `choice` entre os blocos; o item que é claramente de outro fica marcado «fronteira?») e portão (`score` 0–4
+   por bloco; abaixo de 2, o bloco de lote é refeito uma vez com o motivo e o que veio de card fica marcado).
+   Registro em `result.conferencia[conceito]`.
+8. **Limpeza.** *Feita (18/11; 1.5.048–1.5.049):* com a aba «Compreensão (blocos)» marcada, os blocos **substituem**
+   os cards de conteúdo de hoje — Descritores, Atributos, Parafatos, Campos, Casuística — e a Sistematização
+   (`cards.enabled` os desliga; `bloco.SUBSTITUIDOS`); os blocos que vinham deles ganham lotes próprios
+   (`bloco.LOTES_CARDS`) e saem pela ficha. Desambiguação, Antonimologia e Autopesquisa **seguem com os cards** (e
+   chegam aos blocos pelos adaptadores): na medição a ficha não marcou trecho nenhum para elas — vizinhos, opostos e
+   perguntas de autopesquisa não estão no texto do trecho. *Medição* (`reports/blocos_final_2026-11-18`, Holomemória e
+   Encapsulamento energético): a 1ª rodada (1.5.048) saiu ~30% mais barata que a pesquisa de hoje, mas perdeu
+   conteúdo — esses três blocos sem base, Exemplologia com 1 item, Atributologia e Parafatologia vazias com base de 9
+   e 15 trechos. Correções (1.5.049): a base fraca é completada com os trechos de relevância ≥ 2 até o mínimo do
+   bloco (`bloco.REL_COMPLETA`; a 2ª etapa da ficha passa a ver os de ≥ 2), o bloco que volta vazio com base ≥ 3 é
+   pedido de novo, sozinho (`meta.deNovo`), e a produção sob demanda lê os textos da canônica. Na 2ª rodada,
+   Atributologia 0 → 6, Parafatologia 0 → 10, Exemplologia 1 → 12 itens, e o custo voltou para perto do de hoje
+   (Holomemória US$ 0,86 contra 0,96; Encapsulamento 0,67–0,72 contra 0,69; o Interdisciplinar, ~US$ 0,6–0,7, é a
+   maior parte e varia de uma rodada a outra): a economia da 1ª rodada vinha em boa parte do conteúdo perdido. A 3ª
+   rodada (Encapsulamento, com os três cards de volta) trouxe a Desambiguação e a Autopesquisa pelos cards. A
+   repetição entre cards
+   (`repeated`, `dedupe_analogias`) deixa de ter o que conferir e a conferência de fronteira e de repetição dos
+   blocos toma o lugar; as seções dos blocos entram no Caderno padrão. **Decisões:** o código dos cards substituídos
+   fica — é o caminho sem a aba (o padrão do app, que não muda) e a leitura das pesquisas antigas; a Neologia segue
+   como produtora, porque os blocos de língua leem dela (6d); o Dossiê de hoje (aba Dossiê) segue ao lado do Dossiê
+   de blocos até a comparação dos dois. Remover o código antigo é passo à parte, quando a aba nova virar o padrão.
+
+## Fase 0: o que a medição mudou (17/11)
+
+Linha de base em `reports/linha_base_2026-11-17/` (10 execuções, todas as abas); conjunto de referência em
+`reports/referencia_2026-11/` (300 trechos rotulados pelo `gpt-6.1-sol` com régua escrita; o usuário preferiu os
+rótulos da LLM aos seus). O catálogo detalhado da fase 1 está em `docs/catalogo_blocos.md`.
+
+- **O card interdisciplinar (web) é de 50% a 70% do custo de toda pesquisa.** E1 sob demanda deixa de ser só
+  cuidado: é a maior economia do desenho.
+- **Cache da Decisions: 0 em todas as execuções** (74 a 256 requisições, até 9.538 perguntas).
+- **A Sistematização cita 121 trechos em média e cobre de 57% a 83% do que os outros cards citam.**
+- **A busca semântica traz sobretudo ruído** (relevância média 0,93 contra 2,83 da léxica). Corrige a leitura da
+  seção 7: os usos U1, U7 e U10 são, antes de tudo, filtros de precisão; volume semântico sem foco piora a base.
+- **Um corte fixo não serve a todo conceito:** em «encapsulamento energético» 34 de 59 trechos da canônica não tratam
+  do conceito; em «Holomemória» 11 de 16 abaixo do corte têm relação clara com ele. Decisão: os blocos de conteúdo
+  leem relevância ≥ 3 (a 2 só completa base fraca), e o corte do bloco é por posição, com piso.
+- **O aspecto «definição» é frouxo** (113 de 300 contra 4 da referência): S1 ganha pergunta estrita na ficha.
+- **A triagem por bloco no corte 5 deixa passar demais** (precisão de 0,08 a 0,17 em Desambiguação, Campos,
+  Casuística, Autopesquisa; 0,75 em Atributos).
+- **Relações conceituais estreitada** para «relação dita, com conceito nomeado e tipo»: na referência ela virava
+  depósito dos trechos de relevância 2.
 
 ## Em aberto
 

@@ -47,7 +47,7 @@ def test_as_secoes_que_a_tela_distribui_estao_no_registro():
 
 def test_as_abas_da_tela_tem_cards_no_registro():
     src = (FRONT / "components" / "Results.tsx").read_text(encoding="utf-8")
-    tabs = set(re.findall(r'\{tab === "(\w+)" &&', src)) - {"relatorio", "caderno"}  # documentos, não cards
+    tabs = set(re.findall(r'\{tab === "(\w+)" &&', src)) - {"relatorio", "caderno", "blocos"}  # documentos; os blocos: app/arranjos.py
     assert tabs and tabs <= {c.aba for c in cards.CARDS.values()}, tabs - {c.aba for c in cards.CARDS.values()}
 
 

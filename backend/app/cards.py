@@ -174,7 +174,8 @@ def reads_of(key: str, cite_fallback: bool = False) -> str:
 # (ou de que as outras etapas dependem). A Relação e as Tabelas comparativas da consulta «A e B» seguem sempre.
 ABAS_SEMPRE = ("geral", "lexica", "lexexp", "semantica", "base", "thesaurus", "familia", "relatorio")
 RELACAO_SEMPRE = ("relacao", "tabelas_comparativas")  # o eixo da consulta «A e B», com ou sem a aba Compreensão
-ABAS_ESCOLHA = ("dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "verbetes", "pensatas", "grafo")
+ABAS_ESCOLHA = ("dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "verbetes", "pensatas", "grafo",
+                "blocos")  # blocos: a «Compreensão (blocos)» (ADR 0004, fase 6: liga o planejador)
 
 
 def tab_on(aba: str, st: dict[str, Any]) -> bool:
@@ -197,6 +198,10 @@ def active_order(order: list[str], st: dict[str, Any]) -> list[str]:
 def enabled(key: str, st: dict[str, Any]) -> bool:
     """O card é produzido: a aba dele está ativa e o Ajuste dele, ligado (sem Ajuste próprio, sempre)."""
     if key not in RELACAO_SEMPRE and not tab_on(card(key).aba, st):
+        return False
+    from .bloco import SUBSTITUIDOS, substitui
+
+    if key in SUBSTITUIDOS and substitui(st):  # ADR 0004, fase 8: os blocos tomam o lugar destes cards
         return False
     name = card(key).ajuste
     if name is None:

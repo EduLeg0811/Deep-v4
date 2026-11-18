@@ -68,4 +68,5 @@ def all_tabs(monkeypatch):
     from app import cards
     from app.config import DEFAULTS
 
-    monkeypatch.setitem(DEFAULTS, "tabs", list(cards.ABAS_ESCOLHA))
+    # sem a «Compreensão (blocos)»: com ela, os blocos substituem os cards de hoje (ADR 0004, fase 8; test_arranjos)
+    monkeypatch.setitem(DEFAULTS, "tabs", [t for t in cards.ABAS_ESCOLHA if t != "blocos"])

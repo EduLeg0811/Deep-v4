@@ -2,7 +2,7 @@
  *  que a pesquisa calcula de qualquer jeito); as outras, só marcadas. Espelha backend `cards.ABAS_SEMPRE`/`ABAS_ESCOLHA`. */
 import type { Settings } from "./types";
 
-export type ChoiceTab = "dossie" | "mapa" | "caderno" | "aprof" | "inter" | "sist" | "neo" | "cosmo" | "verbetes" | "pensatas" | "grafo";
+export type ChoiceTab = "dossie" | "mapa" | "caderno" | "aprof" | "inter" | "sist" | "neo" | "cosmo" | "verbetes" | "pensatas" | "grafo" | "blocos";
 
 export const ESSENTIAL_TABS: { id: string; label: string }[] = [
   { id: "geral", label: "Visão geral" }, { id: "lexica", label: "Busca léxica" }, { id: "lexexp", label: "Léxica expandida" },
@@ -22,6 +22,7 @@ export const CHOICE_TABS: { id: ChoiceTab; label: string; hint: string }[] = [
   { id: "verbetes", label: "Verbetes", hint: "vitrine de verbetes sugeridos" },
   { id: "pensatas", label: "Pensatas", hint: "vitrine de pensatas" },
   { id: "grafo", label: "Grafos", hint: "grafo relacional em segundo plano" },
+  { id: "blocos", label: "Compreensão (blocos)", hint: "os cards montados dos blocos; substitui os cards de conteúdo da Compreensão e a Sistematização" },
 ];
 
 export const DEFAULT_TABS: ChoiceTab[] = ["dossie", "mapa", "caderno"];

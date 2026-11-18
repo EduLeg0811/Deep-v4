@@ -12,7 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
-from . import bases, cards as cards_mod, durations, glossary, orchestrator, rare
+from . import arranjos, bases, conferencia, bloco, cards as cards_mod, durations, glossary, orchestrator, rare, sombra
 from .prompts import MODULE_ORDER
 from . import mainserver as ms
 from .citations import CitationBank
@@ -212,6 +212,11 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         for name in ("numerada", bases.CANONICA, "shown"):  # sem base numerada (relação, erro): a Neologia numera agora
             self.handoffs.close(name)
         self.collect_neology()
+        sombra.collect(self)  # ADR 0004, fase 3: a ficha do trecho em sombra (Ajuste fichaSombra)
+        conferencia.rodar(self)  # fase 7: sustentação, repetição, fronteira e portão dos blocos
+        arranjos.sintetizar(self)  # fase 5: a síntese dos cards que a pedem (Ajuste blocosNovos)
+        bloco.capture_finais(self)  # fase 6d: a Etimologia conscienciológica e o apoio (vitrines) como blocos
+        bloco.scrub(self.r)  # fase 4a: o JSON dos cards fica só em result.blocos
         self.pool.shutdown(wait=False)
         self.job.step("relatorio", "running", "Consolidando termos e grafias…")
         self.job.estimate("relatorio", 0.0, durations.typical("relatorio", REPORT_TYPICAL_MS))

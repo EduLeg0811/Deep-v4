@@ -1,0 +1,96 @@
+"""O planejador dos blocos (ADR 0004, fase 6): dos arranjos ativos aos cards, dos cards aos blocos e lotes.
+
+- Arranjo ativo: a aba «Compreensão (blocos)» no Ajuste «Abas» (`blocos`) põe o arranjo inteiro; sem ela, só o card
+  Dossiê (o núcleo, que é a lente dos outros). `cardsBlocos` (lista de ids) escolhe os cards à mão (medição).
+- Os blocos do plano dizem o que a 2ª etapa da ficha classifica (o catálogo dela fica só com eles) e o que os lotes
+  redigem. O núcleo (Definologia, Caracterologia, Relações) roda antes: a definição nuclear vai como lente aos outros.
+- Pertinência (ADR 0004, seção 8c): antes de redigir, uma pergunta `predicate` na Decisions por bloco com base — o
+  sentido e os primeiros trechos da base —; o reprovado não é redigido e fica com o motivo (pode ser gerado depois,
+  sob demanda). A Definologia nunca é pulada.
+"""
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from . import mainserver as ms
+from .arranjos import POR_ARRANJO, POR_CARD
+from .catalogo import POR_ID
+from .rerank import _excerpt
+
+log = logging.getLogger("deepresearch.planejador")
+
+NUCLEO = "nucleo"
+PERT_MIN = 0.25  # probabilidade mínima de pertinência para redigir o bloco
+PERT_TRECHOS = 3  # trechos da base que a pergunta mostra
+PERT_CHARS = 500
+NUNCA_PULA = frozenset({"definologia"})
+
+
+def cards_do_plano(st: dict[str, Any]) -> list[str]:
+    explicit = st.get("cardsBlocos")
+    if isinstance(explicit, list) and explicit:
+        return [c for c in explicit if c in POR_CARD]
+    if "blocos" in (st.get("tabs") or []):  # explícito: sem `tabs` (clientes antigos) não liga o arranjo inteiro
+        return list(POR_ARRANJO["compreensao_blocos"].cards)
+    return ["dossie_blocos"]
+
+
+def plano(st: dict[str, Any]) -> dict[str, Any]:
+    """{"cards": [...], "blocos": [...]} na ordem dos cards (sem repetir)."""
+    cs = cards_do_plano(st)
+    blocos = list(dict.fromkeys(b for c in cs for b in POR_CARD[c].blocos if b in POR_ID))  # língua e apoio: sem plano
+    return {"cards": cs, "blocos": blocos}
+
+
+def lotes(ids: list[str]) -> list[tuple[str, tuple[str, ...]]]:
+    """Os lotes do catálogo restritos a `ids` (o núcleo primeiro); um bloco fora dos lotes (os que vêm dos cards de
+    hoje, gerados sob demanda) vai sozinho."""
+    from .bloco import LOTES, LOTES_CARDS
+
+    want = list(dict.fromkeys(ids))
+    out: list[tuple[str, tuple[str, ...]]] = []
+    seen: set[str] = set()
+    for nome, bs in (*LOTES, *LOTES_CARDS):
+        got = tuple(b for b in bs if b in want)
+        if got:
+            out.append((nome, got))
+            seen.update(got)
+    out += [(f"avulso:{b}", (b,)) for b in want if b not in seen]
+    return out
+
+
+PERT_INPUT = """Você julga se um ASPECTO (um bloco de uma pesquisa) cabe ao CONCEITO «{termo}» da Conscienciologia,
+pelo que os trechos do corpus dizem. Seja estrito: o aspecto cabe se os trechos dizem algo PRÓPRIO dele sobre o
+conceito, não só se o tocam de passagem.
+
+SENTIDO DE REFERÊNCIA:
+{sentido}"""
+
+
+def pertinencia(term: str, sense: str, bases: dict[str, list[str]], texts: dict[str, str]) -> dict[str, float]:
+    """{bloco: probabilidade} para os blocos com base (os de NUNCA_PULA ficam de fora: valem sempre). Sem a
+    Decisions, devolve {} (nada é pulado)."""
+    ids = [b for b, base in bases.items() if base and b not in NUNCA_PULA and b in POR_ID]
+    if not ids:
+        return {}
+    qs = []
+    for i, b in enumerate(ids):
+        bl = POR_ID[b]
+        ex = "\n".join(f"- «{_excerpt(texts.get(t, ''), term)[:PERT_CHARS]}»" for t in bases[b][:PERT_TRECHOS])
+        qs.append({"type": "predicate", "name": f"p{i}",
+                   "instructions": (f"Aspecto «{bl.nome}»: {bl.responde} Fronteira: {bl.fronteira}\n"
+                                    f"A base do aspecto tem {len(bases[b])} trechos; os primeiros:\n{ex}\n"
+                                    "Estes trechos dizem algo próprio deste aspecto sobre o conceito?")})
+    system = PERT_INPUT.replace("{termo}", term).replace("{sentido}", (sense or "(não informado)").strip()[:2500])
+    try:
+        ans = {a.get("name"): a for a in ms.decide(system, qs) if isinstance(a, dict)}
+    except Exception:  # noqa: BLE001 — sem a pergunta, nada é pulado
+        log.warning("Pertinência dos blocos de %s indisponível", term, exc_info=True)
+        return {}
+    out: dict[str, float] = {}
+    for i, b in enumerate(ids):
+        p = (ans.get(f"p{i}") or {}).get("probability")
+        if isinstance(p, (int, float)):
+            out[b] = round(float(p), 3)
+    return out

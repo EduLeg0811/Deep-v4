@@ -656,7 +656,28 @@ export interface SenseInfo {
   readers: { group: "completo" | "base" | "proprio" | "nao"; label: string; items: { name: string; how: string }[] }[];
 }
 
+/** ADR 0004, fase 4: um item de bloco (citações já conferidas). */
+/** `fronteira` (fase 7): o bloco a que a conferência diz que o item pertence, quando não é o dele. */
+export interface BlocoItem { titulo: string; texto: string; tipo: "definicao" | "descricao" | "orientacao" | "interpretacao"; citacoes: string[]; rotulo?: string; origem: string; fronteira?: string }
+/** Um bloco de conteúdo de um conceito (`result.blocos[conceito][bloco]`). */
+/** `tipo` «lingua»/«apoio» (fase 6d): o texto vem em `markdown`, sem itens nem citações. */
+export interface Bloco { bloco: string; nome: string; itens: BlocoItem[]; sintese?: string; base: string[]; fraca: boolean; origens: string[]; tipo?: "conteudo" | "lingua" | "apoio"; markdown?: string; meta?: { vazio?: string; pertinencia?: number; portao?: number; refeito?: string; reprovado?: boolean; [k: string]: unknown } }
+/** A síntese de um card (fase 5), em `result.sinteses[conceito][card]`. */
+export interface CardSintese { texto: string; citacoes: string[]; removidas?: number; nota?: string; erro?: string; custoUsd?: number }
+/** Fase 5: os cards como receitas de blocos e os arranjos (`GET /api/arranjos`). */
+export interface CardReceita { id: string; titulo: string; blocos: string[]; sintese: boolean; extras: string[] }
+export interface Arranjos {
+  versao: string; cards: CardReceita[];
+  arranjos: { id: string; titulo: string; cards: string[]; tipo: string }[];
+  blocos: Record<string, { nome: string; responde: string }>;
+}
+
 export interface ResearchResult {
+  /** ADR 0004, fases 4 e 5: os blocos de cada conceito e as sínteses dos cards. */
+  blocos?: Record<string, Record<string, Bloco>>;
+  /** A ficha do trecho guardada (fase 3); a produção sob demanda dos blocos precisa dela (fase 6c). */
+  sombra?: { ficha?: Record<string, unknown>; versao?: string };
+  sinteses?: Record<string, Record<string, CardSintese>>;
   /** O registro de cada card (1.4.202): tempo, estado, conferências e, desde a 1.4.205, o veredito da revisão. */
   cardRuns?: Record<string, CardRun>;
   /** As revisões do Orquestrador (uma por conceito e uma da relação). */
@@ -776,7 +797,8 @@ export interface CadernoCount { default: number; available: number; total: numbe
 /** Quantidade escolhida para o .docx: um número ou «all» (todos). */
 export type CadernoQty = number | "all";
 /** Uma seção que o caderno (.docx) pode ter; `tab` é a aba do app a que pertence (dá a cor e a separação). */
-export interface CadernoItem { id: string; label: string; tab: string; tabLabel: string; hint: string; count?: CadernoCount }
+/** `optional`: fora do caderno padrão (as seções dos blocos, fase 5). */
+export interface CadernoItem { id: string; label: string; tab: string; tabLabel: string; hint: string; count?: CadernoCount; optional?: boolean }
 /** `megacons`: o .docx sai no template MEGACONS (botão da aba Caderno). */
 export interface CadernoState { catalog: CadernoItem[]; sections: string[]; saved: boolean; counts: Record<string, CadernoQty>; megacons?: boolean }
 export interface TemplateInfo { kind?: "caderno" | "megacons"; custom: boolean; name: string; size: number; updatedAt: string }
@@ -929,6 +951,9 @@ export interface Settings {
   focusTab?: "" | "dossie" | "aprof" | "inter" | "cosmo" | "neo" | "sist" | "verbetes" | "pensatas";
   /** Ajuste «Abas» (1.5.039): as abas produzidas além das essenciais (lib/tabs.ts). */
   tabs?: ChoiceTab[];
+  /** ADR 0004: os blocos novos (fase 4b; sem a aba «Compreensão (blocos)») e a ficha do trecho em sombra (fase 3). */
+  blocosNovos?: boolean;
+  fichaSombra?: boolean;
   showcaseTotal: number;
   /** Origem das vitrines (Verbetes e Pensatas): Base canônica ou busca vetorial semântica dedicada. */
   showcaseMode?: ShowcaseMode;

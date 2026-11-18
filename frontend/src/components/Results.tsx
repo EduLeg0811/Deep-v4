@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CitationsProvider } from "../lib/citations";
 import { registerFormDisplay } from "../lib/forms";
 import { NO_SOURCES } from "../lib/config";
-import { BookA, Feather, FileText, NotebookPen, SearchCode, PieChart, Brain, GitMerge, Languages, Layers, Lightbulb, Library, ListTree, Map as MapIcon, Network, Orbit, Search, Share2, Telescope, TreeDeciduous } from "lucide-react";
+import { Blocks, BookA, Feather, FileText, NotebookPen, SearchCode, PieChart, Brain, GitMerge, Languages, Layers, Lightbulb, Library, ListTree, Map as MapIcon, Network, Orbit, Search, Share2, Telescope, TreeDeciduous } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { fold } from "../lib/text";
 import { MODULE_TONES, toneVars } from "../lib/tones";
@@ -22,6 +22,7 @@ import { familyCount, FamilyView, useFamily } from "./FamilyView";
 import { ComparisonTables } from "./ComparisonTables";
 import { ReportView } from "./ReportView";
 import { CadernoView } from "./CadernoView";
+import { blocosCount, blocosOf, BlocosView } from "./BlocosView";
 import { CanonView } from "./CanonView";
 import { CitationPane } from "./CitationPane";
 import { InterdisciplinarAreaCards, InterdisciplinarSummary, visibleInterAreas } from "./results/InterdisciplinarView";
@@ -60,7 +61,7 @@ const TAB_STEPS: Partial<Record<Tab, string>> = { lexica: "lexica", semantica: "
 const OWN_TONE_TABS: Tab[] = ["lexica", "lexexp", "semantica", "verbetes", "pensatas", "familia"];
 // abas cujo texto cita o corpus [T#]: o trecho clicado abre no painel de citações (nas outras, numa janela junto à marca);
 // a Terminologia é análise linguística, sem citações
-const CITE_TABS: Tab[] = ["mapa", "dossie", "aprof", "inter", "sist", "neo"];
+const CITE_TABS: Tab[] = ["mapa", "dossie", "aprof", "inter", "sist", "neo", "blocos"];
 
 export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, onForceCard, allSources = [], graphState = null, prices }: {
   research: Research;
@@ -160,6 +161,16 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     number: it.number, text: it.text,
   }])), [r.pensatas, r.pensatasMore]);
   const running = research.status === "running";
+  // ADR 0004, fase 8: com a aba «Compreensão (blocos)» marcada, os blocos substituem os cards de conteúdo de hoje
+  // (Atributos, Parafatos, Campos, Descritores, Casuística, Sistematização); Antonimologia, Autopesquisa e
+  // Desambiguação seguem com os cards de hoje
+  const blocosSubst = !!research.settings.tabs?.includes("blocos");
+  const substNote = blocosSubst && (
+    <p className="rounded-lg bg-[var(--tone-lav-bg)] px-3 py-2 text-[12.5px] leading-snug text-[var(--tone-lav-fg)]">
+      Nesta pesquisa os cards de conteúdo saem montados dos blocos, na aba{" "}
+      <button type="button" onClick={() => setTab("blocos")} className="underline underline-offset-2">Compreensão (blocos)</button>.
+    </p>
+  );
   const stepStatus = (id: string) => research.steps.find((s) => s.id === id)?.status;
   // o nome da entrada do glossário só vale quando é o próprio termo (outra grafia)
   const entry = rAll.glossary?.matchedTerm ?? "";
@@ -195,6 +206,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     // a relação entre conceitos (consulta «A e B») mostra tudo na Compreensão: a Interrelações é por conceito
     { id: "aprof", label: "Compreensão", icon: <Brain size={14} />, tone: "lav", group: 0,
       count: (sel === REL ? dossieCardCount(r.dossie ?? "") : APROF_MODULES.filter((k) => !INTER_MODULES.includes(k) && !NEO_MODULES.includes(k) && filled(k)).length) || undefined },
+    // ADR 0004, fase 5: os cards montados dos blocos em JSON, ao lado das abas de hoje (só nas pesquisas com blocos)
+    // fase 6: só quando a pesquisa produziu os blocos novos (a aba marcada ou o Ajuste blocosNovos)
+    ...(rAll.blocos && Object.keys(rAll.blocos).length && (research.settings.tabs?.includes("blocos") || research.settings.blocosNovos) ? [
+      { id: "blocos", label: "Compreensão (blocos)", icon: <Blocks size={14} />, tone: "lav", group: 0,
+        count: sel === REL ? undefined : blocosCount(blocosOf(rAll.blocos, multi ? sel : research.term)?.blocos) || undefined } as TabSpec,
+    ] : []),
     { id: "inter", label: "Interrelações", icon: <Share2 size={14} />, tone: "amber", group: 0,
       count: multi?.mode === "relation" ? ((rAll.relation?.pairVerbetes?.length ? 1 : 0) + (commonTerms(rAll.thesaurus?.expand?.concepts ?? []).length ? 1 : 0)) || undefined
         : sel === REL ? undefined : (INTER_MODULES.filter(filled).length + visibleInterAreas(r.modules.especialidades?.interAreas).length) || undefined },
@@ -233,7 +250,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   // 1.5.004: a aba sem material (desligada nos Ajustes ou vazia) fica esmaecida na barra, com o motivo; continua
   // clicável. 1.5.039: o Caderno desligado sai sob demanda, na aba; na Relação da consulta «A e B», a Compreensão e as
   // Interrelações mostram a relação, que sai sempre
-  const disabled = ALL_TABS.filter((t) => !tabOn(t, research.settings) && t !== "caderno"
+  const disabled = ALL_TABS.filter((t) => !tabOn(t, research.settings) && t !== "caderno" && t !== "blocos"
     && !(sel === REL && (t === "aprof" || t === "inter"))) as Tab[];
   const tabs: TabSpec[] = tabsAll.map((t) => ({ ...t, off: tabOff(t, {
     running,
@@ -530,9 +547,11 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                     <div className="space-y-3">
                       {selector}
                       {rareNote && <ResultsLayout>{rareNote}</ResultsLayout>}
+                      {substNote && <ResultsLayout>{substNote}</ResultsLayout>}
                       <ResultsLayout>
                         {(["analogias_atributos", "analogias_parafatos", "casuistica", "autopesquisa", "desambiguacao"] as const)
-                          .filter((k) => (k !== "casuistica" && k !== "autopesquisa") || running || !!r.modules[k])
+                          .filter((k) => blocosSubst && k !== "autopesquisa" && k !== "desambiguacao" ? !!r.modules[k]
+                            : (k !== "casuistica" && k !== "autopesquisa") || running || !!r.modules[k])
                           .map((k, i) => renderModule(k, i))}
                       </ResultsLayout>
                     </div>
@@ -557,6 +576,20 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
             </>
           )}
 
+          {tab === "blocos" && (() => {
+            const got = blocosOf(rAll.blocos, multi ? sel : research.term);
+            return (
+              <div className="space-y-3">
+                {selector}
+                {sel === REL ? <p className="text-sm text-muted">Os blocos são feitos por conceito. Escolha um deles acima.</p> : (
+                  <BlocosView blocos={got?.blocos} sinteses={got ? rAll.sinteses?.[got.term] : undefined}
+                    onResearch={onResearch} running={running}
+                    gerar={got && rAll.sombra?.ficha?.[got.term] ? { researchId: research.id, term: got.term } : undefined} />
+                )}
+              </div>
+            );
+          })()}
+
           {tab === "inter" && (
             <>
               {selector}
@@ -571,7 +604,9 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
               ) : (
                 // os campos correlatos, a síntese interdisciplinar e 1 card próprio por área analisada
                 <ResultsLayout>
-                  {INTER_MODULES.filter((k) => k !== "especialidades" || (research.settings.interdisciplinar ?? true) || !!r.modules.especialidades)
+                  {substNote}
+                  {INTER_MODULES.filter((k) => !(blocosSubst && k === "analogias_campos" && !r.modules[k]))
+                    .filter((k) => k !== "especialidades" || (research.settings.interdisciplinar ?? true) || !!r.modules.especialidades)
                     .map((k, i) => renderModule(k, i + 1))}
                   {mode !== "text" && visibleInterAreas(r.modules.especialidades?.interAreas).length > 0 ? (
                     <InterdisciplinarAreaCards areas={r.modules.especialidades!.interAreas!} onResearch={onResearch} />
@@ -622,7 +657,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                   <NeologiaView neo={neo} running={running} onHits={openNeoHits} hitsOpen={neoHits?.id} glossary={glossaryItem} onResearch={onResearch} moved={{
                     sinonimologia: (running || neoMods.sinonimologia) && renderModule("sinonimologia", 2, neoMods.sinonimologia),
                     antonimologia: (running || neoMods.analogias_antagonicos) && renderModule("analogias_antagonicos", 3, neoMods.analogias_antagonicos),
-                    descritores: (running || neoMods.descritores) && renderModule("descritores", 4, neoMods.descritores),
+                    descritores: ((running && !blocosSubst) || neoMods.descritores) && renderModule("descritores", 4, neoMods.descritores),
                     // 1.4.154: sem o que os Derivados, as Locuções e as Formas já mostram
                     associados: (running || neoMods.termos_associados) && renderModule("termos_associados", 7, neoMods.termos_associados, "", neoShown(neo)),
                   }} />

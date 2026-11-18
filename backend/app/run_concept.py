@@ -5,7 +5,7 @@ import time
 from concurrent.futures import as_completed
 from typing import Any
 
-from . import acepcao as acepcao_mod, bases, blocks, bridge, cards as cards_mod, descriptors, durations, funnel, interdisciplinar, neology, radical, review as review_mod, sentido, sistematizacao, synonyms
+from . import acepcao as acepcao_mod, bases, bloco, blocks, bridge, cards as cards_mod, descriptors, durations, funnel, interdisciplinar, neology, radical, review as review_mod, sentido, sistematizacao, synonyms
 from . import mainserver as ms
 from .config import role_model
 from .prompts import (MODULES, SER_EMPTY_NOTE, canon_system, cognatos_focus, dossie_composite, dossie_to_data,
@@ -806,6 +806,7 @@ class ConceptSteps:
         job.estimate("modulos", 0.0, self.sections_typical)
 
         def put(key: str, payload: dict[str, Any]) -> None:
+            bloco.capture(self, term, key, payload)  # ADR 0004, fase 4a: o JSON do card vira bloco (result.blocos)
             r["modules"][key] = payload
             job.touch_result()
 

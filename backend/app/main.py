@@ -174,7 +174,7 @@ class ResearchRequest(_AIRoleFields):
     focusTab: Literal["", "dossie", "aprof", "inter", "cosmo", "neo", "sist", "verbetes", "pensatas"] = DEFAULTS["focusTab"]
     # Ajuste «Abas»: as abas produzidas além das essenciais (cards.ABAS_ESCOLHA)
     tabs: list[Literal["dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "verbetes", "pensatas",
-                       "grafo"]] = Field(default_factory=lambda: list(TABS_PADRAO), max_length=20)
+                       "grafo", "blocos"]] = Field(default_factory=lambda: list(TABS_PADRAO), max_length=20)
     showcaseTotal: int = Field(default=DEFAULTS["showcaseTotal"], ge=0, le=60)
     showcaseMode: Literal["canon", "independent"] = DEFAULTS["showcaseMode"]
     showcaseCut: int = Field(default=DEFAULTS["showcaseCut"], ge=0, le=10)
@@ -201,6 +201,10 @@ class ResearchRequest(_AIRoleFields):
     interdisciplinar: bool = DEFAULTS["interdisciplinar"]
     interWebSearch: bool = DEFAULTS["interWebSearch"]
     llmCache: bool = DEFAULTS["llmCache"]
+    fichaSombra: bool = DEFAULTS["fichaSombra"]
+    blocosNovos: bool = DEFAULTS["blocosNovos"]
+    # ADR 0004, fase 6: os cards de blocos pedidos à mão (medição); vazio = o planejador decide pelas abas
+    cardsBlocos: list[str] = Field(default_factory=list, max_length=20)
     thesaurusRelated: int = Field(default=DEFAULTS["thesaurusRelated"], ge=10, le=200)
     orchestratorReview: bool = DEFAULTS["orchestratorReview"]
     # a acepção do termo confirmada na porteira (acepcao.py; 1.4.211) e as outras, que os cards deixam de fora
@@ -229,6 +233,14 @@ def health() -> dict[str, Any]:
         "mainServer": {"url": MAINSERVER_URL, "ok": ok, **upstream},
         "runtime": {"pipeline": pipeline.runtime_snapshot(), "mainserver": ms.telemetry_snapshot()},
     }
+
+
+@app.get("/api/arranjos")
+def arranjos_decl() -> dict[str, Any]:
+    """Os cards como receitas de blocos e os arranjos (ADR 0004, fase 5)."""
+    from . import arranjos
+
+    return arranjos.declaracao()
 
 
 @app.get("/api/metrics")
@@ -640,6 +652,44 @@ def rebuild(job_id: JobId) -> dict[str, Any]:
     return {"ok": True, "docx": data["result"]["docx"]}
 
 
+class BlocosRequest(BaseModel):
+    term: str = Field(min_length=1, max_length=200)
+    blocos: list[str] = Field(min_length=1, max_length=40)
+
+
+@app.post("/api/research/{job_id}/blocos")
+def blocos_gerar(job_id: JobId, payload: BlocosRequest) -> dict[str, Any]:
+    """ADR 0004, fase 6c: redige sob demanda os blocos pedidos de um conceito, com a ficha do trecho guardada na
+    pesquisa, e refaz a síntese dos cards que os usam. Grava na pesquisa e devolve os blocos e as sínteses dele."""
+    from . import arranjos
+    from .catalogo import POR_ID
+
+    ids = [b for b in dict.fromkeys(payload.blocos) if b in POR_ID]
+    if not ids:
+        raise HTTPException(400, "Nenhum bloco do catálogo.")
+    data = pipeline.load_saved(job_id)
+    if not data or data.get("status") != "done" or job_id in pipeline.JOBS:
+        raise HTTPException(404, "Pesquisa concluída não encontrada.")
+    st = data.get("settings") or {}
+    _decisions_cache(st.get("llmCache", True))
+    work = json.loads(json.dumps(data))
+    try:
+        reg = arranjos.gerar(work, payload.term, ids)
+    except arranjos.SemFicha:
+        raise HTTPException(409, "Esta pesquisa não guardou a ficha do trecho deste conceito: refaça-a com a aba "
+                                 "«Compreensão (blocos)» marcada.") from None
+    res = work["result"]
+    with _lock(job_id):  # relê e troca só os blocos, as sínteses e o registro deste conceito
+        data = pipeline.load_saved(job_id) or data
+        out = data.setdefault("result", {})
+        for key in ("blocos", "sinteses", "blocosNovos", "conferencia"):
+            if payload.term in (res.get(key) or {}):
+                out.setdefault(key, {})[payload.term] = res[key][payload.term]
+        write_json_atomic(REPORTS_DIR / job_id / "result.json", data, indent=1)
+    return {"term": payload.term, "blocos": res["blocos"][payload.term],
+            "sinteses": (res.get("sinteses") or {}).get(payload.term) or {}, "registro": reg}
+
+
 class CadernoRequest(BaseModel):
     sections: list[str] = Field(max_length=400)
     # quantidade por seção no .docx («all» = todos); ausente = o padrão da seção
@@ -651,14 +701,14 @@ class CadernoRequest(BaseModel):
 @app.get("/api/research/{job_id}/caderno")
 def caderno_get(job_id: JobId) -> dict[str, Any]:
     """Aba Caderno: as seções que esta pesquisa tem (na ordem padrão) e a escolha salva (ou o padrão)."""
-    from .report_docx import catalog
+    from .report_docx import catalog, default_plan
 
     data = pipeline.load_saved(job_id)
     if not data or data.get("status") != "done":
         raise HTTPException(404, "Pesquisa concluída não encontrada.")
     items = catalog(data, REPORTS_DIR / job_id)
     saved = (data.get("caderno") or {}).get("sections")
-    return {"catalog": items, "sections": saved if saved is not None else [c["id"] for c in items], "saved": saved is not None,
+    return {"catalog": items, "sections": saved if saved is not None else default_plan(items), "saved": saved is not None,
             "counts": (data.get("caderno") or {}).get("counts") or {},
             "megacons": bool((data.get("caderno") or {}).get("megacons"))}
 

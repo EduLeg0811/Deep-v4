@@ -165,6 +165,8 @@ DEFAULTS = {
     "graphModel": "gpt-6-luna",  # o grafo: temas e descrições (graph.py)
     "graphEffort": "low",
     "compItems": 12,  # teto de itens por lista do dossiê e por bloco das analogias (aba Compreensão)
+    "fichaSombra": False,
+    "blocosNovos": False,  # ADR 0004, fase 4b: redige os blocos sem card (result.blocos), com a base da ficha; fora da tela  # ADR 0004, fase 3: roda a ficha do trecho ao lado da triagem e só registra (result.sombra)
     "llmCache": True,  # reaproveita respostas já pagas do LLM (mesma pergunta, modelo e esforço); desligado = pede de novo
     "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)
     "showcaseMode": "canon",  # canon (Base canônica) | independent (busca vetorial semântica própria)

@@ -11,6 +11,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
+from .bloco import substitui
 from .neology import def_chronology, split_etymology
 from .prompts import MODULE_ORDER, legacy_modules
 from .report_docx_base import (
@@ -337,8 +338,11 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
     res = snapshot.get("result") or {}
     items: list[dict[str, Any]] = []
 
-    def add(sid: str, label: str, tab: str, hint: str = "", count: tuple[int, int, int] | None = None) -> None:
+    def add(sid: str, label: str, tab: str, hint: str = "", count: tuple[int, int, int] | None = None,
+            optional: bool = False) -> None:
         it = {"id": sid, "label": label, "tab": tab, "tabLabel": TAB_LABELS[tab], "hint": hint}
+        if optional:  # fora do caderno padrão (marca-se na aba Caderno)
+            it["optional"] = True
         if count and count[2] > 0:
             it["count"] = {"default": max(1, min(count[0], count[2])), "available": count[1], "total": count[2]}
         items.append(it)
@@ -442,6 +446,7 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
             if sec.get("items") or sec.get("error"):
                 n_it = len(sec.get("items") or [])
                 add(f"sist:{sec['key']}", sec["label"], "sist", f"{n_it} itens" if n_it else "erro")
+    blocos_sections(res, add, optional=not substitui(snapshot.get("settings") or {}))
     for s in lexical.get("sources") or []:
         shown, stored = len(s.get("items") or []), len(s.get("items") or []) + len(s.get("more") or [])
         add(f"lex:{s['indexId']}", s["label"], "lexica", f"{s.get('total', shown)} parágrafos na obra",
@@ -473,6 +478,21 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
     if res.get("llm"):
         add("relatorio", "Relatório da Pesquisa", "relatorio", "tempo, tokens e custo")
     return items
+
+
+def blocos_sections(res: dict[str, Any], add: Any, optional: bool = True) -> None:
+    """ADR 0004, fase 5: os cards montados de `result.blocos` (arranjo «caderno_blocos»), fora do caderno padrão;
+    na fase 8, com a aba «Compreensão (blocos)» marcada (os blocos substituem os cards), dentro. Id «bl:<card>@<conceito>»."""
+    from .arranjos import POR_ARRANJO, POR_CARD, tem_itens
+
+    todos = res.get("blocos") or {}
+    for term, blocos in todos.items():
+        for cid in POR_ARRANJO["caderno_blocos"].cards:
+            card = POR_CARD[cid]
+            n = tem_itens(card, blocos)
+            if n:
+                label = card.titulo if len(todos) == 1 else f"{term}: {card.titulo}"
+                add(f"bl:{cid}@{term}", label, "blocos", f"{n} itens", optional=optional)
 
 
 def resolve_count(info: dict[str, Any] | None, value: Any) -> int | None:

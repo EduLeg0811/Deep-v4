@@ -18,7 +18,7 @@ import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from . import clusters, funnel
+from . import clusters, funnel, sombra
 from .config import DEFAULTS
 from .rerank import sense_input
 from .run_common import CANON_FOCUS, CANON_FOCUS_MIN, CANON_FOCUS_SHARE, LAYER_SHARE
@@ -160,6 +160,7 @@ def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
            "found": len(found), "focus": focus, "below": below, "public": public, "keyed": keyed}
     run.handoffs.put(CANONICA, term, out)
     run.canon_numbered()  # com todas as canônicas numeradas, o banco é selado
+    sombra.start(run, term, entries, chosen, ids, fate)  # ADR 0004, fase 3: a ficha do trecho só registra
     return out
 
 

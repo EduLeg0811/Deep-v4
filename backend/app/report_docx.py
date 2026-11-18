@@ -149,6 +149,12 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
         _render_neo(rep, sid[4:], res.get("neologia") or {})
     elif sid == "mod:termos_associados":
         _render_assoc(rep, modules.get("termos_associados") or {}, counts[sid])
+    elif sid.startswith("bl:"):
+        from .arranjos import POR_CARD, markdown
+
+        cid, _, bterm = sid[3:].partition("@")
+        rep.markdown_block(markdown(POR_CARD[cid], (res.get("blocos") or {}).get(bterm) or {},
+                                    ((res.get("sinteses") or {}).get(bterm) or {}).get(cid)), size=None)
     elif sid.startswith("mod:"):
         _render_module(rep, modules.get(sid[4:]) or {})
     elif sid == "panorama":
@@ -181,6 +187,11 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
         _render_usage(rep, snapshot)
 
 
+def default_plan(items: list[dict[str, Any]]) -> list[str]:
+    """As seções do caderno padrão: todas, menos as opcionais."""
+    return [c["id"] for c in items if not c.get("optional")]
+
+
 def build_report(snapshot: dict[str, Any], out_path: Path, plan: list[str] | None = None) -> Path:
     """Monta o caderno: abertura (sempre) e as seções de `plan`, na ordem dada. Sem `plan`, vale a escolha
     salva na aba Caderno (`caderno.sections`) ou, sem ela, todas as seções na ordem padrão. As quantidades
@@ -191,7 +202,7 @@ def build_report(snapshot: dict[str, Any], out_path: Path, plan: list[str] | Non
     items = {c["id"]: c for c in catalog(snapshot, folder)}
     caderno = snapshot.get("caderno") or {}
     if plan is None:
-        plan = caderno.get("sections") or list(items)
+        plan = caderno.get("sections") or default_plan(list(items.values()))
     plan = [sid for sid in plan if sid in items]
     settings = snapshot.get("settings") or {}
     counts = {sid: resolve_count(it.get("count"), (caderno.get("counts") or {}).get(sid)) for sid, it in items.items()}

@@ -5,6 +5,7 @@ são serviços prontos do MainServer (ver D:\\APPS\\SIMPLE\\MainServer\\docs\\RO
 """
 from __future__ import annotations
 
+import base64
 import contextlib
 import contextvars
 import hashlib
@@ -20,6 +21,7 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 from pathlib import Path
 from typing import Any, Callable, Literal, TypeVar
 
+import numpy as np
 import requests
 from requests.adapters import HTTPAdapter
 
@@ -422,7 +424,10 @@ def semantic_overview(
     context_effort: str | None = None,
     source_ids: list[str] | None = None,
     exclude_lexical: bool = True,
+    vector: np.ndarray | None = None,
 ) -> dict[str, Any]:
+    """Com `vector` (ADR 0004, fase 2) a consulta não é vetorizada nem expandida no MainServer: o `term` só serve
+    ao filtro léxico e ao reordenamento. Os resultados trazem `lexical_row` (o row da busca léxica)."""
     payload = {
         "term": term,
         "limit": int(limit),
@@ -438,6 +443,10 @@ def semantic_overview(
         payload["contextModel"] = context_model
     if context_effort:
         payload["contextEffort"] = context_effort
+    if vector is not None:
+        payload["vector"] = encode_vector(vector)
+        payload["useRagContext"] = False
+        payload["vectorStoreIds"] = []
     mode = _decisions_cache.get()
     cache_key = {"_kind": "semantic_overview", **payload}
     if mode == "use":
@@ -453,6 +462,71 @@ def semantic_overview(
     return out
 
 
+SEM_VECTORS_BATCH = 500  # o teto de `/api/semantic/vectors`
+SEM_EMBED_BATCH = 64  # o teto de `/api/semantic/embed`
+
+
+def _f16(b64: str) -> np.ndarray:
+    return np.frombuffer(base64.b64decode(b64), dtype="<f2").astype(np.float32)
+
+
+def vectors(items: list[tuple[str, int]], row_base: Literal["lexical", "semantic"] = "lexical"
+            ) -> dict[tuple[str, int], np.ndarray | None]:
+    """ADR 0004, fase 2: o vetor de cada parágrafo (obra, row) — a média normalizada dos seus pedaços no índice
+    semântico, sem chamada à OpenAI. `row_base="lexical"`: os rows da busca léxica (o MainServer converte); os da
+    semântica (`row` do resultado) com `"semantic"`. Parágrafo sem vetor → None. Cache local por parágrafo."""
+    out: dict[tuple[str, int], np.ndarray | None] = {}
+    mode = _decisions_cache.get()
+    want: list[tuple[str, int]] = []
+    for src, row in dict.fromkeys((str(s).lower(), int(r)) for s, r in items):
+        hit = _json_cache_get({"_kind": "semantic_vector", "s": src, "r": row, "b": row_base}) if mode == "use" else None
+        if hit is not None:
+            out[(src, row)] = _f16(hit["v"]) if hit.get("v") else None
+        else:
+            want.append((src, row))
+    for i in range(0, len(want), SEM_VECTORS_BATCH):
+        part = want[i:i + SEM_VECTORS_BATCH]
+        data = _check(
+            _session.post(_url("/api/semantic/vectors"), timeout=HTTP_TIMEOUT, json={
+                "items": [{"sourceId": s, "row": r} for s, r in part], "rowBase": row_base}),
+            "vetores dos parágrafos",
+        )
+        for (src, row), got in zip(part, data.get("items") or []):
+            v = got.get("vector")
+            out[(src, row)] = _f16(v) if v else None
+            if mode != "off" and (v or "sem vetor" in str(got.get("error") or "")):
+                _json_cache_put({"_kind": "semantic_vector", "s": src, "r": row, "b": row_base}, {"v": v})
+    return out
+
+
+def embed(texts: list[str]) -> list[np.ndarray]:
+    """ADR 0004, fase 2: o vetor de textos curtos (centro do conceito, frases de escopo) com o modelo do índice.
+    Cache local por texto."""
+    mode = _decisions_cache.get()
+    got: dict[str, np.ndarray] = {}
+    want: list[str] = []
+    for t in dict.fromkeys(str(x).strip() for x in texts):
+        hit = _json_cache_get({"_kind": "semantic_embed", "t": t}) if mode == "use" else None
+        if hit is not None:
+            got[t] = _f16(hit["v"])
+        else:
+            want.append(t)
+    for i in range(0, len(want), SEM_EMBED_BATCH):
+        part = want[i:i + SEM_EMBED_BATCH]
+        data = _check(_session.post(_url("/api/semantic/embed"), json={"texts": part}, timeout=HTTP_TIMEOUT),
+                      "vetores dos textos")
+        for t, v in zip(part, data.get("vectors") or []):
+            got[t] = _f16(v)
+            if mode != "off":
+                _json_cache_put({"_kind": "semantic_embed", "t": t}, {"v": v})
+    return [got[str(x).strip()] for x in texts]
+
+
+def encode_vector(vector: np.ndarray) -> str:
+    """O vetor no formato que `semantic_overview(vector=…)` envia (base64 de float16)."""
+    return base64.b64encode(np.asarray(vector, dtype="<f2").tobytes()).decode("ascii")
+
+
 def verbete_full(title: str) -> dict[str, Any] | None:
     """Verbete completo da Enciclopédia (definição, frase enfática, Exemplologia…) pelo título exato."""
     data = _check(
@@ -463,12 +537,15 @@ def verbete_full(title: str) -> dict[str, Any] | None:
     return next((x for x in rows if (x.get("title") or "").strip().lower() == title.strip().lower()), None)
 
 
-def decide(input_text: str, questions: list[dict[str, Any]], *, timeout: float = 30) -> list[dict[str, Any]]:
+def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any]], *, timeout: float = 30,
+           cache_key: str | None = None) -> list[dict[str, Any]]:
     """OpenAI Decisions API via MainServer (`POST /api/decisions`): perguntas fechadas (predicado,
     escolha, escala) respondidas sem gerar texto — sem tokens de saída e com latência de ~1 s.
     Devolve `answers` na ordem das perguntas; recusas vêm como `{"type": "refusal"}`.
     Com `timeout=DECISIONS_FAST`, num pico desiste em ~10 s com erro (sem nova tentativa: a cópia do hedging
-    faz esse papel), e quem chama segue sem as respostas."""
+    faz esse papel), e quem chama segue sem as respostas.
+    `input_text` pode ser uma lista de mensagens (`developer` com a parte fixa, `user` com o que varia) e `cache_key`
+    vai como `prompt_cache_key`: a OpenAI guarda em cache a entrada a partir de 1.024 tokens (ADR 0004, fase 3)."""
     if not questions:
         return []
     check_cancelled()
@@ -503,7 +580,8 @@ def decide(input_text: str, questions: list[dict[str, Any]], *, timeout: float =
                     _session.post(
                         _url("/api/decisions"),
                         json={"input": input_text, "questions": chunk, "app": "deepresearch",
-                              "timeout": timeout, "maxRetries": 0 if timeout <= DECISIONS_FAST else 1},
+                              "timeout": timeout, "maxRetries": 0 if timeout <= DECISIONS_FAST else 1,
+                              **({"promptCacheKey": cache_key} if cache_key else {})},
                         timeout=timeout + 5,
                     ),
                     "Decisions API",
@@ -631,7 +709,7 @@ def _saw_model(model: Any) -> None:
         log.warning("Cache da Decisions: falha ao gravar o modelo", exc_info=True)
 
 
-def _decision_key(input_text: str, q: dict[str, Any], model: str | None = None) -> str:
+def _decision_key(input_text: str | list[dict[str, Any]], q: dict[str, Any], model: str | None = None) -> str:
     src = {"model": model or _decisions_model(), "input": input_text, "q": {k: v for k, v in q.items() if k != "name"}}
     return hashlib.sha256(json.dumps(src, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
