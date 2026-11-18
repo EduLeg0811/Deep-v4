@@ -1,7 +1,21 @@
 # Catálogo de blocos (ADR 0004, fase 1)
 
-**Data:** 17/11/2026 · **Estado:** rascunho para revisão · Base: ADR 0004, linha de base
-(`reports/linha_base_2026-11-17/`) e conjunto de referência (`reports/referencia_2026-11/`).
+**Data:** 17/11/2026 · **Estado:** contrato da fase 1, implementado nas fases 2–8 (18/11/2026, até a 1.5.052); desde a 1.6.000
+(ADR 0005), o único caminho da Compreensão · Base:
+ADR 0004, linha de base (`reports/linha_base_2026-11-17/`) e conjunto de referência (`reports/referencia_2026-11/`).
+
+> **O que a implementação mudou deste contrato** (vale o código; fluxo em `docs/PIPELINE.md`):
+> - **Base do bloco:** os trechos de relevância **≥ 2,5** marcados para ele, completada com os de ≥ 2 até o mínimo
+>   (`bloco.REL_BASE`, `bloco.REL_COMPLETA`), não ≥ 3. Mínimo e teto de cada bloco: `catalogo._LIMITES`.
+> - **A que blocos o trecho serve:** a 2ª etapa da ficha é um LLM (gpt-6.1-terra, esforço baixo) sobre os trechos de
+>   relevância ≥ 2, não a `choice`/`score` da Decisions (a avaliação da fase 3 mostrou blocos ruins pela Decisions).
+> - **Frase de escopo e busca semântica por bloco (U1):** não implementadas.
+> - **Saída:** cada item tem `titulo`, `texto`, `tipo`, `rotulo` e `citacoes`; a definição nuclear vai na `sintese` da
+>   Definologia (não em `extra`).
+> - **Desambiguação, Antonimologia e Autopesquisa** (os relacionais) são redigidos nos lotes, mas a base vem da
+>   triagem temática (`bloco.bases_relacionais`), não da ficha: a ficha quase não marca trechos para eles.
+> - **Antes de redigir**, uma pergunta de pertinência por bloco (Decisions); **depois**, a conferência dos blocos
+>   (sustentação, repetição, fronteira, portão).
 
 Este documento é o contrato de cada bloco antes do código: o que responde, a fronteira (cobre / não cobre e para onde
 vai o que não cobre), a frase de escopo da busca semântica, a pergunta da ficha do trecho, a base e a saída.

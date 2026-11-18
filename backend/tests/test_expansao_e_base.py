@@ -1,5 +1,5 @@
 """A forma por extenso pelo Thesaurus (1.4.209) e a base temática ampliada na primeira redação (1.4.210), sem rede."""
-from app import bases, blocks, bridge
+from app import bases, tematica, bridge
 
 
 def test_abreviacao_pelo_comeco_de_cada_palavra():
@@ -32,12 +32,12 @@ def _entry(n, layer="nucleo"):
     return {"source": "LO", "indexId": "lo", "item": {"row": n, "text": f"trecho {n}", "layer": layer}}
 
 
-def test_bloco_abaixo_do_minimo_desce_ao_corte_da_canonica():
+def test_bloco_abaixo_do_minimo_desce_ao_corte_da_canonica(tematicas_de_teste):
     entries = [_entry(n) for n in range(8)]
     scores = [6.0, 4.5, 4.0, 3.5, 3.2, 2.0, 1.0, None]  # um só no corte 5
-    strict, weak = blocks.thematic(entries, scores, "analogias_antagonicos")
-    assert weak and len(strict) == blocks.BLOCKS["analogias_antagonicos"]["min"]  # completada até o mínimo
-    wide, wide_weak = blocks.thematic(entries, scores, "analogias_antagonicos", cut=bases.cut({}))
+    strict, weak = tematica.thematic(entries, scores, "antonimologia")
+    assert weak and len(strict) == tematica.TEMATICAS["antonimologia"]["min"]  # completada até o mínimo
+    wide, wide_weak = tematica.thematic(entries, scores, "antonimologia", cut=bases.cut({}))
     assert not wide_weak and [e["item"]["row"] for e in wide] == [0, 1, 2, 3, 4, 5]  # todos os de nota ≥ 2 (corte padrão)
 
 
@@ -71,6 +71,5 @@ def test_acepcao_proposta_e_lida_pelos_cards(tmp_path, monkeypatch):
     job = _run(tmp_path, monkeypatch, fake, acepcao="o ser: a conscin ou consciex", acepcaoOutras=["a lucidez"])
     assert job.status == "done", job.error
     with_acep = [c for c in calls if "ACEPÇÃO ESTUDADA" in c]
-    assert any("DOSSIÊ CONCEITUAL" in c for c in with_acep)  # o dossiê
-    assert len(with_acep) >= 4  # e os cards de conteúdo
+    assert with_acep  # os cards que leem o corpus (1.6.000: sem o Dossiê antigo)
     assert not any("ACEPÇÃO ESTUDADA" in x for x in rated)  # a nota (Decisions) não muda

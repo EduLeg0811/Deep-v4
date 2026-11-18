@@ -41,7 +41,7 @@ export function FlowDiagram({ columns, links, titles }: { columns: FlowNode[][];
   const nodeOf = new Map(columns.flat().map((nd) => [nd.key, nd]));
   return (
     <svg viewBox={`0 0 ${W} ${height}`} className="mx-auto block h-auto w-full max-w-[900px]" role="img"
-      aria-label="Funil da base canônica: dos parágrafos encontrados aos trechos que cada bloco leu">
+      aria-label="Funil da base canônica: dos parágrafos encontrados aos trechos que cada card leu">
       {titles.map((t, ci) => (
         <text key={t} x={COL_X[ci]} y={PAD + 10} className="fill-[var(--color-muted)]" fontSize={13} letterSpacing={0.6}>
           {t.toUpperCase()}
@@ -84,7 +84,7 @@ export function FlowDiagram({ columns, links, titles }: { columns: FlowNode[][];
   );
 }
 
-/** Pílula clicável com rótulo e quantidade (composição da base, trechos sem bloco…). */
+/** Pílula clicável com rótulo e quantidade (composição da base, trechos sem base temática…). */
 export function Chip({ label, n, onClick, active, title }: {
   label: string; n: number; onClick?: () => void; active?: boolean; title?: string;
 }) {

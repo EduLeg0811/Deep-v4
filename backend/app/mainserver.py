@@ -166,12 +166,54 @@ def track_llm(trace: Any) -> None:
     _llm_trace.set(trace)
 
 
+# Onde as contas próprias (LocalTrace: a ficha, os lotes dos blocos, a síntese dos cards) também entram: o `trace` da
+# pesquisa, para o custo dela no Relatório (até a 1.5.049 ficavam só nas estatísticas de cada uma)
+_llm_sink: contextvars.ContextVar[Any] = contextvars.ContextVar("llm_sink", default=None)
+
+
+def sink_llm(trace: Any) -> None:
+    """As LocalTrace criadas neste contexto (e nas ContextPool dele) copiam cada chamada para `trace`."""
+    _llm_sink.set(trace)
+
+
+class LocalTrace(list):
+    """A conta própria de um passo (para as estatísticas dele) que também entra na da pesquisa, com a etapa."""
+
+    def __init__(self, step: str) -> None:
+        super().__init__()
+        self.step, self.sink = step, _llm_sink.get()
+
+    def append(self, item: dict[str, Any]) -> None:
+        super().append(item)
+        if self.sink is not None:
+            self.sink.append({**item, "step": self.step})
+
+
+def decisions_log() -> list[dict[str, Any]] | None:
+    """O registro da Decisions deste contexto (o da pesquisa, se houver)."""
+    return _decisions_log.get()
+
+
 def _usage(data: dict[str, Any]) -> dict[str, int]:
-    """Tokens pagos de uma resposta: `inputTokens` já inclui os lidos do cache do prompt e os escritos nele."""
+    """Tokens pagos de uma resposta: `inputTokens` já inclui os lidos do cache do prompt e os escritos nele
+    (`cacheWrite12hTokens`, a parte com retenção de 12 h, custa o dobro); `webSearches` e `fileSearches`, as chamadas
+    das ferramentas da OpenAI, cobradas à parte (na busca na web, só a ação «search»)."""
     u = data.get("usage") or {}
     d = u.get("input_tokens_details") or {}
-    return {"inputTokens": int(u.get("input_tokens") or 0), "cachedTokens": int(d.get("cached_tokens") or 0),
-            "cacheWriteTokens": int(d.get("cache_write_tokens") or 0), "outputTokens": int(u.get("output_tokens") or 0)}
+    out = {"inputTokens": int(u.get("input_tokens") or 0), "cachedTokens": int(d.get("cached_tokens") or 0),
+           "cacheWriteTokens": int(d.get("cache_write_tokens") or 0), "outputTokens": int(u.get("output_tokens") or 0)}
+    w12 = int((d.get("cache_write_tokens_details") or {}).get("ttl_12h_tokens") or 0)
+    if w12:
+        out["cacheWrite12hTokens"] = w12
+    items = [i for i in ((data.get("raw") or {}).get("output") or []) if isinstance(i, dict)]
+    web = sum(1 for i in items if i.get("type") == "web_search_call"
+              and str((i.get("action") or {}).get("type") or "search") == "search")
+    files = sum(1 for i in items if i.get("type") == "file_search_call")
+    if web:
+        out["webSearches"] = web
+    if files:
+        out["fileSearches"] = files
+    return out
 
 
 log = logging.getLogger("deepresearch.mainserver")
@@ -933,6 +975,9 @@ def llm(
         payload["vectorMaxResults"] = 8
     if tools:
         payload["tools"] = tools
+        # sem cópia (hedging): com ferramenta a chamada demora por natureza (a busca na web leva 1–2 min) e a cópia
+        # pagaria de novo os tokens e as buscas (Interdisciplinar, medido em 18/11: quase toda chamada passava dos 35 s)
+        hedge_after = None
     if max_output_tokens:
         payload["maxOutputTokens"] = max_output_tokens
     if response_schema:

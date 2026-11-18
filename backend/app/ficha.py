@@ -1,4 +1,4 @@
-"""Ficha do trecho (ADR 0004, seção 8a; fase 3, em sombra): uma passada na Decisions no lugar de cinco.
+"""Ficha do trecho (ADR 0004, seção 8a; ADR 0005): uma passada na Decisions no lugar de cinco.
 
 A entrada tem duas mensagens: `developer`, a parte fixa da pesquisa (régua, catálogo com as fronteiras e o sentido do
 conceito, acima dos 1.024 tokens que a OpenAI guarda em cache, sob a mesma `prompt_cache_key`), e `user`, o trecho (ou
@@ -8,7 +8,9 @@ um grupo pequeno, `por_req`). As perguntas são as mesmas para todo trecho:
 - `d` define o PRÓPRIO conceito (`predicate`);
 - `b` a que bloco serve principalmente (`choice` entre os blocos e «nenhum»: a distribuição inteira);
 - `t` o tipo de item (`choice`);
-- `s` a nota de 0 a 10 nos blocos escolhidos de antemão (`k_vet` mais próximos pelos vetores, U10; ou todos).
+- `s` a nota de 0 a 10 nos blocos escolhidos de antemão (`k_vet` mais próximos pelos vetores, U10; ou todos);
+- `x` (1.6.003, na 1ª etapa) a nota de 0 a 4 em cada bloco relacional pedido (Desambiguação, Antonimologia,
+  Autopesquisa): a ficha é a única leitura da canônica, e a base desses blocos sai destas notas (`bloco.bases_relacionais`).
 
 Os blocos a pontuar não podem depender da escolha `b` (decisões dependentes exigem outra requisição): vêm dos vetores
 — o do trecho contra o da frase de escopo de cada bloco. O cosseno do trecho com o sentido (`simSentido`) vai junto,
@@ -73,6 +75,47 @@ TIPO DE ITEM que o trecho sustenta: definicao (diz o que é), descricao (como é
 como aplicar), interpretacao (exige inferência além do que o trecho diz), nenhum (não serve à pesquisa)."""
 
 
+def _niveis(*descs: str) -> list[dict[str, str]]:
+    return [{"label": str(i), "description": d} for i, d in enumerate(descs)]
+
+
+# Os blocos relacionais: a ficha quase não os marca pela pergunta «a que bloco serve», então cada um tem perguntas
+# próprias (vale a maior nota), feitas na 1ª etapa a todos os trechos das camadas que ele aceita. Até a 1.6.002, numa
+# segunda passada da Decisions (a triagem temática), com escala de 0 a 10.
+RELACIONAIS: dict[str, dict[str, Any]] = {
+    "desambiguacao": {
+        "perguntas": ["o trecho DISTINGUE «{termo}» de outro termo ou noção com que se confunde (diz a diferença, o que "
+                      "não é, ou compara os dois)?",
+                      "o trecho separa o sentido técnico de «{termo}» no corpus do sentido comum da palavra?",
+                      "o trecho aproxima «{termo}» de um conceito ou fenômeno vizinho (o veículo que o contém, a "
+                      "faculdade que exerce, o fenômeno que produz, a condição em que aparece) e diz o que os separa?"],
+        "niveis": _niveis("nenhum contraste", "menciona outro termo, sem comparar", "contraste implícito",
+                          "diferença dita", "critério de distinção explícito"),
+        "camadas": ("nucleo", "familia"),
+    },
+    "antonimologia": {
+        "perguntas": ["o trecho aponta o OPOSTO de «{termo}» (a noção contrária, o avesso) ou algo que o BLOQUEIA "
+                      "(impede, atrasa, desvia ou combate: trafar, erro, condição, força)?"],
+        "niveis": _niveis("nenhum", "oposição só sugerida", "contraponto implícito", "oposição dita",
+                          "antagonismo nomeado e explicado"),
+        "camadas": ("nucleo", "familia"),
+    },
+    "autopesquisa": {
+        "perguntas": ["o trecho apresenta PERGUNTA DE AUTOPESQUISA, critério diagnóstico, indicador de autavaliação, "
+                      "questionamento conscienciométrico ou parâmetro prático para a conscin aferir a própria vivência "
+                      "quanto a «{termo}»?"],
+        "niveis": _niveis("nenhum indicador", "conselho genérico", "critério implícito",
+                          "indicador ou critério diagnóstico explícito", "pergunta ou parâmetro de autopesquisa claro"),
+        "camadas": ("nucleo", "familia"),
+    },
+}
+
+
+def relacionais_do_trecho(layer: str | None, pedidos: list[str]) -> list[str]:
+    """Os blocos relacionais pedidos que aceitam a camada do trecho (sem camada: o núcleo)."""
+    return [b for b in pedidos if b in RELACIONAIS and (layer or "nucleo") in RELACIONAIS[b]["camadas"]]
+
+
 def _slug(text: str) -> str:
     return re.sub(r"[^\w]+", "-", text.lower()).strip("-")[:40]
 
@@ -103,8 +146,10 @@ def vetores(textos: list[str], termo: str = "") -> np.ndarray:
     return np.stack([_unit(v) for v in ms.embed([_excerpt(t, termo)[:EMBED_CHARS] or "." for t in textos])])
 
 
-def _perguntas(n: int, blocos: list[str] | None) -> list[dict[str, Any]]:
-    """As perguntas de um trecho; `blocos=None`: só relevância e definição (a 1ª etapa, ADR 0004 fase 3)."""
+def _perguntas(n: int, blocos: list[str] | None, relac: list[str] | tuple[str, ...] = (), termo: str = "",
+               lentes: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    """As perguntas de um trecho; `blocos=None`: só relevância e definição (a 1ª etapa, ADR 0004 fase 3), mais as dos
+    blocos relacionais `relac` (com a lente da pesquisa, quando há)."""
     p = f"Trecho [n={n}]: "
     qs: list[dict[str, Any]] = [
         {"type": "score", "name": f"r{n}", "levels": REL_LEVELS, "instructions": p + "o trecho trata do CONCEITO?"},
@@ -112,6 +157,13 @@ def _perguntas(n: int, blocos: list[str] | None) -> list[dict[str, Any]]:
          "instructions": p + "o trecho define o PRÓPRIO conceito (diz o que ele é)? Definir um derivado, uma locução ou "
                              "um vizinho não conta."},
     ]
+    for bid in relac:
+        spec = RELACIONAIS[bid]
+        lente = ((lentes or {}).get(bid) or "").strip()
+        for i, q in enumerate(spec["perguntas"]):
+            qs.append({"type": "score", "name": f"x{n}_{bid}_{i}", "levels": spec["niveis"],
+                       "instructions": p + q.replace("{termo}", termo or "o conceito")
+                       + (f" Nesta pesquisa: {lente}" if lente else "")})
     if blocos is None:
         return qs
     qs += [
@@ -140,9 +192,11 @@ def _score(ans: dict[str, Any], top: int) -> float | None:
 
 
 def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: int = 5, k_vet: int | None = K_VET,
-          vecs: np.ndarray | None = None, timeout: float = 30, workers: int = 8, blocos: bool = True) -> dict[str, Any]:
+          vecs: np.ndarray | None = None, timeout: float = 30, workers: int = 8, blocos: bool = True,
+          relac: dict[Any, list[str]] | None = None, lentes: dict[str, str] | None = None) -> dict[str, Any]:
     """`trechos`: [{"n", "text", "source"?, "title"?}]. `k_vet=None`: nota em todos os blocos (sem o pré-filtro).
-    `blocos=False`: só relevância e definição, sem vetores (a 1ª etapa; os blocos vão a `blocos_llm`).
+    `blocos=False`: só relevância e definição, sem vetores (a 1ª etapa; os blocos vão a `blocos_llm`). `relac`: n → os
+    blocos relacionais a pontuar naquele trecho (a nota, de 0 a 4, vai em `relac` da ficha; vale a maior das perguntas).
     Devolve {"fichas": {n: {...}}, "stats": {...}}; um grupo que falha fica de fora (vai em `stats.falhas`)."""
     t0 = time.perf_counter()
     ids = [b.id for b in BLOCOS]
@@ -167,11 +221,12 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
             f"TRECHO [n={t['n']}]" + (f" ({' · '.join(str(x) for x in (t.get('source'), t.get('title')) if x)})"
                                       if t.get("source") or t.get("title") else "")
             + f"\n{_excerpt(str(t.get('text') or ''), termo)}" for t in grupo)
-        qs = [q for t in grupo for q in _perguntas(t["n"], escolhidos[t["n"]])]
+        qs = [q for t in grupo for q in _perguntas(t["n"], escolhidos[t["n"]], (relac or {}).get(t["n"]) or (),
+                                                     termo, lentes)]
         try:
             return ms.decide([{"role": "developer", "content": fixa}, {"role": "user", "content": user}], qs,
                              timeout=timeout, cache_key=key)
-        except Exception:  # noqa: BLE001 — sombra: um grupo que falha só fica de fora
+        except Exception:  # noqa: BLE001 — um grupo que falha só fica de fora
             return None
 
     def run() -> list[list[dict[str, Any]] | None]:
@@ -182,6 +237,9 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
             return first + list(pool.map(um, grupos[1:]))
 
     got = contextvars.copy_context().run(run)
+    outer = ms.decisions_log()
+    if outer is not None:  # a Decisions da ficha também entra no custo da pesquisa (até a 1.5.049, só aqui)
+        outer.extend(calls)
     pos = {t["n"]: i for i, t in enumerate(trechos)}
     fichas: dict[Any, dict[str, Any]] = {}
     falhas = 0
@@ -194,6 +252,14 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
             n = t["n"]
             i = pos[n]
             fichas[n] = {"rel": _score(by.get(f"r{n}") or {}, 4), "def": (by.get(f"d{n}") or {}).get("probability")}
+            notas_x = {}
+            for bid in (relac or {}).get(n) or ():
+                xs = [s for i in range(len(RELACIONAIS[bid]["perguntas"]))
+                      if (s := _score(by.get(f"x{n}_{bid}_{i}") or {}, 4)) is not None]
+                if xs:
+                    notas_x[bid] = max(xs)
+            if notas_x:
+                fichas[n]["relac"] = notas_x
             if sims is not None and sim_sent is not None:
                 fichas[n].update(
                     blocos=_dist(by.get(f"b{n}") or {}), tipo=_dist(by.get(f"t{n}") or {}),
@@ -257,7 +323,7 @@ def blocos_llm(termo: str, sentido: str, trechos: list[dict[str, Any]], *, model
               .replace("{sentido}", (sentido or "(não informado)").strip()[:SENSE_CHARS]))
     schema = _blocos_schema([b.id for b in cat_blocos])
     lotes = [trechos[i:i + max(1, lote)] for i in range(0, len(trechos), max(1, lote))]
-    trace: list[dict[str, Any]] = []
+    trace: list[dict[str, Any]] = ms.LocalTrace("ficha")
 
     def um(grupo: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
         user = "\n\n".join(f"[n={t['n']}]\n{_excerpt(str(t.get('text') or ''), termo)}" for t in grupo)
@@ -266,7 +332,7 @@ def blocos_llm(termo: str, sentido: str, trechos: list[dict[str, Any]], *, model
                          response_schema=schema, trace=trace, max_output_tokens=4000)
             want = {t["n"] for t in grupo}
             return [x for x in json.loads(raw).get("itens") or [] if x.get("n") in want]
-        except Exception:  # noqa: BLE001 — sombra: um lote que falha só fica de fora
+        except Exception:  # noqa: BLE001 — um lote que falha só fica de fora
             return None
 
     with ms.ContextPool(max(1, workers)) as pool:

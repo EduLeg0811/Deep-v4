@@ -91,7 +91,8 @@ def test_pesquisa_registra_citacoes_fracas(tmp_path, monkeypatch):
     job = _run(tmp_path, monkeypatch, WeakMS())
     assert job.status == "done", job.error
     r = pipeline.load_saved(job.id)["result"]
-    assert "[T1]" not in r["dossie"] and r["citationStats"]["weak"] >= 1 and r["citationStats"]["supportChecked"]
+    syn = r["modules"]["sinonimologia"]["content"]
+    assert "[T1]" not in syn and r["citationStats"]["weak"] >= 1 and r["citationStats"]["supportChecked"]
 
 
 class CitingMS(FakeMS):
@@ -110,7 +111,8 @@ def test_pesquisa_cita_e_confere(tmp_path, monkeypatch):
     job = _run(tmp_path, monkeypatch, CitingMS())
     assert job.status == "done", job.error
     r = pipeline.load_saved(job.id)["result"]
-    assert "[T99]" not in r["dossie"] and "[T1]" in r["dossie"]
+    syn = r["modules"]["sinonimologia"]["content"]
+    assert "[T99]" not in syn and "[T1]" in syn
     assert "definicao_editorial" not in r["modules"]  # não é mais gerada
     defin = r["modules"]["sinonimologia"]
     assert defin["citations"] == ["T1"] and defin["citationsRemoved"] == 1
@@ -147,7 +149,7 @@ def test_pedido_dos_cards_lembra_a_citacao_so_com_citacoes():
 
     assert CITE_REMINDER in module_task("sinonimologia", "moréxis", cite=True)
     assert CITE_REMINDER not in module_task("sinonimologia", "moréxis")
-    for key in ("desambiguacao", "especialidades"):  # em JSON: o lembrete fala dos campos
+    for key in ("especialidades", "traducao"):  # em JSON: o lembrete fala dos campos
         assert CITE_REMINDER_JSON in module_task(key, "moréxis", cite=True)
         assert CITE_REMINDER_JSON not in module_task(key, "moréxis")
     # o lembrete vem antes dos trechos em foco, logo depois da tarefa
@@ -175,7 +177,7 @@ def test_teto_e_limite_e_citacao_so_do_que_vem_da_base():
     deixa sem citação o que vem do conhecimento geral."""
     from app import prompts
 
-    texts = [prompts.CANON_SYSTEM, prompts.COVERAGE_RULE, prompts.DOSSIE_TASK, prompts.analogias_task("x"),
+    texts = [prompts.CANON_SYSTEM, prompts.COVERAGE_RULE,
              *(prompts.task_text(k, k in prompts.JSON_CARDS) for k in prompts.MODULES if prompts.MODULES[k].get("system"))]
     assert not any("chegue perto" in t or "o ideal são" in t or "deve render um item" in t for t in texts)
     assert "limites, não metas" in prompts.CANON_SYSTEM

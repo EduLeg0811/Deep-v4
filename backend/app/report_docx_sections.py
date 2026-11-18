@@ -11,7 +11,6 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
-from .bloco import substitui
 from .neology import def_chronology, split_etymology
 from .prompts import MODULE_ORDER, legacy_modules
 from .report_docx_base import (
@@ -365,16 +364,16 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
         panorama()
         if multi.get("mode") == "each":
             for i, part in enumerate(res.get("parts") or []):
-                add(f"parte:{i}", f"{part['term']}: definologia, síntese e Terminologia", "aprof")
+                add(f"parte:{i}", f"{part['term']}: definologia, síntese e Terminologia", "compreensao")
         else:  # só a relação: de cada conceito, a Terminologia (a partir da 1.4.70)
             for i, part in enumerate(res.get("parts") or []):
                 if any((m or {}).get("content") for m in (part.get("modules") or {}).values()):
-                    add(f"termos:{i}", f"{part['term']}: Terminologia", "aprof")
-        add("relacao", "Relação entre " + " e ".join(multi["parts"]), "aprof",
+                    add(f"termos:{i}", f"{part['term']}: Terminologia", "compreensao")
+        add("relacao", "Relação entre " + " e ".join(multi["parts"]), "compreensao",
             "com as tabelas comparativas" if (res.get("relation") or {}).get("tabelas") else "")
         pair_v = (res.get("relation") or {}).get("pairVerbetes") or []
         if pair_v:
-            add("rel:verbetes", "Verbetes cujo título reúne os conceitos", "inter", f"{len(pair_v)} verbetes")
+            add("rel:verbetes", "Verbetes cujo título reúne os conceitos", "interrelacoes", f"{len(pair_v)} verbetes")
         if multi.get("mode") == "each":
             for i, part in enumerate(res.get("parts") or []):
                 for sec in (part.get("sistematizacao") or {}).get("sections") or []:
@@ -398,9 +397,9 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
                 if _dossie_kind(title) == kind:
                     add(f"dossie:{i}", title, "dossie", "dossiê")
         # a Definologia (o verbete) abre a Compreensão, como no app, seguida dos cards especializados
-        add("definologia", "Definologia Conscienciológica", "aprof")
+        add("definologia", "Definologia Conscienciológica", "compreensao")
 
-        def mod_items(keys: tuple[str, ...], tab: str = "aprof") -> None:
+        def mod_items(keys: tuple[str, ...], tab: str = "compreensao") -> None:
             for key in keys:
                 mod = modules.get(key) or {}
                 if mod.get("content") or mod.get("note"):
@@ -410,8 +409,8 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
             mod_items(APROF_BEFORE.get(kind, ()))
             mod_items(APROF_AFTER.get(kind, ()))
         if modules.get("analogias", {}).get("content"):  # pesquisa antiga: bloco único
-            add("mod:analogias", COSMO_LABELS["analogias"], "aprof")
-        mod_items(INTER_MODULES, "inter")
+            add("mod:analogias", COSMO_LABELS["analogias"], "compreensao")
+        mod_items(INTER_MODULES, "interrelacoes")
         for key in MODULE_ORDER:
             if key in APROF_MODULES or key == "termos_associados":
                 continue
@@ -419,7 +418,7 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
                 continue
             mod = modules.get(key) or {}
             if mod.get("content") or mod.get("note"):
-                add(f"mod:{key}", COSMO_LABELS.get(key, key), "cosmo")
+                add(f"mod:{key}", COSMO_LABELS.get(key, key), "terminologia")
         neo = res.get("neologia") or {}
         if neo.get("definitions"):
             add("neo:definicoes", "Definologia Conscienciológica: os trechos do corpus", "neo",
@@ -446,14 +445,14 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
             if sec.get("items") or sec.get("error"):
                 n_it = len(sec.get("items") or [])
                 add(f"sist:{sec['key']}", sec["label"], "sist", f"{n_it} itens" if n_it else "erro")
-    blocos_sections(res, add, optional=not substitui(snapshot.get("settings") or {}))
+    blocos_sections(res, add, optional=False)  # 1.6.000: a Compreensão é a dos blocos
     for s in lexical.get("sources") or []:
         shown, stored = len(s.get("items") or []), len(s.get("items") or []) + len(s.get("more") or [])
         add(f"lex:{s['indexId']}", s["label"], "lexica", f"{s.get('total', shown)} parágrafos na obra",
             (shown, stored, stored))  # 1.4.197: só os guardados pela pesquisa (sem busca extra no corpus)
     for s in lexical.get("alsoRead") or []:
         shown, stored = len(s.get("items") or []), len(s.get("items") or []) + len(s.get("more") or [])
-        add(f"lexexp:{s['indexId']}", s["label"], "lexexp", f"{s.get('total', shown)} parágrafos expandidos",
+        add(f"lexexp:{s['indexId']}", s["label"], "expandida", f"{s.get('total', shown)} parágrafos expandidos",
             (shown, stored, stored))
     sem = res.get("semantic") or {}
     if sem.get("items"):
@@ -481,8 +480,8 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
 
 
 def blocos_sections(res: dict[str, Any], add: Any, optional: bool = True) -> None:
-    """ADR 0004, fase 5: os cards montados de `result.blocos` (arranjo «caderno_blocos»), fora do caderno padrão;
-    na fase 8, com a aba «Compreensão (blocos)» marcada (os blocos substituem os cards), dentro. Id «bl:<card>@<conceito>»."""
+    """ADR 0004 e 0005: os cards montados de `result.blocos` (arranjo «caderno_blocos»); desde a 1.6.000, no caderno
+    padrão (`optional=False`). Id «bl:<card>@<conceito>»."""
     from .arranjos import POR_ARRANJO, POR_CARD, tem_itens
 
     todos = res.get("blocos") or {}

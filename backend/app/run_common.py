@@ -35,11 +35,6 @@ def one_encyclopedia(ids: list[str]) -> list[str]:
     return out
 # card «Foco da pesquisa» (área, contexto, pergunta): parágrafos com o conceito e o foco, mais os da base, pela intenção
 FOCUS_KINDS = ("area", "contexto", "pergunta")
-FOCUS_PER_SOURCE = 30  # parágrafos com o conceito e os termos do foco lidos por obra
-FOCUS_POOL = 120  # candidatos que recebem nota pela intenção
-FOCUS_K = 20  # os que o card lê
-FOCUS_MIN = 0.5  # nota mínima (0–1): abaixo disso o trecho não trata do foco
-FOCUS_Q = "Quanto este trecho ajuda a responder ao foco desta pesquisa sobre «{term}» ({intent})?"
 # com a leitura da consulta confirmada na porteira: a nota pesa o trecho pelo que se quer saber da relação
 REL_Q_PLAN = ("Quanto este trecho ajuda a responder ao objetivo da pesquisa sobre {parts} ({intent}), mostrando como "
               "se articulam, em vez de só mencioná-los juntos?")

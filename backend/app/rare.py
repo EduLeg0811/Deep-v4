@@ -272,7 +272,7 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
 
 def _triage(term: str, preview: dict[str, Any], sources: list[str], acep: dict[str, Any] | None,
             excerpts: list[str]) -> dict[str, Any] | None:
-    """ADR 0003, etapa 1: a triagem dos candidatos em sombra (só devolvida e registrada; a tela e a busca não mudam).
+    """ADR 0003: a triagem dos candidatos (mesmo, vizinho ou fora), que a porteira mostra e a busca segue.
     O sentido de referência é a acepção que a IA propõe, ou o primeiro trecho do corpus com o termo."""
     from . import triagem
 
@@ -283,7 +283,7 @@ def _triage(term: str, preview: dict[str, Any], sources: list[str], acep: dict[s
         sense = excerpts[0] if excerpts else ""
     try:
         return triagem.triage(term, triagem.candidates_of(preview), sources, sense=sense, term_docs=preview.get("docs"))
-    except Exception:  # noqa: BLE001 — em sombra: nunca derruba a porteira
+    except Exception:  # noqa: BLE001 — a triagem nunca derruba a porteira
         log.warning("Triagem da porteira falhou para %r", term, exc_info=True)
         return None
 

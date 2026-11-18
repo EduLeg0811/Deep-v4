@@ -7,10 +7,10 @@ import time
 from concurrent.futures import Future
 from typing import Any
 
-from . import bases, bloco, blocks, bridge, cards as cards_mod, clusters, durations, funnel, neology, orchestrator, radical, rare as rare_mod, review as review_mod, sentido
+from . import bases, bloco, blocos_run, tematica, bridge, cards as cards_mod, clusters, durations, funnel, neology, orchestrator, radical, rare as rare_mod, sentido
 from . import mainserver as ms
 from .config import DEFAULTS
-from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, canon_system, dossie_nuclear, dossie_to_data, plan_focus,
+from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, canon_system, dossie_nuclear, plan_focus,
                       remember_article, relacao_definition, relacao_markdown, relacao_user, with_citations)
 from .encyclopedia import ec_index
 from .rerank import _concept_blocks, sense_input
@@ -63,11 +63,11 @@ class MultiSteps:
         """Cada conceito ganha dossiê, seções e termos associados próprios, e a relação entre eles vem dos
         parágrafos em que aparecem juntos. Tudo corre em paralelo à busca principal."""
         self.search_ids = [x for x in self.sources if x["indexId"] in self.selected]
-        self.job.step("dossie", "running", "Lendo os trechos de cada conceito e da relação entre eles…")
+        self.job.step("canonica", "running", "Lendo os trechos de cada conceito e da relação entre eles…")
         # vários conceitos em paralelo, sem andamento por dentro: estimado pela duração aprendida
-        self.multi_key = "dossie-multi:" + ":".join(card_model("dossie", self.st))
+        self.multi_key = "dossie-multi:" + ":".join(card_model("relacao", self.st))
         self.multi_t0 = time.perf_counter()
-        self.job.estimate("dossie", 0.0, durations.typical(self.multi_key, MULTI_TYPICAL_MS))
+        self.job.estimate("canonica", 0.0, durations.typical(self.multi_key, MULTI_TYPICAL_MS))
         self.job.step("modulos", "running", "Gerando as seções de cada conceito…")
         tables = bool(self.st.get("comparisonTables", DEFAULTS["comparisonTables"]))
         self.sections_key = "modulos-multi:" + ":".join(card_model("sinonimia", self.st))
@@ -294,10 +294,7 @@ class MultiSteps:
                 slot["sense"]["confianca"] = confianca
             prefix = canon_system(part, sense, base["text"], base["read"], True)  # a temática geral
             has_sense = bool(pinned or gl_text)
-            # o mesmo caminho do termo simples: a compreensão e, no fim, os repetidos
-            slot["dossie"], slot["dossieNote"] = self.write_dossie(part, prefix, base, has_sense)
-            if slot["dossie"]:
-                slot["dossieData"] = dossie_to_data(slot["dossie"])
+            # o mesmo caminho do termo simples: a Compreensão sai dos blocos (ADR 0005), em segundo plano
             job.touch_result()
             job.check()
 
@@ -306,21 +303,12 @@ class MultiSteps:
                 slot["modules"][key] = payload
                 job.touch_result()
 
-            no_ev = not slot["dossie"] and bool(slot["dossieNote"])
-            sist = None
-            if self.sist_on:
-                spool = ms.ContextPool(max_workers=1, thread_name_prefix=f"dr-sist-{i}")
-                sist = spool.submit(self.sistema_job, part, sense, base, slot, no_ev)
-                spool.shutdown(wait=False)
+            no_ev = not (base["found"] or has_sense)
             reading["sections"] = self.cards(
                 part, prefix, sense, base, put, no_evidence=no_ev,
                 rel_block=self.relations_block(part),
                 assoc=lambda: self.run_associated(part), label=f"{part}: ",
                 specialty=(slot["definologia"] or {}).get("especialidade") or "")
-            if sist is not None:
-                sist.result()
-            self.dedupe_into(slot)
-            self.review_concept(part, slot, prefix, base, has_sense)
         except Cancelled:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -339,8 +327,8 @@ class MultiSteps:
         if norm(part) not in wanted:  # o orquestrador deixou este conceito fora da Terminologia
             slot["skipped"] = True
             return
-        keys = [k for k in blocks.card_units(self.order)
-                if not blocks.group_members(k, self.order) and blocks.CARDS.get(k, {}).get("reads") == "word"]
+        keys = [k for k in tematica.card_units(self.order)
+                if not tematica.group_members(k, self.order) and tematica.CARDS.get(k, {}).get("reads") == "word"]
         try:
             b: dict[str, str] | None = None
             if self.st.get("termBridge", True):
@@ -688,8 +676,14 @@ class MultiSteps:
                     e = definologia_entry(v)
                     e["item"]["concept"] = p
                     pinned.append(e)
+            # 1.6.003: «cada um» com o núcleo dos blocos de todos os conceitos: a definição e as características de
+            # cada um vêm dele (com os [T#] da canônica do conceito), sem uma leitura de definição própria da Relação
+            nuc = self._nucleo_blocos()
+            usa_nucleo = bool(parts) and all(p in nuc for p in parts)
+            if usa_nucleo:
+                rel["nucleo"] = True
             defs: list[funnel.Entry] = []
-            for p in parts:
+            for p in ([] if usa_nucleo else parts):
                 # sem o verbete do próprio conceito, repetido entre os parágrafos (a Definologia dele na Enciclopédia)
                 # e sem a Definologia de um verbete derivado («Recin Grupal», «Recin Intermissiva»): ela define outro conceito
                 keys = in_canon.get(p)
@@ -725,6 +719,9 @@ class MultiSteps:
             r["glossary"]["context"] = self.glossary_cited()
             ids: list[str] = []
             def_text = _entries_text(pinned + defs, bank, ids_out=ids)
+            nucleo_text = "\n\n".join(f"«{p}» (núcleo dos blocos):\n{blocos_run.nucleo_material(nuc[p])}"
+                                      for p in parts) if usa_nucleo else ""
+            defs_llm = "\n\n".join(x for x in (def_text, nucleo_text) if x)
             rel_text = _entries_text(relation, bank, ids_out=ids)
             _entries_text(rest, bank, ids_out=ids)  # o resto da canônica da relação: numerado, fora da base do card
             self.handoffs.put(bases.CANONICA, bases.RELACAO, {"entries": chosen})  # as vitrines da relação a leem
@@ -762,7 +759,7 @@ class MultiSteps:
                               "relation": len(relation), **({"pair": len(pair)} if pair else {})}
             # as tabelas leem o mesmo: a definição de cada conceito e os parágrafos da relação
             self.rel_excerpts = f"{def_text}\n\n{rel_text}" if def_text and rel_text else rel_text or def_text
-            inferred = not relation and bool(def_text)
+            inferred = not relation and bool(defs_llm)
             if inferred:
                 rel["inferred"] = True
             if not excerpts and not inferred:
@@ -770,11 +767,9 @@ class MultiSteps:
                                      + ". Os conceitos aparecem separados; veja o que cada um diz nas abas ao lado.")
             else:
                 def write(instr: str = "") -> None:
-                    """`instr`: a instrução da revisão do Orquestrador (o card refeito; review.py)."""
+                    """`instr`: uma instrução a mais (o card refeito)."""
                     model, effort = card_model("relacao", st)
-                    nuc_blocks = [f"«{s['term']}»: {n}" for s in (r.get("parts") or [])
-                                  if s.get("dossie") and (n := dossie_nuclear(s["dossie"]))]
-                    dossie_defs = "\n\n".join(nuc_blocks)
+                    dossie_defs = "" if usa_nucleo else "\n\n".join(f"«{p}»: {n}" for p, n in self._nucleos(False).items())
                     text = ms.llm(
                         with_citations(RELACAO_SYSTEM, True),
                         relacao_user(parts, r["glossary"]["context"], excerpts,
@@ -782,8 +777,8 @@ class MultiSteps:
                                                       else self.plan, st.get("porteiraTyped") or ""),
                                      questions=funnel.questions_text(qmap),
                                      pair=[e["item"]["title"] for e in pair], definition=definition,
-                                     definitions=def_text, inferred=inferred,
-                                     dossie_defs=dossie_defs) + review_mod.instruction(instr),
+                                     definitions=defs_llm, inferred=inferred,
+                                     dossie_defs=dossie_defs) + (f"\n\nINSTRUÇÃO: {instr}" if instr else ""),
                         model=model, effort=effort, verbosity="medium",
                         rag=False, trace=self.tagged("relacao"), hedge_after=60, response_schema=RELACAO_SCHEMA,
                         cache=_cache_mode(st))
@@ -808,36 +803,25 @@ class MultiSteps:
         job._touch()
 
 
-    def review_relation(self) -> None:
-        """A revisão do Orquestrador sobre a Relação e as tabelas (ADR 0002, decisão 8): a Relação pode ser refeita."""
-        rel = self.r.get("relation")
-        if not rel or rel.get("error") or not review_mod.on(self.st):
-            return
-        self.start_review_step("Relação")
-        canon = rel.get("canon") or {}
-        # os parágrafos conjuntos que o card leu (em «cada um», os marcados na canônica da relação)
-        joint = [x["id"] for x in canon.get("items") or [] if x.get("layer") == "relacao"
-                 and (not canon.get("card") or "relacao" in (x.get("blocks") or []))]
-        cards = {"relacao": {"content": rel.get("dossie") or "", "note": rel.get("dossieNote") or "", "focus": joint}}
-        if rel.get("tabelas") or rel.get("tabelasNote"):
-            cards["tabelas_comparativas"] = {"content": json.dumps(rel.get("tabelas") or "", ensure_ascii=False)
-                                             if rel.get("tabelas") else "", "note": rel.get("tabelasNote") or ""}
-        redo = {"relacao": self.rel_redo} if getattr(self, "rel_redo", None) and rel.get("dossie") else {}
-        objective = self.tab("compreensao").get("objetivo") or (self.plan or {}).get("intencao") or ""
-        items = canon.get("items") or []
-        passages = {
-            x["id"]: str((self.bank.get(x["id"]) or x).get("text") or "")
-            for x in items if x.get("id")
-        }
-        info = review_mod.run_review(self, "relação", "", cards, redo, objective,
-                                     passages=passages,
-                                     fixed={x["id"] for x in items if x.get("pinned") and x.get("id")},
-                                     on_stage=lambda m: self._review_stage(m, "Relação"))
-        mark = (self.r.get("cardRuns", {}).get("relacao") or {}).get("review")
-        if mark:
-            rel["review"] = mark
-        self._on_review_done(info, "Relação", close=False)
+    def _nucleo_blocos(self) -> dict[str, dict[str, Any]]:
+        """Os blocos do núcleo de cada conceito (só no modo «cada um»; vazio nas pesquisas antigas e sem blocos)."""
+        if self.multi_mode != "each":
+            return {}
+        out = {s["term"]: blocos_run.nucleo(self, s["term"]) for s in self.r.get("parts") or [] if s.get("term")}
+        return {p: b for p, b in out.items() if b and blocos_run.nucleo_texto(b)}
 
+    def _nucleos(self, completo: bool) -> dict[str, str]:
+        """A definição nuclear de cada conceito, dos blocos dele (1.6.002); nas pesquisas antigas, do dossiê."""
+        out: dict[str, str] = {}
+        for s in self.r.get("parts") or []:
+            p = s.get("term")
+            if not p:
+                continue
+            blocos = blocos_run.nucleo(self, p) if self.multi_mode == "each" else None
+            n = blocos_run.nucleo_texto(blocos, completo) if blocos else (dossie_nuclear(s["dossie"]) if s.get("dossie") else "")
+            if n:
+                out[p] = n
+        return out
 
     def finish_multi(self) -> None:
         """4/5. Dossiê e seções: um conjunto por conceito, mais a relação entre eles e as tabelas comparativas."""
@@ -859,24 +843,20 @@ class MultiSteps:
             t_tables = time.perf_counter()
             r["relation"].update(cards_mod.execute(
                 self, "tabelas_comparativas",
-                lambda: _comparison_tables(parts, r, self.rel_excerpts, st, self.tagged("tabelas"), self.bank),
+                lambda: _comparison_tables(parts, r, self.rel_excerpts, st, self.tagged("tabelas"), self.bank,
+                                           nucleos=self._nucleo_blocos()),
                 view=lambda res: {"content": json.dumps(res.get("tabelas") or "", ensure_ascii=False)
                                   if res.get("tabelas") else "", "note": res.get("tabelasNote") or "",
                                   "error": res.get("tabelasError")}))
             if r["relation"].get("tabelas"):
                 durations.record(tables_key, 1000 * (time.perf_counter() - t_tables))
             job._touch()
-        self.review_relation()
-        if review_mod.on(self.st):
-            self.finish_review_step()
         if getattr(self, "part_field", None):  # 1.5.037: o que a triagem tirou de cada conceito (ADR 0003)
             r["conceptField"] = {p: f["info"] for p, f in self.part_field.items()}
         bad = [x["term"] for x in r["parts"] if x.get("error")]
         if not bad:
             durations.record(self.multi_key, 1000 * (time.perf_counter() - self.multi_t0))
-        job.step("dossie", "done", f"{len(parts)} conceitos e a relação entre eles")
-        if self.sist_on:
-            self.sistema_step()
+        job.step("canonica", "done", f"{len(parts)} conceitos e a relação entre eles")
         job.step("modulos", "error" if self.multi_mode == "each" and len(bad) == len(parts) else "done",
                  (f"{len(parts)} conceitos × {len(self.order)} seções" if self.multi_mode == "each"
                   else f"A relação e a Terminologia de {len(parts)} conceitos")

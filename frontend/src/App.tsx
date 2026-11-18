@@ -203,20 +203,6 @@ export default function App() {
     onStarted: handleStarted,
   });
 
-  // «gerar mesmo assim» (ADR 0002, decisão 13): a mesma pesquisa, com o card pulado forçado e o cache ligado — as
-  // bases e os demais cards vêm do cache; só a chamada do card é nova
-  const forceCard = async (card: string) => {
-    if (!current) return;
-    const prev = current.settings;
-    const payload: Partial<Settings> = { ...prev, llmCache: true, forceCards: [...new Set([...(prev.forceCards ?? []), card])] };
-    try {
-      const job = await api.start(current.term, payload);
-      handleStarted(job);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-
   /** Retoma uma pesquisa interrompida reaproveitando o cache de LLM e Decisions já gravado até o checkpoint. */
   const resumeInterrupted = async () => {
     if (!current || resuming) return;
@@ -497,7 +483,7 @@ export default function App() {
                 </div>
               )}
               <ErrorBoundary resetKey={current.id} label="a pesquisa">
-                <Results research={current} typo={typo} viewMode={settings.viewMode} onResearch={start} onResearchAll={startAll} onForceCard={forceCard} allSources={options?.sources ?? []} graphState={graphState} prices={options?.prices} />
+                <Results research={current} typo={typo} viewMode={settings.viewMode} onResearch={start} onResearchAll={startAll} allSources={options?.sources ?? []} graphState={graphState} prices={options?.prices} />
               </ErrorBoundary>
               {error && <ErrorBox msg={error} />}
             </motion.div>

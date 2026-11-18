@@ -21,12 +21,8 @@ def test_compreensao_le_a_tematica_geral_e_a_sinonimologia_a_sua(tmp_path, monke
     r = pipeline.load_saved(job.id)["result"]
     canon = r["canon"]
     assert len(canon["items"]) == 12 and canon["geral"] == 5
-    fixed = sum(1 for x in canon["items"] if x.get("pinned"))
-    dossie = [s for s, u in calls if "DOSSIÊ CONCEITUAL" in u]
     syn = [s for s, u in calls if "sinônimos ou equivalentes" in u]
-    assert len(dossie) == 1 and syn
-    assert f"BASE CANÔNICA ({fixed + 5} trechos)" in dossie[0]
-    assert len(set(re.findall(r"\[T(\d+)", dossie[0]))) == fixed + 5  # os números são os da canônica
+    assert syn and not [s for s, u in calls if "DOSSIÊ CONCEITUAL" in u]  # 1.6.000: o Dossiê sai dos blocos
     assert "BASE TEMÁTICA" in syn[0]
     ids = {x["id"] for x in canon["items"]}
     assert set(re.findall(r"\[(T\d+)", syn[0])) <= ids

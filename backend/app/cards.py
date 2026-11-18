@@ -9,7 +9,7 @@ verbete inteiro ou trechos da canônica sem redigir) e visualização (mostra as
 
 Lote 1: o registro descreve o que cada card faz hoje (nada muda); `execute` roda os cards que o backend produz, com o
 mesmo registro de tempo e de erro para todos (`r["cardRuns"]`). Os lotes seguintes passam a ler daqui o que hoje está
-espalhado (blocks.CARDS, prompts.MODULE_ORDER).
+espalhado (tematica.CARDS, prompts.MODULE_ORDER).
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, TypeVar
 
-from . import blocks
+from . import tematica
 from .config import DEFAULTS
 from .textutil import norm
 
@@ -32,7 +32,7 @@ CATEGORIAS = ("conteudo", "lingua", "apoio", "visualizacao")
 # (leitura da língua), trechos de apoio (verbete inteiro, entorno) ou os dados da pesquisa (formas, orquestração)
 LEITURAS = ("palavra", "tematica", "canonica", "entrada", "contagens", "apoio", "dados")
 # como o card de conteúdo escolhe a base temática na canônica
-SELECOES = ("blocos", "aspectos", "formas", "foco", "relacao", "nenhuma")
+SELECOES = ("triagem", "aspectos", "formas", "foco", "relacao", "nenhuma")  # triagem: tematica.py
 CONFERENCIAS = ("citacoes", "tipo_de_item", "repetidos_no_grupo", "repetidos")
 
 
@@ -54,16 +54,16 @@ class Card:
     grupo: str | None = None
 
 
-_ANALOGIA = ("citacoes", "repetidos_no_grupo")
 RELACAO_DEFS = 10  # na Relação, trechos de definição e características de cada conceito, além do verbete dele
 
 
-def _bloco(key: str, aba: str, titulo: str, conferencias: tuple[str, ...] = ("citacoes",),
-           ajuste: str | None = None) -> Card:
-    """Um card de conteúdo com triagem por bloco (blocks.BLOCKS dá o mínimo e o máximo; blocks.CARDS, os extras)."""
-    b = blocks.BLOCKS[key]
-    bc = blocks.CARDS[key]
-    return Card(key, aba, titulo, "conteudo", "tematica", "cards", "blocos", int(b["min"]), int(b["max"]),
+def _tematico(key: str, aba: str, titulo: str, conferencias: tuple[str, ...] = ("citacoes",),
+              ajuste: str | None = None) -> Card:
+    """Um card de conteúdo com base temática pela triagem (tematica.TEMATICAS dá o mínimo e o máximo; tematica.CARDS,
+    os extras)."""
+    b = tematica.TEMATICAS[key]
+    bc = tematica.CARDS[key]
+    return Card(key, aba, titulo, "conteudo", "tematica", "cards", "triagem", int(b["min"]), int(b["max"]),
                 extras=tuple(bc.get("extras", ())), conferencias=conferencias, grupo=bc.get("group"), ajuste=ajuste)
 _LIST: list[Card] = [
     # Visão geral
@@ -73,35 +73,23 @@ _LIST: list[Card] = [
     Card("panoramas", "geral", "Panoramas", "visualizacao", "contagens", "tela"),
     Card("mapa", "mapa", "Mapa didático", "visualizacao", "dados", "tela", por_conceito=False),
     Card("orquestracao", "relatorio", "Orquestração", "visualizacao", "dados", "tela", por_conceito=False),
-    # Dossiê (1.4.224: aba própria, logo após a Visão geral; antes, repartido entre a Compreensão e as Interrelações):
-    # uma chamada, várias seções, sempre produzido (é o eixo da pesquisa)
-    Card("dossie", "dossie", "Dossiê (Definição Nuclear e seções)", "conteudo", "tematica", "write_dossie",
-         "aspectos", 0, 200, conferencias=("citacoes", "repetidos")),
-    # Compreensão
-    Card("definologia", "aprof", "Definologia (verbete)", "apoio", "apoio", "concept_verbete"),
-    _bloco("analogias_atributos", "aprof", "Atributos", _ANALOGIA),
-    _bloco("analogias_parafatos", "aprof", "Parafatos", _ANALOGIA),
-    _bloco("casuistica", "aprof", "Casuística e Exemplos"),
-    _bloco("autopesquisa", "aprof", "Autopesquisa e Conscienciometria"),
-    _bloco("desambiguacao", "aprof", "Desambiguação"),
+    # Compreensão (1.6.000, ADR 0005): o conteúdo sai dos blocos (bloco.py, arranjos.py), não de cards daqui; o antigo
+    # Dossiê, as Analogias, Casuística, Autopesquisa, Desambiguação, Descritores e a Sistematização saíram do registro
+    Card("definologia", "compreensao", "Definologia (verbete)", "apoio", "apoio", "concept_verbete"),
     # a base temática da Relação: até 60 parágrafos conjuntos (mínimo 4) e RELACAO_DEFS por conceito (ADR 0002, decisão 6)
-    Card("relacao", "aprof", "Relação entre os conceitos", "conteudo", "tematica", "relation_job", "relacao", 4, 60,
+    Card("relacao", "compreensao", "Relação entre os conceitos", "conteudo", "tematica", "relation_job", "relacao", 4, 60,
          conferencias=("citacoes",), por_conceito=False),
-    Card("tabelas_comparativas", "aprof", "Tabelas comparativas", "conteudo", "tematica", "_comparison_tables",
+    Card("tabelas_comparativas", "compreensao", "Tabelas comparativas", "conteudo", "tematica", "_comparison_tables",
          "relacao", conferencias=("citacoes",), por_conceito=False, ajuste="comparisonTables"),
-    # Interrelações
-    _bloco("analogias_campos", "inter", "Campos", _ANALOGIA),
-    _bloco("especialidades", "inter", "Especialidades", (), ajuste="interdisciplinar"),
-    Card("par_no_corpus", "inter", "O par no corpus", "visualizacao", "dados", "tela", por_conceito=False),
-    # Sistematização
-    Card("sistematizacao", "sist", "Sistematização", "conteudo", "canonica", "sistematizacao.run",
-         conferencias=("citacoes",), ajuste="sistematizacao"),
+    # Interrelações: as Relações Interdisciplinares (busca na web; desligadas no padrão, Ajuste próprio)
+    _tematico("especialidades", "interrelacoes", "Especialidades", (), ajuste="interdisciplinar"),
+    Card("par_no_corpus", "interrelacoes", "O par no corpus", "visualizacao", "dados", "tela", por_conceito=False),
     # Terminologia (só a palavra)
-    Card("definicao_lexicografica", "cosmo", "Definição lexicográfica", "lingua", "palavra", "cards"),
-    Card("etimologia", "cosmo", "Etimologia", "lingua", "palavra", "cards"),
-    Card("sinonimia", "cosmo", "Sinonímia", "lingua", "palavra", "cards"),
-    Card("traducao", "cosmo", "Tradução", "lingua", "palavra", "cards"),
-    Card("cognatos", "cosmo", "Cognatos", "lingua", "palavra", "cards"),
+    Card("definicao_lexicografica", "terminologia", "Definição lexicográfica", "lingua", "palavra", "cards"),
+    Card("etimologia", "terminologia", "Etimologia", "lingua", "palavra", "cards"),
+    Card("sinonimia", "terminologia", "Sinonímia", "lingua", "palavra", "cards"),
+    Card("traducao", "terminologia", "Tradução", "lingua", "palavra", "cards"),
+    Card("cognatos", "terminologia", "Cognatos", "lingua", "palavra", "cards"),
     # Neologia (a Neologia produz os cards de língua e de contagem de uma vez)
     Card("neo_definicoes", "neo", "Definologia conscienciológica", "apoio", "canonica", "neologia"),
     Card("neo_etimologia", "neo", "Etimologia conscienciológica", "lingua", "palavra", "neologia"),
@@ -111,13 +99,11 @@ _LIST: list[Card] = [
     Card("neo_derivados", "neo", "Neologismos derivados", "lingua", "contagens", "neologia"),
     Card("neo_formas", "neo", "Formas, grafias e siglas", "lingua", "contagens", "neologia"),
     Card("sinonimologia", "neo", "Sinonimologia", "conteudo", "tematica", "cards", "formas", 0, 120,
-         extras=tuple(blocks.CARDS["sinonimologia"].get("extras", ())), conferencias=("citacoes", "tipo_de_item")),
-    _bloco("analogias_antagonicos", "neo", "Antonimologia", _ANALOGIA),
-    _bloco("descritores", "neo", "Descritores", ("citacoes", "tipo_de_item")),
+         extras=tuple(tematica.CARDS["sinonimologia"].get("extras", ())), conferencias=("citacoes", "tipo_de_item")),
     Card("termos_associados", "neo", "Termos Associados", "conteudo", "canonica", "run_associated"),
     # as bases e os dados da pesquisa
     Card("busca_lexica", "lexica", "Busca léxica", "visualizacao", "entrada", "tela"),
-    Card("busca_expandida", "lexexp", "Busca expandida", "visualizacao", "entrada", "tela"),
+    Card("busca_expandida", "expandida", "Busca expandida", "visualizacao", "entrada", "tela"),
     Card("busca_semantica", "semantica", "Busca semântica", "visualizacao", "entrada", "tela", por_conceito=False),
     Card("canonica", "base", "Base canônica", "visualizacao", "canonica", "tela"),
     Card("grafo", "grafo", "Grafo", "visualizacao", "canonica", "graph", por_conceito=False, ajuste="graphPrefetch"),
@@ -129,6 +115,9 @@ _LIST: list[Card] = [
     Card("familia", "familia", "Família Léxica", "lingua", "contagens", "tela"),
 ]
 CARDS: dict[str, Card] = {c.key: c for c in _LIST}
+# os cards que saíram na 1.6.000 (ADR 0005): o conteúdo deles sai dos blocos; ficam nomeados para ler as pesquisas antigas
+SAIRAM = frozenset({"dossie", "analogias_atributos", "analogias_parafatos", "analogias_campos", "analogias_antagonicos",
+                    "casuistica", "autopesquisa", "desambiguacao", "descritores", "sistematizacao"})
 
 
 def card(key: str) -> Card:
@@ -141,23 +130,23 @@ def card_units(order: list[str]) -> list[str]:
     units: list[str] = []
     for k in order:
         c = CARDS.get(k)
-        unit = (c.grupo if c and c.grupo else blocks.CARDS.get(k, {}).get("group")) or k
+        unit = (c.grupo if c and c.grupo else tematica.CARDS.get(k, {}).get("group")) or k
         if unit not in units:
             units.append(unit)
     return units
 
 
 def group_members(group: str, order: list[str]) -> list[str]:
-    return [k for k in order if (CARDS.get(k).grupo if k in CARDS else blocks.CARDS.get(k, {}).get("group")) == group]
+    return [k for k in order if (CARDS.get(k).grupo if k in CARDS else tematica.CARDS.get(k, {}).get("group")) == group]
 
 
 def extras_of(key: str) -> tuple[str, ...]:
-    return CARDS[key].extras if key in CARDS else tuple(blocks.CARDS.get(key, {}).get("extras", ()))
+    return CARDS[key].extras if key in CARDS else tuple(tematica.CARDS.get(key, {}).get("extras", ()))
 
 
 def reads_of(key: str, cite_fallback: bool = False) -> str:
-    if key in blocks.CARDS:
-        return blocks.CARDS[key]["reads"]
+    if key in tematica.CARDS:
+        return tematica.CARDS[key]["reads"]
     c = CARDS.get(key)
     if c is not None:
         if c.le == "palavra":
@@ -172,36 +161,48 @@ def reads_of(key: str, cite_fallback: bool = False) -> str:
 # Ajuste «Abas» (tabs, 1.5.039; antes «Aba em foco», focusTab, 1.4.218): só as abas marcadas e as essenciais são
 # produzidas; as outras nem carregam nem chamam a IA. As essenciais mostram o que a pesquisa calcula de qualquer jeito
 # (ou de que as outras etapas dependem). A Relação e as Tabelas comparativas da consulta «A e B» seguem sempre.
-ABAS_SEMPRE = ("geral", "lexica", "lexexp", "semantica", "base", "thesaurus", "familia", "relatorio")
-RELACAO_SEMPRE = ("relacao", "tabelas_comparativas")  # o eixo da consulta «A e B», com ou sem a aba Compreensão
-ABAS_ESCOLHA = ("dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "verbetes", "pensatas", "grafo",
-                "blocos")  # blocos: a «Compreensão (blocos)» (ADR 0004, fase 6: liga o planejador)
+# 1.6.000 (ADR 0005): a Compreensão (os blocos) sai sempre, e os cards dela se escolhem um a um (`cardsBlocos`); as
+# Interrelações saem com o Ajuste `interdisciplinar` (desligado no padrão). As abas antigas (Dossiê, Sistematização,
+# «Compreensão (blocos)») só existem nas pesquisas antigas.
+# 1.6.003: os ids de aba ganharam o nome da aba (aprof → compreensao, inter → interrelacoes, cosmo → terminologia,
+# lexexp → expandida); a API e as pesquisas antigas trazem os de antes (aba_id os traduz; schema.py migra o resultado).
+# As Interrelações saem com as Relações Interdisciplinares ligadas ou na consulta «A e B» (o par no corpus).
+ABAS_SEMPRE = ("geral", "lexica", "expandida", "semantica", "base", "thesaurus", "familia", "relatorio", "compreensao")
+RELACAO_SEMPRE = ("relacao", "tabelas_comparativas")  # o eixo da consulta «A e B»
+ABAS_ESCOLHA = ("mapa", "caderno", "neo", "terminologia", "verbetes", "pensatas", "grafo")
+ABAS_ANTIGAS = {"aprof": "compreensao", "inter": "interrelacoes", "cosmo": "terminologia", "lexexp": "expandida"}
+
+
+def aba_id(aba: str) -> str:
+    """O id de hoje de uma aba (os de antes da 1.6.003 traduzidos)."""
+    return ABAS_ANTIGAS.get(aba, aba)
 
 
 def tab_on(aba: str, st: dict[str, Any]) -> bool:
-    """A aba é produzida nesta pesquisa: as essenciais sempre; as outras, se marcadas em `tabs`. Sem `tabs` (pesquisas e
-    clientes antigos), vale o «Aba em foco»: vazio = todas; com uma aba, só ela."""
+    """A aba é produzida nesta pesquisa: as essenciais sempre; as Interrelações, com as Relações Interdisciplinares
+    ligadas ou numa consulta de vários conceitos; as outras, se marcadas em `tabs`. Sem `tabs` (pesquisas e clientes
+    antigos), vale o «Aba em foco»: vazio = todas; com uma aba, só ela."""
+    aba = aba_id(aba)
     if aba in ABAS_SEMPRE:
         return True
+    if aba == "interrelacoes":
+        return bool(st.get("interdisciplinar", DEFAULTS["interdisciplinar"])) or st.get("multiMode") in ("each", "relation")
     tabs = st.get("tabs")
     if tabs is not None:
-        return aba in tabs
-    focus = str(st.get("focusTab") or "")
+        return aba in {aba_id(t) for t in tabs}
+    focus = aba_id(str(st.get("focusTab") or ""))
     return not focus or aba == focus
 
 
 def active_order(order: list[str], st: dict[str, Any]) -> list[str]:
-    """Os cards de `order` (prompts.MODULE_ORDER) cuja aba está ativa e cujo Ajuste está ligado."""
-    return [k for k in order if k not in CARDS or enabled(k, st)]
+    """Os cards de `order` (prompts.MODULE_ORDER) que estão no registro, com a aba ativa e o Ajuste ligado (a ordem
+    lista também os cards que saíram, para ler as pesquisas antigas)."""
+    return [k for k in order if k in CARDS and enabled(k, st)]
 
 
 def enabled(key: str, st: dict[str, Any]) -> bool:
     """O card é produzido: a aba dele está ativa e o Ajuste dele, ligado (sem Ajuste próprio, sempre)."""
     if key not in RELACAO_SEMPRE and not tab_on(card(key).aba, st):
-        return False
-    from .bloco import SUBSTITUIDOS, substitui
-
-    if key in SUBSTITUIDOS and substitui(st):  # ADR 0004, fase 8: os blocos tomam o lugar destes cards
         return False
     name = card(key).ajuste
     if name is None:
@@ -262,7 +263,7 @@ EMPTY_NOTE = ("A base não trouxe nenhum item que passe no critério deste card:
 def mark_empty(payload: Any) -> None:
     """O card de conteúdo que saiu vazio sem erro nem aviso diz que ficou vazio (1.4.217; antes, nada na tela)."""
     if (isinstance(payload, dict) and not payload.get("error") and not payload.get("note")
-            and not payload.get("skipped") and not str(payload.get("content") or "").strip()):
+            and not str(payload.get("content") or "").strip()):
         payload["note"] = EMPTY_NOTE
 
 

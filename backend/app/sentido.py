@@ -29,7 +29,7 @@ READERS: list[dict[str, Any]] = [
         {"name": "Cards sobre o conceito",
          "how": "Sinonimologia, Desambiguação, Especialidades e as Analogias (campos, parafatos, atributos e "
                 "antagônicos), cada um com a sua base temática"},
-        {"name": "Triagem por bloco", "how": "a nota de 0 a 10 que cada trecho recebe para cada bloco"},
+        {"name": "Triagem das bases temáticas", "how": "a nota de 0 a 10 que cada trecho recebe para cada card"},
         {"name": "Conferência da Sinonimologia", "how": "os equivalentes do card são conferidos com os trechos e o Sentido"},
         {"name": "Ponte da Terminologia",
          "how": "diz a natureza do termo e a palavra comum que o resume; é por ela que o Sentido chega aos cards "

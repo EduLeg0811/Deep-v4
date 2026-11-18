@@ -1,4 +1,4 @@
-"""Triagem dos candidatos da Porteira (ADR 0003, etapa 1: em sombra).
+"""Triagem dos candidatos da Porteira (ADR 0003).
 
 Os candidatos a termo de busca de um conceito — as formas do Thesaurus (núcleo, família, vizinhança), a família pelo
 radical e os sinônimos da IA — passam por uma pergunta só à Decisions API, cada uma com um trecho do corpus em que o
@@ -6,7 +6,7 @@ candidato aparece e o sentido do termo (a acepção, quando há): é o MESMO con
 ou está FORA do assunto? As flexões do próprio termo são «mesmo» sem pergunta. Sem trecho ou sem resposta, «incerto».
 
 Leitura da língua (ADR 0001): os trechos vão só à Decisions, para a decisão sobre o vocabulário; nada chega a card,
-tela ou citação. Na etapa 1 o resultado só é devolvido e registrado no log: a tela e a busca não mudam."""
+tela ou citação."""
 from __future__ import annotations
 
 import logging
@@ -174,7 +174,7 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
     if questions:
         try:
             answers = ms.decide(sense_input(term, sense), questions, timeout=ms.DECISIONS_FAST)
-        except Exception as exc:  # noqa: BLE001 — em sombra: sem a triagem, a porteira segue igual
+        except Exception as exc:  # noqa: BLE001 — sem a triagem, a porteira segue igual
             log.warning("Triagem da porteira indisponível para %r", term, exc_info=True)
             answers, out["error"] = [{} for _ in questions], str(exc)[:200]
         for c, a in zip(asked, answers):

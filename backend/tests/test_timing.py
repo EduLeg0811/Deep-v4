@@ -3,8 +3,6 @@ import time
 
 from app import mainserver as ms
 from app import pipeline
-from app.config import DEFAULTS
-from app.steps import card_model
 
 
 def test_etapa_recolhida_depois_mede_o_fim_do_trabalho():
@@ -20,22 +18,12 @@ def test_etapa_recolhida_depois_mede_o_fim_do_trabalho():
 
 def test_etapa_sem_marca_de_fim_mede_ate_o_done():
     job = pipeline.Job("Proéxis", {})
-    job.step("dossie", "running")
+    job.step("canonica", "running")
     time.sleep(0.05)
-    job.step("dossie", "done")
-    assert next(s for s in job.snapshot()["steps"] if s["id"] == "dossie")["ms"] >= 40
+    job.step("canonica", "done")
+    assert next(s for s in job.snapshot()["steps"] if s["id"] == "canonica")["ms"] >= 40
 
 
-def test_compreensao_tem_modelo_e_esforco_proprios():
-    st = {"model": "luna", "effort": "low", "reasoningModel": "sol", "dossieEffort": "high",
-          "compModel": "sol", "compEffort": "low"}
-    assert card_model("dossie", st) == ("sol", "low")
-    assert card_model("relacao", st) == ("sol", "high")  # os demais cards de raciocínio seguem o ajuste comum
-    assert card_model("desambiguacao", st) == ("luna", "low")  # 1.4.215: a Desambiguação, no modelo das seções
-    assert card_model("sinonimia", st) == ("luna", "low")
-    # sem o ajuste da compreensão: vale o padrão dela (config.DEFAULTS), não o dos cards de raciocínio
-    assert card_model("dossie", {"model": "luna", "reasoningModel": "sol", "dossieEffort": "high"}) == (
-        DEFAULTS["compModel"], DEFAULTS["compEffort"])
 
 
 def test_decisions_registra_espera_nas_threads_da_pesquisa(monkeypatch):

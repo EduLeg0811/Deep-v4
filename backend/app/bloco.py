@@ -1,4 +1,5 @@
-"""Blocos em JSON (ADR 0004, fase 4): o formato comum, os adaptadores dos cards de hoje e o produtor dos blocos novos.
+"""Os blocos (ADR 0004; desde a 1.6.000 a única estrutura de conteúdo, ADR 0005): o formato comum, o produtor em
+lotes e a entrada dos cards que continuam (Relações Interdisciplinares, os de língua e as vitrines).
 
 Formato comum de um bloco (`result.blocos[conceito][bloco]`):
 
@@ -7,17 +8,18 @@ Formato comum de um bloco (`result.blocos[conceito][bloco]`):
 
 - `tipo` ∈ definicao, descricao, orientacao, interpretacao; `citacoes`: os [T#] do item, conferidos contra o banco da
   pesquisa (os blocos novos: contra a base do próprio bloco); item sem citação válida sai.
-- **4a** (`capture`): os cards de conteúdo que já pedem JSON ao LLM guardam esse JSON (`_json` no payload); aqui ele
-  vira bloco, sem chamada nova. Vários cards podem alimentar o mesmo bloco (Campos: as analogias e as Especialidades;
-  os Descritores se dividem pelo tipo).
-- **4b** (`produce_new`): os blocos que ainda não têm card, redigidos em lotes (os do catálogo) a partir da base que a
-  ficha do trecho (fase 3, em sombra) dá a cada bloco. Só com o Ajuste `blocosNovos`; nada disso vai para a tela.
+- `capture`: as Relações Interdisciplinares guardam o JSON (`_json` no payload) e os itens vão ao bloco Campos como
+  externos; os cards de língua e a Sinonimologia entram como bloco em Markdown, sem chamada nova.
+- `produce_new`: todos os blocos de conteúdo, redigidos em lotes (os do catálogo) a partir da base que a ficha do
+  trecho dá a cada um; os blocos relacionais (Desambiguação, Antonimologia, Autopesquisa) têm perguntas próprias na
+  1ª etapa da ficha, e a base deles sai dessas notas (`bases_relacionais`).
 """
 from __future__ import annotations
 
 import json
 import re
 import time
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from . import mainserver as ms
@@ -33,10 +35,9 @@ INTERPRETACAO_MAX = 2
 _CITE = re.compile(r"\[(T\d+)\]")
 
 
-def on(st: dict[str, Any]) -> bool:
-    """Os blocos novos (e a ficha que lhes dá a base): o Ajuste `blocosNovos` ou a aba «Compreensão (blocos)» marcada
-    no Ajuste «Abas» (fase 6; sem `tabs`, as pesquisas e clientes antigos, não liga)."""
-    return bool(st.get("blocosNovos") or "blocos" in (st.get("tabs") or []))
+def on(st: dict[str, Any]) -> bool:  # noqa: ARG001 — mantido para quem pergunta
+    """Os blocos saem sempre (1.6.000, ADR 0005)."""
+    return True
 
 
 def _cap(s: Any) -> str:
@@ -62,39 +63,12 @@ def item(titulo: Any, texto: Any, tipo: str, origem: str, valid: set[str] | None
 
 # -- 4a: o JSON de cada card de hoje → (bloco, item) -------------------------------------------------------------
 def _from_card(key: str, data: dict[str, Any], valid: set[str] | None) -> list[tuple[str, dict[str, Any]]]:
+    """O JSON de um card que continua → (bloco, item): só as Relações Interdisciplinares (os itens vão ao bloco Campos,
+    como externos)."""
     rows: list[tuple[str, dict[str, Any] | None]] = []
-    its = data.get("itens") or []
-    if key == "casuistica":
-        rows = [("exemplologia", item(x.get("caso"), x.get("explicacao"), "descricao", key, valid)) for x in its]
-    elif key == "autopesquisa":
-        rows = [("autopesquisa", item(x.get("criterio"), x.get("pergunta"), "orientacao", key, valid)) for x in its]
-    elif key == "descritores":
-        dest = {"Definicional": ("definologia", "definicao"), "Qualificador": ("caracterologia", "descricao"),
-                "Funcional": ("caracterologia", "descricao"), "Axiológico": ("cosmoeticologia", "descricao")}
-        for x in its:
-            b, tipo = dest.get(str(x.get("tipo")), ("caracterologia", "descricao"))
-            rot = {"Qualificador": "qualificador", "Funcional": "função"}.get(str(x.get("tipo")), "")
-            rows.append((b, item(x.get("descritor"), x.get("explicacao"), tipo, key, valid, rot)))
-    elif key == "desambiguacao":
-        for ac in data.get("acepcoes") or []:
-            for t in (ac.get("termos") or [])[1:]:  # o primeiro é o próprio termo consultado
-                txt = " ".join(x for x in (str(t.get("nao_e") or "").strip(), str(t.get("diferenca") or "").strip()) if x)
-                rows.append(("desambiguacao", item(t.get("termo"), txt, "descricao", key, valid, t.get("termo"))))
-    elif key == "especialidades":
+    if key == "especialidades":
         for x in data.get("areas") or []:
             rows.append(("campos", item(x.get("area"), x.get("explicacao"), "descricao", key, valid, "externo")))
-    elif key in ("analogias_atributos", "analogias_parafatos", "analogias_campos", "analogias_antagonicos"):
-        for x in its:
-            tipo = str(x.get("tipo") or "")
-            if key == "analogias_atributos":
-                b, rot = "atributologia", {"predispoe": "exige", "decorre": "desenvolve"}.get(tipo, "")
-            elif key == "analogias_parafatos":
-                b, rot = "parafatologia", ""
-            elif key == "analogias_campos":
-                b, rot = "campos", _cap(x.get("termo"))
-            else:  # o que bloqueia sai da Antonimologia (catálogo): uma condição que impede, na Criteriologia
-                b, rot = ("criteriologia", "impede") if tipo == "bloqueia" else ("antonimologia", "")
-            rows.append((b, item(x.get("termo"), x.get("explicacao"), "descricao", key, valid, rot)))
     return [(b, it) for b, it in rows if it is not None]
 
 
@@ -104,9 +78,6 @@ def _slot(store: dict[str, Any], bid: str) -> dict[str, Any]:
                                   "origens": [], "meta": {}})
 
 
-# os cards que saem em Markdown simples («- **Termo:** explicação [T#]»): o bloco lê as linhas do conteúdo
-MD_CARDS = frozenset({"analogias_campos", "analogias_parafatos"})
-_MD_ITEM = re.compile(r"^\s*[-*]\s+\*\*(.+?):?\*\*:?\s*(.+)$", re.M)
 
 
 # -- 6d: os blocos de língua e de apoio (sem itens nem citações conferidas: o texto do card de hoje, em Markdown) ----
@@ -134,9 +105,6 @@ def capture(run: "ResearchRun", term: str, key: str, payload: dict[str, Any]) ->
         with run.feed_lock:
             _md_slot(run.r.setdefault("blocos", {}).setdefault(term, {}), key, str(payload["content"]), key)
     data = payload.pop("_json", None)
-    if data is None and key in MD_CARDS and not payload.get("error"):
-        data = {"itens": [{"termo": m.group(1), "explicacao": m.group(2)}
-                          for m in _MD_ITEM.finditer(str(payload.get("content") or ""))]}
     if not isinstance(data, dict) or payload.get("error"):
         return
     try:
@@ -146,7 +114,7 @@ def capture(run: "ResearchRun", term: str, key: str, payload: dict[str, Any]) ->
         return
     with run.feed_lock:
         store = run.r.setdefault("blocos", {}).setdefault(term, {})
-        for slot in store.values():  # o card refeito (revisão) substitui os itens que deu antes
+        for slot in store.values():  # o card refeito substitui os itens que deu antes
             slot["itens"] = [x for x in slot["itens"] if x.get("origem") != key]
         for bid, it in rows:
             slot = _slot(store, bid)
@@ -156,15 +124,20 @@ def capture(run: "ResearchRun", term: str, key: str, payload: dict[str, Any]) ->
             slot["base"] = list(dict.fromkeys([*slot["base"], *(payload.get("focus") or [])]))
 
 
-# -- 4b: os blocos novos, em lotes ---------------------------------------------------------------------------------
+# -- os blocos, em lotes ------------------------------------------------------------------------------------------
 LOTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("nucleo", ("definologia", "caracterologia", "relacoes")),
     ("dinamica", ("criteriologia", "efeitologia")),
-    ("manifestacao", ("holossomatologia",)),
+    ("manifestacao", ("holossomatologia", "parafatologia")),
+    ("consciencia", ("atributologia",)),
     ("pratica", ("paratecnologia",)),
+    ("casos", ("exemplologia", "autopesquisa")),
     ("valores", ("terapeuticologia", "cosmoeticologia", "interassistenciologia")),
-    ("isolados", ("taxologia",)),
+    ("limites", ("taxologia", "desambiguacao", "antonimologia")),
+    ("ligacoes", ("campos",)),
 )
+# os blocos relacionais: a base vem da triagem temática (tematica.py), não da ficha
+RELACIONAIS = ("desambiguacao", "antonimologia", "autopesquisa")
 REL_BASE = 2.5  # relevância (0–4) mínima de um trecho na base de um bloco novo
 REL_COMPLETA = 2.0  # a que completa a base fraca (fase 8)
 REFAZ_VAZIO = 3  # bloco que volta vazio com ao menos esta base é pedido de novo, sozinho (o modelo às vezes devolve [])
@@ -196,7 +169,7 @@ def _schema(ids: list[str]) -> dict[str, Any]:
     return {"type": "object", "additionalProperties": False, "required": ids, "properties": {i: blk for i in ids}}
 
 
-def bases_from_shadow(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
+def bases_da_ficha(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
     """A base de cada bloco pela ficha: os trechos da canônica (com [T#]) de relevância ≥ REL_BASE marcados com o
     bloco, do mais relevante ao menos (empate: a nota de hoje), até o teto do catálogo. A base fraca (abaixo do mínimo
     do bloco) é completada com os de relevância ≥ REL_COMPLETA (fase 0: «a 2 só completa base fraca»)."""
@@ -221,24 +194,32 @@ def bases_from_shadow(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
 
 
 LOTE_IDS = frozenset(b for _, bs in LOTES for b in bs)
-# fase 8: os blocos que hoje vêm dos cards (4a) também em lotes, quando a aba «Compreensão (blocos)» substitui os cards
-LOTES_CARDS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("consciencia", ("atributologia", "parafatologia")),
-    ("casos", ("exemplologia",)),
-    ("ligacoes", ("campos",)),
-)
-LOTE_CARDS_IDS = frozenset(b for _, bs in LOTES_CARDS for b in bs)
-# os cards de hoje que os blocos substituem (fase 8): não são produzidos com a aba marcada. Desambiguação,
-# Antonimologia e Autopesquisa ficam com os cards (e chegam aos blocos pelos adaptadores): a ficha quase nunca marca
-# trechos para elas — vizinhos, opostos e perguntas não estão no texto do trecho (medição de 2026-11-18)
-SUBSTITUIDOS = frozenset({"descritores", "analogias_atributos", "analogias_parafatos", "analogias_campos",
-                          "casuistica", "sistematizacao"})
 
 
-def substitui(st: dict[str, Any]) -> bool:
-    """Fase 8: com a aba «Compreensão (blocos)» marcada, os blocos substituem os cards de conteúdo de hoje (e a
-    Sistematização); só com o Ajuste `blocosNovos` (medição, sombra), os cards seguem e os blocos ficam ao lado."""
-    return "blocos" in (st.get("tabs") or [])
+def bases_relacionais(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """A base dos blocos relacionais pelas notas da 1ª etapa da ficha (`relac`, 0–4; 1.6.003): os trechos da canônica
+    que falam do conceito (relevância ≥ 1) com nota ≥ REL_BASE no bloco, da maior nota à menor (empate: a relevância,
+    depois a nota de hoje), até o teto; abaixo do mínimo, completa com os de nota ≥ REL_COMPLETA, a mesma regra dos
+    outros blocos. Até a 1.6.002, uma segunda passada da Decisions (a triagem temática, de 0 a 10)."""
+    out: dict[str, list[tuple[float, float, float, str]]] = {}
+    for r in rows:
+        if not r.get("T") or (r.get("rel") or 0) < 1:
+            continue
+        for b, nota in (r.get("relac") or {}).items():
+            if nota >= REL_COMPLETA:
+                out.setdefault(b, []).append((-nota, -(r.get("rel") or 0), -float(r.get("nota") or 0), r["T"]))
+    bases = {}
+    for b, v in out.items():
+        if b not in POR_ID:
+            continue
+        v.sort()
+        forte = [t for nota, *_, t in v if -nota >= REL_BASE]
+        if len(forte) < max(1, POR_ID[b].minimo):
+            forte = [t for *_, t in v][:max(1, POR_ID[b].minimo)]
+        bases[b] = forte[:POR_ID[b].teto]
+    return bases
+
+
 LENTE = """
 
 DEFINIÇÃO NUCLEAR (a lente: o que o conceito é, já redigido no bloco Definologia; não a repita, use-a para decidir o
@@ -248,29 +229,34 @@ que é próprio do conceito):
 
 def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[str, str], st: dict[str, Any],
                 *, ids: list[str] | None = None, pertinente: bool = True, lente: str = "", nota: str = "",
-                workers: int = 4) -> dict[str, Any]:
+                workers: int = 4, bases_extra: dict[str, list[str]] | None = None,
+                on_nucleo: Callable[[dict[str, Any]], None] | None = None,
+                lentes: dict[str, str] | None = None) -> dict[str, Any]:
     """4b e fase 6: redige os blocos do plano (`ids`; sem eles, os blocos de lote que o planejador pede) com a base que
     a ficha deu a cada um. O núcleo vai antes e a definição nuclear dele é a lente dos outros lotes (ou `lente`, sob
     demanda). Com `pertinente`, a Decisions reprova antes os blocos que não cabem ao conceito. Devolve
-    {"blocos": {id: bloco}, "stats": {...}}. `texts`: [T#] → texto."""
+    {"blocos": {id: bloco}, "stats": {...}}. `texts`: [T#] → texto. `on_nucleo`: recebe os blocos do núcleo assim que o
+    lote dele volta (a Relação, as Tabelas e o Grafo os leem durante a pesquisa)."""
     from . import planejador
     from .steps import _cache_mode, card_model, comp_items
 
     t0 = time.perf_counter()
     if ids is None:
-        lotaveis = LOTE_IDS | (LOTE_CARDS_IDS if substitui(st) else frozenset())
-        ids = [b for b in planejador.plano(st)["blocos"] if b in lotaveis]
+        ids = [b for b in planejador.plano(st)["blocos"] if b in LOTE_IDS]
     ids = [b for b in dict.fromkeys(ids) if b in POR_ID]
-    bases = {b: v for b, v in bases_from_shadow(rows).items() if b in ids}
+    bases = {b: v for b, v in bases_da_ficha(rows).items() if b in ids}
+    for b, v in (bases_extra or {}).items():  # os relacionais: a base pelas notas deles na ficha
+        if b in ids and v:
+            bases[b] = list(v)
     pert = planejador.pertinencia(term, sense, bases, texts) if pertinente else {}
-    model, effort = card_model("descritores", st)
+    model, effort = card_model("blocos", st)  # o papel das Seções
     if effort == DEFAULTS["effort"]:
         effort = effort_for(model, "medium")
     system0 = (SYSTEM.replace("{termo}", term).replace("{itens}", str(comp_items(st)))
                .replace("{sentido}", (sense or "(não informado)").strip()[:2500]))
     if nota:  # fase 7: o bloco reprovado no portão volta com o motivo
         system0 += f"\n\nREVISÃO: {nota}"
-    trace: list[dict[str, Any]] = []
+    trace: list[dict[str, Any]] = ms.LocalTrace("blocos")
     blocos: dict[str, Any] = {}
     falhas: list[str] = []
     lens = {"texto": lente}
@@ -292,8 +278,10 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
         for b in ids_on:
             bl = POR_ID[b]
             lines = "\n".join(f"[{t}] {texts.get(t, '')}" for t in bases[b])
+            foco = ((lentes or {}).get(b) or "").strip()  # a lente do Orquestrador para este bloco (1.6.003)
             parts.append(f"BLOCO {b} — {bl.responde} Fronteira: {bl.fronteira}"
-                         + (f" Rótulo: {bl.rotulo}." if bl.rotulo else "") + f"\nBASE DO BLOCO:\n{lines}")
+                         + (f" Rótulo: {bl.rotulo}." if bl.rotulo else "")
+                         + (f" Nesta pesquisa: {foco}" if foco else "") + f"\nBASE DO BLOCO:\n{lines}")
         system = system0 + (LENTE.replace("{lente}", lens["texto"]) if lens["texto"] and nome != planejador.NUCLEO else "")
         system += extra
         try:
@@ -326,6 +314,11 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
         lote(nome, bids)
     if not lens["texto"]:
         lens["texto"] = str((blocos.get("definologia") or {}).get("sintese") or "")
+    if on_nucleo is not None:
+        try:
+            on_nucleo({b: v for b, v in blocos.items() if b in dict(plan).get(planejador.NUCLEO, ())})
+        except Exception:  # noqa: BLE001 — quem lê o núcleo nunca derruba os blocos
+            pass
     rest = [x for x in plan if x[0] != planejador.NUCLEO]
     if rest:
         with ms.ContextPool(max(1, workers)) as pool:

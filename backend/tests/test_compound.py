@@ -98,10 +98,8 @@ def test_composta_compoe_a_definicao_com_os_termos_juntos(tmp_path, monkeypatch)
     r = job.result
     assert r["lexical"]["fallback"]["kind"] == "together" and r["lexical"]["totalFound"] == 6
     assert "não ocorre" in r["lexical"]["fallback"]["note"]
-    assert r["dossie"] and not r["dossieNote"]
-    assert r["dossieComposite"]["parts"] == ["Comunex", "Paraprocedência"]
-    dossie = next(i for i, u in enumerate(fake.users) if "EXPRESSÃO COMPOSTA" in u)
-    assert "Comunex: Comunex: sentido técnico." in fake.systems[dossie]  # o glossário de cada conceito, como sentido
+    assert not r.get("dossieNote")
+    assert r["dossieComposite"]["parts"] == ["Comunex", "Paraprocedência"]  # 1.6.000: a nota da Compreensão
     assert all(m["content"] for m in r["modules"].values())
 
 
@@ -112,20 +110,10 @@ def test_termos_que_nunca_aparecem_juntos_nao_inventam(tmp_path, monkeypatch):
     r = job.result
     assert r["lexical"]["fallback"]["kind"] == "apart"
     assert r["lexical"]["totalFound"] == 0  # os parágrafos de cada conceito não se misturam como se fossem um
-    assert not r["dossie"] and "não aparecem juntos" in r["dossieNote"]
+    assert "não aparecem juntos" in r["dossieNote"]
     mods = r["modules"]
     assert mods["sinonimologia"]["note"] == NO_EVIDENCE_NOTE and not mods["sinonimologia"]["content"]
-    assert "definicao_editorial" not in mods and mods["analogias_campos"]["note"]
+    assert "definicao_editorial" not in mods
     assert mods["etimologia"]["content"]  # a palavra segue: etimologia, tradução, cognatos
 
 
-def test_dossie_prompt_starts_definition_with_article():
-    """A IA escreve a definição nuclear a partir de «O/A *termo* é/são»; o rótulo «**Definição.**» é posto pelo código."""
-    from app.prompts import DOSSIE_TASK, dossie_markdown, dossie_user
-
-    assert '"definicao": {O|A|Os|As} *{termo}* {é|são}' in DOSSIE_TASK
-    assert "começa assim: A *proéxis* é" in dossie_user("Proéxis")  # 1.5.005: antes, «O *proéxis*» (o exemplo no masculino)
-    assert "*EV*" in dossie_user("EV")
-    assert dossie_markdown({"definicao": "A *proéxis* é X."}) == "### Definição nuclear\n**Definição.** A *proéxis* é X."
-    # o rótulo que a IA puser por conta própria não sai dobrado
-    assert dossie_markdown({"definicao": "**Definição.** A *proéxis* é X."}).count("Definição.") == 1

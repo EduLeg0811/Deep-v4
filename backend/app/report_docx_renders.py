@@ -389,14 +389,17 @@ def _render_usage(rep: Report, snapshot: dict[str, Any]) -> None:
             label = COSMO_LABELS.get(k[6:], k[6:]) if k.startswith("secao:") else STEP_LABELS.get(k, k)
             rep.list_item(label, f": {r['inputTokens'] + r['outputTokens']:,} tokens · {r['calls']} ".replace(",", ".")
                           + ("chamada" if r["calls"] == 1 else "chamadas")
+                          + (f" · {r['webSearches']} buscas na web" if r.get("webSearches") else "")
                           + (f" · US$ {r['cost']:.4f}".replace(".", ",") if "cost" in r else ""))
     p = rep.par()
     p.paragraph_format.space_before = Pt(6)
     rep.run(p, "Preços da OpenAI por milhão de tokens: "
                + "; ".join(f"{m} US$ {v['input']} entrada (US$ {v['cached']} do cache do prompt) / US$ {v['output']} saída"
                            for m, v in PRICES.items())
-               + ". A Decisions API cobra só a entrada, ao preço do gpt-6-luna. Respostas já guardadas pelo app não custam "
-               "nada. A leitura da consulta na porteira, antes da pesquisa, não entra.", italic=True, size=META, color=GRAY)
+               + ". A busca na web cobra também US$ 10 por mil buscas, e uma chamada com mais de 272 mil tokens de "
+               "entrada paga o preço de contexto longo. A Decisions API cobra só a entrada, ao preço do gpt-6-luna. "
+               "Respostas já guardadas pelo app não custam nada. A leitura da consulta na porteira, antes da pesquisa, "
+               "não entra.", italic=True, size=META, color=GRAY)
 
 
 def _render_pair_verbetes(rep: Report, verbetes: list[dict[str, Any]]) -> None:
@@ -480,6 +483,6 @@ def _block(it: dict[str, Any]) -> tuple[str, str]:
     """(chave, título em Heading 1) do bloco do .docx em que a seção entra."""
     if it["tab"] == "lexica":
         return it["id"], it["label"]
-    if it["tab"] == "lexexp":
+    if it["tab"] == "expandida":
         return it["id"], f"Léxica Expandida · {it['label']}"
     return it["tab"], BLOCK_TITLES[it["tab"]]

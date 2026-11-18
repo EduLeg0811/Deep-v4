@@ -117,59 +117,19 @@ def test_cards_leem_a_base_tematica(tmp_path, monkeypatch):
     assert len(scores) == 60 and all(0 <= s <= 10 for s in scores)
     assert all(x["ref"] in ids for x in rated if x["status"] == "base")
     assert all(len(x["text"]) <= 700 and x["status"] in ("abaixo", "repetido", "fora") for x in rated if x["status"] != "base")
-    # o dossiê lê a base canônica inteira (das duas obras)
-    whole = [s for s, u in calls if "BASE CANÔNICA (12 trechos)" in s and "DOSSIÊ CONCEITUAL" in u]
-    assert len(whole) == 1
-    assert whole[0].count("[T") >= 12 and ("Lexico" in whole[0] or "Léxico" in whole[0]) and "Dicionário" in whole[0]
-    # cada card sobre o conceito lê a sua base temática (a triagem dá nota alta a todos: o teto de cada bloco)
+    # 1.6.000: sem o Dossiê antigo nem as analogias; a Sinonimologia lê a sua base temática por formas
+    assert not [s for s, u in calls if "DOSSIÊ CONCEITUAL" in u]
     thematic = [(s, u) for s, u in calls if "BASE TEMÁTICA (" in s]
-    # desambiguação, especialidades, descritores, casuística, autopesquisa, as quatro analogias (uma chamada cada) e a Sinonimologia (por formas)
-    assert len(thematic) == 10
-    # a Sinonimologia lê a sua base temática por formas (ADR 0002, decisão 5), não a triagem por pergunta
     assert any("sinônimos ou equivalentes" in u for _, u in thematic)
-    assert not any("MAIS PERTINENTES" in u or "CONSTELAÇÃO ANALÓGICA" in u for _, u in thematic)
-    assert reading["sections"]["analogias_campos"] == 12 and reading["sections"]["especialidades"] == 10
-    assert r["modules"]["sinonimologia"]["selection"] == "formas" and r["modules"]["desambiguacao"]["thematic"]
-    # a aba Canônica guarda em quais bases cada trecho entrou e a nota de cada bloco
-    assert all("desambiguacao" in x["blocks"] and len(x["blockScores"]) == 9 for x in r["canon"]["items"])
-    rule = r["canon"]["blocks"]["desambiguacao"]  # a regra de cada bloco, para a aba Canônica
-    assert len(r["canon"]["blocks"]) == 9 and rule["cut"] == 5 and rule["chosen"] == 12 and "DISTINGUE" in rule["questions"][0]
-    # o item repetido entre os blocos das analogias sai dos blocos seguintes
-    assert r["modules"]["analogias_campos"]["content"]
+    assert r["modules"]["sinonimologia"]["selection"] == "formas"
     # as seções sobre a palavra não leem a base
     assert not any("BASE" in s and "Termo a analisar etimologicamente" in u for s, u in calls)
 
 
-class TriageMS(ManyMS):
-    """Triagem por bloco: parafatos sem trecho; o resto com nota alta."""
-
-    def decide(self, input_text, questions, **k):
-        out = super().decide(input_text, questions, **k)
-        return [dict(a, score=0) if a["name"].startswith("analogias_parafatos|") else a for a in out]
 
 
-def test_bloco_sem_trecho_nao_e_redigido(tmp_path, monkeypatch):
-    job = _run(tmp_path, monkeypatch, TriageMS(), aiCanon=12)
-    assert job.status == "done", job.error
-    mods = job.result["modules"]
-    assert mods["analogias_parafatos"]["note"] and not mods["analogias_parafatos"]["content"]
-    assert mods["analogias_parafatos"]["focus"] == [] and mods["analogias_atributos"]["content"]
 
 
-def test_bloco_sem_trecho_fica_so_com_o_aviso(tmp_path, monkeypatch):
-    fake = TriageMS()
-    real_llm, editorial = fake.llm, []
-
-    def llm(system, user, **k):
-        if k.get("vector_store"):  # 1.4.179: sem a interpretação editorial pelo acervo CONSTECA
-            editorial.append(user)
-        return real_llm(system, user, **k)
-
-    fake.llm = llm
-    job = _run(tmp_path, monkeypatch, fake, aiCanon=12)
-    assert job.status == "done", job.error
-    mod = job.result["modules"]["analogias_parafatos"]
-    assert mod["note"] and "editorial" not in mod and editorial == []
 
 
 class SlowTriageMS(ManyMS):
@@ -196,31 +156,14 @@ def test_secoes_sobre_a_palavra_nao_esperam_a_triagem(tmp_path, monkeypatch):
         return real_llm(system, user, **k)
 
     fake.llm = llm
-    job = _run(tmp_path, monkeypatch, fake, aiCanon=12)
+    job = _run(tmp_path, monkeypatch, fake, aiCanon=12, interdisciplinar=True)
     assert job.status == "done", job.error
     assert fake.events.index("etimologia") < fake.events.index("triagem")
-    assert job.result["modules"]["desambiguacao"]["thematic"]  # os blocos seguem lendo a base temática
+    assert job.result["modules"]["especialidades"]["thematic"]  # a base temática da triagem
 
 
-class NoTriageMS(ManyMS):
-    def decide(self, input_text, questions, **k):
-        if any("|" in q["name"] for q in questions):
-            raise RuntimeError("fora do ar")
-        return super().decide(input_text, questions, **k)
 
 
-def test_sem_triagem_cards_leem_a_base_inteira(tmp_path, monkeypatch):
-    calls: list[str] = []
-    fake = NoTriageMS()
-    real_llm = fake.llm
-    fake.llm = lambda system, user, **k: (calls.append(system), real_llm(system, user, **k))[1]
-    job = _run(tmp_path, monkeypatch, fake, aiCanon=12)
-    assert job.status == "done", job.error
-    concept = [s for s in calls if "BASE CANÔNICA (12 trechos)" in s]
-    # dossiê, desambiguação, especialidades, analogias, descritores, casuística, autopesquisa; a Sinonimologia lê a sua base por formas (não depende da triagem)
-    assert len(set(concept)) == 1 and len(concept) == 7
-    assert job.result["reading"]["sections"]["analogias"] == 6  # a dica por aspecto, como antes
-    assert any("Triagem" in w for w in job.result["warnings"])
 
 
 def test_base_canonica_corta_nota_baixa_e_fixa_o_verbete():

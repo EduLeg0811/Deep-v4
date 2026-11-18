@@ -4,9 +4,8 @@ Card: os blocos que reúne (na ordem), o título e se tem síntese própria — 
 só cita [T#] que eles citam. Arranjo: uma lista de cards (uma aba, o Caderno, o MEGACONS). A tela lê a declaração
 por `GET /api/arranjos` e monta cada card com o componente genérico a partir de `result.blocos`.
 
-Nesta fase os arranjos de hoje não mudam: a aba «Compreensão (blocos)» é nova e só aparece nas pesquisas com
-`result.blocos`; o MEGACONS fica só declarado (as seções dele são vitrines e busca, não blocos). A síntese roda só com
-o Ajuste `blocosNovos` e o custo fica à parte, em `result.sinteses[conceito][card]`.
+Desde a 1.6.000 (ADR 0005), o arranjo `compreensao_blocos` é a aba Compreensão; o MEGACONS fica só declarado (as
+seções dele são vitrines e busca, não blocos). O custo da síntese fica à parte, em `result.sinteses[conceito][card]`.
 """
 from __future__ import annotations
 
@@ -47,7 +46,8 @@ class Arranjo:
 
 
 CARDS: tuple[CardReceita, ...] = (
-    CardReceita("dossie_blocos", "Dossiê", ("definologia", "caracterologia", "relacoes"), sintese=True),
+    # 1.6.003: antes «dossie_blocos» («Dossiê»); schema.py migra as pesquisas antigas
+    CardReceita("sintese", "Síntese", ("definologia", "caracterologia", "relacoes"), sintese=True),
     CardReceita("tipos_limites", "Tipos e limites", ("taxologia", "desambiguacao", "antonimologia")),
     CardReceita("funcionamento", "Como funciona", ("criteriologia", "efeitologia")),
     CardReceita("manifestacao", "Manifestação", ("holossomatologia", "parafatologia")),
@@ -67,7 +67,7 @@ POR_CARD: dict[str, CardReceita] = {c.id: c for c in CARDS}
 _TODOS = tuple(c.id for c in CARDS)
 
 ARRANJOS: tuple[Arranjo, ...] = (
-    Arranjo("compreensao_blocos", "Compreensão (blocos)", _TODOS),
+    Arranjo("compreensao_blocos", "Compreensão", _TODOS),
     Arranjo("caderno_blocos", "Caderno: os blocos", _TODOS, tipo="caderno"),
     # o MEGACONS de hoje (CadernoView/megacons.py): vitrines e busca; só declarado nesta fase
     Arranjo("megacons", "MEGACONS", ("vitrine_verbetes", "vitrine_pensatas", "busca_lexica"), tipo="megacons"),
@@ -127,7 +127,7 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
         lines += [f"- {it['titulo']}: {it['texto']}" for it in its]
         parts.append(f"## {nome}\n" + "\n".join(lines))
     t0 = time.perf_counter()
-    trace: list[dict[str, Any]] = []
+    trace: list[dict[str, Any]] = ms.LocalTrace("sintese")
     system = SINTESE_SYSTEM.replace("{termo}", term).replace("{max}", str(SINTESE_MAX_PALAVRAS))
     raw = ms.llm(system, "\n\n".join(parts), model=SINTESE_MODEL, effort="low", verbosity="medium", rag=False,
                  trace=trace, cache=_cache_mode(st))
@@ -216,9 +216,30 @@ def merge_bloco(store: dict[str, Any], bid: str, novo: dict[str, Any]) -> None:
 
 def gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
     """Redige `ids` do conceito com a ficha guardada (sem a pergunta de pertinência: quem pede já decidiu), funde em
-    `result.blocos[term]` e refaz a síntese dos cards que usam esses blocos. Muda `data` no lugar; devolve o registro."""
+    `result.blocos[term]` e refaz a síntese dos cards que usam esses blocos. Muda `data` no lugar; devolve o registro.
+    O que custou entra no Relatório da pesquisa (`result.llm`, etapa «sobDemanda»)."""
+    import contextvars
+
+    from .usage import add_step_usage
+
+    trace: list[dict[str, Any]] = []
+    decisions: list[dict[str, Any]] = []
+
+    def run() -> dict[str, Any]:
+        ms.sink_llm(trace)
+        ms.track_decisions(decisions)
+        return _gerar(data, term, ids)
+
+    reg = contextvars.copy_context().run(run)
+    llm = (data.get("result") or {}).get("llm")
+    if isinstance(llm, dict) and (trace or decisions):
+        add_step_usage(llm, "sobDemanda", trace, decisions)
+    return reg
+
+
+def _gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
     res = data.setdefault("result", {})
-    ficha = ((res.get("sombra") or {}).get("ficha") or {}).get(term) or {}
+    ficha = ((res.get("ficha") or {}).get("conceitos") or {}).get(term) or {}
     rows = ficha.get("trechos")
     if not rows:
         raise SemFicha(term)
@@ -248,5 +269,5 @@ def gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
                 refeitas.append(c.id)
     reg = {**out["stats"], "sintesesRefeitas": refeitas,
            "custoUsd": round(out["stats"]["custoUsd"] + sum(float(sints[c].get("custoUsd") or 0) for c in refeitas), 5)}
-    res.setdefault("blocosNovos", {}).setdefault(term, {}).setdefault("sobDemanda", []).append(reg)
+    res.setdefault("blocosProducao", {}).setdefault(term, {}).setdefault("sobDemanda", []).append(reg)
     return reg

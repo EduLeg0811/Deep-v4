@@ -13,19 +13,15 @@ const TAB_INTRO: Partial<Record<Tab, { title: string; text: string }>> = {
     title: "Mapa didático do conceito",
     text: "Visão geral visual, interativa e integrada dos cards gerados, organizada em eixos didáticos para facilitar o estudo e a compreensão na Conscienciologia. Clique nos eixos do diagrama ou expanda qualquer item para ver detalhes e citações.",
   },
-  dossie: {
-    title: "Dossiê do conceito",
-    text: "A visão ampla do conceito, redigida pela IA a partir da base canônica inteira: a definição nuclear, as características, os contextos de uso e as relações conceituais (as definições literais do corpus estão na aba Neologia). Cada afirmação aponta o trecho [T#] que a sustenta.",
-  },
-  aprof: {
+  compreensao: {
     title: "Compreensão do conceito",
-    text: "Os aprofundamentos por tipo, cada card com a sua base de trechos: os atributos da consciência, os parafatos e a desambiguação frente às noções vizinhas (a visão ampla está na aba Dossiê). Cada afirmação aponta o trecho [T#] que a sustenta.",
+    text: "Os cards montados dos blocos, cada bloco com a sua base de trechos: o núcleo (definição, características, contextos), a dinâmica, as manifestações, os casos, os valores, os limites (desambiguação e antonímia) e as ligações. Cada afirmação aponta o trecho [T#] que a sustenta.",
   },
-  inter: {
+  interrelacoes: {
     title: "O conceito no corpus da Conscienciologia",
-    text: "Como o conceito se liga a outros campos: as especialidades da Conscienciologia que o tratam e as áreas de outras disciplinas com que dialoga (as relações conceituais estão na aba Dossiê).",
+    text: "Como o conceito se liga a outros campos: as especialidades da Conscienciologia que o tratam e as áreas de outras disciplinas com que dialoga (as relações conceituais estão na aba Compreensão).",
   },
-  cosmo: {
+  terminologia: {
     title: "Análise lexicológica",
     text: "A palavra do ponto de vista da linguística, sem o corpus: definição lexicográfica, etimologia, sinonímia, tradução e cognatos.",
   },

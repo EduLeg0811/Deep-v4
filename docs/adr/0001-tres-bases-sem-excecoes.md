@@ -4,7 +4,7 @@
 
 ## Contexto
 
-A auditoria de 08/11 (docs/auditoria_bases_2026-11-08.md) achou cards e etapas que buscavam no corpus por conta
+A auditoria de 08/11 (docs/historico/auditoria_bases_2026-11-08.md) achou cards e etapas que buscavam no corpus por conta
 própria: Foco, «Refazer» dos Termos Associados, Sistematização abaixo do corte, Caderno, Cronologia, Grafo, buscas de
 reserva do Sentido pelo corpus. Cada um deles criava trechos com outra nota, sem aspecto ou com numeração [T#] fora
 da base canônica, e alguns pagavam a Decisions de novo.

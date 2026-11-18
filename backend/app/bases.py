@@ -8,7 +8,7 @@ base de entrada → base canônica → base temática de cada card.
 - **Base canônica** (`build_canonica`): o único lugar do corte, do teto e das cotas; numera os trechos [T#]. Depois
   de todas as canônicas da pesquisa, o banco de citações é selado (`CitationBank.seal`).
 - **Base temática**: o que cada card escolhe dentro da canônica. A temática geral (`GERAL_MAX` trechos, com vagas
-  por aspecto) é a da Compreensão, da Sinonimologia e dos cards sem triagem; os blocos têm a sua (blocks.py).
+  por aspecto) é a da Compreensão, da Sinonimologia e dos cards sem triagem; os cards com triagem têm a sua (tematica.py).
 
 Entregas (handoff.py): `ENTRADA` (a `Entrada` do conceito) e `CANONICA` (a canônica do conceito, como dict).
 """
@@ -18,7 +18,7 @@ import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from . import clusters, funnel, sombra
+from . import blocos_run, clusters, funnel
 from .config import DEFAULTS
 from .rerank import sense_input
 from .run_common import CANON_FOCUS, CANON_FOCUS_MIN, CANON_FOCUS_SHARE, LAYER_SHARE
@@ -34,7 +34,7 @@ RELACAO = "__relacao__"  # a chave da base da relação na entrega CANONICA
 # a canônica cresceu a 800; 200 era o tamanho dela validado pelos benchmarks de 26/10)
 # 1.4.219: o aforismo curto de nota baixa só entra se faltar trecho (em «Paracérebro», 60 dos 212 trechos tinham menos
 # de 160 caracteres). O teto caiu a 120 na 1.4.219 e voltou a 200 na 1.4.220: com 120, o dossiê de «Paracérebro» passou
-# de 28 a 17 trechos citados e as Características de 8 a 3 itens (docs/piloto_compreensao_2026-11-10.md, seção 7)
+# de 28 a 17 trechos citados e as Características de 8 a 3 itens (docs/historico/piloto_compreensao_2026-11-10.md, seção 7)
 GERAL_MAX = 200
 SHORT_CHARS = 160  # o trecho curto (em geral uma ortopensata de uma frase)
 SHORT_KEEP = 7.0  # nota (0–10) a partir da qual o trecho curto concorre como os demais
@@ -160,7 +160,7 @@ def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
            "found": len(found), "focus": focus, "below": below, "public": public, "keyed": keyed}
     run.handoffs.put(CANONICA, term, out)
     run.canon_numbered()  # com todas as canônicas numeradas, o banco é selado
-    sombra.start(run, term, entries, chosen, ids, fate)  # ADR 0004, fase 3: a ficha do trecho só registra
+    blocos_run.start(run, term, chosen, ids)  # a ficha do trecho e os blocos, em segundo plano
     return out
 
 

@@ -1,5 +1,5 @@
-"""Trechos por pergunta (funnel.question_map) e a lente na triagem por bloco (blocks.triage). Sem rede."""
-from app import blocks, funnel
+"""Trechos por pergunta (funnel.question_map) e a lente na triagem das bases temáticas (tematica.triagem). Sem rede."""
+from app import tematica, funnel
 from app import mainserver as ms
 
 
@@ -36,7 +36,7 @@ def test_trechos_de_cada_pergunta(monkeypatch):
 def test_lente_na_triagem(monkeypatch):
     seen = []
     monkeypatch.setattr(ms, "decide", lambda i, qs, **k: seen.extend(qs) or [{"name": q["name"], "score": 2} for q in qs])
-    blocks.triage("x", "Recin", [_e("A recin.")], ["especialidades", "desambiguacao"], {"especialidades": "a Psicologia"})
+    tematica.triagem("x", "Recin", [_e("A recin.")], ["especialidades", "desambiguacao"], {"especialidades": "a Psicologia"})
     esp = [q for q in seen if q["name"].startswith("especialidades")]
     des = [q for q in seen if q["name"].startswith("desambiguacao")]
     assert all("Nesta pesquisa, o bloco procura: a Psicologia" in q["instructions"] for q in esp)

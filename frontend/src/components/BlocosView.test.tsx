@@ -11,11 +11,11 @@ const bl = (bloco: string, itens: BlocoItem[], extra: Partial<Bloco> = {}): Bloc
 const DECL: Arranjos = {
   versao: "x",
   cards: [
-    { id: "dossie_blocos", titulo: "Dossiê", blocos: ["definologia", "relacoes"], sintese: true, extras: [] },
+    { id: "sintese", titulo: "Dossiê", blocos: ["definologia", "relacoes"], sintese: true, extras: [] },
     { id: "consciencia", titulo: "A consciência", blocos: ["atributologia"], sintese: false, extras: [] },
     { id: "valores", titulo: "Valores", blocos: ["cosmoeticologia"], sintese: false, extras: [] },
   ],
-  arranjos: [{ id: "compreensao_blocos", titulo: "C", cards: ["dossie_blocos", "consciencia", "valores"], tipo: "aba" }],
+  arranjos: [{ id: "compreensao_blocos", titulo: "C", cards: ["sintese", "consciencia", "valores"], tipo: "aba" }],
   blocos: { definologia: { nome: "Definologia", responde: "" }, relacoes: { nome: "Relações conceituais", responde: "" },
     atributologia: { nome: "Atributologia", responde: "" }, cosmoeticologia: { nome: "Cosmoeticologia", responde: "" } },
 };
@@ -34,7 +34,7 @@ describe("BlocosView", () => {
     const blocos = { definologia: bl("definologia", [it_("Natureza", "é memória [T1]")], { sintese: "nuclear [T2]" }),
       relacoes: bl("relacoes", [], { meta: { vazio: "sem base" } }), atributologia: bl("atributologia", [it_("Lucidez", "exige [T3]", "exige")], { fraca: true }) };
     const html = renderToStaticMarkup(<BlocosArranjo decl={DECL} blocos={blocos}
-      sinteses={{ dossie_blocos: { texto: "Síntese do card [T1].", citacoes: ["T1"] } }} />);
+      sinteses={{ sintese: { texto: "Síntese do card [T1].", citacoes: ["T1"] } }} />);
     expect(html).toContain("Síntese do card");
     expect(html).not.toContain("nuclear");  // com a síntese do card, a do bloco não se repete
     expect(html).toContain("Relações conceituais: sem base.");

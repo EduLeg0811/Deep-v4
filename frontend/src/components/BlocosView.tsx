@@ -1,12 +1,12 @@
-/** ADR 0004, fase 5: o componente genérico que monta qualquer card de conteúdo a partir dos blocos em JSON
- *  (`result.blocos`), e a aba «Compreensão (blocos)», que mostra o arranjo declarado no backend (`GET /api/arranjos`).
- *  As abas de hoje não mudam; as pesquisas antigas (sem `result.blocos`) não têm esta aba. */
+/** ADR 0004/0005: o componente genérico que monta qualquer card de conteúdo a partir dos blocos em JSON
+ *  (`result.blocos`), e a aba Compreensão, que mostra o arranjo declarado no backend (`GET /api/arranjos`). As
+ *  pesquisas anteriores à 1.6.000 (sem `result.blocos`) mostram o dossiê e os cards de antes (Results.tsx). */
 import { Blocks } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { api } from "../lib/api";
 import { InlineCorpus } from "../lib/text";
-import type { Arranjos, Bloco, BlocoItem, CardReceita, CardSintese } from "../lib/types";
+import type { Arranjos, Bloco, BlocoItem, CardReceita, CardSintese, ModuleResult, ResearchResult } from "../lib/types";
 import { useFetch } from "../lib/useFetch";
 import { capFirst } from "./results/modules";
 import { ResultsLayout } from "./ViewMode";
@@ -166,7 +166,7 @@ export function blocosCount(blocos?: Record<string, Bloco>): number {
   return blocos ? Object.values(blocos).filter(cheio).length : 0;
 }
 
-/** A aba «Compreensão (blocos)»: o arranjo `compreensao_blocos`. `gerar`: a pesquisa (concluída, com a ficha guardada)
+/** A aba Compreensão: o arranjo `compreensao_blocos`. `gerar`: a pesquisa (concluída, com a ficha guardada)
  *  e o conceito, para a produção sob demanda; o que volta fica por cima dos blocos da pesquisa até ela ser relida. */
 export function BlocosView({ blocos, sinteses, onResearch, running, gerar }: {
   blocos?: Record<string, Bloco>; sinteses?: Record<string, CardSintese>; onResearch?: (t: string) => void; running?: boolean;
@@ -216,4 +216,33 @@ export function BlocosArranjo({ decl, blocos, sinteses, onResearch, arranjo = "c
       ))}
     </ResultsLayout>
   );
+}
+
+/** 1.6.000 (ADR 0005): o Mapa didático lê o resultado no formato de antes (o Dossiê em Markdown e as seções da
+ *  Compreensão); aqui ele é montado dos blocos do conceito, sem chamada nova. Pesquisas antigas: o resultado fica igual. */
+const MAPA_SECOES: Record<string, string> = {
+  analogias_atributos: "atributologia", analogias_parafatos: "parafatologia", analogias_antagonicos: "antonimologia",
+  analogias_campos: "campos", casuistica: "exemplologia", autopesquisa: "autopesquisa", desambiguacao: "desambiguacao",
+};
+
+function linhas(b?: Bloco): string {
+  return (b?.itens ?? []).map((it) => `- **${it.titulo}:** ${it.texto}`).join("\n");
+}
+
+export function resultadoParaMapa(r: ResearchResult, blocos?: Record<string, Bloco>, sinteses?: Record<string, CardSintese>): ResearchResult {
+  if (!blocos || r.dossie) return r;
+  const nuclear = sinteses?.sintese?.texto || blocos.definologia?.sintese || "";
+  const secoes: [string, string][] = [
+    ["Definição nuclear", nuclear],
+    ["Características", linhas(blocos.caracterologia)],
+    ["Contextos", [linhas(blocos.paratecnologia), linhas(blocos.exemplologia)].filter(Boolean).join("\n")],
+    ["Relações", linhas(blocos.relacoes)],
+  ];
+  const dossie = secoes.filter(([, t]) => t.trim()).map(([h, t]) => `### ${h}\n${t}`).join("\n\n");
+  const modules = { ...r.modules };
+  for (const [mod, bid] of Object.entries(MAPA_SECOES)) {
+    const content = linhas(blocos[bid]);
+    if (content && !modules[mod]) modules[mod] = { label: blocos[bid]?.nome ?? bid, content, error: null, ms: 0 } as ModuleResult;
+  }
+  return { ...r, dossie: dossie || undefined, modules };
 }

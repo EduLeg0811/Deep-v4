@@ -7,8 +7,10 @@ const TABS: [OrchTab, string][] = [
   ["interrelacoes", "Interrelações"], ["semantica", "Busca semântica"], ["vitrines", "Verbetes e Pensatas"],
   ["perguntas", "Perguntas"], ["blocos", "Lentes dos blocos"],
 ];
+// as lentes dos blocos (1.6.003); as das analogias são das pesquisas antigas
 const BLOCKS: Record<string, string> = {
-  desambiguacao: "Desambiguação", especialidades: "Especialidades", analogias_campos: "Especialidades conscienciológicas",
+  desambiguacao: "Desambiguação", antonimologia: "Antonimologia", autopesquisa: "Autopesquisa",
+  especialidades: "Especialidades", analogias_campos: "Especialidades conscienciológicas",
   analogias_parafatos: "Parafatos", analogias_atributos: "Atributos", analogias_antagonicos: "Antagônicos",
 };
 

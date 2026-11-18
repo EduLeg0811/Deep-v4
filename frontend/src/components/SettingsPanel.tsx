@@ -1,15 +1,15 @@
-import { Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Cpu, Database, DoorOpen, LayoutGrid, Library, List, Minus, PenLine, Plus, RotateCcw, Search } from "lucide-react";
+import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Cpu, Database, DoorOpen, LayoutGrid, Library, List, Minus, PenLine, Plus, RotateCcw, Search } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { EncMode, GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
 import { toneVars, type Tone } from "../lib/tones";
 import { allButtonSources, ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../lib/config";
-import { AI_ROLES, allRoles, effortsFor, fitToOptions, resetRoles } from "../lib/settings";
+import { AI_ROLES, allRoles, effortsFor, fitToOptions, PERFIS, resetRoles } from "../lib/settings";
 import { VIEW_MODES } from "../lib/viewMode";
-import { ALL_TABS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type ChoiceTab } from "../lib/tabs";
+import { ALL_TABS, BLOCO_CARDS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type ChoiceTab } from "../lib/tabs";
 import { cx, InfoTip, Segmented } from "./ui";
 
-type CardId = "sources" | "porteira" | "search" | "list" | "tabs" | "base" | "writing" | "extra" | "models";
+type CardId = "sources" | "porteira" | "search" | "list" | "comp" | "tabs" | "base" | "writing" | "extra" | "models";
 
 /** Ajustes de cada card (com o nome curto): o ponto no título acende quando algum difere do padrão. Os cards seguem
  * a ordem da pesquisa: fontes, porteira (antes da busca), busca, lista exibida, base canônica (o que a IA lê), redação
@@ -21,19 +21,19 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
     ["searchType", "tipo"], ["lexicalMatch", "correspondência"], ["lexicalStem", "prefixo"],
     ["semanticMinScore", "similaridade"],
   ],
+  comp: [["cardsBlocos", "cards"], ["interdisciplinar", "Relações Interdisciplinares"], ["blocosConferencia", "conferência"]],
   tabs: [["tabs", "abas"]],
   list: [["lexicalPerSource", "trechos por obra"], ["ordering", "quais mostrar"], ["displayOrder", "ordem"], ["viewMode", "exibição"]],
   base: [
     ["aiPool", "avaliados por obra"], ["aiTotal", "teto somado"], ["aiCanonCut", "corte da nota"], ["aiCanon", "trechos na base"],
   ],
-  writing: [["compItems", "itens por lista"], ["comparisonTables", "tabelas"], ["orchestratorReview", "revisão"]],
+  writing: [["compItems", "itens por lista"], ["comparisonTables", "tabelas"]],
   extra: [
     ["showcaseTotal", "vitrines"], ["showcaseMode", "origem das vitrines"], ["showcaseCut", "corte das vitrines"],
-    ["thesaurusRelated", "Thesaurus"], ["graphPrefetch", "grafo"], ["llmCache", "cache"],
+    ["thesaurusRelated", "Thesaurus"], ["llmCache", "cache"],
   ],
   models: [
     ...AI_ROLES.flatMap((r): [keyof Settings, string][] => [[r.model, r.name], [r.effort, r.name]]),
-    ["interdisciplinar", "Relações Interdisciplinares"],
     ["interWebSearch", "Relações Interdisciplinares"],
   ],
 };
@@ -49,10 +49,10 @@ const ROLE_BY_ID = Object.fromEntries(AI_ROLES.map((r) => [r.id, r])) as Record<
 const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; adjusts?: string; info: string }[] = [
   {
     id: "sintese",
-    name: "Síntese e raciocínio",
-    roles: ["compreensao", "raciocinio"],
-    adjusts: "Dossiê, Desambiguação, Foco, Relação e Tabelas",
-    info: "Redação densa a partir da base canônica e comparação entre conceitos (padrão: gpt-6.1-terra · médio).",
+    name: "Raciocínio",
+    roles: ["raciocinio"],
+    adjusts: "Foco, Relação e Tabelas",
+    info: "O Foco da pesquisa e a comparação entre conceitos na consulta «A e B» (padrão: gpt-6.1-terra · médio).",
   },
   {
     id: "interdisciplinar",
@@ -64,14 +64,8 @@ const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; adjust
     id: "cards",
     name: "Cards e Grafo",
     roles: ["secoes", "grafo"],
-    adjusts: "Seções dos cards e Grafo",
-    info: "Cards das abas (Terminologia, Compreensão, Campos Conscienciológicos, Neologia, Termos Associados) e temas/descrições do Grafo (padrão: gpt-6-luna · baixo).",
-  },
-  {
-    id: "sistematizacao",
-    name: "Sistematização",
-    roles: ["sistematizacao"],
-    info: ROLE_BY_ID.sistematizacao.info,
+    adjusts: "Blocos da Compreensão, cards das abas e Grafo",
+    info: "Os lotes dos blocos da Compreensão (com o esforço baixo do padrão, eles sobem a médio), os cards da Terminologia e da Neologia, os Termos Associados e os temas e descrições do Grafo (padrão: gpt-6-luna · baixo).",
   },
   {
     id: "orquestrador",
@@ -100,8 +94,8 @@ const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; adjust
   },
 ];
 
-/** Ajuste «Abas» (1.5.039): quais abas a pesquisa produz. As essenciais saem sempre; desmarcar uma aba poupa as
- *  chamadas à IA e a carga dela. */
+/** Ajuste «Abas» (1.5.039): quais abas a pesquisa produz, além das essenciais (a Compreensão sai sempre); desmarcar
+ *  uma aba poupa as chamadas à IA e a carga dela. */
 function TabsChoice({ value, onChange }: { value: ChoiceTab[]; onChange: (v: ChoiceTab[]) => void }) {
   const on = new Set(value);
   const flip = (id: ChoiceTab) => onChange(ALL_TABS.filter((t) => (t === id ? !on.has(t) : on.has(t))));
@@ -131,6 +125,39 @@ function TabsChoice({ value, onChange }: { value: ChoiceTab[]; onChange: (v: Cho
       <p className="flex items-start gap-1.5 text-[11px] leading-snug text-muted">
         <Check size={11} className="mt-[2px] shrink-0" aria-hidden />
         <span>Sempre: {ESSENTIAL_TABS.map((t) => t.label).join(", ")}. Na consulta «A e B», a Relação e as Tabelas comparativas também.</span>
+      </p>
+    </div>
+  );
+}
+
+/** A Compreensão (1.6.000, ADR 0005): os cards montados dos blocos, escolhidos um a um. Cada card desmarcado poupa os
+ *  lotes dos blocos dele, e o bloco pode ser gerado depois, na própria aba. */
+function CardsChoice({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const all = BLOCO_CARDS.map((c) => c.id);
+  const on = new Set(value.length ? value : all);
+  const flip = (id: string) => {
+    const next = all.filter((c) => (c === id ? !on.has(c) : on.has(c)));
+    onChange(next.length === all.length ? [] : next);  // todos = vazio (o padrão)
+  };
+  return (
+    <div className="space-y-1">
+      <ul className="space-y-0.5" aria-label="Cards da Compreensão">
+        {BLOCO_CARDS.map((c) => (
+          <li key={c.id}>
+            <label className={cx("flex items-start gap-2 rounded-md px-1 py-0.5", c.fixed ? "" : "cursor-pointer hover:bg-[var(--tone-bg)]/50")}>
+              <input type="checkbox" checked={c.fixed || on.has(c.id)} disabled={c.fixed} onChange={() => flip(c.id)}
+                className="mt-[3px] accent-[var(--tone)]" />
+              <span className="min-w-0 text-[12.5px] leading-snug">
+                <span className="text-ink">{c.label}</span>
+                <span className="block text-[11px] text-muted">{c.fixed ? `${c.hint} · sempre (a lente dos outros)` : c.hint}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p className="px-1 text-[11px] leading-snug text-muted">
+        Etimologia, Sinônimos, Terminologia e Remissiologia vêm das abas Terminologia, Neologia, Verbetes e Pensatas, sem
+        custo próprio. Um card desmarcado pode ser gerado depois, na própria aba.
       </p>
     </div>
   );
@@ -358,8 +385,8 @@ export function SettingsPanel({
     const t = setTimeout(() => setRestored(false), 3500);
     return () => clearTimeout(t);
   }, [restored]);
-  const groupIds: CardId[] = advanced ? ["sources", "porteira", "search", "list", "base", "writing", "extra", "models"]
-    : ["sources", "search", "list", "models"];
+  const groupIds: CardId[] = advanced ? ["sources", "porteira", "search", "list", "comp", "tabs", "base", "writing", "extra", "models"]
+    : ["sources", "search", "list", "comp", "tabs", "models"];
   const allOpen = groupIds.every((g) => open[g]);
   const toggleAll = () => setOpen(Object.fromEntries(groupIds.map((g) => [g, !allOpen])));
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings({ ...settings, [k]: v });
@@ -432,6 +459,16 @@ export function SettingsPanel({
         ))}
       </div>
 
+      <div className="grid grid-cols-3 gap-1" role="group" aria-label="Perfis">
+        {PERFIS.map((pf) => (
+          <button key={pf.id} type="button" title={pf.info}
+            onClick={() => setSettings(pf.aplicar(settings, options))}
+            className="rounded-lg border border-line px-1.5 py-1 text-[11px] text-muted hover:bg-line/50 hover:text-ink">
+            {pf.nome}
+          </button>
+        ))}
+      </div>
+
       <Group tone="fontes" icon={<Library size={11} />} title={`Fontes · ${visibleSelected}/${visibleSources.length || "–"} obras`} {...gp("sources")}>
         <div className="flex flex-wrap gap-1">
           {visibleSources.map((s) => {
@@ -485,7 +522,7 @@ export function SettingsPanel({
             · <b>lê a consulta</b> (IA): uma relação («interação recin-recéxis»), um contraponto, um conceito visto por uma
             área ou num contexto, uma pergunta; a busca segue os conceitos dessa leitura;<br />
             · passa ao <b>Orquestrador</b> (gpt-6.1-terra), que decide o que cada aba estuda, as perguntas que a pesquisa
-            responde (cada uma escolhe os trechos da base que a respondem) e as lentes dos blocos; o código confere cada
+            responde (cada uma escolhe os trechos da base que a respondem) e as lentes das bases temáticas; o código confere cada
             escolha, e sem resposta vale a tabela de regras;<br />
             · com o termo ausente das obras, sugere as <b>formas que o corpus usa</b> para o mesmo conceito (IA com busca
             nos arquivos), cada uma contada nas obras.
@@ -588,6 +625,25 @@ export function SettingsPanel({
         )}
       </Group>
 
+      <Group tone="lav" icon={<Brain size={11} />}
+        title={`Compreensão · ${(settings.cardsBlocos?.length || BLOCO_CARDS.length)}/${BLOCO_CARDS.length} cards`} {...gp("comp")}>
+        <CardsChoice value={settings.cardsBlocos ?? []} onChange={(v) => set("cardsBlocos", v)} />
+        <Switch
+          label="Relações Interdisciplinares"
+          info="Áreas do conhecimento fora da Conscienciologia (3 a 6), cada uma pesquisada com busca na internet: a etapa mais cara e demorada da pesquisa. Desligadas no padrão; ligadas, saem na aba Interrelações e nos Campos da Compreensão. Modelo e esforço em Modelos e esforços."
+          checked={settings.interdisciplinar ?? false}
+          onChange={(v) => set("interdisciplinar", v)}
+        />
+        {advanced && (
+          <Switch
+            label="Conferência dos blocos"
+            info="No fim, cada citação de cada item é conferida (a que não sustenta sai), os itens repetidos entre blocos saem, o item de outro bloco fica marcado «fronteira?» e cada bloco recebe uma nota; o bloco reprovado é refeito uma vez. Perguntas à Decisions API e, no máximo, uma chamada a mais por bloco reprovado."
+            checked={settings.blocosConferencia ?? true}
+            onChange={(v) => set("blocosConferencia", v)}
+          />
+        )}
+      </Group>
+
       <Group tone="sage" icon={<LayoutGrid size={11} />} title={`Abas · ${tabsOf(settings).length}/${ALL_TABS.length}`} {...gp("tabs")}>
         <TabsChoice value={tabsOf(settings)} onChange={(v) => set("tabs", v)} />
       </Group>
@@ -609,13 +665,13 @@ export function SettingsPanel({
           <Row label="Corte da nota (1–10)" info="Nota contínua da IA: quanto o parágrafo acrescenta sobre o conceito (definição, taxologias/tipos, escalas, critérios, técnicas, repercussões, contrastes). Abaixo do corte o trecho fica de fora, mesmo que a base fique menor; o piso mínimo real do sistema é 1,5 (quem só menciona o termo sai sempre, portanto 1 equivale a 1,5). O padrão 2 aceita casos limítrofes na entrada para que os filtros finos de blocos, sistematização e síntese façam a seleção depois. O verbete, as definições do glossário, cabeçalhos estruturados sobre o termo e as fórmulas «Termo: …» entram sem corte. Vale também para a base da relação e para a aba Busca semântica.">
             <Stepper value={Math.max(1, settings.aiCanonCut ?? 2)} min={1} max={10} onChange={(v) => set("aiCanonCut", v)} />
           </Row>
-          <Row label="Trechos na base" info="Teto da base canônica (aba Canônica), com mínimo por obra e por aspecto, e com parte do teto para cada camada do léxico (família 25%, vizinhança 15%); o verbete e o glossário entram fixos. A compreensão lê a base inteira (até 200 trechos gerais); cada bloco (Sinonímia, Desambiguação, Especialidades, Analogias) lê só a sua base temática, que a triagem por bloco tira desta base. Teto maior dá mais trechos à triagem e encarece a compreensão. Cada vaga vai para a nota menos a semelhança com os trechos que já entraram: o que diz algo novo passa à frente da paráfrase. Com vários conceitos, a canônica da relação segue o mesmo teto; a base do card da Relação (até 60 parágrafos conjuntos e 10 de cada conceito) é fixa no registro dos cards.">
+          <Row label="Trechos na base" info="Teto da base canônica (aba Canônica), com mínimo por obra e por aspecto, e com parte do teto para cada camada do léxico (família 25%, vizinhança 15%); o verbete e o glossário entram fixos. Os blocos da Compreensão leem a base que a ficha do trecho dá a cada um (a Desambiguação, a Antonimologia e a Autopesquisa, a base temática que a triagem tira desta base). Teto maior dá mais trechos à ficha e à triagem e encarece a pesquisa. Cada vaga vai para a nota menos a semelhança com os trechos que já entraram: o que diz algo novo passa à frente da paráfrase. Com vários conceitos, a canônica da relação segue o mesmo teto; a base do card da Relação (até 60 parágrafos conjuntos e 10 de cada conceito) é fixa no registro dos cards.">
             <Stepper value={settings.aiCanon ?? 400} min={10} max={2000} step={10} onChange={(v) => set("aiCanon", v)} />
           </Row>
         </Group>
 
         <Group tone="sage" icon={<PenLine size={11} />} title="Redação" {...gp("writing")}>
-          <Row label="Itens por lista" info="Teto de itens de cada lista do Dossiê (Características, Contextos, Relações) e de cada bloco das analogias (Parafatos, Atributos, Antagônicos, Campos). É teto, não meta: só entra item que a base temática do bloco sustenta.">
+          <Row label="Itens por lista" info="Teto de itens de cada bloco da Compreensão. É teto, não meta: só entra item que a base do bloco sustenta.">
             <Stepper value={settings.compItems ?? 12} min={4} max={30} onChange={(v) => set("compItems", v)} />
           </Row>
           <SubHead title="Vários conceitos" />
@@ -625,18 +681,11 @@ export function SettingsPanel({
             checked={settings.comparisonTables ?? true}
             onChange={(v) => set("comparisonTables", v)}
           />
-          <SubHead title="Revisão" />
-          <Switch
-            label="Revisão do Orquestrador"
-            info="No fim, o Orquestrador lê o resumo de cada card de conteúdo e aprova ou manda refazer, com o motivo e uma instrução (uma rodada, até 3 cards; o card refeito pode ler uma base temática um pouco maior). O veredito fica no verso de cada card. Uma chamada a mais por conceito, e as dos cards refeitos."
-            checked={settings.orchestratorReview ?? true}
-            onChange={(v) => set("orchestratorReview", v)}
-          />
         </Group>
 
         <Group tone="teal" icon={<LayoutGrid size={11} />} title="Abas extras e sistema" {...gp("extra")}>
-          <Row label="Verbetes e pensatas" info="Quantos sugerir em cada vitrine (abas Verbetes e Pensatas). 0 = sem vitrines.">
-            <Stepper value={settings.showcaseTotal ?? 12} min={0} max={60} onChange={(v) => set("showcaseTotal", v)} />
+          <Row label="Verbetes e pensatas" info="Quantos sugerir em cada vitrine. As vitrines saem com as abas Verbetes e Pensatas marcadas (Abas).">
+            <Stepper value={Math.max(1, settings.showcaseTotal ?? 12)} min={1} max={60} onChange={(v) => set("showcaseTotal", v)} />
           </Row>
           <Block label="Origem das vitrines" info={<>
             <b>Base canônica:</b> escolhe entre os parágrafos já avaliados da Base canônica pela nota da IA (sem a obra entre as fontes, a vitrine fica vazia).<br />
@@ -653,12 +702,6 @@ export function SettingsPanel({
           <Row label="Termos do Thesaurus" info="Máximo de termos que andam com o conceito, no mapa de relações (aba Thesaurus).">
             <Stepper value={settings.thesaurusRelated ?? 80} min={10} max={200} onChange={(v) => set("thesaurusRelated", v)} />
           </Row>
-          <Switch
-            label="Grafo em segundo plano"
-            info="Começa durante a pesquisa, e a aba Grafos abre pronta; o Word o recebe quando ficar pronto (gasta chamadas de IA)."
-            checked={settings.graphPrefetch}
-            onChange={(v) => set("graphPrefetch", v)}
-          />
           <SubHead title="Sistema" />
           <Switch
             label="Respostas em cache"
@@ -692,41 +735,31 @@ export function SettingsPanel({
           const effortRefModel = mixedModel ? (settings[ROLE_BY_ID[g.roles[0]].model] ?? defaults[ROLE_BY_ID[g.roles[0]].model] ?? "") : modelVal;
           const modelOpts = mixedModel ? [{ value: "__mixed__", label: "Misto (padrão)" }, ...models] : models;
           const effortOpts = mixedEffort ? [{ value: "__mixed__", label: "Misto" }, ...efforts(effortRefModel)] : efforts(effortRefModel);
-          const interOn = settings.interdisciplinar ?? true;
+          if (g.id === "interdisciplinar" && !(settings.interdisciplinar ?? false)) return null;  // desligadas: sem modelo
           return (
             <Block key={g.id} label={g.name} info={g.info}>
               {g.adjusts && <p className="-mt-0.5 text-[10.5px] leading-snug text-muted">Ajusta: {g.adjusts}</p>}
+              <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-1">
+                <MiniSelect label={`Modelo · ${g.name}`} value={modelVal} onChange={setGroupModel(g.roles)} options={modelOpts} />
+                <MiniSelect label={`Esforço · ${g.name}`} value={effortVal} onChange={setGroupEffort(g.roles)} options={effortOpts} />
+              </div>
               {g.id === "interdisciplinar" && (
-                <Switch
-                  label="Gerar cards interdisciplinares"
-                  info="Curadoria de áreas externas e pesquisa paralela com um card por disciplina (etapa mais demorada da pesquisa). Desative para acelerar quando não precisar dessa parte."
-                  checked={interOn}
-                  onChange={(v) => set("interdisciplinar", v)}
-                />
-              )}
-              {(g.id !== "interdisciplinar" || interOn) && (
-                <>
-                  <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-1">
-                    <MiniSelect label={`Modelo · ${g.name}`} value={modelVal} onChange={setGroupModel(g.roles)} options={modelOpts} />
-                    <MiniSelect label={`Esforço · ${g.name}`} value={effortVal} onChange={setGroupEffort(g.roles)} options={effortOpts} />
-                  </div>
-                  {g.id === "interdisciplinar" && (
-                    <div className="pt-1">
-                      <Switch
-                        label="Busca na web (Responses API)"
-                        info="Permite consultar fontes na internet em cada área externa para confirmar obras (título e ano) e citações ipsis litteris reais."
-                        checked={settings.interWebSearch ?? true}
-                        onChange={(v) => set("interWebSearch", v)}
-                      />
-                    </div>
-                  )}
-                </>
+                <div className="pt-1">
+                  <Switch
+                    label="Busca na web"
+                    info="Consulta a internet em cada área externa para confirmar obras (título e ano) e citações literais. A OpenAI cobra US$ 10 por mil buscas, além do texto lido, e cada área leva 1–2 min. As Relações Interdisciplinares saem com a aba Interrelações marcada (Abas)."
+                    checked={settings.interWebSearch ?? true}
+                    onChange={(v) => set("interWebSearch", v)}
+                  />
+                </div>
               )}
             </Block>
           );
         })}
         <p className="text-[11px] leading-snug text-muted">
-          A Decisions API (notas, triagens e perguntas fechadas) usa o gpt-6-luna, fixo no MainServer.
+          A Decisions API (notas, triagens, perguntas fechadas e a ficha dos trechos) usa o gpt-6-luna, fixo no
+          MainServer. Na Compreensão (os blocos), a 2ª etapa da ficha usa o gpt-6.1-terra · baixo e a síntese dos
+          cards o gpt-6-luna, calibrados na medição; os lotes seguem as Seções.
         </p>
       </Group>
 

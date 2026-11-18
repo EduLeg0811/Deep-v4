@@ -12,7 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
-from . import arranjos, bases, conferencia, bloco, cards as cards_mod, durations, glossary, orchestrator, rare, sombra
+from . import arranjos, bases, conferencia, bloco, cards as cards_mod, durations, glossary, orchestrator, rare, blocos_run
 from .prompts import MODULE_ORDER
 from . import mainserver as ms
 from .citations import CitationBank
@@ -181,6 +181,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         job = self.job
         decisions: list[dict[str, Any]] = []
         ms.track_decisions(decisions)  # as threads da pesquisa (ContextPool) herdam o registro
+        ms.sink_llm(self.trace)  # e o custo das contas próprias (ficha, lotes dos blocos, síntese dos cards)
         ms.cache_decisions(_cache_mode(self.st))  # e o cache das respostas (o Ajuste «Respostas em cache»)
         ms.set_cancel_check(job.check)  # propagado via ContextPool aos lotes da Decisions e chamadas LLM
         self.pool = job.pool = ms.ContextPool(max_workers=20, thread_name_prefix=f"dr-{job.id[-6:]}")
@@ -212,9 +213,18 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         for name in ("numerada", bases.CANONICA, "shown"):  # sem base numerada (relação, erro): a Neologia numera agora
             self.handoffs.close(name)
         self.collect_neology()
-        sombra.collect(self)  # ADR 0004, fase 3: a ficha do trecho em sombra (Ajuste fichaSombra)
-        conferencia.rodar(self)  # fase 7: sustentação, repetição, fronteira e portão dos blocos
-        arranjos.sintetizar(self)  # fase 5: a síntese dos cards que a pedem (Ajuste blocosNovos)
+        if self.r.get("blocos") is not None or self.__dict__.get("blocos_futures"):
+            self.job.step("blocos", "running", "Redigindo e conferindo os blocos…")
+        blocos_run.collect(self)  # a ficha do trecho e os blocos de cada conceito (ADR 0004, 0005)
+        conferencia.rodar(self)  # sustentação, repetição, fronteira e portão dos blocos
+        arranjos.sintetizar(self)  # a síntese dos cards que a pedem
+        self.focus_job()  # o Foco da pesquisa: uma síntese sobre os blocos (1.6.003)
+        if self.__dict__.get("blocos_futures"):
+            cheios = sum(1 for bs in (self.r.get("blocos") or {}).values() for b in bs.values()
+                         if b.get("itens") or b.get("markdown"))
+            self.job.step("blocos", "done", f"{cheios} blocos com conteúdo")
+        elif not any(s["id"] == "blocos" and s["status"] != "pending" for s in self.job.steps):
+            self.job.step("blocos", "skipped", "Sem base canônica para os blocos")
         bloco.capture_finais(self)  # fase 6d: a Etimologia conscienciológica e o apoio (vitrines) como blocos
         bloco.scrub(self.r)  # fase 4a: o JSON dos cards fica só em result.blocos
         self.pool.shutdown(wait=False)

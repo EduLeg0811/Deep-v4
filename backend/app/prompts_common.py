@@ -177,7 +177,7 @@ THEMATIC_EMPTY = ("(nenhum trecho da base canônica trata do aspecto desta taref
 def canon_system(term: str, sense: str, base: str, n: int, cite: bool, *, thematic: bool = False,
                  weak: bool = False) -> str:
     """Instrução de sistema dos cards sobre o conceito: a base canônica inteira (comum a todos) ou, com `thematic`,
-    a base temática de um card (blocks.py). `weak`: a base temática foi completada abaixo do corte do bloco."""
+    a base temática de um card (tematica.py). `weak`: a base temática foi completada abaixo do corte da triagem."""
     intro = (THEMATIC_INTRO + (THEMATIC_WEAK if weak else "")) if thematic else CANON_INTRO
     return CANON_SYSTEM.format(term=term, sense=sense.strip() or "(sem verbete nem glossário: o sentido sai da base)",
                                intro=intro, title="BASE TEMÁTICA" if thematic else "BASE CANÔNICA",
@@ -193,10 +193,6 @@ COVERAGE_RULE = ("COBERTURA DA BASE: percorra TODOS os trechos da base, não só
                  "trecho, de preferência dos ainda não aproveitados nas outras listas. Mas só vira item o que passa no "
                  "critério da lista; o trecho que não traz nada desse tipo fica de fora. Não repita item, não reformule o "
                  "mesmo trecho em listas diferentes e não inclua item sem trecho que o sustente.")
-
-
-def items_line(n: int, what: str = "lista") -> str:
-    return f"\n\nTETO DE ITENS POR {what.upper()}: {max(1, int(n))}"
 
 
 def focus_line(ids: list[str]) -> str:
@@ -215,18 +211,6 @@ def specialty_line(especialidade: str, principal: str = "") -> str:
     if especialidade and especialidade.lower() != principal.lower():
         out += f"\n\nESPECIALIDADE DO VERBETE (Enciclopédia da Conscienciologia): {especialidade}"
     return out
-
-
-def specialties_line(support: list[tuple[str, int]]) -> str:
-    """As especialidades que a base do card cita, com o apoio de cada uma na base canônica (Especialidades
-    Conscienciológicas): a IA escolhe as mais diretamente relacionadas, e não as primeiras que lê."""
-    if not support:
-        return ""
-    names = ", ".join(f"{n} ({c})" for n, c in support)
-    return ("\n\nESPECIALIDADES CITADAS NA BASE (entre parênteses, em quantos trechos da base canônica cada uma aparece "
-            f"junto com o conceito; mais trechos, relação mais direta): {names}. Depois da principal e da do verbete, "
-            "escolha entre elas as mais diretamente relacionadas ao conceito, da mais à menos apoiada; uma de pouco "
-            "apoio só entra se o trecho citado disser a ligação com o conceito. Cada item com a citação do trecho.")
 
 
 # o formato exato das tarefas não tem lugar para a citação, e o modelo às vezes o segue à risca e não cita. 1.4.214

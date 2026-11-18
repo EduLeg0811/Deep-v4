@@ -1,7 +1,7 @@
 /** Ajustes da pesquisa e preferências guardados no navegador: padrões, migrações únicas e estado persistido. */
 import { useEffect, useState } from "react";
 import { oneEncyclopedia } from "./config";
-import { DEFAULT_TABS } from "./tabs";
+import { ALL_TABS, DEFAULT_TABS, OLD_TAB_IDS, type ChoiceTab } from "./tabs";
 import type { Options, Settings } from "./types";
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,14 +19,15 @@ export const DEFAULT_SETTINGS: Settings = {
   lexicalQuery: "",
   sources: ["ec", "lo", "dac"], // Enciclopédia, Léxico de Ortopensatas e Dicionário de Argumentos da Conscienciologia
   encMode: "all",
-  graphPrefetch: true,
   tabs: [...DEFAULT_TABS],
+  cardsBlocos: [],
+  blocosConferencia: true,
+  interdisciplinar: false,
   showcaseTotal: 12,
   showcaseMode: "canon",
   showcaseCut: 5,
   thesaurusRelated: 80,
   comparisonTables: true,
-  orchestratorReview: true,
   termScope: "ask",
   familyMax: 12,
   glossaryMode: "canonical",
@@ -52,15 +53,9 @@ export const DEFAULT_SETTINGS: Settings = {
   aiCanon: 400,
   aiCanonCut: 2,
   reasoningModel: "gpt-6.1-terra",
-  compModel: "gpt-6.1-terra",
-  compEffort: "medium",
-  interdisciplinar: true,
   interModel: "gpt-6.1-terra",
-  interEffort: "high",
+  interEffort: "medium",
   interWebSearch: true,
-  sistematizacao: true,
-  sistModel: "gpt-6-luna",
-  sistEffort: "medium",
   compItems: 12,
   llmCache: true,
 };
@@ -71,9 +66,23 @@ const DEFAULTS_REVISION = "2026-11-13";
 /** Migrações únicas dos ajustes salvos; devolve true se alguma foi aplicada. */
 function migrateStored(stored: Partial<Settings>): boolean {
   let changed = false;
+  // 1.6.003: os ids de aba e o card Síntese ganharam o nome de hoje (antes da filtragem das abas que saíram, abaixo)
+  const renamed = (xs: unknown[], map: Record<string, string>) => xs.map((x) => (typeof x === "string" && map[x]) || x);
+  if (Array.isArray(stored.tabs) && stored.tabs.some((t) => (t as string) in OLD_TAB_IDS)) {
+    stored.tabs = renamed(stored.tabs, OLD_TAB_IDS) as ChoiceTab[];
+    changed = true;
+  }
+  if (stored.focusTab && OLD_TAB_IDS[stored.focusTab]) {
+    stored.focusTab = OLD_TAB_IDS[stored.focusTab] as Settings["focusTab"];
+    changed = true;
+  }
+  if (Array.isArray(stored.cardsBlocos) && stored.cardsBlocos.includes("dossie_blocos")) {
+    stored.cardsBlocos = renamed(stored.cardsBlocos, { dossie_blocos: "sintese" }) as string[];
+    changed = true;
+  }
   // 1.5.039: «Aba em foco» virou «Abas»; com uma aba em foco, só ela fica marcada (vazio = o padrão novo)
   if ("focusTab" in stored) {
-    if (stored.focusTab && !stored.tabs) stored.tabs = [stored.focusTab];
+    if (stored.focusTab && !stored.tabs) stored.tabs = [stored.focusTab as ChoiceTab];
     delete stored.focusTab;
     changed = true;
   }
@@ -100,11 +109,24 @@ function migrateStored(stored: Partial<Settings>): boolean {
     "citations", "thesaurusFunnel", "lexiconLayers",
     "porteiraPlan", "orchestratorAi", "porteiraMatch", "thesaurusExpand", "semanticRag", "semanticLiteral", "mmrLambda",
     "citationCheck", "sistReforco", "sistFileSearch",
-    "hybridWeight", "semanticMinRelevance", "semanticCandidates", "semanticTotal", "lexicalPool", "aiCanonMin"]) {
+    "hybridWeight", "semanticMinRelevance", "semanticCandidates", "semanticTotal", "lexicalPool", "aiCanonMin",
+    // 18/11 (1.5.051): ligavam o que a aba já liga (Grafos, Sistematização); a aba decide
+    "graphPrefetch", "sistematizacao",
+    // 18/11 (1.6.000, ADR 0005): o Dossiê antigo, a Sistematização e a revisão saíram; os blocos são a Compreensão
+    "compModel", "compEffort", "sistModel", "sistEffort", "orchestratorReview", "blocosNovos", "fichaSombra"]) {
     if (k in stored) {
       delete (stored as Record<string, unknown>)[k];
       changed = true;
     }
+  }
+  // 1.6.000: as abas que saíram deixam a lista; as Relações Interdisciplinares voltam ao padrão (desligadas, esforço
+  // médio), uma vez
+  if (localStorage.getItem("dr.migr.blocos16") !== "1") {
+    if (Array.isArray(stored.tabs)) stored.tabs = stored.tabs.filter((t) => (ALL_TABS as string[]).includes(t));
+    delete stored.interdisciplinar;
+    delete stored.interEffort;
+    localStorage.setItem("dr.migr.blocos16", "1");
+    changed = true;
   }
   // 08/11 (1.4.187): a opção «o mesmo» (raciocínio = "") saiu do menu; quem a escolheu fica com o modelo das seções
   if (stored.reasoningModel === "") {
@@ -209,15 +231,11 @@ export function effortsFor(o: Options | null | undefined, model: string): string
  * backend/tests/test_settings_contract.py), na ordem do bloco «Modelos e esforços». */
 export const AI_ROLES = [
   { id: "secoes", name: "Seções", model: "model", effort: "effort",
-    info: "Os cards da Terminologia, da Compreensão e dos Campos Conscienciológicos, a Neologia e os Termos Associados." },
-  { id: "compreensao", name: "Dossiê", model: "compModel", effort: "compEffort",
-    info: "A aba Dossiê (Definição nuclear, Características, Contextos e Relações), que lê a base canônica geral." },
+    info: "Os cards da Terminologia, da Compreensão e dos Campos Conscienciológicos, a Neologia, os Termos Associados e os lotes dos blocos (esforço médio no padrão)." },
   { id: "raciocinio", name: "Raciocínio", model: "reasoningModel", effort: "dossieEffort",
-    info: "Desambiguação, Foco, Relação e Tabelas comparativas." },
+    info: "Foco, Relação e Tabelas comparativas (a Desambiguação segue as Seções desde a 1.4.215)." },
   { id: "interdisciplinar", name: "Relações Interdisciplinares", model: "interModel", effort: "interEffort",
-    info: "Curadoria dinâmica de áreas e aprofundamento paralelo por área com busca na internet (padrão: gpt-6.1-terra · alto)." },
-  { id: "sistematizacao", name: "Sistematização", model: "sistModel", effort: "sistEffort",
-    info: "A aba Sistematização inteira: o roteiro, as seções, as técnicas e a Remissiologia." },
+    info: "Curadoria de 3 a 6 áreas externas e aprofundamento paralelo por área com busca na internet (padrão: gpt-6.1-terra · médio). Desligadas no padrão." },
   { id: "orquestrador", name: "Orquestrador", model: "orchestratorModel", effort: "orchestratorEffort",
     info: "O diretor que detalha o que cada aba estuda, a partir da leitura da consulta." },
   { id: "leitura", name: "Leitura da consulta", model: "interpretModel", effort: "interpretEffort",
@@ -302,3 +320,27 @@ export function useStoredState<T>(key: string, initial: T): [T, (v: T | ((prev: 
   }, [key, value]);
   return [value, setValue];
 }
+
+/** Perfis prontos (1.6.000, ADR 0005): o custo e o tempo da pesquisa em três níveis, sem mexer ajuste por ajuste.
+ *  Mudam os modelos, os cards da Compreensão, as Relações Interdisciplinares, a conferência dos blocos e as abas; as
+ *  fontes, a busca e a lista ficam como estão. */
+export const PERFIS: { id: string; nome: string; info: string; aplicar: (s: Settings, o: Options | null | undefined) => Settings }[] = [
+  {
+    id: "economico", nome: "Econômico",
+    info: "Tudo no gpt-6-luna · baixo, só os cards essenciais da Compreensão (Dossiê, Como funciona, A consciência, Prática), sem conferência dos blocos, sem Relações Interdisciplinares e só o Caderno entre as abas opcionais; base canônica de até 200 trechos.",
+    aplicar: (s, o) => ({ ...allRoles(s, o, "gpt-6-luna", "low"), interdisciplinar: false, blocosConferencia: false,
+      cardsBlocos: ["sintese", "funcionamento", "consciencia", "pratica"], tabs: ["caderno"], aiCanon: 200 }),
+  },
+  {
+    id: "padrao", nome: "Padrão",
+    info: "Os modelos indicados para cada papel, todos os cards da Compreensão com a conferência, sem Relações Interdisciplinares; Mapa e Caderno entre as abas opcionais.",
+    aplicar: (s, o) => ({ ...resetRoles(s, o), interdisciplinar: false, blocosConferencia: true, cardsBlocos: [],
+      tabs: [...DEFAULT_TABS], aiCanon: DEFAULT_SETTINGS.aiCanon }),
+  },
+  {
+    id: "profundo", nome: "Profundo",
+    info: "Os modelos indicados, todos os cards com a conferência, as Relações Interdisciplinares com busca na web e todas as abas (Neologia, Terminologia, vitrines, Grafos). O mais caro e demorado.",
+    aplicar: (s, o) => ({ ...resetRoles(s, o), interdisciplinar: true, interWebSearch: true, blocosConferencia: true,
+      cardsBlocos: [], tabs: [...ALL_TABS], aiCanon: DEFAULT_SETTINGS.aiCanon }),
+  },
+];

@@ -63,10 +63,39 @@ def default_templates(monkeypatch, tmp_path):
 
 @pytest.fixture(autouse=True)
 def all_tabs(monkeypatch):
-    """Os testes das etapas rodam com todas as abas (o padrão do app, desde a 1.5.039, liga só Dossiê, Mapa e Caderno;
+    """Os testes das etapas rodam com todas as abas (o padrão do app, desde a 1.5.039, liga só Mapa e Caderno;
     test_focus_tab confere esse padrão)."""
     from app import cards
     from app.config import DEFAULTS
 
-    # sem a «Compreensão (blocos)»: com ela, os blocos substituem os cards de hoje (ADR 0004, fase 8; test_arranjos)
-    monkeypatch.setitem(DEFAULTS, "tabs", [t for t in cards.ABAS_ESCOLHA if t != "blocos"])
+    monkeypatch.setitem(DEFAULTS, "tabs", list(cards.ABAS_ESCOLHA))
+
+
+# As bases temáticas dos relacionais saíram da triagem na 1.6.003 (as perguntas deles estão na ficha); os testes do
+# mecanismo da triagem (corte, mínimo, camadas, aspectos) usam estas, iguais às de antes.
+def _niveis(*descs):
+    return [{"label": str(i), "description": d} for i, d in enumerate(descs, start=1)]
+
+
+TEMATICAS_DE_TESTE = {
+    "desambiguacao": {"questions": ["Este trecho DISTINGUE «{term}» de outro termo?",
+                                    "Este trecho separa o sentido técnico de «{term}» do comum?",
+                                    "Este trecho aproxima «{term}» de um vizinho e diz o que os separa?"],
+                      "levels": _niveis("a", "b", "c", "d", "e"),
+                      "aspects": ("contrapontos", "relacoes", "definicao", "caracteristicas", "taxologia"),
+                      "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 40},
+    "antonimologia": {"questions": ["Este trecho aponta o OPOSTO de «{term}»?"], "levels": _niveis("a", "b", "c", "d", "e"),
+                      "aspects": ("contrapontos",), "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 40},
+    "autopesquisa": {"questions": ["Este trecho apresenta PERGUNTA DE AUTOPESQUISA sobre «{term}»?"],
+                     "levels": _niveis("a", "b", "c", "d", "e"),
+                     "aspects": ("atributos", "contextos", "caracteristicas", "taxologia"),
+                     "layers": ("nucleo", "familia"), "cut": 5, "min": 0, "max": 25},
+}
+
+
+@pytest.fixture
+def tematicas_de_teste(monkeypatch):
+    from app import tematica
+
+    for k, v in TEMATICAS_DE_TESTE.items():
+        monkeypatch.setitem(tematica.TEMATICAS, k, v)

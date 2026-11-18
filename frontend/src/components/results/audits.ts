@@ -45,23 +45,23 @@ function canonLines(c?: CanonBase): string[] {
   ];
 }
 
-/** A triagem de um bloco ideativo: quantos passaram no corte, quantos o card leu, a lente e o reforço. */
+/** A triagem da base temática de um card: quantos passaram no corte, quantos o card leu, a lente e o reforço. */
 function blockLines(c: CanonBase | undefined, key: string): string[] {
   const b = c?.blocks?.[key];
   if (!b) return [];
   return [
-    `triagem do bloco pela IA: ${n(b.passed)} trechos com nota ≥ ${b.cut} (mínimo ${b.min}, teto ${b.max})`,
+    `triagem da base temática pela IA: ${n(b.passed)} trechos com nota ≥ ${b.cut} (mínimo ${b.min}, teto ${b.max})`,
     `${n(b.chosen)} lidos pelo card${b.fixed ? `, mais ${b.fixed} fixos` : ""}${b.weak ? "; completado abaixo do corte para chegar ao mínimo" : ""}`,
-    ...(b.widenedTo != null ? [`poucos trechos no corte do bloco: a base desceu ao corte da canônica (${b.widenedTo})`] : []),
+    ...(b.widenedTo != null ? [`poucos trechos no corte da triagem: a base desceu ao corte da canônica (${b.widenedTo})`] : []),
     ...(b.lens ? [`lente do Orquestrador: ${b.lens}`] : []),
-    ...(b.searched ? [`sem trechos na base: a busca semântica voltada ao bloco trouxe ${b.searched}, e ${b.reinforced ?? 0} passaram no corte`] : []),
+    ...(b.searched ? [`sem trechos na base: a busca semântica voltada ao card trouxe ${b.searched}, e ${b.reinforced ?? 0} passaram no corte`] : []),
   ];
 }
 
 function moduleAudit(key: string, mod: ModuleResult | undefined, x: AuditInput): CardAudit {
   const term = x.part || x.research.term;
   const unit = key.startsWith("analogias_") ? "analogias" : key;
-  // as analogias: com a triagem, uma chamada por bloco (o card dele); sem ela, os quatro numa só (secao:analogias)
+  // as analogias: com a triagem, uma chamada por card; sem ela, os quatro numa só (secao:analogias)
   const steps = key === "termos_associados" ? ["associados"] : unit === "analogias" ? [`secao:${key}`, "secao:analogias"] : [`secao:${unit}`];
   const ms = mod?.ms || null;
   const editorial = mod?.editorial ? "Sem trechos no corpus para o card: o texto é uma interpretação editorial (o modelo, com a busca nos arquivos da Conscienciologia)." : undefined;
@@ -81,12 +81,12 @@ function moduleAudit(key: string, mod: ModuleResult | undefined, x: AuditInput):
   const read = x.reading?.sections?.[key];
   return {
     base: thematic
-      ? "A base temática do bloco: os trechos da Base canônica que a triagem da IA apontou para este aspecto do conceito."
+      ? "A base temática do card: os trechos da Base canônica que a triagem da IA apontou para este aspecto do conceito."
       : `A Base canônica do conceito${read ? `, com os ${n(read)} trechos mais pertinentes ao card apontados primeiro` : ""}.`,
     selection: [...(thematic ? blockLines(x.canon, key) : canonLines(x.canon)),
       ...(mod?.widened && mod.review?.status === "refeito" ? [`refeito pela revisão com a base ampliada (corte da canônica): ${n(mod.focus?.length ?? 0)} trechos lidos`] : [])],
     prompt: PROMPT_SUMMARY[unit] ?? PROMPT_SUMMARY[key], steps, part: x.part, ms,
-    note: unit === "analogias" ? "Cada bloco tem a sua chamada; sem a triagem por bloco, os quatro saem de uma só, e o verso mostra essa chamada inteira." : editorial,
+    note: unit === "analogias" ? "Cada card tem a sua chamada; sem a triagem das bases temáticas, os quatro saem de uma só, e o verso mostra essa chamada inteira." : editorial,
     settings: REASONING.includes(key) ? SETTINGS_OF.reasoning : SETTINGS_OF.section,
   };
 }
@@ -104,7 +104,7 @@ function dossieAudit(sub: string, x: AuditInput): CardAudit {
   return {
     base: "A Base canônica inteira do conceito (aba Canônica).",
     selection: [...canonLines(x.canon), ...(def ? [`a definição nuclear leu antes ${n(def.read)} trechos de definição`] : [])],
-    prompt: PROMPT_SUMMARY.dossie, steps: ["dossie"], part: x.part,
+    prompt: PROMPT_SUMMARY.dossie, steps: ["canonica"], part: x.part,
     note: `«${name}» é uma das seções da compreensão: as chamadas (em paralelo, quando dividida) somam todas as seções.`,
     settings: SETTINGS_OF.dossie,
   };
@@ -145,7 +145,7 @@ function makeAuditInner(x: AuditInput): (key: string) => CardAudit | null {
           base: "O verbete da Enciclopédia (quando há) ou a definição do glossário, conferida no corpus; a Definição nuclear vem da compreensão.",
           selection: x.canon?.definition ? [`a definição nuclear leu ${n(x.canon.definition.read)} trechos de definição da base`] : canonLines(x.canon),
           prompt: "A definição literal não passa pela IA. A Definição nuclear é a primeira seção da compreensão: " + PROMPT_SUMMARY.dossie,
-          steps: ["dossie"], part: x.part, settings: ["glossaryMode", ...SETTINGS_OF.dossie],
+          steps: ["canonica"], part: x.part, settings: ["glossaryMode", ...SETTINGS_OF.dossie],
         };
       case "relDef":
         return dossieAudit("definicao|Definologia da relação", { ...x, isRel: true });

@@ -240,11 +240,11 @@ def rodar(run: Any) -> None:
     """No fim da pesquisa (com os blocos novos): a conferência de cada conceito em `result.conferencia`."""
     from . import bloco
 
-    if not bloco.on(run.st):
+    if not bloco.on(run.st) or not run.st.get("blocosConferencia", True):  # Ajustes › Redação › Conferência
         return
     todos = run.r.get("blocos") or {}
     texts = textos(run)
-    ficha = (run.r.get("sombra") or {}).get("ficha") or {}
+    ficha = (run.r.get("ficha") or {}).get("conceitos") or {}
     out = {}
     for term, store in todos.items():
         sense = run.sense_text() if term == run.term else ""

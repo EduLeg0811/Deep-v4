@@ -27,7 +27,16 @@ describe("ajustes guardados", () => {
     expect(loadSettings().tabs).toEqual(["neo"]);
     expect(saved().focusTab).toBeUndefined();
     store.set("dr.settings", JSON.stringify({ focusTab: "" }));
-    expect(loadSettings().tabs).toEqual(["dossie", "mapa", "caderno"]);
+    expect(loadSettings().tabs).toEqual(["mapa", "caderno"]);
+  });
+
+  it("1.6.003: os ids antigos de aba e o card Dossiê ganham os nomes de hoje", () => {
+    store.set("dr.settings", JSON.stringify({ tabs: ["cosmo", "mapa"], cardsBlocos: ["dossie_blocos", "valores"] }));
+    const s = loadSettings();
+    expect(s.tabs).toEqual(["terminologia", "mapa"]);
+    expect(s.cardsBlocos).toEqual(["sintese", "valores"]);
+    store.set("dr.settings", JSON.stringify({ focusTab: "cosmo" }));
+    expect(loadSettings().tabs).toEqual(["terminologia"]);
   });
 
   it("sem nada salvo: os padrões, e as migrações ficam marcadas como feitas", () => {
@@ -108,14 +117,14 @@ describe("modelos e esforços", () => {
   });
 
   it("o sol não aceita none: o esforço volta ao padrão ou a medium", () => {
-    const s = fitToOptions({ ...DEFAULT_SETTINGS, model: "gpt-6.1-sol", effort: "none", sistModel: "gpt-6.1-sol", sistEffort: "none" }, opts);
-    expect([s.effort, s.sistEffort]).toEqual(["low", "medium"]);
+    const s = fitToOptions({ ...DEFAULT_SETTINGS, model: "gpt-6.1-sol", effort: "none", interModel: "gpt-6.1-sol", interEffort: "none" }, opts);
+    expect([s.effort, s.interEffort]).toEqual(["low", "medium"]);
   });
 
   it("«o mesmo» vira o modelo das seções; modelo que sumiu volta ao padrão; o esforço segue o modelo", () => {
-    const s = fitToOptions({ ...DEFAULT_SETTINGS, model: "gpt-6-luna", reasoningModel: "", compModel: "gpt-5", graphModel: "gpt-6.1-sol", graphEffort: "none" }, opts);
+    const s = fitToOptions({ ...DEFAULT_SETTINGS, model: "gpt-6-luna", reasoningModel: "", interModel: "gpt-5", graphModel: "gpt-6.1-sol", graphEffort: "none" }, opts);
     // «o mesmo» (raciocínio vazio) das versões antigas vira o modelo das seções, não o padrão terra
-    expect([s.reasoningModel, s.compModel]).toEqual(["gpt-6-luna", DEFAULT_SETTINGS.compModel]);
+    expect([s.reasoningModel, s.interModel]).toEqual(["gpt-6-luna", DEFAULT_SETTINGS.interModel]);
     expect(s.graphEffort).not.toBe("none"); // o sol não aceita none
     expect(fitToOptions({ ...DEFAULT_SETTINGS, effort: "none" }, opts).effort).toBe("none"); // luna aceita none
   });
@@ -129,14 +138,14 @@ describe("modelos e esforços", () => {
       expect(back[r.effort]).toBe(opts.defaults[r.effort] ?? DEFAULT_SETTINGS[r.effort]);
     }
     expect(cheap.lexicalPerSource).toBe(DEFAULT_SETTINGS.lexicalPerSource); // só os modelos e esforços mudam
-    expect(DEFAULT_SETTINGS.interdisciplinar).toBe(true);
+    expect(DEFAULT_SETTINGS.interdisciplinar).toBe(false);  // 1.6.000: desligadas no padrão
     expect(DEFAULT_SETTINGS.familyMax).toBe(12);
     loadSettings();
     store.set("dr.settings", JSON.stringify({ aiPool: 10, aiCanonCut: 0, familyMax: 99 }));
     const clamped = loadSettings();
     expect([clamped.aiPool, clamped.aiCanonCut, clamped.familyMax]).toEqual([50, 1, 40]);
     expect(DEFAULT_SETTINGS.interModel).toBe("gpt-6.1-terra");
-    expect(DEFAULT_SETTINGS.interEffort).toBe("high");
+    expect(DEFAULT_SETTINGS.interEffort).toBe("medium");
     expect(DEFAULT_SETTINGS.interWebSearch).toBe(true);
     expect(AI_ROLES.some((r) => r.id === "interdisciplinar")).toBe(true);
     expect(DEFAULT_SETTINGS.aiCanonCut).toBe(2);

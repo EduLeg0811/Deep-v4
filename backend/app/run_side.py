@@ -5,7 +5,7 @@ import time
 from concurrent.futures import Future
 from typing import Any
 
-from . import bases, cards as cards_mod, durations
+from . import bases, blocos_run, cards as cards_mod, durations
 from . import mainserver as ms
 from .associations import associated_terms
 from .config import DEFAULTS, role_model
@@ -186,7 +186,9 @@ class SideSteps:
                     "result": {"semantic": semantic, "definologia": r.get("definologia"),
                                "corpusSense": r.get("corpusSense"), "glossary": r.get("glossary"),
                                "sense": r.get("sense") or {"base": self.sense_text()},
-                               "_dossieGetter": lambda: r.get("dossie") or ""}}
+                               # as relações tipadas: o bloco Relações (1.6.002); nas pesquisas antigas, o dossiê
+                               "_dossieGetter": lambda: blocos_run.relacoes_md(blocos_run.nucleo(self, self.term))
+                               or r.get("dossie") or ""}}
             t0 = time.perf_counter()
             try:
                 graph = cards_mod.execute(self, "grafo",

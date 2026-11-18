@@ -24,7 +24,7 @@ const VIA: Record<string, string> = {
 const CONCEPT_CARDS = ["sinonimologia", "descritores", "casuistica", "autopesquisa", "desambiguacao", "especialidades", "analogias_campos", "analogias_parafatos",
   "analogias_atributos", "analogias_antagonicos"];
 
-/** Pesquisas anteriores à 1.4.56: o bloco «sinonimia» da triagem é o da atual Sinonimologia. */
+/** Pesquisas anteriores à 1.4.56: a base temática «sinonimia» da triagem é o da atual Sinonimologia. */
 function legacyCanon(canon?: CanonBase): CanonBase | undefined {
   const ren = (k: string) => (k === "sinonimia" ? "sinonimologia" : k);
   if (!canon || !(canon.blocks?.sinonimia || canon.items.some((x) => x.blocks?.includes("sinonimia")))) return canon;
@@ -54,7 +54,8 @@ const formatSpan = (rows: number[]) =>
 /** Recorte do card «Como a base foi montada» aberto no painel lateral: grupo e valor. */
 /** «card»: a base temática de um card (label = chave do card). */
 /** Do raio-x: «camada» (encontrados de uma camada do léxico), «nabase» (na base, de uma camada), «forma» (uma forma do
- *  léxico), «par» (trechos em comum entre duas bases temáticas, label «a|b»), «semuso» (na base, sem bloco). */
+ *  léxico), «par» (trechos em comum entre duas bases temáticas, label «a|b»), «semuso» (na base, sem base temática). */
+/* As chaves `blocks`/`blockScores` dos trechos são as gravadas nas pesquisas: a base temática de cada card. */
 type PickSel = { group: "obra" | "aspecto" | "nota" | "base" | "citados" | "avaliados" | "abaixo" | "repetidos" | "card"
   | "camada" | "fora" | "fixos" | "formulas" | "nabase" | "definicao" | "forma" | "par" | "semuso" | "fundo"; label: string };
 const LAYERS: Record<string, string> = { nucleo: "Núcleo", familia: "Família", vizinhanca: "Vizinhança", semantica: "Semântica",
@@ -70,7 +71,7 @@ const LAYER_HINT: Record<string, string> = {
 /** Camada de onde o trecho veio (os fixos à parte). */
 const layerOf = (x: Pick<CanonItem, "pinned" | "via" | "layer">) =>
   x.pinned ? "fixos" : x.via === "semantic" ? "semantica" : x.layer ?? "nucleo";
-// nomes curtos dos blocos (diagrama e colunas do mapa)
+// nomes curtos das bases temáticas (diagrama e colunas do mapa)
 const BLOCK_SHORT: Record<string, string> = {
   sinonimologia: "Sinonimologia", descritores: "Descritores", casuistica: "Casuística", autopesquisa: "Autopesquisa", desambiguacao: "Desambiguação", especialidades: "Especialidades", analogias_campos: "Campos",
   analogias_parafatos: "Parafatos", analogias_atributos: "Atributos", analogias_antagonicos: "Antagônicos",
@@ -160,7 +161,7 @@ function CanonEntry({ x, canon, who, re, status, cards, joinedRows, leadRow }: {
         {!x.pinned && x.via && VIA[x.via] && <Pill tone="amber">{VIA[x.via]}</Pill>}
         {x.layer && !x.pinned && x.layer !== "sinonimos" && <Pill tone="amber">{x.layer === "familia" ? "família do termo" : x.layer === "vizinhanca" ? "vizinhança"
           : x.layer === "definicao" ? `definição · ${x.concept ?? ""}` : "relação"}</Pill>}
-        {x.reinforced && <Pill tone="clay">reforço do bloco · {BLOCK_SHORT[x.reinforced] ?? x.reinforced}</Pill>}
+        {x.reinforced && <Pill tone="clay">reforço da base temática · {BLOCK_SHORT[x.reinforced] ?? x.reinforced}</Pill>}
         {x.pair && <Pill tone="olive">verbete do par</Pill>}
         {x.concepts && x.concepts.length > 1 && (
           <Pill tone="olive">também em {x.concepts.filter((c) => c !== canon.term).join(", ")}</Pill>
@@ -174,7 +175,7 @@ function CanonEntry({ x, canon, who, re, status, cards, joinedRows, leadRow }: {
           </Pill>
         )}
         {!!cards?.length && (
-          <Pill tone="sky"><span title={`Nota da triagem em cada bloco: ${cards.join(" · ")}`}>base de {cards.length} {cards.length === 1 ? "bloco" : "blocos"}</span></Pill>
+          <Pill tone="sky"><span title={`Nota da triagem em cada card: ${cards.join(" · ")}`}>base temática de {cards.length} {cards.length === 1 ? "card" : "cards"}</span></Pill>
         )}
       </div>
       <div className={cx("font-serif text-[1rem] leading-relaxed text-ink", long && !open && "line-clamp-4")}>
@@ -284,7 +285,7 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
     : modules[k] ? moduleTitle(k, modules[k]) : MODULE_LABELS[k] ?? k);
   const cardsOf = (x: Pick<CanonItem, "blocks" | "blockScores">) =>
     x.blocks?.map((k) => { const n = x.blockScores?.[k]; return `${cardName(k)}${n != null ? ` ${fmtScore(n)}` : ""}`; });
-  // regra da triagem de cada bloco (corte, quantos passaram, teto); a pergunta vai no título
+  // regra da triagem de cada base temática (corte, quantos passaram, teto); a pergunta vai no título
   const rules = canon.blocks;
   const ruleOf = (k: string) => {
     const r = rules?.[k];
@@ -292,7 +293,7 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
     const text = `corte ${String(r.cut).replace(".", ",")} · ${r.passed} ${r.passed === 1 ? "passou" : "passaram"} · teto ${r.max}`
       + (r.min ? ` · mín. ${r.min}` : "");
     return { text: text + (r.lens ? " · com lente" : "") + (r.reinforced ? ` · +${r.reinforced} da busca semântica` : ""),
-      title: r.questions.join("\n\n") + (r.lens ? `\n\nNesta pesquisa, o bloco procura: ${r.lens}` : "") };
+      title: r.questions.join("\n\n") + (r.lens ? `\n\nNesta pesquisa, a base temática procura: ${r.lens}` : "") };
   };
   const reads = (m: ModuleResult) => !m.thematic
     ? (m.focus?.length ? `a base · ${m.focus.length} em foco` : "a base")
@@ -378,7 +379,7 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
     card: `Base temática · ${cardName(pick.label)}`, avaliados: "Parágrafos avaliados", abaixo: hasCut ? `Abaixo do corte ${canon.cut}` : `Abaixo da nota ${canon.minLevel ?? 3}`, repetidos: "Repetidos",
     camada: `Base de entrada · ${LAYERS[pick.label] ?? pick.label}`, fora: isRel ? "Fora das vagas" : "Fora do teto", fixos: isRel ? "Fixos · verbetes do par" : "Fixos · verbete e glossário",
     formulas: `Fórmulas «${canon.term}: …»`, nabase: `Na base · ${LAYERS[pick.label] ?? pick.label}`, fundo: "Vindos de mais fundo",
-    definicao: "Lidos pela definição nuclear", forma: `Forma · ${pick.label}`, semuso: "Na base, sem bloco",
+    definicao: "Lidos pela definição nuclear", forma: `Forma · ${pick.label}`, semuso: "Na base, sem base temática",
     par: (() => { const [a, b] = pick.label.split("|"); return a === b ? `Base temática · ${cardName(a)} (sem os fixos)` : `Em comum · ${cardName(a)} e ${cardName(b)}`; })(),
   }[pick.group];
   const fatePill = (r?: RatedItem) => !r || pick?.group === "abaixo" ? null
@@ -527,7 +528,7 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
       q.text)),
     ...(blockKeys.length ? blockKeys.map((k) => node(`card-${k}`, BLOCK_SHORT[k] ?? cardName(k), blockN(k), MODULE_TONES[k] ?? "sky",
       { group: "card", label: k }, `base temática de ${cardName(k)} (fixos incluídos)`))
-      : CONCEPT_CARDS.some((k) => modules[k]) ? [node("blocos", "Blocos (a base inteira)", items.length, "sky")] : []),
+      : CONCEPT_CARDS.some((k) => modules[k]) ? [node("blocos", "Cards (a base inteira)", items.length, "sky")] : []),
   ];
   const flowLinks: FlowLink[] = [
     ...colFound.filter((x) => x.key !== "fixos").map((x) => ({ from: x.key, to: "aval", n: x.n })),
@@ -581,8 +582,8 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
           repetidos (também a mesma ideia com outra redação), até {canon.max} trechos, com um mínimo por obra e por aspecto. O verbete e as definições literais do glossário
           entram fixos, primeiro; depois, as fórmulas curtas «{canon.term}: …», com qualquer nota (a escala pune a
           brevidade). {thematic
-            ? "Depois, a triagem por bloco: cada bloco ideativo (Sinonímia, Desambiguação, Parafatos…) faz a sua pergunta a todos os trechos da base, e a IA dá a cada um uma nota de 0 a 10. A base temática do bloco são os fixos mais os trechos no corte dele ou acima, até o teto; se faltarem trechos para o mínimo, entram os logo abaixo do corte. O Dossiê lê a base canônica geral (ver «O que cada bloco leu»)."
-            : "Sem a triagem por bloco, todos os blocos sobre o conceito leram esta mesma base."}</>}
+            ? "Depois, a triagem das bases temáticas: cada card (Desambiguação, Parafatos, Casuística…) faz a sua pergunta a todos os trechos da base, e a IA dá a cada um uma nota de 0 a 10. A base temática do card são os fixos mais os trechos no corte dele ou acima, até o teto; se faltarem trechos para o mínimo, entram os logo abaixo do corte. O Dossiê lê a base canônica geral (ver «O que cada card leu»)."
+            : "Sem a triagem das bases temáticas, todos os cards sobre o conceito leram esta mesma base."}</>}
         </InfoTip>}>
         <FlowDiagram titles={["Base de entrada", "Avaliação", "Destino", "Quem lê"]}
           columns={[colFound, colRated, colFate, colReaders]} links={flowLinks} />
@@ -649,7 +650,7 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
         </div>
       </ToneCard>
 
-      <ToneCard tone="sage" icon={<ListChecks size={14} />} title="O que cada bloco leu">
+      <ToneCard tone="sage" icon={<ListChecks size={14} />} title="O que cada card leu">
         <table className="w-full text-[12.5px]">
           <thead>
             <tr className="border-b border-line text-left text-[11px] text-muted">
@@ -667,7 +668,7 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
                 <td className="py-1.5 pr-3 text-muted">
                   {x.card ? (
                     <button type="button" onClick={() => toggle({ group: "card", label: x.card! })} aria-pressed={at("card") === x.card}
-                      title="Clique para ler os trechos da base temática deste bloco"
+                      title="Clique para ler os trechos da base temática deste card"
                       className={cx("rounded-md px-1 text-left underline decoration-dotted underline-offset-2 hover:text-[var(--tone)]",
                         at("card") === x.card && "bg-[var(--tone-bg)] text-[var(--tone)]")}>
                       {x.reads}
@@ -685,21 +686,21 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
         </table>
         <p className="mt-2 text-[11px] text-muted">
           {thematic
-            ? "«Base temática»: os fixos (verbete e glossário) e os trechos que a triagem apontou para o assunto do bloco; o bloco não leu os demais. «Triagem»: o corte da nota, quantos trechos o alcançaram e o teto (passe o mouse para ver a pergunta)."
-            : "«Em foco»: os trechos da base apontados ao bloco como os mais pertinentes ao seu assunto; os demais também valem."}
+            ? "«Base temática»: os fixos (verbete e glossário) e os trechos que a triagem apontou para o assunto do card; o card não leu os demais. «Triagem»: o corte da nota, quantos trechos o alcançaram e o teto (passe o mouse para ver a pergunta)."
+            : "«Em foco»: os trechos da base apontados ao card como os mais pertinentes ao seu assunto; os demais também valem."}
         </p>
       </ToneCard>
 
       {blockKeys.length > 1 && (
-        <ToneCard tone="sky" icon={<LayoutGrid size={14} />} title="Sobreposição entre os blocos">
+        <ToneCard tone="sky" icon={<LayoutGrid size={14} />} title="Sobreposição entre as bases temáticas">
           <p className="mb-3 text-[12.5px] leading-snug text-muted">
-            Na diagonal, quantos trechos da base cada bloco leu (sem os fixos, que todos leem); fora dela, quantos dois blocos leram
+            Na diagonal, quantos trechos da base cada card leu (sem os fixos, que todos leem); fora dela, quantos dois cards leram
             em comum. Clique numa célula para ler os trechos.
           </p>
           <OverlapMatrix keys={blockKeys} names={blockNames} short={BLOCK_ABBR} count={pairN} active={at("par")}
             onPick={(a, b) => toggle({ group: "par", label: `${a}|${b}` })} />
           <div className="mt-3">
-            <Chip label="na base, sem nenhum bloco" n={unusedN} onClick={() => toggle({ group: "semuso", label: "" })} active={on("semuso")}
+            <Chip label="na base, sem nenhuma base temática" n={unusedN} onClick={() => toggle({ group: "semuso", label: "" })} active={on("semuso")}
               title="Trechos que só a compreensão leu" />
           </div>
         </ToneCard>

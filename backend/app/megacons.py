@@ -1,4 +1,4 @@
-"""Documento MEGACONS (botão da aba Caderno), no template docs/MEGACONS-Template.docx.
+"""Documento MEGACONS (botão da aba Caderno), no template backend/templates/megacons_template.docx (cópia de origem: docs/MEGACONS-Template.docx).
 
 Estrutura do template: o termo em Heading 1; o quadro «MEGACONS nº 4XX – data | Pesquisador» (copiado do template,
 com a data de hoje); e, em Heading 2, os blocos Enciclopédia da Conscienciologia, Fontes Diversas, Dicionário de

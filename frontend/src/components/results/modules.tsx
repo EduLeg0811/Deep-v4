@@ -52,37 +52,6 @@ export function moduleTitle(key: string, mod?: ModuleResult): string {
   return RENAMED.includes(key) ? MODULE_LABELS[key] : mod?.label || MODULE_LABELS[key] || key.replace("_", " ");
 }
 
-/** Pesquisas anteriores à 1.4.56: a Sinonímia lia o corpus e citava [T#]; é a atual Sinonimologia (Compreensão). */
-export function legacySinonimia(mods: Record<string, ModuleResult>): Record<string, ModuleResult> {
-  if (!mods.sinonimia || mods.sinonimologia) return mods;
-  const { sinonimia, ...rest } = mods;
-  return { ...rest, sinonimologia: { ...sinonimia, label: "Sinonimologia" } };
-}
-
-/** Pesquisas antigas guardam as Analogias num módulo só, com um título `###` por bloco: separa nos 4 atuais. */
-export function splitLegacyAnalogias(mods: Record<string, ModuleResult>): Record<string, ModuleResult> {
-  const old = mods.analogias;
-  if (!old?.content || Object.keys(mods).some((k) => k.startsWith("analogias_"))) return mods;
-  const keyOf = (h: string) => {
-    const t = fold(h);
-    return t.includes("especialidade") || t.includes("campo") ? "analogias_campos"
-      : t.includes("parafato") ? "analogias_parafatos" : t.includes("atribut") ? "analogias_atributos"
-      : t.includes("antagon") ? "analogias_antagonicos" : null;
-  };
-  const labels: Record<string, string> = {
-    analogias_campos: "Especialidades Conscienciológicas", analogias_parafatos: "Parafatos e Fenômenos Correlatos",
-    analogias_atributos: "Atributos Conscienciais e Posturas", analogias_antagonicos: "Antonimologia",
-  };
-  const out: Record<string, ModuleResult> = { ...mods };
-  delete out.analogias;
-  for (const part of old.content.split(/^#{1,6}\s+/m).slice(1)) {
-    const nl = part.indexOf("\n");
-    const key = keyOf(nl < 0 ? part : part.slice(0, nl));
-    if (key) out[key] = { ...old, label: labels[key], content: (nl < 0 ? "" : part.slice(nl + 1)).trim() };
-  }
-  return Object.keys(out).some((k) => k.startsWith("analogias_")) ? out : mods;
-}
-
 // Módulos que são listas numeradas de itens curtos; valor = nº de colunas.
 export const LIST_MODULES: Record<string, 1 | 2> = {
   sinonimia: 2, sinonimologia: 1, traducao: 2, cognatos: 1, especialidades: 1, termos_associados: 1,

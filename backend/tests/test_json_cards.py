@@ -3,7 +3,6 @@ os itens da Sistematização). A IA preenche os campos; o código monta o Markdo
 import json
 
 from app import mainserver as ms
-from app import sistematizacao as si
 from app.prompts import JSON_CARDS, module_task, relacao_markdown
 from app.steps import _module_payload
 
@@ -35,14 +34,6 @@ def test_especialidades_e_desambiguacao_no_formato_do_card():
     md = JSON_CARDS["especialidades"]["render"]({"areas": [
         {"area": "Psicologia", "explicacao": "a autocrítica é estudada [T2].", "autor": "A. Bandura", "obra": "*Self-Efficacy*"}]})
     assert md == "**01.** **Psicologia:** a autocrítica é estudada [T2]. **Exemplo:** A. Bandura - *Self-Efficacy*."
-    md = JSON_CARDS["desambiguacao"]["render"]({"acepcoes": [{"descricao": "sentido técnico", "contraste": "corrige × pune",
-        "termos": [{"termo": "autocrítica", "diferenca": "exame de si"}, {"termo": "autoflagelação", "diferenca": "punição"}]}]})
-    # 1.4.219: «Termos próximos» lista só os afins (o primeiro é o termo consultado)
-    assert md.startswith("### 1. Sentido técnico\n\n**Termos próximos:** autoflagelação\n\n- **Autocrítica:**")
-    assert md.endswith("**Contraste essencial:** corrige × pune")
-    alone = JSON_CARDS["desambiguacao"]["render"]({"acepcoes": [{"descricao": "sentido técnico", "contraste": "",
-        "termos": [{"termo": "autocrítica", "diferenca": "exame de si"}]}]})
-    assert "Termos próximos" not in alone
 
 
 def test_card_em_json_pede_os_campos():
@@ -74,7 +65,3 @@ def test_relacao_abre_com_a_definicao():
     assert d["text"] == "A interação é a articulação, cf. o par. [T7, T8]" and d["names"] == "*ciclo recéxis-recin*"
 
 
-def test_item_da_sistematizacao_traz_a_sintese():
-    assert si._head({"sintese": " **registro diário.** "}) == {"head": "Registro diário"}
-    assert si._head({}) == {}
-    assert "sintese" in si.SECTION_SCHEMA["properties"]["itens"]["items"]["required"]

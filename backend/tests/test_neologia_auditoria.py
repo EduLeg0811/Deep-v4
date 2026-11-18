@@ -1,5 +1,5 @@
 """1.4.226: as correções da auditoria da aba Neologia («Paracérebro», memorial seção 7.11), sem rede."""
-from app import neology, review, synonyms
+from app import neology, synonyms
 from app.associations import SYSTEM as ASSOC_SYSTEM
 from app.prompts import MODULES
 
@@ -8,22 +8,8 @@ def test_termos_associados_nao_fazem_sinonimia():
     assert "Associado não é sinônimo" in ASSOC_SYSTEM and "mais tecnicamente" in ASSOC_SYSTEM
 
 
-def test_revisao_le_os_trechos_de_cada_item_dos_associados():
-    payload = {"content": "**01.** **Mentalsoma** — x", "hits": {"Mentalsoma": ["T7", "T47"], "Holossoma": []}}
-    row = review.summary("termos_associados", payload, "g", True)
-    assert row["trechosCitados"] == 2 and row["trechosPorItem"] == {"Mentalsoma": ["T7", "T47"]}
-    block = review.passages_block({"termos_associados": payload}, {"T7": "centralização no paracérebro", "T9": "outro"})
-    assert "[T7]" in block and "[T9]" not in block
-    assert "trechosPorItem" not in review.summary("sinonimologia", {"content": "01. A [T1]"}, "g", True)
 
 
-def test_associados_tem_refacao():
-    import inspect
-
-    from app import run_concept, run_side
-
-    assert "redo_assoc" in inspect.getsource(run_concept.ConceptSteps.cards)
-    assert "extra" in inspect.signature(run_side.SideSteps.run_associated).parameters
 
 
 def test_cronologia_das_definicoes_prefere_a_definicao_ao_traco():
@@ -108,11 +94,6 @@ def test_sinonimologia_tira_o_pedaco_da_definicao(monkeypatch):
     assert out == "01. Cérebro extrafísico [T3]" and gone == ["Cérebro do psicossoma"]
 
 
-def test_antonimologia_e_revisao_sem_o_que_o_item_nao_e():
-    from app.prompts import ANALOGIAS_BLOCKS
-
-    assert "não o que o item não é" in ANALOGIAS_BLOCKS["analogias_antagonicos"][1]
-    assert "nome curto" in review.SYSTEM and "sem ser sinônimo de" in review.SYSTEM
 
 
 def test_pedaco_da_definicao_lido_no_sentido():

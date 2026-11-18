@@ -19,6 +19,7 @@ class FocusMS(FakeMS):
         self.queries: list[str] = []
         self.focus_user = ""
         self.focus_q: list[str] = []
+        self.inputs: list[str] = []
 
     def occurrences(self, term, sid, size, ordering="bm25", whole=0):
         out = super().occurrences(term, sid, size, ordering, whole)
@@ -33,6 +34,8 @@ class FocusMS(FakeMS):
 
     def decide(self, input_text, questions, **k):
         out = super().decide(input_text, questions, **k)
+        with self.lock:
+            self.inputs.append(input_text)
         if questions and "foco desta pesquisa" in questions[0].get("instructions", ""):
             with self.lock:
                 self.focus_q.append(input_text)
@@ -49,27 +52,47 @@ class FocusMS(FakeMS):
         return super().llm(system, user, **k)
 
 
-def test_foco_busca_da_nota_e_redige(tmp_path, monkeypatch):
+def _com_blocos(monkeypatch, itens):
+    """Os blocos do conceito no fim da pesquisa (o fake não redige blocos)."""
+    from app import blocos_run
+
+    orig = blocos_run.collect
+
+    def collect(run):
+        orig(run)
+        run.r.setdefault("blocos", {}).setdefault("Recin", {})["definologia"] = {"itens": itens}
+
+    monkeypatch.setattr(blocos_run, "collect", collect)
+
+
+def test_foco_e_uma_sintese_dos_blocos(tmp_path, monkeypatch):
+    _com_blocos(monkeypatch, [{"titulo": "Definição", "texto": "A recin é renovação íntima [T1].", "citacoes": ["T1"]}])
     fake = FocusMS()
     job = _run(tmp_path, monkeypatch, fake, term="Recin", queryPlan=PLAN, porteiraTyped="recin segundo a Psicologia")
     assert job.status == "done", job.error
     f = job.result["focus"]
-    assert f["done"] and f["recorte"] == "Psicologia" and f["reading"]["literal"] > 0 and f["reading"]["chosen"] > 0
+    assert f["done"] and f["recorte"] == "Psicologia" and f["reading"] == {"blocos": 1, "citacoes": 1}
     assert f["content"].startswith("### Síntese\n**Pouca base:** a recin é renovação íntima")
     assert "### O que o corpus não cobre\n- A Psicologia convencional" in f["content"]
-    # desde a 1.4.145 o foco filtra os Encontrados que trazem um termo do foco: sem busca própria no MainServer
-    assert not any(" & (" in q for q in fake.queries)
     assert "FOCO DA PESQUISA (consulta digitada: «recin segundo a Psicologia»)" in fake.focus_user
-    assert "Recorte: Psicologia" in fake.focus_user and "TRECHOS DO CORPUS SOBRE O FOCO" in fake.focus_user
-    assert fake.focus_q and "Objetivo da pesquisa: Estudar a recin" in fake.focus_q[0]
+    assert "Recorte: Psicologia" in fake.focus_user and "ITENS DOS BLOCOS DO CONCEITO" in fake.focus_user
+    assert "## Definologia\n- Definição: A recin é renovação íntima [T1]." in fake.focus_user
+    assert not fake.focus_q  # não relê a canônica: sem notas pelo foco
 
 
-def test_foco_sem_trechos_com_nota_nao_redige(tmp_path, monkeypatch):
-    fake = FocusMS(score=0)
+def test_foco_so_cita_os_T_dos_blocos(tmp_path, monkeypatch):
+    _com_blocos(monkeypatch, [{"titulo": "Definição", "texto": "A recin é renovação íntima [T2].", "citacoes": ["T2"]}])
+    job = _run(tmp_path, monkeypatch, FocusMS(), term="Recin", queryPlan=PLAN)
+    f = job.result["focus"]
+    assert "[T1]" not in f["content"] and f["citacoesRemovidas"] == 2
+
+
+def test_foco_sem_blocos_nao_redige(tmp_path, monkeypatch):
+    fake = FocusMS()
     job = _run(tmp_path, monkeypatch, fake, term="Recin", queryPlan=PLAN)
     assert job.status == "done", job.error
     f = job.result["focus"]
-    assert not f["content"] and "Nenhum trecho da base canônica" in f["note"] and not fake.focus_user
+    assert not f["content"] and "Sem blocos da Compreensão" in f["note"] and not fake.focus_user
 
 
 def test_sem_foco_nao_ha_card(tmp_path, monkeypatch):
@@ -98,6 +121,7 @@ def test_markdown_do_foco():
 def test_word_traz_o_foco(tmp_path, monkeypatch):
     import docx
 
+    _com_blocos(monkeypatch, [{"titulo": "Definição", "texto": "A recin é renovação íntima [T1].", "citacoes": ["T1"]}])
     job = _run(tmp_path, monkeypatch, FocusMS(), term="Recin", queryPlan=PLAN)
     texts = [p.text for p in docx.Document(str(tmp_path / job.id / job.result["docx"])).paragraphs]
     i = texts.index("Foco da Pesquisa")

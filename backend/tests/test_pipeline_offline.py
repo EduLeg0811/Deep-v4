@@ -5,7 +5,7 @@ import threading
 
 import pytest
 
-from app import pipeline, run_concept, run_side
+from app import pipeline, run_side
 from app.thesaurus import service as th_service
 
 SOURCES = [{"indexId": "lo", "id": "lo", "label": "Lexico de Ortopensatas"},
@@ -145,8 +145,9 @@ def test_pesquisa_completa_sem_rede(tmp_path, monkeypatch):
     assert job.status == "done", job.error
     r = job.result
     assert r["lexical"]["totalFound"] == 6 and len(r["lexical"]["sources"]) == 2
-    assert r["dossie"].startswith("###")
+    assert "dossie" not in r and "blocos" in r  # 1.6.000: a Compreensão sai dos blocos
     assert all(not m["error"] for m in r["modules"].values())
+    assert any(s["id"] == "blocos" and s["status"] == "done" for s in job.steps)
     assert r["docx"] and (tmp_path / job.id / r["docx"]).is_file()
     assert not r["warnings"]
 
@@ -207,29 +208,8 @@ def test_glossario_conferido_pelo_corpus(tmp_path, monkeypatch, mode):
         assert r["glossary"]["context"] and any("Completo" in w for w in r["warnings"])
 
 
-class ParallelProbeMS(FakeMS):
-    """A compreensão espera (até 5 s) por uma seção: só passa logo se as seções partiram junto com ela."""
-
-    def __init__(self):
-        super().__init__()
-        self.section_started = threading.Event()
-        self.waited_for_section = False
-
-    def llm(self, system, user, **k):
-        from app.prompts import DOSSIE_TASK
-        if DOSSIE_TASK in user:
-            self.waited_for_section = self.section_started.wait(5)
-        else:
-            self.section_started.set()
-        return super().llm(system, user, **k)
 
 
-def test_secoes_partem_junto_com_a_compreensao(tmp_path, monkeypatch):
-    fake = ParallelProbeMS()
-    job = _run(tmp_path, monkeypatch, fake)
-    assert job.status == "done", job.error
-    assert fake.waited_for_section  # uma seção começou enquanto a compreensão ainda estava em andamento
-    assert job.result["dossie"].startswith("###") and all(not m["error"] for m in job.result["modules"].values())
 
 
 def test_sem_evidencia_as_secoes_sobre_o_conceito_nao_sao_redigidas(tmp_path, monkeypatch):
@@ -242,7 +222,7 @@ def test_sem_evidencia_as_secoes_sobre_o_conceito_nao_sao_redigidas(tmp_path, mo
 
     job = _run(tmp_path, monkeypatch, EmptyMS(glossary_down=True), term="Xyzologia")
     r = job.result
-    assert r["dossie"] == "" and r["dossieNote"].startswith("Sem evidência")
+    assert not r.get("dossie") and not r["modules"]["sinonimologia"].get("content")
     assert r["modules"]["sinonimologia"].get("note") and not r["modules"]["sinonimologia"].get("content")
 
 
@@ -312,14 +292,12 @@ class LiteralMS(FakeMS):
 def test_cada_conceito_segue_o_caminho_do_termo_simples(tmp_path, monkeypatch):
     """No modo «cada conceito», cada um tem a definição principal do glossário e a retirada dos itens repetidos,
     como a pesquisa de um conceito só."""
-    dedup: list[str] = []
-    monkeypatch.setattr(run_concept, "dedupe_dossie", lambda text, mods: (dedup.append(text) or text, 0))
     job = _run(tmp_path, monkeypatch, LiteralMS(), term="Paradireito e Cosmoética", multiMode="each")
     assert job.status == "done", job.error
     para, cosmo = job.result["parts"]
     assert para["glossary"]["primary"] == {"text": "A paradireito é o sentido técnico.", "source": "Obra — Autor",
                                            "citation": "Obra · Paradireito · p. 1"}
     assert "_other" not in para["glossary"] and para["glossary"]["mode"]
-    assert len(dedup) == 2 and para["dossie"] and cosmo["dossie"]
+    assert set(job.result.get("blocos") or {}) <= {"Paradireito", "Cosmoética"} and cosmo["glossary"]
 
 

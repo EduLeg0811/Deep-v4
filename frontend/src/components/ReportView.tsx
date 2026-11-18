@@ -18,9 +18,11 @@ const secs = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)} min ${M
 
 const STEP_LABELS: Record<string, string> = {
   dossie: "Dossiê", associados: "Termos Associados", neologia: "Neologia (etimologia)", relacao: "Relação entre os conceitos",
-  "secao:analogias": "Analogias (4 blocos)",
+  "secao:analogias": "Analogias (4 cards)",
   tabelas: "Tabelas comparativas", sistema: "Sistematização", semantica: "Busca semântica (expansão)", outros: "Outras chamadas",
   decisoes: "Decisions API", grafo: "Grafo relacional",
+  ficha: "Ficha do trecho (blocos)", blocos: "Blocos (lotes)", sintese: "Síntese dos cards", revisao: "Revisão",
+  sobDemanda: "Blocos gerados depois",
 };
 const stepLabel = (k: string) => STEP_LABELS[k] ?? (k.startsWith("secao:") ? MODULE_LABELS[k.slice(6)] ?? k.slice(6) : k);
 
@@ -127,7 +129,7 @@ export function ReportView({ research, result, prices }: { research: Research; r
   const stepRows: Row[] = Object.entries(llm?.byStep ?? {})
     .map(([k, r]) => ({
       key: k, label: stepLabel(k), a: r.inputTokens, b: r.outputTokens,
-      note: `${r.calls} ${r.calls === 1 ? "chamada" : "chamadas"}${r.cachedCalls ? ` (${r.cachedCalls} do cache)` : ""} · ${usd(r.cost ?? cost(llm?.stepModels?.[k] ?? model, r.inputTokens, r.outputTokens))}`,
+      note: `${r.calls} ${r.calls === 1 ? "chamada" : "chamadas"}${r.cachedCalls ? ` (${r.cachedCalls} do cache)` : ""}${r.webSearches ? ` · ${r.webSearches} ${r.webSearches === 1 ? "busca" : "buscas"} na web` : ""} · ${usd(r.cost ?? cost(llm?.stepModels?.[k] ?? model, r.inputTokens, r.outputTokens))}`,
     }))
     .sort((x, y) => y.a + (y.b ?? 0) - (x.a + (x.b ?? 0)));
 
@@ -186,10 +188,14 @@ export function ReportView({ research, result, prices }: { research: Research; r
                 Tokens informados pela OpenAI em cada chamada × preço por milhão de tokens da OpenAI
                 {prices ? ` (conferido em ${prices.checked})` : ""}: {Object.entries(prices?.models ?? {}).map(([m, p]) =>
                   `${m}: US$ ${p.input} entrada${p.cached != null ? ` (US$ ${p.cached} se lida do cache do prompt)` : ""} / US$ ${p.output} saída`).join("; ")}.
-                A Decisions API (notas do funil, conferência das citações) cobra só a entrada, ao preço do gpt-6-luna, e
-                costuma ser a maior parte do custo. Entram também o grafo em segundo plano, quando fica pronto, e as
+                A escrita no cache do prompt custa um pouco mais que a entrada comum, e uma chamada com mais de 272 mil
+                tokens de entrada paga o preço de contexto longo. A busca na web (Relações Interdisciplinares) cobra
+                também US$ 10 por mil buscas, e o texto das páginas lidas entra como tokens de entrada. A Decisions API
+                (notas do funil, conferência das citações, ficha dos trechos) cobra só a entrada, ao preço do
+                gpt-6-luna. Entram também o grafo em segundo plano, quando fica pronto, os blocos gerados depois e as
                 chamadas repetidas contra a lentidão da OpenAI. Respostas já guardadas pelo app não custam nada. Fica de
-                fora a leitura da consulta na porteira, feita antes de a pesquisa começar (frações de centavo).
+                fora a leitura da consulta na porteira, feita antes de a pesquisa começar (frações de centavo). O painel
+                da OpenAI soma tudo o que usa a mesma chave, inclusive outros apps e scripts do MainServer.
                 {llm?.cost == null && " Esta pesquisa é anterior a essa conta completa: o valor acima é só o do LLM."}
               </p>
             </InfoTip>

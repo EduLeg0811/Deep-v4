@@ -1,7 +1,6 @@
 """O planejador dos blocos (ADR 0004, fase 6): dos arranjos ativos aos cards, dos cards aos blocos e lotes.
 
-- Arranjo ativo: a aba «Compreensão (blocos)» no Ajuste «Abas» (`blocos`) põe o arranjo inteiro; sem ela, só o card
-  Dossiê (o núcleo, que é a lente dos outros). `cardsBlocos` (lista de ids) escolhe os cards à mão (medição).
+- Os cards da Compreensão: os escolhidos nos Ajustes (`cardsBlocos`, com o Dossiê sempre) ou, vazio, todos.
 - Os blocos do plano dizem o que a 2ª etapa da ficha classifica (o catálogo dela fica só com eles) e o que os lotes
   redigem. O núcleo (Definologia, Caracterologia, Relações) roda antes: a definição nuclear vai como lente aos outros.
 - Pertinência (ADR 0004, seção 8c): antes de redigir, uma pergunta `predicate` na Decisions por bloco com base — o
@@ -28,12 +27,15 @@ NUNCA_PULA = frozenset({"definologia"})
 
 
 def cards_do_plano(st: dict[str, Any]) -> list[str]:
+    """Os cards da Compreensão nesta pesquisa: os escolhidos em `cardsBlocos` (com o Dossiê sempre, porque a definição
+    nuclear é a lente dos outros) ou, vazio, o arranjo inteiro."""
     explicit = st.get("cardsBlocos")
     if isinstance(explicit, list) and explicit:
-        return [c for c in explicit if c in POR_CARD]
-    if "blocos" in (st.get("tabs") or []):  # explícito: sem `tabs` (clientes antigos) não liga o arranjo inteiro
-        return list(POR_ARRANJO["compreensao_blocos"].cards)
-    return ["dossie_blocos"]
+        from .schema import CARDS_ANTIGOS  # clientes antigos: «dossie_blocos»
+
+        explicit = [CARDS_ANTIGOS.get(c, c) for c in explicit]
+        return list(dict.fromkeys(["sintese", *(c for c in explicit if c in POR_CARD)]))
+    return list(POR_ARRANJO["compreensao_blocos"].cards)
 
 
 def plano(st: dict[str, Any]) -> dict[str, Any]:
@@ -46,12 +48,12 @@ def plano(st: dict[str, Any]) -> dict[str, Any]:
 def lotes(ids: list[str]) -> list[tuple[str, tuple[str, ...]]]:
     """Os lotes do catálogo restritos a `ids` (o núcleo primeiro); um bloco fora dos lotes (os que vêm dos cards de
     hoje, gerados sob demanda) vai sozinho."""
-    from .bloco import LOTES, LOTES_CARDS
+    from .bloco import LOTES
 
     want = list(dict.fromkeys(ids))
     out: list[tuple[str, tuple[str, ...]]] = []
     seen: set[str] = set()
-    for nome, bs in (*LOTES, *LOTES_CARDS):
+    for nome, bs in LOTES:
         got = tuple(b for b in bs if b in want)
         if got:
             out.append((nome, got))

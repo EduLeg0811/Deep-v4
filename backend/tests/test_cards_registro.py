@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import blocks, cards
+from app import tematica, cards
 from app.prompts import MODULE_ORDER
 
 FRONT = Path(__file__).resolve().parents[2] / "frontend" / "src"
@@ -30,24 +30,25 @@ def test_todo_card_tem_contrato_coerente():
 
 def test_as_secoes_e_os_blocos_estao_no_registro_com_a_mesma_leitura():
     reads = {"word": "palavra", "thematic": "tematica", "base": "tematica", "corpus": "canonica"}
-    for key in MODULE_ORDER:
-        assert key in cards.CARDS, key
-    for key, spec in blocks.CARDS.items():
+    for key in MODULE_ORDER:  # a ordem lista também os que saíram (as pesquisas antigas)
+        assert key in cards.CARDS or key in cards.SAIRAM, key
+    for key, spec in tematica.CARDS.items():
         assert cards.CARDS[key].le == reads[spec["reads"]], key
-    for key, b in blocks.BLOCKS.items():
-        assert (cards.CARDS[key].minimo, cards.CARDS[key].maximo) == (b["min"], b["max"]), key
+    for key, b in tematica.TEMATICAS.items():  # os relacionais (blocos) não são cards
+        if key in cards.CARDS:
+            assert (cards.CARDS[key].minimo, cards.CARDS[key].maximo) == (b["min"], b["max"]), key
 
 
 def test_as_secoes_que_a_tela_distribui_estao_no_registro():
     src = (FRONT / "components" / "results" / "modules.tsx").read_text(encoding="utf-8")
     for name in ("APROF_MODULES", "INTER_MODULES"):
         keys = re.findall(r'"(\w+)"', re.search(name + r"\s*=\s*\[([^\]]*)\]", src).group(1))
-        assert keys and set(keys) <= set(cards.CARDS), (name, set(keys) - set(cards.CARDS))
+        assert keys and set(keys) <= set(cards.CARDS) | cards.SAIRAM, (name, set(keys) - set(cards.CARDS))
 
 
 def test_as_abas_da_tela_tem_cards_no_registro():
     src = (FRONT / "components" / "Results.tsx").read_text(encoding="utf-8")
-    tabs = set(re.findall(r'\{tab === "(\w+)" &&', src)) - {"relatorio", "caderno", "blocos"}  # documentos; os blocos: app/arranjos.py
+    tabs = set(re.findall(r'\{tab === "(\w+)" &&', src)) - {"relatorio", "caderno"}  # documentos
     assert tabs and tabs <= {c.aba for c in cards.CARDS.values()}, tabs - {c.aba for c in cards.CARDS.values()}
 
 
@@ -89,38 +90,35 @@ def test_pesquisa_registra_os_cards_do_backend(tmp_path, monkeypatch):
 
 
 def test_conferencias_dos_cards_de_conteudo():
-    assert cards.alerts("desambiguacao", {"content": "", "note": ""}) == ["vazio"]
-    assert cards.alerts("desambiguacao", {"content": "", "note": "sem base"}) == []
-    assert cards.alerts("desambiguacao", {"content": "- **A:** b", "citations": []}) == ["sem_citacao"]
-    assert cards.alerts("desambiguacao", {"content": "- **A:** b [T3]", "focus": ["T3"]}) == ["base_insuficiente"]
-    assert cards.alerts("desambiguacao", {"content": "x [T3]", "citationsRemoved": 2,
-                                          "focus": ["T1", "T2", "T3"]}) == ["citacoes_removidas"]
+    assert cards.alerts("especialidades", {"content": "", "note": ""}) == ["vazio"]
+    assert cards.alerts("especialidades", {"content": "", "note": "sem base"}) == []
+    assert cards.alerts("relacao", {"content": "- **A:** b", "citations": []}) == ["sem_citacao"]
+    assert cards.alerts("relacao", {"content": "- **A:** b [T3]", "focus": ["T3"]}) == ["base_insuficiente"]
+    assert cards.alerts("relacao", {"content": "x [T3]", "citationsRemoved": 2,
+                                    "focus": ["T1", "T2", "T3", "T4"]}) == ["citacoes_removidas"]
     assert cards.alerts("termos_associados", {"content": "- a"}) == []  # lista sem citação
-    assert cards.alerts("dossie", {"content": "", "error": "x"}) == ["erro"]
+    assert cards.alerts("foco", {"content": "", "error": "x"}) == ["erro"]
 
 
 def test_repeticao_entre_cards_so_sinalizada_e_fora_do_grupo():
-    mods = {"desambiguacao": {"content": "- **Holopensene:** x [T1]"},
+    mods = {"sinonimologia": {"content": "- **Holopensene:** x [T1]"},
             "especialidades": {"content": "01. Holopensene [T2]"},
-            "analogias_campos": {"content": "- **Holopensene:** y [T3]"},
-            "analogias_atributos": {"content": "- **Holopensene:** z [T4]"},
             "etimologia": {"content": "- **Holopensene:** w"}}  # língua: não conta
     rep = cards.repeated(mods)
-    assert set(rep) == {"desambiguacao", "especialidades", "analogias_campos", "analogias_atributos"}
-    assert "analogias_atributos" not in rep["analogias_campos"]  # mesmo grupo: já sai na deduplicação
+    assert set(rep) == {"sinonimologia", "especialidades"}
     run = _run()
     cards.flag_repeated(run, mods)
-    assert "repete:especialidades" in mods["desambiguacao"]["alerts"]
-    assert "repete:desambiguacao" in run.r["cardRuns"]["especialidades"]["alerts"]
+    assert "repete:especialidades" in mods["sinonimologia"]["alerts"]
+    assert "repete:sinonimologia" in run.r["cardRuns"]["especialidades"]["alerts"]
     assert "alerts" not in mods["etimologia"]
 
 
 def test_executor_confere_o_card_de_conteudo():
     run = _run()
-    out = cards.execute(run, "desambiguacao", lambda: {"label": "D", "content": "", "note": ""})
-    assert out["alerts"] == ["vazio"] and run.r["cardRuns"]["desambiguacao"]["alerts"] == ["vazio"]
-    cards.execute(run, "dossie", lambda: ("texto sem número", ""), view=lambda res: {"content": res[0], "note": res[1]})
-    assert run.r["cardRuns"]["dossie"]["alerts"] == ["sem_citacao"]
+    out = cards.execute(run, "especialidades", lambda: {"label": "E", "content": "", "note": ""})
+    assert out["alerts"] == ["vazio"] and run.r["cardRuns"]["especialidades"]["alerts"] == ["vazio"]
+    cards.execute(run, "foco", lambda: ("texto sem número", ""), view=lambda res: {"content": res[0], "note": res[1]})
+    assert run.r["cardRuns"]["foco"]["alerts"] == ["sem_citacao"]
 
 
 def test_sinonimologia_le_a_base_por_formas(tmp_path, monkeypatch):
@@ -130,7 +128,7 @@ def test_sinonimologia_le_a_base_por_formas(tmp_path, monkeypatch):
     assert job.status == "done", job.error
     syn = job.result["modules"]["sinonimologia"]
     assert syn["selection"] == "formas" and len(syn["focus"]) <= 120
-    assert {"dossie", "sinonimologia", "desambiguacao", "foco"} & set(job.result["cardRuns"]) >= {"dossie", "sinonimologia"}
+    assert "sinonimologia" in job.result["cardRuns"] and "dossie" not in job.result["cardRuns"]
 
 
 def test_relacao_tem_minimo_e_maximo_no_registro():

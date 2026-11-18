@@ -1,4 +1,4 @@
-"""Entregas entre as etapas de uma pesquisa (docs/design_2026-11-08.md, item 1).
+"""Entregas entre as etapas de uma pesquisa (docs/historico/design_2026-11-08.md, item 1).
 
 Uma etapa entrega um resultado com um nome e uma chave (`put("found", "Recin", trechos)`); outra espera por ele
 (`get("found", "Recin")`). Quem espera nunca fica preso:

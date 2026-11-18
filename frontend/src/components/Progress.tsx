@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import {
-  BookA, BookMarked, Brain, Check, ChevronDown, CircleSlash, Clock3, FileText, Hourglass, Languages, ListTree, Loader2, Network, Orbit, Search, ShieldCheck, Sparkles, Sprout, Telescope, X,
+  Blocks, BookA, BookMarked, Brain, Check, ChevronDown, CircleSlash, Clock3, FileText, Hourglass, Languages, ListTree, Loader2, Network, Orbit, Search, ShieldCheck, Sparkles, Sprout, Telescope, X,
 } from "lucide-react";
 import type { Step } from "../lib/types";
 import { toneVars, type Tone } from "../lib/tones";
@@ -11,8 +11,10 @@ export const STEP_META: Record<string, { icon: typeof Search; tone: Tone }> = {
   contexto: { icon: Telescope, tone: "indigo" },
   definologia: { icon: BookMarked, tone: "clay" },
   lexica: { icon: Search, tone: "sky" },
-  dossie: { icon: Brain, tone: "lav" },
+  canonica: { icon: Brain, tone: "lav" },
   modulos: { icon: Languages, tone: "sage" },
+  blocos: { icon: Blocks, tone: "lav" },
+  // as etapas das pesquisas anteriores à 1.6.000
   sistema: { icon: ListTree, tone: "olive" },
   revisao: { icon: ShieldCheck, tone: "clay" },
   semantica: { icon: Network, tone: "teal" },
@@ -25,10 +27,9 @@ export const STEP_META: Record<string, { icon: typeof Search; tone: Tone }> = {
 
 // Reserva para etapa longa sem andamento do backend (ou sem `estimate`): duração típica.
 const TYPICAL_MS: Record<string, number> = {
-  dossie: 35_000,
+  canonica: 10_000,
   modulos: 35_000,
-  sistema: 60_000,
-  revisao: 18_000,
+  blocos: 90_000,
   semantica: 20_000,
   neologia: 18_000,
   vitrines: 12_000,

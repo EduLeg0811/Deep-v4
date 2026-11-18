@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
-from . import cards as cards_mod, durations
+from . import cards as cards_mod, durations, schema
 from . import mainserver as ms  # noqa: F401  (testes e módulos antigos acessam pipeline.ms)
 from .citations import CitationBank
 from .config import DEFAULTS, MAX_CONCURRENT_JOBS, REPORTS_DIR
@@ -25,7 +25,7 @@ from .research import EARLY_GRAPHS, ResearchRun
 from .run_common import REPORT_TYPICAL_MS
 from .steps import (  # noqa: F401  (reexportados: main.py, graph.py e os testes usam pipeline.<nome>)
     META_FIELDS, PROMPTS_VERSION, Cancelled, _comparison_tables, add_graph_usage, _find_definologia, _lexical_item,
-    _llm_summary, _make_dossie, _module_payload, _multi_query, _pretty_label, _safe_filename, _semantic_items,
+    _llm_summary, _module_payload, _multi_query, _pretty_label, _safe_filename, _semantic_items,
     lexical_query)
 from .storage import write_json_atomic
 from .textutil import to_engine_syntax
@@ -42,10 +42,9 @@ STEPS = [
     ("contexto", "Preparando a pesquisa"),
     ("definologia", "Definologia na Enciclopédia"),
     ("lexica", "Busca léxica no corpus"),
-    ("dossie", "Dossiê"),
+    ("canonica", "Base canônica"),  # 1.6.003: antes «dossie» (schema.py migra as pesquisas antigas)
     ("modulos", "Seções"),
-    ("sistema", "Sistematização"),
-    ("revisao", "Revisão do Orquestrador"),
+    ("blocos", "Compreensão"),  # 1.6.000: a ficha, os lotes, a conferência e a síntese (blocos_run.py)
     ("semantica", "Busca semântica"),
     ("tesauro", "Thesaurus: formas e relações"),
     ("neologia", "Neologia: o termo no corpus"),
@@ -66,20 +65,14 @@ def unused_steps(st: dict[str, Any]) -> dict[str, str]:
         out["grafo"] = "desativado nos Ajustes (Avançado › Grafo)"
     elif "__none__" in (st.get("sources") or []):
         out["grafo"] = "nenhuma obra selecionada"
-    if not st.get("sistematizacao", DEFAULTS["sistematizacao"]):
-        out["sistema"] = "desativado nos Ajustes"
-    elif st.get("multiMode") == "relation":
-        out["sistema"] = "só a relação entre os conceitos"
-    if not st.get("orchestratorReview", DEFAULTS["orchestratorReview"]):
-        out["revisao"] = "desativado nos Ajustes"
+    if st.get("multiMode") == "relation":
+        out["blocos"] = "só a relação entre os conceitos"
     if int(st.get("showcaseTotal", DEFAULTS["showcaseTotal"]) or 0) <= 0:
         out["vitrines"] = "desativado nos Ajustes"
     # Ajuste «Aba em foco»: as etapas das outras abas nem começam
     focus = "aba desligada nos Ajustes (Abas)"
     if not cards_mod.tab_on("grafo", st):
         out["grafo"] = focus
-    if not cards_mod.tab_on("sist", st):
-        out["sistema"] = focus
     if not (cards_mod.tab_on("verbetes", st) or cards_mod.tab_on("pensatas", st)):
         out["vitrines"] = focus
     if not cards_mod.tab_on("neo", st):
@@ -110,7 +103,7 @@ class Job:
             for s in self.steps:
                 if s["id"] == sid:
                     s["status"], s["detail"] = "skipped", f"Não será processada: {why}"
-        self.result: dict[str, Any] = {"modules": {}}
+        self.result: dict[str, Any] = {"modules": {}, "schema": schema.VERSAO}
         self.version = 0
         self.result_version = 0
         self.checkpoints_enabled = False
@@ -169,7 +162,7 @@ class Job:
                 self.result_version += 1
                 self.version += 1
                 self.cond.notify_all()
-            if status == "done" and sid in ("dossie", "modulos", "sistema") and self.status == "running":
+            if status == "done" and sid in ("canonica", "modulos", "blocos") and self.status == "running":
                 self.checkpoint()
         else:
             self._touch()
@@ -510,7 +503,7 @@ def load_saved(job_id: str) -> dict[str, Any] | None:
     path = REPORTS_DIR / job_id / "result.json"
     if not path.is_file():
         return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    return schema.migrar(json.loads(path.read_text(encoding="utf-8")))  # 1.6.000: os nomes de hoje (schema.py)
 
 
 # Resumo de cada pesquisa salva, pela data/tamanho do result.json: o histórico só relê o que mudou

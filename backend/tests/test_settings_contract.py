@@ -1,7 +1,7 @@
 """Os papéis de IA do backend (config.AI_ROLES) e do frontend (lib/settings.ts) são o mesmo mapa.
 
 Um papel que existe num lado só some em silêncio: o valor escolhido nos Ajustes não chega à pesquisa, ou a
-pesquisa usa um padrão que a tela não mostra (docs/design_2026-11-08.md, item 4).
+pesquisa usa um padrão que a tela não mostra (docs/historico/design_2026-11-08.md, item 4).
 """
 import re
 from pathlib import Path
@@ -40,3 +40,13 @@ def test_os_padroes_do_frontend_sao_os_do_backend():
     ts = _ts_defaults()
     for mk, ek in AI_ROLES.values():
         assert (ts.get(mk), ts.get(ek)) == (DEFAULTS[mk], DEFAULTS[ek]), (mk, ek)
+
+
+def test_os_cards_dos_blocos_nos_ajustes_sao_os_do_backend():
+    from app.arranjos import CARDS, SEM_PRODUCAO
+
+    tabs_ts = (SETTINGS_TS.parent / "tabs.ts").read_text(encoding="utf-8")
+    block = tabs_ts.split("export const BLOCO_CARDS", 1)[1].split("];", 1)[0]
+    assert re.findall(r'id: "(\w+)"', block) == [c.id for c in CARDS if c.id not in SEM_PRODUCAO]
+    fields = ResearchRequest.model_fields
+    assert fields["blocosConferencia"].default is True and "cardsBlocos" in fields

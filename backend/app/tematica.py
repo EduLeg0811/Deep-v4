@@ -1,12 +1,15 @@
-"""Blocos ideativos: cada card que cita o corpus lê só a sua base temática (docs/BLOCOS_IDEATIVOS.md).
+"""Bases temáticas: cada card de hoje que cita o corpus lê só a sua base temática, tirada da canônica pela triagem
+(docs/BASES_TEMATICAS.md). Até 18/11/2026 o código as chamava de «blocos ideativos» (módulo `blocks.py`); «bloco»
+ficou só para os blocos da ADR 0004 (`bloco.py`). Nas pesquisas gravadas, as chaves seguem as de antes: `blocks` e
+`blockScores` em cada trecho da canônica, `blocks` na canônica (a regra de cada triagem) e `blocos` no Orquestrador.
 
-1. Triagem: a Decisions API faz a pergunta de cada bloco a todos os trechos da base canônica (uma rodada só,
-   em lotes paralelos), com escala de 5 níveis própria do bloco; a nota de 0 a 10 é o valor esperado da escala.
-2. Base temática: os trechos fixos (verbete, glossário) e os que passam no corte do bloco, do melhor ao pior, até o
+1. Triagem: a Decisions API faz a pergunta de cada card a todos os trechos da base canônica (uma rodada só, em lotes
+   paralelos), com escala de 5 níveis própria do card; a nota de 0 a 10 é o valor esperado da escala.
+2. Base temática: os trechos fixos (verbete, glossário) e os que passam no corte do card, do melhor ao pior, até o
    teto; abaixo do mínimo, completa com os melhores logo abaixo do corte (até FILL_DROP pontos a menos, nunca abaixo
    de FILL_FLOOR) e marca a base como fraca.
 
-Sem a Decisions API, triage devolve None e os cards voltam a ler a base inteira com a dica por aspecto.
+Sem a Decisions API, `triagem` devolve None e os cards voltam a ler a base inteira com a dica por aspecto.
 """
 from __future__ import annotations
 
@@ -27,30 +30,20 @@ Entry = dict[str, Any]
 FILL_DROP = 2.0  # quanto abaixo do corte a base ainda completa o mínimo
 FILL_FLOOR = 3.0  # nota abaixo da qual o trecho nunca entra numa base temática
 ASPECT_FILTER_MIN_ENTRIES = 25  # bases maiores filtram triagem pelos aspectos já anotados em tag_aspects
-BLOCK_ASPECT_MIN = 0.08  # probabilidade mínima de algum aspecto compatível para o trecho ir à triagem do bloco
+TEMA_ASPECT_MIN = 0.08  # probabilidade mínima de algum aspecto compatível para o trecho ir à triagem do card
 
 
 def _levels(*descs: str) -> list[dict[str, str]]:
     return [{"label": str(i), "description": d} for i, d in enumerate(descs, start=1)]
 
 
-# bloco → perguntas (vale a maior nota), escala, camadas do léxico que aceita (etapa 2: as camadas sempre ligadas;
-# os trechos da Família e da Vizinhança só entram nos blocos que as aceitam), corte, mínimo e teto (sem os fixos)
-# (a Sinonimologia não tem bloco: os nomes do conceito aparecem de passagem, em trechos que a pergunta por trecho
+# card → perguntas (vale a maior nota), escala, camadas do léxico que aceita (etapa 2: as camadas sempre ligadas;
+# os trechos da Família e da Vizinhança só entram nas bases que as aceitam), corte, mínimo e teto (sem os fixos)
+# (a Sinonimologia não tem triagem: os nomes do conceito aparecem de passagem, em trechos que a pergunta por trecho
 # não destaca, e a triagem deixava de fora os que os trazem; o card lê a base inteira e a lista é conferida depois)
-BLOCKS: dict[str, dict[str, Any]] = {
-    "desambiguacao": {
-        "questions": ["Este trecho DISTINGUE «{term}» de outro termo ou noção com que se confunde (diz a diferença, o "
-                      "que não é, ou compara os dois)?",
-                      "Este trecho separa o sentido técnico de «{term}» no corpus do sentido comum da palavra?",
-                      # 1.4.223: a Desambiguação absorveu as Distinções importantes do dossiê: as noções vizinhas
-                      "Este trecho aproxima «{term}» de um conceito ou fenômeno vizinho (o veículo que o contém, a "
-                      "faculdade que exerce, o fenômeno que produz, a condição em que aparece) e diz o que os separa?"],
-        "levels": _levels("nenhum contraste", "menciona outro termo, sem comparar", "contraste implícito",
-                          "diferença dita", "critério de distinção explícito"),
-        "aspects": ("contrapontos", "relacoes", "definicao", "caracteristicas", "taxologia"),
-        "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 40,
-    },
+# 1.6.003: a triagem serve só às Relações Interdisciplinares; os blocos relacionais têm as perguntas deles na ficha
+# (ficha.RELACIONAIS), e as dos cards que saíram foram retiradas na 1.6.000
+TEMATICAS: dict[str, dict[str, Any]] = {
     "especialidades": {
         "questions": ["Este trecho relaciona «{term}» a uma área do conhecimento, ciência, autor ou teoria de FORA da "
                       "Conscienciologia, ou o compara com a visão da ciência convencional?"],
@@ -58,72 +51,6 @@ BLOCKS: dict[str, dict[str, Any]] = {
                           "compara com uma área", "trata o conceito na área externa"),
         "aspects": ("contextos", "relacoes", "definicao"),
         "layers": ("nucleo",), "cut": 5, "min": 0, "max": 10,
-    },
-    "analogias_campos": {
-        "questions": ["Este trecho situa «{term}» numa ESPECIALIDADE da Conscienciologia (neologismo em -logia, como "
-                      "Mentalsomatologia ou Projeciologia) ou campo de pesquisa interno?"],
-        "levels": _levels("nenhuma", "especialidade só citada, sem ligação", "ligação implícita", "ligação dita",
-                          "o conceito é tratado como objeto da especialidade"),
-        # diverse: vagas que vão primeiro a um trecho por especialidade citada (os que só falam da própria
-        # especialidade do conceito tiravam nota alta e ocupavam todas as vagas, e as outras não chegavam ao card)
-        "aspects": ("relacoes", "contextos", "definicao", "taxologia"),
-        "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 12, "diverse": 8,
-    },
-    "analogias_parafatos": {
-        "questions": ["Este trecho descreve um PARAFATO ou FENÔMENO que acompanha, desencadeia ou resulta de «{term}»: "
-                      "parapsíquico, projetivo, energético ou perceptivo, ou uma vivência ou ocorrência extrafísica ou "
-                      "multidimensional (atuação de amparador ou de consciex, projeção, visita extrafísica, assédio, "
-                      "inspiração, sincronicidade)?"],
-        "levels": _levels("nenhum", "fenômeno citado de passagem", "fenômeno ligado ao conceito", "fenômeno descrito",
-                          "fenômeno descrito com a ligação ao conceito"),
-        "aspects": ("fenomenos", "contextos"),
-        "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 40,
-    },
-    "analogias_atributos": {
-        # a pergunta pede a relação (pré-requisito ou efeito), não só um atributo citado ao lado do conceito: com a
-        # pergunta ampla («predispõe ou decorre?»), quase toda a base passava, mesmo com corte 7,5
-        "questions": ["Este trecho nomeia um TRAFOR, competência, postura ou atitude da consciência e diz que ele é "
-                      "PRÉ-REQUISITO de «{term}» (predispõe, favorece, é condição) ou EFEITO dele (decorre, resulta, "
-                      "é desenvolvido por ele)? Atributo só citado ao lado do conceito, sem essa relação, não conta."],
-        "levels": _levels("nenhum atributo", "atributo citado, sem relação com o conceito", "relação só sugerida",
-                          "pré-requisito ou efeito dito", "pré-requisito ou efeito dito e explicado"),
-        "aspects": ("atributos", "caracteristicas"),
-        "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 40,
-    },
-    "analogias_antagonicos": {
-        # os dois tipos do card (1.4.207): o oposto do conceito («Opõe:») e o que o bloqueia («Bloqueia:»)
-        "questions": ["Este trecho aponta o OPOSTO de «{term}» (a noção contrária, o avesso) ou algo que o BLOQUEIA "
-                      "(impede, atrasa, desvia ou combate: trafar, erro, condição, força)?"],
-        "levels": _levels("nenhum", "oposição só sugerida", "contraponto implícito", "oposição dita",
-                          "antagonismo nomeado e explicado"),
-        "aspects": ("contrapontos",),
-        "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 40,
-    },
-    "descritores": {
-        "questions": ["Este trecho atribui a «{term}» um DESCRITOR, epíteto técnico, qualificador essencial, predicado "
-                      "definicional ou fórmula caracterizadora (o que «{term}» é, significa, representa ou como é "
-                      "qualificado na estrutura ou vivência consciencial)?"],
-        "levels": _levels("nenhum descritor", "menciona o termo sem qualificar", "qualificação implícita",
-                          "descritor ou qualificador explícito", "fórmula descritiva ou predicado definicional claro"),
-        "aspects": ("definicao", "caracteristicas", "taxologia", "atributos"),
-        "layers": ("nucleo", "familia"), "cut": 5, "min": 3, "max": 40,
-    },
-    "casuistica": {
-        "questions": ["Este trecho traz um EXEMPLO CONCRETO, fato histórico, caso prático intrafísico, personalidade, "
-                      "episódio de casuística ou ilustração prática associada a «{term}»?"],
-        "levels": _levels("nenhum exemplo", "menciona contexto genérico", "exemplo implícito",
-                          "exemplo ou caso citado", "casuística ou exemplo concreto detalhado"),
-        "aspects": ("contextos", "caracteristicas", "fenomenos"),
-        "layers": ("nucleo", "familia"), "cut": 5, "min": 0, "max": 25,
-    },
-    "autopesquisa": {
-        "questions": ["Este trecho apresenta PERGUNTA DE AUTOPESQUISA, critério diagnóstico, indicador de "
-                      "autavaliação, questionamento conscienciométrico ou parâmetro prático para a conscin aferir a "
-                      "própria vivência quanto a «{term}»?"],
-        "levels": _levels("nenhum indicador", "conselho genérico", "critério implícito",
-                          "indicador ou critério diagnóstico explícito", "pergunta ou parâmetro de autopesquisa claro"),
-        "aspects": ("atributos", "contextos", "caracteristicas", "taxologia"),
-        "layers": ("nucleo", "familia"), "cut": 5, "min": 0, "max": 25,
     },
 }
 
@@ -143,16 +70,7 @@ CARDS: dict[str, dict[str, Any]] = {
     "etimologia": {"reads": "word"},
     "sinonimia": {"reads": "word"},
     "sinonimologia": {"reads": "base", "extras": ("equivalents",)},
-    "analogias_campos": {"reads": "thematic", "group": "analogias",
-                         "extras": ("relations", "specialty", "items", "specialties")},
-    "analogias_parafatos": {"reads": "thematic", "group": "analogias", "extras": ("relations", "items")},
-    "analogias_atributos": {"reads": "thematic", "group": "analogias", "extras": ("relations", "items")},
-    "analogias_antagonicos": {"reads": "thematic", "group": "analogias", "extras": ("relations", "items")},
-    "descritores": {"reads": "thematic", "extras": ("items", "equivalents")},
-    "casuistica": {"reads": "thematic", "extras": ("items",)},
-    "autopesquisa": {"reads": "thematic", "extras": ("items",)},
     "termos_associados": {"reads": "corpus"},
-    "desambiguacao": {"reads": "thematic", "extras": ("relations", "near")},
     "especialidades": {"reads": "thematic", "extras": ("relations", "specialty")},
     "traducao": {"reads": "word"},
     "cognatos": {"reads": "word"},
@@ -174,8 +92,8 @@ def group_members(group: str, order: list[str]) -> list[str]:
 
 
 def accepted_layers(key: str) -> tuple[str, ...]:
-    """Camadas do léxico aceitas pelo bloco `key` (em `thematic` e `triage`)."""
-    accepted = tuple(BLOCKS[key].get("layers") or ("nucleo",))
+    """Camadas do léxico aceitas pela base temática do card `key` (em `thematic` e `triagem`)."""
+    accepted = tuple(TEMATICAS[key].get("layers") or ("nucleo",))
     return (*accepted, "sinonimos") if "familia" in accepted else accepted
 
 
@@ -186,16 +104,16 @@ def _aspect_compatible(entry: Entry, compat: tuple[str, ...]) -> bool:
         return True
     if sum(float(v) for v in aspects.values() if isinstance(v, (int, float))) < 0.5:
         return True
-    return any(float(aspects.get(a) or 0.0) >= BLOCK_ASPECT_MIN for a in compat)
+    return any(float(aspects.get(a) or 0.0) >= TEMA_ASPECT_MIN for a in compat)
 
 
-def triage(input_text: str, term: str, entries: list[Entry],
+def triagem(input_text: str, term: str, entries: list[Entry],
            keys: list[str] | None = None, lenses: dict[str, str] | None = None) -> dict[str, list[float | None]] | None:
-    """Nota de 0 a 10 de cada trecho (na ordem de `entries`) para cada bloco; None se a API falhar. `lenses`: o que,
-    nesta pesquisa, cada bloco procura (o Orquestrador, num conceito com recorte); a pergunta do bloco segue a mesma.
-    Só pergunta pelos trechos cuja camada (`layer`) é aceita pelo bloco, deduplica trechos repetidos e, em bases acima
+    """Nota de 0 a 10 de cada trecho (na ordem de `entries`) para cada card; None se a API falhar. `lenses`: o que,
+    nesta pesquisa, cada card procura (o Orquestrador, num conceito com recorte); a pergunta do card segue a mesma.
+    Só pergunta pelos trechos cuja camada (`layer`) é aceita pelo card, deduplica trechos repetidos e, em bases acima
     de `ASPECT_FILTER_MIN_ENTRIES`, filtra previamente pelos aspectos já classificados em `tag_aspects`."""
-    keys = [k for k in (keys or list(BLOCKS)) if k in BLOCKS]
+    keys = [k for k in (keys or list(TEMATICAS)) if k in TEMATICAS]
     if not entries or not keys:
         return {k: [] for k in keys}
     excerpts = [_excerpt(item_text(e["item"]), term) for e in entries]
@@ -207,7 +125,7 @@ def triage(input_text: str, term: str, entries: list[Entry],
     ref_name: dict[tuple[str, int, int], str] = {}
     aspect_skipped: set[tuple[str, int]] = set()
     for k in keys:
-        spec = BLOCKS[k]
+        spec = TEMATICAS[k]
         acc = accepted_layers(k)
         compat = tuple(spec.get("aspects") or ())
         eligible: list[int] = []
@@ -221,7 +139,7 @@ def triage(input_text: str, term: str, entries: list[Entry],
         for q, text in enumerate(spec["questions"]):
             ask = text.format(term=term)
             if (lenses or {}).get(k):
-                ask += f"\nNesta pesquisa, o bloco procura: {lenses[k]}"
+                ask += f"\nNesta pesquisa, o bloco procura: {lenses[k]}"  # o texto da pergunta (cache da Decisions)
             for i in eligible:
                 uk = (k, q, norm_keys[i])
                 qname = uniq_name.get(uk)
@@ -240,7 +158,7 @@ def triage(input_text: str, term: str, entries: list[Entry],
             break
         except Exception:  # noqa: BLE001
             if attempt:
-                log.warning("Triagem por bloco indisponível; os cards leem a base inteira.", exc_info=True)
+                log.warning("Triagem das bases temáticas indisponível; os cards leem a base inteira.", exc_info=True)
                 return None
     got: dict[str, float] = {}
     for a in answers:
@@ -248,9 +166,9 @@ def triage(input_text: str, term: str, entries: list[Entry],
             got[a["name"]] = float(a["score"])
     out: dict[str, list[float | None]] = {}
     for k in keys:
-        top = len(BLOCKS[k]["levels"]) - 1
+        top = len(TEMATICAS[k]["levels"]) - 1
         row: list[float | None] = []
-        n_q = len(BLOCKS[k]["questions"])
+        n_q = len(TEMATICAS[k]["questions"])
         for i in range(len(entries)):
             if (k, i) in aspect_skipped:
                 row.append(0.0)
@@ -259,7 +177,7 @@ def triage(input_text: str, term: str, entries: list[Entry],
             row.append(round(max(vals) / top * 10, 2) if vals else None)
         out[k] = row
     if not any(v is not None for row in out.values() for v in row):
-        log.warning("Triagem por bloco sem nenhuma nota; os cards leem a base inteira.")
+        log.warning("Triagem das bases temáticas sem nenhuma nota; os cards leem a base inteira.")
         return None
     return out
 
@@ -290,11 +208,11 @@ def specialty_counts(entries: list[Entry], skip: Iterable[str] = ()) -> Counter[
 
 def thematic(entries: list[Entry], scores: list[float | None], key: str,
              skip: Iterable[str] = (), cut: float | None = None) -> tuple[list[Entry], bool]:
-    """Os trechos de um bloco (sem os fixos), do melhor ao pior, e se a base é fraca (completada abaixo do corte).
-    Os trechos de uma camada do léxico que o bloco não aceita ficam de fora. Num bloco com `diverse`, as primeiras
+    """Os trechos da base temática de um card (sem os fixos), do melhor ao pior, e se a base é fraca (completada
+    abaixo do corte). Os trechos de uma camada do léxico que o card não aceita ficam de fora. Num card com `diverse`, as primeiras
     vagas vão a um trecho por especialidade citada (as de mais apoio na base primeiro; `skip`: a do próprio
     conceito, que está em quase todos)."""
-    spec = BLOCKS[key]
+    spec = TEMATICAS[key]
     accepted = accepted_layers(key)
     keep = [n for n, e in enumerate(entries) if (e["item"].get("layer") or "nucleo") in accepted]
     entries, scores = [entries[n] for n in keep], [scores[n] for n in keep]

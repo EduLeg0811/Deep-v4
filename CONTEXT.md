@@ -37,8 +37,12 @@ Os trechos da base de entrada escolhidos para a pesquisa, sem repetidos, redunda
 _Evitar_: pool numerado, base principal
 
 **Base temática**:
-O subconjunto da base canônica que um card escolhe para o seu propósito; cada card tem a sua.
-_Evitar_: base do bloco, seleção do card
+O subconjunto da base canônica que a triagem da Decisions escolhe por uma pergunta própria; desde a 1.6.000, só os blocos relacionais (Desambiguação, Antonimologia, Autopesquisa) e as Relações Interdisciplinares a têm.
+_Evitar_: base do bloco, seleção do card, bloco ideativo (o nome antigo, até 18/11/2026; o código: `tematica.py`)
+
+**Bloco**:
+A unidade de conteúdo da aba Compreensão (ADR 0004 e 0005): os itens de um aspecto do conceito (Definologia, Atributologia, Criteriologia…), redigidos com a base que a ficha do trecho dá a ele (os relacionais, com a base temática); um card é uma receita de blocos.
+_Evitar_: bloco no sentido da triagem (isso é a base temática)
 
 **Trecho fixo**:
 Trecho do verbete ou do glossário do termo, lido pelo título; entra na base de entrada e sempre passa para a canônica.
@@ -88,15 +92,18 @@ _Evitar_: exceção, card especial
 As verificações fixas, iguais para todo card de conteúdo: citação válida, card vazio, base insuficiente, tipo de item listado e repetição entre cards (só sinalizada).
 _Evitar_: pós-processamento, ajuste do card
 
-**Revisão do Orquestrador**:
-Uma leitura, no fim, do resumo de todos os cards de conteúdo, que aprova ou manda refazer até 3 cards com uma instrução, numa rodada só. O card que não pode ser refeito (Foco, Sistematização, Termos Associados, tabelas) fica **apontado**: o motivo vai ao verso.
-_Evitar_: controle de qualidade por card, revisão por IA de cada card
+**Conferência dos blocos**:
+A verificação, no fim, de cada citação de cada item dos blocos (a que não sustenta sai), dos itens repetidos entre blocos e dos que pertencem a outro bloco («fronteira?»), com uma nota por bloco; o bloco reprovado é refeito uma vez. Substituiu a revisão do Orquestrador (saiu na 1.6.000, ADR 0005).
+_Evitar_: revisão do Orquestrador (o nome antigo)
 
 **Acepção**:
-Um dos sentidos técnicos distintos em que o corpus usa o termo («consciência»: o ser × a lucidez). A Porteira propõe a acepção estudada e a pessoa confirma; os cards e a revisão a leem, e a nota da base não muda.
+Um dos sentidos técnicos distintos em que o corpus usa o termo («consciência»: o ser × a lucidez). A Porteira propõe a acepção estudada e a pessoa confirma; os cards e os blocos a leem, e a nota da base não muda.
 _Evitar_: sentido (no plano da Porteira, é o que a moldura de uma relação pede), aspecto
 
-**Card pulado**:
-Card de conteúdo que o Orquestrador, no começo, julga irrelevante para a consulta: aparece recolhido, com o motivo, e pode ser gerado depois («gerar mesmo assim»).
-_Evitar_: card desligado (o que os Ajustes desligam), card vazio
+**Síntese**:
+O card de blocos que redige, no topo da Compreensão, um texto corrido só com os [T#] dos seus blocos (id `sintese`; até a 1.6.002, «Dossiê», `dossie_blocos`).
+_Evitar_: dossiê (o texto redigido à parte, que saiu na 1.6.000)
+
+**Foco da pesquisa**:
+A resposta ao foco da consulta, escrita sobre os itens dos blocos do conceito, depois da síntese (1.6.003); não lê a base de novo.
 

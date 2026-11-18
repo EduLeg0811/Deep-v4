@@ -58,11 +58,11 @@ def test_presenca_nas_obras_e_no_corpus(monkeypatch):
     assert rare.presence(["leveza", "levezas"], ["lo"]) == (6, 20)
 
 
-def test_sinonimos_valem_onde_vale_a_familia():
-    from app import blocks
+def test_sinonimos_valem_onde_vale_a_familia(tematicas_de_teste):
+    from app import tematica
 
     es = [{"source": "LO", "indexId": "lo", "item": {"text": "x", "layer": "sinonimos"}}]
-    assert blocks.thematic(es, [8.0], "desambiguacao")[0] == es  # aceita núcleo e família: aceita os sinônimos
-    assert blocks.thematic(es, [8.0], "especialidades")[0] == []  # só o núcleo
+    assert tematica.thematic(es, [8.0], "desambiguacao")[0] == es  # aceita núcleo e família: aceita os sinônimos
+    assert tematica.thematic(es, [8.0], "especialidades")[0] == []  # só o núcleo
 
 

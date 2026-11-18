@@ -7,7 +7,7 @@ import time
 
 from fastapi.testclient import TestClient
 
-from app import blocks, cards, main, mainserver as ms, pipeline, run_concept, sistematizacao as si, steps
+from app import tematica, main, mainserver as ms, pipeline
 
 
 def _entry(text: str, layer: str = "nucleo", aspects: dict[str, float] | None = None, row: int = 1):
@@ -17,15 +17,15 @@ def _entry(text: str, layer: str = "nucleo", aspects: dict[str, float] | None = 
     return {"source": "LO", "indexId": "lo", "item": item}
 
 
-def test_blocks_triage_deduplica_textos_e_filtra_por_aspecto_em_base_grande(monkeypatch):
+def test_blocks_triage_deduplica_textos_e_filtra_por_aspecto_em_base_grande(monkeypatch, tematicas_de_teste):
     asked: list[dict] = []
 
     def fake_decide(_inp, questions, **k):
         asked.extend(questions)
         return [{"name": q["name"], "type": "score", "score": 3} for q in questions]
 
-    monkeypatch.setattr(blocks.ms, "decide", fake_decide)
-    n = blocks.ASPECT_FILTER_MIN_ENTRIES + 4
+    monkeypatch.setattr(tematica.ms, "decide", fake_decide)
+    n = tematica.ASPECT_FILTER_MIN_ENTRIES + 4
     entries = []
     for i in range(n):
         if i < 2:
@@ -36,34 +36,12 @@ def test_blocks_triage_deduplica_textos_e_filtra_por_aspecto_em_base_grande(monk
         else:
             entries.append(_entry(f"Trecho exclusivo de fenômeno {i}.", aspects={"fenomenos": 0.90, "definicao": 0.01}, row=i))
 
-    got = blocks.triage("sense", "Proéxis", entries, ["analogias_antagonicos", "analogias_parafatos"])
+    got = tematica.triagem("sense", "Proéxis", entries, ["antonimologia"])
     assert got is not None
-    # As duplicatas (i=0 e i=1) geram apenas 1 pergunta; os trechos exclusivos de definicao não vão a nenhum dos dois blocos
-    assert len(asked) == 1 + sum(1 for i in range(2, n) if i % 2 == 1)
-    assert got["analogias_antagonicos"][0] == got["analogias_antagonicos"][1] == 7.5
-    assert got["analogias_antagonicos"][2] == 0.0  # definicao-only filtrado para 0.0 sem gastar API
-    assert got["analogias_parafatos"][2] == 0.0
-    assert got["analogias_parafatos"][3] == 7.5
-
-
-def test_sistematizacao_assign_deduplica_trechos_repetidos(monkeypatch):
-    asked: list[dict] = []
-
-    def fake_decide(_inp, qs, timeout=0):
-        asked.extend(qs)
-        return [{"name": q["name"], "probabilities": [{"value": "definologia", "probability": 0.85}]} for q in qs]
-
-    monkeypatch.setattr(si.ms, "decide", fake_decide)
-    entries = [
-        _entry("A tenepes é a tarefa energética pessoal diária.", row=1),
-        _entry("A tenepes é a tarefa energética pessoal diária.", row=2),
-        _entry("Outro parágrafo distinto sobre tenepes.", row=3),
-    ]
-    groups = si.assign("base", "tenepes", entries)
-    assert groups is not None
-    assert len(asked) == 2  # 3 entradas com 2 textos únicos -> apenas 2 perguntas enviadas
-    assert len(groups["definologia"]) == 3
-    assert all(e.get("sistPrimary") == "definologia" for e in entries)
+    # As duplicatas (i=0 e i=1) geram apenas 1 pergunta; os de definição e de fenômeno não vão à Antonimologia
+    assert len(asked) == 1
+    assert got["antonimologia"][0] == got["antonimologia"][1] == 7.5
+    assert got["antonimologia"][2] == 0.0  # definicao-only filtrado para 0.0 sem gastar API
 
 
 def test_mainserver_heuristica_hedging_e_semaforo_decisions():
@@ -137,9 +115,9 @@ def test_pipeline_snapshot_leve_sse_checkpoints_e_prompts_deduplicados(tmp_path,
     hist = pipeline.list_history()
     assert len(hist) == 1 and hist[0]["id"] == job.id and calls["deepcopy"] == 0
 
-    # Milestone 'dossie' grava checkpoint em disco automaticamente
+    # o marco 'canonica' grava checkpoint em disco automaticamente
     job.result["dossie"] = "### Definição nuclear\nTexto."
-    job.step("dossie", "done", "1 trecho")
+    job.step("canonica", "done", "1 trecho")
     assert (tmp_path / job.id / "result.json").is_file()
 
     # Prompts repetidos são compactados em v2 e lidos transparentemente
@@ -181,17 +159,6 @@ def test_sse_emite_evento_steps_quando_so_progresso_muda(monkeypatch):
     pipeline.JOBS.pop(job.id, None)
     assert "event: steps\n" in body
     assert '"dossie": "ok"' in body
-
-
-def test_higiene_dedupe_e_contrato_cards():
-    assert run_concept.dedupe_dossie is steps.dedupe_dossie_internal
-    assert cards.card_units(["analogias_campos", "analogias_parafatos", "desambiguacao"]) == ["analogias", "desambiguacao"]
-    assert cards.group_members("analogias", ["analogias_campos", "desambiguacao", "analogias_atributos"]) == [
-        "analogias_campos", "analogias_atributos",
-    ]
-    assert cards.extras_of("desambiguacao") == ("relations", "near")
-    assert cards.reads_of("definicao_lexicografica") == "word"
-    assert cards.reads_of("sinonimologia") == "base"
 
 
 def test_neologia_polaridade_locucoes_e_derivados():
@@ -419,29 +386,6 @@ def test_cognatos_sem_forcar_e_com_foco():
     assert len(rendered.splitlines()) == 10
 
 
-def test_neology_apply_defs_descarta_vacuo_e_guardas_sistemicas():
-    from app import corpus_sense, neology, prompts, prompts_common, prompts_multi, sistematizacao as si
-
-    data = {"definitions": [
-        {"text": "**Vácuo.** O vácuo do Paradireito é a ausência de algum princípio fundamental da Paradireitologia.", "trait": True},
-        {"text": "**Definição.** O Paradireito é a ciência aplicada à justiça cósmica e multidimensional.", "trait": False},
-    ]}
-    neology.apply_defs(data, {
-        "D1": {"sintese": "", "trecho": ""},
-        "D2": {"sintese": "Ciência da justiça cósmica", "trecho": "O Paradireito é a ciência aplicada à justiça cósmica e multidimensional"},
-    }, ["paradireito"])
-    assert len(data["definitions"]) == 1
-    assert data["definitions"][0]["synth"] == "Ciência da justiça cósmica"
-
-    assert "VÁCUO" in corpus_sense._def_q("paradireito")
-    assert "vácuo" in neology.GLOSS_SYSTEM.lower()
-    assert "vácuo" in prompts_common.CANON_SYSTEM.lower()
-    assert "VÁCUO" in prompts.DOSSIE_TASK
-    assert "vácuo" in si.SYSTEM.lower()
-    assert "vácuo" in prompts_multi.RELACAO_SYSTEM.lower()
-    assert "vácuo" in prompts_multi.TABELAS_SYSTEM.lower()
-
-
 def test_variant_kind_semantic_routing(monkeypatch):
     from app.run_common import FUNNEL_KINDS, LAYER_KINDS, thesaurus_funnel_forms, variant_kind
     from app.thesaurus import service
@@ -472,7 +416,7 @@ def test_interdisciplinar_duas_etapas_e_web_search(monkeypatch):
     from app.config import DEFAULTS
 
     assert DEFAULTS["interModel"] == "gpt-6.1-terra"
-    assert DEFAULTS["interEffort"] == "high"
+    assert DEFAULTS["interEffort"] == "medium" and DEFAULTS["interdisciplinar"] is False  # 1.6.000
     assert DEFAULTS["interWebSearch"] is True
 
     calls: list[dict] = []
@@ -620,7 +564,7 @@ def test_porteira_field_off_head_e_erro_ia(monkeypatch):
     monkeypatch.setattr(radical, "options", lambda term, sources: {"root": "ofiex", "groups": []})
     monkeypatch.setattr(acepcao, "sample", lambda term, sources: [])
     monkeypatch.setattr(acepcao, "propose", lambda *a, **k: None)
-    from app import triagem  # ADR 0003: a triagem em sombra fica fora deste teste (sem rede)
+    from app import triagem  # ADR 0003: a triagem fica fora deste teste (sem rede)
     monkeypatch.setattr(triagem, "triage", lambda *a, **k: {"classes": {}})
 
     out = rare.field_preview("ofiex", ["ec"], ai=True)
@@ -646,26 +590,25 @@ def test_interdisciplinar_clean_text_remove_dominios_web_search():
     assert _clean_text(s3) == s3
 
 
-def test_ofiex_e_paradireito_natureza_processo_nao_perdem_bloqueia(monkeypatch):
-    import json
-    from app import mainserver as ms_mod, sentido, steps
+def test_neology_apply_defs_descarta_vacuo_e_guardas_sistemicas():
+    from app import corpus_sense, neology, prompts_common, prompts_multi
 
-    sense_ofiex = "**Ofiex**. A ofiex é uma oficina extrafísica sob a responsabilidade de uma conscin."
-    assert sentido.infer_natureza("Ofiex", sense_ofiex) == "processo"
-    assert sentido.infer_natureza("Paradireito", "**Definologia**. O Paradireito é a Ciência aplicada aos estudos...") == "processo"
+    data = {"definitions": [
+        {"text": "**Vácuo.** O vácuo do Paradireito é a ausência de algum princípio fundamental da Paradireitologia.", "trait": True},
+        {"text": "**Definição.** O Paradireito é a ciência aplicada à justiça cósmica e multidimensional.", "trait": False},
+    ]}
+    neology.apply_defs(data, {
+        "D1": {"sintese": "", "trecho": ""},
+        "D2": {"sintese": "Ciência da justiça cósmica", "trecho": "O Paradireito é a ciência aplicada à justiça cósmica e multidimensional"},
+    }, ["paradireito"])
+    assert len(data["definitions"]) == 1
+    assert data["definitions"][0]["synth"] == "Ciência da justiça cósmica"
 
-    # Mesmo se a IA devolver natureza="ser" por engano, steps corrige para "processo" e preserva itens "bloqueia"
-    monkeypatch.setattr(ms_mod, "llm", lambda *a, **k: json.dumps({
-        "natureza": "ser",
-        "itens": [
-            {"termo": "Barathrum", "tipo": "opoe", "explicacao": "Ambiente extrafísico patológico. [T1]"},
-            {"termo": "Hackers extrafísicos", "tipo": "bloqueia", "explicacao": "Assediadores que rondam a ofiex. [T2]"},
-        ],
-    }))
-    out = steps._module_payload("analogias_antagonicos", "Ofiex", {"model": "m"}, [], sense=sense_ofiex)
-    assert out["natureza"] == "processo"
-    assert "tipoRemoved" not in out
-    assert "Opõe:" in out["content"] and "Bloqueia:" in out["content"]
+    assert "VÁCUO" in corpus_sense._def_q("paradireito")
+    assert "vácuo" in neology.GLOSS_SYSTEM.lower()
+    assert "vácuo" in prompts_common.CANON_SYSTEM.lower()
+    assert "vácuo" in prompts_multi.RELACAO_SYSTEM.lower()
+    assert "vácuo" in prompts_multi.TABELAS_SYSTEM.lower()
 
 
 def test_synonym_base_inclui_marcadores_de_sinonimia_e_prompts_fortalecidos(monkeypatch):
@@ -674,7 +617,6 @@ def test_synonym_base_inclui_marcadores_de_sinonimia_e_prompts_fortalecidos(monk
 
     assert "combinatórias" in prompts_cards.MODULES["sinonimia"]["system"]
     assert "também chamado" in prompts_cards.MODULES["sinonimologia"]["system"]
-    assert "polo oposto" in prompts_cards.ANALOGIAS_BLOCKS["analogias_antagonicos"][1]
 
     fake = SimpleNamespace(
         synonym_forms=lambda term: [],
@@ -692,249 +634,13 @@ def test_synonym_base_inclui_marcadores_de_sinonimia_e_prompts_fortalecidos(monk
     assert out["weak"] is False
 
 
-def test_auditoria_conteudo_prompts_c1_a_c10(monkeypatch):
-    from types import SimpleNamespace
-    from app import (
-        bridge,
-        cards,
-        corpus_sense,
-        family,
-        neology,
-        prompts_cards,
-        prompts_common,
-        review,
-        synonyms,
-    )
-
-    # C1 & C5: review.SYSTEM e review.GOALS alinham Síntese teática no dossiê e contrato real de especialidades
-    assert "Síntese teática" in review.SYSTEM
-    assert "Síntese teática" in review.GOALS["dossie"]
-    assert "especialidades" in review.GOALS
-    assert "áreas externas" in review.GOALS["especialidades"]
-    assert cards.CARDS["especialidades"].conferencias == ()
-
-    # C2: refação que esvazia legitimamente um card defeituoso (com EMPTY_NOTE) substitui o card antigo
-    fake_run = SimpleNamespace(
-        term="paraconexão",
-        st={"model": "m"},
-        r={"cardRuns": {}},
-        feed_lock=threading.Lock(),
-        warnings=set(),
-        tagged=lambda *a, **k: [],
-        job=SimpleNamespace(step=lambda *a, **k: None, detail=lambda *a, **k: None),
-    )
-    monkeypatch.setattr(review, "ask", lambda *a, **k: [
-        {"card": "analogias_parafatos", "veredito": "refazer", "motivo": "Itens impróprios", "instrucao": "Remova todos os itens e deixe o card vazio."},
-    ])
-    live_cards = {
-        "analogias_parafatos": {"label": "Parafatos", "content": "- **Item errado:** texto [T1].", "note": ""},
-    }
-
-    def redo_empty(_instr: str):
-        p = {"label": "Parafatos", "content": "", "note": "", "error": None, "ms": 5}
-        cards.mark_empty(p)
-        return p
-
-    review.run_review(fake_run, "paraconexão", "", live_cards, {"analogias_parafatos": redo_empty}, "")
-    assert live_cards["analogias_parafatos"]["content"] == ""
-    assert live_cards["analogias_parafatos"]["note"] == cards.EMPTY_NOTE
-
-    # C3: article_from reconhece terminação -xão, plurais («as paraconexões») e voto único sem empate
-    assert prompts_common.article_from("paraconexão", ["As paraconexões interassistenciais [T1]."]) == "A"
-    assert prompts_common.article_from("paraconexão", []) == "A"
-    assert prompts_common.article_from("retroconexão", []) == "A"
-
-    # C4: summary de termos_associados filtra hits apenas para itens exibidos em `items` (sem a reserva `contentMore`)
-    assoc_payload = {
-        "content": "**01. Parapsiquismo:** desc.",
-        "items": [{"term": "Parapsiquismo", "desc": "desc."}],
-        "hits": {"Parapsiquismo": ["T1", "T2"], "ReservaOculta": ["T9"]},
-    }
-    s_assoc = review.summary("termos_associados", assoc_payload, review.goal_of("termos_associados"), True)
-    assert s_assoc["trechosPorItem"] == {"Parapsiquismo": ["T1", "T2"]}
-    assert "ReservaOculta" not in s_assoc["trechosPorItem"]
-
-    # C6 & C8: acentuação de -xão/-xões, derivado sufixal de termo prefixado e filtro de derivados comuns da base
-    assert family.display("paraconexoes", "conexao", "conexão", {}) == "paraconexões"
-    assert family.display("retroconexao", "conexao", "conexão", {}) == "retroconexão"
-    fam_para = {
-        "word": "conexao",
-        "members": [
-            {"form": "paraconexao", "term": "paraconexão", "docs": 5, "kind": "prefixo", "prefixes": ["para"], "suffix": None, "head": True},
-            {"form": "paraconexiologia", "term": "paraconexiologia", "docs": 1, "kind": "prefixo", "prefixes": ["para"], "suffix": "ologia"},
-            {"form": "interparaconexao", "term": "interparaconexão", "docs": 1, "kind": "prefixo", "prefixes": ["inter", "para"], "suffix": None},
-            {"form": "desconexao", "term": "desconexão", "docs": 29, "kind": "prefixo", "prefixes": ["des"], "suffix": None},
-            {"form": "conexoes", "term": "conexões", "docs": 55, "kind": "sufixo", "prefixes": [], "suffix": "?"},
-        ],
-    }
-    der_para = neology.derived("paraconexão", fam_para, {})
-    by_f = {d["form"]: d for d in der_para}
-    assert "desconexao" not in by_f
-    assert "conexoes" not in by_f
-    assert by_f["paraconexiologia"]["kind"] == "sufixo"
-    assert by_f["paraconexiologia"]["prefixes"] == []
-    assert by_f["interparaconexao"]["kind"] == "prefixo"
-
-    fam_auto = {
-        "word": "organizacao",
-        "members": [
-            {"form": "autorganizacao", "term": "autorganização", "docs": 300, "kind": "prefixo", "prefixes": ["auto"], "suffix": None, "head": True},
-            {"form": "autorganizada", "term": "autorganizada", "docs": 89, "kind": "prefixo", "prefixes": ["auto"], "suffix": None},
-            {"form": "autooganizacao", "term": "autooganização", "docs": 1, "kind": "prefixo", "prefixes": ["auto"], "suffix": None},
-            {"form": "autorganizaciologia", "term": "autorganizaciologia", "docs": 7, "kind": "prefixo", "prefixes": ["auto"], "suffix": "ologia"},
-        ],
-    }
-    der_auto = {d["form"]: d for d in neology.derived("autorganização", fam_auto, {})}
-    assert "autorganizada" not in der_auto
-    assert "autooganizacao" not in der_auto
-    assert der_auto["autorganizaciologia"]["kind"] == "sufixo"
-
-    etym_text, _ = neology.split_etymology("**Nature:** neologismo da Conscienciologia.\n\n**Formação no corpus:**\n- **para-**: extrafísico.")
-    assert etym_text.startswith("**Natureza:**")
-
-    # C7: desambiguacao veda [T#] em vies/contraste no prompt e remove [T#] em vies/contraste no renderizador
-    task_desamb = prompts_cards.module_task("desambiguacao", "Ofiex", cite=True)
-    assert '"vies" e "contraste" ficam sem citação [T#]' in task_desamb
-    md_desamb = prompts_cards._desambiguacao_md({
-        "acepcoes": [{
-            "descricao": "acepção técnica",
-            "sentido": "contraste com oficina comum.",
-            "termos": [
-                {"termo": "Ofiex", "nao_e": "", "diferenca": "oficina extrafísica assistencial [T1].", "vies": ""},
-                {"termo": "Tenepes", "nao_e": "não é tarefa individual sem amparador fixo [T2].", "diferenca": "a tenepes é pré-requisito da ofiex [T2].", "vies": "confundir os dois [T2]."},
-            ],
-            "contraste": "critério de escolha [T1].",
-        }],
-    })
-    assert "contraste com oficina comum." in md_desamb
-    assert "[T1]" in md_desamb and "[T2]" in md_desamb
-    assert "*Viés:* confundir os dois." in md_desamb
-    assert "**Contraste essencial:** critério de escolha." in md_desamb
-
-    # C9: concordância em bridge.line e limpeza de (neossinônimo) na expansão por extenso da sigla/amálgama
-    b_ofiex = {"nature": "sigla", "expansion": "oficina extrafísica", "bridge": "oficina espiritual", "sense": "oficina"}
-    assert "tradução consagrada)" in bridge.line("traducao", b_ofiex, "Ofiex")
-    assert "sinônimos consagrados)" in bridge.line("sinonimia", b_ofiex, "Ofiex")
-    monkeypatch.setattr(synonyms.ms, "decide", lambda *a, **k: [{"probability": 0.1}, {"probability": 0.1}])
-    cleaned_syn, _ = synonyms.check_card(
-        "Ofiex",
-        "01. **Oficina Extrafísica** (neossinônimo) [T1]\n02. **Autofiex** (neossinônimo) [T2]",
-        base="A ofiex (oficina extrafísica) ou autofiex.",
-    )
-    assert "**Oficina Extrafísica** [T1]" in cleaned_syn
-    assert "**Autofiex** (neossinônimo) [T2]" in cleaned_syn
-
-    # C10: corpus_sense.sense_text com has_glossary=True evita contradição «sem definição do termo isolado»
-    cs_fallback = {"items": [], "more": [{"source": "EC", "page": "10", "text": "Aplicação da paraconexão.", "trait": True}]}
-    assert "complementares" in corpus_sense.sense_text(cs_fallback, has_glossary=True)
-    assert "sem definição do termo isolado" in corpus_sense.sense_text(cs_fallback, has_glossary=False)
-
-
-def test_auditoria_paradireito_p1_a_p6_e_card_descritores(monkeypatch):
-    from types import SimpleNamespace
-    from app import (
-        blocks,
-        cards,
-        descriptors,
-        neology,
-        prompts_cards,
-        radical,
-        report_docx_base,
-        review,
-        run_concept,
-        steps,
-        textutil,
-    )
-
-    # P1: equivalents_line inclui candidatos da Porteira (synonym_forms) e synonym_base inclui qualificadores cósmicos
-    monkeypatch.setattr(steps, "thesaurus_equivalents", lambda term, limit=5: [])
-    eq_line = steps.equivalents_line("paradireito", ["direito cósmico", "direito multidimensional"])
-    assert "direito cósmico" in eq_line and "direito multidimensional" in eq_line
-
-    fake = SimpleNamespace(synonym_forms=lambda term: ["direito cósmico"], bank=None)
-    entries = [
-        {"item": {"id": "p0", "title": "Paradireito", "text": "Fixo."}, "aspects": {"definicao": 0.9}},
-        {"item": {"id": "p1", "title": "CL", "text": "A Ciência da CL é o Paradireito Cósmico."}, "aspects": {"relacoes": 0.9}},
-        {"item": {"id": "p2", "title": "Paradireito", "text": "O Paradireito Multidimensional está sempre alerta."}, "aspects": {"contrapontos": 0.9}},
-    ]
-    base = {"entries": entries, "ids": ["T1", "T2", "T3"], "public": {"stats": {"pinned": 1}}}
-    monkeypatch.setattr(run_concept, "_entries_text", lambda read, bank: "\n".join(e["item"]["text"] for e in read))
-    syn_b = run_concept.ConceptSteps.synonym_base(fake, "paradireito", base)
-    assert set(syn_b["ids"]) == {"T2", "T3"}
-
-    # P2: extract_locutions e _loc_shape descartam verbos como «significa» («paradireito significa»)
-    locs = neology.extract_locutions(
-        ["*Paradireito significa respeito.* O **paradireito cósmico** e os princípios do paradireito."],
-        ["paradireito"],
-    )
-    assert "paradireito significa" not in locs
-    assert "paradireito cosmico" in locs
-    assert "principios do paradireito" in locs
-
-    # P3: derived exclui «direitologia» (sem o prefixo para-) e merge_inflections junta «paradireitólogas» a «paradireitólogos»
-    assert textutil.is_inflection("paradireitologos", "paradireitologas")
-    fam_pd = {
-        "word": "direito",
-        "members": [
-            {"form": "paradireito", "term": "paradireito", "docs": 99, "kind": "prefixo", "prefixes": ["para"], "suffix": None, "head": True},
-            {"form": "paradireitologia", "term": "paradireitologia", "docs": 47, "kind": "prefixo", "prefixes": ["para"], "suffix": "ologia"},
-            {"form": "direitologia", "term": "direitologia", "docs": 2, "kind": "sufixo", "prefixes": [], "suffix": "ologia"},
-            {"form": "omniparadireito", "term": "omniparadireito", "docs": 1, "kind": "prefixo", "prefixes": ["omni", "para"], "suffix": None},
-        ],
-    }
-    der_pd = {d["form"]: d for d in neology.derived("paradireito", fam_pd, {})}
-    assert "direitologia" not in der_pd
-    assert der_pd["paradireitologia"]["kind"] == "sufixo"
-    assert der_pd["omniparadireito"]["kind"] == "prefixo"
-
-    merged_der = neology.merge_inflections([
-        {"form": "paradireitologos", "term": "paradireitólogos", "docs": 4, "hits": ["T1", "T2", "T3", "T4"]},
-        {"form": "paradireitologas", "term": "paradireitólogas", "docs": 1, "hits": ["T5"]},
-    ])
-    assert len(merged_der) == 1 and merged_der[0]["docs"] == 5 and "paradireitologas" in merged_der[0]["variants"]
-
-    # P4: def_chronology prioriza o traço de maior nota `defines` em obras não datadas por dia
-    dc = neology.def_chronology([
-        {"indexId": "lo", "source": "LO", "title": "CL", "row": 10, "trait": True, "defines": 0.0, "text": "A Ciência da CL é o Paradireito Cósmico."},
-        {"indexId": "lo", "source": "LO", "title": "Medidas", "row": 50, "trait": True, "defines": 0.08, "text": "O Paradireito é a medida jurídica da Humanidade e da Para-Humanidade."},
-    ])
-    assert dc[0]["title"] == "Medidas"
-
-    # P5: radical.family_note menciona «a especialidade, o adjetivo, o verbo, o particípio»
-    f_note = radical.family_note("paradireito", [{"item": {"layer": "familia", "form": "paradireitologia"}}])
-    assert "a especialidade, o adjetivo" in f_note
-
-    # Novo card Descritores: registrado em blocks, cards, prompts_cards, review e report_docx_base, com auditoria Decisions API
-    assert "descritores" in blocks.BLOCKS and "descritores" in blocks.CARDS
-    assert cards.CARDS["descritores"].aba == "neo" and cards.CARDS["descritores"].categoria == "conteudo"
-    assert "descritores" in review.GOALS
-    assert "descritores" in report_docx_base.NEO_MODULES
-    md_desc = prompts_cards.JSON_CARDS["descritores"]["render"]({
-        "itens": [
-            {"descritor": "Medida jurídica da Para-Humanidade", "tipo": "Definicional", "explicacao": "Aplica a medida jurídica além do âmbito humano [T121]."},
-            {"descritor": "Direito Cósmico", "tipo": "Definicional", "explicacao": "Outro nome do conceito [T3]."},
-            {"descritor": "Curso Intermissivo", "tipo": "Funcional", "explicacao": "Apenas coocorre no trecho [T58]."},
-        ],
-    })
-    # Simula Decisions API aprovando o 1º item (0.9) e vetando o 3º item (0.1); o 2º item já sai por ser sinônimo conhecido
-    monkeypatch.setattr(descriptors.ms, "decide", lambda *a, **k: [{"probability": 0.9}, {"probability": 0.1}])
-    kept_desc, rem_desc = descriptors.check_card(
-        "paradireito", md_desc, synonyms_known=["direito cósmico"],
-    )
-    assert "**Medida jurídica da Para-Humanidade** (Definicional)" in kept_desc
-    assert "Direito Cósmico" not in kept_desc and "Direito Cósmico" in rem_desc
-    assert "Curso Intermissivo" not in kept_desc and "Curso Intermissivo" in rem_desc
-
-
 def test_decisions_api_aprimoramentos_d1_a_d7(monkeypatch):
     from app import (
         associations,
         mainserver as ms_mod,
         neology,
-        prompts_cards,
         prompts_common,
         sentido,
-        steps,
         synonyms,
     )
 
@@ -991,44 +697,3 @@ def test_decisions_api_aprimoramentos_d1_a_d7(monkeypatch):
         {"name": "art", "probabilities": [{"value": "A", "probability": 0.95}]},
     ])
     assert prompts_common.article_from("tenepes", [], use_decisions=True) == "A"
-
-    # D7: _NEGATION_TERM inclui «vácuo do» e _filter_tautological_antonyms veta negações tautológicas via Decisions
-    assert prompts_cards._NEGATION_TERM.match("Vácuo do paradireito")
-    monkeypatch.setattr(steps.ms, "decide", lambda *a, **k: [
-        {"name": "n0", "probability": 0.90},
-    ])
-    filtered = steps._filter_tautological_antonyms("paradireito", [
-        {"termo": "Desvio do paradireito", "tipo": "opoe", "explicacao": "x [T1]"},
-        {"termo": "Antidireito", "tipo": "opoe", "explicacao": "y [T2]"},
-    ])
-    assert [x["termo"] for x in filtered] == ["Antidireito"]
-
-
-def test_estudo_cards_abas_casuistica_e_autopesquisa():
-    from app import blocks, cards, funnel, prompts_cards, report_docx_base, review
-
-    for key in ("casuistica", "autopesquisa"):
-        assert key in blocks.BLOCKS and key in blocks.CARDS
-        assert key in funnel.SECTION_ASPECTS
-        assert cards.CARDS[key].aba == "aprof"
-        assert key in review.GOALS
-        assert key in report_docx_base.COSMO_LABELS
-        assert key in report_docx_base.APROF_AFTER["contextos"]
-
-    assert "- **Exemplo:**" in prompts_cards.JSON_CARDS["casuistica"]["render"]({
-        "itens": [{"caso": "Exemplo", "explicacao": "ilustra na prática [T1]."}],
-    })
-    assert "- **Lucidez:**" in prompts_cards.JSON_CARDS["autopesquisa"]["render"]({
-        "itens": [{"criterio": "Lucidez", "pergunta": "qual o nível de lucidez [T2]?"}],
-    })
-
-
-
-
-
-
-
-
-
-
-

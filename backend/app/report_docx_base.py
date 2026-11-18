@@ -53,22 +53,22 @@ GROUP_COLORS = {
     "relatorio": "2F7C72",  # uso e custo
 }
 TAB_LABELS = {
-    "geral": "Visão geral", "dossie": "Dossiê", "aprof": "Compreensão", "inter": "Interrelações", "cosmo": "Terminologia",
-    "neo": "Neologia", "sist": "Sistematização", "lexica": "Busca léxica", "lexexp": "Léxica expandida",
+    "geral": "Visão geral", "dossie": "Dossiê", "compreensao": "Compreensão", "interrelacoes": "Interrelações", "terminologia": "Terminologia",
+    "neo": "Neologia", "sist": "Sistematização", "lexica": "Busca léxica", "expandida": "Léxica expandida",
     "semantica": "Busca semântica", "citados": "Trechos citados", "verbetes": "Verbetes", "pensatas": "Pensatas",
     "thesaurus": "Thesaurus", "grafo": "Grafos", "relatorio": "Relatório", "base": "Canônica",
-    "blocos": "Compreensão (blocos)",
+    "blocos": "Compreensão",
 }
 # título (Heading 1) do bloco de cada aba no .docx; na léxica (e na léxica expandida), o bloco é a obra
 BLOCK_TITLES = {
-    "geral": "Visão Geral", "dossie": "Dossiê", "aprof": "Compreensão", "inter": "Interrelações", "cosmo": "Terminologia",
-    "neo": "Neologia", "sist": "Sistematização", "lexexp": "Léxica Expandida", "semantica": "Busca Semântica",
+    "geral": "Visão Geral", "dossie": "Dossiê", "compreensao": "Compreensão", "interrelacoes": "Interrelações", "terminologia": "Terminologia",
+    "neo": "Neologia", "sist": "Sistematização", "expandida": "Léxica Expandida", "semantica": "Busca Semântica",
     "citados": "Trechos Citados", "verbetes": "Verbetes Sugeridos", "pensatas": "Pensatas Selecionadas",
     "thesaurus": "Thesaurus", "grafo": "Grafo Relacional", "relatorio": "Relatório da Pesquisa", "base": "Canônica",
-    "blocos": "Compreensão (blocos)",
+    "blocos": "Compreensão",
 }
 # blocos de uma seção só: o conteúdo vem logo abaixo do Heading 1, sem Heading 2
-SOLO_TABS = {"lexica", "lexexp", "semantica", "citados", "verbetes", "pensatas", "grafo", "relatorio", "base"}
+SOLO_TABS = {"lexica", "expandida", "semantica", "citados", "verbetes", "pensatas", "grafo", "relatorio", "base"}
 SIST_KINDS = {"definicao": "Definição", "descricao": "Descrição", "orientacao": "Orientação"}
 # Dossiê (1.4.224): as seções na ordem de leitura. Compreensão (antes, Aprofundamento): a Definologia e os cards
 # especializados, na ordem do app (aplicar, do intrafísico ao extrafísico › delimitar); ampliar fica na Interrelações.
@@ -89,6 +89,8 @@ STEP_LABELS = {
     "dossie": "Dossiê", "associados": "Termos Associados", "neologia": "Neologia (etimologia)", "relacao": "Relação entre os conceitos",
     "tabelas": "Tabelas comparativas", "semantica": "Busca semântica (expansão)", "outros": "Outras chamadas",
     "decisoes": "Decisions API (notas e conferências)", "grafo": "Grafo relacional",
+    "ficha": "Ficha do trecho (blocos)", "blocos": "Blocos (lotes)", "sintese": "Síntese dos cards", "revisao": "Revisão",
+    "sobDemanda": "Blocos gerados depois",
 }
 EFFORT_PT = {"none": "nenhum", "low": "baixo", "medium": "médio", "high": "alto"}
 SEARCH_PT = {"lexical": "léxica", "semantic": "semântica", "hybrid": "híbrida (léxica e semântica)"}

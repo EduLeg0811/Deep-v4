@@ -89,7 +89,7 @@ class LexicalSteps:
             # a etapa só aceita andamento em curso: o que chega antes entra ao começar (lex_searched); o aviso que
             # chega atrasado, com a redação já estimada, não a desfaz
             if not self.parts and not self.writing:
-                self.job.progress("dossie", NOTES_SHARE * self.notes_n / len(self.lex_srcs))
+                self.job.progress("canonica", NOTES_SHARE * self.notes_n / len(self.lex_srcs))
 
 
     def lex_searched(self) -> None:
@@ -103,8 +103,8 @@ class LexicalSteps:
             self.job.ended("lexica")
             self.job.step("lexica", "done", f"Busca concluída em {len(self.lex_srcs)} obras · notas da IA em andamento")
             if not self.parts:
-                self.job.step("dossie", "running", "Avaliando os trechos (notas da IA)…")
-                self.job.progress("dossie", NOTES_SHARE * self.notes_n / len(self.lex_srcs))
+                self.job.step("canonica", "running", "Avaliando os trechos (notas da IA)…")
+                self.job.progress("canonica", NOTES_SHARE * self.notes_n / len(self.lex_srcs))
 
 
     def lex_tick(self, halves: int = 1) -> None:
@@ -430,7 +430,7 @@ class LexicalSteps:
                 continue
             src, data = res["src"], res["data"]
             if self.lex_searched_n == len(self.lex_srcs) and not self.parts:  # a léxica já terminou: o andamento é das notas
-                job.detail("dossie", f"Avaliando os trechos (notas da IA): {done_count}/{len(self.lex_futures)} obras")
+                job.detail("canonica", f"Avaliando os trechos (notas da IA): {done_count}/{len(self.lex_futures)} obras")
             else:
                 job.detail("lexica", f"{done_count}/{len(self.lex_futures)} obras · {src['label']}")
             total = int(data.get("totalFound") or 0)

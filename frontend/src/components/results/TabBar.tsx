@@ -21,7 +21,7 @@ export interface TabSpec {
 }
 
 // as abas cujo número diz se há material (as outras, como a Visão geral e o Relatório, sempre têm o que mostrar)
-const COUNTED: Tab[] = ["dossie", "cosmo", "neo", "aprof", "inter", "sist", "lexica", "lexexp", "semantica", "verbetes",
+const COUNTED: Tab[] = ["terminologia", "neo", "compreensao", "interrelacoes", "lexica", "expandida", "semantica", "verbetes",
   "pensatas", "base"];
 
 export const TAB_OFF_MSG = "Desligada nesta pesquisa (Ajustes › Abas): marque-a e pesquise de novo para produzi-la";

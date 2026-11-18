@@ -74,28 +74,38 @@ def effort_for(model: str, effort: str) -> str:
     allowed = MODEL_EFFORTS.get(model) or EFFORTS
     return effort if effort in allowed else ("low" if effort == "none" and "low" in allowed else "medium")
 
-# Relatório: preço da OpenAI em US$ por 1 milhão de tokens (contexto curto, sem lote), conferido nas páginas dos
-# modelos em 03/11/2026: entrada, entrada lida do cache do prompt, escrita no cache e saída. A Decisions API cobra só a
-# entrada, aos preços do gpt-6-luna. Respostas do cache local (LLM_CACHE_DIR) não custam nada. USD_BRL é só uma cotação
-# de referência para mostrar o valor em reais.
+# Relatório: preço da OpenAI em US$ por 1 milhão de tokens (sem lote), conferido em developers.openai.com/api/docs/
+# pricing em 18/11/2026: entrada, entrada lida do cache do prompt, escrita no cache (retenção de 30 min; a de 12 h custa
+# o dobro) e saída. Acima de 272 mil tokens de entrada numa chamada vale o preço de contexto longo (entrada e cache 2×,
+# saída 1,5×). Ferramentas: a busca na web cobra US$ 10 por mil buscas (o texto lido entra como tokens de entrada) e a
+# file_search US$ 2,50 por mil. A Decisions API cobra só a entrada, aos preços do gpt-6-luna. Respostas do cache local
+# (LLM_CACHE_DIR) não custam nada. USD_BRL é só uma cotação de referência para mostrar o valor em reais.
 PRICES = {
     "gpt-6-luna": {"input": 0.10, "cached": 0.01, "cacheWrite": 0.125, "output": 0.50},
     "gpt-6.1-terra": {"input": 1.00, "cached": 0.05, "cacheWrite": 1.25, "output": 5.00},
     "gpt-6.1-sol": {"input": 2.00, "cached": 0.10, "cacheWrite": 2.50, "output": 10.00},
 }
-PRICES_CHECKED = "2026-11-03"
+PRICES_CHECKED = "2026-11-18"
+LONG_CONTEXT = 272_000  # tokens de entrada de uma chamada acima dos quais vale o preço de contexto longo
+TOOL_PRICES = {"webSearches": 10.00 / 1000, "fileSearches": 2.50 / 1000}  # US$ por chamada da ferramenta
 
 
-def usage_cost(model: str, row: dict) -> float:
-    """US$ de uma chamada (ou da soma delas): `inputTokens` já inclui os lidos do cache e os escritos nele."""
+def usage_cost(model: str, row: dict, *, one_call: bool = False) -> float:
+    """US$ de uma chamada (ou da soma delas): `inputTokens` já inclui os lidos do cache e os escritos nele
+    (`cacheWrite12hTokens`: a parte escrita com retenção de 12 h). `one_call`: a linha é uma chamada só, e acima de
+    LONG_CONTEXT vale o preço de contexto longo (numa soma não dá para saber)."""
     p = PRICES.get(model) or PRICES["gpt-6-luna"]
+    inp = int(row.get("inputTokens") or 0)
+    k_in, k_out = (2.0, 1.5) if one_call and inp > LONG_CONTEXT else (1.0, 1.0)
     cached, written = int(row.get("cachedTokens") or 0), int(row.get("cacheWriteTokens") or 0)
-    plain = max(0, int(row.get("inputTokens") or 0) - cached - written)
-    return (plain * p["input"] + cached * p["cached"] + written * p["cacheWrite"]
-            + int(row.get("outputTokens") or 0) * p["output"]) / 1e6
+    w12 = min(written, int(row.get("cacheWrite12hTokens") or 0))
+    plain = max(0, inp - cached - written)
+    tokens = (k_in * (plain * p["input"] + cached * p["cached"] + (written - w12) * p["cacheWrite"]
+                      + w12 * 2 * p["cacheWrite"]) + k_out * int(row.get("outputTokens") or 0) * p["output"]) / 1e6
+    return tokens + sum(int(row.get(k) or 0) * v for k, v in TOOL_PRICES.items())
 USD_BRL = float(os.getenv("DEEPRESEARCH_USD_BRL", "5.40"))
 
-TABS_PADRAO = ("dossie", "mapa", "caderno")  # Ajuste «Abas»: o padrão, além das essenciais
+TABS_PADRAO = ("mapa", "caderno")  # Ajuste «Abas»: o padrão, além das essenciais (a Compreensão sai sempre, 1.6.000)
 
 DEFAULTS = {
     "lexicalPerSource": 10,
@@ -106,17 +116,17 @@ DEFAULTS = {
     # modelo dos cards de raciocínio: Relação, Tabelas e Foco (a Desambiguação usa o das seções desde a 1.4.215) ("" = o modelo principal); o terra é o
     # indicado pela OpenAI para escrita a partir do material dado, pela metade do preço do sol (02/11)
     "reasoningModel": "gpt-6.1-terra",
-    "compModel": "gpt-6.1-terra",  # modelo do dossiê (síntese central de até 200 trechos)
-    "compEffort": "medium",  # esforço do dossiê
-    "interdisciplinar": True,  # Relações Interdisciplinares (curadoria + pesquisa paralela por área)
-    "interModel": "gpt-6.1-terra",  # Relações Interdisciplinares (curadoria + pesquisa paralela por área)
-    "interEffort": "high",  # esforço alto por padrão para pesquisa interdisciplinar profunda
+    # Relações Interdisciplinares (curadoria + pesquisa paralela por área, com busca na web): a parte mais cara e
+    # demorada da pesquisa; desligadas no padrão desde a 1.6.000 (ADR 0005), até 6 áreas e esforço médio
+    "interdisciplinar": False,
+    "interModel": "gpt-6.1-terra",
+    "interEffort": "medium",
     "interWebSearch": True,  # busca na internet via Responses API (web_search) nas áreas externas
     "searchType": "hybrid",  # lexical | semantic | hybrid (1.4.219: híbrida por padrão, para a Busca semântica)
     "lexicalMatch": "auto",  # auto (como digitado) | all (todas as palavras) | any (qualquer uma) | phrase (frase exata)
     "lexicalStem": False,  # léxica: palavras do termo viram prefixos (projeç*)
     "ordering": "explain",  # explain (nota da IA sobre o top BM25) | bm25 | source_order
-    "graphPrefetch": True,
+    "graphPrefetch": True,  # legado (fora dos Ajustes desde a 1.5.051): a aba Grafos decide
     "focusTab": "",  # antigo «Aba em foco»: só vale sem `tabs` (cards.tab_on)
     "tabs": list(TABS_PADRAO),  # abas produzidas além das essenciais (cards.ABAS_ESCOLHA, cards.tab_on)
     "thesaurusRelated": 80,  # Thesaurus: quantos "termos que andam com" o conceito são calculados e entregues
@@ -144,14 +154,9 @@ DEFAULTS = {
     # sinônimos de mesmo sentido sugeridos pela IA e a busca semântica do termo) | «literal» = só o termo e as
     # variantes dele | «ask» = a porteira pergunta, com a ideia em destaque
     "termScope": "ask",
-    # aba Sistematização: o tema nas seções técnicas (Definologia … Remissiologia), em chamadas próprias à LLM
-    "sistematizacao": True,
-    "sistModel": "gpt-6-luna",
-    "sistEffort": "medium",
     # Modelos e esforços dos demais papéis de IA (Ajustes › Modelos e esforços; ver AI_ROLES)
     "orchestratorModel": "gpt-6.1-terra",  # o diretor do orquestrador (orchestrator.py)
     "orchestratorEffort": "low",
-    "orchestratorReview": True,  # a revisão do Orquestrador no fim dos cards (review.py; ADR 0002, decisões 8 e 14)
     "interpretModel": "gpt-6-luna",  # porteira: a leitura da consulta (interpret.py)
     "interpretEffort": "low",
     "matchFallbackModel": "gpt-6.1-sol",  # porteira: a 2ª tentativa da conferência no corpus, se a 1ª não achou nada
@@ -165,8 +170,7 @@ DEFAULTS = {
     "graphModel": "gpt-6-luna",  # o grafo: temas e descrições (graph.py)
     "graphEffort": "low",
     "compItems": 12,  # teto de itens por lista do dossiê e por bloco das analogias (aba Compreensão)
-    "fichaSombra": False,
-    "blocosNovos": False,  # ADR 0004, fase 4b: redige os blocos sem card (result.blocos), com a base da ficha; fora da tela  # ADR 0004, fase 3: roda a ficha do trecho ao lado da triagem e só registra (result.sombra)
+    "blocosConferencia": True,  # a conferência dos blocos (sustentação, repetição, fronteira, portão; fase 7)
     "llmCache": True,  # reaproveita respostas já pagas do LLM (mesma pergunta, modelo e esforço); desligado = pede de novo
     "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)
     "showcaseMode": "canon",  # canon (Base canônica) | independent (busca vetorial semântica própria)
@@ -177,10 +181,8 @@ DEFAULTS = {
 # Cada papel de IA do app e as chaves dos Ajustes com o modelo e o esforço dele (Ajustes › Modelos e esforços)
 AI_ROLES: dict[str, tuple[str, str]] = {
     "secoes": ("model", "effort"),  # Terminologia, Compreensão, Campos, Neologia, Termos Associados
-    "compreensao": ("compModel", "compEffort"),  # a aba Dossiê, que lê a base canônica inteira (até 200 trechos)
-    "raciocinio": ("reasoningModel", "dossieEffort"),  # Desambiguação, Foco, Relação, Tabelas
+    "raciocinio": ("reasoningModel", "dossieEffort"),  # Foco, Relação, Tabelas (a Desambiguação: Seções)
     "interdisciplinar": ("interModel", "interEffort"),  # Relações Interdisciplinares (curadoria + aprofundamento web)
-    "sistematizacao": ("sistModel", "sistEffort"),  # seções, roteiro, técnicas e Remissiologia
     "orquestrador": ("orchestratorModel", "orchestratorEffort"),
     "leitura": ("interpretModel", "interpretEffort"),
     "conferencia": ("porteiraMatchModel", "porteiraMatchEffort"),

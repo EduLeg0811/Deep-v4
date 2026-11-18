@@ -6,9 +6,8 @@ def _steps(settings):
 
 
 def test_ajustes_desligados_nascem_pulados_com_motivo():
-    st = _steps({"searchType": "lexical", "graphPrefetch": False, "showcaseTotal": 0, "sistematizacao": False,
-                 "orchestratorReview": False})
-    for sid in ("semantica", "grafo", "vitrines", "sistema", "revisao"):
+    st = _steps({"searchType": "lexical", "graphPrefetch": False, "showcaseTotal": 0, "multiMode": "relation"})
+    for sid in ("semantica", "grafo", "vitrines", "blocos"):
         assert st[sid]["status"] == "skipped" and st[sid]["detail"].startswith("Não será processada:")
     assert st["lexica"]["status"] == "pending"
 

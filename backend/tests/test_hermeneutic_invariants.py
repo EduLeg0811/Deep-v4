@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import contextvars
 import json
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import blocks, funnel, main, mainserver as ms, pipeline, prompts, steps
+from app import tematica, funnel, main, mainserver as ms, pipeline, steps
 
 
 def test_citation_bank_support_deduplica_e_reaproveita_cache(monkeypatch):
@@ -34,10 +33,10 @@ def test_citation_bank_support_deduplica_e_reaproveita_cache(monkeypatch):
     assert len(asked) == 1
 
 
-def test_blocks_desambiguacao_mantem_criterios_e_aspectos():
-    qs = blocks.BLOCKS["desambiguacao"]["questions"]
+def test_blocks_desambiguacao_mantem_criterios_e_aspectos(tematicas_de_teste):
+    qs = tematica.TEMATICAS["desambiguacao"]["questions"]
     assert len(qs) == 3 and "DISTINGUE" in qs[0] and "vizinho" in qs[2]
-    assert "contrapontos" in blocks.BLOCKS["desambiguacao"]["aspects"]
+    assert "contrapontos" in tematica.TEMATICAS["desambiguacao"]["aspects"]
 
 
 def test_question_map_envia_lote_unico_com_excertos_deduplicados(monkeypatch):
@@ -109,33 +108,8 @@ def test_recover_interrupted_jobs_e_telemetria(tmp_path, monkeypatch):
     assert body["pipeline"]["maxConcurrentJobs"] >= 1
 
 
-def test_golden_invariantes_hermeneuticos(monkeypatch):
-    # 1. Natureza 'ser' impede geração de itens 'predispoe' nos Atributos mesmo quando LLM errar natureza
-    monkeypatch.setattr(ms, "llm", lambda *a, **k: json.dumps({
-        "natureza": "processo",
-        "itens": [
-            {"termo": "Lucidez", "tipo": "predispoe", "explicacao": "errado em ser [T1]"},
-            {"termo": "Cosmovisão", "tipo": "decorre", "explicacao": "manifestação do ser [T2]"},
-        ],
-    }))
-    attrs = steps._module_payload(
-        "analogias_atributos", "Paracérebro", {}, [], canon="sys",
-        sense="O paracérebro é o cérebro extrafísico do psicossoma.",
-    )
-    assert attrs["natureza"] == "ser"
-    assert attrs["content"] == "- **Cosmovisão:** Decorre: manifestação do ser [T2]"
+def test_artigo_das_definicoes_respeita_o_genero():
+    from app import prompts
 
-    # 2. Negação artificial em Antagônicos sai mesmo com citação
-    lines, removed = prompts.typed_lines("analogias_antagonicos", [
-        {"termo": "Não-proéxis", "tipo": "opoe", "explicacao": "x [T1]"},
-        {"termo": "Ausência de discernimento", "tipo": "bloqueia", "explicacao": "y [T2]"},
-        {"termo": "Apatia existencial", "tipo": "bloqueia", "explicacao": "impede a proéxis [T3]"},
-    ], "processo")
-    assert removed == 2 and lines == ["- **Apatia existencial:** Bloqueia: impede a proéxis [T3]"]
-
-    # 3. Artigo gramatical feminino/masculino em definições nucleares respeita o gênero do termo
     assert prompts.fix_article("O *decantação* é o processo depurador.", "decantação").startswith("A *decantação*")
     assert prompts.fix_article("A *paracérebro* é o cérebro extrafísico.", "paracérebro").startswith("O *paracérebro*")
-
-    # 4. Registro único mantém coerência total de grupo e leitura
-    assert SimpleNamespace(key="desambiguacao").key in blocks.CARDS

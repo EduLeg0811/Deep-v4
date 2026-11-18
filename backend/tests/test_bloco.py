@@ -18,45 +18,10 @@ class _Run:
         self.r, self.bank, self.feed_lock = {}, _Bank(), threading.Lock()
 
 
-def test_adaptadores_levam_cada_card_ao_seu_bloco_e_conferem_as_citacoes():
-    run = _Run()
-    bloco.capture(run, "termo", "descritores", {"_json": {"itens": [
-        {"descritor": "lúcido", "tipo": "Qualificador", "explicacao": "é lúcido [T1]"},
-        {"descritor": "ético", "tipo": "Axiológico", "explicacao": "é ético [T2]"},
-        {"descritor": "inventado", "tipo": "Funcional", "explicacao": "sem base [T9]"}]}})
-    bloco.capture(run, "termo", "analogias_antagonicos", {"_json": {"itens": [
-        {"termo": "oposto", "tipo": "opoe", "explicacao": "o avesso [T3]"},
-        {"termo": "trava", "tipo": "bloqueia", "explicacao": "impede [T1]"}]}, "focus": ["T3"]})
-    bloco.capture(run, "termo", "casuistica", {"_json": {"itens": [{"caso": "caso", "explicacao": "x [T2]"}]},
-                                               "error": "falhou"})
-    b = run.r["blocos"]["termo"]
-    assert b["caracterologia"]["itens"][0]["rotulo"] == "qualificador"
-    assert len(b["caracterologia"]["itens"]) == 1  # o [T9] não existe: o item sai
-    assert b["cosmoeticologia"]["itens"][0]["citacoes"] == ["T2"]
-    assert b["antonimologia"]["itens"][0]["titulo"] == "Oposto" and b["antonimologia"]["base"] == ["T3"]
-    assert b["criteriologia"]["itens"][0]["rotulo"] == "impede"  # o que bloqueia sai da Antonimologia
-    assert "exemplologia" not in b  # card com erro não vira bloco
-
-
-def test_card_refeito_substitui_os_itens_que_deu():
-    run = _Run()
-    for txt in ("primeira [T1]", "refeita [T2]"):
-        bloco.capture(run, "t", "autopesquisa", {"_json": {"itens": [{"criterio": "c", "pergunta": txt}]}})
-    its = run.r["blocos"]["t"]["autopesquisa"]["itens"]
-    assert [i["texto"] for i in its] == ["refeita [T2]"] and its[0]["tipo"] == "orientacao"
-
-
-def test_desambiguacao_pula_o_proprio_termo():
-    rows = bloco._from_card("desambiguacao", {"acepcoes": [{"termos": [
-        {"termo": "termo", "diferenca": "o próprio [T1]"},
-        {"termo": "vizinho", "nao_e": "não é o vizinho", "diferenca": "difere em X [T2]"}]}]}, {"T1", "T2"})
-    assert [(b, i["titulo"], i["rotulo"]) for b, i in rows] == [("desambiguacao", "Vizinho", "vizinho")]
-
-
 def test_bases_pela_ficha_so_com_T_e_relevancia_e_no_teto():
     rows = [{"T": f"T{i}", "rel": 3.0, "nota": i, "blocos": ["campos"]} for i in range(1, 20)]
     rows += [{"T": None, "rel": 4.0, "blocos": ["taxologia"]}, {"T": "T99", "rel": 2.0, "blocos": ["taxologia"]}]
-    bases = bloco.bases_from_shadow(rows)
+    bases = bloco.bases_da_ficha(rows)
     assert len(bases["campos"]) == POR_ID["campos"].teto and bases["campos"][0] == "T19"  # empate: a nota de hoje
     assert bases["taxologia"] == ["T99"]  # a relevância 2 completa a base que não chegou ao mínimo
 
@@ -66,10 +31,10 @@ def test_base_fraca_completada_so_ate_o_minimo():
     rows = [{"T": "T1", "rel": 3.0, "blocos": ["caracterologia"]}]
     rows += [{"T": f"T{i}", "rel": 2.0, "nota": i, "blocos": ["caracterologia"]} for i in range(2, 12)]
     rows += [{"T": "T50", "rel": 1.5, "blocos": ["caracterologia"]}]
-    b = bloco.bases_from_shadow(rows)["caracterologia"]
+    b = bloco.bases_da_ficha(rows)["caracterologia"]
     assert b[0] == "T1" and len(b) == mn and "T50" not in b
     forte = [{"T": f"T{i}", "rel": 3.0, "blocos": ["caracterologia"]} for i in range(1, mn + 1)]
-    assert bloco.bases_from_shadow(forte + rows[1:])["caracterologia"] == [f"T{i}" for i in range(1, mn + 1)]
+    assert bloco.bases_da_ficha(forte + rows[1:])["caracterologia"] == [f"T{i}" for i in range(1, mn + 1)]
 
 
 def test_bloco_que_volta_vazio_e_pedido_de_novo_sozinho(monkeypatch):
@@ -130,6 +95,18 @@ def test_bloco_nao_pertinente_nao_e_redigido(monkeypatch):
     assert out["stats"]["pertinencia"] == {"efeitologia": 0.1}
 
 
+def test_lente_do_orquestrador_vai_ao_bloco_no_lote(monkeypatch):
+    users = []
+    monkeypatch.setattr(ms, "llm", lambda s, u, **kw: users.append(u) or json.dumps(
+        {b: {"itens": [], "sintese": ""} for b in kw["response_schema"]["required"]}))
+    rows = [{"T": "T1", "rel": 4.0, "nota": 9, "blocos": ["definologia"]}]
+    bloco.produce_new("t", "s", rows, {"T1": "x"}, {}, ids=["definologia", "desambiguacao"], pertinente=False,
+                      bases_extra={"desambiguacao": ["T1"]}, lentes={"desambiguacao": "a confusão com a Psicologia"})
+    desamb = next(u for u in users if "BLOCO desambiguacao" in u)
+    assert "Nesta pesquisa: a confusão com a Psicologia" in desamb
+    assert not any("Nesta pesquisa" in u for u in users if "BLOCO definologia" in u)
+
+
 def test_cards_de_lingua_e_o_apoio_viram_blocos_em_markdown():
     run = _Run()
     run.term = "t"
@@ -152,9 +129,43 @@ def test_scrub_tira_o_json_que_sobrou():
     assert "_json" not in r["modules"]["a"] and "_json" not in r["parts"][0]["modules"]["b"]
 
 
-def test_cards_em_markdown_viram_bloco_pelas_linhas():
-    run = _Run()
-    bloco.capture(run, "t", "analogias_parafatos",
-                  {"content": "- **Projeção lúcida:** acompanha o conceito [T1]\n- **Sem citação:** nada"})
-    its = run.r["blocos"]["t"]["parafatologia"]["itens"]
-    assert [(i["titulo"], i["citacoes"]) for i in its] == [("Projeção lúcida", ["T1"])]
+def test_o_nucleo_sai_assim_que_o_lote_dele_volta(monkeypatch):
+    """1.6.002: a Relação, as Tabelas e o Grafo leem o núcleo durante a pesquisa (on_nucleo), antes dos outros lotes."""
+    seen = []
+
+    def llm(system, user, **kw):
+        ids = kw["response_schema"]["required"]
+        seen.append(("lote", ids))
+        return json.dumps({b: {"itens": [{"titulo": "x", "texto": "diz [T1]", "tipo": "descricao", "rotulo": ""}],
+                               "sintese": "o que é [T1]" if b == "definologia" else ""} for b in ids})
+
+    monkeypatch.setattr(ms, "llm", llm)
+    monkeypatch.setattr(ms, "decide", lambda inp, qs, **k: [{"name": q["name"], "probability": 0.9} for q in qs])
+    rows = [{"T": "T1", "rel": 4.0, "nota": 9, "blocos": ["definologia", "efeitologia"]}]
+    bloco.produce_new("t", "s", rows, {"T1": "x"}, {"llmCache": False}, ids=["definologia", "efeitologia"],
+                      on_nucleo=lambda b: seen.append(("nucleo", sorted(b))))
+    assert seen == [("lote", ["definologia"]), ("nucleo", ["definologia"]), ("lote", ["efeitologia"])]
+    # quem lê o núcleo e falha não derruba os blocos
+    out = bloco.produce_new("t", "s", rows, {"T1": "x"}, {"llmCache": False}, ids=["definologia"],
+                            on_nucleo=lambda b: 1 / 0)
+    assert out["blocos"]["definologia"]["itens"]
+
+
+def test_ficha_pontua_os_relacionais_na_primeira_etapa(monkeypatch):
+    """1.6.003: as perguntas dos relacionais vão na 1ª etapa, só nos trechos das camadas que eles aceitam; vale a maior."""
+    from app import ficha
+
+    asked = []
+
+    def decide(inp, qs, **k):
+        asked.extend(q["name"] for q in qs)
+        return [{"name": q["name"], "type": "score", "score": 3.0 if q["name"].endswith("_1") else 1.0}
+                if q["type"] == "score" else {"name": q["name"], "probability": 0.2} for q in qs]
+
+    monkeypatch.setattr(ms, "decide", decide)
+    assert ficha.relacionais_do_trecho("vizinhanca", ["desambiguacao"]) == []
+    assert ficha.relacionais_do_trecho(None, ["desambiguacao", "efeitologia"]) == ["desambiguacao"]
+    out = ficha.ficha("t", "s", [{"n": 1, "text": "a"}, {"n": 2, "text": "b"}], blocos=False,
+                      relac={1: ["desambiguacao", "antonimologia"]}, lentes={"desambiguacao": "na área X"})
+    assert out["fichas"][1]["relac"] == {"desambiguacao": 3.0, "antonimologia": 1.0}
+    assert "relac" not in out["fichas"][2] and not any(x.startswith("x2_") for x in asked)

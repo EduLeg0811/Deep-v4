@@ -16,8 +16,8 @@ Abas e o que a pesquisa faz com cada instrução:
 - vitrines: `foco`, a lente das notas dos verbetes sugeridos e das pensatas.
 - perguntas: `lista`, as perguntas que a pesquisa responde: a Decisions dá a cada trecho da base uma nota por pergunta,
   e o card da relação (ou o do foco) recebe, para cada uma, os trechos que a respondem.
-- blocos: `lentes`, uma frase por bloco ideativo (Desambiguação, Especialidades, Analogias), que orienta a triagem por
-  bloco num conceito visto por uma área, num contexto ou numa pergunta (a pergunta do bloco segue a mesma).
+- blocos (a chave de sempre): `lentes`, uma frase por base temática (Desambiguação, Especialidades, Analogias), que
+  orienta a triagem num conceito visto por uma área, num contexto ou numa pergunta (a pergunta do card segue a mesma).
 Terminologia e Família ficam só com a tabela: no benchmark o diretor as deixava sempre iguais.
 """
 from __future__ import annotations
@@ -43,19 +43,15 @@ MAX_PRIORITIES = 8
 MAX_NEIGHBORS = 30  # vizinhos de cada conceito mostrados ao diretor
 MIN_LIFT = 3.0  # ligação mínima (vezes acima do acaso): abaixo, palavras gerais («técnica», «efeito»)
 MAX_QUESTIONS = 4
-LENS_BLOCKS = ("desambiguacao", "especialidades", "analogias_campos", "analogias_parafatos", "analogias_atributos",
-               "analogias_antagonicos")  # os blocos da triagem (blocks.BLOCKS)
+# os blocos com lente (1.6.003): os relacionais, que a 1ª etapa da ficha pontua e os lotes redigem com a lente, e as
+# Especialidades (a triagem das Relações Interdisciplinares, tematica.TEMATICAS)
+LENS_BLOCKS = ("desambiguacao", "antonimologia", "autopesquisa", "especialidades")
 LENS_KINDS = ("area", "contexto", "pergunta")  # leituras em que as lentes valem (um conceito com recorte)
 OBJECTIVE_LABEL = "Objetivo da pesquisa:"
-TABS = ("terminologia", "neologia", "familia", "compreensao", "interrelacoes", "semantica", "vitrines", "perguntas", "blocos",
-        "cards")
-# os cards de conteúdo que o diretor pode pular, com o motivo (ADR 0002, decisão 9); nunca o dossiê, a Relação, o Foco
-SKIPPABLE = ("sinonimologia", "desambiguacao", "especialidades", "analogias_campos", "analogias_parafatos",
-             "analogias_atributos", "analogias_antagonicos")
-MAX_SKIP = 4
+TABS = ("terminologia", "neologia", "familia", "compreensao", "interrelacoes", "semantica", "vitrines", "perguntas", "blocos")
 TAB_LABELS = {"terminologia": "Terminologia", "neologia": "Neologia", "familia": "Família Léxica", "compreensao": "Compreensão",
               "interrelacoes": "Interrelações", "semantica": "Busca semântica", "vitrines": "Verbetes e Pensatas",
-              "perguntas": "Perguntas", "blocos": "Lentes dos blocos", "cards": "Cards pulados"}
+              "perguntas": "Perguntas", "blocos": "Lentes dos blocos"}
 
 
 def table(plan: dict[str, Any] | None, term: str, parts: list[str]) -> dict[str, Any]:
@@ -100,8 +96,7 @@ def table(plan: dict[str, Any] | None, term: str, parts: list[str]) -> dict[str,
         "perguntas": {"lista": questions,
                       "porque": "As perguntas da leitura da consulta: cada uma recebe os trechos da base que a respondem."
                       if questions else "Sem perguntas na leitura da consulta."},
-        "blocos": {"lentes": {}, "porque": "Os blocos fazem as suas perguntas de sempre à base."},
-        "cards": {"pular": [], "porque": "Todos os cards de conteúdo rodam."},
+        "blocos": {"lentes": {}, "porque": "Os blocos fazem as suas perguntas de sempre à canônica."},
     }
     for v in t.values():
         v["origem"] = "tabela"
@@ -150,14 +145,8 @@ Abas:
   Para cada bloco que o recorte muda, uma frase curta que diz o que, NESTA pesquisa, o bloco deve procurar nos trechos
   (ex.: área Psicologia, especialidades: «a ligação do conceito com a Psicologia e os conceitos psicológicos»); vazio
   onde o bloco segue como sempre. Blocos: desambiguacao (o que o conceito não é, com o que se confunde),
-  especialidades (áreas de fora da Conscienciologia), analogias_campos (especialidades da Conscienciologia),
-  analogias_parafatos (fenômenos), analogias_atributos (trafores e posturas: pré-requisito ou efeito),
-  analogias_antagonicos (o que se opõe ao conceito).
-- cards.pular: os cards que não servem a ESTA consulta e só gastariam a chamada, cada um com o motivo (uma frase).
-  Quase sempre vazio: pule só o que a leitura torna claramente irrelevante. Só destes: sinonimologia (outros nomes do
-  conceito), desambiguacao, especialidades e os blocos acima das analogias. Nunca pule 'especialidades' só porque o termo
-  é neologismo da Conscienciologia (conceitos conscienciológicos têm diálogos interdisciplinares férteis fora do corpus);
-  só pule 'especialidades' se a própria consulta já restringiu toda a pesquisa a uma única área externa específica. No máximo 4. A pessoa pode gerá-lo depois.
+  antonimologia (o oposto do conceito e o que o bloqueia), autopesquisa (perguntas e critérios de autavaliação),
+  especialidades (áreas de fora da Conscienciologia, nas Relações Interdisciplinares).
 Em cada aba, `porque`: uma frase curta, em português, dizendo por que essa escolha serve à consulta.
 A Compreensão sempre abre com a definição da consulta (regra fixa, decidida fora daqui): o objetivo trata do que ela
 estuda depois da definição, sem excluí-la.
@@ -171,8 +160,6 @@ SCHEMA = _obj({
     "vitrines": _obj({"foco": {"type": "string"}, **_TAB}),
     "perguntas": _obj({"lista": {"type": "array", "items": {"type": "string"}}, **_TAB}),
     "blocos": _obj({**{k: {"type": "string"} for k in LENS_BLOCKS}, **_TAB}),
-    "cards": _obj({"pular": {"type": "array", "items": _obj({"card": {"type": "string"}, "motivo": {"type": "string"}})},
-                   **_TAB}),
 })
 DIRECTED = tuple(SCHEMA["properties"])  # as abas em que o diretor decide
 
@@ -285,12 +272,6 @@ def review(data: dict[str, Any] | None, base: dict[str, Any], plan: dict[str, An
         raw_b = data.get("blocos") or {}
         lenses = {k: v for k in LENS_BLOCKS if 15 <= len(v := _clean(raw_b.get(k), 300))}
         take("blocos", "lentes", lenses, bool(lenses))
-    # cards pulados: só os de SKIPPABLE, cada um com o motivo
-    raw_s = (data.get("cards") or {}).get("pular")
-    skip = [{"card": x["card"], "motivo": m} for x in (raw_s if isinstance(raw_s, list) else [])
-            if isinstance(x, dict) and x.get("card") in SKIPPABLE and len(m := _clean(x.get("motivo"), 240)) >= 10]
-    skip = list({x["card"]: x for x in skip}.values())[:MAX_SKIP]
-    take("cards", "pular", skip, bool(skip))
     if accepted:
         out["fonte"] = "diretor"
     return out

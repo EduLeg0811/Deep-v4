@@ -4,7 +4,7 @@ import { toggleTabRows, type CadernoRow } from "./CadernoView";
 const sample = (): CadernoRow[] => [
   { id: "sist:definologia", label: "Definologia", tab: "sist", tabLabel: "Sistematização", hint: "", on: true },
   { id: "sist:caracterologia", label: "Caracterologia", tab: "sist", tabLabel: "Sistematização", hint: "", on: true },
-  { id: "lexexp:lo", label: "Léxico de Ortopensatas", tab: "lexexp", tabLabel: "Léxica expandida", hint: "", on: true },
+  { id: "lexexp:lo", label: "Léxico de Ortopensatas", tab: "expandida", tabLabel: "Léxica expandida", hint: "", on: true },
 ];
 
 describe("CadernoView.toggleTabRows", () => {

@@ -7,8 +7,6 @@ from typing import Any, Callable
 from .prompts_common import (
     CITE_REMINDER,
     CITE_REMINDER_JSON,
-    COMP_ITEMS,
-    COVERAGE_RULE,
     _TEXT,
     _bold_line,
     _cap,
@@ -31,7 +29,6 @@ def module_task(key: str, term: str, extra: str = "", focus: list[str] | None = 
     json_out = key in JSON_CARDS
     return (f"TAREFA: {str(spec['label']).upper()}\n\n{task_text(key, json_out)}\n\n{fn(term, '')}{extra}"
             + ((CITE_REMINDER_JSON if json_out else CITE_REMINDER) if cite else "") + focus_line(focus or []))
-
 
 
 # ---------------------------------------------------------------------------
@@ -136,36 +133,6 @@ Formato exato de saída:
 10. **{Sinônimo 10}** [(neossinônimo) se for neologismo do corpus] [T#]""",
         "user": lambda term, ctx: with_context(f"Termo: {term}", ctx),
     },
-    "desambiguacao": {
-        "cite": True,
-        "label": "Desambiguação",
-        "system": """Tarefa: produzir uma nota técnica de desambiguação do TERMO frente às palavras, aos conceitos e aos fenômenos PRÓXIMOS: qual usar, em que sentido, e as NUANCES que os separam. Na Conscienciologia, noções vizinhas raramente são a mesma coisa: guardam diferenças de grau, de veículo, de condição, de dimensão, de causa ou de efeito, e essas nuances são o centro deste card. Ele é o ÚNICO lugar da Compreensão que diz o que o conceito não é (o dossiê não tem mais seção de distinções): para cada noção vizinha, o critério curto do que o termo não é, a nuance que os separa e o VIÉS de leitura (o engano de tomar um pelo outro).
-
-Diretrizes:
-1. Se o termo tiver acepção conscienciológica e sentido geral comum, separe o sentido convencional da acepção técnica no paradigma consciencial. Num neologismo sem sentido comum (paracérebro, holopensene), o contraste é com a palavra-base de que ele deriva (cérebro, pensamento): diga a diferença entre as duas.
-2. Discrimine o termo do que passa no TESTE DO TERMO PRÓXIMO: um leitor usaria um no lugar do outro, ou os confundiria. Entram as palavras (quase-sinônimos, formas parecidas, a sigla e a forma por extenso, termos da mesma família usados em sentido vizinho, como o adjetivo e o nome da especialidade) e os conceitos e fenômenos vizinhos que os trechos aproximam do termo (o veículo que o contém, a faculdade que ele exerce, o fenômeno que ele produz, a condição em que ele aparece). Um termo só relacionado, sem risco de confusão (outra prática, algo que o termo dispensa ou combate), não entra. Quando vierem FORMAS CANDIDATAS, passe cada uma pelo teste: as que passam e têm trecho na base entram.
-3. Não iguale a priori o que é próximo: «A, ou seja, B» e «A é B» entre a essência e um atributo é analogia ou continência, não sinonímia. Só trate dois nomes como o mesmo quando o trecho os iguala de fato («também chamado de…», «em geral chamada de…»), e mesmo então diga o matiz de cada nome.
-4. Para cada acepção tratada (máximo 3; poucas e certas valem mais), três blocos:
-   - SENTIDO: a descrição nuclear sucinta e o contraste com o sentido comum da palavra (ou, no neologismo, com a palavra-base), em uma ou duas frases. A palavra-base dita aqui não se repete como termo próximo, salvo se um trecho trouxer uma nuance que vá além desse contraste.
-   - TERMOS PRÓXIMOS: o termo consultado (o significado e o uso distintivo) e cada termo próximo que passa no teste (sem nenhum, a acepção fica só com o termo). Em cada próximo: o que o termo NÃO é frente a ele, em uma frase; a NUANCE que os separa (grau, veículo, condição, dimensão, causa, efeito, continência), específica do vizinho (não serve a qualquer outro: o que o trecho diz dele, como a faculdade que ele exerce) e SEMPRE com a citação [T#] do trecho que a sustenta; sem trecho que diga a nuance, o vizinho não entra; e o VIÉS de leitura (o engano típico de tomá-lo pelo termo, e o que se perde com isso).
-   - "Contraste essencial": critério prático de escolha.
-5. Cada noção vizinha aparece uma vez só, na acepção em que se confunde com o termo; o que se OPÕE ao conceito (trafar, bloqueio, contrário) é do card «Antagônicos e Contrapontos» e não entra.
-
-Regras: não invente sentidos improváveis; sem preâmbulos; sem marcadores 【...】; não comente a base nem o que ela traz ou não traz («a base não fornece…»): o card fala do termo.""",
-        "markdown": """Formato:
-### 1. {descrição sucinta da acepção}
-
-**Sentido:** {o contraste com o sentido comum ou com a palavra-base}
-
-**Termos próximos:** {termo afim 1}, {termo afim 2}
-
-- **{termo}:** {significado e uso distintivo}
-- **{termo afim 1}:** {o que o termo não é frente a ele} *Nuance:* {o que os separa} *Viés:* {o engano de tomá-lo pelo termo}
-- **{termo afim 2}:** {o que o termo não é frente a ele} *Nuance:* {o que os separa} *Viés:* {o engano de tomá-lo pelo termo}
-
-**Contraste essencial:** {critério de distinção}""",
-        "user": lambda term, ctx: with_context(f"Termo a desambiguar: {term}", ctx),
-    },
     "especialidades": {
         "cite": True,
         "label": "Relações Interdisciplinares",
@@ -242,61 +209,6 @@ Critérios rigorosos de pertinência e naturalidade:
 ...""",
         "user": lambda term, ctx: with_bridge(f"Termo: {term}", ctx),
     },
-    "descritores": {
-        "cite": True,
-        "label": "Descritores",
-        "system": f"""Tarefa: extrair os DESCRITORES conceituais associados ao TERMO nos trechos da base (até o teto indicado; o teto é limite, não meta).
-
-O que é um DESCRITOR neste card:
-- É o sintagma descritivo, epíteto técnico, qualificador essencial, predicado definicional curto ou fórmula caracterizadora que o autor emprega no corpus para qualificar ou descrever O QUE o termo é, COMO ele se caracteriza ou QUAL o seu estatuto funcional/cosmoético.
-- Exemplos ilustrativos (para «Paradireito»): «Medida jurídica da Humanidade e da Para-Humanidade», «Direito sem prestidigitações», «Código Pessoal de Cosmoética da Consciex Livre», «Orientação da Parajurisprudência da Comunex Evoluída», «Dever de acertar», «Exclusão da criminalidade desde a mais sutil», «Ordenamento jurídico do Cosmos», «Fluxo cosmoético e sincrônico do Cosmos», «Pensenizações justas, íntegras e retas».
-
-Classifique cada descritor em exatamente um dos 4 tipos:
-- «Definicional»: predicado ou gênero próximo que sintetiza a natureza ou essência do conceito (ex.: «Medida jurídica da Para-Humanidade», «Ordenamento jurídico do Cosmos»);
-- «Qualificador»: epíteto, binômio/trinômio adjetival ou propriedade intrínseca que qualifica o conceito (ex.: «Direito sem prestidigitações», «Pensenizações justas, íntegras e retas»);
-- «Funcional»: papel operativo, função prática ou efeito estrutural exercido pelo conceito (ex.: «Orientação da Parajurisprudência da Comunex Evoluída», «Exclusão da criminalidade»);
-- «Axiológico»: princípio evolutivo, critério cosmoético ou valor regente associado ao conceito (ex.: «Dever de acertar», «Fluxo cosmoético e sincrônico do Cosmos»).
-
-Regras de fronteira (o que NÃO entra):
-- NÃO repita o próprio termo isolado nem meras siglas/sinônimos nominais estritos sem carga descritiva (que pertencem ao card Sinonimologia);
-- NÃO liste outros conceitos externos soltos que apenas coocorrem no parágrafo sem qualificar nem descrever o termo (que pertencem a Termos Associados);
-- {COVERAGE_RULE}
-- Cada item deve ser sustentado literalmente por pelo menos um trecho [T#] da base.""",
-        "markdown": """Formato de saída:
-- **{Descritor 1}** ({Definicional | Qualificador | Funcional | Axiológico}): {explicação concisa de uma frase} [T#]
-- **{Descritor 2}** ({tipo}): {explicação concisa de uma frase} [T#]""",
-        "user": lambda term, ctx: with_context(f"Termo: {term}", ctx),
-    },
-    "casuistica": {
-        "cite": True,
-        "label": "Casuística e Exemplos",
-        "system": f"""Tarefa: extrair os EXEMPLOS CONCRETOS, fatos históricos, casos práticos intrafísicos, personalidades-exemplo ou situações ilustrativas associadas ao TERMO nos trechos da base (até o teto indicado; o teto é limite, não meta).
-
-Critérios:
-- Inclua apenas casos concretos, fatos, situações práticas, exemplos históricos ou biográficos citados nos trechos para ilustrar a vivência ou aplicação do conceito (o que é fenômeno parapsíquico/extrafísico vai no card «Parafatos e Fenômenos Correlatos»; não repita abstrações genéricas).
-- Cada item tem o título curto do caso ou exemplo em negrito e uma frase objetiva explicando como ele ilustra o conceito na prática.
-- {COVERAGE_RULE}
-- Cada item deve ser sustentado literalmente por pelo menos um trecho [T#] da base.""",
-        "markdown": """Formato de saída:
-- **{Caso ou exemplo 1}:** {explicação objetiva de como ilustra o conceito} [T#]
-- **{Caso ou exemplo 2}:** {explicação objetiva} [T#]""",
-        "user": lambda term, ctx: with_context(f"Termo: {term}", ctx),
-    },
-    "autopesquisa": {
-        "cite": True,
-        "label": "Autopesquisa e Conscienciometria",
-        "system": f"""Tarefa: extrair as PERGUNTAS DE AUTOPESQUISA, critérios diagnósticos, indicadores de autavaliação ou parâmetros conscienciométricos associados ao TERMO nos trechos da base (até o teto indicado; o teto é limite, não meta).
-
-Critérios:
-- Extraia questionamentos autorreflexivos, critérios de autoavaliação, testes práticos ou indicadores objetivos que permitam à conscin aferir a própria vivência, maturidade ou coerência quanto ao conceito.
-- Cada item traz o foco/critério em negrito e a pergunta ou parâmetro prático sustentado pelo trecho.
-- {COVERAGE_RULE}
-- Cada item deve ser sustentado literalmente por pelo menos um trecho [T#] da base.""",
-        "markdown": """Formato de saída:
-- **{Critério ou indicador 1}:** {pergunta norteadora ou parâmetro de autopesquisa} [T#]
-- **{Critério ou indicador 2}:** {pergunta norteadora ou parâmetro} [T#]""",
-        "user": lambda term, ctx: with_context(f"Termo: {term}", ctx),
-    },
 }
 
 # ---------------------------------------------------------------------------
@@ -310,44 +222,7 @@ TRANSLATION_LANGS = [("ingles", "Inglês"), ("espanhol", "Espanhol"), ("frances"
 _SCRIPT_LANGS = {"chines", "grego", "sanscrito"}  # escrita original e transliteração
 
 
-
 _MISPLACED_CITE = re.compile(r"\s*\[T\d+(?:\s*[,;]\s*T?\d+)*\]")
-
-
-def _vies(t: dict[str, Any]) -> str:
-    """O viés de leitura de um termo próximo, depois da nuance (1.4.222): « *Viés:* …»."""
-    v = _MISPLACED_CITE.sub("", str(t.get("vies") or "")).strip()
-    return f" *Viés:* {v}" if v else ""
-
-
-def _near_line(t: dict[str, Any]) -> str:
-    """Um termo da Desambiguação. 1.4.223 (a união com as Distinções importantes): no termo próximo, o que o termo não
-    é frente a ele, depois « *Nuance:* …» e « *Viés:* …»; sem o «não é» (resposta antiga), a nuance abre o item."""
-    nao, dif = str(t.get("nao_e") or "").strip(), str(t.get("diferenca") or "").strip()
-    line = _bold_line(t["termo"], nao or dif)
-    if not line:
-        return ""
-    return line + (f" *Nuance:* {dif}" if nao and dif else "") + _vies(t)
-
-
-def _desambiguacao_md(data: dict[str, Any]) -> str:
-    out = []
-    for i, ac in enumerate((data.get("acepcoes") or [])[:3], start=1):
-        termos = [t for t in ac.get("termos") or [] if str(t.get("termo") or "").strip()]
-        desc = str(ac.get("descricao") or "").strip()
-        if not desc or not termos:
-            continue
-        # o primeiro é o termo consultado: «Termos próximos» lista só os afins (1.4.219; antes, o termo também)
-        near = [str(t["termo"]).strip() for t in termos[1:] if _norm_word(t["termo"]) != _norm_word(termos[0]["termo"])]
-        sentido = str(ac.get("sentido") or "").strip()
-        lines = [x for x in (_near_line(t) for t in termos) if x]
-        block = [f"### {i}. {_cap(desc)}", *([f"**Sentido:** {sentido}"] if sentido else []),
-                 *(["**Termos próximos:** " + ", ".join(near)] if near else []), *(["\n".join(lines)] if lines else [])]
-        contraste = _MISPLACED_CITE.sub("", str(ac.get("contraste") or "")).strip()
-        if contraste:
-            block.append(f"**Contraste essencial:** {contraste}")
-        out.append("\n\n".join(block))
-    return "\n\n".join(out)
 
 
 INTERDISCIPLINARY_MAX = 10
@@ -417,52 +292,8 @@ def _cognatos_md(data: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-DESCRITOR_TIPOS = ("Definicional", "Qualificador", "Funcional", "Axiológico")
-
-
-def _descritores_md(data: dict[str, Any]) -> str:
-    lines = []
-    for it in (data.get("itens") or [])[:COMP_ITEMS * 2]:
-        desc = _cap(str(it.get("descritor") or "").strip().rstrip(":"))
-        tipo = str(it.get("tipo") or "").strip()
-        expl = _sentence(it.get("explicacao"))
-        if not desc or not expl:
-            continue
-        tag = f" ({tipo})" if tipo in DESCRITOR_TIPOS else ""
-        lines.append(f"- **{desc}**{tag}: {_lower_start(expl)}.")
-    return "\n".join(lines)
-
-
-def _casuistica_md(data: dict[str, Any]) -> str:
-    lines = []
-    for it in (data.get("itens") or [])[:COMP_ITEMS]:
-        line = _bold_line(it.get("caso"), it.get("explicacao"))
-        if line:
-            lines.append(line)
-    return "\n".join(lines)
-
-
-def _autopesquisa_md(data: dict[str, Any]) -> str:
-    lines = []
-    for it in (data.get("itens") or [])[:COMP_ITEMS]:
-        line = _bold_line(it.get("criterio"), it.get("pergunta"))
-        if line:
-            lines.append(line)
-    return "\n".join(lines)
-
-
 _TRANSLATION = _obj({"traducao": _TEXT, "transliteracao": _TEXT})
 JSON_CARDS: dict[str, dict[str, Any]] = {
-    "desambiguacao": {
-        "fields": """Campos da resposta (JSON):
-"acepcoes": 1 a 3 itens {"descricao": descrição sucinta da acepção; "sentido": o contraste com o sentido comum da palavra (no neologismo, com a palavra-base), em uma ou duas frases; "termos": 1 a 7 itens {"termo": o termo consultado (primeiro) e cada palavra, conceito ou fenômeno próximo que passa no teste; "nao_e": em cada próximo, o que o termo NÃO é frente a ele, em uma frase; no termo consultado, vazio; "diferenca": no termo consultado, o significado e o uso distintivo; em cada próximo, a nuance que os separa, específica dele e sempre com a citação [T#]; "vies": em cada próximo, o viés de leitura (o engano de tomá-lo pelo termo e o que se perde); no termo consultado, vazio}; "contraste": critério prático de distinção (o «contraste essencial»)}
-Os campos "nao_e", "diferenca" e "vies" começam com letra minúscula (salvo nome próprio ou sigla); as citações [T#] vão no fim do texto do campo que vem da base (o sentido comum da palavra, "vies" e "contraste" ficam sem citação [T#]).""",
-        "schema": _obj({"acepcoes": _items({"descricao": _TEXT, "sentido": _TEXT,
-                                            "termos": _items({"termo": _TEXT, "nao_e": _TEXT, "diferenca": _TEXT,
-                                                              "vies": _TEXT}),
-                                            "contraste": _TEXT})}),
-        "render": _desambiguacao_md,
-    },
     "especialidades": {
         "fields": """Campos da resposta (JSON):
 "areas": 1 a 10 itens, na ordem pedida {"area": nome da área (a primeira, «Conscienciologia — especialidade»); "equivalente": o nome do conceito na área, ou vazio; "explicacao": explicação substantiva e concisa, sem ponto final; "autor": o autor da obra seminal; "obra": o título da obra, sem aspas nem itálico}
@@ -482,26 +313,6 @@ A "explicacao" começa com letra minúscula (salvo nome próprio ou sigla). Só 
         "schema": _obj({"cognatos": _items({"vocabulo": _TEXT, "nota": _TEXT})}),
         "render": _cognatos_md,
     },
-    "descritores": {
-        "fields": """Campos da resposta (JSON):
-"itens": até o teto {"descritor": expressão descritiva, epíteto técnico, qualificador ou predicado definicional curto, com letra maiúscula inicial; "tipo": "Definicional", "Qualificador", "Funcional" ou "Axiológico"; "explicacao": frase concisa explicando como o trecho aplica esse descritor ao termo, terminando obrigatoriamente com a citação [T#]}""",
-        "schema": _obj({"itens": _items({"descritor": _TEXT,
-                                         "tipo": {"type": "string", "enum": list(DESCRITOR_TIPOS)},
-                                         "explicacao": _TEXT})}),
-        "render": _descritores_md,
-    },
-    "casuistica": {
-        "fields": """Campos da resposta (JSON):
-"itens": até o teto {"caso": título curto do caso, exemplo concreto, fato histórico ou personalidade-exemplo, com letra maiúscula inicial; "explicacao": frase objetiva explicando como ilustra o conceito na prática, começando com letra minúscula e terminando com a citação [T#]}""",
-        "schema": _obj({"itens": _items({"caso": _TEXT, "explicacao": _TEXT})}),
-        "render": _casuistica_md,
-    },
-    "autopesquisa": {
-        "fields": """Campos da resposta (JSON):
-"itens": até o teto {"criterio": foco, indicador diagnóstico ou parâmetro de autopesquisa, com letra maiúscula inicial; "pergunta": pergunta norteadora de autopesquisa ou critério de autavaliação conscienciométrica, começando com letra minúscula e terminando com a citação [T#]}""",
-        "schema": _obj({"itens": _items({"criterio": _TEXT, "pergunta": _TEXT})}),
-        "render": _autopesquisa_md,
-    },
 }
 
 
@@ -513,194 +324,20 @@ def task_text(key: str, json_out: bool) -> str:
         return str(spec["system"])
     return f"{spec['system']}\n\n{JSON_CARDS[key]['fields'] if json_out else spec['markdown']}"
 
-# ---------------------------------------------------------------------------
-# Analogias: quatro módulos independentes, um por bloco da constelação analógica
-# ---------------------------------------------------------------------------
-ANALOGIAS_BLOCKS: dict[str, tuple[str, str]] = {
-    "analogias_campos": (
-        "Especialidades Conscienciológicas",
-        "especialidades da Conscienciologia e campos de pesquisa internos correlatos ao termo (ex.: outras especialidades conscienciológicas que o tratam ou dele dependem). "
-        "Não são áreas do conhecimento externas à Conscienciologia (isso é do painel \"Relações Interdisciplinares\"). "
-        "O \"termo\" é o nome da especialidade como o corpus o usa (neologismo, em geral terminado em -logia: "
-        "Mentalsomatologia, Projeciologia, Pensenologia, Mnemossomatologia), nunca paráfrase (\"Pesquisa do Mentalsoma\") "
-        "nem um conceito no lugar do campo (\"Holomemória\"). O primeiro item é sempre a ESPECIALIDADE PRINCIPAL "
-        "indicada (a ciência do próprio conceito); se a ESPECIALIDADE DO VERBETE vier indicada, ela é o segundo",
-    ),
-    "analogias_parafatos": (
-        "Parafatos e Fenômenos Correlatos",
-        "parafatos e fenômenos (parapsíquicos, projetivos, energéticos, perceptivos) observáveis ou vivenciáveis afins ao "
-        "termo. TESTE DO FENÔMENO, em cada item: dá para dizer que alguém vivencia, percebe ou observa <item>? Se não, "
-        "não entra: processos históricos, práticas, tarefas, mudanças sociais, efeitos genéricos e consequências não são "
-        "fenômenos, nem tipos de pensene ou traços do conceito. "
-        "A explicação diz se o fenômeno desencadeia, acompanha ou resulta do que o termo designa. Num conceito que é "
-        "um processo ou uma prática, entram só os fenômenos que o acompanham ou resultam dele, e poucos bastam. Um "
-        "fenômeno por item. Dois nomes viram um item só quando o PRÓPRIO trecho os iguala («em geral chamada de…»). "
-        "Fenômenos próximos não são a priori o mesmo: na Conscienciologia guardam nuances (grau, veículo, condição, "
-        "efeito); cada um fica no seu item, e a explicação diz o que o distingue do vizinho. Não são "
-        "contextos de uso nem práticas em que o termo aparece (isso é do card \"Contextos de uso no corpus\")",
-    ),
-    "analogias_atributos": (
-        "Atributos Conscienciais e Posturas",
-        "trafores, competências, posturas ou atitudes da consciência ligadas ao termo, em dois tipos: \"Predispõe:\" "
-        "(o traço é pré-requisito do termo ou o favorece) e \"Decorre:\" (o traço resulta do termo ou é desenvolvido "
-        "por ele). Considere a polaridade do Sentido (se o termo for nosográfico, «Predispõe:» aponta fatores predisponentes da parapatologia e «Decorre:» suas consequências íntimas; se homeostático, «Predispõe:» catalisa a prática e «Decorre:» qualifica o holopensene). Num conceito que é um SER, só \"Decorre:\": os traços e as capacidades que o ser manifesta ou "
-        "desenvolve (nada é pré-requisito da existência do ser). TESTE DO TRAÇO, em cada item: dá para dizer «a "
-        "consciência TEM ou É <termo>»? Se não, não entra. O item é um TRAÇO DA CONSCIÊNCIA (lucidez, maturidade, "
-        "cosmoética, autodiscernimento, abertismo), nunca prática, técnica, atividade, ação, ato mental ou projeto; "
-        "do trecho sobre uma prática, entra o traço que ela exige ou desenvolve, se o trecho o disser. Um traço por "
-        "item. O trecho precisa dizer a direção: \"Decorre:\" é o traço que a consciência manifesta ou desenvolve POR MEIO "
-        "do conceito; o que age SOBRE o conceito não é traço que decorre dele, e a relação vaga (\"é associado a\", "
-        "\"é relacionado a\") não basta. "
-        "Não são características do próprio conceito (card \"Características\")",
-    ),
-    "analogias_antagonicos": (
-        "Antagônicos e Contrapontos",
-        "o que se contrapõe ao termo, em dois tipos: \"Opõe:\" (o OPOSTO: noção contrária, antônimo do corpus "
-        "— inclua listas de Antonímia e Antagonismos — ou polaridade inversa; teste: <item> é o polo oposto ou avesso de <termo>) e "
-        "\"Bloqueia:\" (o que impede, atrasa, vulnerabiliza ou desvia o termo, e o que o termo combate ou elimina; teste: "
-        "<item> impede <termo>, ou <termo> combate/elimina <item>). Extraia tanto \"Opõe:\" quanto \"Bloqueia:\" até o teto pela polaridade do Sentido "
-        "(nosográfico: Opõe = trafor corretivo, Bloqueia = profilaxia; homeostático: Opõe = realidade/postura contrária, Bloqueia = trafares e assédios impeditivos). "
-        "O que o termo combate é sempre \"Bloqueia:\", nunca \"Opõe:\". Em SER/veículo estrito, só \"Opõe:\". Cada item traz o nome curto do corpus com [T#] e diz a oposição (não o que o item não é), "
-        "sem negações (\"Não-X\", \"Falta de X\") nem confusão com noções vizinhas (card \"Desambiguação\")",
-    ),
+# Os cards que saíram na 1.6.000 (ADR 0005; cards.SAIRAM): o conteúdo deles sai dos blocos. Ficam só os rótulos,
+# para ler as pesquisas antigas.
+SAIRAM_LABELS: dict[str, str] = {
+    "desambiguacao": "Desambiguação",
+    "descritores": "Descritores",
+    "casuistica": "Casuística e Exemplos",
+    "autopesquisa": "Autopesquisa e Conscienciometria",
+    "analogias_campos": "Especialidades Conscienciológicas",
+    "analogias_parafatos": "Parafatos e Fenômenos Correlatos",
+    "analogias_atributos": "Atributos Conscienciais e Posturas",
+    "analogias_antagonicos": "Antagônicos e Contrapontos",
 }
-
-
-# os blocos com dois tipos de item (1.4.212): o modelo diz o tipo de cada item num campo da resposta e a natureza do
-# conceito; o código põe o rótulo e a ordem (antes, o rótulo ia no texto da explicação, e o modelo errava o tipo)
-ANALOGIAS_LABELS = {"analogias_atributos": ("Predispõe", "Decorre"), "analogias_antagonicos": ("Opõe", "Bloqueia")}
-ANALOGIAS_TIPOS = {"analogias_atributos": ("predispoe", "decorre"), "analogias_antagonicos": ("opoe", "bloqueia")}
-NATUREZAS = ("ser", "qualidade", "processo", "fenomeno")
-SER_TIPO = {"analogias_atributos": "decorre", "analogias_antagonicos": "opoe"}  # o único tipo num conceito que é um ser
-NATUREZA_RULE = ('"natureza": o que o conceito é, decidido antes dos itens: "ser" (estritamente uma consciência ou '
-                 'um veículo de manifestação dela: consciência, conscin, consciex, amparador, psicossoma, mentalsoma; '
-                 'NUNCA classifique oficina, ofiex, técnica, sistema, código, direito ou ciência como "ser"), '
-                 '"qualidade" (traço, virtude, postura ou estado da consciência: lucidez, cosmoética), "processo" '
-                 '(prática, técnica, tarefa, oficina, sistema, norma, direito, especialidade ou mudança: recin, tenepes, '
-                 'ofiex, reurbex, proéxis, paradireito) ou "fenomeno" (parafenômeno ou ocorrência: projeção consciente, '
-                 'estado vibracional)')
-_LABEL_LEAD = re.compile(r"^\s*(?:Predisp[õo]e|Decorre|Op[õo]e|Bloqueia)\s*:\s*", re.I)
-
-
-def _analogia(key: str) -> ModuleSpec:
-    label, scope = ANALOGIAS_BLOCKS[key]
-    others = "; ".join(l for k, (l, _) in ANALOGIAS_BLOCKS.items() if k != key)
-    typed = key in ANALOGIAS_TIPOS
-    fmt = ("" if typed else ', cada um uma linha no formato\n  "- **{termo ou expressão-síntese}:** {explicação breve}" '
-           "(o negrito começa com letra maiúscula e termina com dois-pontos)")
-    return {
-        "label": label,
-        "cite": True,
-        "system": f"""Tarefa: para o TERMO informado, listar {scope}.
-
-Regras:
-- Até o TETO DE ITENS indicado abaixo, do mais ao menos relevante: o teto é limite, não meta (só os itens que passam no critério deste bloco){fmt}.
-- Este é um de quatro blocos de uma constelação analógica; os outros três cobrem: {others}. Não invente itens que pertençam claramente a esses outros blocos nem repita o próprio termo.
-- Sem listas genéricas, sem citações inventadas, sem marcadores 【...】, sem títulos nem preâmbulos.""",
-        # o formato em texto livre (a resposta é JSON: JSON_CARDS); task_text pede a chave
-        **({"markdown": ""} if typed else {}),
-        "user": lambda term, ctx: with_context(f"Termo: {term}", ctx),
-    }
-
-
-MODULES.update({k: _analogia(k) for k in ANALOGIAS_BLOCKS})
-
-
-_NEGATION_TERM = re.compile(
-    r"^\s*(?:n[aã]o[-\s]|aus[eê]ncia\s+d[aeo]s?\s+|falta\s+d[aeo]s?\s+|inexist[eê]ncia\s+d[aeo]s?\s+|"
-    r"car[eê]ncia\s+d[aeo]s?\s+|v[aá]cuo\s+d[aeo]s?\s+|priva[cç][aã]o\s+d[aeo]s?\s+|omiss[aã]o\s+d[aeo]s?\s+)",
-    re.I,
-)
-
-
-def typed_lines(key: str, items: list[dict[str, Any]], natureza: str) -> tuple[list[str], int]:
-    """As linhas do bloco de dois tipos, com o rótulo posto pelo código e na ordem dos tipos; num ser, só o tipo
-    dele (SER_TIPO). Em antagônicos, construções por negação («Não-X», «Ausência de X», «Falta de X») saem.
-    Devolve (linhas, itens que saíram pelo tipo)."""
-    first, second = ANALOGIAS_TIPOS[key]
-    names = dict(zip((first, second), ANALOGIAS_LABELS[key]))
-    rows: list[tuple[int, str]] = []
-    removed = 0
-    for it in items:
-        name = str(it.get("termo") or "").strip().rstrip(":")
-        if not name:
-            continue
-        if key == "analogias_antagonicos" and _NEGATION_TERM.match(name):
-            removed += 1
-            continue
-        tipo = it.get("tipo") if it.get("tipo") in names else first
-        if natureza == "ser" and tipo != SER_TIPO[key]:
-            removed += 1
-            continue
-        expl = _LABEL_LEAD.sub("", str(it.get("explicacao") or "").strip())
-        rows.append((0 if tipo == first else 1, f"- **{name[:1].upper() + name[1:]}:** {names[tipo]}: {expl}"))
-    return [line for _, line in sorted(rows, key=lambda r: r[0])], removed
-
-
-SER_EMPTY_NOTE = ("O conceito é um ser: este card só lista o tipo que cabe a um ser, e a base não trouxe nenhum item "
-                  "desse tipo.")
-
-
-def _typed_card(key: str) -> dict[str, Any]:
-    first, second = ANALOGIAS_TIPOS[key]
-    la, lb = ANALOGIAS_LABELS[key]
-    what = "o traço da consciência" if key == "analogias_atributos" else "o termo ou noção do corpus"
-
-    def items_of(data: dict[str, Any]) -> tuple[list[str], int]:
-        return typed_lines(key, data.get("itens") or [], str(data.get("natureza") or ""))
-
-    def meta(data: dict[str, Any]) -> dict[str, Any]:
-        lines, removed = items_of(data)
-        nat = str(data.get("natureza") or "")
-        return {**({"natureza": nat} if nat in NATUREZAS else {}), **({"tipoRemoved": removed} if removed else {}),
-                **({"note": SER_EMPTY_NOTE} if removed and not lines else {})}
-
-    return {
-        "fields": f"""Campos da resposta (JSON):
-{NATUREZA_RULE}.
-"itens": até o teto {{"termo": {what}, com letra maiúscula inicial; "tipo": "{first}" («{la}») ou "{second}" («{lb}»), um só, pelo teste do tipo; "explicacao": explicação breve, SEM o rótulo (o sistema o põe), com a citação [T#] do trecho que sustenta o item ao fim}}""",
-        "schema": _obj({"natureza": {"type": "string", "enum": list(NATUREZAS)},
-                        "itens": _items({"termo": _TEXT, "tipo": {"type": "string", "enum": [first, second]},
-                                         "explicacao": _TEXT})}),
-        "render": lambda data: "\n".join(items_of(data)[0]),
-        "meta": meta,
-    }
-
-
-JSON_CARDS.update({k: _typed_card(k) for k in ANALOGIAS_TIPOS})
-
-# Os quatro blocos saem de UMA chamada (a divisão entre eles fica coerente e um item não se repete em dois);
-# no resultado continuam sendo quatro seções.
-ANALOGIAS_FIELDS = {"analogias_campos": "campos", "analogias_parafatos": "parafatos",
-                    "analogias_atributos": "atributos", "analogias_antagonicos": "antagonicos"}
-
-
-def analogias_task(term: str, extra: str = "", focus: list[str] | None = None, cite: bool = False,
-                   items: int = COMP_ITEMS) -> str:
-    blocks = "\n".join(f"- {ANALOGIAS_FIELDS[k]}: {label} — {scope}." for k, (label, scope) in ANALOGIAS_BLOCKS.items())
-    return f"""TAREFA: CONSTELAÇÃO ANALÓGICA
-Para o TERMO «{term}», monte os quatro blocos da constelação analógica:
-{blocks}
-
-Regras:
-- Até {max(1, int(items))} itens por bloco, do mais ao menos relevante: o teto é limite, não meta (só os itens que passam no critério do bloco). Cada item pertence a UM bloco só; não repita o próprio termo.
-- {COVERAGE_RULE}
-- "termo": o termo ou expressão-síntese exata do corpus, começando com letra maiúscula e com ortografia íntegra (nunca parta ou abrevie palavras compostas nem neologismos, ex.: «autorretrocognição»). "explicacao": explicação breve{" (com as citações [T#] ao fim, quando a base sustentar o item)" if cite else ""}.
-- Nos blocos atributos e antagonicos, cada item tem também "tipo" ("predispoe" ou "decorre"; "opoe" ou "bloqueia"), um só, pelo teste do tipo; a explicação vai SEM o rótulo (o sistema o põe).
-- {NATUREZA_RULE}.
-- Sem listas genéricas, sem citações inventadas, sem marcadores 【...】.{extra}""" + focus_line(focus or [])
-
-
-_ANALOGIA_ITEMS = {"type": "array", "items": {
-    "type": "object", "additionalProperties": False, "required": ["termo", "explicacao"],
-    "properties": {"termo": {"type": "string"}, "explicacao": {"type": "string"}}}}
-ANALOGIAS_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["natureza", *ANALOGIAS_FIELDS.values()],
-    "properties": {"natureza": {"type": "string", "enum": list(NATUREZAS)},
-                   **{f: (_items({"termo": _TEXT, "tipo": {"type": "string", "enum": list(ANALOGIAS_TIPOS[k])},
-                                  "explicacao": _TEXT}) if k in ANALOGIAS_TIPOS else _ANALOGIA_ITEMS)
-                      for k, f in ANALOGIAS_FIELDS.items()}},
-}
+MODULES.update({k: {"label": v, "cite": True, "system": "", "user": lambda term, ctx: with_context(f"Termo: {term}", ctx)}
+                for k, v in SAIRAM_LABELS.items()})
 
 # a Definição Editorial não é mais gerada: a definição é só a canônica (pesquisas antigas ainda a exibem)
 MODULE_ORDER = [
@@ -736,7 +373,6 @@ def legacy_modules(mods: dict[str, Any]) -> dict[str, Any]:
     out = {k: v for k, v in mods.items() if k != "sinonimia"}
     out["sinonimologia"] = {**mods["sinonimia"], "label": "Sinonimologia"}
     return out
-
 
 
 def module_user(key: str, term: str, ctx: str) -> str:

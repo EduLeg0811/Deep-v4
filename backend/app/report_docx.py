@@ -128,7 +128,7 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
         _orchestration_block(rep, res.get("orchestration") or {})
         return
     if it["tab"] not in SOLO_TABS:
-        sub(it["label"] + (":" if it["tab"] == "cosmo" else ""))
+        sub(it["label"] + (":" if it["tab"] == "terminologia" else ""))
 
     if sid == "grafo":
         _graph_section(rep, json.loads((folder / "graph.json").read_text(encoding="utf-8")), folder / "graph.png")

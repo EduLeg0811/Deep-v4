@@ -1,4 +1,8 @@
-# Blocos ideativos — fichas e etapas
+# Bases temáticas — fichas e etapas
+
+> Até 18/11/2026 este documento e o código chamavam as bases temáticas de «blocos ideativos» (`backend/app/blocks.py`,
+> hoje `tematica.py`). «Bloco» ficou só para os blocos da ADR 0004 (`backend/app/bloco.py`). Abaixo, «bloco» no texto
+> antigo quer dizer a base temática de um card.
 
 Fichas da etapa 1 (26/10/2026), implementadas na versão 1.2; as etapas 2 e 3 estão no fim.
 

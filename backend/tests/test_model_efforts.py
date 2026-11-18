@@ -31,7 +31,7 @@ def test_papeis_de_ia_seguem_os_ajustes():
     for mk, ek in AI_ROLES.values():  # todo papel tem padrão válido
         assert DEFAULTS[mk] in MODELS and DEFAULTS[ek] in MODEL_EFFORTS[DEFAULTS[mk]]
     assert role_model({}, "orquestrador") == (DEFAULTS["orchestratorModel"], DEFAULTS["orchestratorEffort"])
-    assert role_model({"sistModel": "gpt-6.1-terra", "sistEffort": "high"}, "sistematizacao") == ("gpt-6.1-terra", "high")
+    assert role_model({"interModel": "gpt-6.1-terra", "interEffort": "high"}, "interdisciplinar") == ("gpt-6.1-terra", "high")
     assert role_model({"spellModel": "gpt-6.1-sol", "spellEffort": "none"}, "corretor") == ("gpt-6.1-sol", "low")
 
 

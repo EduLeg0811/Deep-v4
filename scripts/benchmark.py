@@ -29,7 +29,7 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "benchmarks"
 API = os.environ.get("DEEPRESEARCH_BENCH_API", "http://127.0.0.1:8020/api")  # outra instância do backend, se preciso
-# cards sobre o conceito que citam a base (blocos ideativos, docs/BLOCOS_IDEATIVOS.md)
+# cards sobre o conceito que citam a base (bases temáticas, docs/BASES_TEMATICAS.md)
 CONCEPT_CARDS = ("sinonimia", "desambiguacao", "especialidades", "analogias_campos", "analogias_parafatos",
                  "analogias_atributos", "analogias_antagonicos")
 

@@ -164,7 +164,7 @@ export interface ModuleResult {
   /** Trechos da base canônica apontados ao card como os mais pertinentes ao seu aspecto; com `thematic`, a base
    *  temática que ele leu (além dos fixos). */
   focus?: string[];
-  /** O card leu só a sua base temática (triagem por bloco), não a base canônica inteira. */
+  /** O card leu só a sua base temática (triagem), não a base canônica inteira. */
   thematic?: boolean;
   /** A base temática foi completada com trechos logo abaixo do corte do card. */
   thematicWeak?: boolean;
@@ -475,9 +475,9 @@ export interface CanonItem {
   /** Fórmula «Termo: …» do termo pesquisado: vaga reservada, logo após os fixos, com qualquer nota. */
   formula?: boolean;
   link?: string;
-  /** Blocos em cuja base temática o trecho entrou (triagem por bloco). */
+  /** Cards em cuja base temática o trecho entrou (a triagem; a chave gravada segue `blocks`). */
   blocks?: string[];
-  /** Veio do reforço semântico do bloco que ficou sem trechos (o nome do bloco). */
+  /** Veio do reforço semântico da base temática que ficou sem trechos (o card dela). */
   reinforced?: string;
   /** Nota da triagem (0–10) de cada card para este trecho. */
   blockScores?: Record<string, number>;
@@ -510,7 +510,7 @@ export interface CanonBase {
   numbered: boolean;
   /** Com a definição primeiro: os trechos que a definição nuclear leu (além dos fixos). */
   definition?: { ids: string[]; read: number };
-  /** Triagem por bloco (blocos ideativos): a regra de cada bloco e quantos trechos passaram; sem ela, ausente. */
+  /** A triagem das bases temáticas: a regra de cada uma e quantos trechos passaram; sem ela, ausente. */
   blocks?: Record<string, BlockRule>;
   /** Perguntas do Orquestrador (base da relação): cada uma lê os trechos que a respondem (`blocks` p1, p2… nos itens). */
   questions?: { key: string; text: string; n: number }[];
@@ -519,7 +519,7 @@ export interface CanonBase {
   card?: { key: string; read: number; max: number; defs: number };
 }
 
-/** Regra de um bloco ideativo: perguntas da triagem, corte (0–10), mínimo e teto, e o resultado nesta pesquisa. */
+/** Regra da base temática de um card: perguntas da triagem, corte (0–10), mínimo e teto, e o resultado nesta pesquisa. */
 export interface BlockRule {
   questions: string[];
   cut: number;
@@ -527,17 +527,17 @@ export interface BlockRule {
   max: number;
   /** Fixos (verbete, glossário): entram em todas as bases temáticas. */
   fixed: number;
-  /** Trechos da triagem que o bloco leu (passaram no corte, até o teto, ou completaram o mínimo). */
+  /** Trechos da triagem que o card leu (passaram no corte, até o teto, ou completaram o mínimo). */
   chosen: number;
   /** Trechos com nota no corte ou acima (antes do teto). */
   passed: number;
   /** Completada abaixo do corte para chegar ao mínimo. */
   weak: boolean;
-  /** 1.4.210: abaixo do mínimo no corte do bloco, a base desceu a este corte (o da canônica). */
+  /** 1.4.210: abaixo do mínimo no corte da triagem, a base desceu a este corte (o da canônica). */
   widenedTo?: number;
-  /** O que o bloco procurou nesta pesquisa (lente do Orquestrador). */
+  /** O que a base temática procurou nesta pesquisa (lente do Orquestrador). */
   lens?: string;
-  /** Sem trechos na base: os da busca semântica voltada ao bloco que entraram e quantos ela trouxe. */
+  /** Sem trechos na base: os da busca semântica voltada ao card que entraram e quantos ela trouxe. */
   reinforced?: number;
   searched?: number;
 }
@@ -575,7 +575,7 @@ export interface OrchInstruction {
   foco?: string;
   /** Perguntas: as que a pesquisa responde (cada uma escolhe os trechos da base que a respondem). */
   lista?: string[];
-  /** Lentes dos blocos: o que cada bloco procura nesta pesquisa (conceito com área, contexto ou pergunta). */
+  /** Lentes das bases temáticas: o que cada uma procura nesta pesquisa (conceito com área, contexto ou pergunta). */
   lentes?: Record<string, string>;
   porque?: string;
   origem: "tabela" | "diretor";
@@ -675,8 +675,11 @@ export interface Arranjos {
 export interface ResearchResult {
   /** ADR 0004, fases 4 e 5: os blocos de cada conceito e as sínteses dos cards. */
   blocos?: Record<string, Record<string, Bloco>>;
-  /** A ficha do trecho guardada (fase 3); a produção sob demanda dos blocos precisa dela (fase 6c). */
-  sombra?: { ficha?: Record<string, unknown>; versao?: string };
+  /** A ficha do trecho de cada conceito (até a 1.5.052, `sombra`; o servidor migra na leitura, backend schema.py); a
+   *  produção sob demanda dos blocos precisa dela. */
+  ficha?: { conceitos?: Record<string, unknown>; versao?: string };
+  /** Esquema do result.json (2 = 1.6.000). */
+  schema?: number;
   sinteses?: Record<string, Record<string, CardSintese>>;
   /** O registro de cada card (1.4.202): tempo, estado, conferências e, desde a 1.4.205, o veredito da revisão. */
   cardRuns?: Record<string, CardRun>;
@@ -807,6 +810,8 @@ export interface LlmTally {
   calls: number; cachedCalls: number; inputTokens: number; outputTokens: number;
   /** Parte da entrada lida do cache do prompt da OpenAI e a escrita nele (já contadas em inputTokens). */
   cachedTokens?: number; cacheWriteTokens?: number;
+  /** Buscas na web e na file_search, cobradas à parte (1.5.050 em diante). */
+  webSearches?: number; fileSearches?: number;
   /** US$ (pesquisas de 03/11/2026 em diante). */
   cost?: number;
 }
@@ -946,14 +951,17 @@ export interface Settings {
   displayOrder: "source" | "relevance";
   lexicalQuery?: string;
   sources: string[];
-  graphPrefetch: boolean;
+  /** Legado (fora dos Ajustes desde a 1.5.051): a aba Grafos decide. */
+  graphPrefetch?: boolean;
   /** Antigo «Aba em foco» (1.4.218): só nas pesquisas antigas (as novas usam `tabs`; lib/tabs.ts `tabsOf`). */
-  focusTab?: "" | "dossie" | "aprof" | "inter" | "cosmo" | "neo" | "sist" | "verbetes" | "pensatas";
-  /** Ajuste «Abas» (1.5.039): as abas produzidas além das essenciais (lib/tabs.ts). */
+  focusTab?: "" | "dossie" | "compreensao" | "interrelacoes" | "terminologia" | "neo" | "sist" | "verbetes" | "pensatas";
+  /** Ajuste «Abas» (1.5.039): as abas produzidas além das essenciais (lib/tabs.ts); as pesquisas antigas guardam
+   *  também ids que saíram (lidos por `tabsOf`). */
   tabs?: ChoiceTab[];
-  /** ADR 0004: os blocos novos (fase 4b; sem a aba «Compreensão (blocos)») e a ficha do trecho em sombra (fase 3). */
-  blocosNovos?: boolean;
-  fichaSombra?: boolean;
+  /** Os cards da Compreensão escolhidos (lib/tabs.ts BLOCO_CARDS); vazio = todos. */
+  cardsBlocos?: string[];
+  /** A conferência dos blocos: sustentação, repetição, fronteira e portão (ADR 0004, fase 7). */
+  blocosConferencia?: boolean;
   showcaseTotal: number;
   /** Origem das vitrines (Verbetes e Pensatas): Base canônica ou busca vetorial semântica dedicada. */
   showcaseMode?: ShowcaseMode;
@@ -963,8 +971,6 @@ export interface Settings {
   comparisonTables: boolean;
   /** A revisão do Orquestrador no fim dos cards (1.4.205). */
   orchestratorReview?: boolean;
-  /** «Gerar mesmo assim»: os cards pulados pelo Orquestrador que a pessoa pediu. */
-  forceCards?: string[];
   /** A acepção do termo confirmada na porteira (1.4.211) e as outras, que os cards deixam de fora. */
   acepcao?: string;
   acepcaoOutras?: string[];
@@ -990,15 +996,15 @@ export interface Settings {
   aiCanonCut: number;
   /** Modelo dos cards de raciocínio (desambiguação, foco, relação, tabelas). */
   reasoningModel: string;
-  /** Modelo e esforço do Dossiê (ajuste próprio; pesquisas antigas não os têm). */
+  /** Modelo e esforço do Dossiê antigo (só nas pesquisas anteriores à 1.6.000). */
   compModel?: string;
   compEffort?: string;
-  /** Relações Interdisciplinares (curadoria + pesquisa paralela por área com web_search). */
+  /** As Relações Interdisciplinares (busca na web; desligadas no padrão desde a 1.6.000). */
   interdisciplinar?: boolean;
   interModel?: string;
   interEffort?: string;
   interWebSearch?: boolean;
-  /** Aba Sistematização (chamadas próprias à IA) e o modelo e esforço da redação das seções dela. */
+  /** Legado (a aba Sistematização decide) e o modelo e esforço da redação das seções dela. */
   sistematizacao?: boolean;
   sistModel?: string;
   sistEffort?: string;

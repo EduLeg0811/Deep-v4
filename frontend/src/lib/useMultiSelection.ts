@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { RELATION_TAB } from "../components/ConceptTabs";
 import { seedThesaurus } from "../components/ThesaurusView";
 import { lexKey } from "../components/results/lexical";
-import { legacySinonimia, splitLegacyAnalogias } from "../components/results/modules";
+import { legacySinonimia, modulosDeHoje } from "../components/results/legado";
 import type { Tab } from "../components/results/shared";
 import { NO_SOURCES } from "./config";
 import { termRegex } from "./text";
@@ -18,7 +18,7 @@ export function useMultiSelection(
   allSourcesCount: number,
 ) {
   const rAll = useMemo(
-    () => ({ ...r0, modules: splitLegacyAnalogias(legacySinonimia(r0.modules)) }),
+    () => ({ ...r0, modules: modulosDeHoje(r0.modules) }),
     [r0],
   );
   const multi = rAll.multi;
@@ -29,16 +29,16 @@ export function useMultiSelection(
   const relHasParas = !!rAll.relation?.sources?.length;
   const relAvail = !!multi && (
     multi.mode === "relation"
-    || (tab === "cosmo" || tab === "neo" || tab === "inter" || tab === "sist" || tab === "familia"
+    || (tab === "terminologia" || tab === "neo" || tab === "interrelacoes" || tab === "familia"
       ? false
       : tab === "lexica" || tab === "geral"
         ? relHasParas || relRunning
-        : tab === "aprof"
+        : tab === "compreensao"
           ? relHasText || relRunning
           : true)
   );
 
-  const perConcept = multi?.mode === "relation" && (tab === "cosmo" || tab === "neo" || tab === "familia");
+  const perConcept = multi?.mode === "relation" && (tab === "terminologia" || tab === "neo" || tab === "familia");
 
   const orchTerms = (key: "terminologia" | "familia") => {
     const t = rAll.orchestration?.abas[key]?.termos?.filter(Boolean);
@@ -46,7 +46,7 @@ export function useMultiSelection(
     return kept.length && rAll.parts?.some((p) => p.skipped) ? kept : t?.length ? t : multi?.parts ?? [];
   };
 
-  const conceptParts = perConcept ? orchTerms(tab === "cosmo" || tab === "neo" ? "terminologia" : "familia") : multi?.parts ?? [];
+  const conceptParts = perConcept ? orchTerms(tab === "terminologia" || tab === "neo" ? "terminologia" : "familia") : multi?.parts ?? [];
   const pickConcept = (list: string[]) => (partSel && list.includes(partSel) ? partSel : list[0]);
   const conceptOf = (key: "terminologia" | "familia") =>
     multi ? pickConcept(multi.mode === "relation" ? orchTerms(key) : multi.parts) : null;

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from app import bases, citations, clusters, corpus_context as cc, main
+from app import citations, clusters, corpus_context as cc, main
 
 
 def test_fontes_atomicas_e_fronteira_de_capitulo_nao_expandem(tmp_path, monkeypatch):
@@ -158,46 +158,4 @@ def test_decisions_api_build_citacao_e_rotas_api(tmp_path, monkeypatch):
     assert r2.status_code == 200 and r2.json()["config"]["maxMergedChars"] == 2000 and r2.json()["config"]["aiMode"] == "hybrid"
 
 
-def test_enunciado_orfao_anexa_filhos_e_support_ancorado_e_geral_quorum(tmp_path, monkeypatch):
-    from app import review
-    monkeypatch.setenv("DEEPRESEARCH_CLUSTERS_PATH", str(tmp_path / "links.json"))
-    clusters.invalidate_cache()
-
-    assert review.PASSAGE_CHARS == 1800
-
-    rows = [
-        {"paragraph": 100, "title": "10. SENSAÇÕES", "text": "**Sensações.** Eis 3 sinais da paraconexão:"},
-        {"paragraph": 101, "title": "10. SENSAÇÕES", "text": "**A. Clareza.** Mente nítida."},
-        {"paragraph": 102, "title": "10. SENSAÇÕES", "text": "**B. Expansão.** Campo ampliado."},
-        {"paragraph": 103, "title": "10. SENSAÇÕES", "text": "**C. Serenidade.** Paz íntima."},
-    ]
-    links, summary = clusters.analyze_source("tnp", rows, clusters.update_config({"useAi": False, "listMaxItems": 2}, tmp_path / "links.json"))
-    store = clusters.load_store(tmp_path / "links.json")
-    store["links"]["tnp"] = links
-    store["meta"]["sources"]["tnp"] = summary
-    clusters.save_store(store, tmp_path / "links.json")
-
-    by_p = {r["paragraph"]: r for r in rows}
-    # Quando só o enunciado (100) veio na busca (nenhum filho em items), ele puxa até `listMaxItems` (2) filhos
-    only_lead = [{"row": 100, "title": "10. SENSAÇÕES", "text": rows[0]["text"]}]
-    clusters.enrich_items("tnp", only_lead, fetcher=lambda _s, _r: by_p)
-    assert only_lead[0]["contextRows"] == [100, 101, 102]
-    assert "Clareza" in only_lead[0]["contextText"] and "Expansão" in only_lead[0]["contextText"]
-
-    # CitationBank.support passa a afirmação como âncora para `_excerpt`, preservando o final de blocos de até 2200 chars
-    bank = citations.CitationBank(check_support=True)
-    long_cluster = "Introdução geral da seção. " + ("Contexto intermediário. " * 70) + "A paraconexão consolida a homeostase."
-    assert 1600 < len(long_cluster) <= citations.TEXT_MAX
-    bank.add("TNP", {"row": 100, "title": "10. SENSAÇÕES", "text": "curto", "contextText": long_cluster, "contextRows": [100, 101]}, "tnp")
-    captured_q = []
-    monkeypatch.setattr(clusters.ms, "decide", lambda _inp, qs, **k: (captured_q.extend(qs), [{"name": q["name"], "probability": 0.9} for q in qs])[1])
-    cleaned, weak = bank.support("A paraconexão consolida a homeostase [T1].")
-    assert weak == 0 and "[T1]" in cleaned
-    assert "consolida a homeostase" in captured_q[0]["instructions"]
-
-    # `bases.geral` filtra fragmentos curtos limítrofes (< 3,0) quando já há STRONG_QUORUM trechos densos
-    dense = [{"source": "HSP", "indexId": "hsp", "item": {"row": i, "text": "D" * 200, "relevance": 0.65}} for i in range(1, bases.STRONG_QUORUM + 2)]
-    weak_frag = [{"source": "LO", "indexId": "lo", "item": {"row": 999, "text": "Curto limítrofe.", "relevance": 0.22}}]
-    kept = bases.geral(dense + weak_frag, "termo")
-    assert len(kept) == len(dense)
 

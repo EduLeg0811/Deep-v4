@@ -2,7 +2,7 @@
 from app.prompts import MODULES
 from app.thesaurus import service as th_service
 
-from .test_pipeline_offline import FakeMS, _run
+from .test_pipeline_offline import FakeMS
 
 EXPAND = {"available": True, "concepts": [{"term": "Proéxis", "known": True, "relations": {"related": [
     {"display": "Completismo", "together": 30, "lift": 9.1},
@@ -30,12 +30,3 @@ class RelMS(FakeMS):
         return super().llm(system, user, **k)
 
 
-def test_secoes_recebem_os_termos_vizinhos(tmp_path, monkeypatch):
-    fake = RelMS()
-    job = _run(tmp_path, monkeypatch, fake)
-    assert job.status == "done", job.error
-    assert "Completismo (30 parágrafos juntos); Intermissiologia" in fake.users["desambiguacao"]
-    # as analogias: um bloco por chamada, cada um com a sua base temática
-    assert all("Completismo" in fake.users[k] for k in ("analogias_campos", "analogias_antagonicos"))
-    assert "Completismo" not in fake.users.get("etimologia", "")  # só as seções que situam o conceito
-    assert job.result["reading"]["relatedTerms"] == 2

@@ -13,13 +13,14 @@ _PROMPT_FILES = (
     *sorted(p.name for p in Path(__file__).parent.glob("prompts*.py")),
     "associations.py",
     "graph.py",
-    "blocks.py",
+    "tematica.py",
 )
 PROMPTS_VERSION = hashlib.sha1(b"".join(
     (Path(__file__).parent / f).read_bytes() for f in _PROMPT_FILES
 )).hexdigest()[:10]
 
-USAGE_KEYS = ("inputTokens", "cachedTokens", "cacheWriteTokens", "outputTokens")
+USAGE_KEYS = ("inputTokens", "cachedTokens", "cacheWriteTokens", "outputTokens", "cacheWrite12hTokens", "webSearches",
+              "fileSearches")
 
 
 def _llm_summary(trace: list[dict[str, Any]], st: dict[str, Any],
@@ -71,7 +72,7 @@ def _tally(trace: list[dict[str, Any]], key: str) -> dict[str, dict[str, Any]]:
         row["cachedCalls"] += 1 if t.get("cached") else 0
         for k in USAGE_KEYS:
             row[k] += int(t.get(k) or 0)
-        row["cost"] += usage_cost(t["model"], t)
+        row["cost"] += usage_cost(t["model"], t, one_call=True)
     for row in out.values():
         row["cost"] = round(row["cost"], 6)
     return out
@@ -90,7 +91,7 @@ def _by_card(trace: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         row["cachedCalls"] += 1 if t.get("cached") else 0
         for k in USAGE_KEYS:
             row[k] += int(t.get(k) or 0)
-        row["cost"] += usage_cost(t["model"], t)
+        row["cost"] += usage_cost(t["model"], t, one_call=True)
         for k, v in (("models", t.get("model")), ("efforts", t.get("effort"))):
             if v and v not in row[k]:
                 row[k].append(v)
@@ -113,6 +114,27 @@ def add_graph_usage(llm: dict[str, Any], usage: dict[str, Any]) -> dict[str, Any
     row["cost"] = round(float(trace_row.get("cost") or 0) + usage_cost(ms.DECISIONS_MODEL, dec), 6)
     if row["calls"]:
         by_step["grafo"] = row
+    return _usage_totals(llm)
+
+
+def add_step_usage(llm: dict[str, Any], step: str, trace: list[dict[str, Any]],
+                   decisions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Soma ao resumo da pesquisa o que um passo feito depois dela gastou (a produção sob demanda dos blocos): o LLM e
+    a Decisions numa etapa só, que acumula a cada vez."""
+    by_step = llm.setdefault("byStep", {})
+    row = by_step.setdefault(step, {"calls": 0, "cachedCalls": 0, **dict.fromkeys(USAGE_KEYS, 0), "cost": 0.0})
+    for r in [*_tally(trace, "x").values()]:
+        for k in ("calls", "cachedCalls", *USAGE_KEYS):
+            row[k] = int(row.get(k) or 0) + int(r.get(k) or 0)
+        row["cost"] = float(row.get("cost") or 0) + float(r["cost"])
+    dec = ms.decisions_usage(decisions or [])
+    if dec.get("calls"):
+        row["calls"] += dec["calls"]
+        for k in ("inputTokens", "cachedTokens", "cacheWriteTokens"):
+            row[k] += int(dec.get(k) or 0)
+        row["cost"] += usage_cost(ms.DECISIONS_MODEL, dec)
+    row["cost"] = round(row["cost"], 6)
+    llm["calls"] = int(llm.get("calls") or 0) + sum(1 for _ in trace)
     return _usage_totals(llm)
 
 

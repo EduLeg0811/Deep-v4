@@ -38,17 +38,7 @@ ASPECT_MIN = 0.2  # probabilidade mínima para o trecho contar como daquele aspe
 # seção → aspectos que ela busca nos trechos
 SECTION_ASPECTS: dict[str, tuple[str, ...]] = {
     "sinonimologia": ("definicao",),
-    "descritores": ("definicao", "caracteristicas", "taxologia", "atributos"),
-    "casuistica": ("contextos", "caracteristicas", "fenomenos"),
-    "autopesquisa": ("atributos", "contextos", "caracteristicas", "taxologia"),
-    "desambiguacao": ("contrapontos", "relacoes", "definicao", "taxologia"),
     "especialidades": ("contextos", "relacoes"),
-    "analogias_campos": ("relacoes", "contextos", "taxologia"),
-    "analogias_parafatos": ("fenomenos",),
-    "analogias_atributos": ("atributos", "caracteristicas"),
-    "analogias_antagonicos": ("contrapontos",),
-    # as quatro analogias saem de uma chamada só
-    "analogias": ("relacoes", "contextos", "fenomenos", "atributos", "contrapontos", "taxologia"),
 }
 SECTION_BASE = 5  # trechos de definição que toda seção recebe, como base
 
@@ -530,7 +520,7 @@ def questions_text(qmap: list[dict[str, Any]]) -> str:
 
 
 def mark_questions(public: dict[str, Any], qmap: list[dict[str, Any]]) -> None:
-    """Aba Canônica: cada pergunta vira um leitor da base (como os blocos): `questions` na base e, em cada trecho,
+    """Aba Canônica: cada pergunta vira um leitor da base (como as bases temáticas): `questions` na base e, em cada trecho,
     as perguntas que ele responde (`blocks`: p1, p2…) com a nota de cada uma (`blockScores`)."""
     if not qmap:
         return

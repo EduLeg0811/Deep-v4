@@ -131,29 +131,6 @@ def test_nota_das_formas_da_familia_na_base(monkeypatch):
     assert "radical.family_note(part" in inspect.getsource(run_multi)
 
 
-def test_nota_das_locucoes_do_termo_na_base():
-    """1.5.002 (memorial seção 7.26): a definição de «decantação de saberes» não é a de «decantação»."""
-    import inspect
-
-    from app import prompts, run_concept, run_multi
-
-    keyed = [("T1", "**Definologia**. A *decantação de saberes* é o ato ou efeito de depurar, extrair ou selecionar "
-                    "informações úteis."),
-             ("T4", "**Decantação**. A teática é o caminho para a **decantação das parapatologias** da consciência."),
-             ("T5", "Evoluir é, resumidamente, *decantar o paracérebro*."),
-             ("T6", "A Projeciologia é subsidiada por outras Ciências *(decantação de saberes).*"),
-             ("T9", "A teática é o caminho para a *decantação das parapatologias.*")]
-    note = neology.locutions_note("decantação", keyed)
-    assert note.startswith("\n\nLOCUÇÕES DO TERMO NA BASE: «decantação de saberes» (T1, T6); "
-                           "«decantação das parapatologias» (T4, T9).")
-    assert "não o termo sozinho" in note
-    assert neology.locutions_note("decantação", [("T5", "Evoluir é decantar o paracérebro.")]) == ""
-    assert neology.locutions_note("decantação de saberes", keyed) == ""
-    assert "definições literais DO TERMO" in prompts.DOSSIE_TASK
-    assert "neology.locutions_note(term" in inspect.getsource(run_concept)
-    assert "neology.locutions_note(part" in inspect.getsource(run_multi)
-
-
 def test_sentido_vai_ao_card_da_canonica():
     """1.5.003: o Sentido que os cards leram, as notas e quem o lê, gravados para a aba Canônica."""
     import inspect
@@ -199,7 +176,6 @@ def test_nota_para_termo_prefixado(monkeypatch):
     assert "«organização» (1 parágrafo): da mesma família" in note
 
 
-
 def test_trecho_sem_a_forma_no_texto_nao_conta(monkeypatch):
     """1.5.033: a busca acha a forma também pelos metadados; o parágrafo sem ela no texto não é evidência."""
     rows = [{"text": "primeiro sentido."}, {"text": "Serenão: diamante polido."}]
@@ -208,3 +184,25 @@ def test_trecho_sem_a_forma_no_texto_nao_conta(monkeypatch):
     groups = [{"form": "autoconscienciometrológico", "key": "autoconscienciometrologico", "fromCorpus": True}]
     radical.check_sense("consciência", groups, ["lo"])
     assert groups[0]["sense"] == "unknown" and groups[0]["snippet"] == ""
+
+
+def test_nota_das_locucoes_do_termo_na_base():
+    """1.5.002 (memorial seção 7.26): a definição de «decantação de saberes» não é a de «decantação»."""
+    import inspect
+
+    from app import run_concept, run_multi
+
+    keyed = [("T1", "**Definologia**. A *decantação de saberes* é o ato ou efeito de depurar, extrair ou selecionar "
+                    "informações úteis."),
+             ("T4", "**Decantação**. A teática é o caminho para a **decantação das parapatologias** da consciência."),
+             ("T5", "Evoluir é, resumidamente, *decantar o paracérebro*."),
+             ("T6", "A Projeciologia é subsidiada por outras Ciências *(decantação de saberes).*"),
+             ("T9", "A teática é o caminho para a *decantação das parapatologias.*")]
+    note = neology.locutions_note("decantação", keyed)
+    assert note.startswith("\n\nLOCUÇÕES DO TERMO NA BASE: «decantação de saberes» (T1, T6); "
+                           "«decantação das parapatologias» (T4, T9).")
+    assert "não o termo sozinho" in note
+    assert neology.locutions_note("decantação", [("T5", "Evoluir é decantar o paracérebro.")]) == ""
+    assert neology.locutions_note("decantação de saberes", keyed) == ""
+    assert "neology.locutions_note(term" in inspect.getsource(run_concept)
+    assert "neology.locutions_note(part" in inspect.getsource(run_multi)

@@ -24,6 +24,13 @@ from .storage import write_json_atomic
 
 # o termo de cada pedido: todo em maiúsculas, a sigla fica e o resto vai para minúsculas (casing.py)
 Term = Annotated[str, AfterValidator(normalize_term)]
+# ids de aba: os de hoje e os de antes da 1.6.003 (clientes antigos), gravados já com o id de hoje (cards.aba_id)
+_AbaFoco = Literal["", "dossie", "aprof", "inter", "cosmo", "compreensao", "interrelacoes", "terminologia", "neo", "sist",
+                   "verbetes", "pensatas"]
+_Aba = Literal["dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "compreensao", "interrelacoes",
+               "terminologia", "verbetes", "pensatas", "grafo", "blocos"]
+AbaFoco = Annotated[_AbaFoco, AfterValidator(cards_mod.aba_id)]
+Aba = Annotated[_Aba, AfterValidator(cards_mod.aba_id)]
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s:%(message)s")
 log = logging.getLogger("deepresearch")
@@ -161,7 +168,6 @@ class ResearchRequest(_AIRoleFields):
     lexicalQuery: str | None = Field(default=None, max_length=250)
     lexicalPerSource: int = Field(default=DEFAULTS["lexicalPerSource"], ge=1, le=200)
     semanticMinScore: float = Field(default=DEFAULTS["semanticMinScore"], ge=0.0, le=1.0)
-    sistematizacao: bool = DEFAULTS["sistematizacao"]
     asPhrase: bool = False  # porteira: a frase escolhida como um termo só (a pesquisa a lê como locução)
     searchType: Literal["lexical", "semantic", "hybrid"] = DEFAULTS["searchType"]
     lexicalMatch: Literal["auto", "all", "any", "phrase"] = DEFAULTS["lexicalMatch"]
@@ -171,10 +177,9 @@ class ResearchRequest(_AIRoleFields):
     sources: list[str] = Field(default_factory=lambda: list(DEFAULTS["sources"]), max_length=200)
     graphPrefetch: bool = DEFAULTS["graphPrefetch"]
     # antigo «Aba em foco» (só vale sem `tabs`)
-    focusTab: Literal["", "dossie", "aprof", "inter", "cosmo", "neo", "sist", "verbetes", "pensatas"] = DEFAULTS["focusTab"]
+    focusTab: AbaFoco = DEFAULTS["focusTab"]
     # Ajuste «Abas»: as abas produzidas além das essenciais (cards.ABAS_ESCOLHA)
-    tabs: list[Literal["dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "verbetes", "pensatas",
-                       "grafo", "blocos"]] = Field(default_factory=lambda: list(TABS_PADRAO), max_length=20)
+    tabs: list[Aba] = Field(default_factory=lambda: list(TABS_PADRAO), max_length=20)
     showcaseTotal: int = Field(default=DEFAULTS["showcaseTotal"], ge=0, le=60)
     showcaseMode: Literal["canon", "independent"] = DEFAULTS["showcaseMode"]
     showcaseCut: int = Field(default=DEFAULTS["showcaseCut"], ge=0, le=10)
@@ -201,17 +206,13 @@ class ResearchRequest(_AIRoleFields):
     interdisciplinar: bool = DEFAULTS["interdisciplinar"]
     interWebSearch: bool = DEFAULTS["interWebSearch"]
     llmCache: bool = DEFAULTS["llmCache"]
-    fichaSombra: bool = DEFAULTS["fichaSombra"]
-    blocosNovos: bool = DEFAULTS["blocosNovos"]
-    # ADR 0004, fase 6: os cards de blocos pedidos à mão (medição); vazio = o planejador decide pelas abas
+    blocosConferencia: bool = DEFAULTS["blocosConferencia"]
+    # ADR 0004: os cards da aba Compreensão escolhidos nos Ajustes; vazio = todos (planejador)
     cardsBlocos: list[str] = Field(default_factory=list, max_length=20)
     thesaurusRelated: int = Field(default=DEFAULTS["thesaurusRelated"], ge=10, le=200)
-    orchestratorReview: bool = DEFAULTS["orchestratorReview"]
     # a acepção do termo confirmada na porteira (acepcao.py; 1.4.211) e as outras, que os cards deixam de fora
     acepcao: str = Field(default="", max_length=300)
     acepcaoOutras: list[str] = Field(default_factory=list, max_length=4)
-    # «gerar mesmo assim»: os cards que o Orquestrador pulou e a pessoa pediu (a pesquisa refeita com o cache)
-    forceCards: list[str] = Field(default_factory=list, max_length=12)
     multiMode: Literal["single", "each", "relation"] = "single"  # consulta com vários conceitos: ver pipeline
     porteiraMode: Literal["grafia", "variantes", "auto"] = DEFAULTS["porteiraMode"]  # «auto» (antigo) = variantes
     # o que a porteira recebeu e por que mudou (card «Termos da pesquisa»); None = o termo seguiu como digitado
@@ -676,13 +677,12 @@ def blocos_gerar(job_id: JobId, payload: BlocosRequest) -> dict[str, Any]:
     try:
         reg = arranjos.gerar(work, payload.term, ids)
     except arranjos.SemFicha:
-        raise HTTPException(409, "Esta pesquisa não guardou a ficha do trecho deste conceito: refaça-a com a aba "
-                                 "«Compreensão (blocos)» marcada.") from None
+        raise HTTPException(409, "Esta pesquisa não guardou a ficha do trecho deste conceito: refaça a pesquisa.") from None
     res = work["result"]
     with _lock(job_id):  # relê e troca só os blocos, as sínteses e o registro deste conceito
         data = pipeline.load_saved(job_id) or data
         out = data.setdefault("result", {})
-        for key in ("blocos", "sinteses", "blocosNovos", "conferencia"):
+        for key in ("blocos", "sinteses", "blocosProducao", "conferencia"):
             if payload.term in (res.get(key) or {}):
                 out.setdefault(key, {})[payload.term] = res[key][payload.term]
         write_json_atomic(REPORTS_DIR / job_id / "result.json", data, indent=1)

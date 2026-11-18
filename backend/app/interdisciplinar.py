@@ -2,7 +2,7 @@
 
 Em duas etapas:
 1. Curadoria das áreas: com base no termo, na acepção confirmada, no sentido e na base temática da Conscienciologia,
-   seleciona dinamicamente de 7 a 14 áreas externas distribuídas por quatro eixos de afinidade (disciplinas-núcleo,
+   seleciona dinamicamente de 3 a 6 áreas externas distribuídas por quatro eixos de afinidade (disciplinas-núcleo,
    filosofia/tradições sapienciais, ciências correlatas e fronteiras), sem repetir a Conscienciologia como card à parte.
 2. Aprofundamento em paralelo (padrão: `gpt-6.1-terra`, esforço `high`, `web_search` ativo):
    cada área externa investiga conceitos análogos, aproximações e distinções em face da Conscienciologia, principais
@@ -25,8 +25,8 @@ from .steps import NO_EVIDENCE_NOTE, _cache_mode, _checked
 
 log = logging.getLogger("deepresearch.interdisciplinar")
 
-MIN_AREAS = 7
-MAX_AREAS = 14
+MIN_AREAS = 3  # 1.6.000: de 7–14 para 3–6 (era a maior parte do custo da pesquisa)
+MAX_AREAS = 6
 
 EXTERNAL_MACRODOMAINS = (
     "direito_etica",
@@ -99,7 +99,7 @@ TAREFA (ETAPA 1 — CURADORIA DAS ÁREAS)
 Dado o TERMO (e, quando houver, sua acepção confirmada, síntese de sentido, vizinhos e trechos da base temática), defina dinamicamente o conjunto de áreas do conhecimento que dialogam de modo substantivo com esse conceito — evitando listas fixas e evitando analogias frouxas ou metafóricas.
 
 REGRAS DE SELEÇÃO E QUANTIDADE
-- Selecione de 7 a 14 áreas EXTERNAS do conhecimento (o teto é 14; prefira menos áreas se o termo for muito restrito, nunca preencha com comparações superficiais).
+- Selecione de 3 a 6 áreas EXTERNAS do conhecimento (o teto é 6; prefira menos áreas se o termo for muito restrito, nunca preencha com comparações superficiais).
 - NÃO inclua a Conscienciologia (nem nenhuma especialidade da Conscienciologia) na lista: todas as áreas selecionadas já serão comparadas à Conscienciologia nos cards.
 - Se o termo ou expressão tiver origem ou uso consagrado fora da Conscienciologia, essa área de origem vem em primeiro lugar.
 - Distribua as áreas externas pelos 4 eixos de afinidade (escolhendo apenas os que trazem diálogo real para ESTE termo):

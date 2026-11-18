@@ -28,19 +28,8 @@ def test_multi_query_modes():
     assert pipeline._multi_query(["projeção consciente", "ev"], st, "each")[0] == '"projeção consciente" | ev'
 
 
-def test_dossie_is_not_written_without_evidence(monkeypatch):
-    def boom(*a, **k):
-        raise AssertionError("não deveria chamar a IA")
-
-    monkeypatch.setattr(pipeline.ms, "llm", boom)
-    text, note = pipeline._make_dossie("xyz", "", 0, False, {"model": "m"}, [])
-    assert text == "" and "xyz" in note
 
 
-def test_dossie_is_written_with_evidence(monkeypatch):
-    monkeypatch.setattr(pipeline.ms, "llm", lambda *a, **k: "### Definição nuclear\nx")
-    text, note = pipeline._make_dossie("xyz", "base", 1, False, {"model": "m"}, [])
-    assert text.startswith("###") and note == ""
 
 
 def test_comparison_tables_normalised(monkeypatch):
@@ -61,6 +50,31 @@ def test_comparison_tables_normalised(monkeypatch):
         {"criterio": "Campo", "celulas": ["Direito", "Ética"]},
         {"criterio": "Curta", "celulas": ["só um", "—"]},
     ]
+
+
+def test_tabelas_com_blocos_lado_a_lado_pelo_codigo_e_comparacao_pela_ia(monkeypatch):
+    import json
+    seen = {}
+
+    def llm(system, user, **k):
+        seen["system"], seen["user"] = system, user
+        return json.dumps({"tabelas": [{"titulo": "Semelhanças e diferenças",
+                                        "linhas": [{"criterio": "Base", "celulas": ["íntima", "existencial"]}]}]})
+
+    monkeypatch.setattr(pipeline.ms, "llm", llm)
+    nuc = {"A": {"definologia": {"sintese": "A é renovação íntima [T1].", "itens": []},
+                 "caracterologia": {"itens": [{"titulo": "Íntima", "texto": "x [T2]", "citacoes": ["T2"]}]}},
+           "B": {"definologia": {"itens": [{"titulo": "Def", "texto": "B é a reciclagem existencial [T3].",
+                                            "citacoes": ["T3"]}]}}}
+    r = {"parts": [{"term": "A", "dossie": "velho A"}, {"term": "B"}], "relation": {"dossie": "rel"}}
+    out = pipeline._comparison_tables(["A", "B"], r, "trechos", {"model": "m"}, [], nucleos=nuc)
+    lado, comp = out["tabelas"]
+    assert lado == {"titulo": "Os conceitos lado a lado", "origem": "blocos", "linhas": [
+        {"criterio": "Definição", "celulas": ["A é renovação íntima [T1].", "B é a reciclagem existencial [T3]."]},
+        {"criterio": "Características", "celulas": ["Íntima [T2]", "—"]}]}
+    assert comp["titulo"] == "Semelhanças e diferenças"
+    assert "já foi montada a partir dos blocos" in seen["system"]
+    assert "Síntese: A é renovação íntima [T1]." in seen["user"] and "velho A" not in seen["user"]
 
 
 def test_comparison_tables_in_word(tmp_path):
@@ -148,20 +162,20 @@ def test_caderno_follows_app_tabs_order():
     # 1.4.224: o Dossiê é um bloco próprio, logo após a Visão geral, com todas as seções; a Compreensão fica com a
     # Definologia e os cards especializados
     assert [c["id"] for c in cat if c["tab"] == "dossie"] == [f"dossie:{i}" for i in range(5)]
-    assert [c["id"] for c in cat if c["tab"] == "aprof"] == [
+    assert [c["id"] for c in cat if c["tab"] == "compreensao"] == [
         "definologia", "mod:analogias_atributos", "mod:analogias_parafatos", "mod:desambiguacao"]
     tabs = [c["tab"] for c in cat]
-    assert tabs.index("dossie") > tabs.index("geral") and tabs.index("dossie") < tabs.index("aprof")
-    assert "dossie" not in [c["id"].split(":")[0] for c in cat if c["tab"] == "inter"]
+    assert tabs.index("dossie") > tabs.index("geral") and tabs.index("dossie") < tabs.index("compreensao")
+    assert "dossie" not in [c["id"].split(":")[0] for c in cat if c["tab"] == "interrelacoes"]
     # a Sinonimologia e a Antonimologia foram para a Neologia (1.4.135), logo depois da Terminologia
     assert [c["id"] for c in cat if c["tab"] == "neo"] == ["mod:sinonimologia", "mod:analogias_antagonicos"]
     tabs0 = [c["tab"] for c in cat]
-    assert tabs0.index("neo") > max(i for i, t in enumerate(tabs0) if t == "cosmo")
+    assert tabs0.index("neo") > max(i for i, t in enumerate(tabs0) if t == "terminologia")
     # a Interrelações, como no app: os campos e as especialidades (as Relações conceituais estão no Dossiê)
-    assert [c["id"] for c in cat if c["tab"] == "inter"] == ["mod:analogias_campos", "mod:especialidades"]
-    assert [c["tab"] for c in cat].index("inter") > max(i for i, c in enumerate(cat) if c["tab"] == "aprof")
+    assert [c["id"] for c in cat if c["tab"] == "interrelacoes"] == ["mod:analogias_campos", "mod:especialidades"]
+    assert [c["tab"] for c in cat].index("interrelacoes") > max(i for i, c in enumerate(cat) if c["tab"] == "compreensao")
     assert [c["id"] for c in cat if c["tab"] == "geral"] == ["sumario"]
-    assert [c["id"] for c in cat if c["tab"] == "cosmo"] == ["mod:etimologia", "mod:sinonimia"]
+    assert [c["id"] for c in cat if c["tab"] == "terminologia"] == ["mod:etimologia", "mod:sinonimia"]
     tabs = [c["tab"] for c in cat]
     assert tabs[-2:] == ["base", "relatorio"]
 

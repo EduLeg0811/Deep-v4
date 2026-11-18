@@ -11,13 +11,13 @@ import { cx, ToneCard } from "./ui";
 
 // as cores e os ícones das abas do app
 const TAB_TONES: Record<string, Tone> = {
-  geral: "clay", dossie: "indigo", aprof: "lav", inter: "amber", cosmo: "sage", neo: "olive", sist: "plum",
-  lexica: "sky", lexexp: "sky", semantica: "teal", citados: "sky", verbetes: "amber", pensatas: "rose",
+  geral: "clay", dossie: "indigo", compreensao: "lav", interrelacoes: "amber", terminologia: "sage", neo: "olive", sist: "plum",
+  lexica: "sky", expandida: "sky", semantica: "teal", citados: "sky", verbetes: "amber", pensatas: "rose",
   thesaurus: "indigo", grafo: "plum", relatorio: "teal", base: "olive", blocos: "lav",
 };
 const TAB_ICONS: Record<string, LucideIcon> = {
-  geral: Telescope, dossie: FileText, aprof: Brain, inter: Share2, cosmo: Languages, neo: Feather, sist: ListTree,
-  lexica: Search, lexexp: SearchCode, semantica: Network, citados: Quote, verbetes: Library,
+  geral: Telescope, dossie: FileText, compreensao: Brain, interrelacoes: Share2, terminologia: Languages, neo: Feather, sist: ListTree,
+  lexica: Search, expandida: SearchCode, semantica: Network, citados: Quote, verbetes: Library,
   pensatas: Lightbulb, thesaurus: BookA, grafo: Orbit, relatorio: PieChart, base: Layers, blocos: Blocks,
 };
 

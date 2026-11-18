@@ -1,7 +1,8 @@
 # 0004 — Blocos, cards e arranjos: o conteúdo em peças independentes
 
 **Data:** 17/11/2026 · **Estado:** implementada (fases 0–8, 17–18/11/2026; 1.5.041–1.5.048), atrás da aba
-«Compreensão (blocos)» do Ajuste «Abas»
+«Compreensão (blocos)» do Ajuste «Abas»; desde a 1.6.000, o único caminho (ADR 0005, que substitui o convívio dos dois
+caminhos descrito aqui)
 
 ## Contexto
 
@@ -130,7 +131,9 @@ pesquisa).
 - **A remoção de repetidos depois** (`compDedupe`, `repeated` por título): as fronteiras e a conferência de fronteira
   tomam o lugar; a repetição fica só como alarme.
 - **A aba fixa no card** (`aba=` no registro).
-- **O nome «bloco» para a triagem** de `blocks.py` (passa a «seleção»).
+- **O nome «bloco» para a triagem** de `blocks.py`. *Feito (18/11; 1.5.052):* o módulo virou `tematica.py` e o nome,
+  «base temática» (`TEMATICAS`, `triagem`); «bloco» fica só para os blocos desta ADR. As chaves gravadas nas pesquisas
+  (`blocks`, `blockScores`, `blocos` no Orquestrador) não mudaram, para as pesquisas antigas abrirem como antes.
 
 ### 5. Cards e arranjos
 
@@ -291,6 +294,13 @@ Cada fase é medida contra uma linha de base antes da seguinte (como na ADR 0002
    fica — é o caminho sem a aba (o padrão do app, que não muda) e a leitura das pesquisas antigas; a Neologia segue
    como produtora, porque os blocos de língua leem dela (6d); o Dossiê de hoje (aba Dossiê) segue ao lado do Dossiê
    de blocos até a comparação dos dois. Remover o código antigo é passo à parte, quando a aba nova virar o padrão.
+   **Ajustes (1.5.051):** liga-se e desliga-se por **aba** e, na aba dos blocos, por **card de conteúdo** — não por bloco:
+   o bloco é produzido em lote com os vizinhos, a pertinência já pula o que não cabe ao conceito e o bloco não pedido
+   pode ser gerado depois. O Dossiê de blocos sai sempre (é a lente); as fontes de um card de blocos (Desambiguação,
+   Antonimologia, Autopesquisa) saem se o card foi pedido (`bloco.FONTES`), e com a aba a Sistematização fica
+   desabilitada. Saíram do menu os ajustes que repetiam a aba (Grafo em segundo plano, Gerar cards
+   interdisciplinares; o `sistematizacao` já não tinha controle): ficam no backend só para as pesquisas antigas.
+   Entrou a «Conferência dos blocos» (`blocosConferencia`). A aba dos blocos segue fora do padrão das abas.
 
 ## Fase 0: o que a medição mudou (17/11)
 

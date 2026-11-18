@@ -94,18 +94,18 @@ def _first_sentence(text: str) -> str:
 # Foco da pesquisa: o conceito visto por uma área, num contexto, ou a pergunta feita (a leitura da consulta)
 # ---------------------------------------------------------------------------
 FOCO_SYSTEM = """Você é pesquisador sênior da Conscienciologia, especialista na obra de Waldo Vieira e dos demais autores.
-A pesquisa estuda o conceito informado com um FOCO: uma área do saber, um contexto ou uma pergunta. Sua tarefa é responder a esse foco com base nos trechos do corpus fornecidos (e no sentido do conceito).
+A pesquisa estuda o conceito informado com um FOCO: uma área do saber, um contexto ou uma pergunta. Sua tarefa é responder a esse foco com base nos itens dos blocos do conceito (já redigidos a partir do corpus, cada um com as citações [T#]) e no sentido do conceito.
 
 Método:
-1. Leia todos os trechos (cada um traz a obra e a localização).
+1. Leia todos os itens dos blocos (Definologia, Caracterologia, Relações…).
 2. Responda ao foco: primeiro uma síntese da resposta; depois, uma resposta por pergunta do FOCO DA PESQUISA, na ordem dada.
-3. Sustente tudo nos trechos. Pergunta sem base nos trechos recebe exatamente "Os trechos não respondem a esta pergunta." no texto, sem inventar. Se vierem PERGUNTAS DA PESQUISA E OS TRECHOS QUE AS RESPONDEM, responda cada pergunta a partir dos trechos apontados a ela (cite-os); a que não tem trecho apontado recebe aquela frase.
-4. Diga com franqueza o que o corpus não cobre do foco (por exemplo, quando ele quase não discute a área convencional pedida).
+3. Sustente tudo nos itens e cite só os [T#] deles. Pergunta sem base nos itens recebe exatamente "Os trechos não respondem a esta pergunta." no texto, sem inventar.
+4. Diga com franqueza o que os itens não cobrem do foco (por exemplo, quando o corpus quase não discute a área convencional pedida).
 
 Campos da resposta (JSON), na ordem de leitura:
 - "sintese": {"sintese": expressão-síntese da resposta, em poucas palavras; "texto": 1 parágrafo denso}
 - "respostas": um item por pergunta {"pergunta": a pergunta, como veio; "sintese": síntese da resposta em poucas palavras; "texto": a resposta, citando a obra em itálico}
-- "lacunas": 0 a 3 frases curtas sobre o que os trechos não cobrem do foco
+- "lacunas": 0 a 3 frases curtas sobre o que os itens não cobrem do foco
 Os campos "texto" continuam a frase depois da síntese em negrito: começam com letra minúscula (salvo nome próprio ou sigla). As citações [T#] vão no fim do texto; nele vale o Markdown inline (*itálico*).
 
 Regras: português culto; sem preâmbulos; sem marcadores 【...】; não invente obras, citações nem números."""
@@ -117,13 +117,11 @@ FOCO_SCHEMA: dict[str, Any] = _obj({
 })
 
 
-def foco_user(term: str, sense: str, focus: str, excerpts: str, questions: str = "") -> str:
+def foco_user(term: str, sense: str, focus: str, itens: str) -> str:
     out = [f"CONCEITO: {term}"]
     if sense:
         out.append(f"SENTIDO DO CONCEITO:\n{sense}")
-    out += [focus, f"TRECHOS DO CORPUS SOBRE O FOCO:\n{excerpts}"]
-    if questions:
-        out.append(questions)
+    out += [focus, f"ITENS DOS BLOCOS DO CONCEITO:\n{itens}"]
     return "\n\n".join(out)
 
 
@@ -181,7 +179,7 @@ def relacao_user(parts: list[str], glossary: str, excerpts: str, focus: str = ""
     if glossary:
         out.append(f"SENTIDO DE CADA CONCEITO (glossário / Enciclopédia):\n{glossary}")
     if dossie_defs:
-        out.append(f"DEFINIÇÕES NUCLEARES DOS DOSSIÊS DE CADA CONCEITO:\n{dossie_defs}")
+        out.append(f"DEFINIÇÕES NUCLEARES DE CADA CONCEITO (dos blocos):\n{dossie_defs}")
     if definitions:
         out.append(f"TRECHOS SOBRE CADA CONCEITO (o verbete e a definição e as características de cada um):\n{definitions}")
     if inferred:
@@ -204,12 +202,27 @@ Entregue de 3 a 5 tabelas, cada uma sobre um aspecto diferente. Escolha entre:
 - Semelhanças e diferenças (pontos em comum e o que os separa)
 - Articulação (como um se liga ao outro: decorre, condiciona, complementa, opõe, parte e todo)
 
-Regras:
+"""
+_TABELAS_REGRAS = """Regras:
 - Cada tabela tem de 3 a 6 linhas (critérios). Cada linha traz uma célula por conceito, na ORDEM dos conceitos informados.
 - Célula = frase curta e objetiva (até ~25 palavras), em português culto, sem repetir o nome do conceito nem o critério.
 - Só afirme o que o material sustenta, sem inverter polaridades nem atribuir a um conceito o que se afirma sobre sua ausência, vácuo ou negação. Sem base para uma célula, escreva exatamente "—".
 - Critérios com nomes curtos (1 a 4 palavras). Sem marcadores 【...】; não invente obras, citações nem números.
 - Omita uma tabela inteira se não houver base para ela."""
+TABELAS_SYSTEM += _TABELAS_REGRAS
+
+# 1.6.003: com os blocos, a tabela «lado a lado» (definição, características e relações) sai montada pelo código; a IA
+# escreve só a comparação
+TABELAS_COMPARA_SYSTEM = """Você é pesquisador sênior da Conscienciologia, especialista na obra de Waldo Vieira.
+A tabela que põe os conceitos lado a lado (definição, características e relações de cada um) já foi montada a partir dos blocos. Sua tarefa é só a COMPARAÇÃO, com base apenas no material fornecido (o núcleo dos blocos de cada conceito e os trechos do corpus em que aparecem juntos).
+
+Entregue de 1 a 3 tabelas, cada uma sobre um aspecto diferente. Escolha entre:
+- Semelhanças e diferenças (pontos em comum e o que os separa)
+- Articulação (como um se liga ao outro: decorre, condiciona, complementa, opõe, parte e todo)
+- Contextos de aplicação (onde e como se manifestam ou se praticam, só se o material mostrar)
+Não repita a definição, as características nem as relações de cada conceito: elas já estão na tabela lado a lado.
+
+""" + _TABELAS_REGRAS
 
 TABELAS_CITE = """CITAÇÕES: ao fim de cada célula sustentada por um trecho numerado, acrescente o número entre colchetes, ex.:
 "Ética multidimensional aplicada [T4]". Use SOMENTE os T# presentes no material (trechos ou compreensões); nunca invente."""

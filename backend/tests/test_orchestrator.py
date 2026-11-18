@@ -83,7 +83,7 @@ def test_pesquisa_segue_o_diretor(tmp_path, monkeypatch):
     assert o["fonte"] == "diretor" and o["abas"]["semantica"]["origem"] == "diretor"
     assert fake.semantic[0] == "recin como mudança psicológica íntima"  # a busca pelo sentido (as demais são das bases)
     # o objetivo do diretor nas notas, rotulado
-    assert any("Objetivo da pesquisa: Trechos que mostrem a recin como processo" in x for x in fake.focus_q)
+    assert any("Objetivo da pesquisa: Trechos que mostrem a recin como processo" in x for x in fake.inputs)
 
 
 def test_word_traz_a_organizacao(tmp_path, monkeypatch):
@@ -106,7 +106,7 @@ def test_perguntas_e_lentes_do_diretor(monkeypatch):
                                     "Como a recin antecede a recéxis?", "A recéxis consolida a recin?"], "porque": "afinadas"},
             "blocos": {"especialidades": "a ligação com a Psicologia", "desambiguacao": "", "porque": "x"}}
     t = orchestrator.review(data, rel_base, REL, {}, ["Recin", "Recéxis"])["abas"]
-    # sem o conceito («opinião») e repetida saem; na relação, as lentes não valem (não há triagem por bloco)
+    # sem o conceito («opinião») e repetida saem; na relação, as lentes não valem (não há triagem das bases temáticas)
     assert t["perguntas"]["lista"] == ["Como a recin antecede a recéxis?", "A recéxis consolida a recin?"]
     assert t["perguntas"]["origem"] == "diretor" and t["blocos"]["origem"] == "tabela"
     area_base = orchestrator.table(AREA, "Recin", [])
