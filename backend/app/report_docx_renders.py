@@ -15,7 +15,6 @@ from .report_docx_base import (
     GRAY,
     GROUP_COLORS,
     META,
-    SIST_KINDS,
     SMALL,
     STEP_LABELS,
     THESAURUS_KINDS,
@@ -237,8 +236,7 @@ def _render_canon(rep: Report, res: dict[str, Any]) -> None:
         if term:
             rep.heading(term[:1].upper() + term[1:], 2)
             rep.blank()
-        # pesquisas antigas: nota mínima de 1 a 5; as novas, corte da nota contínua de 0 a 10
-        rule = f"corte da nota {base['cut']} de 10" if "cut" in base else f"nota mínima {base.get('minLevel', 3)} de 5"
+        rule = f"corte da nota {base.get('cut')} de 10"
         p = rep.par()
         if base.get("kind") == "relation" and "cut" in base:
             rep.run(p, f"Os {len(base['items'])} trechos que a relação leu, entre {st.get('candidates', 0)} parágrafos "
@@ -409,65 +407,6 @@ def _render_pair_verbetes(rep: Report, verbetes: list[dict[str, Any]]) -> None:
         if v.get("link"):
             line += f" ({v['link']})"
         rep.markdown_block(line)
-
-
-def _sist_section(res: dict[str, Any], sid: str) -> dict[str, Any] | None:
-    """Resolve `sist:<key>` (conceito único) ou `sist:<i>:<key>` (consulta multi `each`)."""
-    tail = sid[5:]
-    if ":" in tail:
-        idx_s, key = tail.split(":", 1)
-        secs = ((res.get("parts") or [])[int(idx_s)].get("sistematizacao") or {}).get("sections") or []
-    else:
-        key = tail
-        secs = (res.get("sistematizacao") or {}).get("sections") or []
-    return next((s for s in secs if s.get("key") == key), None)
-
-
-def _render_sist(rep: Report, sec: dict[str, Any]) -> None:
-    """Uma seção da aba Sistematização (itens tipados e Remissiologia)."""
-    if sec.get("focus"):
-        p = rep.par()
-        rep.run(p, sec["focus"], italic=True, size=SMALL, color=GRAY)
-        rep.blank()
-    if sec.get("fileSearch"):
-        p = rep.par()
-        rep.run(p, "Redigida com busca nos arquivos do corpus (sem trecho conferido; a obra aparece entre parênteses).",
-                italic=True, size=SMALL, color=GRAY)
-        rep.blank()
-    if sec.get("error") and not (sec.get("items") or []):
-        p = rep.par()
-        rep.run(p, sec["error"], italic=True, size=SMALL, color=GRAY)
-        return
-    items = sec.get("items") or []
-    if sec.get("key") == "remissiologia":
-        for kind, title in (("verbetes", "Verbetes da Enciclopédia"), ("pensatas", "Pensatas do Léxico de Ortopensatas")):
-            rows = [it for it in items if it.get("kind") == kind]
-            if not rows:
-                continue
-            rep.label_only(title)
-            for it in rows:
-                head = str(it.get("title") or "").strip()
-                body = str(it.get("text") or "").strip()
-                rep.markdown_block(f"- **{head}**" + (f" — {body}" if body else ""))
-            rep.blank()
-        return
-    facts = [it for it in items if it.get("kind") != "interpretacao"]
-    inferred = [it for it in items if it.get("kind") == "interpretacao"]
-
-    def draw_items(rows: list[dict[str, Any]]) -> None:
-        for it in rows:
-            head = f"**{it['head']}.** " if it.get("head") else ""
-            kind = SIST_KINDS.get(it.get("kind") or "", "")
-            tag = f" *({kind})*" if kind else ""
-            src = f" *({it['source']})*" if sec.get("fileSearch") and it.get("source") else ""
-            rep.markdown_block(f"- {head}{it.get('text') or ''}{tag}{src}")
-
-    draw_items(facts)
-    if inferred:
-        if facts:
-            rep.blank()
-        rep.label_only("Inferências a partir dos trechos")
-        draw_items(inferred)
 
 
 def _lexexp_map(res: dict[str, Any], settings: dict[str, Any], plan: list[str],

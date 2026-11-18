@@ -89,7 +89,7 @@ def concept(slot: dict[str, Any]) -> dict[str, Any]:
     return {"bases": {"entrada": st.get("candidates"), "avaliados": st.get("rated"), "abaixoDoCorte": st.get("belowMin"),
                       "canonica": len(canon.get("items") or []), "geral": canon.get("geral"),
                       "compartilhados": st.get("shared")},
-            "semEvidencia": slot.get("dossieNote") or None,
+            "semEvidencia": slot.get("aviso") or None,
             "cards": {k: card(v) for k, v in (slot.get("modules") or {}).items()},
             "cardRuns": slot.get("cardRuns"),
             **origins(slot, canon)}

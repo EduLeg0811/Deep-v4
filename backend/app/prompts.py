@@ -1,7 +1,7 @@
 """Especificações das seções (módulos das abas Compreensão, Interrelações e Terminologia).
 
 Portadas de LexiCons (lexicons_ref/prompts.ts) e ajustadas para o Deep Research. Os módulos reais vivem em
-`prompts_common`, `prompts_dossie`, `prompts_cards` e `prompts_multi`; este arquivo reexporta a API pública
+`prompts_common`, `prompts_cards` e `prompts_multi`; este arquivo reexporta a API pública
 completa para manter compatibilidade integral de imports.
 """
 from __future__ import annotations
@@ -40,20 +40,17 @@ from .prompts_common import (  # noqa: F401
     with_citations,
     with_context,
 )
-from .prompts_dossie import dossie_composite, dossie_nuclear  # noqa: F401
 from .prompts_cards import (  # noqa: F401
     INTERDISCIPLINARY_MAX,
     JSON_CARDS,
     MODULE_ORDER,
     MODULES,
-    SAIRAM_LABELS,
     TRANSLATION_LANGS,
     ModuleSpec,
     _cognatos_md,
     _especialidades_md,
     _traducao_md,
     cognatos_focus,
-    legacy_modules,
     module_task,
     module_user,
     task_text,
@@ -61,18 +58,20 @@ from .prompts_cards import (  # noqa: F401
 from .prompts_multi import (  # noqa: F401
     FOCO_SCHEMA,
     FOCO_SYSTEM,
+    RELACAO_BLOCOS,
     RELACAO_SCHEMA,
     RELACAO_SYSTEM,
     TABELAS_CITE,
     TABELAS_COMPARA_SYSTEM,
     TABELAS_SCHEMA,
     TABELAS_SYSTEM,
+    blocos_markdown,
     foco_markdown,
     foco_user,
     plan_focus,
     plan_objective,
+    relacao_blocos,
     relacao_definition,
-    relacao_markdown,
     relacao_user,
     tabelas_user,
 )

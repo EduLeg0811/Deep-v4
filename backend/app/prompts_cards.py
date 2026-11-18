@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
+from .cards import MODULOS as _MODULOS
 from .prompts_common import (
     CITE_REMINDER,
     CITE_REMINDER_JSON,
@@ -324,55 +325,10 @@ def task_text(key: str, json_out: bool) -> str:
         return str(spec["system"])
     return f"{spec['system']}\n\n{JSON_CARDS[key]['fields'] if json_out else spec['markdown']}"
 
-# Os cards que saíram na 1.6.000 (ADR 0005; cards.SAIRAM): o conteúdo deles sai dos blocos. Ficam só os rótulos,
-# para ler as pesquisas antigas.
-SAIRAM_LABELS: dict[str, str] = {
-    "desambiguacao": "Desambiguação",
-    "descritores": "Descritores",
-    "casuistica": "Casuística e Exemplos",
-    "autopesquisa": "Autopesquisa e Conscienciometria",
-    "analogias_campos": "Especialidades Conscienciológicas",
-    "analogias_parafatos": "Parafatos e Fenômenos Correlatos",
-    "analogias_atributos": "Atributos Conscienciais e Posturas",
-    "analogias_antagonicos": "Antagônicos e Contrapontos",
-}
-MODULES.update({k: {"label": v, "cite": True, "system": "", "user": lambda term, ctx: with_context(f"Termo: {term}", ctx)}
-                for k, v in SAIRAM_LABELS.items()})
-
-# a Definição Editorial não é mais gerada: a definição é só a canônica (pesquisas antigas ainda a exibem)
-MODULE_ORDER = [
-    "definicao_lexicografica",
-    "etimologia",
-    "sinonimia",
-    "sinonimologia",
-    "analogias_campos",
-    "analogias_parafatos",
-    "analogias_atributos",
-    "analogias_antagonicos",
-    "casuistica",
-    "autopesquisa",
-    "descritores",
-    "termos_associados",
-    "desambiguacao",
-    "especialidades",
-    "traducao",
-    "cognatos",
-]
+# a ordem dos cards que `run_concept.cards` produz (os de cada pesquisa: cards.active_order)
+MODULE_ORDER = list(_MODULOS)  # o registro (cards.MODULOS)
 
 
-def legacy_modules(mods: dict[str, Any]) -> dict[str, Any]:
-    """Pesquisas anteriores à 1.4.56: a Sinonímia lia o corpus e citava [T#]; é a atual Sinonimologia (Compreensão).
-    A Sinonímia de hoje (Terminologia, só a palavra) não cita nada e chegou com a Definição lexicográfica (1.4.56): sem
-    nenhum desses sinais da antiga, o card fica como está, mesmo numa pesquisa sem a Sinonimologia."""
-    old = mods.get("sinonimia")
-    if not old or "sinonimologia" in mods:
-        return mods
-    cites = old.get("citations") or old.get("focus") or re.search(r"\[T\d+", str(old.get("content") or ""))
-    if not cites and "definicao_lexicografica" in mods:
-        return mods
-    out = {k: v for k, v in mods.items() if k != "sinonimia"}
-    out["sinonimologia"] = {**mods["sinonimia"], "label": "Sinonimologia"}
-    return out
 
 
 def module_user(key: str, term: str, ctx: str) -> str:

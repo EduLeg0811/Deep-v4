@@ -7,11 +7,10 @@ const TABS: [OrchTab, string][] = [
   ["interrelacoes", "Interrelações"], ["semantica", "Busca semântica"], ["vitrines", "Verbetes e Pensatas"],
   ["perguntas", "Perguntas"], ["blocos", "Lentes dos blocos"],
 ];
-// as lentes dos blocos (1.6.003); as das analogias são das pesquisas antigas
+// as lentes dos blocos (1.6.003)
 const BLOCKS: Record<string, string> = {
   desambiguacao: "Desambiguação", antonimologia: "Antonimologia", autopesquisa: "Autopesquisa",
-  especialidades: "Especialidades", analogias_campos: "Especialidades conscienciológicas",
-  analogias_parafatos: "Parafatos", analogias_atributos: "Atributos", analogias_antagonicos: "Antagônicos",
+  especialidades: "Especialidades",
 };
 
 /** Visão geral: o que cada aba estudou, segundo o orquestrador (a tabela de regras e, por cima, o diretor de IA). */

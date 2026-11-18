@@ -493,7 +493,7 @@ export function NeologiaView({ neo, running, moved, onHits, hitsOpen, glossary, 
   neo?: Neologia; running: boolean;
   /** A definição do glossário, sem verbete homônimo (1.4.156): entra na Definologia. */
   glossary?: ReactNode;
-  moved: { sinonimologia: ReactNode; antonimologia: ReactNode; descritores?: ReactNode; associados: ReactNode };
+  moved: { sinonimologia: ReactNode; associados: ReactNode };
   /** Abre no painel lateral os trechos dos encontrados com a forma (o pill das listas); `hitsOpen`: o aberto. */
   onHits?: OnHits; hitsOpen?: string | null;
   /** Dispara pesquisa do termo ao clicar */
@@ -506,8 +506,6 @@ export function NeologiaView({ neo, running, moved, onHits, hitsOpen, glossary, 
       <DefinitionsCard defs={neo?.definitions} waiting={waiting} term={neo?.term ?? ""} onHits={onHits} open={hitsOpen} glossary={glossary} />
       <EtymologyCard neo={neo} waiting={waiting || (running && !neo?.etymology)} onResearch={onResearch} />
       {moved.sinonimologia}
-      {moved.antonimologia}
-      {moved.descritores}
       <LocutionsCard neo={neo} waiting={waiting} onHits={onHits} open={hitsOpen} />
       <DerivedCard neo={neo} waiting={waiting} onHits={onHits} open={hitsOpen} />
       <FormsCard forms={neo?.spellings ?? []} onHits={onHits} open={hitsOpen} />

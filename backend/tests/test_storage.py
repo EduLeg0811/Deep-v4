@@ -31,7 +31,7 @@ def test_falha_na_gravacao_preserva_o_original(tmp_path, monkeypatch):
 
 def _save(tmp_path, jid, term):
     storage.write_json_atomic(tmp_path / jid / "result.json", {
-        "id": jid, "term": term, "status": "done", "createdAt": jid, "result": {}})
+        "id": jid, "term": term, "status": "done", "createdAt": jid, "result": {"schema": 4}})
 
 
 def test_historico_so_rele_o_que_mudou(tmp_path, monkeypatch):

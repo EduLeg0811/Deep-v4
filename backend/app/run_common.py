@@ -297,7 +297,7 @@ def reading_of(base: dict[str, Any], extra: int = 0, **more: Any) -> dict[str, A
     """O que a base canônica de um conceito leu (o card «Base e leitura»): os números do funil, mais `more`; com
     `extra` parágrafos de formas do Thesaurus, quantos deles entraram na base."""
     chosen, stats = base["entries"], base["public"]["stats"]
-    out = {"candidates": stats["candidates"], "rated": stats["rated"], "dossie": len(chosen), "canon": len(chosen),
+    out = {"candidates": stats["candidates"], "rated": stats["rated"], "canon": len(chosen),
            "belowMin": stats["belowMin"], "duplicates": stats["duplicates"], "sections": {}, **more}
     if extra:
         out.update(thesaurusExtra=extra,

@@ -98,8 +98,8 @@ def test_composta_compoe_a_definicao_com_os_termos_juntos(tmp_path, monkeypatch)
     r = job.result
     assert r["lexical"]["fallback"]["kind"] == "together" and r["lexical"]["totalFound"] == 6
     assert "não ocorre" in r["lexical"]["fallback"]["note"]
-    assert not r.get("dossieNote")
-    assert r["dossieComposite"]["parts"] == ["Comunex", "Paraprocedência"]  # 1.6.000: a nota da Compreensão
+    assert not r.get("aviso")
+    assert r["composto"]["parts"] == ["Comunex", "Paraprocedência"]  # 1.6.000: a nota da Compreensão
     assert all(m["content"] for m in r["modules"].values())
 
 
@@ -110,7 +110,7 @@ def test_termos_que_nunca_aparecem_juntos_nao_inventam(tmp_path, monkeypatch):
     r = job.result
     assert r["lexical"]["fallback"]["kind"] == "apart"
     assert r["lexical"]["totalFound"] == 0  # os parágrafos de cada conceito não se misturam como se fossem um
-    assert "não aparecem juntos" in r["dossieNote"]
+    assert "não aparecem juntos" in r["aviso"]
     mods = r["modules"]
     assert mods["sinonimologia"]["note"] == NO_EVIDENCE_NOTE and not mods["sinonimologia"]["content"]
     assert "definicao_editorial" not in mods

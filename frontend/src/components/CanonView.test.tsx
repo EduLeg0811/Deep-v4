@@ -17,7 +17,7 @@ describe("base da relação na aba Canônica", () => {
       rated: [{ status: "base", ref: "T2" }, { status: "fora", ...item("x"), id: undefined } as never],
       stats: { candidates: 2, rated: 2, belowMin: 0, duplicates: 0, canon: 2, pinned: 1 },
     };
-    const html = renderToStaticMarkup(<CanonView canon={canon} modules={{}} dossie="" running={false} />);
+    const html = renderToStaticMarkup(<CanonView canon={canon} modules={{}} running={false} />);
     expect(html).toContain("Base da relação");
     expect(html).toContain("Fora das vagas");
     expect(html).not.toContain("Abaixo do corte");
@@ -34,7 +34,7 @@ describe("base da relação na aba Canônica", () => {
       numbered: true, max: 30,
       stats: { candidates: 2, rated: 2, belowMin: 0, duplicates: 0, canon: 2, pinned: 0 },
     };
-    const html = renderToStaticMarkup(<CanonView canon={canon} modules={{}} dossie="" running={false} />);
+    const html = renderToStaticMarkup(<CanonView canon={canon} modules={{}} running={false} />);
     expect(html).toContain("lista · §§ 3864–3865");
     expect(html).toContain("unidos · §§ 4516–4517");
     expect(html).toContain("só unidos (2)");

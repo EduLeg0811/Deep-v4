@@ -98,7 +98,7 @@ def test_termos_associados_nao_apaga_gravacao_concorrente(tmp_path, monkeypatch)
     (tmp_path / JOB).mkdir()
     path = tmp_path / JOB / "result.json"
     base = {"id": JOB, "term": "proéxis", "status": "done", "createdAt": "x", "settings": {"sources": ["a"]},
-            "steps": [{"id": "grafo", "status": "running"}], "result": {"modules": {}}}
+            "steps": [{"id": "grafo", "status": "running"}], "result": {"modules": {}, "schema": 4}}
     path.write_text(json.dumps(base), encoding="utf-8")
 
     def fake_terms(*a, **k):  # enquanto a IA responde, o grafo termina e grava a etapa

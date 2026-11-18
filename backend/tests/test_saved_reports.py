@@ -64,14 +64,3 @@ def test_pesquisa_consistente(path):
     pats = term_regexes(data["query"])
     for it in (res.get("semantic") or {}).get("items") or []:
         assert not contains_term(it["text"], pats), f"semântico com o termo literal: {it['title']}"
-
-
-def test_sinonimia_antiga_vira_sinonimologia_e_a_atual_fica():
-    from app.prompts import legacy_modules
-
-    old = {"sinonimia": {"label": "Sinonímia", "content": "01. Proéxis [T2]", "citations": ["T2"]}}
-    assert list(legacy_modules(old)) == ["sinonimologia"] and legacy_modules(old)["sinonimologia"]["label"] == "Sinonimologia"
-    # a de hoje (Terminologia, só a palavra), numa pesquisa em que a Sinonimologia não saiu: continua Sinonímia
-    now = {"sinonimia": {"label": "Sinonímia", "content": "01. Programação existencial", "error": None},
-           "definicao_lexicografica": {"content": "d"}}
-    assert legacy_modules(now) is now

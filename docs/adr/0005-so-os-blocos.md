@@ -57,6 +57,18 @@ Interdisciplinares (de 7 a 14 áreas, uma chamada com busca na web por área, es
   `cosmo` e `lexexp` viram `compreensao`, `interrelacoes`, `terminologia` e `expandida` (esquema 3, migrado na
   leitura). A aba Interrelações só sai com as Relações Interdisciplinares ou com vários conceitos. O legado do
   frontend fica num componente só de leitura (`results/legado.tsx`).
+- **1.6.004:** sai o legado. As pesquisas de esquema anterior ao 3 não entram no histórico nem abrem (os arquivos
+  ficam no disco; «Apagar todas» os remove); saíram as migrações na leitura (`schema.py` só confere a versão), os
+  leitores do dossiê, da Sistematização, das Analogias e dos cards pulados, no backend e no frontend
+  (`results/legado.tsx`), e os testes deles. Ficam as migrações dos Ajustes guardados no navegador (`lib/settings.ts`).
+- **1.6.005:** um formato e um registro. A Relação «A e B» é gravada em blocos (`relation.blocos`), como a
+  Compreensão, e a tela a mostra com os mesmos itens (`RelacaoView`); o Mapa didático monta os eixos direto dos itens
+  dos blocos. Saíram o `DossieView`, o adaptador `resultadoParaMapa`, os leitores do Dossiê no mapa,
+  `prompts_dossie.py` (a instrução da expressão composta, que já não chegava a nenhum pedido) e os nomes `dossie`,
+  `dossieNote`, `dossieComposite` e `dossieData` (agora `aviso` e `composto`; esquema 4). O registro dos cards
+  (`cards.py`) passa a ter a apresentação (título, tom, ícone, resumo do pedido) e a ordem dos cards de seção; a tela
+  (`lib/registro.gerado.ts`) e o Caderno derivam dele, em vez de tabelas próprias. Fica o nome do Ajuste
+  `dossieEffort` (o contrato dos Ajustes guardados).
 - **Não verificado ao vivo** na implementação (por decisão, sem custo de medição): só os testes de unidade (na 1.6.003:
   backend 607, frontend 97) e o `tsc`/`eslint`/`ruff`. A próxima medição deve conferir custo, tempo e qualidade dos blocos
   relacionais com a triagem.

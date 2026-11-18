@@ -127,7 +127,6 @@ DEFAULTS = {
     "lexicalStem": False,  # léxica: palavras do termo viram prefixos (projeç*)
     "ordering": "explain",  # explain (nota da IA sobre o top BM25) | bm25 | source_order
     "graphPrefetch": True,  # legado (fora dos Ajustes desde a 1.5.051): a aba Grafos decide
-    "focusTab": "",  # antigo «Aba em foco»: só vale sem `tabs` (cards.tab_on)
     "tabs": list(TABS_PADRAO),  # abas produzidas além das essenciais (cards.ABAS_ESCOLHA, cards.tab_on)
     "thesaurusRelated": 80,  # Thesaurus: quantos "termos que andam com" o conceito são calculados e entregues
     # porteira: grafia (só a correção) | variantes (grafia, sinônimos do corpus, glossário) | auto (tudo isso e a

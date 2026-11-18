@@ -11,7 +11,6 @@ from app import (
     prompts,
     prompts_cards,
     prompts_common,
-    prompts_dossie,
     prompts_multi,
     research,
     run_state,
@@ -23,7 +22,7 @@ from app.config import DEFAULTS
 
 def test_prompts_facade_reexports_all_submodules():
     extra_internal = {"_obj", "_near_line", "_desambiguacao_md", "_descritores_md", "_especialidades_md", "_traducao_md", "_cognatos_md"}
-    for mod in (prompts_common, prompts_dossie, prompts_cards, prompts_multi):
+    for mod in (prompts_common, prompts_cards, prompts_multi):
         for name, val in vars(mod).items():
             if name in {"Any", "Callable", "annotations"} or isinstance(val, type(prompts)):
                 continue
@@ -37,7 +36,7 @@ def test_prompts_version_unificada_e_inclui_submodulos():
     assert steps.PROMPTS_VERSION is usage.PROMPTS_VERSION
     assert len(usage.PROMPTS_VERSION) == 10
     files = set(usage._PROMPT_FILES)
-    assert {"prompts.py", "prompts_common.py", "prompts_dossie.py", "prompts_cards.py", "prompts_multi.py"} <= files
+    assert {"prompts.py", "prompts_common.py", "prompts_cards.py", "prompts_multi.py"} <= files
 
 
 def test_research_run_typed_state_containers_e_descritores():
@@ -75,7 +74,7 @@ def test_list_history_expoe_interrupted_para_checkpoints_recuperaveis(tmp_path: 
         "term": "Recin",
         "status": "running",
         "createdAt": "2026-11-11T12:00:00Z",
-        "result": {"lexical": {"totalFound": 14}},
+        "result": {"schema": 4, "lexical": {"totalFound": 14}},
     }), encoding="utf-8")
 
     recovered = pipeline.recover_interrupted_jobs()

@@ -53,9 +53,8 @@ function makeResearch(overrides: Partial<Research> = {}): Research {
 }
 
 describe("Progress & Drawer (Painel da pesquisa)", () => {
-  it("calcula % apenas sobre etapas ativas (sem inflar com skipped) e registra neologia e revisao em STEP_META", () => {
+  it("calcula % apenas sobre etapas ativas (sem inflar com skipped) e registra neologia em STEP_META", () => {
     expect(STEP_META.neologia).toBeDefined();
-    expect(STEP_META.revisao).toBeDefined();
     expect(STEP_META.relatorio).toBeDefined();
     const steps: Step[] = makeResearch().steps;
     const prog = computeProgress(steps);

@@ -27,13 +27,10 @@ NUNCA_PULA = frozenset({"definologia"})
 
 
 def cards_do_plano(st: dict[str, Any]) -> list[str]:
-    """Os cards da Compreensão nesta pesquisa: os escolhidos em `cardsBlocos` (com o Dossiê sempre, porque a definição
+    """Os cards da Compreensão nesta pesquisa: os escolhidos em `cardsBlocos` (com a Síntese sempre, porque a definição
     nuclear é a lente dos outros) ou, vazio, o arranjo inteiro."""
     explicit = st.get("cardsBlocos")
     if isinstance(explicit, list) and explicit:
-        from .schema import CARDS_ANTIGOS  # clientes antigos: «dossie_blocos»
-
-        explicit = [CARDS_ANTIGOS.get(c, c) for c in explicit]
         return list(dict.fromkeys(["sintese", *(c for c in explicit if c in POR_CARD)]))
     return list(POR_ARRANJO["compreensao_blocos"].cards)
 

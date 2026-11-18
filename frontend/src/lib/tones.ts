@@ -1,29 +1,14 @@
 import type { CSSProperties } from "react";
+import { REGISTRO } from "./registro.gerado";
 
 /** "fontes": tom do card Fontes dos Ajustes, que inverte com o Style (azul no padrão, bege no azul). */
 export type Tone = "clay" | "amber" | "sage" | "lav" | "rose" | "sky" | "teal" | "plum" | "indigo" | "olive" | "fontes";
 
 export const SOURCE_TONES: Tone[] = ["sky", "sage", "lav", "amber", "rose", "teal", "plum", "indigo", "olive", "clay"];
 
-export const MODULE_TONES: Record<string, Tone> = {
-  definicao_editorial: "clay",
-  etimologia: "amber",
-  definicao_lexicografica: "olive",
-  sinonimia: "sage",
-  sinonimologia: "sage",
-  analogias_campos: "lav",
-  analogias_parafatos: "plum",
-  analogias_atributos: "indigo",
-  analogias_antagonicos: "rose",
-  casuistica: "teal",
-  autopesquisa: "sage",
-  descritores: "amber",
-  termos_associados: "indigo",
-  desambiguacao: "rose",
-  especialidades: "sky",
-  traducao: "teal",
-  cognatos: "plum",
-};
+/** O tom de cada card de seção (o registro do backend, app/cards.py). */
+export const MODULE_TONES: Record<string, Tone> = Object.fromEntries(
+  REGISTRO.filter((c) => c.tom).map((c) => [c.key, c.tom as Tone]));
 
 /** Variáveis CSS do tom — use com classes que leem var(--tone-*) via style. */
 export function toneVars(tone: Tone): CSSProperties {

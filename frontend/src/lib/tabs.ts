@@ -46,15 +46,12 @@ export const OLD_TAB_IDS: Record<string, string> = {
 export const DEFAULT_TABS: ChoiceTab[] = ["mapa", "caderno"];
 export const ALL_TABS: ChoiceTab[] = CHOICE_TABS.map((t) => t.id);
 
-/** As abas marcadas de uma pesquisa (as antigas: sem `tabs`, vale o «Aba em foco»; vazio = todas), só as que
- *  existem hoje (as pesquisas antigas guardam também «dossie», «aprof», «inter», «sist» e «blocos»). */
-export function tabsOf(s: Pick<Settings, "tabs" | "focusTab">): ChoiceTab[] {
-  const known = (xs: readonly string[]) => ALL_TABS.filter((t) => xs.includes(t));
-  if (s.tabs) return known(s.tabs as string[]);
-  return s.focusTab ? known([s.focusTab]) : ALL_TABS;
+/** As abas marcadas de uma pesquisa (sem `tabs`, todas), na ordem do app. */
+export function tabsOf(s: Pick<Settings, "tabs">): ChoiceTab[] {
+  return s.tabs ? ALL_TABS.filter((t) => s.tabs!.includes(t)) : ALL_TABS;
 }
 
 /** A aba saiu nesta pesquisa (as essenciais e as fora da escolha, sempre). */
-export function tabOn(id: string, s: Pick<Settings, "tabs" | "focusTab">): boolean {
+export function tabOn(id: string, s: Pick<Settings, "tabs">): boolean {
   return !(ALL_TABS as string[]).includes(id) || tabsOf(s).includes(id as ChoiceTab);
 }

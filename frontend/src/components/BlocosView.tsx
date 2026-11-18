@@ -1,12 +1,11 @@
 /** ADR 0004/0005: o componente genérico que monta qualquer card de conteúdo a partir dos blocos em JSON
- *  (`result.blocos`), e a aba Compreensão, que mostra o arranjo declarado no backend (`GET /api/arranjos`). As
- *  pesquisas anteriores à 1.6.000 (sem `result.blocos`) mostram o dossiê e os cards de antes (Results.tsx). */
+ *  (`result.blocos`), e a aba Compreensão, que mostra o arranjo declarado no backend (`GET /api/arranjos`). */
 import { Blocks } from "lucide-react";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { api } from "../lib/api";
 import { InlineCorpus } from "../lib/text";
-import type { Arranjos, Bloco, BlocoItem, CardReceita, CardSintese, ModuleResult, ResearchResult } from "../lib/types";
+import type { Arranjos, Bloco, BlocoItem, CardReceita, CardSintese } from "../lib/types";
 import { useFetch } from "../lib/useFetch";
 import { capFirst } from "./results/modules";
 import { ResultsLayout } from "./ViewMode";
@@ -218,31 +217,28 @@ export function BlocosArranjo({ decl, blocos, sinteses, onResearch, arranjo = "c
   );
 }
 
-/** 1.6.000 (ADR 0005): o Mapa didático lê o resultado no formato de antes (o Dossiê em Markdown e as seções da
- *  Compreensão); aqui ele é montado dos blocos do conceito, sem chamada nova. Pesquisas antigas: o resultado fica igual. */
-const MAPA_SECOES: Record<string, string> = {
-  analogias_atributos: "atributologia", analogias_parafatos: "parafatologia", analogias_antagonicos: "antonimologia",
-  analogias_campos: "campos", casuistica: "exemplologia", autopesquisa: "autopesquisa", desambiguacao: "desambiguacao",
-};
-
-function linhas(b?: Bloco): string {
-  return (b?.itens ?? []).map((it) => `- **${it.titulo}:** ${it.texto}`).join("\n");
+/** 1.6.005: a relação «A e B» em blocos (o mesmo formato da Compreensão): um card por bloco, e as tabelas no fim. */
+export function RelacaoView({ blocos, extra, onResearch }: {
+  blocos: Record<string, Bloco>; extra?: ReactNode; onResearch?: (t: string) => void;
+}) {
+  const list = Object.entries(blocos).filter(([, b]) => b.itens?.length);
+  return (
+    <ResultsLayout>
+      {list.map(([id, b]) => (
+        <ToneCard key={id} tone="lav" title={b.nome} icon={<Blocks size={14} />} audit={`relacao:${b.nome}`}>
+          <ul className="space-y-1.5">
+            {b.itens.map((it, i) => <ItemRow key={i} it={it} chip={false} onResearch={onResearch} />)}
+          </ul>
+        </ToneCard>
+      ))}
+      {extra}
+    </ResultsLayout>
+  );
 }
 
-export function resultadoParaMapa(r: ResearchResult, blocos?: Record<string, Bloco>, sinteses?: Record<string, CardSintese>): ResearchResult {
-  if (!blocos || r.dossie) return r;
-  const nuclear = sinteses?.sintese?.texto || blocos.definologia?.sintese || "";
-  const secoes: [string, string][] = [
-    ["Definição nuclear", nuclear],
-    ["Características", linhas(blocos.caracterologia)],
-    ["Contextos", [linhas(blocos.paratecnologia), linhas(blocos.exemplologia)].filter(Boolean).join("\n")],
-    ["Relações", linhas(blocos.relacoes)],
-  ];
-  const dossie = secoes.filter(([, t]) => t.trim()).map(([h, t]) => `### ${h}\n${t}`).join("\n\n");
-  const modules = { ...r.modules };
-  for (const [mod, bid] of Object.entries(MAPA_SECOES)) {
-    const content = linhas(blocos[bid]);
-    if (content && !modules[mod]) modules[mod] = { label: blocos[bid]?.nome ?? bid, content, error: null, ms: 0 } as ModuleResult;
-  }
-  return { ...r, dossie: dossie || undefined, modules };
-}
+/** Quantos blocos da relação têm itens (o número da aba Compreensão na relação). */
+export const relacaoCount = (blocos?: Record<string, Bloco>) => Object.values(blocos ?? {}).filter((b) => b.itens?.length).length;
+
+/** Os trechos [T#] que a relação citou (a linha «Relação» da aba Canônica). */
+export const relacaoCitadas = (blocos?: Record<string, Bloco>) =>
+  [...new Set(Object.values(blocos ?? {}).flatMap((b) => b.itens.flatMap((it) => it.citacoes ?? [])))];

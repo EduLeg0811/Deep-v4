@@ -30,8 +30,8 @@ def test_todo_card_tem_contrato_coerente():
 
 def test_as_secoes_e_os_blocos_estao_no_registro_com_a_mesma_leitura():
     reads = {"word": "palavra", "thematic": "tematica", "base": "tematica", "corpus": "canonica"}
-    for key in MODULE_ORDER:  # a ordem lista também os que saíram (as pesquisas antigas)
-        assert key in cards.CARDS or key in cards.SAIRAM, key
+    for key in MODULE_ORDER:
+        assert key in cards.CARDS, key
     for key, spec in tematica.CARDS.items():
         assert cards.CARDS[key].le == reads[spec["reads"]], key
     for key, b in tematica.TEMATICAS.items():  # os relacionais (blocos) não são cards
@@ -39,11 +39,20 @@ def test_as_secoes_e_os_blocos_estao_no_registro_com_a_mesma_leitura():
             assert (cards.CARDS[key].minimo, cards.CARDS[key].maximo) == (b["min"], b["max"]), key
 
 
-def test_as_secoes_que_a_tela_distribui_estao_no_registro():
-    src = (FRONT / "components" / "results" / "modules.tsx").read_text(encoding="utf-8")
-    for name in ("APROF_MODULES", "INTER_MODULES"):
-        keys = re.findall(r'"(\w+)"', re.search(name + r"\s*=\s*\[([^\]]*)\]", src).group(1))
-        assert keys and set(keys) <= set(cards.CARDS) | cards.SAIRAM, (name, set(keys) - set(cards.CARDS))
+def test_o_registro_da_tela_esta_em_dia():
+    """1.6.005: a tela lê o registro de lib/registro.gerado.ts; se falhar, rode python -m tools.exportar_registro."""
+    gerado = (FRONT.parent / cards.REGISTRO_TS.removeprefix("frontend/")).read_text(encoding="utf-8")
+    assert gerado == cards.registro_ts()
+
+
+def test_os_cards_de_secao_tem_apresentacao():
+    for k in cards.MODULOS:
+        c = cards.CARDS[k]
+        assert c.tom and c.icone and c.resumo, k
+    from app.prompts import MODULE_ORDER
+    from app.report_docx_base import COSMO_LABELS, INTER_MODULES, NEO_MODULES
+    assert MODULE_ORDER == list(cards.MODULOS) and NEO_MODULES == ("sinonimologia",) and INTER_MODULES == ("especialidades",)
+    assert COSMO_LABELS["especialidades"] == "Relações Interdisciplinares"
 
 
 def test_as_abas_da_tela_tem_cards_no_registro():

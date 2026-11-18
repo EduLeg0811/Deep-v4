@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, Blocks, BookA, Brain, Check, Download, ExternalLink, Feather, FileText, FileUp, Languages, Layers, Library, Lightbulb, ListTree, Loader2,
+  ArrowDown, ArrowUp, Blocks, BookA, Brain, Check, Download, ExternalLink, Feather, FileText, FileUp, Languages, Layers, Library, Lightbulb, Loader2,
   Lock, Network, Orbit, PieChart, Quote, RotateCcw, Search, SearchCode, Share2, Telescope, type LucideIcon
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -11,12 +11,12 @@ import { cx, ToneCard } from "./ui";
 
 // as cores e os ícones das abas do app
 const TAB_TONES: Record<string, Tone> = {
-  geral: "clay", dossie: "indigo", compreensao: "lav", interrelacoes: "amber", terminologia: "sage", neo: "olive", sist: "plum",
+  geral: "clay", compreensao: "lav", interrelacoes: "amber", terminologia: "sage", neo: "olive",
   lexica: "sky", expandida: "sky", semantica: "teal", citados: "sky", verbetes: "amber", pensatas: "rose",
   thesaurus: "indigo", grafo: "plum", relatorio: "teal", base: "olive", blocos: "lav",
 };
 const TAB_ICONS: Record<string, LucideIcon> = {
-  geral: Telescope, dossie: FileText, compreensao: Brain, interrelacoes: Share2, terminologia: Languages, neo: Feather, sist: ListTree,
+  geral: Telescope, compreensao: Brain, interrelacoes: Share2, terminologia: Languages, neo: Feather,
   lexica: Search, expandida: SearchCode, semantica: Network, citados: Quote, verbetes: Library,
   pensatas: Lightbulb, thesaurus: BookA, grafo: Orbit, relatorio: PieChart, base: Layers, blocos: Blocks,
 };

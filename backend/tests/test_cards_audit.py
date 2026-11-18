@@ -186,6 +186,5 @@ def test_lote_c_uma_persona_e_limpeza():
         assert "rag" not in spec
         if spec.get("cite"):
             assert not str(spec["system"]).startswith("Você é"), key
-    assert prompts.MODULES["analogias_campos"]["user"]("Reurbex", "").startswith("Termo: Reurbex")
     assert prompts.MODULES["cognatos"]["markdown"].count("Formato de saída") == 1
     assert "cautela" not in neology.ETYM_SYSTEM and "não narre a trajetória" in neology.ETYM_SYSTEM

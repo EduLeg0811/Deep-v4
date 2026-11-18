@@ -49,10 +49,10 @@ def test_pedidos_salvos(tmp_path, monkeypatch):
     assert pipeline.load_prompts(jid, "dossie") is None  # pesquisa inexistente
     (tmp_path / jid).mkdir()
     (tmp_path / jid / "result.json").write_text("{}", encoding="utf-8")
-    assert pipeline.load_prompts(jid, "dossie") == []  # anterior à 1.4.121
+    assert pipeline.load_prompts(jid, "dossie") == []  # sem prompts.json
     rows = [{"step": "dossie", "system": "s", "user": "u"}, {"step": "dossie", "part": "A", "system": "s", "user": "u"},
             {"step": "foco", "system": "s", "user": "u"}]
-    (tmp_path / jid / "prompts.json").write_text(json.dumps(rows), encoding="utf-8")
+    (tmp_path / jid / "prompts.json").write_text(json.dumps(pipeline._encode_prompts(rows)), encoding="utf-8")
     assert len(pipeline.load_prompts(jid, "dossie")) == 1
     assert len(pipeline.load_prompts(jid, "dossie,foco")) == 2
     assert pipeline.load_prompts(jid, "dossie", "A")[0]["part"] == "A"

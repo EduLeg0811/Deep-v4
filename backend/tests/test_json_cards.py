@@ -3,7 +3,7 @@ os itens da Sistematização). A IA preenche os campos; o código monta o Markdo
 import json
 
 from app import mainserver as ms
-from app.prompts import JSON_CARDS, module_task, relacao_markdown
+from app.prompts import JSON_CARDS, blocos_markdown, module_task, relacao_blocos
 from app.steps import _module_payload
 
 
@@ -40,13 +40,18 @@ def test_card_em_json_pede_os_campos():
     assert "Campos da resposta (JSON)" in module_task("especialidades", "x")
 
 
-def test_relacao_montada_a_partir_do_json():
-    md = relacao_markdown({"natureza": {"sintese": "complementaridade", "texto": "Os dois se apoiam [T1]"},
-                           "contatos": [{"sintese": "reciclagem", "texto": "ambos pedem revisão"}],
-                           "distincoes": [{"conceito": "Paradireito", "texto": "a lei extrafísica"}], "estudo": []})
-    assert md.split("\n\n") == ["### Natureza da relação\n**Complementaridade:** os dois se apoiam [T1]",
-                                "### Pontos de contato nos trechos\n- **Reciclagem:** ambos pedem revisão",
-                                "### Distinções entre os conceitos\n- **Paradireito:** a lei extrafísica"]
+def test_relacao_em_blocos_a_partir_do_json():
+    """1.6.005: a relação é gravada em blocos (o formato da Compreensão), na ordem de leitura; o vazio não entra."""
+    b = relacao_blocos({"natureza": {"sintese": "complementaridade", "texto": "os dois se apoiam [T1]"},
+                        "contatos": [{"sintese": "reciclagem", "texto": "ambos pedem revisão [T2] [T1]"}],
+                        "distincoes": [{"conceito": "**Paradireito**", "texto": "a lei extrafísica"}], "estudo": []},
+                       check=lambda t: t.replace("[T2]", "").strip(), base=["T1", "T2"])
+    assert list(b) == ["natureza", "contatos", "distincoes"]
+    assert b["natureza"]["itens"] == [{"titulo": "Complementaridade", "texto": "os dois se apoiam [T1]",
+                                       "tipo": "interpretacao", "citacoes": ["T1"], "origem": "relacao"}]
+    assert b["contatos"]["itens"][0]["citacoes"] == ["T1"]  # a citação que a conferência tirou não fica
+    assert b["distincoes"]["itens"][0]["titulo"] == "Paradireito" and b["contatos"]["base"] == ["T1", "T2"]
+    assert blocos_markdown(b).split("\n\n")[0] == "### Natureza da relação\n- **Complementaridade:** os dois se apoiam [T1]"
 
 
 def test_relacao_abre_com_a_definicao():

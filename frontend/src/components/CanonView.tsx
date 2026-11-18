@@ -1,16 +1,15 @@
 import { BarChart3, BookMarked, BookOpenText, LayoutGrid, ListChecks, Shapes, Workflow, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { CITE_RE, citeIds, citeNum, useCitationsMap } from "../lib/citations";
+import { citeNum, useCitationsMap } from "../lib/citations";
 import { fold, InlineCorpus } from "../lib/text";
 import { Fragment, type ReactNode } from "react";
 import type { CanonBase, CanonItem, ModuleResult, RatedItem, ResearchResult, SenseInfo } from "../lib/types";
 import { MODULE_TONES, type Tone } from "../lib/tones";
 import { Chip, FlowDiagram, OverlapMatrix, type FlowLink, type FlowNode } from "./CanonXray";
-import { MODULE_LABELS, moduleTitle } from "./results/modules";
+import { MODULE_LABELS, moduleTitle, WORD_CARDS } from "./results/modules";
 import { SenseCard } from "./SenseCard";
 import { SidePanelLayout } from "./SidePanel";
 import { cx, InfoTip, MetaLine, Pill, ToneCard } from "./ui";
-import { WORD_CARDS } from "./results/audits";
 
 const ASPECTS: Record<string, string> = {
   definicao: "definição", caracteristicas: "características", contextos: "contextos", relacoes: "relações",
@@ -20,24 +19,10 @@ const VIA: Record<string, string> = {
   verbete: "verbete", glossary: "glossário literal", thesaurus: "forma do Thesaurus", semantic: "busca semântica",
   sinonimo: "sinônimo do corpus",
 };
-// cards que leem a base (o dossiê lê a base inteira) e os da Terminologia (análise linguística: leem só o termo)
-const CONCEPT_CARDS = ["sinonimologia", "descritores", "casuistica", "autopesquisa", "desambiguacao", "especialidades", "analogias_campos", "analogias_parafatos",
-  "analogias_atributos", "analogias_antagonicos"];
+// cards que leem a base (a relação lê a base inteira); os da Terminologia (análise linguística) leem só o termo
+const CONCEPT_CARDS = ["sinonimologia", "especialidades"];
 
-/** Pesquisas anteriores à 1.4.56: a base temática «sinonimia» da triagem é o da atual Sinonimologia. */
-function legacyCanon(canon?: CanonBase): CanonBase | undefined {
-  const ren = (k: string) => (k === "sinonimia" ? "sinonimologia" : k);
-  if (!canon || !(canon.blocks?.sinonimia || canon.items.some((x) => x.blocks?.includes("sinonimia")))) return canon;
-  return {
-    ...canon,
-    blocks: canon.blocks && Object.fromEntries(Object.entries(canon.blocks).map(([k, v]) => [ren(k), v])),
-    items: canon.items.map((x) => ({
-      ...x, blocks: x.blocks?.map(ren),
-      blockScores: x.blockScores && Object.fromEntries(Object.entries(x.blockScores).map(([k, v]) => [ren(k), v])),
-    })),
-  };
-}
-const DOSSIE = "Dossiê";
+const DOSSIE = "Relação";
 const levelKey = (x: Pick<CanonItem, "level" | "pinned">) => (x.level ? `nota ${x.level}` : x.pinned ? "fixo (sem nota)" : "sem nota");
 // faixa da nota contínua (0–10, largura 1; o 10 exato fica na de cima); sem ela, a nota de 1 a 5
 const band = (s: number) => Math.min(9, Math.floor(s));
@@ -83,10 +68,6 @@ const BLOCK_ABBR: Record<string, string> = {
 const FATE: Record<Exclude<RatedItem["status"], "base">, string> = {
   abaixo: "abaixo da nota", repetido: "repetido", fora: "fora do teto",
 };
-
-function ids(text: string): string[] {
-  return [...text.matchAll(CITE_RE)].flatMap((m) => citeIds(m[1]));
-}
 
 /** Barras horizontais simples: rótulo, barra proporcional e número. Cada linha abre os seus trechos no painel lateral. */
 function Bars({ rows, total, active, onPick, inBase, cutAfter }: {
@@ -193,17 +174,18 @@ function CanonEntry({ x, canon, who, re, status, cards, joinedRows, leadRow }: {
 
 /** Aba Canônica: os trechos da base canônica, que a síntese e as seções sobre o conceito leram, como foram escolhidos e quem
  *  citou cada um. */
-export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, sense }: {
+export function CanonView({ canon: canonIn, modules, relacao, llm, running, re, sense }: {
   canon?: CanonBase;
   /** 1.5.003: o Sentido que os cards leram (o card abre a aba; a relação não tem). */
   sense?: SenseInfo;
   modules: Record<string, ModuleResult>;
-  dossie?: string;
+  /** Os trechos que a relação «A e B» citou (só na relação). */
+  relacao?: string[];
   llm?: ResearchResult["llm"];
   running: boolean;
   re?: RegExp | null;
 }) {
-  const canon = useMemo(() => legacyCanon(canonIn), [canonIn]);
+  const canon = canonIn;
   const citeMap = useCitationsMap();
   // filtros do painel lateral (valem para qualquer recorte aberto)
   const [source, setSource] = useState("");
@@ -219,12 +201,12 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
   const citedBy = useMemo(() => {
     const m = new Map<string, string[]>();
     const add = (id: string, who: string) => m.set(id, [...new Set([...(m.get(id) ?? []), who])]);
-    ids(dossie ?? "").forEach((id) => add(id, DOSSIE));
+    (relacao ?? []).forEach((id) => add(id, DOSSIE));
     for (const [key, mod] of Object.entries(modules)) {
       for (const id of mod.citations ?? []) add(id, mod.label || MODULE_LABELS[key] || key);
     }
     return m;
-  }, [modules, dossie]);
+  }, [modules, relacao]);
 
   if (!canon) {
     return running ? null : (
@@ -301,7 +283,7 @@ export function CanonView({ canon: canonIn, modules, dossie, llm, running, re, s
       : "nenhum trecho do assunto";
   const readers: { label: string; reads: string; cites: number; model?: string; card?: string;
     rule?: { text: string; title: string } }[] = [
-    { label: DOSSIE, reads: `a base inteira (${items.length})` + (canon.definition ? ` · definição: ${canon.definition.read}` : ""), cites: ids(dossie ?? "").filter((i) => inBase.has(i)).length, model: model("dossie") },
+    ...(relacao?.length ? [{ label: DOSSIE, reads: `a base inteira (${items.length})`, cites: relacao.filter((i) => inBase.has(i)).length, model: model("relacao") }] : []),
     ...CONCEPT_CARDS.filter((k) => modules[k]).map((k) => ({
       label: moduleTitle(k, modules[k]),
       reads: reads(modules[k]),

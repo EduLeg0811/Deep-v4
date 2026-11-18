@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -12,14 +11,10 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 from .neology import def_chronology, split_etymology
-from .prompts import MODULE_ORDER, legacy_modules
+from .prompts import MODULE_ORDER, blocos_markdown
 from .report_docx_base import (
-    APROF_AFTER,
-    APROF_BEFORE,
-    APROF_MODULES,
     BLUE,
     COSMO_LABELS,
-    DOSSIE_ORDER,
     EFFORT_PT,
     GRAY,
     GROUP_COLORS,
@@ -118,18 +113,10 @@ def _concept_block(rep: Report, snapshot: dict[str, Any], res: dict[str, Any], t
         _one_definition(rep, res, "Não há verbete homônimo na Enciclopédia da Conscienciologia.", SMALL)
     rep.blank(2)
 
-    if res.get("dossie"):
-        rep.subhead("Síntese Conceitual")
-        if res.get("dossieComposite"):  # expressão composta: o leitor sabe de onde veio a definição
-            p = rep.par()
-            rep.run(p, res["dossieComposite"]["note"], italic=True, size=SMALL, color=GRAY)
-            rep.blank()
-        rep.markdown_block(bold_relation_types(res["dossie"]))
-        rep.blank(2)
-    elif res.get("dossieNote"):
+    if res.get("aviso"):  # sem evidência no corpus
         rep.subhead("Síntese Conceitual")
         p = rep.par()
-        rep.run(p, res["dossieNote"], italic=True, size=SMALL, color=GRAY)
+        rep.run(p, res["aviso"], italic=True, size=SMALL, color=GRAY)
         rep.blank(2)
 
     rep.subhead("Terminologia")
@@ -137,17 +124,10 @@ def _concept_block(rep: Report, snapshot: dict[str, Any], res: dict[str, Any], t
     if snapshot.get("query") and snapshot["query"] != snapshot["term"]:
         rep.label_value("Expressão léxica", f" {snapshot['query']}")
     # a Terminologia é análise linguística: a Definologia (corpus) fica só no começo do conceito
-    modules = legacy_modules(res.get("modules") or {})
-    order = list(MODULE_ORDER)
-    if modules.get("analogias") and not any(k in modules for k in order if k.startswith("analogias_")):
-        order.insert(order.index("analogias_campos"), "analogias")  # pesquisa antiga: bloco único
-    for key in order:
-        if key.startswith("analogias_") and key not in modules and "analogias" in order:
+    modules = res.get("modules") or {}
+    for key in MODULE_ORDER:
+        if key not in modules:
             continue
-        if key == "definicao_editorial" and defin:
-            continue  # a Definologia da Enciclopédia tem prioridade e já abre o conceito
-        if key in ("definicao_lexicografica", "sinonimologia") and key not in modules:
-            continue  # pesquisas anteriores à 1.4.56
         rep.blank()
         rep.label_only(COSMO_LABELS[key])
         mod = modules.get(key) or {}
@@ -228,12 +208,12 @@ def _relation_block(rep: Report, parts: list[str], relation: dict[str, Any]) -> 
     if relation.get("totalFound"):
         p = rep.par()
         rep.run(p, f"{relation['totalFound']} parágrafos reúnem os conceitos", size=SMALL, color=GRAY)
-    if relation.get("dossie"):
+    if relation.get("blocos"):
         rep.blank()
-        rep.markdown_block(relation["dossie"])
+        rep.markdown_block(blocos_markdown(relation["blocos"]))
     else:
         p = rep.par()
-        rep.run(p, relation.get("dossieNote") or relation.get("error") or "(indisponível)", italic=True, size=SMALL, color=GRAY)
+        rep.run(p, relation.get("aviso") or relation.get("error") or "(indisponível)", italic=True, size=SMALL, color=GRAY)
     for tb in relation.get("tabelas") or []:
         _comparison_table(rep, parts, tb)
 
@@ -276,36 +256,6 @@ def _orchestration_block(rep: Report, orch: dict[str, Any]) -> None:
         if why:
             q = rep.par()
             rep.run(q, why, italic=True, size=SMALL, color=GRAY)
-
-
-def _dossie_parts(text: str) -> list[tuple[str, str]]:
-    """O dossiê em seções (### Título): [(título, corpo)]. Texto antes do primeiro título vira «Abertura»."""
-    out: list[tuple[str, list[str]]] = []
-    for line in (text or "").splitlines():
-        m = re.match(r"^\s*#{1,6}\s+(.*)$", line)
-        if m:
-            out.append((m.group(1).strip().strip("*"), []))
-        elif line.strip():
-            if not out:
-                out.append(("Abertura", []))
-            out[-1][1].append(line)
-    return [(t, "\n".join(body)) for t, body in out]
-
-
-def _dossie_kind(title: str) -> str:
-    """O tipo da seção do dossiê pelo título (o mesmo critério da aba Compreensão)."""
-    t = unicodedata.normalize("NFD", title).encode("ascii", "ignore").decode().lower()
-    if "definic" in t:
-        return "definicao"
-    if "caracter" in t or "atribut" in t:
-        return "atributos"
-    if "contexto" in t or "uso" in t:
-        return "contextos"
-    if "relac" in t:
-        return "relacoes"
-    if "distinc" in t or "confund" in t:
-        return "distincoes"
-    return "outro"
 
 
 def _sem_by_source(res: dict[str, Any]) -> list[tuple[str, int]]:
@@ -374,28 +324,14 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
         pair_v = (res.get("relation") or {}).get("pairVerbetes") or []
         if pair_v:
             add("rel:verbetes", "Verbetes cujo título reúne os conceitos", "interrelacoes", f"{len(pair_v)} verbetes")
-        if multi.get("mode") == "each":
-            for i, part in enumerate(res.get("parts") or []):
-                for sec in (part.get("sistematizacao") or {}).get("sections") or []:
-                    if sec.get("items") or sec.get("error"):
-                        n_it = len(sec.get("items") or [])
-                        add(f"sist:{i}:{sec['key']}", f"{part['term']}: {sec['label']}", "sist",
-                            f"{n_it} itens" if n_it else "erro")
     else:
         panorama()
         focus = res.get("focus") or {}
         if focus.get("content"):  # a resposta ao foco da consulta (área, contexto, pergunta), logo após a visão geral
             add("foco", "Foco da Pesquisa", "geral", focus.get("recorte") or "")
-        # 1.4.224: o Dossiê é um bloco próprio, logo após a Visão geral, com todas as seções (a Definição nuclear
-        # também); antes, ele ia repartido entre a Compreensão e as Interrelações
-        modules = legacy_modules(res.get("modules") or {})
-        if not res.get("dossie") and res.get("dossieNote"):
-            add("dossie", "Síntese Conceitual", "dossie", "aviso: sem evidência")
-        parts = _dossie_parts(res.get("dossie") or "")
-        for kind in DOSSIE_ORDER:
-            for i, (title, _body) in enumerate(parts):
-                if _dossie_kind(title) == kind:
-                    add(f"dossie:{i}", title, "dossie", "dossiê")
+        modules = res.get("modules") or {}
+        if res.get("aviso"):
+            add("aviso", "Sem evidência no corpus", "compreensao", "aviso")
         # a Definologia (o verbete) abre a Compreensão, como no app, seguida dos cards especializados
         add("definologia", "Definologia Conscienciológica", "compreensao")
 
@@ -405,16 +341,9 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
                 if mod.get("content") or mod.get("note"):
                     add(f"mod:{key}", COSMO_LABELS[key], tab)
 
-        for kind in DOSSIE_ORDER:
-            mod_items(APROF_BEFORE.get(kind, ()))
-            mod_items(APROF_AFTER.get(kind, ()))
-        if modules.get("analogias", {}).get("content"):  # pesquisa antiga: bloco único
-            add("mod:analogias", COSMO_LABELS["analogias"], "compreensao")
         mod_items(INTER_MODULES, "interrelacoes")
         for key in MODULE_ORDER:
-            if key in APROF_MODULES or key == "termos_associados":
-                continue
-            if key == "definicao_editorial" and res.get("definologia"):
+            if key in INTER_MODULES or key in NEO_MODULES or key == "termos_associados":
                 continue
             mod = modules.get(key) or {}
             if mod.get("content") or mod.get("note"):
@@ -441,10 +370,6 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
         if assoc.get("content"):
             n = len(_assoc_lines(assoc))
             add("mod:termos_associados", "Termos Associados", "neo", "", (20, n, n))
-        for sec in (res.get("sistematizacao") or {}).get("sections") or []:
-            if sec.get("items") or sec.get("error"):
-                n_it = len(sec.get("items") or [])
-                add(f"sist:{sec['key']}", sec["label"], "sist", f"{n_it} itens" if n_it else "erro")
     blocos_sections(res, add, optional=False)  # 1.6.000: a Compreensão é a dos blocos
     for s in lexical.get("sources") or []:
         shown, stored = len(s.get("items") or []), len(s.get("items") or []) + len(s.get("more") or [])
@@ -511,7 +436,7 @@ def _cover(rep: Report, snapshot: dict[str, Any], term: str) -> None:
 
     res = snapshot.get("result") or {}
     st = snapshot.get("settings") or {}
-    comp_effort = st.get("compEffort") or st.get("dossieEffort") or ""  # pesquisas antigas: o dos cards de raciocínio
+    comp_effort = st.get("compEffort") or ""
     rep.title(term)
     p = rep.par()
     rep.run(p, "CADERNO DE ESTUDOS · COSMOVISÃO", bold=True, size=Pt(8), color=RGBColor.from_string(GROUP_COLORS["sintese"]))
@@ -562,29 +487,11 @@ def _render_definologia(rep: Report, res: dict[str, Any], term: str) -> None:
     _one_definition(rep, res, f"Não há verbete homônimo de «{term}» na Enciclopédia da Conscienciologia.")
 
 
-_REL_TYPE = re.compile(r"(?m)^(\s*-\s*\*\*[^*\n]+\*\*\s*)([^*\n—–,.;:]{2,40}?)\s+([—–])\s+")
-
-
-def bold_relation_types(text: str) -> str:
-    """Relações conceituais gravadas antes da 1.4.60 («- **Termo:** veículo/instrumento — …»): o tipo da relação em
-    negrito, como nas novas. Só na seção Relações conceituais; um começo de até 4 palavras antes do travessão."""
-
-    def fix(m: re.Match[str]) -> str:
-        return f"{m[1]}**{m[2].strip()}** {m[3]} " if len(m[2].split()) <= 4 else m[0]
-
-    chunks = re.split(r"(?m)^(?=#{1,6}\s)", text or "")
-    if len(chunks) == 1:  # o corpo de uma seção só (o chamador já sabe que é a das relações)
-        return _REL_TYPE.sub(fix, chunks[0])
-    return "".join(_REL_TYPE.sub(fix, c) if _dossie_kind(c.split("\n", 1)[0].lstrip("# ")) == "relacoes" else c
-                   for c in chunks)
-
-
 def _one_definition(rep: Report, res: dict[str, Any], no_verbete: str, size: Any = None) -> None:
     """Sem verbete, uma definição só: a principal do glossário ou, sem ele, o parágrafo do corpus que melhor
     define o termo (sentido pelo corpus)."""
     gl = res.get("glossary") or {}
-    # pesquisas antigas não têm `primary`: vale o texto da entrada
-    prim = gl.get("primary") or ({"text": gl["context"], "source": gl.get("source") or ""} if gl.get("context") else None)
+    prim = gl.get("primary")
     p = rep.par()
     if prim:
         rep.run(p, "Fonte: ", bold=True, size=SMALL)

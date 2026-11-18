@@ -46,7 +46,6 @@ class Arranjo:
 
 
 CARDS: tuple[CardReceita, ...] = (
-    # 1.6.003: antes «dossie_blocos» («Dossiê»); schema.py migra as pesquisas antigas
     CardReceita("sintese", "Síntese", ("definologia", "caracterologia", "relacoes"), sintese=True),
     CardReceita("tipos_limites", "Tipos e limites", ("taxologia", "desambiguacao", "antonimologia")),
     CardReceita("funcionamento", "Como funciona", ("criteriologia", "efeitologia")),

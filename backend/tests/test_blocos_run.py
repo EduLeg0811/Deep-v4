@@ -92,29 +92,8 @@ def test_falha_da_ficha_vira_registro_de_erro(monkeypatch):
     assert "caiu" in run.r["ficha"]["conceitos"]["termo"]["erro"]
 
 
-def test_migracao_das_pesquisas_antigas():
-    from app import schema
-
-    data = {"result": {"sombra": {"ficha": {"t": {"x": 1}}, "versao": "v"}, "blocosNovos": {"t": {"custoUsd": 1}}}}
-    schema.migrar(data)
-    assert data["result"]["ficha"] == {"conceitos": {"t": {"x": 1}}, "versao": "v"}
-    assert data["result"]["blocosProducao"] == {"t": {"custoUsd": 1}} and data["result"]["schema"] == schema.VERSAO
-    assert "sombra" not in data["result"] and "blocosNovos" not in data["result"]
 
 
-def test_migracao_do_esquema_3_ids_de_aba_etapa_e_card():
-    from app import schema
-
-    data = {"steps": [{"id": "dossie", "label": "Base canônica"}, {"id": "lexica"}],
-            "settings": {"tabs": ["cosmo", "mapa"], "focusTab": "aprof", "cardsBlocos": ["dossie_blocos", "valores"]},
-            "result": {"schema": 2, "sinteses": {"t": {"dossie_blocos": {"texto": "S [T1]."}}}}}
-    schema.migrar(data)
-    assert [s["id"] for s in data["steps"]] == ["canonica", "lexica"]
-    assert data["settings"] == {"tabs": ["terminologia", "mapa"], "focusTab": "compreensao",
-                                "cardsBlocos": ["sintese", "valores"]}
-    assert data["result"]["sinteses"] == {"t": {"sintese": {"texto": "S [T1]."}}} and data["result"]["schema"] == 3
-    novo = {"steps": [{"id": "dossie"}], "result": {"schema": 3}}  # já no esquema de hoje: intacto
-    assert schema.migrar(novo)["steps"] == [{"id": "dossie"}]
 
 
 def test_nucleo_espera_os_blocos_e_nao_espera_sem_canonica():

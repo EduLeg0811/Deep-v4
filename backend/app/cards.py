@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import re
 import time
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, fields, replace
 from typing import TYPE_CHECKING, Any, Callable, TypeVar
 
 from . import tematica
@@ -52,6 +53,11 @@ class Card:
     por_conceito: bool = True
     ajuste: str | None = None  # o Ajuste que liga e desliga o card
     grupo: str | None = None
+    # a apresentação (1.6.005: a tela e o Caderno leem daqui, pelo lib/registro.gerado.ts): o tom, o ícone (nome do
+    # lucide-react) e o resumo fixo do pedido, no verso do card
+    tom: str | None = None
+    icone: str | None = None
+    resumo: str = ""
 
 
 RELACAO_DEFS = 10  # na Relação, trechos de definição e características de cada conceito, além do verbete dele
@@ -82,10 +88,10 @@ _LIST: list[Card] = [
     Card("tabelas_comparativas", "compreensao", "Tabelas comparativas", "conteudo", "tematica", "_comparison_tables",
          "relacao", conferencias=("citacoes",), por_conceito=False, ajuste="comparisonTables"),
     # Interrelações: as Relações Interdisciplinares (busca na web; desligadas no padrão, Ajuste próprio)
-    _tematico("especialidades", "interrelacoes", "Especialidades", (), ajuste="interdisciplinar"),
+    _tematico("especialidades", "interrelacoes", "Relações Interdisciplinares", (), ajuste="interdisciplinar"),
     Card("par_no_corpus", "interrelacoes", "O par no corpus", "visualizacao", "dados", "tela", por_conceito=False),
     # Terminologia (só a palavra)
-    Card("definicao_lexicografica", "terminologia", "Definição lexicográfica", "lingua", "palavra", "cards"),
+    Card("definicao_lexicografica", "terminologia", "Definição Lexicográfica", "lingua", "palavra", "cards"),
     Card("etimologia", "terminologia", "Etimologia", "lingua", "palavra", "cards"),
     Card("sinonimia", "terminologia", "Sinonímia", "lingua", "palavra", "cards"),
     Card("traducao", "terminologia", "Tradução", "lingua", "palavra", "cards"),
@@ -114,10 +120,45 @@ _LIST: list[Card] = [
     Card("thesaurus", "thesaurus", "Thesaurus", "lingua", "contagens", "tela"),
     Card("familia", "familia", "Família Léxica", "lingua", "contagens", "tela"),
 ]
+
+# a ordem dos cards de seção (prompts.MODULE_ORDER, a de `run_concept.cards`; a tela e o Caderno seguem a mesma)
+MODULOS = ("definicao_lexicografica", "etimologia", "sinonimia", "sinonimologia", "termos_associados", "especialidades",
+           "traducao", "cognatos")
+
+_APRESENTACAO: dict[str, dict[str, str]] = {
+    "definicao_lexicografica": {"tom": "olive", "icone": "BookOpen", "resumo": "Redige o verbete de dicionário do termo, do ponto de vista só linguístico (classe, acepções, uso), como num dicionário geral da língua; não lê o corpus."},
+    "etimologia": {"tom": "amber", "icone": "Sprout", "resumo": "Explica a origem, a formação e as raízes do termo, do ponto de vista só linguístico; não lê o corpus."},
+    "sinonimia": {"tom": "sage", "icone": "Layers", "resumo": "Lista até 10 sinônimos do termo no sentido da língua geral; não lê o corpus."},
+    "traducao": {"tom": "teal", "icone": "Globe2", "resumo": "Traduz o termo, no sentido usual da língua, para os idiomas da lista (com a transliteração no chinês, no grego e no sânscrito); não lê o corpus."},
+    "cognatos": {"tom": "plum", "icone": "ListTree", "resumo": "Lista somente os cognatos reais e relevantes ao foco da pesquisa (até 10, sem forçar derivados artificiais); não lê o corpus."},
+    "sinonimologia": {"tom": "sage", "icone": "LibraryBig", "resumo": "Lista até 10 sinônimos diretos do termo no sentido técnico que ele tem no corpus, sustentados pela base [T#]."},
+    "especialidades": {"tom": "sky", "icone": "Telescope", "resumo": "Relações interdisciplinares (2 etapas): curadoria dinâmica de áreas por afinidade (tendo a Conscienciologia como âncora [T#]) seguida de pesquisa paralela por área com busca web, trazendo conceitos análogos, aproximações/distinções, autores, obras (título e ano) e citações ipsis litteris verificadas."},
+    "termos_associados": {"tom": "indigo", "icone": "Waypoints", "resumo": "Dos 50 candidatos de maior nota (frequência junto ao conceito × especificidade), escolhe até 20 e descreve cada um em relação ao conceito."},
+    "relacao": {"resumo": "Descreve a relação entre os conceitos pelos trechos em que aparecem juntos e pelos de cada um: como se articulam (decorre, condiciona, complementa, opõe…), os pontos de contato, as distinções e o que estudar em conjunto [T#], em blocos; sem trecho comum, a relação é inferida e dita como tal."},
+    "tabelas_comparativas": {"resumo": "Coteja os conceitos em 3 a 5 tabelas comparativas (natureza, características, contextos…), só com a compreensão de cada conceito e os trechos da relação, citando [T#] em cada célula."},
+    "foco": {"resumo": "Responde ao foco da pesquisa (área, contexto ou pergunta): uma síntese e uma resposta por pergunta, só com os trechos; pergunta sem base recebe «Os trechos não respondem a esta pergunta»."},
+    "orquestracao": {"resumo": "O diretor (IA) lê a consulta e a tabela de regras e decide o que cada aba estuda: os termos, o objetivo, as perguntas e as lentes dos blocos."},
+}
+_LIST = [replace(c, **_APRESENTACAO.get(c.key, {})) for c in _LIST]
 CARDS: dict[str, Card] = {c.key: c for c in _LIST}
-# os cards que saíram na 1.6.000 (ADR 0005): o conteúdo deles sai dos blocos; ficam nomeados para ler as pesquisas antigas
-SAIRAM = frozenset({"dossie", "analogias_atributos", "analogias_parafatos", "analogias_campos", "analogias_antagonicos",
-                    "casuistica", "autopesquisa", "desambiguacao", "descritores", "sistematizacao"})
+
+# o que a tela recebe de cada card (o resto do contrato é do backend)
+_PUBLICO = ("key", "aba", "titulo", "categoria", "le", "selecao", "por_conceito", "ajuste", "tom", "icone", "resumo")
+REGISTRO_TS = "frontend/src/lib/registro.gerado.ts"
+
+
+def registro_ts() -> str:
+    """O registro para a tela (lib/registro.gerado.ts): tools/exportar_registro.py grava, e um teste confere que o
+    arquivo está em dia com este módulo."""
+    assert set(_PUBLICO) <= {f.name for f in fields(Card)}
+    cards = [{k: getattr(c, k) for k in _PUBLICO} for c in _LIST]
+    dump = lambda x: json.dumps(x, ensure_ascii=False, indent=2)  # noqa: E731
+    return ("// Gerado por backend/tools/exportar_registro.py a partir de backend/app/cards.py: não edite à mão.\n"
+            "export interface CardRegistro {\n  key: string; aba: string; titulo: string; categoria: string; le: string;"
+            " selecao: string;\n  por_conceito: boolean; ajuste: string | null; tom: string | null; icone: string | null;"
+            " resumo: string;\n}\n\n"
+            f"/** A ordem dos cards de seção. */\nexport const MODULOS: string[] = {dump(list(MODULOS))};\n\n"
+            f"export const REGISTRO: CardRegistro[] = {dump(cards)};\n")
 
 
 def card(key: str) -> Card:
@@ -158,45 +199,28 @@ def reads_of(key: str, cite_fallback: bool = False) -> str:
     return "thematic" if cite_fallback else "word"
 
 
-# Ajuste «Abas» (tabs, 1.5.039; antes «Aba em foco», focusTab, 1.4.218): só as abas marcadas e as essenciais são
-# produzidas; as outras nem carregam nem chamam a IA. As essenciais mostram o que a pesquisa calcula de qualquer jeito
-# (ou de que as outras etapas dependem). A Relação e as Tabelas comparativas da consulta «A e B» seguem sempre.
-# 1.6.000 (ADR 0005): a Compreensão (os blocos) sai sempre, e os cards dela se escolhem um a um (`cardsBlocos`); as
-# Interrelações saem com o Ajuste `interdisciplinar` (desligado no padrão). As abas antigas (Dossiê, Sistematização,
-# «Compreensão (blocos)») só existem nas pesquisas antigas.
-# 1.6.003: os ids de aba ganharam o nome da aba (aprof → compreensao, inter → interrelacoes, cosmo → terminologia,
-# lexexp → expandida); a API e as pesquisas antigas trazem os de antes (aba_id os traduz; schema.py migra o resultado).
-# As Interrelações saem com as Relações Interdisciplinares ligadas ou na consulta «A e B» (o par no corpus).
+# Ajuste «Abas» (tabs): só as abas marcadas e as essenciais são produzidas; as outras nem carregam nem chamam a IA. As
+# essenciais mostram o que a pesquisa calcula de qualquer jeito (ou de que as outras etapas dependem). A Compreensão
+# (os blocos) sai sempre, e os cards dela se escolhem um a um (`cardsBlocos`). A Relação e as Tabelas comparativas da
+# consulta «A e B» seguem sempre. As Interrelações saem com as Relações Interdisciplinares ligadas ou numa consulta de
+# vários conceitos (o par no corpus).
 ABAS_SEMPRE = ("geral", "lexica", "expandida", "semantica", "base", "thesaurus", "familia", "relatorio", "compreensao")
 RELACAO_SEMPRE = ("relacao", "tabelas_comparativas")  # o eixo da consulta «A e B»
 ABAS_ESCOLHA = ("mapa", "caderno", "neo", "terminologia", "verbetes", "pensatas", "grafo")
-ABAS_ANTIGAS = {"aprof": "compreensao", "inter": "interrelacoes", "cosmo": "terminologia", "lexexp": "expandida"}
-
-
-def aba_id(aba: str) -> str:
-    """O id de hoje de uma aba (os de antes da 1.6.003 traduzidos)."""
-    return ABAS_ANTIGAS.get(aba, aba)
 
 
 def tab_on(aba: str, st: dict[str, Any]) -> bool:
     """A aba é produzida nesta pesquisa: as essenciais sempre; as Interrelações, com as Relações Interdisciplinares
-    ligadas ou numa consulta de vários conceitos; as outras, se marcadas em `tabs`. Sem `tabs` (pesquisas e clientes
-    antigos), vale o «Aba em foco»: vazio = todas; com uma aba, só ela."""
-    aba = aba_id(aba)
+    ligadas ou numa consulta de vários conceitos; as outras, se marcadas em `tabs` (o padrão, TABS_PADRAO)."""
     if aba in ABAS_SEMPRE:
         return True
     if aba == "interrelacoes":
         return bool(st.get("interdisciplinar", DEFAULTS["interdisciplinar"])) or st.get("multiMode") in ("each", "relation")
-    tabs = st.get("tabs")
-    if tabs is not None:
-        return aba in {aba_id(t) for t in tabs}
-    focus = aba_id(str(st.get("focusTab") or ""))
-    return not focus or aba == focus
+    return aba in (st.get("tabs") if st.get("tabs") is not None else DEFAULTS["tabs"])
 
 
 def active_order(order: list[str], st: dict[str, Any]) -> list[str]:
-    """Os cards de `order` (prompts.MODULE_ORDER) que estão no registro, com a aba ativa e o Ajuste ligado (a ordem
-    lista também os cards que saíram, para ler as pesquisas antigas)."""
+    """Os cards de `order` (prompts.MODULE_ORDER) que estão no registro, com a aba ativa e o Ajuste ligado."""
     return [k for k in order if k in CARDS and enabled(k, st)]
 
 

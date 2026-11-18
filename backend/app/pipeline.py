@@ -42,7 +42,7 @@ STEPS = [
     ("contexto", "Preparando a pesquisa"),
     ("definologia", "Definologia na Enciclopédia"),
     ("lexica", "Busca léxica no corpus"),
-    ("canonica", "Base canônica"),  # 1.6.003: antes «dossie» (schema.py migra as pesquisas antigas)
+    ("canonica", "Base canônica"),
     ("modulos", "Seções"),
     ("blocos", "Compreensão"),  # 1.6.000: a ficha, os lotes, a conferência e a síntese (blocos_run.py)
     ("semantica", "Busca semântica"),
@@ -435,7 +435,7 @@ def _encode_prompts(rows: list[dict[str, Any]]) -> Any:
 
 
 def _decode_prompts(data: Any) -> list[dict[str, Any]]:
-    """Lê tanto o formato legado (lista direta) quanto o formato v2 deduplicado."""
+    """Lê a lista direta (sem nada a compactar) ou o formato v2 deduplicado (_encode_prompts)."""
     if isinstance(data, list):
         return data
     if isinstance(data, dict) and isinstance(data.get("rows"), list):
@@ -477,7 +477,7 @@ def _persist(job: Job) -> bool:
 
 def load_prompts(job_id: str, step: str, part: str = "") -> list[dict[str, Any]] | None:
     """Os pedidos enviados à LLM numa etapa (vírgulas: várias) e conceito de uma pesquisa; None se a pesquisa não
-    existe. Pesquisas anteriores à 1.4.121 não os guardam (lista vazia)."""
+    existe."""
     if not _valid_id(job_id):
         return None
     job = JOBS.get(job_id)
@@ -503,7 +503,8 @@ def load_saved(job_id: str) -> dict[str, Any] | None:
     path = REPORTS_DIR / job_id / "result.json"
     if not path.is_file():
         return None
-    return schema.migrar(json.loads(path.read_text(encoding="utf-8")))  # 1.6.000: os nomes de hoje (schema.py)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data if schema.atual(data) else None  # 1.6.004: as de esquema anterior não abrem (schema.py)
 
 
 # Resumo de cada pesquisa salva, pela data/tamanho do result.json: o histórico só relê o que mudou
@@ -544,8 +545,9 @@ def list_history(limit: int = 100) -> list[dict[str, Any]]:
             if summary:
                 items[summary["id"]] = summary
     for job in list(JOBS.values()):
-        items[job.id] = _summary({"id": job.id, "term": job.term, "status": job.status,
-                                  "createdAt": job.created_at, "result": job.result})
+        if summary := _summary({"id": job.id, "term": job.term, "status": job.status,
+                                "createdAt": job.created_at, "result": job.result}):
+            items[job.id] = summary
     return sorted(items.values(), key=lambda x: x["createdAt"], reverse=True)[:limit]
 
 
@@ -559,7 +561,10 @@ def _found(res: dict[str, Any]) -> int | None:
     return lex.get("totalFound")
 
 
-def _summary(data: dict[str, Any]) -> dict[str, Any]:
+def _summary(data: dict[str, Any]) -> dict[str, Any] | None:
+    """O resumo da pesquisa para o histórico; None para as de esquema anterior (não aparecem)."""
+    if not schema.atual(data):
+        return None
     res = data.get("result") or {}
     return {
         "id": data["id"],

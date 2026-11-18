@@ -1,17 +1,17 @@
 """Ajuste «Abas» (1.5.039) com a estrutura de blocos (1.6.000, ADR 0005): a Compreensão (os blocos) sai sempre; as
-Interrelações, com o Ajuste `interdisciplinar` ou na consulta «A e B» (1.6.003); as demais abas, se marcadas. O antigo
-«Aba em foco» (focusTab) só vale nas pesquisas antigas, sem `tabs`. Os ids de antes da 1.6.003 (aprof, inter, cosmo,
-lexexp) são traduzidos."""
+Interrelações, com o Ajuste `interdisciplinar` ou na consulta «A e B» (1.6.003); as demais abas, se marcadas (sem
+`tabs`, as do padrão)."""
+import pytest
+from pydantic import ValidationError
+
 from app import cards
 from app.main import ResearchRequest
 from app.prompts import MODULE_ORDER
 
 
-def test_sem_tabs_vale_o_antigo_foco():
-    assert all(cards.tab_on(c.aba, {}) for c in cards.CARDS.values() if c.aba != "interrelacoes")
-    assert cards.tab_on("neo", {"focusTab": "neo"}) and not cards.tab_on("terminologia", {"focusTab": "neo"})
-    assert cards.tab_on("terminologia", {"focusTab": "cosmo"})  # o id antigo
-    assert ResearchRequest(term="x", focusTab="aprof").focusTab == "compreensao"
+def test_sem_tabs_valem_as_do_padrao():
+    assert all(cards.tab_on(a, {}) for a in cards.ABAS_ESCOLHA)  # nos testes, o padrão liga todas (conftest)
+    assert not cards.tab_on("neo", {"tabs": ["mapa"]})
 
 
 def test_ordem_ativa_so_traz_cards_do_registro():
@@ -39,23 +39,23 @@ def test_interdisciplinar_desligado_no_padrao():
 def test_interrelacoes_so_com_o_interdisciplinar_ou_varios_conceitos():
     assert not cards.tab_on("interrelacoes", {"tabs": []})
     assert cards.tab_on("interrelacoes", {"interdisciplinar": True})
-    assert cards.tab_on("inter", {"multiMode": "relation"}) and cards.tab_on("interrelacoes", {"multiMode": "each"})
+    assert cards.tab_on("interrelacoes", {"multiMode": "relation"}) and cards.tab_on("interrelacoes", {"multiMode": "each"})
 
 
 def test_abas_marcadas_e_essenciais():
     st = {"tabs": ["neo"]}
     for aba in cards.ABAS_SEMPRE + ("neo",):
         assert cards.tab_on(aba, st)
-    for aba in ("terminologia", "cosmo", "verbetes", "pensatas", "grafo", "mapa", "caderno"):
+    for aba in ("terminologia", "verbetes", "pensatas", "grafo", "mapa", "caderno"):
         assert not cards.tab_on(aba, st)
     assert "compreensao" in cards.ABAS_SEMPRE and "interrelacoes" not in cards.ABAS_SEMPRE
-    assert ResearchRequest(term="x", tabs=["cosmo", "neo"]).tabs == ["terminologia", "neo"]
 
 
 def test_abas_padrao_mapa_e_caderno():
     assert ResearchRequest(term="x").tabs == ["mapa", "caderno"]
     assert ResearchRequest(term="x", tabs=[]).tabs == []
-    assert ResearchRequest(term="x", tabs=["dossie", "sist"]).tabs == ["dossie", "sist"]  # clientes antigos: ignoradas
+    with pytest.raises(ValidationError):  # ids que não existem mais (antes da 1.6.003)
+        ResearchRequest(term="x", tabs=["cosmo"])
 
 
 def test_caderno_desligado_nao_monta_o_word(monkeypatch):

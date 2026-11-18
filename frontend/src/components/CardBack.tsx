@@ -46,12 +46,10 @@ function Execution({ env, audit }: { env: AuditEnv; audit: CardAudit }) {
   const u = usageOf(env, steps, audit.part ?? "");
   const n = (x: number) => x.toLocaleString("pt-BR");
   if (!u) {
-    const old = steps.map((s) => env.stepModels?.[s]).filter(Boolean);
     return (
       <span className="text-muted">
         {env.running ? "As chamadas deste card ainda não terminaram (os números chegam ao fim da pesquisa)."
-          : old.length ? `${[...new Set(old)].join(", ")} · pesquisa anterior à 1.4.121: sem o esforço, o tempo e o custo por card.`
-            : "Nenhuma chamada registrada para este card."}
+          : "Nenhuma chamada registrada para este card."}
       </span>
     );
   }

@@ -43,7 +43,7 @@ def test_comparison_tables_normalised(monkeypatch):
         {"titulo": "Sem linhas", "linhas": []},
     ]})
     monkeypatch.setattr(pipeline.ms, "llm", lambda *a, **k: raw)
-    r = {"parts": [{"term": "A", "dossie": "texto A"}, {"term": "B", "dossie": "texto B"}], "relation": {"dossie": "rel"}}
+    r = {"parts": [{"term": "A"}, {"term": "B"}], "relation": {"blocos": {"natureza": {"nome": "Natureza da relação", "itens": [{"titulo": "Ligação", "texto": "rel"}]}}}}
     out = pipeline._comparison_tables(["A", "B"], r, "trechos", {"model": "m"}, [])
     assert [t["titulo"] for t in out["tabelas"]] == ["Natureza"]
     assert out["tabelas"][0]["linhas"] == [
@@ -66,7 +66,7 @@ def test_tabelas_com_blocos_lado_a_lado_pelo_codigo_e_comparacao_pela_ia(monkeyp
                  "caracterologia": {"itens": [{"titulo": "Íntima", "texto": "x [T2]", "citacoes": ["T2"]}]}},
            "B": {"definologia": {"itens": [{"titulo": "Def", "texto": "B é a reciclagem existencial [T3].",
                                             "citacoes": ["T3"]}]}}}
-    r = {"parts": [{"term": "A", "dossie": "velho A"}, {"term": "B"}], "relation": {"dossie": "rel"}}
+    r = {"parts": [{"term": "A", "definologia": {"text": "velho A"}}, {"term": "B"}], "relation": {"blocos": {"natureza": {"nome": "Natureza da relação", "itens": [{"titulo": "Ligação", "texto": "rel"}]}}}}
     out = pipeline._comparison_tables(["A", "B"], r, "trechos", {"model": "m"}, [], nucleos=nuc)
     lado, comp = out["tabelas"]
     assert lado == {"titulo": "Os conceitos lado a lado", "origem": "blocos", "linhas": [
@@ -81,7 +81,7 @@ def test_comparison_tables_in_word(tmp_path):
     from app import report_docx
     snap = {"term": "A e B", "settings": {}, "result": {
         "multi": {"mode": "relation", "parts": ["A", "B"]}, "modules": {}, "lexical": {"sources": [], "totalFound": 0},
-        "relation": {"dossie": "texto", "tabelas": [{"titulo": "Natureza", "linhas": [{"criterio": "Campo", "celulas": ["x", "y"]}]}]}}}
+        "relation": {"blocos": {"natureza": {"nome": "Natureza da relação", "itens": [{"titulo": "Ligação", "texto": "texto"}]}}, "tabelas": [{"titulo": "Natureza", "linhas": [{"criterio": "Campo", "celulas": ["x", "y"]}]}]}}}
     out = report_docx.build_report(snap, tmp_path / "r.docx")
     import docx
     d = docx.Document(str(out))
@@ -95,18 +95,16 @@ def test_caderno_plan_order_and_selection(tmp_path):
     from app import report_docx
     import docx
     snap = {"term": "Proéxis", "settings": {}, "createdAt": "2026-10-23T10:00:00", "result": {
-        "dossie": "### Definição nuclear\nTexto A.\n### Características\nTexto B.",
-        "modules": {"etimologia": {"content": "Do latim."}},
+        "schema": 4, "modules": {"etimologia": {"content": "Do latim."}, "traducao": {"content": "Em inglês."}},
         "lexical": {"sources": [], "totalFound": 0},
         "pensatas": [{"text": "Uma pensata.", "page": "1", "number": "2", "title": ""}]}}
     ids = [c["id"] for c in report_docx.catalog(snap)]
-    assert {"dossie:1", "mod:etimologia", "pensatas", "definologia"} <= set(ids)
-    assert "dossie:0" in ids  # 1.4.224: a Definição nuclear abre o bloco Dossiê (antes, ia dentro da Definologia)
-    out = report_docx.build_report(snap, tmp_path / "r.docx", ["pensatas", "dossie:1", "naoexiste"])
+    assert {"mod:etimologia", "mod:traducao", "pensatas"} <= set(ids)
+    out = report_docx.build_report(snap, tmp_path / "r.docx", ["pensatas", "mod:traducao", "naoexiste"])
     text = "\n".join(p.text for p in docx.Document(str(out)).paragraphs)
     assert "Proéxis" in text and "Termo de entrada: Proéxis" in text  # a abertura é lista, não tabela
-    assert text.index("Pensatas Selecionadas") < text.index("Características")
-    assert "Definição nuclear" not in text and "Do latim." not in text
+    assert "Em inglês." in text and "Uma pensata." in text
+    assert "Do latim." not in text
 
 
 def test_caderno_blocks_headings_and_counts(tmp_path, monkeypatch):
@@ -121,7 +119,7 @@ def test_caderno_blocks_headings_and_counts(tmp_path, monkeypatch):
     src = {"indexId": "dac", "code": "DAC", "label": "Dicionário de Argumentos", "total": 40, "shown": 2,
            "items": [item(1, "Um"), item(2, "Dois")], "more": [item(3, "Três")]}
     snap = {"term": "Proéxis", "settings": {}, "createdAt": "2026-10-23T10:00:00", "result": {
-        "dossie": "### Definição nuclear\nTexto A.", "modules": {"etimologia": {"content": "Do latim."}},
+        "schema": 4, "aviso": "Sem trechos.", "modules": {"etimologia": {"content": "Do latim."}},
         "lexical": {"sources": [src], "totalFound": 40, "query": "proéxis"},
         "verbetes": [{"title": f"V{i}"} for i in range(3)], "verbetesMore": [{"title": "V3"}]},
         "caderno": {"counts": {"lex:dac": "all", "verbetes": 1}}}
@@ -132,50 +130,33 @@ def test_caderno_blocks_headings_and_counts(tmp_path, monkeypatch):
     heads = [(p.style.name, p.text) for p in d.paragraphs if p.style.name in ("Title", "Heading 1", "Heading 2")]
     assert heads[0] == ("Title", "Proéxis")
     h1 = [t for s, t in heads if s == "Heading 1"]
-    assert h1 == ["Visão Geral", "Dossiê", "Compreensão", "Terminologia", "Dicionário de Argumentos",
-                  "Verbetes Sugeridos"]
+    assert h1 == ["Visão Geral", "Compreensão", "Terminologia", "Dicionário de Argumentos", "Verbetes Sugeridos"]
     assert ("Heading 2", "Etimologia:") in heads and ("Heading 2", "Três") in heads
     assert ("Heading 2", "Nove") not in heads  # nada buscado no corpus na hora
     text = [p.text for p in d.paragraphs]
     assert "V0" in "".join(text) and "V1" not in "".join(text)  # verbetes: só 1
     # cada bloco fecha uma seção do Word (página nova), e todas trazem o cabeçalho do template
-    assert len(d.sections) == 7 and all(s._sectPr.find(qn("w:headerReference")) is not None for s in d.sections[1:])
+    assert len(d.sections) == 6 and all(s._sectPr.find(qn("w:headerReference")) is not None for s in d.sections[1:])
 
 
 def test_caderno_follows_app_tabs_order():
-    """O caderno segue as abas do app: a Definologia (com a Definição nuclear) abre a Compreensão, os módulos vêm
-    intercalados (Atributos antes de Parafatos; Desambiguação › Distinções; a Sinonimologia e a Antonimologia, na
-    Neologia), as relações vão para a Interrelações, a Terminologia é só linguística e a Canônica vem logo antes
-    do Relatório."""
+    """O caderno segue as abas do app: a Compreensão (aviso e Definologia), a Interrelações (especialidades), a
+    Terminologia só linguística, a Sinonimologia na Neologia e a Canônica logo antes do Relatório."""
     from app import report_docx
 
-    dossie = "\n".join(f"### {t}\nTexto." for t in (
-        "Definição nuclear", "Características", "Contextos de uso no corpus", "Relações conceituais",
-        "Distinções importantes"))
-    mods = {k: {"content": "x"} for k in ("desambiguacao", "analogias_antagonicos", "analogias_atributos",
-                                           "analogias_parafatos", "analogias_campos", "especialidades", "etimologia",
-                                           "sinonimologia", "sinonimia")}
+    mods = {k: {"content": "x"} for k in ("especialidades", "etimologia", "sinonimologia", "sinonimia", "traducao")}
     snap = {"term": "Cosmoética", "settings": {}, "result": {
-        "dossie": dossie, "modules": mods, "definologia": {"text": "Def."}, "llm": {"calls": 1},
-        "canon": {"items": [{"id": "T1", "text": "Trecho."}]}}}
+        "schema": 4, "aviso": "Sem trechos.", "modules": mods, "definologia": {"text": "Def."},
+        "llm": {"calls": 1}, "canon": {"items": [{"id": "T1", "text": "Trecho."}]}}}
     cat = report_docx.catalog(snap)
-    # 1.4.224: o Dossiê é um bloco próprio, logo após a Visão geral, com todas as seções; a Compreensão fica com a
-    # Definologia e os cards especializados
-    assert [c["id"] for c in cat if c["tab"] == "dossie"] == [f"dossie:{i}" for i in range(5)]
-    assert [c["id"] for c in cat if c["tab"] == "compreensao"] == [
-        "definologia", "mod:analogias_atributos", "mod:analogias_parafatos", "mod:desambiguacao"]
-    tabs = [c["tab"] for c in cat]
-    assert tabs.index("dossie") > tabs.index("geral") and tabs.index("dossie") < tabs.index("compreensao")
-    assert "dossie" not in [c["id"].split(":")[0] for c in cat if c["tab"] == "interrelacoes"]
-    # a Sinonimologia e a Antonimologia foram para a Neologia (1.4.135), logo depois da Terminologia
-    assert [c["id"] for c in cat if c["tab"] == "neo"] == ["mod:sinonimologia", "mod:analogias_antagonicos"]
-    tabs0 = [c["tab"] for c in cat]
-    assert tabs0.index("neo") > max(i for i, t in enumerate(tabs0) if t == "terminologia")
-    # a Interrelações, como no app: os campos e as especialidades (as Relações conceituais estão no Dossiê)
-    assert [c["id"] for c in cat if c["tab"] == "interrelacoes"] == ["mod:analogias_campos", "mod:especialidades"]
-    assert [c["tab"] for c in cat].index("interrelacoes") > max(i for i, c in enumerate(cat) if c["tab"] == "compreensao")
     assert [c["id"] for c in cat if c["tab"] == "geral"] == ["sumario"]
-    assert [c["id"] for c in cat if c["tab"] == "terminologia"] == ["mod:etimologia", "mod:sinonimia"]
+    assert [c["id"] for c in cat if c["tab"] == "compreensao"] == ["aviso", "definologia"]
+    assert [c["id"] for c in cat if c["tab"] == "interrelacoes"] == ["mod:especialidades"]
+    assert [c["id"] for c in cat if c["tab"] == "terminologia"] == ["mod:etimologia", "mod:sinonimia", "mod:traducao"]
+    assert [c["id"] for c in cat if c["tab"] == "neo"] == ["mod:sinonimologia"]
+    tabs = [c["tab"] for c in cat]
+    assert tabs.index("interrelacoes") > max(i for i, t in enumerate(tabs) if t == "compreensao")
+    assert tabs.index("neo") > max(i for i, t in enumerate(tabs) if t == "terminologia")
     tabs = [c["tab"] for c in cat]
     assert tabs[-2:] == ["base", "relatorio"]
 
@@ -230,17 +211,3 @@ def test_docx_appendix_lists_canonical_base(tmp_path):
     assert "Canônica" in text and "entre 50 parágrafos" in text
     assert "2*. Trecho explicativo." in text and "1. Definição do verbete." in text and "1*." not in text
     assert "nota 4/5" in text and "verbete (fixo)" in text
-
-
-def test_tipo_da_relacao_em_negrito_nas_pesquisas_antigas():
-    """1.4.60: nas Relações conceituais gravadas antes, o tipo da relação («veículo/instrumento — …») sai em negrito."""
-    from app.report_docx import bold_relation_types
-
-    dossie = ("### Características\n- **Realismo:** ajuda — muito\n\n### Relações conceituais\n"
-              "- **Autavaliação:** veículo/instrumento — a autocrítica sustenta a análise. [T10]\n"
-              "- **Heterocrítica:** **pré-requisito** — já em negrito.\n"
-              "- **X:** uma frase longa demais com muitas palavras — fica como está")
-    out = bold_relation_types(dossie)
-    assert "- **Autavaliação:** **veículo/instrumento** — a autocrítica" in out
-    assert "**pré-requisito** — já" in out and "****" not in out
-    assert "- **Realismo:** ajuda — muito" in out and "uma frase longa demais com muitas palavras — fica" in out

@@ -12,6 +12,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
+from .cards import CARDS, MODULOS
 from .citations import CITE_RE
 from .config import active_template
 from .storage import replace_atomic, temp_beside
@@ -25,26 +26,7 @@ SMALL = Pt(9)
 META = Pt(8)
 BULLET_SEP = "  •  "
 
-COSMO_LABELS = {
-    "definicao_editorial": "Definição Editorial",
-    "definicao_lexicografica": "Definição Lexicográfica",
-    "etimologia": "Etimologia",
-    "sinonimia": "Sinonímia",
-    "sinonimologia": "Sinonimologia",
-    "analogias": "Analogias",  # pesquisas antigas (um módulo só)
-    "analogias_campos": "Especialidades Conscienciológicas",
-    "analogias_parafatos": "Parafatos e Fenômenos Correlatos",
-    "analogias_atributos": "Atributos Conscienciais e Posturas",
-    "analogias_antagonicos": "Antonimologia",
-    "casuistica": "Casuística e Exemplos",
-    "autopesquisa": "Autopesquisa e Conscienciometria",
-    "descritores": "Descritores",
-    "termos_associados": "Termos Associados",
-    "desambiguacao": "Desambiguação",
-    "especialidades": "Relações Interdisciplinares",
-    "traducao": "Tradução",
-    "cognatos": "Cognatos",
-}
+COSMO_LABELS = {k: CARDS[k].titulo for k in MODULOS}  # o registro (cards.py), o mesmo da tela
 
 GROUP_COLORS = {
     "sintese": "B5553A",    # Visão geral
@@ -53,38 +35,26 @@ GROUP_COLORS = {
     "relatorio": "2F7C72",  # uso e custo
 }
 TAB_LABELS = {
-    "geral": "Visão geral", "dossie": "Dossiê", "compreensao": "Compreensão", "interrelacoes": "Interrelações", "terminologia": "Terminologia",
-    "neo": "Neologia", "sist": "Sistematização", "lexica": "Busca léxica", "expandida": "Léxica expandida",
+    "geral": "Visão geral", "compreensao": "Compreensão", "interrelacoes": "Interrelações", "terminologia": "Terminologia",
+    "neo": "Neologia", "lexica": "Busca léxica", "expandida": "Léxica expandida",
     "semantica": "Busca semântica", "citados": "Trechos citados", "verbetes": "Verbetes", "pensatas": "Pensatas",
     "thesaurus": "Thesaurus", "grafo": "Grafos", "relatorio": "Relatório", "base": "Canônica",
     "blocos": "Compreensão",
 }
 # título (Heading 1) do bloco de cada aba no .docx; na léxica (e na léxica expandida), o bloco é a obra
 BLOCK_TITLES = {
-    "geral": "Visão Geral", "dossie": "Dossiê", "compreensao": "Compreensão", "interrelacoes": "Interrelações", "terminologia": "Terminologia",
-    "neo": "Neologia", "sist": "Sistematização", "expandida": "Léxica Expandida", "semantica": "Busca Semântica",
+    "geral": "Visão Geral", "compreensao": "Compreensão", "interrelacoes": "Interrelações", "terminologia": "Terminologia",
+    "neo": "Neologia", "expandida": "Léxica Expandida", "semantica": "Busca Semântica",
     "citados": "Trechos Citados", "verbetes": "Verbetes Sugeridos", "pensatas": "Pensatas Selecionadas",
     "thesaurus": "Thesaurus", "grafo": "Grafo Relacional", "relatorio": "Relatório da Pesquisa", "base": "Canônica",
     "blocos": "Compreensão",
 }
 # blocos de uma seção só: o conteúdo vem logo abaixo do Heading 1, sem Heading 2
 SOLO_TABS = {"lexica", "expandida", "semantica", "citados", "verbetes", "pensatas", "grafo", "relatorio", "base"}
-SIST_KINDS = {"definicao": "Definição", "descricao": "Descrição", "orientacao": "Orientação"}
-# Dossiê (1.4.224): as seções na ordem de leitura. Compreensão (antes, Aprofundamento): a Definologia e os cards
-# especializados, na ordem do app (aplicar, do intrafísico ao extrafísico › delimitar); ampliar fica na Interrelações.
-DOSSIE_ORDER = ("definicao", "atributos", "contextos", "relacoes", "distincoes", "outro")
-APROF_BEFORE = {
-    "distincoes": ("desambiguacao",),
-}
-APROF_AFTER = {
-    "contextos": ("analogias_atributos", "analogias_parafatos", "casuistica", "autopesquisa"),
-}
-# Neologia (1.4.135): a palavra dentro do corpus, na ordem do app; a Sinonimologia, a Antonimologia e os Descritores
-# ficam na Neologia, junto aos Termos Associados
-NEO_MODULES = ("sinonimologia", "analogias_antagonicos", "descritores")
-# Interrelações, como no app: os campos e as especialidades (as Relações conceituais ficam no Dossiê, 1.4.224)
-INTER_MODULES = ("analogias_campos", "especialidades")
-APROF_MODULES = tuple(k for d in (APROF_BEFORE, APROF_AFTER) for keys in d.values() for k in keys) + INTER_MODULES + NEO_MODULES
+# os cards de seção que leem a base temática fora da Terminologia: a Sinonimologia (Neologia) e as Especialidades
+# (Interrelações), pela aba do registro (os Termos Associados, que leem a canônica, têm lugar próprio)
+NEO_MODULES = tuple(k for k in MODULOS if CARDS[k].aba == "neo" and CARDS[k].le == "tematica")
+INTER_MODULES = tuple(k for k in MODULOS if CARDS[k].aba == "interrelacoes")
 STEP_LABELS = {
     "dossie": "Dossiê", "associados": "Termos Associados", "neologia": "Neologia (etimologia)", "relacao": "Relação entre os conceitos",
     "tabelas": "Tabelas comparativas", "semantica": "Busca semântica (expansão)", "outros": "Outras chamadas",

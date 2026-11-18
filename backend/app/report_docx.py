@@ -17,17 +17,12 @@ from typing import Any
 
 from docx.shared import Pt
 
-from .prompts import legacy_modules
 from .report_docx_base import (
-    APROF_AFTER,
-    APROF_BEFORE,
-    APROF_MODULES,
     ASPECT_PT,
     BLOCK_TITLES,
     BLUE,
     BULLET_SEP,
     COSMO_LABELS,
-    DOSSIE_ORDER,
     EFFORT_PT,
     GRAY,
     GROUP_COLORS,
@@ -35,7 +30,6 @@ from .report_docx_base import (
     META,
     NEO_MODULES,
     SEARCH_PT,
-    SIST_KINDS,
     SMALL,
     SOLO_TABS,
     STEP_LABELS,
@@ -64,16 +58,13 @@ from .report_docx_renders import (
     _render_pair_verbetes,
     _render_panorama,
     _render_semantic,
-    _render_sist,
     _render_source,
     _render_thesaurus,
     _render_thoughts,
     _render_usage,
     _shown,
-    _sist_section,
 )
 from .report_docx_sections import (
-    _REL_TYPE,
     _assoc_lines,
     _borders,
     _canon_bases,
@@ -81,8 +72,6 @@ from .report_docx_sections import (
     _concept_block,
     _cover,
     _display_term,
-    _dossie_kind,
-    _dossie_parts,
     _focus_block,
     _graph_section,
     _one_definition,
@@ -93,7 +82,6 @@ from .report_docx_sections import (
     _sem_by_source,
     _shade,
     _terms_block,
-    bold_relation_types,
     catalog,
     orchestration_lines,
     resolve_count,
@@ -134,17 +122,9 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
         _graph_section(rep, json.loads((folder / "graph.json").read_text(encoding="utf-8")), folder / "graph.png")
     elif sid in ("definologia", "definologia:cosmo"):
         _render_definologia(rep, res, term)  # 1.4.224: a Definição nuclear foi para o bloco Dossiê
-    elif sid.startswith("dossie:"):
-        title, body = _dossie_parts(res.get("dossie") or "")[int(sid[7:])]
-        if _dossie_kind(title) == "relacoes":
-            body = bold_relation_types(body)
-        if sid == "dossie:0" and res.get("dossieComposite"):
-            p = rep.par()
-            rep.run(p, res["dossieComposite"]["note"], italic=True, size=SMALL, color=GRAY)
-        rep.markdown_block(body, size=None)
-    elif sid == "dossie":
+    elif sid == "aviso":
         p = rep.par()
-        rep.run(p, res.get("dossieNote") or "", italic=True, size=SMALL, color=GRAY)
+        rep.run(p, res.get("aviso") or "", italic=True, size=SMALL, color=GRAY)
     elif sid.startswith("neo:"):
         _render_neo(rep, sid[4:], res.get("neologia") or {})
     elif sid == "mod:termos_associados":
@@ -163,10 +143,6 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
         _render_panorama(rep, res, listed)
     elif sid == "rel:verbetes":
         _render_pair_verbetes(rep, (res.get("relation") or {}).get("pairVerbetes") or [])
-    elif sid.startswith("sist:"):
-        sec = _sist_section(res, sid)
-        if sec is not None:
-            _render_sist(rep, sec)
     elif sid.startswith("lex:"):
         _render_source(rep, sources[sid[4:]], lex_items[sid[4:]])
     elif sid.startswith("lexexp:"):
@@ -222,7 +198,7 @@ def build_report(snapshot: dict[str, Any], out_path: Path, plan: list[str] | Non
     lex_items = {sid[4:]: _lex_items(res, settings, sources[sid[4:]], counts[sid])
                  for sid in plan if sid.startswith("lex:")}
     also_sources, lexexp_items = _lexexp_map(res, settings, plan, counts)
-    modules = legacy_modules(res.get("modules") or {})
+    modules = res.get("modules") or {}
     block = None
     for sid in plan:
         if sid == "sumario":

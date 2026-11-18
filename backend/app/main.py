@@ -24,13 +24,8 @@ from .storage import write_json_atomic
 
 # o termo de cada pedido: todo em maiúsculas, a sigla fica e o resto vai para minúsculas (casing.py)
 Term = Annotated[str, AfterValidator(normalize_term)]
-# ids de aba: os de hoje e os de antes da 1.6.003 (clientes antigos), gravados já com o id de hoje (cards.aba_id)
-_AbaFoco = Literal["", "dossie", "aprof", "inter", "cosmo", "compreensao", "interrelacoes", "terminologia", "neo", "sist",
-                   "verbetes", "pensatas"]
-_Aba = Literal["dossie", "mapa", "caderno", "aprof", "inter", "sist", "neo", "cosmo", "compreensao", "interrelacoes",
-               "terminologia", "verbetes", "pensatas", "grafo", "blocos"]
-AbaFoco = Annotated[_AbaFoco, AfterValidator(cards_mod.aba_id)]
-Aba = Annotated[_Aba, AfterValidator(cards_mod.aba_id)]
+# as abas que o Ajuste «Abas» marca (cards.ABAS_ESCOLHA)
+Aba = Literal["mapa", "caderno", "neo", "terminologia", "verbetes", "pensatas", "grafo"]
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s:%(message)s")
 log = logging.getLogger("deepresearch")
@@ -176,8 +171,6 @@ class ResearchRequest(_AIRoleFields):
     displayOrder: str = "source"  # source | relevance
     sources: list[str] = Field(default_factory=lambda: list(DEFAULTS["sources"]), max_length=200)
     graphPrefetch: bool = DEFAULTS["graphPrefetch"]
-    # antigo «Aba em foco» (só vale sem `tabs`)
-    focusTab: AbaFoco = DEFAULTS["focusTab"]
     # Ajuste «Abas»: as abas produzidas além das essenciais (cards.ABAS_ESCOLHA)
     tabs: list[Aba] = Field(default_factory=lambda: list(TABS_PADRAO), max_length=20)
     showcaseTotal: int = Field(default=DEFAULTS["showcaseTotal"], ge=0, le=60)

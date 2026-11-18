@@ -174,8 +174,6 @@ export interface ModuleResult {
   citationsRemoved?: number;
   /** Seção não redigida por falta de evidência no corpus (no lugar do texto). */
   note?: string;
-  /** O Orquestrador pulou o card (irrelevante para a consulta): o motivo; «gerar mesmo assim» o pede. */
-  skipped?: { motivo: string };
   /** O veredito da revisão do Orquestrador (1.4.205). */
   review?: CardReview;
   /** As conferências do card (vazio, sem citação, base insuficiente, repete:<card>…). */
@@ -381,7 +379,7 @@ export interface Neologia {
   error?: string;
 }
 
-/** Um dos conceitos de uma consulta com vários («Paradireito e Cosmoética»): o que a pesquisa única tem em dossie/modules. */
+/** Um dos conceitos de uma consulta com vários («Paradireito e Cosmoética»): o que a pesquisa única tem em blocos/modules. */
 export interface PartResult {
   term: string;
   /** Formas do Thesaurus (variantes, siglas, expansões) que o funil do conceito leu. */
@@ -390,8 +388,8 @@ export interface PartResult {
   fieldSynonyms?: { form: string; docs: number; reason?: string }[];
   glossary?: GlossaryInfo;
   definologia?: Definologia | null;
-  dossie?: string;
-  dossieNote?: string;
+  /** Aviso no lugar da compreensão (sem evidência para redigi-la). */
+  aviso?: string;
   modules: Record<string, ModuleResult>;
   neologia?: Neologia;
   /** Pesquisa só da relação: o orquestrador deixou o conceito fora da Terminologia. */
@@ -401,44 +399,8 @@ export interface PartResult {
   canon?: CanonBase;
   /** 1.5.003: o Sentido que os cards deste conceito leram (card da aba Canônica). */
   sense?: SenseInfo;
-  sistematizacao?: Sistematizacao;
 }
 
-/** Aba Sistematização: o tema nas seções técnicas (Definologia … Remissiologia), em chamadas próprias à IA. */
-export interface SistItem {
-  /** definicao | descricao | orientacao | interpretacao; na Remissiologia, verbetes | pensatas. */
-  kind: string;
-  text: string;
-  /** A expressão-síntese do item (desde a 1.4.63), em negrito no começo, terminada por ponto. */
-  head?: string;
-  title?: string;
-  source?: string;
-}
-export interface SistSection {
-  key: string;
-  label: string;
-  /** O foco da seção neste tema (roteiro). */
-  focus: string;
-  items: SistItem[];
-  /** Trechos que a seção leu. */
-  read?: number;
-  error?: string | null;
-  ms?: number;
-  citations?: string[];
-  /** Redigida com a busca nos arquivos (vector store), sem trecho conferido: a seção não tinha trechos. */
-  fileSearch?: boolean;
-}
-export interface Sistematizacao {
-  sections: SistSection[];
-  /** Trechos distribuídos (base canônica e avaliados fora dela) e quantos ficaram em alguma seção. */
-  pool?: number;
-  assigned?: number;
-  /** Trechos que vieram do reforço semântico das seções magras. */
-  reinforced?: number;
-  note?: string;
-  error?: string;
-  ms?: number;
-}
 
 /** Um trecho da base canônica: o que todos os cards sobre o conceito leram. */
 export interface CanonItem {
@@ -600,8 +562,9 @@ export interface RelationResult {
   reading?: Reading;
   totalFound: number;
   sources: LexicalSource[];
-  dossie: string;
-  dossieNote?: string;
+  /** 1.6.005: a relação em blocos (natureza, contatos, distinções, estudo), o formato da Compreensão. */
+  blocos?: Record<string, Bloco>;
+  aviso?: string;
   /** Tabelas de cotejo entre os conceitos (uma célula por conceito, na ordem de `multi.parts`). */
   tabelas?: ComparisonTable[];
   tabelasMs?: number;
@@ -636,9 +599,8 @@ export interface RelationDefinition {
 export interface Reading {
   candidates: number;
   rated?: number;
-  dossie: number;
   /** Trechos da base canônica e os que ficaram de fora (nota baixa, repetidos). */
-  canon?: number;
+  canon: number;
   belowMin?: number;
   duplicates?: number;
   /** Trechos da base apontados a cada card como os mais pertinentes ao seu aspecto. */
@@ -690,7 +652,7 @@ export interface ResearchResult {
   canon?: CanonBase;
   /** 1.5.003: o Sentido que a pesquisa usou e quem o lê (card da aba Canônica). */
   sense?: SenseInfo;
-  /** Trechos citados [T#] em dossiês, seções, relação e tabelas. */
+  /** Trechos citados [T#] em blocos, seções, relação e tabelas. */
   citations?: Citation[];
   multi?: { mode: Exclude<MultiMode, "single">; parts: string[] };
   parts?: PartResult[];
@@ -698,18 +660,10 @@ export interface ResearchResult {
   focus?: FocusResult;
   /** Orquestrador: o que cada aba estudou (a tabela de regras e, com a leitura da consulta, o diretor de IA). */
   orchestration?: Orchestration;
-  /** Aviso no lugar do dossiê quando não havia evidência para redigi-lo. */
-  dossieNote?: string;
-  /** Dados estruturados do Dossiê (definição nuclear, papel teático, características, contextos, relações). */
-  dossieData?: {
-    definicao: string;
-    papel_teatico?: string;
-    caracteristicas: { sintese: string; texto: string }[];
-    contextos: { sintese: string; texto: string }[];
-    relacoes: { termo: string; tipo: string; explicacao: string }[];
-  };
+  /** Aviso no lugar da compreensão quando não havia evidência para redigi-la. */
+  aviso?: string;
   /** Expressão composta («Comunex de Paraprocedência»): de onde veio a definição. */
-  dossieComposite?: { parts: string[]; note: string };
+  composto?: { parts: string[]; note: string };
   verbetes?: SuggestedEntry[];
   verbetesMore?: SuggestedEntry[];
   pensatas?: SelectedThought[];
@@ -724,9 +678,7 @@ export interface ResearchResult {
   /** Forma colada pelo vocabulário do MainServer → grafia exibida (hífen, parênteses, acentos): lib/forms.ts. */
   formDisplay?: Record<string, string>;
   definologia?: Definologia | null;
-  dossie?: string;
   modules: Record<string, ModuleResult>;
-  sistematizacao?: Sistematizacao;
   lexical?: {
     totalFound: number; sources: LexicalSource[]; perSource: number;
     /** Obras selecionadas sem ocorrência do termo (o Panorama as mostra com 0). */
@@ -953,10 +905,9 @@ export interface Settings {
   sources: string[];
   /** Legado (fora dos Ajustes desde a 1.5.051): a aba Grafos decide. */
   graphPrefetch?: boolean;
-  /** Antigo «Aba em foco» (1.4.218): só nas pesquisas antigas (as novas usam `tabs`; lib/tabs.ts `tabsOf`). */
+  /** Antigo «Aba em foco» (1.4.218): só nos ajustes guardados de antes, que lib/settings.ts converte em `tabs`. */
   focusTab?: "" | "dossie" | "compreensao" | "interrelacoes" | "terminologia" | "neo" | "sist" | "verbetes" | "pensatas";
-  /** Ajuste «Abas» (1.5.039): as abas produzidas além das essenciais (lib/tabs.ts); as pesquisas antigas guardam
-   *  também ids que saíram (lidos por `tabsOf`). */
+  /** Ajuste «Abas» (1.5.039): as abas produzidas além das essenciais (lib/tabs.ts). */
   tabs?: ChoiceTab[];
   /** Os cards da Compreensão escolhidos (lib/tabs.ts BLOCO_CARDS); vazio = todos. */
   cardsBlocos?: string[];
@@ -1004,10 +955,6 @@ export interface Settings {
   interModel?: string;
   interEffort?: string;
   interWebSearch?: boolean;
-  /** Legado (a aba Sistematização decide) e o modelo e esforço da redação das seções dela. */
-  sistematizacao?: boolean;
-  sistModel?: string;
-  sistEffort?: string;
   /** Teto de itens por lista do dossiê e por bloco das analogias (aba Compreensão). */
   compItems?: number;
   /** Reaproveita respostas já obtidas do LLM (mesma pergunta, modelo e esforço). */

@@ -9,7 +9,7 @@ from typing import Any
 
 from . import acepcao as acepcao_mod, bases, bloco, tematica, bridge, cards as cards_mod, durations, funnel, interdisciplinar, neology, radical, sentido, synonyms
 from . import mainserver as ms
-from .prompts import (MODULES, canon_system, cognatos_focus, dossie_composite, remember_article, specialty_line)
+from .prompts import MODULES, canon_system, cognatos_focus, remember_article, specialty_line
 from .rerank import sense_input
 from .run_common import (CANON_TEXT, LAYER_FORMS, LAYER_KINDS, RATED_TEXT,
                          SECTIONS_TYPICAL_MS, SYNONYMS_NONE_NOTE,
@@ -452,17 +452,15 @@ class ConceptSteps:
             r["sense"]["confianca"] = confianca
         prefix = canon_system(term, sense, base["text"], base["read"], True)  # a temática geral (bases.geral)
         has_sense = bool(pinned or (self.compound_glossary() if self.compound else r["glossary"]["context"]))
-        composite = ""
         kind = (self.lex_fallback or {}).get("kind", "exact")
         pieces = (self.lex_fallback or {}).get("pieces") or self.compound or []
         names = " e ".join(f"«{p}»" for p in pieces)
-        if self.compound and not r.get("definologia"):
-            # composta: o dossiê se apoia no sentido de cada conceito e nos parágrafos em que aparecem juntos
-            composite = dossie_composite(term, self.compound, together=kind != "exact")
+        # composta (sem verbete nem glossário): a Compreensão parte do sentido de cada conceito
+        composite = bool(self.compound and not r.get("definologia"))
 
         # 5. Seções: leem a base (as sobre a palavra, só o sentido), não a compreensão — partem já, em paralelo.
         # Sem evidência (a mesma regra do _make_dossie), as sobre o conceito também não são redigidas.
-        no_evidence = kind in ("any", "apart") or not (base["found"] or has_sense) or bool(composite and not base["found"])
+        no_evidence = kind in ("any", "apart") or not (base["found"] or has_sense) or (composite and not base["found"])
         job.step("modulos", "running", "Gerando as seções…")
         # 11 seções em paralelo, sem medida por dentro: pelo tempo (duração aprendida neste modelo e esforço), com
         # avanço a cada seção pronta
@@ -493,13 +491,13 @@ class ConceptSteps:
         spool = ms.ContextPool(max_workers=3, thread_name_prefix=f"dr-sections-{job.id[-6:]}")
         sections = spool.submit(sections_job)
         spool.shutdown(wait=False)
-        # 1.6.000 (ADR 0005): o Dossiê sai dos blocos (o card Dossiê da Compreensão); esta etapa é a base e o sentido
+        # 1.6.000 (ADR 0005): a Compreensão sai dos blocos; esta etapa é a base e o sentido
         if kind in ("any", "apart"):  # nem a frase nem os termos juntos: os blocos ficam sem base, e a tela diz por quê
-            r["dossieNote"] = (f"Sem evidência no corpus: «{term}» não ocorre nas obras selecionadas, e {names} não "
+            r["aviso"] = (f"Sem evidência no corpus: «{term}» não ocorre nas obras selecionadas, e {names} não "
                                "aparecem juntos em nenhum parágrafo delas. A Compreensão não foi redigida para não inventar.")
         if composite:
             where = "dos parágrafos em que aparecem juntos" if kind != "exact" else "dos parágrafos em que a expressão ocorre"
-            r["dossieComposite"] = {
+            r["composto"] = {
                 "parts": self.compound,
                 "note": f"Expressão composta: «{term}» não é verbete nem entrada do glossário. A Compreensão parte do "
                         f"sentido de {' e '.join(f'«{p}»' for p in self.compound)} e {where}.",

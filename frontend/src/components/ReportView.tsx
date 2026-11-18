@@ -18,8 +18,7 @@ const secs = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)} min ${M
 
 const STEP_LABELS: Record<string, string> = {
   dossie: "Dossiê", associados: "Termos Associados", neologia: "Neologia (etimologia)", relacao: "Relação entre os conceitos",
-  "secao:analogias": "Analogias (4 cards)",
-  tabelas: "Tabelas comparativas", sistema: "Sistematização", semantica: "Busca semântica (expansão)", outros: "Outras chamadas",
+  tabelas: "Tabelas comparativas", semantica: "Busca semântica (expansão)", outros: "Outras chamadas",
   decisoes: "Decisions API", grafo: "Grafo relacional",
   ficha: "Ficha do trecho (blocos)", blocos: "Blocos (lotes)", sintese: "Síntese dos cards", revisao: "Revisão",
   sobDemanda: "Blocos gerados depois",
@@ -134,8 +133,7 @@ export function ReportView({ research, result, prices }: { research: Research; r
     .sort((x, y) => y.a + (y.b ?? 0) - (x.a + (x.b ?? 0)));
 
   const timeRows: Row[] = research.steps.filter((s) => s.ms != null && s.status === "done")
-    // a etapa das seções gravou «Cosmovisão» nas pesquisas anteriores à troca de nomes das abas (25/10)
-    .map((s, i) => ({ key: s.id, label: s.id === "modulos" ? "Seções" : s.label, a: s.ms ?? 0, tone: (["clay", "sky", "teal", "lav", "sage", "amber", "indigo", "rose", "plum", "olive"] as Tone[])[i % 10] }));
+    .map((s, i) => ({ key: s.id, label: s.label, a: s.ms ?? 0, tone: (["clay", "sky", "teal", "lav", "sage", "amber", "indigo", "rose", "plum", "olive"] as Tone[])[i % 10] }));
 
   const reading = result.reading ?? sumReadings([...(result.parts ?? []).map((p) => p.reading), result.relation?.reading]);
   const extra = reading as (Reading & Record<string, number>) | undefined;
@@ -151,14 +149,13 @@ export function ReportView({ research, result, prices }: { research: Research; r
     : [["", result.modules ?? {}]];
   const modules = moduleSets.flatMap(([term, mods]) =>
     Object.entries(mods).filter(([, m]) => m?.content).map(([k, m]) => ({ k, m, term })));
-  // tempo de cada seção; as quatro Analogias são uma chamada só e entram uma vez
+  // tempo de cada seção
   const moduleTimes = [...modules.filter((x) => x.m.ms != null).reduce((acc, { k, m, term }) => {
-    const analogias = k.startsWith("analogias_");
-    const id = `${term}|${analogias ? "analogias" : k}`;
+    const id = `${term}|${k}`;
     const prev = acc.get(id);
     acc.set(id, {
       key: id, tone: MODULE_TONES[k] ?? "sage", term, ms: Math.max(prev?.ms ?? 0, m.ms ?? 0), blocks: (prev?.blocks ?? 0) + 1,
-      label: analogias ? "Analogias" : m.label ?? MODULE_LABELS[k] ?? k,
+      label: m.label ?? MODULE_LABELS[k] ?? k,
     });
     return acc;
   }, new Map<string, { key: string; tone: Tone; term: string; ms: number; blocks: number; label: string }>()).values()];
@@ -229,8 +226,7 @@ export function ReportView({ research, result, prices }: { research: Research; r
               <Funnel stages={[
                 { label: "Candidatos no funil", value: reading.candidates, tone: "sky", note: "Parágrafos das buscas que entraram na triagem" },
                 { label: "Avaliados pela IA", value: reading.rated ?? reading.candidates, tone: "teal" },
-                { label: reading.canon != null ? "Na base canônica" : "Lidos pelo dossiê", value: reading.canon ?? reading.dossie, tone: "lav",
-                  note: reading.canon != null ? "Lidos por todos os cards sobre o conceito" : undefined },
+                { label: "Na base canônica", value: reading.canon, tone: "lav", note: "Lidos por todos os cards sobre o conceito" },
               ]} />
               <div className="mt-4 flex flex-wrap gap-2 text-[12px]">
                 {!!cited && <Chip tone="sage">{fmt(cited)} trechos citados no dossiê e nas seções</Chip>}

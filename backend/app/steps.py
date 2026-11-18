@@ -23,7 +23,7 @@ from .usage import (  # noqa: F401
     add_graph_usage,
 )
 from .prompts import (JSON_CARDS, MODULES, TABELAS_CITE, TABELAS_COMPARA_SYSTEM, TABELAS_SCHEMA, TABELAS_SYSTEM,
-                      module_task, module_user, tabelas_user, task_text)
+                      blocos_markdown, module_task, module_user, tabelas_user, task_text)
 from . import clusters, funnel
 from .textutil import contains_term, is_boolean, norm, plain, trim_list_paragraph
 
@@ -450,7 +450,7 @@ def _comparison_tables(parts: list[str], r: dict[str, Any], excerpts: str, st: d
     per_part: dict[str, str] = {}
     for slot in r.get("parts") or []:
         text = (blocos_run.nucleo_material(nucleos[slot["term"]]) if slot["term"] in nucleos else "") or (
-            slot.get("dossie") or (slot.get("glossary") or {}).get("context") or "")
+            (slot.get("glossary") or {}).get("context") or "")
         if not text and slot.get("definologia"):
             text = plain(slot["definologia"]["text"])
         if text:
@@ -463,7 +463,7 @@ def _comparison_tables(parts: list[str], r: dict[str, Any], excerpts: str, st: d
         base_system = TABELAS_COMPARA_SYSTEM if lado else TABELAS_SYSTEM
         system = f"{base_system}\n\n{TABELAS_CITE}" if bank is not None else base_system
         model, effort = card_model("tabelas", st)
-        raw = ms.llm(system, tabelas_user(parts, per_part, rel.get("dossie") or "", excerpts),
+        raw = ms.llm(system, tabelas_user(parts, per_part, blocos_markdown(rel.get("blocos")), excerpts),
                      model=model, effort=effort, verbosity="medium",
                      rag=False, trace=llm_trace, response_schema=TABELAS_SCHEMA, hedge_after=60, cache=_cache_mode(st))
         tables: list[dict[str, Any]] = [lado] if lado else []

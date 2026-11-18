@@ -5,7 +5,6 @@ import {
   Briefcase,
   ChevronDown,
   ChevronRight,
-  Compass,
   GitCompareArrows,
   Layers,
   Maximize2,
@@ -21,7 +20,7 @@ import {
 import { useMemo, useState } from "react";
 import { fold, InlineCorpus } from "../lib/text";
 import { toneVars, type Tone } from "../lib/tones";
-import type { ModuleResult, ResearchResult } from "../lib/types";
+import type { Bloco, ModuleResult, ResearchResult } from "../lib/types";
 import { cx } from "./ui";
 import type { Tab } from "./results/shared";
 
@@ -47,43 +46,6 @@ interface MapAxis {
 
 function cleanMd(s: string): string {
   return s.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
-}
-
-function parseDossie(text?: string) {
-  if (!text?.trim()) return { nuclear: "", teatico: "", sections: new Map<string, string[]>() };
-  const sections = new Map<string, string[]>();
-  let curTitle = "";
-  let curLines: string[] = [];
-  for (const raw of text.split("\n")) {
-    const line = raw.trim();
-    if (!line) continue;
-    const h = line.match(/^#{1,6}\s+(.*)$/);
-    if (h) {
-      if (curTitle) sections.set(fold(curTitle), curLines);
-      curTitle = h[1].replace(/\*+/g, "").trim();
-      curLines = [];
-    } else {
-      curLines.push(line);
-    }
-  }
-  if (curTitle) sections.set(fold(curTitle), curLines);
-
-  let nuclear = "";
-  let teatico = "";
-  for (const [k, lines] of sections) {
-    if (k.includes("definic")) {
-      const main: string[] = [];
-      const tea: string[] = [];
-      for (const l of lines) {
-        const m = l.match(/^\*{0,2}S[ií]ntese\s+te[aá]tica[.:]*\*{0,2}\s*(.*)$/i);
-        if (m) tea.push(m[1]);
-        else main.push(l.replace(/^\*{0,2}Defini[cç][aã]o[.:]*\*{0,2}\s*/i, ""));
-      }
-      nuclear = main.join(" ");
-      teatico = tea.join(" ");
-    }
-  }
-  return { nuclear, teatico, sections };
 }
 
 function parseBulletOrNumbered(content: string | undefined, defaultBadge: string, sourceLabel: string, prefix: string): MapItem[] {
@@ -129,41 +91,6 @@ function parseBulletOrNumbered(content: string | undefined, defaultBadge: string
   return out;
 }
 
-function parseDesambiguacao(content?: string): MapItem[] {
-  if (!content?.trim()) return [];
-  const out: MapItem[] = [];
-  let curSense = "";
-  let idx = 0;
-  for (const raw of content.split("\n")) {
-    const line = raw.trim();
-    if (!line) continue;
-    const h = line.match(/^###\s*\d*\.\s*(.+)$/);
-    if (h) {
-      curSense = h[1].trim();
-      continue;
-    }
-    const b = line.match(/^[-*•]\s+\*\*(.+?)\*\*\s*:?\s*(.+)$/);
-    if (b) {
-      const title = b[1].replace(/:$/, "").trim();
-      const body = b[2].trim();
-      out.push({
-        id: `desamb-${idx++}`,
-        title,
-        body,
-        badge: curSense ? curSense.slice(0, 26) + (curSense.length > 26 ? "…" : "") : "Distinção",
-        sourceLabel: "Desambiguação",
-        researchable: title.split(/\s+/).length <= 4,
-      });
-    }
-  }
-  return out;
-}
-
-function parseDossieList(lines: string[] | undefined, badge: string, sourceLabel: string, prefix: string): MapItem[] {
-  if (!lines?.length) return [];
-  return parseBulletOrNumbered(lines.join("\n"), badge, sourceLabel, prefix);
-}
-
 const NATUREZA_PT: Record<string, { label: string; tone: Tone }> = {
   ser: { label: "Ser / Veículo", tone: "indigo" },
   processo: { label: "Processo / Prática", tone: "teal" },
@@ -177,137 +104,115 @@ const POLARIDADE_PT: Record<string, { label: string; tone: Tone }> = {
   neutro: { label: "Neutro / Instrumental", tone: "sky" },
 };
 
-/** Calcula quantos eixos didáticos possuem conteúdo para o badge da aba Mapa. */
-export function didacticMapCount(r?: ResearchResult): number | undefined {
-  if (!r) return undefined;
-  const mods = r.modules ?? {};
-  const dossie = parseDossie(r.dossie);
-  let count = 0;
-  if (mods.sinonimologia?.content || mods.descritores?.content || r.neologia?.etymology?.content) count++;
-  if ([...dossie.sections.keys()].some((k) => k.includes("caracter") || k.includes("contexto"))) count++;
-  if (mods.analogias_atributos?.content || mods.analogias_antagonicos?.content) count++;
-  if (mods.analogias_parafatos?.content || mods.casuistica?.content || mods.autopesquisa?.content) count++;
-  if (mods.desambiguacao?.content) count++;
-  if (
-    [...dossie.sections.keys()].some((k) => k.includes("relac")) ||
-    mods.analogias_campos?.content ||
-    mods.especialidades?.content ||
-    mods.termos_associados?.content
-  ) count++;
-  return count || undefined;
+/** Os itens de um bloco como nós do mapa (o rótulo do item, quando há, vira a marca). */
+function fromBloco(b: Bloco | undefined, badge: string, prefix: string): MapItem[] {
+  return (b?.itens ?? []).map((it, i) => ({
+    id: `${prefix}-${i}`, title: it.titulo, body: it.texto, badge: it.rotulo || badge, sourceLabel: b?.nome,
+    researchable: it.titulo.split(/\s+/).length <= 4,
+  }));
+}
+
+/** Os seis eixos do mapa, montados dos blocos do conceito e dos cards que continuam (Sinonimologia, Termos
+ *  Associados), sem chamada nova. */
+export function mapAxes(blocos: Record<string, Bloco> | undefined, mods: Record<string, ModuleResult | undefined>): MapAxis[] {
+  const b = blocos ?? {};
+  const e1: MapItem[] = parseBulletOrNumbered(mods.sinonimologia?.content, "Sinônimo", "Sinonimologia", "sin");
+  const e2: MapItem[] = [...fromBloco(b.caracterologia, "Característica", "carac"), ...fromBloco(b.paratecnologia, "Contexto de uso", "ctx")];
+  const e3: MapItem[] = [...fromBloco(b.atributologia, "Atributo", "atr"), ...fromBloco(b.antonimologia, "Antagônico", "ant")];
+  const e4: MapItem[] = [...fromBloco(b.parafatologia, "Parafato", "para"), ...fromBloco(b.exemplologia, "Exemplo", "ex"),
+    ...fromBloco(b.autopesquisa, "Autopesquisa", "auto")];
+  const e5: MapItem[] = fromBloco(b.desambiguacao, "Distinção", "desamb");
+  const e6: MapItem[] = [...fromBloco(b.relacoes, "Relação", "rel"), ...fromBloco(b.campos, "Especialidade", "camp"),
+    ...parseBulletOrNumbered(mods.termos_associados?.content, "Associado", "Termos Associados", "assoc").slice(0, 8)];
+  const list: MapAxis[] = [
+    {
+      id: "identidade",
+      title: "Identidade & Qualificadores",
+      subtitle: "Como o termo é nomeado e qualificado no corpus",
+      tone: "olive",
+      icon: Tags,
+      tabTarget: "neo",
+      tabLabel: "Ver na Neologia",
+      items: e1,
+    },
+    {
+      id: "estrutura",
+      title: "Características & Contextos",
+      subtitle: "Propriedades nucleares e âmbitos de aplicação",
+      tone: "sky",
+      icon: Layers,
+      tabTarget: "compreensao",
+      tabLabel: "Ver na Compreensão",
+      items: e2,
+    },
+    {
+      id: "dinamica",
+      title: "Dinâmica Evolutiva",
+      subtitle: "O que predispõe, o que decorre e o que bloqueia",
+      tone: "indigo",
+      icon: Award,
+      tabTarget: "compreensao",
+      tabLabel: "Ver na Compreensão",
+      items: e3,
+    },
+    {
+      id: "vivencia",
+      title: "Vivência, Casos & Autopesquisa",
+      subtitle: "Parafatos, exemplos práticos e perguntas diagnósticas",
+      tone: "teal",
+      icon: Briefcase,
+      tabTarget: "compreensao",
+      tabLabel: "Ver na Compreensão",
+      items: e4,
+    },
+    {
+      id: "fronteiras",
+      title: "Fronteiras & Desambiguação",
+      subtitle: "O que não é, nuances e vieses com termos vizinhos",
+      tone: "rose",
+      icon: GitCompareArrows,
+      tabTarget: "compreensao",
+      tabLabel: "Ver na Compreensão",
+      items: e5,
+    },
+    {
+      id: "rede",
+      title: "Rede Conceitual & Ciências",
+      subtitle: "Relações estruturais, especialidades e áreas afins",
+      tone: "amber",
+      icon: Share2,
+      tabTarget: "interrelacoes",
+      tabLabel: "Ver nas Interrelações",
+      items: e6,
+    },
+  ];  return list;
+}
+
+/** Quantos eixos didáticos têm conteúdo (o número da aba Mapa). */
+export function didacticMapCount(blocos: Record<string, Bloco> | undefined, mods: Record<string, ModuleResult | undefined>): number | undefined {
+  return mapAxes(blocos, mods).filter((a) => a.items.length).length || undefined;
 }
 
 export function DidacticMapView({
   term,
   result,
+  blocos,
+  nuclear,
   running,
   onOpenTab,
   onResearch,
 }: {
   term: string;
   result: ResearchResult;
+  /** Os blocos do conceito e a definição nuclear (a síntese do card, ou a da Definologia). */
+  blocos?: Record<string, Bloco>;
+  nuclear?: string;
   running: boolean;
   onOpenTab: (t: Tab) => void;
   onResearch?: (term: string) => void;
 }) {
   const mods = useMemo<Record<string, ModuleResult | undefined>>(() => result.modules ?? {}, [result.modules]);
-  const dossie = useMemo(() => parseDossie(result.dossie), [result.dossie]);
-
-  const axes = useMemo<MapAxis[]>(() => {
-    const findSec = (needle: string) => {
-      for (const [k, v] of dossie.sections) if (k.includes(needle)) return v;
-      return undefined;
-    };
-
-    const e1: MapItem[] = [
-      ...parseBulletOrNumbered(mods.sinonimologia?.content, "Sinônimo", "Sinonimologia", "sin"),
-      ...parseBulletOrNumbered(mods.descritores?.content, "Descritor", "Descritores", "desc"),
-    ];
-    const e2: MapItem[] = [
-      ...parseDossieList(findSec("caracter"), "Característica", "Dossiê", "carac"),
-      ...parseDossieList(findSec("contexto"), "Contexto de uso", "Dossiê", "ctx"),
-    ];
-    const e3: MapItem[] = [
-      ...parseBulletOrNumbered(mods.analogias_atributos?.content, "Atributo", "Atributos", "atr"),
-      ...parseBulletOrNumbered(mods.analogias_antagonicos?.content, "Antagônico", "Antonimologia", "ant"),
-    ];
-    const e4: MapItem[] = [
-      ...parseBulletOrNumbered(mods.analogias_parafatos?.content, "Parafato", "Parafatos", "para"),
-      ...parseBulletOrNumbered(mods.casuistica?.content, "Casuística", "Casuística e Exemplos", "cas"),
-      ...parseBulletOrNumbered(mods.autopesquisa?.content, "Autopesquisa", "Autopesquisa", "auto"),
-    ];
-    const e5: MapItem[] = parseDesambiguacao(mods.desambiguacao?.content);
-    const e6: MapItem[] = [
-      ...parseDossieList(findSec("relac"), "Relação", "Dossiê", "rel"),
-      ...parseBulletOrNumbered(mods.analogias_campos?.content, "Especialidade", "Campos", "camp"),
-      ...parseBulletOrNumbered(mods.especialidades?.content, "Área externa", "Interdisciplinar", "esp"),
-      ...parseBulletOrNumbered(mods.termos_associados?.content, "Associado", "Termos Associados", "assoc").slice(0, 8),
-    ];
-
-    const list: MapAxis[] = [
-      {
-        id: "identidade",
-        title: "Identidade & Qualificadores",
-        subtitle: "Como o termo é nomeado e qualificado no corpus",
-        tone: "olive",
-        icon: Tags,
-        tabTarget: "neo",
-        tabLabel: "Ver na Neologia",
-        items: e1,
-      },
-      {
-        id: "estrutura",
-        title: "Características & Contextos",
-        subtitle: "Propriedades nucleares e âmbitos de aplicação",
-        tone: "sky",
-        icon: Layers,
-        tabTarget: "compreensao",
-        tabLabel: "Ver na Compreensão",
-        items: e2,
-      },
-      {
-        id: "dinamica",
-        title: "Dinâmica Evolutiva",
-        subtitle: "O que predispõe, o que decorre e o que bloqueia",
-        tone: "indigo",
-        icon: Award,
-        tabTarget: "compreensao",
-        tabLabel: "Ver na Compreensão",
-        items: e3,
-      },
-      {
-        id: "vivencia",
-        title: "Vivência, Casos & Autopesquisa",
-        subtitle: "Parafatos, exemplos práticos e perguntas diagnósticas",
-        tone: "teal",
-        icon: Briefcase,
-        tabTarget: "compreensao",
-        tabLabel: "Ver na Compreensão",
-        items: e4,
-      },
-      {
-        id: "fronteiras",
-        title: "Fronteiras & Desambiguação",
-        subtitle: "O que não é, nuances e vieses com termos vizinhos",
-        tone: "rose",
-        icon: GitCompareArrows,
-        tabTarget: "compreensao",
-        tabLabel: "Ver na Compreensão",
-        items: e5,
-      },
-      {
-        id: "rede",
-        title: "Rede Conceitual & Ciências",
-        subtitle: "Relações estruturais, especialidades e áreas afins",
-        tone: "amber",
-        icon: Share2,
-        tabTarget: "interrelacoes",
-        tabLabel: "Ver nas Interrelações",
-        items: e6,
-      },
-    ];
-    return list;
-  }, [dossie, mods]);
+  const axes = useMemo(() => mapAxes(blocos, mods), [blocos, mods]);
 
   const [query, setQuery] = useState("");
   const [openAxes, setOpenAxes] = useState<Record<string, boolean>>(() => ({
@@ -343,7 +248,7 @@ export function DidacticMapView({
 
   const nat = result.sense?.natureza ? NATUREZA_PT[result.sense.natureza] : undefined;
   const pol = result.sense?.polaridade ? POLARIDADE_PT[result.sense.polaridade] : undefined;
-  const coreDef = dossie.nuclear || cleanMd(result.definologia?.text || result.sense?.base || "");
+  const coreDef = nuclear || cleanMd(result.definologia?.text || result.sense?.base || "");
   const totalItems = axes.reduce((s, a) => s + a.items.length, 0);
   const activeAxes = axes.filter((a) => a.items.length > 0);
 
@@ -425,19 +330,9 @@ export function DidacticMapView({
                 <p className="font-serif text-[1.02rem] leading-relaxed text-ink">
                   <InlineCorpus text={coreDef} onResearch={onResearch} />
                 </p>
-                {dossie.teatico && (
-                  <div className="mt-3 border-t border-line/70 pt-2.5">
-                    <div className="mb-0.5 flex items-center gap-1.5 text-[10.5px] font-semibold tracking-wide text-[var(--tone-teal-fg)] uppercase">
-                      <Compass size={11} /> Síntese Teática
-                    </div>
-                    <p className="font-serif text-[0.95rem] leading-relaxed text-ink-soft">
-                      <InlineCorpus text={dossie.teatico} onResearch={onResearch} />
-                    </p>
-                  </div>
-                )}
               </div>
             ) : (
-              <p className="text-sm text-muted">Gere o Dossiê ou a Definologia para exibir a síntese nuclear no centro do mapa.</p>
+              <p className="text-sm text-muted">Sem a definição nuclear (o bloco Definologia) nesta pesquisa.</p>
             )}
 
             {result.focus?.content && (

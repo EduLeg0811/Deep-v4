@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import {
-  Blocks, BookA, BookMarked, Brain, Check, ChevronDown, CircleSlash, Clock3, FileText, Hourglass, Languages, ListTree, Loader2, Network, Orbit, Search, ShieldCheck, Sparkles, Sprout, Telescope, X,
+  Blocks, BookA, BookMarked, Brain, Check, ChevronDown, CircleSlash, Clock3, FileText, Hourglass, Languages, Loader2, Network, Orbit, Search, Sparkles, Sprout, Telescope, X,
 } from "lucide-react";
 import type { Step } from "../lib/types";
 import { toneVars, type Tone } from "../lib/tones";
@@ -14,9 +14,6 @@ export const STEP_META: Record<string, { icon: typeof Search; tone: Tone }> = {
   canonica: { icon: Brain, tone: "lav" },
   modulos: { icon: Languages, tone: "sage" },
   blocos: { icon: Blocks, tone: "lav" },
-  // as etapas das pesquisas anteriores à 1.6.000
-  sistema: { icon: ListTree, tone: "olive" },
-  revisao: { icon: ShieldCheck, tone: "clay" },
   semantica: { icon: Network, tone: "teal" },
   tesauro: { icon: BookA, tone: "indigo" },
   neologia: { icon: Sprout, tone: "lav" },

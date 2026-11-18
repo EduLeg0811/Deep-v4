@@ -10,8 +10,8 @@ from typing import Any
 from . import bases, bloco, blocos_run, tematica, bridge, cards as cards_mod, clusters, durations, funnel, neology, orchestrator, radical, rare as rare_mod, sentido
 from . import mainserver as ms
 from .config import DEFAULTS
-from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, canon_system, dossie_nuclear, plan_focus,
-                      remember_article, relacao_definition, relacao_markdown, relacao_user, with_citations)
+from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, blocos_markdown, canon_system, plan_focus,
+                      remember_article, relacao_blocos, relacao_definition, relacao_user, with_citations)
 from .encyclopedia import ec_index
 from .rerank import _concept_blocks, sense_input
 from .run_concept import public_base
@@ -483,7 +483,7 @@ class MultiSteps:
     def relation_job(self) -> None:
         job, st, parts, bank, r = self.job, self.st, self.parts, self.bank, self.r
         per_src = int(st["lexicalPerSource"])
-        rel: dict[str, Any] = {"query": "", "totalFound": 0, "sources": [], "dossie": "", "dossieNote": "", "done": False}
+        rel: dict[str, Any] = {"query": "", "totalFound": 0, "sources": [], "blocos": {}, "aviso": "", "done": False}
         r["relation"] = rel
         entries: list[funnel.Entry] = []  # os parágrafos que reúnem os conceitos (a relação)
         singles: dict[str, list[funnel.Entry]] = {p: [] for p in parts}  # os que têm um conceito só (a definição dele)
@@ -755,7 +755,7 @@ class MultiSteps:
                        for p, v in zip(parts, verbs)]
             rel["definologia"] = {"text": "", "parts": [], "literal": literal,
                                   "pair": [e["item"]["title"] for e in pair], "composite": not pair}
-            rel["reading"] = {"candidates": len(rated_all), "dossie": len(chosen), "definitions": len(pinned) + len(defs),
+            rel["reading"] = {"candidates": len(rated_all), "canon": len(chosen), "definitions": len(pinned) + len(defs),
                               "relation": len(relation), **({"pair": len(pair)} if pair else {})}
             # as tabelas leem o mesmo: a definição de cada conceito e os parágrafos da relação
             self.rel_excerpts = f"{def_text}\n\n{rel_text}" if def_text and rel_text else rel_text or def_text
@@ -763,9 +763,12 @@ class MultiSteps:
             if inferred:
                 rel["inferred"] = True
             if not excerpts and not inferred:
-                rel["dossieNote"] = ("Nenhum parágrafo das obras selecionadas reúne " + names
+                rel["aviso"] = ("Nenhum parágrafo das obras selecionadas reúne " + names
                                      + ". Os conceitos aparecem separados; veja o que cada um diz nas abas ao lado.")
             else:
+                n_def = len(pinned) + len(defs)
+                rel_ids = ids[n_def:n_def + len(relation)]
+
                 def write(instr: str = "") -> None:
                     """`instr`: uma instrução a mais (o card refeito)."""
                     model, effort = card_model("relacao", st)
@@ -783,19 +786,17 @@ class MultiSteps:
                         rag=False, trace=self.tagged("relacao"), hedge_after=60, response_schema=RELACAO_SCHEMA,
                         cache=_cache_mode(st))
                     data = json.loads(text)
-                    rel["dossie"] = _checked(relacao_markdown(data), bank)[0]
+                    rel["blocos"] = relacao_blocos(data, lambda t: _checked(t, bank)[0], rel_ids)
                     d = relacao_definition(data)
                     if d:  # a relação por inteiro e cada conceito: abre a Compreensão
                         rel["definologia"].update(text=_checked(d["text"], bank)[0],
                                                   parts=[{**x, "text": _checked(x["text"], bank)[0]} for x in d["parts"]],
                                                   **({"names": d["names"]} if d.get("names") else {}))
-                n_def = len(pinned) + len(defs)
-                rel_ids = ids[n_def:n_def + len(relation)]
                 # o card da Relação pelo executor (cards.py: tempo, estado e conferências; mínimo do registro)
                 self.rel_redo = write
                 cards_mod.execute(self, "relacao", write,
-                                  view=lambda _: {"content": rel.get("dossie") or "", "focus": rel_ids,
-                                                  "note": rel.get("dossieNote") or ""})
+                                  view=lambda _: {"content": blocos_markdown(rel.get("blocos")), "focus": rel_ids,
+                                                  "note": rel.get("aviso") or ""})
         except Exception as exc:  # noqa: BLE001
             log.warning("Relação entre %s falhou", parts, exc_info=True)
             rel["error"] = str(exc)[:300]
@@ -804,21 +805,21 @@ class MultiSteps:
 
 
     def _nucleo_blocos(self) -> dict[str, dict[str, Any]]:
-        """Os blocos do núcleo de cada conceito (só no modo «cada um»; vazio nas pesquisas antigas e sem blocos)."""
+        """Os blocos do núcleo de cada conceito (só no modo «cada um»; vazio sem blocos)."""
         if self.multi_mode != "each":
             return {}
         out = {s["term"]: blocos_run.nucleo(self, s["term"]) for s in self.r.get("parts") or [] if s.get("term")}
         return {p: b for p, b in out.items() if b and blocos_run.nucleo_texto(b)}
 
     def _nucleos(self, completo: bool) -> dict[str, str]:
-        """A definição nuclear de cada conceito, dos blocos dele (1.6.002); nas pesquisas antigas, do dossiê."""
+        """A definição nuclear de cada conceito, dos blocos dele (1.6.002)."""
         out: dict[str, str] = {}
         for s in self.r.get("parts") or []:
             p = s.get("term")
             if not p:
                 continue
             blocos = blocos_run.nucleo(self, p) if self.multi_mode == "each" else None
-            n = blocos_run.nucleo_texto(blocos, completo) if blocos else (dossie_nuclear(s["dossie"]) if s.get("dossie") else "")
+            n = blocos_run.nucleo_texto(blocos, completo) if blocos else ""
             if n:
                 out[p] = n
         return out

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Callable
 
 from .prompts_common import _TEXT, _bold_line, _cap, _items, _obj
 
@@ -31,7 +31,7 @@ Os campos "texto" continuam a frase depois da síntese em negrito: começam com 
 
 Regras: português culto; sem preâmbulos; sem marcadores 【...】; não invente obras, citações nem números."""
 
-# A relação sai em JSON e o código monta o Markdown gravado, sempre no mesmo formato (o de antes)
+# A relação sai em JSON e o código a grava em blocos (o formato da Compreensão: result.relation.blocos)
 _SINTESE_ITEM = _items({"sintese": _TEXT, "texto": _TEXT})
 RELACAO_SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False, "required": ["definologia", "natureza", "contatos", "distincoes", "estudo"],
@@ -49,16 +49,44 @@ RELACAO_SCHEMA: dict[str, Any] = {
 
 
 
-def relacao_markdown(data: dict[str, Any]) -> str:
-    """O Markdown gravado da relação entre os conceitos, montado a partir do JSON."""
-    nat = data.get("natureza") or {}
-    sections = [
-        ("Natureza da relação", [_bold_line(nat.get("sintese"), nat.get("texto"), "")]),
-        ("Pontos de contato nos trechos", [_bold_line(it.get("sintese"), it.get("texto")) for it in data.get("contatos") or []]),
-        ("Distinções entre os conceitos", [_bold_line(it.get("conceito"), it.get("texto")) for it in data.get("distincoes") or []]),
-        ("Para estudar em conjunto", [_bold_line(it.get("sintese"), it.get("texto")) for it in data.get("estudo") or []]),
-    ]
-    return "\n\n".join(f"### {name}\n" + "\n".join(x for x in lines if x) for name, lines in sections if any(lines))
+# os blocos da relação, na ordem de leitura: (id, nome, campo do título no item, tipo do item)
+RELACAO_BLOCOS: tuple[tuple[str, str, str, str], ...] = (
+    ("natureza", "Natureza da relação", "sintese", "interpretacao"),
+    ("contatos", "Pontos de contato nos trechos", "sintese", "descricao"),
+    ("distincoes", "Distinções entre os conceitos", "conceito", "descricao"),
+    ("estudo", "Para estudar em conjunto", "sintese", "orientacao"),
+)
+_T = re.compile(r"\[(T\d+)\]")
+
+
+def relacao_blocos(data: dict[str, Any], check: Callable[[str], str] = lambda s: s,
+                   base: list[str] | None = None) -> dict[str, dict[str, Any]]:
+    """Os blocos da relação entre os conceitos, montados do JSON (o mesmo formato dos blocos de um conceito, bloco.py);
+    `check` confere as citações do texto de cada item; `base`, os trechos que a relação leu."""
+    out: dict[str, dict[str, Any]] = {}
+    for bid, nome, campo, tipo in RELACAO_BLOCOS:
+        raw = data.get(bid) or []
+        itens = []
+        for it in [raw] if isinstance(raw, dict) else raw:
+            titulo, texto = _cap(str(it.get(campo) or "").strip().strip("*")), check(str(it.get("texto") or "").strip())
+            if titulo or texto:
+                itens.append({"titulo": titulo, "texto": texto, "tipo": tipo,
+                              "citacoes": list(dict.fromkeys(_T.findall(texto))), "origem": "relacao"})
+        if itens:
+            out[bid] = {"bloco": bid, "nome": nome, "itens": itens, "base": list(base or []), "fraca": False,
+                        "origens": ["relacao"], "meta": {}}
+    return out
+
+
+def blocos_markdown(blocos: dict[str, Any] | None) -> str:
+    """Os blocos em Markdown, para quem lê texto (o Caderno, as Tabelas comparativas, as conferências do card)."""
+    parts = []
+    for b in (blocos or {}).values():
+        linhas = [f"- **{i.get('titulo')}:** {i.get('texto')}" if i.get("titulo") else f"- {i.get('texto')}"
+                  for i in b.get("itens") or []]
+        if linhas:
+            parts.append(f"### {b.get('nome') or b.get('bloco')}\n" + "\n".join(linhas))
+    return "\n\n".join(parts)
 
 
 def relacao_definition(data: dict[str, Any]) -> dict[str, Any] | None:

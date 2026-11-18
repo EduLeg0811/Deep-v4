@@ -86,18 +86,18 @@ def test_recover_interrupted_jobs_e_telemetria(tmp_path, monkeypatch):
     (job_dir / "result.json").write_text(json.dumps({
         "id": jid, "term": "Proéxis", "status": "running", "createdAt": "2026-11-11T12:00:00",
         "steps": [
-            {"id": "dossie", "status": "done", "detail": "ok"},
+            {"id": "canonica", "status": "done", "detail": "ok"},
             {"id": "modulos", "status": "running", "detail": "2/10"},
             {"id": "grafo", "status": "pending", "detail": ""},
         ],
-        "result": {"dossie": "### Definição nuclear\nPreservado."},
+        "result": {"schema": 4, "focus": {"content": "### Definição nuclear\nPreservado."}},
     }), encoding="utf-8")
 
     assert pipeline.recover_interrupted_jobs(tmp_path) == 1
     saved = pipeline.load_saved(jid)
     assert saved and saved["status"] == "error" and saved["interrupted"] is True
     assert saved["steps"][1]["status"] == "error" and saved["steps"][2]["status"] == "skipped"
-    assert saved["result"]["dossie"].startswith("### Definição nuclear")
+    assert saved["result"]["focus"]["content"].startswith("### Definição nuclear")
 
     client = TestClient(main.app)
     res = client.get("/api/metrics")

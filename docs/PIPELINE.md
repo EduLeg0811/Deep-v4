@@ -104,7 +104,7 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
    primeiro; a definição nuclear vai de lente aos outros lotes, em paralelo. O bloco que volta vazio com base de 3
    ou mais é pedido de novo, sozinho. Assim que o lote do núcleo volta, ele é publicado (`blocos_run.nucleo`, até
    120 s de espera): a Relação «A e B» lê a definição nuclear de cada conceito, as Tabelas comparativas também as
-   características e as relações, e o Grafo as relações tipadas do bloco Relações. Nas pesquisas antigas, o dossiê.
+   características e as relações, e o Grafo as relações tipadas do bloco Relações.
 6. **Fontes sem chamada nova**: os cards de língua, a Sinonimologia, a Etimologia conscienciológica (Neologia) e as
    vitrines viram blocos em Markdown. Com as Relações Interdisciplinares ligadas, os itens delas vão ao bloco Campos,
    como externos.
@@ -120,7 +120,9 @@ Um bloco não pedido ou não pertinente pode ser **gerado depois**, na própria 
 **Outros cards que continuam** (`cards.py`): na consulta «A e B», a Relação (sobre a definição nuclear e as
 características dos blocos de cada conceito) e as Tabelas comparativas (modelo do Raciocínio): a primeira tabela,
 «Os conceitos lado a lado», é montada pelo código com o núcleo de cada conceito (Definição, Características,
-Relações); a IA acrescenta só as comparações (semelhanças e diferenças, articulação, contextos); os cards de língua (Terminologia) e a Sinonimologia e a Etimologia (Neologia);
+Relações); a IA acrescenta só as comparações (semelhanças e diferenças, articulação, contextos). Desde a 1.6.005
+a Relação é gravada em blocos (`relation.blocos`: natureza, contatos, distinções, estudo; `prompts_multi.relacao_blocos`),
+no mesmo formato da Compreensão, e o texto corrido (`blocos_markdown`) só se monta para o Caderno e as Tabelas; os cards de língua (Terminologia) e a Sinonimologia e a Etimologia (Neologia);
 os Termos Associados. As **Relações Interdisciplinares** (`interdisciplinar.py`: de 3 a 6 áreas, uma chamada com
 busca na web por área, gpt-6.1-terra · médio) são desligadas no padrão: é a etapa mais cara, e liga-se nos Ajustes.
 
@@ -135,7 +137,9 @@ busca na web por área, gpt-6.1-terra · médio) são desligadas no padrão: é 
 ## 7. Dos cards às abas
 
 - **Cards do registro** (`cards.py`): cada card declara aba, tipo, o que lê, a seleção, o executor, as conferências
-  e o Ajuste. Um card só é produzido se a aba dele está marcada nos Ajustes; as essenciais (Visão geral,
+  e o Ajuste, e (1.6.005) a apresentação: título, tom, ícone e o resumo do pedido. É a fonte única: a ordem dos cards
+  de seção (`MODULOS`), os rótulos do Caderno e a tela saem dele. A tela lê `frontend/src/lib/registro.gerado.ts`,
+  gravado por `python -m tools.exportar_registro` (na pasta backend); um teste falha se o arquivo ficar para trás. Um card só é produzido se a aba dele está marcada nos Ajustes; as essenciais (Visão geral,
   Compreensão, Busca léxica, Léxica expandida, Busca semântica, Canônica, Thesaurus, Família Léxica, Relatório)
   saem sempre; as Interrelações, com as Relações Interdisciplinares ligadas ou numa consulta de vários conceitos; e
   na consulta «A e B» a Relação e as Tabelas comparativas também. Ids das abas desde a 1.6.003: `compreensao`,
@@ -143,9 +147,8 @@ busca na web por área, gpt-6.1-terra · médio) são desligadas no padrão: é 
 - **Cards de blocos**: são receitas (`arranjos.CARDS`), listas de blocos — «Tipos e limites» = Taxologia +
   Desambiguação + Antonimologia. A aba Compreensão é o arranjo `compreensao_blocos`: a tela junta os blocos de cada
   receita, põe o Foco e a síntese no topo e recolhe os vazios numa linha, com o motivo e o botão «Gerar». O Mapa
-  didático lê os blocos. As pesquisas antigas são migradas na leitura (`schema.py`, esquema 3: ids de aba, a etapa
-  `dossie` → `canonica`, o card `dossie_blocos` → `sintese`); as anteriores à 1.6.000 mostram o dossiê e os cards de
-  antes, num componente só de leitura (`frontend/src/components/results/legado.tsx`).
+  didático lê os itens dos blocos direto (1.6.005; sem o Dossiê montado de antes). Pesquisas salvas: só as do esquema de hoje (`schema.VERSAO`, 4) entram no histórico e
+  abrem; as anteriores ficam no disco, sem migração nem leitura (1.6.004). Mudou um nome gravado, sobe a versão.
 - **Caderno (Word)** (`report_docx*.py`): o catálogo de seções sai dos cards produzidos; as seções dos blocos entram
   sempre (`caderno_blocos`). **MEGACONS** (`megacons.py`): documento próprio, com as
   vitrines e a busca; o arranjo `megacons` está só declarado.

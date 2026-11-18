@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { RELATION_TAB } from "../components/ConceptTabs";
 import { seedThesaurus } from "../components/ThesaurusView";
 import { lexKey } from "../components/results/lexical";
-import { legacySinonimia, modulosDeHoje } from "../components/results/legado";
 import type { Tab } from "../components/results/shared";
 import { NO_SOURCES } from "./config";
 import { termRegex } from "./text";
@@ -17,15 +16,12 @@ export function useMultiSelection(
   tab: Tab,
   allSourcesCount: number,
 ) {
-  const rAll = useMemo(
-    () => ({ ...r0, modules: modulosDeHoje(r0.modules) }),
-    [r0],
-  );
+  const rAll = r0;
   const multi = rAll.multi;
   const [partSel, setPartSel] = useState<string | null>(null);
 
   const relRunning = research.status === "running" && !rAll.relation?.done;
-  const relHasText = !!(rAll.relation?.dossie || rAll.relation?.tabelas?.length);
+  const relHasText = !!(Object.keys(rAll.relation?.blocos ?? {}).length || rAll.relation?.tabelas?.length);
   const relHasParas = !!rAll.relation?.sources?.length;
   const relAvail = !!multi && (
     multi.mode === "relation"
@@ -60,8 +56,8 @@ export function useMultiSelection(
 
   const r: ResearchResult = !multi ? rAll
     : sel === REL
-      ? { ...rAll, dossie: rAll.relation?.dossie ?? "", dossieNote: rAll.relation?.dossieNote, definologia: null, glossary: undefined, modules: {} }
-      : { ...rAll, dossie: part?.dossie ?? "", dossieNote: part?.dossieNote, definologia: part?.definologia ?? null, glossary: part?.glossary, modules: legacySinonimia(part?.modules ?? {}) };
+      ? { ...rAll, aviso: rAll.relation?.aviso, definologia: null, glossary: undefined, modules: {} }
+      : { ...rAll, aviso: part?.aviso, definologia: part?.definologia ?? null, glossary: part?.glossary, modules: part?.modules ?? {} };
 
   const selectedError = sel === REL ? rAll.relation?.error : part?.error;
   const rare = Object.entries(rAll.relation?.rare ?? {}).filter(([, v]) => v.synonyms.length);
@@ -112,8 +108,7 @@ export function useMultiSelection(
   const canon = multi ? (sel === REL ? rAll.relation?.canon : part?.canon) : rAll.canon;
   const famTerm = multi ? conceptOf("familia") ?? null : research.term;
   const wordTerm = multi ? (sel && sel !== REL ? sel : null) : research.term;
-  const termMods = multi ? legacySinonimia(rAll.parts?.find((p) => p.term === conceptOf("terminologia"))?.modules ?? {}) : r.modules;
-  const sist = multi ? part?.sistematizacao : rAll.sistematizacao;
+  const termMods = multi ? rAll.parts?.find((p) => p.term === conceptOf("terminologia"))?.modules ?? {} : r.modules;
 
   return {
     rAll,
@@ -140,7 +135,6 @@ export function useMultiSelection(
     famTerm,
     wordTerm,
     termMods,
-    sist,
     conceptOf,
   };
 }

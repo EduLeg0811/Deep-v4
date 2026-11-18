@@ -202,13 +202,12 @@ function readingLine(r: ResearchResult | undefined): string | null {
   const all = [r.reading, ...(r.parts ?? []).map((p) => p.reading)].filter((x): x is Reading => !!x);
   if (!all.length && !r.relation?.reading) return null;
   const cand = all.reduce((a, x) => a + x.candidates, 0) + (r.relation?.reading?.candidates ?? 0);
-  const dossie = all.map((x) => x.dossie);
+  const canon = all.map((x) => x.canon);
   const per = all.flatMap((x) => Object.values(x.sections ?? {}));
   const parts = [`${cand} avaliados`];
-  const base = all.some((x) => x.canon != null);
-  if (dossie.length) parts.push(`${dossie.join(" + ")} ${base ? "na base canônica" : "na compreensão"}`);
-  if (per.length) parts.push(`até ${Math.max(...per)} ${base ? "em foco" : ""} por seção`.replace("  ", " "));
-  if (r.relation?.reading) parts.push(`${r.relation.reading.dossie} na relação`);
+  if (canon.length) parts.push(`${canon.join(" + ")} na base canônica`);
+  if (per.length) parts.push(`até ${Math.max(...per)} em foco por seção`);
+  if (r.relation?.reading) parts.push(`${r.relation.reading.canon} na relação`);
   return parts.join(" · ");
 }
 
