@@ -17,8 +17,8 @@ describe("abas sem material", () => {
     expect(tabOff({ id: "expandida", count: 4 }, base)).toBeUndefined();
     expect(tabOff({ id: "geral" }, base)).toBeUndefined(); // sem número, mas sempre tem o que mostrar
     expect(tabOff({ id: "expandida" }, { ...base, running: true })).toBeUndefined(); // ainda chegando
-    expect(tabOff({ id: "familia" }, base)).toBeUndefined(); // ainda não carregada
-    expect(tabOff({ id: "familia" }, { ...base, alsoCounted: ["familia"] })).toBe("Sem material nesta pesquisa");
+    expect(tabOff({ id: "formas" }, base)).toBeUndefined(); // ainda não carregada
+    expect(tabOff({ id: "formas" }, { ...base, alsoCounted: ["formas"] })).toBe("Sem material nesta pesquisa");
     expect(tabOff({ id: "compreensao" }, { ...base, skip: ["compreensao"] })).toBeUndefined();
     expect(tabOff({ id: "semantica" }, { ...base, failed: ["semantica"] })).toContain("falhou");
   });

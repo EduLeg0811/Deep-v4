@@ -14,12 +14,12 @@ import re
 from typing import Any
 
 from . import mainserver as ms
-from .config import DEFAULTS
+from .config import role_model
 from .textutil import is_boolean, norm
 
 log = logging.getLogger("deepresearch.interpret")
 
-MODEL, EFFORT = DEFAULTS["interpretModel"], DEFAULTS["interpretEffort"]
+MODEL, EFFORT = role_model({}, "leitura")
 DEADLINE = 12.0  # s: a porteira não espera a leitura além disso
 MAX_WORDS = 14  # acima disso já é um texto, não uma consulta
 MAX_CONCEPTS = 4

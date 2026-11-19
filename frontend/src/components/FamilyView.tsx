@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Crown, Dna, GitFork, Grid3x3, Library, ListTree, 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { BAR_W, buildBranches, FOLD_AT, groupOf, HUB_D, layoutFunnel, LEAF_D, leafTier, RAD_W, ROW, SECTION_TITLE, SIDE_TONE, type Branch, type Group, type Leaf, type Placed } from "../lib/familyLayout";
+import { partOf } from "../lib/conceito";
 import { foldWords, fmt } from "../lib/text";
 import { toneVars, type Tone } from "../lib/tones";
 import type { FamilyMember, FamilyResult, Research } from "../lib/types";
@@ -1255,7 +1256,7 @@ export function FamilyView({ research, term, family, modules, allSources, onRese
   const used = useMemo(() => usageMap(research, term), [research, term]);
   const neoGlosses = useMemo(() => {
     const map = new Map<string, string>();
-    const neo = research.result?.parts?.find((p) => foldWords(p.term) === foldWords(term))?.neologia ?? research.result?.neologia;
+    const neo = partOf(research.result, term)?.neologia ?? research.result?.neologia;
     for (const d of neo?.derived ?? []) {
       if (d.gloss) {
         map.set(foldWords(d.form), d.gloss);

@@ -3,6 +3,7 @@ import { RELATION_TAB } from "../components/ConceptTabs";
 import { seedThesaurus } from "../components/ThesaurusView";
 import { lexKey } from "../components/results/lexical";
 import type { Tab } from "../components/results/shared";
+import { partOf } from "./conceito";
 import { NO_SOURCES } from "./config";
 import { termRegex } from "./text";
 import type { Citation, LexicalItem, LexicalSource, Research, ResearchResult } from "./types";
@@ -25,7 +26,7 @@ export function useMultiSelection(
   const relHasParas = !!rAll.relation?.sources?.length;
   const relAvail = !!multi && (
     multi.mode === "relation"
-    || (tab === "terminologia" || tab === "neo" || tab === "interrelacoes" || tab === "familia"
+    || (tab === "terminologia" || tab === "neo" || tab === "interrelacoes"
       ? false
       : tab === "lexica" || tab === "geral"
         ? relHasParas || relRunning
@@ -34,7 +35,7 @@ export function useMultiSelection(
           : true)
   );
 
-  const perConcept = multi?.mode === "relation" && (tab === "terminologia" || tab === "neo" || tab === "familia");
+  const perConcept = multi?.mode === "relation" && (tab === "terminologia" || tab === "neo");
 
   const orchTerms = (key: "terminologia" | "familia") => {
     const t = rAll.orchestration?.abas[key]?.termos?.filter(Boolean);
@@ -52,7 +53,7 @@ export function useMultiSelection(
       : multi.mode === "relation" ? REL
         : partSel === REL && relAvail ? REL : (partSel && multi.parts.includes(partSel)) ? partSel : multi.parts[0])
     : null;
-  const part = multi && sel && sel !== REL ? rAll.parts?.find((p) => p.term === sel) : undefined;
+  const part = multi && sel !== REL ? partOf(rAll, sel) : undefined;
 
   const r: ResearchResult = !multi ? rAll
     : sel === REL
@@ -108,7 +109,7 @@ export function useMultiSelection(
   const canon = multi ? (sel === REL ? rAll.relation?.canon : part?.canon) : rAll.canon;
   const famTerm = multi ? conceptOf("familia") ?? null : research.term;
   const wordTerm = multi ? (sel && sel !== REL ? sel : null) : research.term;
-  const termMods = multi ? rAll.parts?.find((p) => p.term === conceptOf("terminologia"))?.modules ?? {} : r.modules;
+  const termMods = multi ? partOf(rAll, conceptOf("terminologia"))?.modules ?? {} : r.modules;
 
   return {
     rAll,

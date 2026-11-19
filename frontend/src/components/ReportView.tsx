@@ -12,7 +12,7 @@ import { fmt } from "../lib/text";
 const usd = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "USD", minimumFractionDigits: v < 1 ? 4 : 2 });
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 });
 /** Papéis de IA com linha própria no Relatório (os demais saem da lista AI_ROLES). */
-const OWN_ROWS = ["secoes", "compreensao", "raciocinio"];
+const OWN_ROWS = ["rapido", "raciocinio"];
 const lidos = (n: number) => `${fmt(n)} ${n === 1 ? "lido" : "lidos"}`;
 const secs = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s` : `${(ms / 1000).toFixed(1).replace(".", ",")} s`);
 

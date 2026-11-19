@@ -1,4 +1,4 @@
-import { Activity, BookOpenText, Brackets, Flag, GitBranch, History, Link2, ListOrdered, Quote, Scale, Spline, Sprout, Wrench } from "lucide-react";
+import { Activity, BookOpenText, Brackets, Flag, History, Link2, ListOrdered, Quote, Scale, Sprout, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CiteChip } from "../../lib/citations";
@@ -327,8 +327,6 @@ function CombinedChronologyCard({ neo, waiting }: { neo?: Neologia; waiting: boo
 }
 
 const VIA: Record<string, string> = { verbete: "da Fatologia do verbete", tesauro: "do Thesaurus", corpus: "repetida nos trechos" };
-const KIND: Record<string, string> = { prefixo: "derivado por prefixo", sufixo: "derivado por sufixo", composto: "composto" };
-const SPELL: Record<string, string> = { termo: "o próprio termo", "flexão": "flexão do termo", sigla: "sigla", "expansão": "forma por extenso" };
 
 export type OnHits = (spec: NeoHitsSpec) => void;
 
@@ -433,51 +431,9 @@ function LocutionsCard({ neo, waiting, onHits, open }: { neo?: Neologia; waiting
 /** Ícone de cada grupo de locuções (backend/app/neology.py, LOC_GROUPS). */
 const LOC_ICON: Record<string, LucideIcon> = { tecnicas: Wrench, nomios: Link2, principios: Scale, sindromes: Activity, outras: Brackets };
 
-function DerivedCard({ neo, waiting, onHits, open }: { neo?: Neologia; waiting: boolean; onHits?: OnHits; open?: string | null }) {
-  const items = neo?.derived ?? [];
-  if (neo && !items.length) return null;
-  return (
-    <ToneCard tone="olive" icon={<GitBranch size={14} />} title="Neologismos derivados"
-      aside={items.length ? <span className="text-[11px] text-muted">{items.length} formas{neo?.root ? ` · radical ${neo.root}` : ""}</span> : null}>
-      {!neo ? (waiting ? <Skeleton lines={3} /> : <p className="text-sm text-muted">Refaça a pesquisa para ver os derivados.</p>) : (
-        <>
-          <List items={items} render={(d, i) => (
-            <Row key={i} head={d.term}
-              extra={d.year ? <span className="font-sans text-[12px] font-normal text-muted"> (desde {d.year})</span> : null}
-              gloss={d.gloss ? sentence(d.gloss)
-                : `${KIND[d.kind] ?? d.kind}${d.prefixes.length ? ` (${d.prefixes.join("-")}-)` : d.suffix ? ` (-${d.suffix})` : ""}.`}
-              polarity={d.polarity}
-              pill={<HitsPill id={`der:${d.form}`} form={d.term} docs={d.docs} hits={d.hits} onHits={onHits} open={open === `der:${d.form}`} />} />
-          )} />
-          <p className="mt-3 text-[11.5px] text-muted">
-            As formas criadas a partir do termo, por prefixo e por sufixo (a família léxica), com o ano da obra mais antiga em que aparecem.
-            O pill dá quantos trechos da base canônica trazem a forma e os abre no painel.
-          </p>
-        </>
-      )}
-    </ToneCard>
-  );
-}
-
-function FormsCard({ forms, onHits, open }: { forms: NonNullable<Neologia["spellings"]>; onHits?: OnHits; open?: string | null }) {
-  if (forms.length < 2) return null;
-  return (
-    <ToneCard tone="sky" icon={<Spline size={14} />} title="Formas, grafias e siglas"
-      aside={<span className="text-[11px] text-muted">{forms.length} formas</span>}>
-      <List items={forms} render={(f, i) => (
-        <Row key={i} head={f.form} gloss={f.gloss ? sentence(f.gloss) : `${SPELL[f.kind] ?? f.kind}.`}
-          pill={<HitsPill id={`form:${f.form}`} form={f.form} docs={f.docs} hits={f.hits} onHits={onHits} open={open === `form:${f.form}`} />} />
-      )} />
-      <p className="mt-3 text-[11.5px] text-muted">
-        O termo, as flexões, as siglas e as expansões que o Thesaurus registra (os derivados estão no card acima). O pill dá quantos
-        trechos da base canônica trazem a forma e os abre no painel.
-      </p>
-    </ToneCard>
-  );
-}
-
-/** Os termos que os cards da Neologia já mostram (derivados, locuções, formas), sem acento: os Termos Associados os
- *  tiram (1.4.154), para não repetir. */
+/** Os termos que a Neologia e a aba Formas já mostram (derivados, locuções, formas), sem acento: os Termos
+ *  Associados os tiram (1.4.154), para não repetir. 1.6.006: os derivados e as formas saíram da Neologia (estão na
+ *  aba Formas). */
 export function neoShown(neo?: Neologia): Set<string> | undefined {
   if (!neo) return undefined;
   return new Set([
@@ -507,8 +463,6 @@ export function NeologiaView({ neo, running, moved, onHits, hitsOpen, glossary, 
       <EtymologyCard neo={neo} waiting={waiting || (running && !neo?.etymology)} onResearch={onResearch} />
       {moved.sinonimologia}
       <LocutionsCard neo={neo} waiting={waiting} onHits={onHits} open={hitsOpen} />
-      <DerivedCard neo={neo} waiting={waiting} onHits={onHits} open={hitsOpen} />
-      <FormsCard forms={neo?.spellings ?? []} onHits={onHits} open={hitsOpen} />
       <CombinedChronologyCard neo={neo} waiting={waiting} />
       {moved.associados}
     </>

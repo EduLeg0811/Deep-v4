@@ -26,13 +26,17 @@ def test_validacao_por_modelo():
 
 
 def test_papeis_de_ia_seguem_os_ajustes():
-    from app.config import AI_ROLES, role_model
+    from app.config import AI_ROLES, PAPEIS, role_model
 
-    for mk, ek in AI_ROLES.values():  # todo papel tem padrão válido
+    for mk, ek in AI_ROLES.values():  # todo nível tem padrão válido
         assert DEFAULTS[mk] in MODELS and DEFAULTS[ek] in MODEL_EFFORTS[DEFAULTS[mk]]
-    assert role_model({}, "orquestrador") == (DEFAULTS["orchestratorModel"], DEFAULTS["orchestratorEffort"])
+    assert set(n for n, _ in PAPEIS.values()) == set(AI_ROLES)
+    # 1.6.006: o papel segue o modelo do nível; o esforço próprio dele (o do custo de antes) fica
+    assert role_model({}, "orquestrador") == (DEFAULTS["reasoningModel"], "low")
+    assert role_model({"reasoningModel": "gpt-6.1-sol", "dossieEffort": "high"}, "orquestrador") == ("gpt-6.1-sol", "low")
     assert role_model({"interModel": "gpt-6.1-terra", "interEffort": "high"}, "interdisciplinar") == ("gpt-6.1-terra", "high")
-    assert role_model({"spellModel": "gpt-6.1-sol", "spellEffort": "none"}, "corretor") == ("gpt-6.1-sol", "low")
+    assert role_model({"model": "gpt-6.1-sol"}, "corretor") == ("gpt-6.1-sol", "low")  # o sol não aceita «none»
+    assert role_model({"model": "gpt-6-luna", "effort": "medium"}, "grafo") == ("gpt-6-luna", "medium")
 
 
 def test_pesquisa_recusa_modelo_invalido_em_qualquer_papel():
@@ -40,9 +44,9 @@ def test_pesquisa_recusa_modelo_invalido_em_qualquer_papel():
 
     _check_roles(dict(DEFAULTS))
     with pytest.raises(HTTPException):
-        _check_roles({**DEFAULTS, "graphModel": "gpt-inexistente"})
+        _check_roles({**DEFAULTS, "model": "gpt-inexistente"})
     with pytest.raises(HTTPException):
-        _check_roles({**DEFAULTS, "bridgeModel": "gpt-6.1-sol", "bridgeEffort": "none"})
+        _check_roles({**DEFAULTS, "reasoningModel": "gpt-6.1-sol", "dossieEffort": "none"})
 
 
 def test_o_mesmo_do_raciocinio_e_o_modelo_das_secoes():

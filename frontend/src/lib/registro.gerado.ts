@@ -278,32 +278,6 @@ export const REGISTRO: CardRegistro[] = [
     "resumo": ""
   },
   {
-    "key": "neo_derivados",
-    "aba": "neo",
-    "titulo": "Neologismos derivados",
-    "categoria": "lingua",
-    "le": "contagens",
-    "selecao": "nenhuma",
-    "por_conceito": true,
-    "ajuste": null,
-    "tom": null,
-    "icone": null,
-    "resumo": ""
-  },
-  {
-    "key": "neo_formas",
-    "aba": "neo",
-    "titulo": "Formas, grafias e siglas",
-    "categoria": "lingua",
-    "le": "contagens",
-    "selecao": "nenhuma",
-    "por_conceito": true,
-    "ajuste": null,
-    "tom": null,
-    "icone": null,
-    "resumo": ""
-  },
-  {
     "key": "sinonimologia",
     "aba": "neo",
     "titulo": "Sinonimologia",
@@ -422,7 +396,7 @@ export const REGISTRO: CardRegistro[] = [
   },
   {
     "key": "thesaurus",
-    "aba": "thesaurus",
+    "aba": "formas",
     "titulo": "Thesaurus",
     "categoria": "lingua",
     "le": "contagens",
@@ -435,7 +409,7 @@ export const REGISTRO: CardRegistro[] = [
   },
   {
     "key": "familia",
-    "aba": "familia",
+    "aba": "formas",
     "titulo": "Família Léxica",
     "categoria": "lingua",
     "le": "contagens",

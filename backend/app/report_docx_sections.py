@@ -362,10 +362,6 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
         mod_items(NEO_MODULES, "neo")
         if (neo.get("locutions") or {}).get("total"):
             add("neo:locucoes", "Locuções Conscienciológicas", "neo", f"{neo['locutions']['total']} locuções")
-        if neo.get("derived"):
-            add("neo:derivados", "Neologismos Derivados", "neo", f"{len(neo['derived'])} formas")
-        if len(neo.get("spellings") or []) > 1:
-            add("neo:formas", "Formas, Grafias e Siglas", "neo", f"{len(neo['spellings'])} formas")
         assoc = modules.get("termos_associados") or {}
         if assoc.get("content"):
             n = len(_assoc_lines(assoc))
@@ -392,7 +388,7 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
     concepts = [c for c in ((res.get("thesaurus") or {}).get("expand") or {}).get("concepts") or [] if c.get("known")]
     if concepts:
         n = max(len((c.get("relations") or {}).get("related") or []) for c in concepts)
-        add("thesaurus", "Formas e Termos Relacionados", "thesaurus", "termos que andam com o conceito" if n else "",
+        add("thesaurus", "Formas e Termos Relacionados", "formas", "termos que andam com o conceito" if n else "",
             (n, n, n) if n else None)
     if folder is not None and (folder / "graph.png").is_file() and (folder / "graph.json").is_file():
         add("grafo", "Grafo Relacional", "grafo", "imagem e temas")

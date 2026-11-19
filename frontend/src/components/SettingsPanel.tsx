@@ -44,55 +44,9 @@ const EFFORT_LABELS: Record<string, string> = { none: "nenhum", low: "baixo", me
 type RoleId = (typeof AI_ROLES)[number]["id"];
 const ROLE_BY_ID = Object.fromEntries(AI_ROLES.map((r) => [r.id, r])) as Record<RoleId, (typeof AI_ROLES)[number]>;
 
-/** Agrupamento dos 12 papéis: apenas os que compartilham o mesmo modelo e esforço padrão ficam juntos;
- * os que têm modelo ou esforço próprio ficam em controles separados (zero «Misto» no padrão). */
-const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; adjusts?: string; info: string }[] = [
-  {
-    id: "sintese",
-    name: "Raciocínio",
-    roles: ["raciocinio"],
-    adjusts: "Foco, Relação e Tabelas",
-    info: "O Foco da pesquisa e a comparação entre conceitos na consulta «A e B» (padrão: gpt-6.1-terra · médio).",
-  },
-  {
-    id: "interdisciplinar",
-    name: "Relações Interdisciplinares",
-    roles: ["interdisciplinar"],
-    info: ROLE_BY_ID.interdisciplinar.info,
-  },
-  {
-    id: "cards",
-    name: "Cards e Grafo",
-    roles: ["secoes", "grafo"],
-    adjusts: "Blocos da Compreensão, cards das abas e Grafo",
-    info: "Os lotes dos blocos da Compreensão (com o esforço baixo do padrão, eles sobem a médio), os cards da Terminologia e da Neologia, os Termos Associados e os temas e descrições do Grafo (padrão: gpt-6-luna · baixo).",
-  },
-  {
-    id: "orquestrador",
-    name: "Orquestrador",
-    roles: ["orquestrador"],
-    info: ROLE_BY_ID.orquestrador.info,
-  },
-  {
-    id: "porteira_aux",
-    name: "Porteira, ponte e sinônimos",
-    roles: ["leitura", "conferencia", "ponte", "raro"],
-    adjusts: "Leitura da consulta, Conferência (1ª), Ponte e Sinônimos",
-    info: "Etapas rápidas de interpretação na Porteira, 1ª conferência no corpus, ponte terminológica e sinônimos do conceito (padrão: gpt-6-luna · baixo).",
-  },
-  {
-    id: "corretor",
-    name: "Corretor e sinônimos",
-    roles: ["corretor"],
-    info: ROLE_BY_ID.corretor.info,
-  },
-  {
-    id: "conferencia2",
-    name: "Conferência · 2ª tentativa",
-    roles: ["conferencia2"],
-    info: ROLE_BY_ID.conferencia2.info,
-  },
-];
+/** 1.6.006: um controle por nível de modelo (AI_ROLES). */
+const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; info: string }[] =
+  AI_ROLES.map((r) => ({ id: r.id, name: r.name, roles: [r.id], info: r.info }));
 
 /** Ajuste «Abas» (1.5.039): quais abas a pesquisa produz, além das essenciais (a Compreensão sai sempre); desmarcar
  *  uma aba poupa as chamadas à IA e a carga dela. */
@@ -699,7 +653,7 @@ export function SettingsPanel({
               <Stepper value={settings.showcaseCut ?? 5} min={0} max={10} onChange={(v) => set("showcaseCut", v)} />
             </Row>
           )}
-          <Row label="Termos do Thesaurus" info="Máximo de termos que andam com o conceito, no mapa de relações (aba Thesaurus).">
+          <Row label="Termos do Thesaurus" info="Máximo de termos que andam com o conceito, no mapa de relações (aba Formas).">
             <Stepper value={settings.thesaurusRelated ?? 80} min={10} max={200} onChange={(v) => set("thesaurusRelated", v)} />
           </Row>
           <SubHead title="Sistema" />
@@ -735,15 +689,14 @@ export function SettingsPanel({
           const effortRefModel = mixedModel ? (settings[ROLE_BY_ID[g.roles[0]].model] ?? defaults[ROLE_BY_ID[g.roles[0]].model] ?? "") : modelVal;
           const modelOpts = mixedModel ? [{ value: "__mixed__", label: "Misto (padrão)" }, ...models] : models;
           const effortOpts = mixedEffort ? [{ value: "__mixed__", label: "Misto" }, ...efforts(effortRefModel)] : efforts(effortRefModel);
-          if (g.id === "interdisciplinar" && !(settings.interdisciplinar ?? false)) return null;  // desligadas: sem modelo
+          if (g.id === "web" && !(settings.interdisciplinar ?? false)) return null;  // desligadas: sem modelo
           return (
             <Block key={g.id} label={g.name} info={g.info}>
-              {g.adjusts && <p className="-mt-0.5 text-[10.5px] leading-snug text-muted">Ajusta: {g.adjusts}</p>}
               <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-1">
                 <MiniSelect label={`Modelo · ${g.name}`} value={modelVal} onChange={setGroupModel(g.roles)} options={modelOpts} />
                 <MiniSelect label={`Esforço · ${g.name}`} value={effortVal} onChange={setGroupEffort(g.roles)} options={effortOpts} />
               </div>
-              {g.id === "interdisciplinar" && (
+              {g.id === "web" && (
                 <div className="pt-1">
                   <Switch
                     label="Busca na web"
@@ -759,7 +712,7 @@ export function SettingsPanel({
         <p className="text-[11px] leading-snug text-muted">
           A Decisions API (notas, triagens, perguntas fechadas e a ficha dos trechos) usa o gpt-6-luna, fixo no
           MainServer. Na Compreensão (os blocos), a 2ª etapa da ficha usa o gpt-6.1-terra · baixo e a síntese dos
-          cards o gpt-6-luna, calibrados na medição; os lotes seguem as Seções.
+          cards o gpt-6-luna, calibrados na medição; os lotes seguem o nível Rápido.
         </p>
       </Group>
 

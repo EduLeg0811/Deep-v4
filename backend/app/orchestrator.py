@@ -31,13 +31,13 @@ from typing import Any
 from . import interpret
 from .interpret import _clean
 from . import mainserver as ms
-from .config import DEFAULTS
+from .config import role_model
 from .prompts import _obj, plan_objective
 from .textutil import norm
 
 log = logging.getLogger("deepresearch.orchestrator")
 
-MODEL, EFFORT = DEFAULTS["orchestratorModel"], DEFAULTS["orchestratorEffort"]
+MODEL, EFFORT = role_model({}, "orquestrador")
 DEADLINE = 30.0  # s: as abas que dependem do diretor não esperam além disso (seguem com a tabela); no benchmark, até 27 s
 MAX_PRIORITIES = 8
 MAX_NEIGHBORS = 30  # vizinhos de cada conceito mostrados ao diretor
@@ -49,7 +49,7 @@ LENS_BLOCKS = ("desambiguacao", "antonimologia", "autopesquisa", "especialidades
 LENS_KINDS = ("area", "contexto", "pergunta")  # leituras em que as lentes valem (um conceito com recorte)
 OBJECTIVE_LABEL = "Objetivo da pesquisa:"
 TABS = ("terminologia", "neologia", "familia", "compreensao", "interrelacoes", "semantica", "vitrines", "perguntas", "blocos")
-TAB_LABELS = {"terminologia": "Terminologia", "neologia": "Neologia", "familia": "Família Léxica", "compreensao": "Compreensão",
+TAB_LABELS = {"terminologia": "Terminologia", "neologia": "Neologia", "familia": "Formas", "compreensao": "Compreensão",
               "interrelacoes": "Interrelações", "semantica": "Busca semântica", "vitrines": "Verbetes e Pensatas",
               "perguntas": "Perguntas", "blocos": "Lentes dos blocos"}
 

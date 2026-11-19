@@ -7,11 +7,11 @@ import time
 from concurrent.futures import Future
 from typing import Any
 
-from . import bases, bloco, blocos_run, tematica, bridge, cards as cards_mod, clusters, durations, funnel, neology, orchestrator, radical, rare as rare_mod, sentido
+from . import bases, bloco, blocos_run, tematica, bridge, cards as cards_mod, clusters, durations, funnel, orchestrator, rare as rare_mod
 from . import mainserver as ms
 from .config import DEFAULTS
 from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, blocos_markdown, canon_system, plan_focus,
-                      remember_article, relacao_blocos, relacao_definition, relacao_user, with_citations)
+                      relacao_blocos, relacao_definition, relacao_user, with_citations)
 from .encyclopedia import ec_index
 from .rerank import _concept_blocks, sense_input
 from .run_concept import public_base
@@ -268,30 +268,9 @@ class MultiSteps:
             base = self.canon(part, entries, pinned)
             slot["canon"] = base["public"]
             reading = slot["reading"] = reading_of(base, got["more"])
-            # 1.5.001: a família na base; 1.5.002: as locuções do conceito; 1.5.003: o card da Canônica
-            nat = sentido.infer_natureza(part, defin_text or gl_text)
-            pol = sentido.infer_polaridade(part, defin_text or gl_text)
-            confianca: dict[str, int] = {}
-            if (not nat or not pol) and (defin_text or gl_text):
-                dec = sentido.classify_semantics_decisions(part, defin_text or gl_text, warn=self.warnings.add)
-                nat = nat or dec.get("natureza", "")
-                pol = pol or dec.get("polaridade", "")
-                confianca = dec.get("confianca") or {}
-            notes = [("familia", radical.family_note(part, base["entries"])),
-                     ("locucoes", neology.locutions_note(part, base.get("keyed") or [])),
-                     ("sinonimos", sentido.synonym_note(part, base["entries"], base.get("ids") or [])),  # 1.5.005
-                     ("natureza", sentido.natureza_note(part, nat)),
-                     ("polaridade", sentido.polaridade_note(part, pol))]
-            remember_article(part, [t for _k, t in base.get("keyed") or []])  # 1.5.005: o artigo pelo corpus
-            sense = (defin_text or gl_text) + "".join(t for _k, t in notes)
-            slot["sense"] = sentido.payload(defin_text or gl_text, ["verbete"] if defin_text else ["glossario"] if gl_text
-                                            else [], notes)
-            if nat:
-                slot["sense"]["natureza"] = nat
-            if pol:
-                slot["sense"]["polaridade"] = pol
-            if confianca:
-                slot["sense"]["confianca"] = confianca
+            # o sentido (o card da Canônica): o mesmo núcleo da pesquisa única (run_concept.concept_sense)
+            sense, slot["sense"] = self.concept_sense(
+                part, defin_text or gl_text, ["verbete"] if defin_text else ["glossario"] if gl_text else [], base)
             prefix = canon_system(part, sense, base["text"], base["read"], True)  # a temática geral
             has_sense = bool(pinned or gl_text)
             # o mesmo caminho do termo simples: a Compreensão sai dos blocos (ADR 0005), em segundo plano

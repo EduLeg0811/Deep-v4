@@ -128,7 +128,7 @@ def test_nota_das_formas_da_familia_na_base(monkeypatch):
     assert "(1 parágrafo): da mesma família, com um prefixo" in note and "depuração" not in note
     assert radical.family_note("decantação", [{"item": {"form": "decantação"}}]) == ""
     assert "radical.family_note(term, chosen)" in inspect.getsource(run_concept)
-    assert "radical.family_note(part" in inspect.getsource(run_multi)
+    assert "self.concept_sense(" in inspect.getsource(run_multi)  # 1.6.006: o mesmo núcleo do sentido
 
 
 def test_sentido_vai_ao_card_da_canonica():
@@ -141,8 +141,8 @@ def test_sentido_vai_ao_card_da_canonica():
     assert [o["label"] for o in got["origins"]] == ["dos parágrafos do corpus que definem o termo", "do glossário"]
     assert got["notes"] == [{"key": "locucoes", "label": "Locuções do termo", "text": "LOCUÇÕES…"}]
     assert {g["group"] for g in got["readers"]} == {"completo", "base", "nao"}
-    assert 'r["sense"] = sentido.payload' in inspect.getsource(run_concept)
-    assert 'slot["sense"] = sentido.payload' in inspect.getsource(run_multi)
+    assert "card = sentido.payload(" in inspect.getsource(run_concept)
+    assert 'slot["sense"] = self.concept_sense(' in inspect.getsource(run_multi)
 
 
 def test_lemmas_prioritizes_same_prefix_for_prefixed_term():
@@ -205,4 +205,4 @@ def test_nota_das_locucoes_do_termo_na_base():
     assert neology.locutions_note("decantação", [("T5", "Evoluir é decantar o paracérebro.")]) == ""
     assert neology.locutions_note("decantação de saberes", keyed) == ""
     assert "neology.locutions_note(term" in inspect.getsource(run_concept)
-    assert "neology.locutions_note(part" in inspect.getsource(run_multi)
+    assert "self.concept_sense(" in inspect.getsource(run_multi)

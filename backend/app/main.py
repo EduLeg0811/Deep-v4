@@ -18,7 +18,7 @@ from pydantic import AfterValidator, BaseModel, Field, create_model
 from . import mainserver as ms
 from . import cards as cards_mod, pipeline, speller
 from .casing import normalize_term
-from .config import (AI_ROLES, DEFAULTS, TABS_PADRAO, EFFORTS, MAINSERVER_URL, MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED,
+from .config import (AI_ROLES, DEFAULTS, PAPEIS, TABS_PADRAO, EFFORTS, MAINSERVER_URL, MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED,
                      REPORTS_DIR, USD_BRL, effort_ok, role_model)
 from .storage import write_json_atomic
 
@@ -342,10 +342,8 @@ class CheckTermRequest(BaseModel):
     familyMax: int = Field(default=DEFAULTS["familyMax"], ge=1, le=40)
     glossaryMode: Literal["off", "canonical", "full"] = DEFAULTS["glossaryMode"]
     interpret: bool = True  # a IA lê o que a consulta pede (`plan` na resposta)
-    interpretModel: str = DEFAULTS["interpretModel"]
-    interpretEffort: str = DEFAULTS["interpretEffort"]
-    spellModel: str = DEFAULTS["spellModel"]
-    spellEffort: str = DEFAULTS["spellEffort"]
+    model: str = DEFAULTS["model"]  # o nível «rápido» (config.AI_ROLES): leitura da consulta e corretor
+    effort: str = DEFAULTS["effort"]
     llmCache: bool = DEFAULTS["llmCache"]
 
 
@@ -368,10 +366,9 @@ def check_term(payload: CheckTermRequest) -> dict[str, Any]:
 class CorpusMatchRequest(BaseModel):
     term: Term = Field(min_length=1, max_length=300)
     sources: list[str] = Field(default_factory=list, max_length=200)
-    model: str = DEFAULTS["porteiraMatchModel"]
-    effort: str = DEFAULTS["porteiraMatchEffort"]
-    fallbackModel: str = DEFAULTS["matchFallbackModel"]  # a 2ª tentativa, se a 1ª não achou nada nas obras
-    fallbackEffort: str = DEFAULTS["matchFallbackEffort"]
+    model: str = DEFAULTS["model"]  # o nível «rápido»: a 1ª conferência
+    effort: str = DEFAULTS["effort"]
+    reasoningModel: str = DEFAULTS["reasoningModel"]  # o nível «raciocínio»: a 2ª, se a 1ª não achou nada nas obras
     useAi: bool = True
 
 
@@ -384,19 +381,21 @@ def _check_models(pairs: list[tuple[str, str]]) -> None:
             raise HTTPException(400, f"Esforço de raciocínio inválido para {model}: {effort}.")
 
 
-def _check_roles(st: dict[str, Any], roles: Iterable[str] = AI_ROLES) -> None:
-    """400 se o modelo ou o esforço de algum papel de IA (config.AI_ROLES) for inválido."""
-    _check_models([(st.get(AI_ROLES[r][0]) or DEFAULTS[AI_ROLES[r][0]], st.get(AI_ROLES[r][1]) or DEFAULTS[AI_ROLES[r][1]])
-                   for r in roles])
+def _check_roles(st: dict[str, Any], roles: Iterable[str] = PAPEIS) -> None:
+    """400 se o modelo ou o esforço do nível de algum papel de IA (config.PAPEIS → AI_ROLES) for inválido."""
+    levels = {AI_ROLES[PAPEIS[r][0]] for r in roles}
+    _check_models([(st.get(mk) or DEFAULTS[mk], st.get(ek) or DEFAULTS[ek]) for mk, ek in levels])
 
 
 @app.post("/api/corpus-match")
 def corpus_match(payload: CorpusMatchRequest) -> dict[str, Any]:
     """Porteira: o termo não aparece nas obras; as formas literais do corpus que lhe correspondem (variações sem
     IA e, com `useAi`, a IA com busca nos arquivos), cada uma com os parágrafos nas obras e no corpus."""
-    _check_models([(payload.model, payload.effort), (payload.fallbackModel, payload.fallbackEffort)])
-    return speller.corpus_match(payload.term, payload.sources, payload.model, payload.useAi, payload.effort,
-                                (payload.fallbackModel, payload.fallbackEffort))
+    st = payload.model_dump()
+    _check_roles(st, ("conferencia", "conferencia2"))
+    model, effort = role_model(st, "conferencia")
+    return speller.corpus_match(payload.term, payload.sources, model, payload.useAi, effort,
+                                role_model(st, "conferencia2"))
 
 
 @app.get("/api/corpus-context")
@@ -513,8 +512,8 @@ class FieldRequest(BaseModel):
     sources: list[str] = Field(default_factory=list, max_length=200)
     llmCache: bool = True
     ai: bool = True  # False: só o Thesaurus (rápido); a porteira pede os sinônimos da IA à parte
-    rareModel: str = DEFAULTS["rareModel"]  # Ajustes › Modelos e esforços › Sinônimos do conceito
-    rareEffort: str = DEFAULTS["rareEffort"]
+    model: str = DEFAULTS["model"]  # o nível «rápido» (os sinônimos do conceito)
+    effort: str = DEFAULTS["effort"]
 
 
 @app.post("/api/term-field")

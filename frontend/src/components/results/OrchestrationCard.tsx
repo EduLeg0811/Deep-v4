@@ -3,7 +3,7 @@ import type { OrchTab, Orchestration } from "../../lib/types";
 import { ToneCard } from "../ui";
 
 const TABS: [OrchTab, string][] = [
-  ["terminologia", "Terminologia"], ["familia", "Família Léxica"], ["compreensao", "Compreensão"],
+  ["terminologia", "Terminologia"], ["familia", "Formas"], ["compreensao", "Compreensão"],
   ["interrelacoes", "Interrelações"], ["semantica", "Busca semântica"], ["vitrines", "Verbetes e Pensatas"],
   ["perguntas", "Perguntas"], ["blocos", "Lentes dos blocos"],
 ];

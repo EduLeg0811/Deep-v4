@@ -155,7 +155,7 @@ export function SearchTerms({ research }: { research: Research }) {
             {multi.parts.map((p) => <Chip key={p} term={p} tone="sky" />)}
             <span className="text-[12px] text-muted">{multi.mode === "relation" ? "todos no mesmo parágrafo" : "cada um e juntos"}</span>
           </div>
-          <p className="mt-2 text-[12px] text-muted">As formas de cada conceito estão na aba Thesaurus.</p>
+          <p className="mt-2 text-[12px] text-muted">As formas de cada conceito estão na aba Formas.</p>
         </>
       ) : (
         <div className="mt-4 space-y-5">

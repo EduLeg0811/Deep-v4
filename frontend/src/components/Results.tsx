@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CitationsProvider } from "../lib/citations";
 import { registerFormDisplay } from "../lib/forms";
 import { NO_SOURCES } from "../lib/config";
-import { BookA, Feather, NotebookPen, SearchCode, PieChart, Brain, GitMerge, Languages, Layers, Lightbulb, Library, Map as MapIcon, Network, Orbit, Search, Share2, Telescope, TreeDeciduous } from "lucide-react";
+import { BookA, Feather, NotebookPen, SearchCode, PieChart, Brain, GitMerge, Languages, Layers, Lightbulb, Library, Map as MapIcon, Network, Orbit, Search, Share2, Telescope } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { fold } from "../lib/text";
 import { MODULE_TONES, toneVars } from "../lib/tones";
@@ -39,6 +39,7 @@ import { LiteralPill, RelationDefinitionCard, unlabeled } from "./results/Defino
 import { InlineCorpus } from "../lib/text";
 import { ResultsHeader } from "./results/Header";
 import { TAB_OFF_MSG, TabBar, tabOff, type TabSpec } from "./results/TabBar";
+import { partOf } from "../lib/conceito";
 import { ALL_TABS, OLD_TAB_IDS, tabOn } from "../lib/tabs";
 import { TabHeader } from "./results/TabHeader";
 import { makeAudit } from "./results/audits";
@@ -56,7 +57,7 @@ const EMPTY_RESULT: ResearchResult = { modules: {} };
 // 1.5.004: a etapa de que cada aba depende (a aba vazia por erro da etapa diz que ela falhou)
 const TAB_STEPS: Partial<Record<Tab, string>> = { lexica: "lexica", semantica: "semantica", neo: "neologia",
   compreensao: "blocos", verbetes: "vitrines", pensatas: "vitrines", grafo: "grafo", base: "canonica" };
-const OWN_TONE_TABS: Tab[] = ["lexica", "expandida", "semantica", "verbetes", "pensatas", "familia"];
+const OWN_TONE_TABS: Tab[] = ["lexica", "expandida", "semantica", "verbetes", "pensatas", "formas"];
 // abas cujo texto cita o corpus [T#]: o trecho clicado abre no painel de citações (nas outras, numa janela junto à marca);
 // a Terminologia é análise linguística, sem citações
 const CITE_TABS: Tab[] = ["mapa", "compreensao", "interrelacoes", "neo"];
@@ -169,7 +170,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const displayTerm = rAll.definologia?.verbete || (fold(entry).trim() === fold(research.term).trim() ? entry : "") || research.term;
 
   const scopeIds = useMemo(() => research.settings.sources.filter((id) => id !== NO_SOURCES), [research.settings.sources]);
-  const family = useFamily(famTerm, scopeIds, research.status === "done" || tab === "familia");
+  const family = useFamily(famTerm, scopeIds, research.status === "done" || tab === "formas");
   // card com conteúdo: os que vieram só com o aviso (sem evidência no corpus) ou com erro não entram nas contagens
   const filled = (k: string) => !!r.modules[k]?.content?.trim();
   const expanded = expandedOf(r, rAll, research.term);
@@ -183,7 +184,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     running: research.status === "running",
   };
   // a aba Neologia: a do conceito escolhido (na relação «A e B», o da Terminologia)
-  const neoPart = multi ? rAll.parts?.find((p) => p.term === (sel && sel !== REL ? sel : conceptOf("terminologia"))) : undefined;
+  const neoPart = multi ? partOf(rAll, sel && sel !== REL ? sel : conceptOf("terminologia")) : undefined;
   const neo = multi ? neoPart?.neologia : rAll.neologia;
   const neoMods = multi ? neoPart?.modules ?? {} : r.modules;
   const tabsAll: TabSpec[] = [
@@ -217,11 +218,9 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     ]),
     { id: "verbetes", label: "Verbetes", icon: <Library size={14} />, tone: "amber", group: 2, count: r.verbetes?.length || undefined },
     { id: "pensatas", label: "Pensatas", icon: <Lightbulb size={14} />, tone: "rose", group: 2, count: r.pensatas?.length || undefined },
-    // o Thesaurus já calculado pela pesquisa (num conceito de uma consulta «A e B», só depois de aberto: sem número)
-    { id: "thesaurus", label: "Thesaurus", icon: <BookA size={14} />, tone: "indigo", group: 3,
-      count: thesaurusCardCount(multi && sel !== REL ? undefined : r.thesaurus?.expand,
-        0) },
-    { id: "familia", label: "Família Léxica", icon: <TreeDeciduous size={14} />, tone: "sage", group: 3, count: familyCount(family.data) },
+    // 1.6.006: o Thesaurus e a Família numa aba só (no conceito de uma consulta «A e B», o Thesaurus só conta aberto)
+    { id: "formas", label: "Formas", icon: <BookA size={14} />, tone: "indigo", group: 3,
+      count: (thesaurusCardCount(multi && sel !== REL ? undefined : r.thesaurus?.expand, 0) ?? 0) + (familyCount(family.data) ?? 0) || undefined },
     // só o nó do próprio termo, sem ligações, não é grafo: sem número
     { id: "grafo", label: "Grafos", icon: <Orbit size={14} />, tone: "plum", group: 3, count: typeof graphState === "number" && graphState > 1 ? graphState : undefined },
     // os trechos que a síntese e as seções sobre o conceito leram (pesquisas antigas não a têm)
@@ -237,7 +236,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     running,
     disabled,
     // o Thesaurus de um conceito da consulta «A e B» e a Família só têm número depois de carregados; o Grafo, se foi pulado
-    alsoCounted: [...(!multi ? ["thesaurus" as Tab] : []), ...(family.data ? ["familia" as Tab] : []),
+    alsoCounted: [...(!multi || family.data ? ["formas" as Tab] : []),
       ...(stepStatus("grafo") === "skipped" ? ["grafo" as Tab] : [])],
     skip: sel === REL ? ["terminologia", "neo", "compreensao", "interrelacoes"] : [],
     failed: [
@@ -726,7 +725,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                 <p className="text-sm text-muted">Nenhuma pensata na base canônica desta pesquisa. A vitrine lê os trechos da base canônica: para ter pensatas, inclua o Léxico de Ortopensatas nas obras (Ajustes › Fontes).</p>
           )}
 
-          {tab === "thesaurus" && (
+          {tab === "formas" && (
             <div className="space-y-4">
             {selector}
             {/* o que a pesquisa buscou além do termo (Thesaurus e IA): de um termo, no card «Termos da pesquisa» */}
@@ -757,18 +756,13 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                 </p>
               )}
             />
-            </div>
-          )}
-
-          {tab === "familia" && (
-            <div className="space-y-4">
-              {selector}
-              {famTerm ? (
-                <FamilyView research={research} term={famTerm} family={family} modules={r.modules} allSources={allSources}
-                  onResearch={onResearch} />
-              ) : (
-                <p className="text-sm text-muted">Cada conceito tem a sua família: escolha um deles acima.</p>
-              )}
+            {/* a família léxica: as formas criadas a partir do radical (antes, aba própria e os derivados da Neologia) */}
+            {famTerm && sel !== REL ? (
+              <FamilyView research={research} term={famTerm} family={family} modules={r.modules} allSources={allSources}
+                onResearch={onResearch} />
+            ) : multi ? (
+              <p className="text-sm text-muted">Cada conceito tem a sua família léxica: escolha um deles acima.</p>
+            ) : null}
             </div>
           )}
 

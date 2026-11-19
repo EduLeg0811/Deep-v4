@@ -9,14 +9,14 @@ export type ChoiceTab = "mapa" | "caderno" | "neo" | "terminologia" | "verbetes"
 export const ESSENTIAL_TABS: { id: string; label: string }[] = [
   { id: "geral", label: "Visão geral" }, { id: "compreensao", label: "Compreensão" }, { id: "lexica", label: "Busca léxica" },
   { id: "expandida", label: "Léxica expandida" },
-  { id: "semantica", label: "Busca semântica" }, { id: "base", label: "Canônica" }, { id: "thesaurus", label: "Thesaurus" },
-  { id: "familia", label: "Família Léxica" }, { id: "relatorio", label: "Relatório" },
+  { id: "semantica", label: "Busca semântica" }, { id: "base", label: "Canônica" },
+  { id: "formas", label: "Formas" }, { id: "relatorio", label: "Relatório" },
 ];
 
 export const CHOICE_TABS: { id: ChoiceTab; label: string; hint: string }[] = [
   { id: "mapa", label: "Mapa", hint: "mapa didático, com os dados da pesquisa (sem IA)" },
   { id: "caderno", label: "Caderno", hint: "o Word no fim da pesquisa; desligado, sai sob demanda na aba" },
-  { id: "neo", label: "Neologia", hint: "o termo no corpus: definições, cronologia, derivados, sinonimologia" },
+  { id: "neo", label: "Neologia", hint: "o termo no corpus: definições, cronologia, locuções, sinonimologia" },
   { id: "terminologia", label: "Terminologia", hint: "definição lexicográfica, etimologia, tradução, cognatos" },
   { id: "verbetes", label: "Verbetes", hint: "vitrine de verbetes sugeridos" },
   { id: "pensatas", label: "Pensatas", hint: "vitrine de pensatas" },
@@ -41,6 +41,7 @@ export const BLOCO_CARDS: { id: string; label: string; hint: string; fixed?: boo
  *  `cards.ABAS_ANTIGAS`. */
 export const OLD_TAB_IDS: Record<string, string> = {
   aprof: "compreensao", inter: "interrelacoes", cosmo: "terminologia", lexexp: "expandida",
+  thesaurus: "formas", familia: "formas", // 1.6.006: uma aba só
 };
 
 export const DEFAULT_TABS: ChoiceTab[] = ["mapa", "caderno"];

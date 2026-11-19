@@ -102,8 +102,6 @@ _LIST: list[Card] = [
     Card("neo_cronologia", "neo", "Cronologia do Termo", "visualizacao", "contagens", "neologia"),
     Card("neo_defcrono", "neo", "Cronologia das Definições", "visualizacao", "contagens", "neologia"),
     Card("neo_locucoes", "neo", "Locuções conscienciológicas", "lingua", "contagens", "neologia"),
-    Card("neo_derivados", "neo", "Neologismos derivados", "lingua", "contagens", "neologia"),
-    Card("neo_formas", "neo", "Formas, grafias e siglas", "lingua", "contagens", "neologia"),
     Card("sinonimologia", "neo", "Sinonimologia", "conteudo", "tematica", "cards", "formas", 0, 120,
          extras=tuple(tematica.CARDS["sinonimologia"].get("extras", ())), conferencias=("citacoes", "tipo_de_item")),
     Card("termos_associados", "neo", "Termos Associados", "conteudo", "canonica", "run_associated"),
@@ -117,8 +115,10 @@ _LIST: list[Card] = [
          ajuste="showcaseTotal"),
     Card("vitrine_pensatas", "pensatas", "Pensatas selecionadas", "apoio", "apoio", "showcase", por_conceito=False,
          ajuste="showcaseTotal"),
-    Card("thesaurus", "thesaurus", "Thesaurus", "lingua", "contagens", "tela"),
-    Card("familia", "familia", "Família Léxica", "lingua", "contagens", "tela"),
+    # 1.6.006: o Thesaurus e a Família numa aba só, «Formas» (as formas, a família e os termos relacionados); a
+    # Neologia deixou de repetir os derivados e as formas
+    Card("thesaurus", "formas", "Thesaurus", "lingua", "contagens", "tela"),
+    Card("familia", "formas", "Família Léxica", "lingua", "contagens", "tela"),
 ]
 
 # a ordem dos cards de seção (prompts.MODULE_ORDER, a de `run_concept.cards`; a tela e o Caderno seguem a mesma)
@@ -204,7 +204,7 @@ def reads_of(key: str, cite_fallback: bool = False) -> str:
 # (os blocos) sai sempre, e os cards dela se escolhem um a um (`cardsBlocos`). A Relação e as Tabelas comparativas da
 # consulta «A e B» seguem sempre. As Interrelações saem com as Relações Interdisciplinares ligadas ou numa consulta de
 # vários conceitos (o par no corpus).
-ABAS_SEMPRE = ("geral", "lexica", "expandida", "semantica", "base", "thesaurus", "familia", "relatorio", "compreensao")
+ABAS_SEMPRE = ("geral", "lexica", "expandida", "semantica", "base", "formas", "relatorio", "compreensao")
 RELACAO_SEMPRE = ("relacao", "tabelas_comparativas")  # o eixo da consulta «A e B»
 ABAS_ESCOLHA = ("mapa", "caderno", "neo", "terminologia", "verbetes", "pensatas", "grafo")
 

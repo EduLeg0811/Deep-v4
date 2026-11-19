@@ -85,12 +85,11 @@ export const api = {
       plan?: QueryPlan | null;
     }>(r)),
   /** Porteira: as formas literais do corpus para um termo que não aparece nas obras (pode levar alguns segundos). */
-  corpusMatch: (term: string, sources: string[], model: string, effort: string, useAi: boolean,
-    fallbackModel?: string, fallbackEffort?: string) =>
+  corpusMatch: (term: string, sources: string[], useAi: boolean, models: Record<string, string> = {}) =>
     fetch("/api/corpus-match", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ term, sources, model, effort, useAi, fallbackModel, fallbackEffort }),
+      body: JSON.stringify({ term, sources, useAi, ...models }),  // os níveis rápido (1ª) e raciocínio (2ª tentativa)
       signal: AbortSignal.timeout(120_000), // dois modelos com file search, no pior caso
     }).then((r) => json<{ term: string; options: CorpusMatchOption[]; models: string[] }>(r)),
   /** Painel de citações: o parágrafo citado e até 5 vizinhos de cada lado (mais eventuais `extra` unidos), na ordem da obra. */

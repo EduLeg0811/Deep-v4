@@ -110,10 +110,10 @@ def test_porteira_pede_os_sinonimos_com_o_modelo_dos_ajustes(monkeypatch):
 
     monkeypatch.setattr(ms, "llm", llm)
     res = TestClient(app).post("/api/term-field", json={"term": "Recin", "sources": ["lo"], "ai": True,
-                                                        "rareModel": "gpt-6.1-sol", "rareEffort": "medium"})
+                                                        "model": "gpt-6.1-sol", "effort": "medium"})
     assert res.status_code == 200
     assert seen == {"model": "gpt-6.1-sol", "effort": "medium"}
-    bad = TestClient(app).post("/api/term-field", json={"term": "Recin", "rareModel": "gpt-6.1-sol", "rareEffort": "none"})
+    bad = TestClient(app).post("/api/term-field", json={"term": "Recin", "model": "gpt-6.1-sol", "effort": "none"})
     assert bad.status_code == 400  # o sol não aceita none
 
 

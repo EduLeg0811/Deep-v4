@@ -76,7 +76,7 @@ def test_executor_registra_cada_card_do_produtor():
     run = _run()
     assert cards.execute(run, "neologia", lambda: 7, part="recin") == 7
     neo = {k for k in run.r["cardRuns"] if k.startswith("recin::neo_")}
-    assert len(neo) == 7 and all(run.r["cardRuns"][k]["status"] == "done" for k in neo)
+    assert len(neo) == 5 and all(run.r["cardRuns"][k]["status"] == "done" for k in neo)  # 1.6.006: sem derivados e formas
 
 
 def test_executor_registra_o_erro_e_o_devolve():
@@ -94,7 +94,7 @@ def test_pesquisa_registra_os_cards_do_backend(tmp_path, monkeypatch):
     job = run_pipeline(tmp_path, monkeypatch, FakeMS())
     assert job.status == "done", job.error
     runs = job.result["cardRuns"]
-    assert {"etimologia", "traducao", "neo_formas"} <= set(runs), sorted(runs)
+    assert {"etimologia", "traducao", "neo_locucoes"} <= set(runs), sorted(runs)
     assert all(v["categoria"] in cards.CATEGORIAS for v in runs.values())
 
 

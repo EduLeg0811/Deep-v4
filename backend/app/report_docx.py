@@ -41,8 +41,6 @@ from .report_docx_base import (
     log,
 )
 from .report_docx_renders import (
-    _NEO_KIND,
-    _NEO_SPELL,
     _NEO_VIA,
     _block,
     _lex_items,

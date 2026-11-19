@@ -79,7 +79,7 @@ describe("ajustes guardados", () => {
       lexiconLayers: ["nucleo"], porteiraMatchModel: "gpt-6.1-sol", lexicalPerSource: 25 }));
     const s = loadSettings() as unknown as Record<string, unknown>;
     for (const k of ["glossaryVersion", "defFirst", "citations", "lexicalMinChars", "lexiconLayers"]) expect(k in s).toBe(false);
-    expect(s.porteiraMatchModel).toBe("gpt-6.1-sol"); // 1.4.178: os modelos voltaram ao menu e o valor salvo vale
+    expect("porteiraMatchModel" in s).toBe(false); // 1.6.006: os pares por papel viraram três níveis
     expect(s.lexicalPerSource).toBe(25);
     expect("defFirst" in saved()).toBe(false); // gravado sem ele: o antigo não volta
   });
@@ -122,10 +122,10 @@ describe("modelos e esforços", () => {
   });
 
   it("«o mesmo» vira o modelo das seções; modelo que sumiu volta ao padrão; o esforço segue o modelo", () => {
-    const s = fitToOptions({ ...DEFAULT_SETTINGS, model: "gpt-6-luna", reasoningModel: "", interModel: "gpt-5", graphModel: "gpt-6.1-sol", graphEffort: "none" }, opts);
+    const s = fitToOptions({ ...DEFAULT_SETTINGS, model: "gpt-6-luna", reasoningModel: "", interModel: "gpt-5", dossieEffort: "none" }, opts);
     // «o mesmo» (raciocínio vazio) das versões antigas vira o modelo das seções, não o padrão terra
     expect([s.reasoningModel, s.interModel]).toEqual(["gpt-6-luna", DEFAULT_SETTINGS.interModel]);
-    expect(s.graphEffort).not.toBe("none"); // o sol não aceita none
+    expect(AI_ROLES.map((r) => r.id)).toEqual(["rapido", "raciocinio", "web"]);
     expect(fitToOptions({ ...DEFAULT_SETTINGS, effort: "none" }, opts).effort).toBe("none"); // luna aceita none
   });
 
@@ -147,7 +147,7 @@ describe("modelos e esforços", () => {
     expect(DEFAULT_SETTINGS.interModel).toBe("gpt-6.1-terra");
     expect(DEFAULT_SETTINGS.interEffort).toBe("medium");
     expect(DEFAULT_SETTINGS.interWebSearch).toBe(true);
-    expect(AI_ROLES.some((r) => r.id === "interdisciplinar")).toBe(true);
+    expect(AI_ROLES.some((r) => r.id === "web")).toBe(true);
     expect(DEFAULT_SETTINGS.aiCanonCut).toBe(2);
     // Migração única dr.migr.cut2: 3 legado vira 2, valor customizado fica
     store.delete("dr.migr.cut2");

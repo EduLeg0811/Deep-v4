@@ -397,6 +397,28 @@ class ConceptSteps:
         return focus_n
 
 
+    def concept_sense(self, term: str, text: str, origins: list[str], base: dict[str, Any],
+                      extra: list[tuple[str, str]] = ()) -> tuple[str, dict[str, Any]]:  # type: ignore[assignment]
+        """O sentido de um conceito, o mesmo na pesquisa única e em cada conceito de uma consulta com vários
+        (1.6.006): natureza e polaridade pela Decisions (D1), com a regra local de reserva; as notas da base (família,
+        locuções, sinônimos, natureza, polaridade; `extra` antes delas); o artigo pelo corpus. Devolve o sentido que
+        os cards leem (o texto e as notas) e o card «Sentido»."""
+        chosen, keyed = base["entries"], base.get("keyed") or []
+        dec = sentido.classify_semantics_decisions(term, text, warn=self.warnings.add) if text else {}
+        nat = dec.get("natureza") or sentido.infer_natureza(term, text)
+        pol = dec.get("polaridade") or sentido.infer_polaridade(term, text)
+        notes = [*extra, ("familia", radical.family_note(term, chosen)),
+                 ("locucoes", neology.locutions_note(term, keyed)),
+                 ("sinonimos", sentido.synonym_note(term, chosen, base.get("ids") or [])),
+                 ("natureza", sentido.natureza_note(term, nat)),
+                 ("polaridade", sentido.polaridade_note(term, pol))]
+        remember_article(term, [t for _k, t in keyed])
+        card = sentido.payload(text, origins, notes)
+        for k, v in (("natureza", nat), ("polaridade", pol), ("confianca", dec.get("confianca") or {})):
+            if v:
+                card[k] = v
+        return text + "".join(t for _k, t in notes), card
+
     def dossie_and_modules(self) -> None:
         job, r, st, term = self.job, self.r, self.st, self.term
         # 4. Base canônica e sentido (a etapa «dossie», desde a 1.6.000 «Base canônica»)
@@ -429,27 +451,9 @@ class ConceptSteps:
                                   **({"semanticRead": n_sem} if n_sem else {}),
                                   **({"beyondTop": n_deep, "beyondTopRead": sum(1 for e in chosen if e["item"].get("beyondTop"))}
                                      if n_deep else {}))
-        # 1.5.001: a família na base; 1.5.002: as locuções; D1: Decisions API primária para natureza e polaridade
-        # com fallback determinístico em infer_natureza / infer_polaridade quando offline.
-        sense_raw = self.sense_text()
-        dec = sentido.classify_semantics_decisions(term, sense_raw, warn=self.warnings.add) if sense_raw else {}
-        nat = dec.get("natureza") or sentido.infer_natureza(term, sense_raw)
-        pol = dec.get("polaridade") or sentido.infer_polaridade(term, sense_raw)
-        confianca = dec.get("confianca") or {}
-        notes = [("irmas", self.sisters_note()), ("familia", radical.family_note(term, chosen)),
-                 ("locucoes", neology.locutions_note(term, base.get("keyed") or [])),
-                 ("sinonimos", sentido.synonym_note(term, chosen, base.get("ids") or [])),  # 1.5.005
-                 ("natureza", sentido.natureza_note(term, nat)),
-                 ("polaridade", sentido.polaridade_note(term, pol))]
-        remember_article(term, [t for _k, t in base.get("keyed") or []])  # 1.5.005: o artigo pelo corpus
-        sense = self.sense_text() + "".join(t for _k, t in notes)
-        r["sense"] = sentido.payload(self.sense_text(), self.sense_origins(), notes)  # 1.5.003: o card da Canônica
-        if nat:
-            r["sense"]["natureza"] = nat
-        if pol:
-            r["sense"]["polaridade"] = pol
-        if confianca:
-            r["sense"]["confianca"] = confianca
+        # o sentido (o card da Canônica), o mesmo núcleo de cada conceito de uma consulta com vários
+        sense, r["sense"] = self.concept_sense(term, self.sense_text(), self.sense_origins(), base,
+                                               [("irmas", self.sisters_note())])
         prefix = canon_system(term, sense, base["text"], base["read"], True)  # a temática geral (bases.geral)
         has_sense = bool(pinned or (self.compound_glossary() if self.compound else r["glossary"]["context"]))
         kind = (self.lex_fallback or {}).get("kind", "exact")

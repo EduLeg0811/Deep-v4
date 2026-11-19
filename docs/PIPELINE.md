@@ -140,7 +140,7 @@ busca na web por área, gpt-6.1-terra · médio) são desligadas no padrão: é 
   e o Ajuste, e (1.6.005) a apresentação: título, tom, ícone e o resumo do pedido. É a fonte única: a ordem dos cards
   de seção (`MODULOS`), os rótulos do Caderno e a tela saem dele. A tela lê `frontend/src/lib/registro.gerado.ts`,
   gravado por `python -m tools.exportar_registro` (na pasta backend); um teste falha se o arquivo ficar para trás. Um card só é produzido se a aba dele está marcada nos Ajustes; as essenciais (Visão geral,
-  Compreensão, Busca léxica, Léxica expandida, Busca semântica, Canônica, Thesaurus, Família Léxica, Relatório)
+  Compreensão, Busca léxica, Léxica expandida, Busca semântica, Canônica, Formas, Relatório)
   saem sempre; as Interrelações, com as Relações Interdisciplinares ligadas ou numa consulta de vários conceitos; e
   na consulta «A e B» a Relação e as Tabelas comparativas também. Ids das abas desde a 1.6.003: `compreensao`,
   `interrelacoes`, `terminologia`, `expandida` (antes `aprof`, `inter`, `cosmo`, `lexexp`; traduzidos na entrada).
@@ -165,5 +165,8 @@ busca na web por área, gpt-6.1-terra · médio) são desligadas no padrão: é 
 - **O que estudar**, **Fontes**, **Tipo de busca**: o que entra na base de entrada.
 - **Base canônica**: `aiPool`, `aiTotal`, `aiCanonCut`, `aiCanon`.
 - **Redação**: itens por lista (teto de cada bloco) e tabelas.
-- **Modelos e esforços**: por papel (`config.AI_ROLES`); a ficha e a síntese dos blocos têm modelo fixo, calibrado na
-  medição.
+- **Modelos e esforços** (1.6.006): três níveis (`config.AI_ROLES`): **rápido** (`model`/`effort`: lotes dos blocos,
+  cards, porteira, ponte, sinônimos, grafo), **raciocínio** (`reasoningModel`/`dossieEffort`: Foco, Relação, Tabelas,
+  Orquestrador, 2ª conferência no corpus) e **web** (`interModel`/`interEffort`: Relações Interdisciplinares). Cada
+  papel de IA (`config.PAPEIS`) segue um nível; o Orquestrador e a 2ª conferência guardam o esforço baixo, e o
+  corretor, «sem raciocínio» (`role_model`). A ficha e a síntese dos blocos têm modelo fixo, calibrado na medição.

@@ -32,22 +32,6 @@ export const DEFAULT_SETTINGS: Settings = {
   familyMax: 12,
   glossaryMode: "canonical",
   porteiraMode: "variantes",
-  porteiraMatchModel: "gpt-6-luna",
-  porteiraMatchEffort: "low",
-  matchFallbackModel: "gpt-6.1-sol",
-  matchFallbackEffort: "low",
-  orchestratorModel: "gpt-6.1-terra",
-  orchestratorEffort: "low",
-  interpretModel: "gpt-6-luna",
-  interpretEffort: "low",
-  spellModel: "gpt-6-luna",
-  spellEffort: "none",
-  bridgeModel: "gpt-6-luna",
-  bridgeEffort: "low",
-  rareModel: "gpt-6-luna",
-  rareEffort: "low",
-  graphModel: "gpt-6-luna",
-  graphEffort: "low",
   aiPool: 1000,
   aiTotal: 6000,
   aiCanon: 400,
@@ -113,7 +97,11 @@ function migrateStored(stored: Partial<Settings>): boolean {
     // 18/11 (1.5.051): ligavam o que a aba já liga (Grafos, Sistematização); a aba decide
     "graphPrefetch", "sistematizacao",
     // 18/11 (1.6.000, ADR 0005): o Dossiê antigo, a Sistematização e a revisão saíram; os blocos são a Compreensão
-    "compModel", "compEffort", "sistModel", "sistEffort", "orchestratorReview", "blocosNovos", "fichaSombra"]) {
+    "compModel", "compEffort", "sistModel", "sistEffort", "orchestratorReview", "blocosNovos", "fichaSombra",
+    // 1.6.006: os pares por papel viraram três níveis (rápido, raciocínio, web: AI_ROLES)
+    "porteiraMatchModel", "porteiraMatchEffort", "matchFallbackModel", "matchFallbackEffort", "orchestratorModel",
+    "orchestratorEffort", "interpretModel", "interpretEffort", "spellModel", "spellEffort", "bridgeModel", "bridgeEffort",
+    "rareModel", "rareEffort", "graphModel", "graphEffort"]) {
     if (k in stored) {
       delete (stored as Record<string, unknown>)[k];
       changed = true;
@@ -227,31 +215,16 @@ export function effortsFor(o: Options | null | undefined, model: string): string
   return o?.modelEfforts?.[model] ?? o?.efforts ?? ["low", "medium", "high"];
 }
 
-/** Cada papel de IA do app (o mesmo mapa de config.AI_ROLES no backend, conferido por
- * backend/tests/test_settings_contract.py), na ordem do bloco «Modelos e esforços». */
+/** 1.6.006: os três níveis de modelo (o mesmo mapa de config.AI_ROLES no backend, conferido por
+ * backend/tests/test_settings_contract.py), na ordem do bloco «Modelos e esforços». Cada papel de IA do backend
+ * (config.PAPEIS) segue um nível; o orquestrador, a 2ª conferência e o corretor guardam o esforço próprio. */
 export const AI_ROLES = [
-  { id: "secoes", name: "Seções", model: "model", effort: "effort",
-    info: "Os cards da Terminologia, da Compreensão e dos Campos Conscienciológicos, a Neologia, os Termos Associados e os lotes dos blocos (esforço médio no padrão)." },
+  { id: "rapido", name: "Rápido", model: "model", effort: "effort",
+    info: "Os lotes dos blocos da Compreensão, os cards da Terminologia e da Neologia, os Termos Associados, a porteira (leitura da consulta, corretor, 1ª conferência no corpus), a ponte, os sinônimos do conceito e o Grafo (padrão: gpt-6-luna · baixo; o corretor sem raciocínio)." },
   { id: "raciocinio", name: "Raciocínio", model: "reasoningModel", effort: "dossieEffort",
-    info: "Foco, Relação e Tabelas comparativas (a Desambiguação segue as Seções desde a 1.4.215)." },
-  { id: "interdisciplinar", name: "Relações Interdisciplinares", model: "interModel", effort: "interEffort",
+    info: "Foco, Relação e Tabelas comparativas; também o Orquestrador e a 2ª tentativa da conferência no corpus, com esforço baixo (padrão: gpt-6.1-terra · médio)." },
+  { id: "web", name: "Relações Interdisciplinares", model: "interModel", effort: "interEffort",
     info: "Curadoria de 3 a 6 áreas externas e aprofundamento paralelo por área com busca na internet (padrão: gpt-6.1-terra · médio). Desligadas no padrão." },
-  { id: "orquestrador", name: "Orquestrador", model: "orchestratorModel", effort: "orchestratorEffort",
-    info: "O diretor que detalha o que cada aba estuda, a partir da leitura da consulta." },
-  { id: "leitura", name: "Leitura da consulta", model: "interpretModel", effort: "interpretEffort",
-    info: "Porteira: a IA lê o que uma frase ou pergunta pede (os conceitos, a relação, o recorte)." },
-  { id: "corretor", name: "Corretor e sinônimos", model: "spellModel", effort: "spellEffort",
-    info: "Porteira: a correção da grafia e os sinônimos do corpus oferecidos na escolha do termo." },
-  { id: "conferencia", name: "Conferência no corpus", model: "porteiraMatchModel", effort: "porteiraMatchEffort",
-    info: "Porteira: o termo não aparece nas obras; a IA com busca nos arquivos sugere as formas do corpus." },
-  { id: "conferencia2", name: "Conferência · 2ª tentativa", model: "matchFallbackModel", effort: "matchFallbackEffort",
-    info: "Se a primeira conferência não achou nenhuma forma nas obras, este modelo tenta de novo." },
-  { id: "ponte", name: "Ponte da Terminologia", model: "bridgeModel", effort: "bridgeEffort",
-    info: "Neologismo ou sigla: a expansão e a palavra comum que os cards linguísticos analisam." },
-  { id: "raro", name: "Sinônimos do conceito", model: "rareModel", effort: "rareEffort",
-    info: "Os sinônimos de mesmo sentido que o corpus usa, que ampliam a busca quando se estuda a ideia." },
-  { id: "grafo", name: "Grafo", model: "graphModel", effort: "graphEffort",
-    info: "Os temas e as descrições dos termos na aba Grafos (também na expansão de um nó)." },
 ] as const satisfies readonly { id: string; name: string; info: string; model: keyof Settings; effort: keyof Settings }[];
 
 type ModelKey = (typeof AI_ROLES)[number]["model"];

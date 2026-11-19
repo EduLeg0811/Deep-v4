@@ -14,7 +14,7 @@ import time
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
-from . import bloco
+from . import bloco, schema
 from . import mainserver as ms
 from .catalogo import POR_ID
 from .citations import verify
@@ -244,8 +244,7 @@ def _gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
         raise SemFicha(term)
     st = dict(data.get("settings") or {})
     # os textos de toda a canônica (não só os citados); na consulta de vários conceitos, a do conceito
-    part = next((p for p in res.get("parts") or [] if p.get("term") == term), None)
-    canon = ((part or res).get("canon") or {}).get("items") or []
+    canon = (schema.conceito(res, term).get("canon") or {}).get("items") or []
     texts = {c["id"]: str(c.get("text") or "") for c in [*canon, *(res.get("citations") or [])] if c.get("id")}
     sense = str((res.get("sense") or {}).get("base") or "") if term == data.get("term") else ""
     store = res.setdefault("blocos", {}).setdefault(term, {})

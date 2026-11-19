@@ -38,7 +38,7 @@ TAB_LABELS = {
     "geral": "Visão geral", "compreensao": "Compreensão", "interrelacoes": "Interrelações", "terminologia": "Terminologia",
     "neo": "Neologia", "lexica": "Busca léxica", "expandida": "Léxica expandida",
     "semantica": "Busca semântica", "citados": "Trechos citados", "verbetes": "Verbetes", "pensatas": "Pensatas",
-    "thesaurus": "Thesaurus", "grafo": "Grafos", "relatorio": "Relatório", "base": "Canônica",
+    "formas": "Formas", "grafo": "Grafos", "relatorio": "Relatório", "base": "Canônica",
     "blocos": "Compreensão",
 }
 # título (Heading 1) do bloco de cada aba no .docx; na léxica (e na léxica expandida), o bloco é a obra
@@ -46,7 +46,7 @@ BLOCK_TITLES = {
     "geral": "Visão Geral", "compreensao": "Compreensão", "interrelacoes": "Interrelações", "terminologia": "Terminologia",
     "neo": "Neologia", "expandida": "Léxica Expandida", "semantica": "Busca Semântica",
     "citados": "Trechos Citados", "verbetes": "Verbetes Sugeridos", "pensatas": "Pensatas Selecionadas",
-    "thesaurus": "Thesaurus", "grafo": "Grafo Relacional", "relatorio": "Relatório da Pesquisa", "base": "Canônica",
+    "formas": "Formas", "grafo": "Grafo Relacional", "relatorio": "Relatório da Pesquisa", "base": "Canônica",
     "blocos": "Compreensão",
 }
 # blocos de uma seção só: o conteúdo vem logo abaixo do Heading 1, sem Heading 2

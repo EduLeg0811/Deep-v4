@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeou
 from typing import Any
 
 from . import mainserver as ms
-from .config import DEFAULTS, effort_for, role_model
+from .config import effort_for, role_model
 from .textutil import is_boolean, norm
 
 log = logging.getLogger("deepresearch.speller")
@@ -449,7 +449,7 @@ def _check(raw: str, keep: dict[str, Any], st: dict[str, Any] | None = None) -> 
 
 # ---------- presença no corpus e equivalentes literais ----------
 
-MATCH_MODEL = DEFAULTS["porteiraMatchModel"]
+MATCH_MODEL = role_model({}, "conferencia")[0]
 MATCH_MAX = 5
 
 MATCH_GUIDE = """Você liga a consulta de um pesquisador aos termos que existem LITERALMENTE no corpus da Conscienciologia (obras de Waldo Vieira e de outros autores).

@@ -13,12 +13,12 @@ import { cx, ToneCard } from "./ui";
 const TAB_TONES: Record<string, Tone> = {
   geral: "clay", compreensao: "lav", interrelacoes: "amber", terminologia: "sage", neo: "olive",
   lexica: "sky", expandida: "sky", semantica: "teal", citados: "sky", verbetes: "amber", pensatas: "rose",
-  thesaurus: "indigo", grafo: "plum", relatorio: "teal", base: "olive", blocos: "lav",
+  formas: "indigo", grafo: "plum", relatorio: "teal", base: "olive", blocos: "lav",
 };
 const TAB_ICONS: Record<string, LucideIcon> = {
   geral: Telescope, compreensao: Brain, interrelacoes: Share2, terminologia: Languages, neo: Feather,
   lexica: Search, expandida: SearchCode, semantica: Network, citados: Quote, verbetes: Library,
-  pensatas: Lightbulb, thesaurus: BookA, grafo: Orbit, relatorio: PieChart, base: Layers, blocos: Blocks,
+  pensatas: Lightbulb, formas: BookA, grafo: Orbit, relatorio: PieChart, base: Layers, blocos: Blocks,
 };
 
 /** Quantos itens a seção leva ao .docx: número (o padrão é o da tela) ou «todos». */

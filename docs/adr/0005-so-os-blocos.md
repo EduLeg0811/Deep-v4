@@ -69,6 +69,28 @@ Interdisciplinares (de 7 a 14 áreas, uma chamada com busca na web por área, es
   (`cards.py`) passa a ter a apresentação (título, tom, ícone, resumo do pedido) e a ordem dos cards de seção; a tela
   (`lib/registro.gerado.ts`) e o Caderno derivam dele, em vez de tabelas próprias. Fica o nome do Ajuste
   `dossieEffort` (o contrato dos Ajustes guardados).
+- **1.6.006:** um núcleo por conceito, três níveis de modelo e a aba Formas. (a) O sentido de cada conceito
+  (natureza e polaridade pela Decisions, as notas da base, o artigo) sai de um só método, `concept_sense`, na pesquisa
+  única e em cada conceito de «A e B» (antes, duas cópias que divergiam: a de vários conceitos só chamava a Decisions
+  se a regra local falhasse). A gravação única em `conceitos[]` (a pesquisa de um termo como `parts[0]`, esquema 5)
+  ficou para depois: são cerca de 120 leituras dos campos do conceito no topo do resultado, em 30 arquivos, e a
+  maioria das fixtures; sem uma pesquisa ao vivo para conferir, o risco é maior que o ganho agora. (b) Os 11 pares
+  modelo/esforço por papel viraram 3 níveis (rápido, raciocínio, web; `config.PAPEIS` diz o nível de cada papel e o
+  esforço próprio que ele guarda, para o custo de antes); os 16 Ajustes antigos saem dos guardados. Muda: a 2ª
+  conferência no corpus passa do gpt-6.1-sol ao modelo de raciocínio (terra · baixo). (c) Thesaurus e Família
+  Léxica numa aba só, «Formas» (ids antigos traduzidos); a Neologia deixou de repetir os derivados e as formas (os
+  cards `neo_derivados` e `neo_formas` e as seções do Caderno saíram; os dados ficam em `neologia` para os Termos
+  Associados não repetirem).
+- **1.6.007:** decidido não mover a gravação para `conceitos[]` (esquema 5). Análise: o conceito já tem o mesmo
+  formato nos dois lugares (as mesmas chaves no topo da pesquisa de um termo e em cada `parts[i]`); a tela já lê por
+  um adaptador só (`useMultiSelection` monta `r` da parte escolhida); só 2 leitores no backend e 4 na tela
+  procuravam a parte à mão. Mover a gravação mexeria em cerca de 120 leituras e na maioria das fixtures sem mudar
+  nenhum resultado. Feito no lugar: o contrato do formato (`schema.CHAVES_CONCEITO`, conferido nos dois escritores
+  por `tests/test_conceito.py`) e um acessor único (`schema.conceito`/`conceitos`; na tela `lib/conceito.ts`,
+  `partOf`). A divergência que importa não é de gravação, é de caminho: a base de entrada do conceito tem dois
+  construtores (`run_lexical` para um termo, `run_multi.form_entrada` para cada conceito de vários), e o Caderno de
+  vários conceitos sai em blocos por conceito, sem o catálogo de cards da pesquisa de um termo. Unir a base de
+  entrada muda o que entra na canônica e só se decide com medição ao vivo.
 - **Não verificado ao vivo** na implementação (por decisão, sem custo de medição): só os testes de unidade (na 1.6.003:
   backend 607, frontend 97) e o `tsc`/`eslint`/`ruff`. A próxima medição deve conferir custo, tempo e qualidade dos blocos
   relacionais com a triagem.

@@ -3,7 +3,7 @@ import type { FieldAnswer } from "../components/FieldChoice";
 import { api } from "./api";
 import { NO_SOURCES } from "./config";
 import { INITIAL_PORTEIRA_STATE, porteiraReducer, type CheckResult } from "./porteira";
-import { DEFAULT_SETTINGS, roleValues } from "./settings";
+import { roleValues } from "./settings";
 import type { MultiMode, QueryPlan, Research, Settings } from "./types";
 
 interface UsePorteiraOpts {
@@ -111,7 +111,7 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
         const reads = !from && (term.trim().split(/\s+/).length >= 3 || /\?\s*$/.test(term));
         c = await api.checkTerm(term, settings.glossaryMode, settings.porteiraMode,
           settings.sources.filter((id) => id !== NO_SOURCES), true, reads ? 55_000 : 25_000,
-          roleValues(settings, ["leitura", "corretor"]), settings.llmCache !== false, settings.familyMax).catch(() => null);
+          roleValues(settings, ["rapido"]), settings.llmCache !== false, settings.familyMax).catch(() => null);
         dispatch({ type: "CHECKING", value: false });
         if (seq !== startSeq.current) return;
         if (!c && reads) {
@@ -128,9 +128,8 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
         if (!from && c?.presence && c.presence.docs === 0 && !c.multi?.parts.length && !c.plan) {
           const ai = settings.porteiraMode !== "grafia";
           dispatch({ type: "OPEN_MATCH", match: { typed: term, presence: c.presence, ai, check: c } });
-          api.corpusMatch(term, settings.sources.filter((id) => id !== NO_SOURCES),
-            settings.porteiraMatchModel ?? DEFAULT_SETTINGS.porteiraMatchModel!, settings.porteiraMatchEffort ?? DEFAULT_SETTINGS.porteiraMatchEffort!,
-            ai, settings.matchFallbackModel, settings.matchFallbackEffort)
+          api.corpusMatch(term, settings.sources.filter((id) => id !== NO_SOURCES), ai,
+            roleValues(settings, ["rapido", "raciocinio"]))
             .then((r) => seq === startSeq.current && dispatch({ type: "UPDATE_MATCH", patch: { options: r.options, models: r.models } }))
             .catch(() => seq === startSeq.current && dispatch({ type: "UPDATE_MATCH", patch: { options: [], failed: true } }));
           return;

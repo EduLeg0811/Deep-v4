@@ -22,7 +22,7 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from . import mainserver as ms
+from . import mainserver as ms, schema
 from .catalogo import POR_ID
 from .citations import verify
 from .config import DEFAULTS, effort_for, usage_cost
@@ -362,7 +362,7 @@ def capture_finais(run: "ResearchRun") -> None:
     from .neology import split_etymology
 
     r = run.r
-    slots = [(str(p.get("term") or ""), p) for p in r.get("parts") or []] or [(run.term, r)]
+    slots = schema.conceitos(r, run.term)
     for term, src in slots:
         if not term:
             continue

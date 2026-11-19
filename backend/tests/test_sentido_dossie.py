@@ -89,4 +89,4 @@ def test_nota_dos_trechos_pelos_sinonimos():
     assert "não são contextos de uso" in note and "T11" not in note
     assert sentido.synonym_note("decantação", entries[:1], ["T1"]) == ""
     assert 'sentido.synonym_note(term' in inspect.getsource(run_concept)
-    assert 'sentido.synonym_note(part' in inspect.getsource(run_multi)
+    assert "self.concept_sense(" in inspect.getsource(run_multi)

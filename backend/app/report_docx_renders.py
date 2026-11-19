@@ -82,20 +82,9 @@ def _render_neo(rep: Report, what: str, neo: dict[str, Any]) -> None:
             for x in g["items"]:
                 _neo_row(rep, x["form"], "", x.get("gloss") or "expressão " + ", ".join(_NEO_VIA[v] for v in x["via"]),
                          x.get("docs") or 0)
-    elif what == "derivados":
-        for d in neo.get("derived") or []:
-            how = f"{_NEO_KIND.get(d['kind'], d['kind'])}" + (f" ({'-'.join(d['prefixes'])}-)" if d.get("prefixes")
-                                                              else f" (-{d['suffix']})" if d.get("suffix") else "")
-            _neo_row(rep, d.get("term") or d["form"], f" (desde {d['year']})" if d.get("year") else "",
-                     d.get("gloss") or how, d.get("docs") or 0)
-    elif what == "formas":
-        for f in neo.get("spellings") or []:
-            _neo_row(rep, f["form"], "", f.get("gloss") or _NEO_SPELL.get(f["kind"], f["kind"]), f.get("docs") or 0)
 
 
 _NEO_VIA = {"verbete": "da Fatologia do verbete", "tesauro": "do Thesaurus", "corpus": "repetida nos trechos"}
-_NEO_KIND = {"prefixo": "derivado por prefixo", "sufixo": "derivado por sufixo", "composto": "composto"}
-_NEO_SPELL = {"termo": "o próprio termo", "flexão": "flexão do termo", "sigla": "sigla", "expansão": "forma por extenso"}
 
 
 def _neo_row(rep: Report, head: str, extra: str, gloss: str, docs: int) -> None:

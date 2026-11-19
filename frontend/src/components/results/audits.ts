@@ -1,6 +1,7 @@
 /** O verso de cada card dos resultados (lib/audit): monta, com os números da pesquisa, de onde vieram os trechos, a
  *  seleção feita, o resumo do pedido e as etapas do registro de chamadas. As chaves: mod:<módulo>, relacao:<bloco>
  *  (os blocos da relação «A e B»), relDef, tabelas, foco, orquestracao, termos, panorama, canon, pair:verbetes, pair:pontes. */
+import { partOf } from "../../lib/conceito";
 import { type CardAudit, PROMPT_SUMMARY, SETTINGS_OF } from "../../lib/audit";
 import type { CanonBase, ModuleResult, Reading, Research, ResearchResult } from "../../lib/types";
 import { THEMATIC_CARDS, WORD_CARDS } from "./modules";
@@ -111,7 +112,7 @@ function makeAuditInner(x: AuditInput): (key: string) => CardAudit | null {
     const [kind, sub = ""] = key.split(/:(.*)/s);
     switch (kind) {
       case "mod":
-        return moduleAudit(sub, (sub === "termos_associados" && x.part ? rAll.parts?.find((p) => p.term === x.part)?.modules : r.modules)?.[sub], x);
+        return moduleAudit(sub, (sub === "termos_associados" && x.part ? partOf(rAll, x.part)?.modules : r.modules)?.[sub], x);
       case "relacao":
         return relacaoAudit(sub, x);  // relacao:<nome do bloco>
       case "relDef":

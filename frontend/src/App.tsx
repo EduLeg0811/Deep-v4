@@ -34,7 +34,7 @@ export default function App() {
   const [options, setOptions] = useState<Options | null>(null);
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
   // o modelo dos sinônimos da IA na porteira (Ajustes › Modelos e esforços): estável entre renderizações
-  const fieldModels = useMemo(() => roleValues(settings, ["raro"]), [settings.rareModel, settings.rareEffort]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fieldModels = useMemo(() => roleValues(settings, ["rapido"]), [settings.model, settings.effort]); // eslint-disable-line react-hooks/exhaustive-deps
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [current, setCurrent] = useState<Research | null>(null);
   const [error, setError] = useState<string | null>(null);

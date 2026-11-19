@@ -133,10 +133,6 @@ DEFAULTS = {
     # lista completa de termos, em que o usuário escolhe o termo-cabeça e o conjunto de busca)
     "porteiraMode": "variantes",
     "familyMax": 12,  # formas da Família Léxica (Porteira) que o funil do backend lê como apoio (<= ResearchRequest.familyForms)
-    # porteira: termo ausente das obras → a IA com busca nos arquivos sugere as formas literais do corpus (sem
-    # resultado nas obras, a 2ª tentativa, matchFallbackModel, tenta de novo)
-    "porteiraMatchModel": "gpt-6-luna",
-    "porteiraMatchEffort": "low",
     "glossaryMode": "canonical",  # off | canonical (só entradas canônicas, conferidas no corpus) | full (como antes)
     "comparisonTables": True,  # consulta com vários conceitos: tabelas comparativas na aba Relação (1 chamada extra à LLM)
     # Base canônica (funnel.py): a IA avalia os candidatos e os melhores formam a base que todos os cards leem
@@ -153,21 +149,6 @@ DEFAULTS = {
     # sinônimos de mesmo sentido sugeridos pela IA e a busca semântica do termo) | «literal» = só o termo e as
     # variantes dele | «ask» = a porteira pergunta, com a ideia em destaque
     "termScope": "ask",
-    # Modelos e esforços dos demais papéis de IA (Ajustes › Modelos e esforços; ver AI_ROLES)
-    "orchestratorModel": "gpt-6.1-terra",  # o diretor do orquestrador (orchestrator.py)
-    "orchestratorEffort": "low",
-    "interpretModel": "gpt-6-luna",  # porteira: a leitura da consulta (interpret.py)
-    "interpretEffort": "low",
-    "matchFallbackModel": "gpt-6.1-sol",  # porteira: a 2ª tentativa da conferência no corpus, se a 1ª não achou nada
-    "matchFallbackEffort": "low",
-    "spellModel": "gpt-6-luna",  # porteira: o corretor ortográfico e os sinônimos do corpus (speller.py)
-    "spellEffort": "none",
-    "bridgeModel": "gpt-6-luna",  # a ponte da Terminologia para neologismo e sigla (bridge.py)
-    "bridgeEffort": "low",
-    "rareModel": "gpt-6-luna",  # os sinônimos do conceito raro (rare.py)
-    "rareEffort": "low",
-    "graphModel": "gpt-6-luna",  # o grafo: temas e descrições (graph.py)
-    "graphEffort": "low",
     "compItems": 12,  # teto de itens por lista do dossiê e por bloco das analogias (aba Compreensão)
     "blocosConferencia": True,  # a conferência dos blocos (sustentação, repetição, fronteira, portão; fase 7)
     "llmCache": True,  # reaproveita respostas já pagas do LLM (mesma pergunta, modelo e esforço); desligado = pede de novo
@@ -177,30 +158,39 @@ DEFAULTS = {
     "sources": ["ec", "lo", "dac"],  # Enciclopédia, Léxico de Ortopensatas e Dicionário de Argumentos ([] = todas as obras)
 }
 
-# Cada papel de IA do app e as chaves dos Ajustes com o modelo e o esforço dele (Ajustes › Modelos e esforços)
+# 1.6.006: três níveis de modelo nos Ajustes (Modelos e esforços), cada um com o modelo e o esforço dele; a tela
+# (lib/settings.ts, AI_ROLES) tem o mesmo mapa
 AI_ROLES: dict[str, tuple[str, str]] = {
-    "secoes": ("model", "effort"),  # Terminologia, Compreensão, Campos, Neologia, Termos Associados
-    "raciocinio": ("reasoningModel", "dossieEffort"),  # Foco, Relação, Tabelas (a Desambiguação: Seções)
-    "interdisciplinar": ("interModel", "interEffort"),  # Relações Interdisciplinares (curadoria + aprofundamento web)
-    "orquestrador": ("orchestratorModel", "orchestratorEffort"),
-    "leitura": ("interpretModel", "interpretEffort"),
-    "conferencia": ("porteiraMatchModel", "porteiraMatchEffort"),
-    "conferencia2": ("matchFallbackModel", "matchFallbackEffort"),
-    "corretor": ("spellModel", "spellEffort"),
-    "ponte": ("bridgeModel", "bridgeEffort"),
-    "raro": ("rareModel", "rareEffort"),
-    "grafo": ("graphModel", "graphEffort"),
+    "rapido": ("model", "effort"),  # cards, blocos, porteira, ponte, sinônimos, grafo
+    "raciocinio": ("reasoningModel", "dossieEffort"),  # Foco, Relação, Tabelas, Orquestrador, 2ª conferência
+    "web": ("interModel", "interEffort"),  # Relações Interdisciplinares (com busca na web)
+}
+# cada papel de IA: o nível dele e, quando precisa de outro que o do nível, o esforço próprio (o custo de antes)
+PAPEIS: dict[str, tuple[str, str | None]] = {
+    "secoes": ("rapido", None),
+    "leitura": ("rapido", None),  # porteira: a leitura da consulta (interpret.py)
+    "conferencia": ("rapido", None),  # porteira: o termo ausente das obras, a IA com busca nos arquivos
+    "corretor": ("rapido", "none"),  # porteira: a grafia e os sinônimos do corpus (speller.py)
+    "ponte": ("rapido", None),  # a ponte da Terminologia para neologismo e sigla (bridge.py)
+    "raro": ("rapido", None),  # os sinônimos do conceito raro (rare.py)
+    "grafo": ("rapido", None),  # temas e descrições (graph.py)
+    "raciocinio": ("raciocinio", None),
+    "orquestrador": ("raciocinio", "low"),  # o diretor (orchestrator.py)
+    "conferencia2": ("raciocinio", "low"),  # a 2ª tentativa da conferência, se a 1ª não achou nada
+    "interdisciplinar": ("web", None),
 }
 
 
 def role_model(st: dict, role: str) -> tuple[str, str]:
-    """(modelo, esforço) de um papel de IA: o dos Ajustes ou o padrão, com o esforço aceito pelo modelo."""
-    mk, ek = AI_ROLES[role]
-    if role == "raciocinio" and st.get(mk) == "":  # «o mesmo» das versões antigas: o modelo das seções
+    """(modelo, esforço) de um papel de IA: o do nível dele nos Ajustes (ou o padrão) e o esforço próprio do papel,
+    se tem um, acertado ao que o modelo aceita."""
+    nivel, fixo = PAPEIS[role]
+    mk, ek = AI_ROLES[nivel]
+    if nivel == "raciocinio" and st.get(mk) == "":  # «o mesmo» das versões antigas: o modelo das seções
         model = st.get("model") or DEFAULTS["model"]
     else:
         model = st.get(mk) or DEFAULTS[mk]
-    return model, effort_for(model, st.get(ek) or DEFAULTS[ek])
+    return model, effort_for(model, fixo or st.get(ek) or DEFAULTS[ek])
 
 
 LLM_TIMEOUT = 180

@@ -963,25 +963,6 @@ export interface Settings {
   multiMode?: MultiMode;
   /** Porteira: só a grafia; grafia, sinônimos e glossário; ou tudo isso e a escolha do conjunto de termos. */
   porteiraMode?: PorteiraMode;
-  /** Porteira: termo ausente das obras → o modelo da IA (com busca nos arquivos) que sugere as formas literais do
-   * corpus; se nada existir nas obras, a 2ª tentativa (matchFallback*) tenta de novo. */
-  porteiraMatchModel?: string;
-  porteiraMatchEffort?: string;
-  /** Ajustes › Modelos e esforços: os demais papéis de IA (ver AI_ROLES em lib/settings). */
-  matchFallbackModel?: string;
-  matchFallbackEffort?: string;
-  orchestratorModel?: string;
-  orchestratorEffort?: string;
-  interpretModel?: string;
-  interpretEffort?: string;
-  spellModel?: string;
-  spellEffort?: string;
-  bridgeModel?: string;
-  bridgeEffort?: string;
-  rareModel?: string;
-  rareEffort?: string;
-  graphModel?: string;
-  graphEffort?: string;
   /** Card Fontes, seção «Autores»: qual Enciclopédia o menu mostra (Waldo Vieira, demais autores ou a completa). */
   encMode?: EncMode;
   /** Só no envio: a leitura da consulta confirmada na porteira. */

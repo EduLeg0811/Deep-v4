@@ -45,13 +45,9 @@ const TAB_INTRO: Partial<Record<Tab, { title: string; text: string }>> = {
     title: "Pensatas selecionadas",
     text: "Ortopensatas do Léxico de Ortopensatas que iluminam o conceito.",
   },
-  thesaurus: {
-    title: "Formas e vizinhanças",
-    text: "As grafias e formas que o corpus usa para o conceito e os termos que aparecem com ele nos mesmos parágrafos, bem acima do acaso.",
-  },
-  familia: {
-    title: "A família da palavra",
-    text: "O radical do termo e todos os parentes de forma que o corpus usa: prefixados, derivados por sufixo e locuções, com a origem, a linhagem e onde cada um aparece nas obras selecionadas.",
+  formas: {
+    title: "Formas, família e vizinhanças",
+    text: "As grafias e formas que o corpus usa para o conceito, os termos que aparecem com ele nos mesmos parágrafos bem acima do acaso e a família da palavra: o radical e os parentes de forma (prefixados, derivados, locuções), com a origem e onde cada um aparece nas obras.",
   },
   grafo: {
     title: "Rede de termos relacionados",

@@ -30,9 +30,10 @@ def test_ai_suggestion_checked_against_the_corpus(monkeypatch):
 
 def test_fallback_model_when_nothing_in_the_works(monkeypatch):
     calls: list[str] = []
-    _fake(monkeypatch, {"gpt-6-luna": ["gargalo crônico"], "gpt-6.1-sol": ["personalidade antigargalo"]}, calls)
+    # 1.6.006: a 2ª tentativa é o nível «raciocínio» (gpt-6.1-terra no padrão; antes, o gpt-6.1-sol à parte)
+    _fake(monkeypatch, {"gpt-6-luna": ["gargalo crônico"], "gpt-6.1-terra": ["personalidade antigargalo"]}, calls)
     out = speller.corpus_match("pessoa que destrava os outros", ["lo"])
-    assert calls == ["gpt-6-luna", "gpt-6.1-sol"]
+    assert calls == ["gpt-6-luna", "gpt-6.1-terra"]
     assert [o["term"] for o in out["options"]] == ["personalidade antigargalo", "gargalo crônico"]  # só no corpus: por último
     assert not out["options"][1]["recommended"]
 
