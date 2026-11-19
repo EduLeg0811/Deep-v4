@@ -27,6 +27,10 @@ def test_etapa2_natureza_ontologica_generalista_pelo_sentido():
     # o Grafo Relacional figura entre os leitores do Sentido de base
     base_readers = next(g["items"] for g in sentido.READERS if g["group"] == "base")
     assert any(r["name"] == "Grafo relacional" for r in base_readers)
+    # 1.6.017: sem os leitores que saíram na 1.6.000; com os blocos
+    nomes = [r["name"] for g in sentido.READERS for r in g["items"]]
+    assert not any(x in n for n in nomes for x in ("Dossiê", "Analogias", "Sistematização"))
+    assert "Ficha do trecho e blocos" in nomes
 
 
 def test_etapa3_funil_deduplica_trechos_antes_da_decisions(monkeypatch):

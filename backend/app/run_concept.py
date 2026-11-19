@@ -451,7 +451,7 @@ class ConceptSteps:
                                   **({"semanticRead": n_sem} if n_sem else {}),
                                   **({"beyondTop": n_deep, "beyondTopRead": sum(1 for e in chosen if e["item"].get("beyondTop"))}
                                      if n_deep else {}))
-        # o sentido (o card da Canônica), o mesmo núcleo de cada conceito de uma consulta com vários
+        # o sentido (o card da Visão geral), o mesmo núcleo de cada conceito de uma consulta com vários
         sense, r["sense"] = self.concept_sense(term, self.sense_text(), self.sense_origins(), base,
                                                [("irmas", self.sisters_note())])
         prefix = canon_system(term, sense, base["text"], base["read"], True)  # a temática geral (bases.geral)

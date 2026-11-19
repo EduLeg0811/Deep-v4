@@ -13,7 +13,7 @@ const sense: SenseInfo = {
   { group: "proprio", label: "Usa um sentido próprio", items: [{ name: "Grafo relacional", how: "só o verbete ou o glossário" }] }],
 };
 
-// 1.5.003: o card «Sentido» da aba Canônica
+// 1.5.003: o card «Sentido» (na Visão geral desde a 1.6.017)
 describe("card Sentido", () => {
   it("diz de onde veio o Sentido", () => {
     expect(senseOrigin({ base: "", origins: [] })).toBe(EMPTY_SENSE);

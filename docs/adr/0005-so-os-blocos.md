@@ -119,6 +119,9 @@ Interdisciplinares (de 7 a 14 áreas, uma chamada com busca na web por área, es
 - **1.6.016:** pesquisa só de vitrines com Blocos › Nenhum (paracérebro, 19/11): a etapa Seções saía como erro
   («0/0 seções», nenhuma seção a fazer) e a dos blocos dizia «sem base canônica». Agora: Seções «pulada» com o motivo,
   e os blocos «desligados nos Ajustes». A etapa «Compreensão» do painel de progresso virou «Blocos».
+- **1.6.017:** o card «Sentido» passou da Canônica para a Visão geral: é a lente da pesquisa, montada antes da base
+  (nota da léxica, seleção da semântica, repetidos), e não um recorte dela. A lista de quem o lê (`sentido.READERS`)
+  ainda citava o Dossiê, as Analogias e a Sistematização (saíram na 1.6.000): agora traz a ficha, os blocos e o Foco.
 - **Não verificado ao vivo** na implementação (por decisão, sem custo de medição): só os testes de unidade (na 1.6.003:
   backend 607, frontend 97) e o `tsc`/`eslint`/`ruff`. A próxima medição deve conferir custo, tempo e qualidade dos blocos
   relacionais com a triagem.

@@ -22,14 +22,14 @@ const POL_LABEL: Record<string, { label: string; badge: string }> = {
   neutro: { label: "Neutro / Instrumental", badge: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20" },
 };
 
-/** 1.5.003: o card «Sentido» da aba Canônica: a ficha de identificação do termo que os cards leram, as notas que a
+/** 1.5.003: o card «Sentido» (desde a 1.6.017, na Visão geral): a ficha de identificação do termo que os cards leram, as notas que a
  *  completam e quem a lê. */
 export function SenseCard({ sense }: { sense: SenseInfo }) {
   return (
     <ToneCard tone="indigo" icon={<Compass size={14} />} title="Sentido" collapsible
       aside={<InfoTip label="O que é o Sentido">
         A ficha de identificação do termo: o mesmo texto para todos que o recebem. Diz qual é o termo e em que sentido
-        o corpus o usa, para os cards lerem a base por essa lente. Não é um resumo da base nem do dossiê. Os trechos de
+        o corpus o usa, para os cards lerem a base por essa lente. Não é um resumo da base nem da Síntese. Os trechos de
         que ele vem também entram fixos na base canônica.
       </InfoTip>}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

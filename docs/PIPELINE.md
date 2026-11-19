@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 18/11/2026, versão 1.6.016. Este é o documento de referência do fluxo; quando ele e o código divergirem,
+**Estado:** 19/11/2026, versão 1.6.017. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões e motivos: `docs/adr/`. Vocabulário: `CONTEXT.md`.
 
 Há um tronco comum até a base canônica e, depois dela, os blocos (ADR 0004; desde a 1.6.000, ADR 0005, o único
@@ -166,6 +166,9 @@ busca na web por área, gpt-6.1-terra · médio) são desligadas no padrão: é 
   vazio na hora (o Grafo e a Relação não esperam). As abas dos cards e Dimensões ficam esmaecidas. O Foco e o Mapa
   ficam sem os blocos; o «Gerar» sob demanda não existe (sem ficha). Na relação «A e B», a Síntese de cada conceito
   sai mesmo assim (a Relação e as Tabelas leem o núcleo).
+- **Card «Sentido»** (1.6.017): na Visão geral, logo abaixo dos termos buscados (por conceito, depois do seletor; a
+  relação «A e B» não tem). Saiu da Canônica: é a lente montada antes dela (nota da léxica, seleção da semântica,
+  repetidos) e lida depois pelos blocos, pela ficha e pela conferência. A lista de quem o lê é `sentido.READERS`.
 
 - **Cards do registro** (`cards.py`): cada card declara aba, tipo, o que lê, a seleção, o executor, as conferências
   e o Ajuste, e (1.6.005) a apresentação: título, tom, ícone e o resumo do pedido. É a fonte única: a ordem dos cards

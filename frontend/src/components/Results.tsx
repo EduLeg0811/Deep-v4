@@ -23,6 +23,7 @@ import { ReportView } from "./ReportView";
 import { CadernoView } from "./CadernoView";
 import { blocosOf, BlocosView, cardCount, DimensoesView, RelacaoView, relacaoCitadas, relacaoCount } from "./BlocosView";
 import { CanonView } from "./CanonView";
+import { SenseCard } from "./SenseCard";
 import { CitationPane } from "./CitationPane";
 import { InterdisciplinarAreaCards, InterdisciplinarSummary, visibleInterAreas } from "./results/InterdisciplinarView";
 import { SidePanelLayout } from "./SidePanel";
@@ -195,6 +196,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   // a aba Neologia: a do conceito escolhido (na relação «A e B», o da Terminologia)
   const neoPart = multi ? partOf(rAll, sel && sel !== REL ? sel : conceptOf("terminologia")) : undefined;
   const neo = multi ? neoPart?.neologia : rAll.neologia;
+  // 1.6.017: o Sentido (a lente da pesquisa) na Visão geral; na relação «A e B» não há
+  const sense = multi ? (sel === REL ? undefined : part?.sense) : rAll.sense;
   const neoMods = multi ? neoPart?.modules ?? {} : r.modules;
   const tabsAll: TabSpec[] = [
     // grupos: síntese (conceito → aprofundamento → interrelações → sistematização → léxico/neologia) | leituras | vitrines | explorar | auditoria
@@ -475,6 +478,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
               {rareNote && <ResultsLayout>{rareNote}</ResultsLayout>}
               {rAll.focus && <ResultsLayout><FocusCard focus={rAll.focus} running={running} /></ResultsLayout>}
               {selector}
+              {sense && <ResultsLayout><SenseCard sense={sense} /></ResultsLayout>}
               <Panoramas r={r} lexSources={lexSources} running={running} onPick={pickSource} withSemantic={!multi}
                 // obras sem ocorrência: só na consulta inteira (por conceito, os zeros não foram contados)
                 zero={multi?.mode === "each" && sel ? [] : (r.lexical?.zeroSources ?? []).filter((z) => !lexSources.some((s) => s.indexId === z.indexId))}
@@ -727,8 +731,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                 // pesquisas anteriores à 1.4.113 não guardam a base da relação
                 <p className="text-sm text-muted">A relação lê os parágrafos em que os conceitos aparecem juntos (aba Busca léxica). Esta pesquisa é anterior à base da relação na aba Canônica: refaça a pesquisa para vê-la.</p>
               ) : !canon && running ? <Skeleton lines={6} /> : (
-                <CanonView canon={canon} modules={r.modules} relacao={sel === REL ? relacaoCitadas(rAll.relation?.blocos) : undefined} llm={rAll.llm} running={running} re={lexRe}
-                  sense={multi ? (sel === REL ? undefined : part?.sense) : rAll.sense} />
+                <CanonView canon={canon} modules={r.modules} relacao={sel === REL ? relacaoCitadas(rAll.relation?.blocos) : undefined} llm={rAll.llm} running={running} re={lexRe} />
               )}
             </div>
           )}

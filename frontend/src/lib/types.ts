@@ -397,7 +397,7 @@ export interface PartResult {
   error?: string;
   reading?: Reading;
   canon?: CanonBase;
-  /** 1.5.003: o Sentido que os cards deste conceito leram (card da aba Canônica). */
+  /** 1.5.003: o Sentido que os cards deste conceito leram (card da Visão geral). */
   sense?: SenseInfo;
 }
 
@@ -650,7 +650,7 @@ export interface ResearchResult {
   reading?: Reading;
   /** Base canônica: os trechos que a síntese e as seções sobre o conceito leram. */
   canon?: CanonBase;
-  /** 1.5.003: o Sentido que a pesquisa usou e quem o lê (card da aba Canônica). */
+  /** 1.5.003: o Sentido que a pesquisa usou e quem o lê (card da Visão geral). */
   sense?: SenseInfo;
   /** Trechos citados [T#] em blocos, seções, relação e tabelas. */
   citations?: Citation[];

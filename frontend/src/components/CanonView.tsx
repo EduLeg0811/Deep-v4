@@ -3,11 +3,10 @@ import { useMemo, useState } from "react";
 import { citeNum, useCitationsMap } from "../lib/citations";
 import { fold, InlineCorpus } from "../lib/text";
 import { Fragment, type ReactNode } from "react";
-import type { CanonBase, CanonItem, ModuleResult, RatedItem, ResearchResult, SenseInfo } from "../lib/types";
+import type { CanonBase, CanonItem, ModuleResult, RatedItem, ResearchResult } from "../lib/types";
 import { MODULE_TONES, type Tone } from "../lib/tones";
 import { Chip, FlowDiagram, OverlapMatrix, type FlowLink, type FlowNode } from "./CanonXray";
 import { MODULE_LABELS, moduleTitle, WORD_CARDS } from "./results/modules";
-import { SenseCard } from "./SenseCard";
 import { SidePanelLayout } from "./SidePanel";
 import { cx, InfoTip, MetaLine, Pill, ToneCard } from "./ui";
 
@@ -174,10 +173,8 @@ function CanonEntry({ x, canon, who, re, status, cards, joinedRows, leadRow }: {
 
 /** Aba Canônica: os trechos da base canônica, que a síntese e as seções sobre o conceito leram, como foram escolhidos e quem
  *  citou cada um. */
-export function CanonView({ canon: canonIn, modules, relacao, llm, running, re, sense }: {
+export function CanonView({ canon: canonIn, modules, relacao, llm, running, re }: {
   canon?: CanonBase;
-  /** 1.5.003: o Sentido que os cards leram (o card abre a aba; a relação não tem). */
-  sense?: SenseInfo;
   modules: Record<string, ModuleResult>;
   /** Os trechos que a relação «A e B» citou (só na relação). */
   relacao?: string[];
@@ -543,7 +540,6 @@ export function CanonView({ canon: canonIn, modules, relacao, llm, running, re, 
   return (
     <SidePanelLayout panel={panel} label="painel de trechos">
     <div className="space-y-5">
-      {sense && <SenseCard sense={sense} />}
       <ToneCard tone="olive" icon={<Workflow size={14} />} title="Raio-x da base" audit="canon"
         aside={<InfoTip label="Como a base é montada">
           {isRel ? relCut ? <>Cada conceito foi buscado com as suas formas do Thesaurus. Os parágrafos que reúnem os conceitos

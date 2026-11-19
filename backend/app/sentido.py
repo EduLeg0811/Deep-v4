@@ -22,24 +22,22 @@ ORIGINS = {
     "glossario": "do glossário",
 }
 
-READERS: list[dict[str, Any]] = [
+READERS: list[dict[str, Any]] = [  # 1.6.017: os leitores de hoje (desde a 1.6.000, só os blocos)
     {"group": "completo", "label": "Leem o Sentido inteiro, com as notas", "items": [
-        {"name": "Dossiê",
-         "how": "na instrução de sistema, junto com a base canônica; a revisão do dossiê lê a mesma instrução"},
-        {"name": "Cards sobre o conceito",
-         "how": "Sinonimologia, Desambiguação, Especialidades e as Analogias (campos, parafatos, atributos e "
-                "antagônicos), cada um com a sua base temática"},
-        {"name": "Triagem das bases temáticas", "how": "a nota de 0 a 10 que cada trecho recebe para cada card"},
-        {"name": "Conferência da Sinonimologia", "how": "os equivalentes do card são conferidos com os trechos e o Sentido"},
+        {"name": "Sinonimologia", "how": "na instrução de sistema, junto com a base canônica"},
+        {"name": "Especialidades", "how": "a triagem da base temática dele, que dá a cada trecho uma nota de 0 a 10"},
         {"name": "Ponte da Terminologia",
          "how": "diz a natureza do termo e a palavra comum que o resume; é por ela que o Sentido chega aos cards "
                 "linguísticos"},
-        {"name": "Sistematização e Foco", "how": "quando estão em foco nos Ajustes"},
     ]},
     {"group": "base", "label": "Leem só o Sentido de base, sem as notas", "items": [
         {"name": "Nota dos parágrafos da busca léxica", "how": "a IA dá nota e aspecto a cada parágrafo encontrado"},
         {"name": "Repetidos da canônica", "how": "julga se dois trechos dizem a mesma ideia com outra redação"},
         {"name": "Seleção da busca semântica", "how": "o trecho sem o termo literal fica se trata do mesmo sentido"},
+        {"name": "Ficha do trecho e blocos",
+         "how": "a ficha marca os blocos de cada trecho; a pertinência, a redação e a conferência dos blocos leem o "
+                "Sentido"},
+        {"name": "Foco", "how": "a resposta ao foco da consulta, sobre os itens dos blocos"},
         {"name": "Termos Associados", "how": "o filtro de ruído e as descrições dos termos"},
         {"name": "Grafo relacional",
          "how": "o filtro de ruído, os tipos de ligação e os temas usam o Sentido de base (verbete, corpus ou glossário)"},
