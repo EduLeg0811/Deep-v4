@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Arranjos, Bloco, BlocoItem } from "../lib/types";
-import { BlocosArranjo, blocosOf, groupItems } from "./BlocosView";
+import { BlocoSection, BlocosArranjo, BlocosDoCard, blocosOf, cardCount, groupItems } from "./BlocosView";
+import { BLOCO_TABS } from "./results/shared";
+import { BLOCO_CARDS } from "../lib/tabs";
 
 const it_ = (titulo: string, texto: string, rotulo = ""): BlocoItem =>
   ({ titulo, texto, tipo: "descricao", citacoes: [], rotulo, origem: "novo" });
@@ -64,5 +66,35 @@ describe("BlocosView", () => {
     const all = { holomemória: {} };
     expect(blocosOf(all, "outra")?.term).toBe("holomemória");
     expect(blocosOf({ a: {}, b: {} }, "c")).toBeUndefined();
+  });
+});
+
+describe("1.6.009: uma aba por card, um card por bloco", () => {
+  it("as abas dos blocos são os cards-receita", () => {
+    expect([...BLOCO_TABS]).toEqual(BLOCO_CARDS.map((c) => c.id));
+  });
+
+  it("cada bloco vira um card; o vazio pede «Gerar»", () => {
+    const blocos = { definologia: bl("definologia", [it_("Natureza", "é memória [T1]")]) };  // relacoes: não pedido
+    const html = renderToStaticMarkup(<BlocosDoCard decl={DECL} card="sintese" blocos={blocos} onGerar={() => {}}
+      sinteses={{ sintese: { texto: "Síntese do card [T1].", citacoes: ["T1"] } }} />);
+    expect(html).toContain("Dossiê: síntese");
+    expect(html).toContain("Natureza");
+    expect(html).toContain("Sem conteúdo: não pedido nesta pesquisa");
+    expect(html).toContain("Gerar");
+    expect(html).not.toContain("Atributologia");  // outro card, outra aba
+    expect(cardCount(DECL, "sintese", blocos)).toBe(1);
+    expect(cardCount(DECL, "valores", blocos)).toBeUndefined();
+  });
+});
+
+describe("1.6.010: o rótulo do item", () => {
+  it("vai à margem direita, depois da frase, sem virar subtítulo", () => {
+    const attr = [it_("Lucidez", "exige foco [T1]", "exige"), it_("Calma", "exige paz [T2]", "exige"),
+      it_("Hábito", "desenvolve [T3]", "desenvolve"), it_("Rotina", "desenvolve [T4]", "desenvolve")];
+    const html = renderToStaticMarkup(<BlocoSection bloco={bl("atributologia", attr)} nome="Atributologia" withSintese={false} />);
+    expect(html.indexOf("exige foco")).toBeLessThan(html.indexOf(">Exige<"));
+    expect(html).toContain("shrink-0");
+    expect(html.match(/>Exige</g)).toHaveLength(2);  // um por item, nenhum cabeçalho de grupo
   });
 });

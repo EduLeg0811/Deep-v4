@@ -169,3 +169,12 @@ def test_conferencia_dos_blocos_desligada(monkeypatch):
 
     monkeypatch.setattr(conferencia, "textos", lambda run: (_ for _ in ()).throw(AssertionError("rodou")))
     conferencia.rodar(_R())
+
+
+def test_gerar_sob_demanda_acrescenta_os_trechos_citados_so_pelos_blocos_novos():
+    """1.6.013: o «Gerar» redige fora do banco; os trechos da canônica que só ele cita entram em result.citations."""
+    res = {"term": "x", "canon": {"items": [{"id": "T1", "text": "a"}, {"id": "T2", "text": "b"}, {"id": "T3", "text": "c"}]},
+           "citations": [{"id": "T1", "text": "a"}],
+           "blocos": {"x": {"atributologia": {"itens": [{"texto": "exige [T1, T2]", "citacoes": ["T1", "T2"]}]}}},
+           "sinteses": {"x": {"consciencia": {"texto": "card [T3]"}}}}
+    assert [c["id"] for c in arranjos.citacoes_novas(res, "x")] == ["T2", "T3"]

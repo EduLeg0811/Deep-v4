@@ -169,3 +169,19 @@ def test_ficha_pontua_os_relacionais_na_primeira_etapa(monkeypatch):
                       relac={1: ["desambiguacao", "antonimologia"]}, lentes={"desambiguacao": "na área X"})
     assert out["fichas"][1]["relac"] == {"desambiguacao": 3.0, "antonimologia": 1.0}
     assert "relac" not in out["fichas"][2] and not any(x.startswith("x2_") for x in asked)
+
+
+def test_rotulo_so_nos_blocos_que_o_catalogo_pede(monkeypatch):
+    """1.6.010: fora do catálogo, a IA copiava a pergunta do bloco («Com que técnicas?») para o rótulo."""
+    def llm(system, user, **kw):
+        return json.dumps({b: {"itens": [{"titulo": "Item", "texto": "diz [T1]", "tipo": "descricao",
+                                          "rotulo": "exige" if b == "atributologia" else "Com que técnicas?"}],
+                               "sintese": ""} for b in kw["response_schema"]["required"]})
+
+    monkeypatch.setattr(ms, "llm", llm)
+    monkeypatch.setattr(ms, "decide", lambda inp, qs, **k: [{"name": q["name"], "probability": 0.9} for q in qs])
+    ids = ["definologia", "atributologia", "paratecnologia"]
+    rows = [{"T": f"T{i}", "rel": 3.0, "nota": i, "blocos": ids} for i in range(1, 5)]
+    out = bloco.produce_new("t", "s", rows, {f"T{i}": "x" for i in range(1, 5)}, {"llmCache": False}, ids=ids)
+    assert out["blocos"]["atributologia"]["itens"][0]["rotulo"] == "exige"
+    assert "rotulo" not in out["blocos"]["paratecnologia"]["itens"][0]

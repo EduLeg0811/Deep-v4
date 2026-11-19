@@ -11,6 +11,8 @@ export const CITE_TEST = /\[\s*T\d+/;
 
 type CitationsValue = {
   map: Map<string, Citation>;
+  /** 1.6.013: acrescenta trechos (os que o «Gerar» sob demanda cita), para a marca e o painel os abrirem. */
+  add?: (items: Citation[]) => void;
   /** Abre o trecho no painel de citações (abas com o painel); sem ele, o trecho abre numa janela junto à marca. */
   onOpen?: (id: string) => void;
   /** O trecho aberto no painel. */
@@ -23,11 +25,18 @@ export function useCitationsMap(): Map<string, Citation> {
   return useContext(CitationsCtx).map;
 }
 
+/** Acrescenta trechos ao mapa das citações do provedor mais próximo. */
+export function useAddCitations(): ((items: Citation[]) => void) | undefined {
+  return useContext(CitationsCtx).add;
+}
+
 export function CitationsProvider({ items, onOpen, active, children }: {
   items?: Citation[]; onOpen?: (id: string) => void; active?: string | null; children: ReactNode;
 }) {
-  const map = useMemo(() => new Map((items ?? []).map((c) => [c.id, c])), [items]);
-  const value = useMemo(() => ({ map, onOpen, active }), [map, onOpen, active]);
+  const [extra, setExtra] = useState<Citation[]>([]);
+  const map = useMemo(() => new Map([...extra, ...(items ?? [])].map((c) => [c.id, c])), [items, extra]);
+  const add = useCallback((more: Citation[]) => { if (more.length) setExtra((x) => [...x, ...more]); }, []);
+  const value = useMemo(() => ({ map, add, onOpen, active }), [map, add, onOpen, active]);
   return <CitationsCtx.Provider value={value}>{children}</CitationsCtx.Provider>;
 }
 

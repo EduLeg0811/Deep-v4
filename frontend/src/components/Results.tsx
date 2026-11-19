@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CitationsProvider } from "../lib/citations";
 import { registerFormDisplay } from "../lib/forms";
 import { NO_SOURCES } from "../lib/config";
-import { BookA, Feather, NotebookPen, SearchCode, PieChart, Brain, GitMerge, Languages, Layers, Lightbulb, Library, Map as MapIcon, Network, Orbit, Search, Share2, Telescope } from "lucide-react";
+import { BookA, Cog, Eye, Feather, NotebookPen, SearchCode, PieChart, Brain, GitMerge, Hammer, Languages, Layers, LayoutGrid, Lightbulb, Library, Map as MapIcon, Network, Orbit, Scale, Search, Share2, Split, Telescope, UserRound } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { fold } from "../lib/text";
 import { MODULE_TONES, toneVars } from "../lib/tones";
@@ -21,14 +21,14 @@ import { familyCount, FamilyView, useFamily } from "./FamilyView";
 import { ComparisonTables } from "./ComparisonTables";
 import { ReportView } from "./ReportView";
 import { CadernoView } from "./CadernoView";
-import { blocosCount, blocosOf, BlocosView, RelacaoView, relacaoCitadas, relacaoCount } from "./BlocosView";
+import { blocosOf, BlocosView, cardCount, DimensoesView, RelacaoView, relacaoCitadas, relacaoCount } from "./BlocosView";
 import { CanonView } from "./CanonView";
 import { CitationPane } from "./CitationPane";
 import { InterdisciplinarAreaCards, InterdisciplinarSummary, visibleInterAreas } from "./results/InterdisciplinarView";
 import { SidePanelLayout } from "./SidePanel";
 import { ConceptTabs, RELATION_TAB } from "./ConceptTabs";
 import { APROF_MODULES, AssocList, capFirst, INTER_MODULES, NEO_MODULES, LIST_MODULES, MODULE_ICONS, MODULE_ORDER, moduleTitle, NumberedList } from "./results/modules";
-import { Skeleton, type Tab } from "./results/shared";
+import { BLOCO_TABS, isBlocoTab, Skeleton, type BlocoTab, type Tab } from "./results/shared";
 import { Panorama, Panoramas, SourceBlock } from "./results/lexical";
 import { ExpandedLexical, expandedOf } from "./results/expanded";
 import { SearchTerms } from "./results/SearchTerms";
@@ -40,7 +40,11 @@ import { InlineCorpus } from "../lib/text";
 import { ResultsHeader } from "./results/Header";
 import { TAB_OFF_MSG, TabBar, tabOff, type TabSpec } from "./results/TabBar";
 import { partOf } from "../lib/conceito";
-import { ALL_TABS, OLD_TAB_IDS, tabOn } from "../lib/tabs";
+import { ALL_TABS, BLOCO_CARDS, OLD_TAB_IDS, tabOn } from "../lib/tabs";
+import { api } from "../lib/api";
+import { useFetch } from "../lib/useFetch";
+import type { Arranjos } from "../lib/types";
+import { dimensoesCount } from "../lib/dimensoes";
 import { TabHeader } from "./results/TabHeader";
 import { makeAudit } from "./results/audits";
 import { EquivalentsCard, equivalentsOf } from "./results/Equivalents";
@@ -56,11 +60,15 @@ const EMPTY_RESULT: ResearchResult = { modules: {} };
 // abas cujos cards têm regra própria de cores (cada obra, cada verbete, cada pensata)
 // 1.5.004: a etapa de que cada aba depende (a aba vazia por erro da etapa diz que ela falhou)
 const TAB_STEPS: Partial<Record<Tab, string>> = { lexica: "lexica", semantica: "semantica", neo: "neologia",
-  compreensao: "blocos", verbetes: "vitrines", pensatas: "vitrines", grafo: "grafo", base: "canonica" };
+  ...Object.fromEntries(BLOCO_TABS.map((t) => [t, "blocos"])), dimensoes: "blocos", verbetes: "vitrines", pensatas: "vitrines", grafo: "grafo", base: "canonica" };
 const OWN_TONE_TABS: Tab[] = ["lexica", "expandida", "semantica", "verbetes", "pensatas", "formas"];
 // abas cujo texto cita o corpus [T#]: o trecho clicado abre no painel de citações (nas outras, numa janela junto à marca);
 // a Terminologia é análise linguística, sem citações
-const CITE_TABS: Tab[] = ["mapa", "compreensao", "interrelacoes", "neo"];
+const CITE_TABS: Tab[] = ["mapa", ...BLOCO_TABS, "dimensoes", "interrelacoes", "neo"];
+// 1.6.009: o ícone de cada aba de card dos blocos
+const BLOCO_ICONS: Record<BlocoTab, typeof Brain> = { sintese: Brain, tipos_limites: Split, funcionamento: Cog, manifestacao: Eye,
+  consciencia: UserRound, pratica: Hammer, valores: Scale, campos_blocos: LayoutGrid };
+const REL_ONLY_SYNTH = "Na relação «A e B», os blocos da relação estão na aba Síntese; os outros cards são de cada conceito";
 
 export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, allSources = [], graphState = null, prices }: {
   research: Research;
@@ -78,11 +86,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   /** «Gerar mesmo assim»: refaz a pesquisa com o card pulado pelo Orquestrador (o resto vem do cache). */
 }) {
   const [tab, setTab] = useState<Tab>("geral");
+  const { data: arranjos } = useFetch<Arranjos>("arranjos", api.arranjos);  // os blocos de cada card (o número das abas)
   // exibição própria de cada aba (vence a global até "seguir o ajuste global"); lembrada no navegador
   const [tabViews, setTabViews] = useState<Partial<Record<Tab, ViewMode>>>(() => {
     try {  // 1.6.003: as chaves com os ids de aba de antes passam aos de hoje
       const saved = JSON.parse(localStorage.getItem("dr.tabViews") || "{}") as Record<string, ViewMode>;
-      return Object.fromEntries(Object.entries(saved).map(([k, v]) => [OLD_TAB_IDS[k] ?? k, v]));
+      return Object.fromEntries(Object.entries(saved).map(([k, v]) => [k === "compreensao" ? "sintese" : OLD_TAB_IDS[k] ?? k, v]));
     } catch { return {}; }
   });
   const setTabView = (t: Tab, v: ViewMode | null) => setTabViews((cur) => {
@@ -189,56 +198,67 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const neoMods = multi ? neoPart?.modules ?? {} : r.modules;
   const tabsAll: TabSpec[] = [
     // grupos: síntese (conceito → aprofundamento → interrelações → sistematização → léxico/neologia) | leituras | vitrines | explorar | auditoria
-    { id: "geral", label: "Visão geral", icon: <Telescope size={14} />, tone: "clay", group: 0 },
+    { id: "geral", label: "Visão geral", icon: <Telescope size={14} />, tone: "clay" },
     ...(multi?.mode !== "relation" ? [
-      { id: "mapa", label: "Mapa", icon: <MapIcon size={14} />, tone: "teal", group: 0,
+      { id: "mapa", label: "Mapa", icon: <MapIcon size={14} />, tone: "teal",
         count: sel === REL ? undefined : didacticMapCount(blocosOf(rAll.blocos, multi ? sel : research.term)?.blocos, r.modules) } as TabSpec,
     ] : []),
-    // 1.6.000 (ADR 0005): a Compreensão são os cards montados dos blocos (1.6.005: na relação «A e B», os blocos dela)
-    { id: "compreensao", label: "Compreensão", icon: <Brain size={14} />, tone: "lav", group: 0,
-      count: (sel === REL ? relacaoCount(rAll.relation?.blocos) : blocosCount(blocosOf(rAll.blocos, multi ? sel : research.term)?.blocos)) || undefined },
+    // 1.6.009: a Compreensão virou uma aba por card de blocos (na relação «A e B», os blocos dela na Síntese)
+    ...BLOCO_CARDS.map((c) => ({ id: c.id as BlocoTab, label: c.label, icon: (() => { const I = BLOCO_ICONS[c.id as BlocoTab]; return <I size={14} />; })(),
+      tone: "lav", count: sel === REL ? (c.id === "sintese" ? relacaoCount(rAll.relation?.blocos) || undefined : undefined)
+        : cardCount(arranjos ?? undefined, c.id, blocosOf(rAll.blocos, multi ? sel : research.term)?.blocos) } as TabSpec)),
+    // 1.6.011: os itens dos blocos reunidos pelo rótulo (exige, favorece, benefício…), por eixo
+    ...(multi?.mode !== "relation" ? [
+      { id: "dimensoes", label: "Dimensões", icon: <Layers size={14} />, tone: "lav",
+        count: sel === REL ? undefined : dimensoesCount(blocosOf(rAll.blocos, multi ? sel : research.term)?.blocos) } as TabSpec,
+    ] : []),
     // as Interrelações: as Relações Interdisciplinares (Ajuste próprio, desligadas no padrão) e, na relação, o par
     ...(multi?.mode === "relation" || interOn || INTER_MODULES.some(filled) ? [
-      { id: "interrelacoes", label: "Interrelações", icon: <Share2 size={14} />, tone: "amber", group: 0,
+      { id: "interrelacoes", label: "Interrelações", icon: <Share2 size={14} />, tone: "amber",
         count: multi?.mode === "relation" ? ((rAll.relation?.pairVerbetes?.length ? 1 : 0) + (commonTerms(rAll.thesaurus?.expand?.concepts ?? []).length ? 1 : 0)) || undefined
           : sel === REL ? undefined : (INTER_MODULES.filter(filled).length + visibleInterAreas(r.modules.especialidades?.interAreas).length) || undefined } as TabSpec,
     ] : []),
     // a palavra dentro do corpus (1.4.135): definições, origem, outros nomes, opostos, descritores, locuções, derivados
-    { id: "neo", label: "Neologia", icon: <Feather size={14} />, tone: "olive", group: 0,
+    { id: "neo", label: "Neologia", icon: <Feather size={14} />, tone: "olive",
       count: sel === REL ? undefined : neologiaCount(neo, [...NEO_MODULES, "termos_associados"].filter((k) => !!neoMods[k]?.content?.trim()).length) },
-    { id: "terminologia", label: "Terminologia", icon: <Languages size={14} />, tone: "sage", group: 0, count: Object.keys(termMods).filter((k) => !APROF_MODULES.includes(k) && k !== "termos_associados" && !!termMods[k]?.content?.trim()).length || undefined },
-    { id: "lexica", label: "Busca léxica", icon: <Search size={14} />, tone: "sky", group: 1, count: r.lexical?.totalFound },
+    { id: "terminologia", label: "Terminologia", icon: <Languages size={14} />, tone: "sage", count: Object.keys(termMods).filter((k) => !APROF_MODULES.includes(k) && k !== "termos_associados" && !!termMods[k]?.content?.trim()).length || undefined },
+    { id: "lexica", label: "Léxica", icon: <Search size={14} />, tone: "sky", count: r.lexical?.totalFound },
     // as outras formas do campo semântico (a Busca léxica fica com o termo e as flexões): só na consulta de um conceito
     ...(!multi && (expanded.also.length || expanded.forms.length) ? [
-      { id: "expandida", label: "Léxica expandida", icon: <SearchCode size={14} />, tone: "sky", group: 1, count: expanded.total || undefined } as TabSpec,
+      { id: "expandida", label: "Léxica expandida", icon: <SearchCode size={14} />, tone: "sky", count: expanded.total || undefined } as TabSpec,
     ] : []),
     // a busca semântica só aparece quando foi executada (Tipo de pesquisa nos Ajustes)
     ...(research.settings.searchType === "lexical" || stepStatus("semantica") === "skipped" ? [] : [
-      { id: "semantica", label: "Busca semântica", icon: <Network size={14} />, tone: "teal", group: 1, count: semItems.length || undefined } as TabSpec,
+      { id: "semantica", label: "Semântica", icon: <Network size={14} />, tone: "teal", count: semItems.length || undefined } as TabSpec,
     ]),
-    { id: "verbetes", label: "Verbetes", icon: <Library size={14} />, tone: "amber", group: 2, count: r.verbetes?.length || undefined },
-    { id: "pensatas", label: "Pensatas", icon: <Lightbulb size={14} />, tone: "rose", group: 2, count: r.pensatas?.length || undefined },
+    { id: "verbetes", label: "Verbetes", icon: <Library size={14} />, tone: "amber", count: r.verbetes?.length || undefined },
+    { id: "pensatas", label: "Pensatas", icon: <Lightbulb size={14} />, tone: "rose", count: r.pensatas?.length || undefined },
     // 1.6.006: o Thesaurus e a Família numa aba só (no conceito de uma consulta «A e B», o Thesaurus só conta aberto)
-    { id: "formas", label: "Formas", icon: <BookA size={14} />, tone: "indigo", group: 3,
+    { id: "formas", label: "Formas", icon: <BookA size={14} />, tone: "indigo",
       count: (thesaurusCardCount(multi && sel !== REL ? undefined : r.thesaurus?.expand, 0) ?? 0) + (familyCount(family.data) ?? 0) || undefined },
     // só o nó do próprio termo, sem ligações, não é grafo: sem número
-    { id: "grafo", label: "Grafos", icon: <Orbit size={14} />, tone: "plum", group: 3, count: typeof graphState === "number" && graphState > 1 ? graphState : undefined },
+    { id: "grafo", label: "Grafos", icon: <Orbit size={14} />, tone: "plum", count: typeof graphState === "number" && graphState > 1 ? graphState : undefined },
     // os trechos que a síntese e as seções sobre o conceito leram (pesquisas antigas não a têm)
-    ...(canon || running ? [{ id: "base", label: "Canônica", icon: <Layers size={14} />, tone: "olive", group: 4, count: canon?.items.length } as TabSpec] : []),
-    { id: "relatorio", label: "Relatório", icon: <PieChart size={14} />, tone: "teal", group: 4 },
-    { id: "caderno", label: "Caderno", icon: <NotebookPen size={14} />, tone: "clay", group: 4 },
+    ...(canon || running ? [{ id: "base", label: "Canônica", icon: <Layers size={14} />, tone: "olive", count: canon?.items.length } as TabSpec] : []),
+    { id: "relatorio", label: "Relatório", icon: <PieChart size={14} />, tone: "teal" },
+    { id: "caderno", label: "Caderno", icon: <NotebookPen size={14} />, tone: "clay" },
   ];
   // 1.5.004: a aba sem material (desligada nos Ajustes ou vazia) fica esmaecida na barra, com o motivo; continua
   // clicável. 1.5.039: o Caderno desligado sai sob demanda, na aba; na Relação da consulta «A e B», a Compreensão e as
   // Interrelações mostram a relação, que sai sempre
   const disabled = ALL_TABS.filter((t) => !tabOn(t, research.settings) && t !== "caderno") as Tab[];
-  const tabs: TabSpec[] = tabsAll.map((t) => ({ ...t, off: tabOff(t, {
+  // 1.6.009: cards dos blocos desligados nos Ajustes (› Compreensão · cards; vazio = todos; a Síntese sai sempre)
+  const cardsOn = research.settings.cardsBlocos ?? [];
+  const blocoOff = (id: Tab): string | undefined => !isBlocoTab(id) || id === "sintese" ? undefined
+    : cardsOn.length && !cardsOn.includes(id) ? "Card desligado nesta pesquisa (Ajustes › Compreensão · cards)"
+      : sel === REL ? REL_ONLY_SYNTH : undefined;
+  const tabs: TabSpec[] = tabsAll.map((t) => ({ ...t, off: blocoOff(t.id) ?? tabOff(t, {
     running,
     disabled,
     // o Thesaurus de um conceito da consulta «A e B» e a Família só têm número depois de carregados; o Grafo, se foi pulado
     alsoCounted: [...(!multi || family.data ? ["formas" as Tab] : []),
       ...(stepStatus("grafo") === "skipped" ? ["grafo" as Tab] : [])],
-    skip: sel === REL ? ["terminologia", "neo", "compreensao", "interrelacoes"] : [],
+    skip: sel === REL ? ["terminologia", "neo", ...BLOCO_TABS, "dimensoes", "interrelacoes"] : [],
     failed: [
       ...(Object.entries(TAB_STEPS) as [Tab, string][]).filter(([, step]) => stepStatus(step) === "error").map(([id]) => id),
       ...(graphState === "error" ? ["grafo" as Tab] : []),
@@ -398,7 +418,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
           <TabHeader spec={tabs.find((t) => t.id === tab)}
             title={tab === "geral" && rAll.focus ? "Foco e panorama" : tab === "interrelacoes" && multi?.mode === "relation" ? "O par no corpus" : undefined}
             text={tab === "interrelacoes" && multi?.mode === "relation"
-              ? "Os verbetes da Enciclopédia que tratam do par e os termos que fazem ponte entre os conceitos; a relação em si está na Compreensão."
+              ? "Os verbetes da Enciclopédia que tratam do par e os termos que fazem ponte entre os conceitos; a relação em si está na aba Síntese."
               : tab !== "geral" ? undefined : rAll.focus
               ? "Os termos buscados, a resposta ao foco da consulta pelos trechos do corpus que tratam dele e quantos parágrafos com o termo cada obra traz."
               : r.lexical?.skipped
@@ -483,7 +503,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
             </div>
           )}
 
-          {tab === "compreensao" && (
+          {isBlocoTab(tab) && (
             <>
               {(() => {
                 const rel = rAll.relation;
@@ -491,23 +511,30 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                   <ComparisonTables parts={multi.parts} tables={rel.tabelas} ms={rel.tabelasMs} error={rel.tabelasError} note={rel.tabelasNote}
                     skeleton={running && !rel.tabelasMs && research.settings.comparisonTables !== false ? <Skeleton lines={5} /> : undefined} />
                 ) : null;
-                // 1.6.000 (ADR 0005): num conceito, a Compreensão são os cards montados dos blocos (com o Foco da
-                // pesquisa no topo); na relação, os blocos da relação e as tabelas comparativas
+                // 1.6.009: num conceito, a aba de um card dos blocos, um card por bloco (o Foco da pesquisa abre a
+                // Síntese); na relação, a Síntese traz os blocos da relação e as tabelas comparativas
+                const off = blocoOff(tab);
+                if (off && sel !== REL) {
+                  return <div className="space-y-3">{selector}<p className="px-1 text-sm text-muted">{off}.</p></div>;
+                }
                 if (sel !== REL) {
                   const got = blocosOf(rAll.blocos, multi ? sel : research.term);
                   return (
                     <div className="space-y-3">
                       {selector}
                       {rareNote && <ResultsLayout>{rareNote}</ResultsLayout>}
-                      {!multi && rAll.focus && <ResultsLayout><FocusCard focus={rAll.focus} running={running} /></ResultsLayout>}
+                      {!multi && tab === "sintese" && rAll.focus && <ResultsLayout><FocusCard focus={rAll.focus} running={running} /></ResultsLayout>}
                       {(defNote || (!got && r.aviso)) && (
                         <ResultsLayout><p className="px-1 text-[12.5px] text-muted">{defNote || r.aviso}</p></ResultsLayout>
                       )}
                       <BlocosView blocos={got?.blocos} sinteses={got ? rAll.sinteses?.[got.term] : undefined}
-                        onResearch={onResearch} running={running}
+                        onResearch={onResearch} running={running} card={tab}
                         gerar={got && rAll.ficha?.conceitos?.[got.term] ? { researchId: research.id, term: got.term } : undefined} />
                     </div>
                   );
+                }
+                if (tab !== "sintese") {
+                  return <div className="space-y-3">{selector}<p className="px-1 text-sm text-muted">{REL_ONLY_SYNTH}.</p></div>;
                 }
                 return (
                   <div className="space-y-3">
@@ -528,6 +555,14 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
             </>
           )}
 
+          {tab === "dimensoes" && (
+            <div className="space-y-3">
+              {selector}
+              {sel === REL ? <p className="px-1 text-sm text-muted">As dimensões são de cada conceito; escolha um deles acima.</p>
+                : <DimensoesView blocos={blocosOf(rAll.blocos, multi ? sel : research.term)?.blocos} onResearch={onResearch} />}
+            </div>
+          )}
+
           {tab === "interrelacoes" && (
             <>
               {selector}
@@ -537,7 +572,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                   why={rAll.orchestration?.abas.interrelacoes?.porque} sources={scopeIds} />
               ) : sel === REL ? (
                 <p className="text-sm text-muted">
-                  As interrelações são feitas por conceito. {multi?.mode === "each" ? "Escolha um deles acima." : "Esta pesquisa foi feita só sobre a relação entre os conceitos; a relação entre eles está na Compreensão."}
+                  As interrelações são feitas por conceito. {multi?.mode === "each" ? "Escolha um deles acima." : "Esta pesquisa foi feita só sobre a relação entre os conceitos; a relação entre eles está na aba Síntese."}
                 </p>
               ) : (
                 // os campos correlatos, a síntese interdisciplinar e 1 card próprio por área analisada

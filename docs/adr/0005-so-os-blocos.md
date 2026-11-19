@@ -91,6 +91,27 @@ Interdisciplinares (de 7 a 14 áreas, uma chamada com busca na web por área, es
   construtores (`run_lexical` para um termo, `run_multi.form_entrada` para cada conceito de vários), e o Caderno de
   vários conceitos sai em blocos por conceito, sem o catálogo de cards da pesquisa de um termo. Unir a base de
   entrada muda o que entra na canônica e só se decide com medição ao vivo.
+- **1.6.008:** a barra de abas em dois níveis, com os grupos na ordem do pipeline: Bases (Visão geral, Léxica,
+  Léxica expandida, Semântica, Canônica), Termo (Formas, Terminologia, Grafos), Verpon (Neologia), Vitrines
+  (Verbetes, Pensatas), Blocos (Compreensão, Interrelações), Saída (Mapa, Relatório, Caderno). As Formas antes da
+  Terminologia porque saem do Thesaurus, sem esperar a canônica; as Vitrines antes dos Blocos porque leem a base de
+  entrada, e os blocos são a última redação.
+- **1.6.009:** a Compreensão saiu da barra: cada card-receita é uma aba do grupo Blocos (ids = os dos cards), e cada
+  bloco dentro dele é um card separado. Os ids salvos `compreensao` (exibição por aba) passam a `sintese`. Na relação
+  «A e B», só a Síntese tem conteúdo (os blocos da relação não correspondem às receitas); as outras abas de card
+  ficam esmaecidas com o motivo.
+- **1.6.010:** o rótulo do item só vale nos blocos que o catálogo pede; fora deles a IA copiava a pergunta do bloco
+  («Com que técnicas?») ou inventava uma categoria («exemplos», «fenômenos»). O prompt diz isso e o código descarta o
+  resto. Na tela, o rótulo fica alinhado à margem direita do item, em vez de subtítulo de grupo.
+- **1.6.011:** aba Dimensões no grupo Blocos: uma leitura transversal dos itens pelo rótulo (o que o conceito exige,
+  mobiliza, favorece, impede; benefícios e prejuízos), em eixos declarados no frontend. Os rótulos de um bloco só
+  (veículo, tipo de relação, especialidade, natureza) ficam fora: dariam cards de um bloco, repetindo as abas dos cards.
+- **1.6.012:** nas Dimensões, um eixo por rótulo (Favorece ≠ Desenvolve, Impede ≠ Compromete, mais Efeitos neutros)
+  e os cinco veículos da Holossomatologia; só o «Exige» junta dois blocos. Sem IA nova.
+- **1.6.013:** marcas de citação que não abriam: os trechos citados só pelos blocos ou pelas sínteses dos cards não
+  entravam em `result.citations` (a conferência deles é fora do banco). O snapshot passou a exportar todo [T#] citado
+  no resultado, e o «Gerar» sob demanda grava e devolve os trechos novos. As pesquisas já gravadas não se recuperam
+  (os textos desses trechos não foram salvos).
 - **Não verificado ao vivo** na implementação (por decisão, sem custo de medição): só os testes de unidade (na 1.6.003:
   backend 607, frontend 97) e o `tsc`/`eslint`/`ruff`. A próxima medição deve conferir custo, tempo e qualidade dos blocos
   relacionais com a triagem.

@@ -1,4 +1,4 @@
-import type { Arranjos, Bloco, CardSintese, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
+import type { Arranjos, Bloco, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
 import { registerFormDisplay } from "./forms";
 import type { Triage } from "../components/porteira/concept";
@@ -156,7 +156,7 @@ export const api = {
   gerarBlocos: (id: string, term: string, blocos: string[]) =>
     fetch(`/api/research/${id}/blocos`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ term, blocos }),
-    }).then((r) => json<{ term: string; blocos: Record<string, Bloco>; sinteses: Record<string, CardSintese> }>(r)),
+    }).then((r) => json<{ term: string; blocos: Record<string, Bloco>; sinteses: Record<string, CardSintese>; citations?: Citation[] }>(r)),
   saveCaderno: (id: string, sections: string[], counts: Record<string, CadernoQty> = {}, megacons = false) =>
     fetch(`/api/research/${id}/caderno`, {
       method: "PUT",

@@ -677,9 +677,11 @@ def blocos_gerar(job_id: JobId, payload: BlocosRequest) -> dict[str, Any]:
         for key in ("blocos", "sinteses", "blocosProducao", "conferencia"):
             if payload.term in (res.get(key) or {}):
                 out.setdefault(key, {})[payload.term] = res[key][payload.term]
+        novos = arranjos.citacoes_novas(out, payload.term)  # 1.6.013: os trechos que só os blocos novos citam
+        out.setdefault("citations", []).extend(novos)
         write_json_atomic(REPORTS_DIR / job_id / "result.json", data, indent=1)
     return {"term": payload.term, "blocos": res["blocos"][payload.term],
-            "sinteses": (res.get("sinteses") or {}).get(payload.term) or {}, "registro": reg}
+            "sinteses": (res.get("sinteses") or {}).get(payload.term) or {}, "registro": reg, "citations": novos}
 
 
 class CadernoRequest(BaseModel):

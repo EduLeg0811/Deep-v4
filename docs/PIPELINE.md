@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 18/11/2026, versão 1.6.002. Este é o documento de referência do fluxo; quando ele e o código divergirem,
+**Estado:** 18/11/2026, versão 1.6.013. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões e motivos: `docs/adr/`. Vocabulário: `CONTEXT.md`.
 
 Há um tronco comum até a base canônica e, depois dela, os blocos (ADR 0004; desde a 1.6.000, ADR 0005, o único
@@ -135,6 +135,31 @@ busca na web por área, gpt-6.1-terra · médio) são desligadas no padrão: é 
 - **Grafo** (`graph.py`, aba Grafos): anéis de termos associados no corpus; o LLM só nomeia temas e descreve.
 
 ## 7. Dos cards às abas
+
+- **Barra de abas** (1.6.008, `results/TabBar.tsx`, `TAB_GROUPS`): dois níveis, na ordem do pipeline. A 1ª linha tem
+  os grupos; a 2ª, as abas do grupo da aba ativa (voltar a um grupo volta à última aba vista nele). **Bases**: Visão
+  geral, Léxica, Léxica expandida, Semântica, Canônica · **Termo**: Formas, Terminologia, Grafos · **Verpon**:
+  Neologia · **Vitrines**: Verbetes, Pensatas · **Blocos**: uma aba por card-receita (1.6.009: Síntese, Tipos e limites, Funcionamento, Manifestação, A
+  consciência, Prática, Valores, Campos), Dimensões (1.6.011), Interrelações · **Saída**: Mapa, Relatório, Caderno. Grupo sem aba presente
+  nesta pesquisa não aparece; um teste confere que toda aba está num grupo.
+- **Abas dos cards** (1.6.009, `BLOCO_TABS` em `results/shared.tsx` = `BLOCO_CARDS`; `BlocosDoCard`): a antiga
+  Compreensão virou uma aba por card, e cada bloco do card é um card próprio (a síntese do card no topo; o bloco vazio
+  com o motivo e «Gerar» quando dá). O número da aba conta os blocos com conteúdo. O Foco abre a Síntese; card
+  desligado nos Ajustes fica esmaecido. Na relação «A e B», os blocos da relação (natureza, contatos, distinções,
+  estudo) e as tabelas ficam na Síntese: eles não são os mesmos dos cards-receita.
+- **Rótulo do item** (1.6.010): só nos blocos em que o catálogo o define (`catalogo._LIMITES`: Atributologia exige/
+  mobiliza/desenvolve/compromete, Criteriologia, Efeitologia, Caracterologia, Holossomatologia, Relações…); nos outros,
+  `bloco.produce_new` o descarta. Na tela, ele vai à margem direita de cada item; os itens seguem ordenados pelo
+  rótulo, sem subtítulo (só «Áreas externas» nos Campos).
+- **Dimensões** (1.6.011, `lib/dimensoes.ts` `DIMENSOES`, `DimensoesView`): os itens dos blocos reunidos pelo rótulo,
+  entre blocos, em eixos fixos (1.6.012: um por rótulo): Exige (Atributologia e Criteriologia), Mobiliza, Favorece,
+  Desenvolve, Impede, Compromete, Benefícios, Prejuízos, Efeitos neutros (Efeitologia) e os veículos (Holossomatologia:
+  Soma, Energossoma, Psicossoma, Mentalsoma, Paracérebro). Sem IA nova; eixo vazio sai; à direita, o bloco de origem. Só por
+  conceito (na relação «A e B», não).
+- **Citações dos blocos** (1.6.013): os blocos e as sínteses dos cards conferem os [T#] contra a base deles (`verify`),
+  fora do banco; por isso `result.citations` (no snapshot) é `bank.cited` mais todo [T#] citado no resultado
+  (`citations.ids_in`). O «Gerar» sob demanda acrescenta os trechos que só ele cita (`arranjos.citacoes_novas`) e a
+  tela os soma ao mapa (`useAddCitations`). Sem isso, a marca de um trecho citado só pelos blocos saía como texto.
 
 - **Cards do registro** (`cards.py`): cada card declara aba, tipo, o que lê, a seleção, o executor, as conferências
   e o Ajuste, e (1.6.005) a apresentação: título, tom, ícone e o resumo do pedido. É a fonte única: a ordem dos cards

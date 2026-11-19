@@ -1,0 +1,45 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { groupOf, groupTabs, TAB_GROUPS, TabBar, type TabSpec } from "./TabBar";
+import type { Tab } from "./shared";
+
+// todas as abas de `Tab` (results/shared.tsx): uma aba fora dos grupos sumiria da barra
+const ALL: Record<Tab, true> = {
+  geral: true, mapa: true, sintese: true, tipos_limites: true, funcionamento: true, manifestacao: true, consciencia: true,
+  pratica: true, valores: true, campos_blocos: true, dimensoes: true, interrelacoes: true, terminologia: true, neo: true, lexica: true,
+  expandida: true, semantica: true, base: true, formas: true, verbetes: true, pensatas: true, grafo: true,
+  relatorio: true, caderno: true,
+};
+
+describe("grupos da barra (1.6.008)", () => {
+  it("cada aba está em um grupo só, na ordem do pipeline", () => {
+    const listed = TAB_GROUPS.flatMap((g) => g.tabs);
+    expect(new Set(listed).size).toBe(listed.length);
+    expect([...listed].sort()).toEqual((Object.keys(ALL) as Tab[]).sort());
+    expect(TAB_GROUPS.map((g) => g.id)).toEqual(["bases", "termo", "verpon", "vitrines", "blocos", "saida"]);
+    expect(groupOf("interrelacoes")).toBe("blocos");
+  });
+
+  it("sem as abas ausentes, o grupo vazio some e a ordem é a do grupo", () => {
+    const t = (id: Tab): TabSpec => ({ id, label: id, icon: null, tone: "sky" });
+    const out = groupTabs([t("caderno"), t("grafo"), t("formas"), t("geral")]);
+    expect(out.map((g) => [g.id, g.tabs.map((x) => x.id)])).toEqual([
+      ["bases", ["geral"]], ["termo", ["formas", "grafo"]], ["saida", ["caderno"]],
+    ]);
+  });
+});
+
+describe("barra em dois níveis", () => {
+  it("mostra os grupos e só as abas do grupo da aba ativa", () => {
+    const t = (id: Tab, label: string): TabSpec => ({ id, label, icon: null, tone: "sky" });
+    const html = renderToStaticMarkup(
+      <TabBar tabs={[t("geral", "Visão geral"), t("lexica", "Léxica"), t("formas", "Formas"), t("terminologia", "Terminologia"),
+        t("relatorio", "Relatório")]} tab="formas" onTab={() => {}} graphState={null} mode="cards" onMode={() => {}} />,
+    );
+    for (const g of ["Bases", "Termo", "Saída"]) expect(html).toContain(`>${g}<`);
+    expect(html).not.toContain(">Verpon<"); // grupo sem abas nesta pesquisa
+    expect(html).toContain(">Formas<");
+    expect(html).toContain(">Terminologia<");
+    expect(html).not.toContain(">Léxica<"); // de outro grupo: só na 2ª linha dele
+  });
+});

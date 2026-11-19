@@ -184,3 +184,17 @@ def test_teto_e_limite_e_citacao_so_do_que_vem_da_base():
     for rem in (prompts.CITE_REMINDER, prompts.CITE_REMINDER_JSON):
         assert "que vem da base" in rem and "fica sem citação" in rem
     assert "1 a 10 itens" in prompts.JSON_CARDS["especialidades"]["fields"]
+
+
+def test_snapshot_exporta_os_trechos_citados_so_pelos_blocos():
+    """1.6.013: os blocos conferem as citações fora do banco; o trecho citado só por eles abre na tela."""
+    from app.citations import ids_in
+    job = pipeline.Job("x", {})
+    job.bank = CitationBank()
+    for i in range(1, 4):
+        job.bank.add("LO", {"row": i, "title": f"t{i}", "text": f"texto {i}"}, "lo")
+    job.bank.check("dito [T1]")  # pelo banco (Foco, Neologia…)
+    job.result["blocos"] = {"x": {"definologia": {"itens": [{"texto": "é [T2]", "citacoes": ["T2"]}]}}}
+    job.result["sinteses"] = {"x": {"sintese": {"texto": "card [T3, T9]"}}}  # T9: fora do banco, não sai
+    assert {c["id"] for c in job.snapshot()["result"]["citations"]} == {"T1", "T2", "T3"}
+    assert ids_in({"citations": [{"id": "T5"}], "a": ["T6", "não T7"]}) == {"T6"}

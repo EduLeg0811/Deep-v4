@@ -13,13 +13,19 @@ const TAB_INTRO: Partial<Record<Tab, { title: string; text: string }>> = {
     title: "Mapa didático do conceito",
     text: "Visão geral visual, interativa e integrada dos cards gerados, organizada em eixos didáticos para facilitar o estudo e a compreensão na Conscienciologia. Clique nos eixos do diagrama ou expanda qualquer item para ver detalhes e citações.",
   },
-  compreensao: {
-    title: "Compreensão do conceito",
-    text: "Os cards montados dos blocos, cada bloco com a sua base de trechos: o núcleo (definição, características, contextos), a dinâmica, as manifestações, os casos, os valores, os limites (desambiguação e antonímia) e as ligações. Cada afirmação aponta o trecho [T#] que a sustenta.",
-  },
+  // 1.6.009: uma aba por card de blocos; cada bloco é um card, com a sua base de trechos e o [T#] de cada afirmação
+  sintese: { title: "Síntese do conceito", text: "O Foco da pesquisa, a síntese e os blocos do núcleo: Definologia, Caracterologia e Relações. Cada afirmação aponta o trecho [T#] que a sustenta." },
+  tipos_limites: { title: "Tipos e limites", text: "As modalidades do conceito (Taxologia), o que ele não é (Desambiguação) e os opostos (Antonimologia)." },
+  funcionamento: { title: "Como funciona", text: "Os critérios (Criteriologia) e os efeitos (Efeitologia) do conceito." },
+  manifestacao: { title: "Manifestação", text: "Como o conceito aparece no soma e nos veículos (Holossomatologia) e nos parafatos (Parafatologia)." },
+  consciencia: { title: "A consciência", text: "O que o conceito exige, mobiliza, desenvolve e compromete na consciência (Atributologia)." },
+  pratica: { title: "Prática", text: "As técnicas (Paratecnologia), os exemplos (Exemplologia) e as perguntas de autopesquisa." },
+  valores: { title: "Valores", text: "A terapêutica (Terapeuticologia), a ética (Cosmoeticologia) e a assistência (Interassistenciologia)." },
+  campos_blocos: { title: "Campos", text: "As especialidades da Conscienciologia que tratam o conceito; as áreas externas vêm da aba Interrelações." },
+  dimensoes: { title: "Dimensões do conceito", text: "Os itens dos blocos reunidos pelo rótulo, entre blocos: o que o conceito exige, mobiliza, favorece, desenvolve, impede ou compromete; os benefícios, prejuízos e efeitos neutros; e os veículos da consciência (soma, energossoma, psicossoma, mentalsoma, paracérebro). À direita, o bloco de onde cada item veio." },
   interrelacoes: {
     title: "O conceito no corpus da Conscienciologia",
-    text: "Como o conceito se liga a outros campos: as especialidades da Conscienciologia que o tratam e as áreas de outras disciplinas com que dialoga (as relações conceituais estão na aba Compreensão).",
+    text: "Como o conceito se liga a outros campos: as especialidades da Conscienciologia que o tratam e as áreas de outras disciplinas com que dialoga (as relações conceituais estão na aba Síntese).",
   },
   terminologia: {
     title: "Análise lexicológica",

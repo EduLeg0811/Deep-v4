@@ -207,6 +207,30 @@ class CitationBank:
         with self._lock:
             return [dict(x) for x in self._items if only is None or x["id"] in only]
 
+_LONE_ID = re.compile(r"T\d+")
+
+
+def ids_in(obj: Any) -> set[str]:
+    """1.6.013: todo [T#] citado em qualquer texto do resultado (e as listas «citacoes»). Os blocos e as sínteses dos
+    cards conferem as citações contra a base deles (`verify`), fora do banco: sem isto, os trechos só deles ficavam
+    fora de `result.citations`, e a marca na tela não abria (texto, não botão)."""
+    out: set[str] = set()
+    stack = [obj]
+    while stack:
+        x = stack.pop()
+        if isinstance(x, str):
+            if _LONE_ID.fullmatch(x):
+                out.add(x)
+            elif "[" in x:
+                for m in CITE_RE.finditer(x):
+                    out.update(f"T{n}" for n in _ID_RE.findall(m.group(1)))
+        elif isinstance(x, dict):
+            stack.extend(v for k, v in x.items() if k != "citations")
+        elif isinstance(x, (list, tuple)):
+            stack.extend(x)
+    return out
+
+
 def head(x: dict[str, Any]) -> str:
     crows = x.get("contextRows")
     span_note = ""

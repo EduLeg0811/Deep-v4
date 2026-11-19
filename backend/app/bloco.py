@@ -153,7 +153,8 @@ Regras:
   trechos) no fim do "texto". Nada de conhecimento de fora, nada inventado.
 - "titulo": expressão curta (2 a 8 palavras), com letra maiúscula inicial; "texto": uma ou duas frases, começando com
   letra minúscula; "tipo": "definicao", "descricao", "orientacao" ou "interpretacao" (no máximo 2 por bloco);
-  "rotulo": o que o bloco pede (dito abaixo), ou vazio.
+  "rotulo": só nos blocos que dizem «Rótulo: …» abaixo, um dos valores pedidos ali; nos outros, vazio (não repita
+  a pergunta do bloco nem invente uma categoria).
 - Até {itens} itens por bloco, do mais ao menos importante: o teto é limite, não meta. Vazio é melhor que fraco: sem
   nada próprio do bloco na base, devolva a lista vazia.
 - Um item não se repete em dois blocos.
@@ -294,7 +295,9 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
         for b in ids_on:
             got = data.get(b) or {}
             valid = set(bases[b])
-            its = [x for x in (item(i.get("titulo"), i.get("texto"), str(i.get("tipo")), "novo", valid, i.get("rotulo"))
+            pede = bool(POR_ID[b].rotulo)  # 1.6.010: rótulo só onde o catálogo o define (fora dele, a IA copiava a pergunta)
+            its = [x for x in (item(i.get("titulo"), i.get("texto"), str(i.get("tipo")), "novo", valid,
+                                    i.get("rotulo") if pede else "")
                                for i in got.get("itens") or []) if x]
             interp = [x for x in its if x["tipo"] == "interpretacao"][INTERPRETACAO_MAX:]
             its = [x for x in its if x not in interp]

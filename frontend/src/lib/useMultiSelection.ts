@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { RELATION_TAB } from "../components/ConceptTabs";
 import { seedThesaurus } from "../components/ThesaurusView";
 import { lexKey } from "../components/results/lexical";
-import type { Tab } from "../components/results/shared";
+import { isBlocoTab, type Tab } from "../components/results/shared";
 import { partOf } from "./conceito";
 import { NO_SOURCES } from "./config";
 import { termRegex } from "./text";
@@ -26,12 +26,14 @@ export function useMultiSelection(
   const relHasParas = !!rAll.relation?.sources?.length;
   const relAvail = !!multi && (
     multi.mode === "relation"
-    || (tab === "terminologia" || tab === "neo" || tab === "interrelacoes"
+    || (tab === "terminologia" || tab === "neo" || tab === "interrelacoes" || tab === "dimensoes"
       ? false
       : tab === "lexica" || tab === "geral"
         ? relHasParas || relRunning
-        : tab === "compreensao"
+        : tab === "sintese"  // 1.6.009: a relação mora na aba Síntese; os outros cards são de cada conceito
           ? relHasText || relRunning
+          : isBlocoTab(tab)
+          ? false
           : true)
   );
 

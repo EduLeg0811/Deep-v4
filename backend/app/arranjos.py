@@ -213,6 +213,17 @@ def merge_bloco(store: dict[str, Any], bid: str, novo: dict[str, Any]) -> None:
         cur["sintese"] = novo["sintese"]
 
 
+def citacoes_novas(res: dict[str, Any], term: str) -> list[dict[str, Any]]:
+    """1.6.013: os trechos da canônica do conceito que os blocos e as sínteses dele citam e ainda não estão em
+    `result.citations` (o «Gerar» sob demanda redige fora do banco da pesquisa): sem eles, a marca não abre."""
+    from .citations import ids_in
+
+    have = {c.get("id") for c in res.get("citations") or []}
+    need = ids_in([(res.get("blocos") or {}).get(term), (res.get("sinteses") or {}).get(term)]) - have
+    canon = (schema.conceito(res, term).get("canon") or {}).get("items") or []
+    return [dict(c) for c in canon if c.get("id") in need]
+
+
 def gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
     """Redige `ids` do conceito com a ficha guardada (sem a pergunta de pertinência: quem pede já decidiu), funde em
     `result.blocos[term]` e refaz a síntese dos cards que usam esses blocos. Muda `data` no lugar; devolve o registro.

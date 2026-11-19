@@ -1,5 +1,12 @@
 
-export type Tab = "geral" | "mapa" | "compreensao" | "interrelacoes" | "terminologia" | "neo" | "lexica" | "expandida" | "semantica" | "base" | "formas" | "verbetes" | "pensatas" | "grafo" | "relatorio" | "caderno";
+/** 1.6.009: a Compreensão virou uma aba por card de blocos (os ids de lib/tabs BLOCO_CARDS e de backend
+ *  arranjos.CARDS, no grupo Blocos da barra). */
+export const BLOCO_TABS = ["sintese", "tipos_limites", "funcionamento", "manifestacao", "consciencia", "pratica", "valores",
+  "campos_blocos"] as const;
+export type BlocoTab = (typeof BLOCO_TABS)[number];
+export const isBlocoTab = (t: string): t is BlocoTab => (BLOCO_TABS as readonly string[]).includes(t);
+
+export type Tab = BlocoTab | "dimensoes" | "geral" | "mapa" | "interrelacoes" | "terminologia" | "neo" | "lexica" | "expandida" | "semantica" | "base" | "formas" | "verbetes" | "pensatas" | "grafo" | "relatorio" | "caderno";
 
 export function metaParts(meta: { key: string; label: string; value: string }[], skip: string[] = []) {
   return meta

@@ -141,8 +141,8 @@ export function mapAxes(blocos: Record<string, Bloco> | undefined, mods: Record<
       subtitle: "Propriedades nucleares e âmbitos de aplicação",
       tone: "sky",
       icon: Layers,
-      tabTarget: "compreensao",
-      tabLabel: "Ver na Compreensão",
+      tabTarget: "sintese",
+      tabLabel: "Ver em Síntese",
       items: e2,
     },
     {
@@ -151,8 +151,8 @@ export function mapAxes(blocos: Record<string, Bloco> | undefined, mods: Record<
       subtitle: "O que predispõe, o que decorre e o que bloqueia",
       tone: "indigo",
       icon: Award,
-      tabTarget: "compreensao",
-      tabLabel: "Ver na Compreensão",
+      tabTarget: "consciencia",
+      tabLabel: "Ver em A consciência",
       items: e3,
     },
     {
@@ -161,8 +161,8 @@ export function mapAxes(blocos: Record<string, Bloco> | undefined, mods: Record<
       subtitle: "Parafatos, exemplos práticos e perguntas diagnósticas",
       tone: "teal",
       icon: Briefcase,
-      tabTarget: "compreensao",
-      tabLabel: "Ver na Compreensão",
+      tabTarget: "pratica",
+      tabLabel: "Ver em Prática",
       items: e4,
     },
     {
@@ -171,8 +171,8 @@ export function mapAxes(blocos: Record<string, Bloco> | undefined, mods: Record<
       subtitle: "O que não é, nuances e vieses com termos vizinhos",
       tone: "rose",
       icon: GitCompareArrows,
-      tabTarget: "compreensao",
-      tabLabel: "Ver na Compreensão",
+      tabTarget: "tipos_limites",
+      tabLabel: "Ver em Tipos e limites",
       items: e5,
     },
     {

@@ -19,7 +19,7 @@ from typing import Any, Callable
 
 from . import cards as cards_mod, durations, schema
 from . import mainserver as ms  # noqa: F401  (testes e módulos antigos acessam pipeline.ms)
-from .citations import CitationBank
+from .citations import CitationBank, ids_in
 from .config import DEFAULTS, MAX_CONCURRENT_JOBS, REPORTS_DIR
 from .research import EARLY_GRAPHS, ResearchRun
 from .run_common import REPORT_TYPICAL_MS
@@ -233,7 +233,8 @@ class Job:
         if full:
             snap["result"] = self._copy_result()
             if self.bank is not None:
-                snap["result"]["citations"] = self.bank.export(self.bank.cited)
+                # 1.6.013: também os [T#] que os blocos e as sínteses citam (conferidos fora do banco)
+                snap["result"]["citations"] = self.bank.export(self.bank.cited | ids_in(snap["result"]))
         return snap
 
     def snapshot_json(self, full: bool = True) -> str:
