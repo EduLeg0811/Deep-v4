@@ -116,6 +116,9 @@ Interdisciplinares (de 7 a 14 áreas, uma chamada com busca na web por área, es
   Antes, a Síntese era fixa e a lista vazia queria dizer «todos», e uma pesquisa só de vitrines pagava o núcleo.
 - **1.6.015:** nos Ajustes, o grupo «Compreensão» virou «Blocos» (o nome do grupo na barra), com o cabeçalho do Ajuste
   «Abas» (contagem e Todos / Nenhum); a lista das abas «sempre» não traz mais a Compreensão.
+- **1.6.016:** pesquisa só de vitrines com Blocos › Nenhum (paracérebro, 19/11): a etapa Seções saía como erro
+  («0/0 seções», nenhuma seção a fazer) e a dos blocos dizia «sem base canônica». Agora: Seções «pulada» com o motivo,
+  e os blocos «desligados nos Ajustes». A etapa «Compreensão» do painel de progresso virou «Blocos».
 - **Não verificado ao vivo** na implementação (por decisão, sem custo de medição): só os testes de unidade (na 1.6.003:
   backend 607, frontend 97) e o `tsc`/`eslint`/`ruff`. A próxima medição deve conferir custo, tempo e qualidade dos blocos
   relacionais com a triagem.

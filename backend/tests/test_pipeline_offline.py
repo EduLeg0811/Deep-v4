@@ -301,3 +301,14 @@ def test_cada_conceito_segue_o_caminho_do_termo_simples(tmp_path, monkeypatch):
     assert set(job.result.get("blocos") or {}) <= {"Paradireito", "Cosmoética"} and cosmo["glossary"]
 
 
+
+
+def test_so_vitrines_e_sem_blocos_nao_marca_erro(tmp_path, monkeypatch):
+    """1.6.016: sem Terminologia e Neologia, as Seções ficam sem nada a fazer (não é erro); com Blocos › Nenhum, a
+    etapa dos blocos diz que foram desligados (não «sem base»)."""
+    job = _run(tmp_path, monkeypatch, FakeMS(), tabs=["verbetes", "pensatas"], cardsBlocos=["nenhum"])
+    assert job.status == "done", job.error
+    st = {s["id"]: s for s in job.steps}
+    assert st["modulos"]["status"] == "skipped", st["modulos"]
+    assert st["blocos"]["status"] == "skipped" and "Nenhum" in st["blocos"]["detail"]
+    assert not any((job.result.get("blocos") or {}).values())

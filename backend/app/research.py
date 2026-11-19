@@ -12,7 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
-from . import arranjos, bases, conferencia, bloco, cards as cards_mod, durations, glossary, orchestrator, rare, blocos_run
+from . import arranjos, bases, conferencia, bloco, cards as cards_mod, durations, glossary, orchestrator, planejador, rare, blocos_run
 from .prompts import MODULE_ORDER
 from . import mainserver as ms
 from .citations import CitationBank
@@ -224,7 +224,8 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
                          if b.get("itens") or b.get("markdown"))
             self.job.step("blocos", "done", f"{cheios} blocos com conteúdo")
         elif not any(s["id"] == "blocos" and s["status"] != "pending" for s in self.job.steps):
-            self.job.step("blocos", "skipped", "Sem base canônica para os blocos")
+            self.job.step("blocos", "skipped", "Desligados nos Ajustes (Blocos › Nenhum)" if not planejador.plano(self.st)["blocos"]
+                          else "Sem base canônica para os blocos")
         bloco.capture_finais(self)  # fase 6d: a Etimologia conscienciológica e o apoio (vitrines) como blocos
         bloco.scrub(self.r)  # fase 4a: o JSON dos cards fica só em result.blocos
         self.pool.shutdown(wait=False)

@@ -488,8 +488,11 @@ class ConceptSteps:
             errors = [m["label"] for m in r["modules"].values() if m["error"]]
             if not errors:
                 durations.record(sections_key, 1000 * (time.perf_counter() - self.sections_t0))
-            job.step("modulos", "error" if len(errors) == len(self.order) else "done",
-                     f"{len(self.order) - len(errors)}/{len(self.order)} seções" + (f" · falhas: {', '.join(errors)}" if errors else ""))
+            if not self.order:  # 1.6.016: nenhuma seção nesta pesquisa (Terminologia e Neologia desligadas): não é erro
+                job.step("modulos", "skipped", "Nenhuma seção nesta pesquisa (abas desligadas nos Ajustes)")
+            else:
+                job.step("modulos", "error" if len(errors) == len(self.order) else "done",
+                         f"{len(self.order) - len(errors)}/{len(self.order)} seções" + (f" · falhas: {', '.join(errors)}" if errors else ""))
             return focus
 
         spool = ms.ContextPool(max_workers=3, thread_name_prefix=f"dr-sections-{job.id[-6:]}")

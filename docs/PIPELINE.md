@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 18/11/2026, versão 1.6.015. Este é o documento de referência do fluxo; quando ele e o código divergirem,
+**Estado:** 18/11/2026, versão 1.6.016. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões e motivos: `docs/adr/`. Vocabulário: `CONTEXT.md`.
 
 Há um tronco comum até a base canônica e, depois dela, os blocos (ADR 0004; desde a 1.6.000, ADR 0005, o único

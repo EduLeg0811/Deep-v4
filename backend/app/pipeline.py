@@ -44,7 +44,7 @@ STEPS = [
     ("lexica", "Busca léxica no corpus"),
     ("canonica", "Base canônica"),
     ("modulos", "Seções"),
-    ("blocos", "Compreensão"),  # 1.6.000: a ficha, os lotes, a conferência e a síntese (blocos_run.py)
+    ("blocos", "Blocos"),  # 1.6.016: antes «Compreensão»; 1.6.000: a ficha, os lotes, a conferência e a síntese (blocos_run.py)
     ("semantica", "Busca semântica"),
     ("tesauro", "Thesaurus: formas e relações"),
     ("neologia", "Neologia: o termo no corpus"),
