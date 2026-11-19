@@ -7,7 +7,7 @@ import type { Settings } from "./types";
 export type ChoiceTab = "mapa" | "caderno" | "neo" | "terminologia" | "verbetes" | "pensatas" | "grafo";
 
 export const ESSENTIAL_TABS: { id: string; label: string }[] = [
-  { id: "geral", label: "Visão geral" }, { id: "compreensao", label: "Compreensão" }, { id: "lexica", label: "Busca léxica" },
+  { id: "geral", label: "Visão geral" }, { id: "lexica", label: "Busca léxica" },
   { id: "expandida", label: "Léxica expandida" },
   { id: "semantica", label: "Busca semântica" }, { id: "base", label: "Canônica" },
   { id: "formas", label: "Formas" }, { id: "relatorio", label: "Relatório" },

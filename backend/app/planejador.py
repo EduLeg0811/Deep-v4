@@ -26,10 +26,21 @@ PERT_CHARS = 500
 NUNCA_PULA = frozenset({"definologia"})
 
 
+NENHUM = "nenhum"  # 1.6.014: `cardsBlocos` = ["nenhum"] desliga os blocos (sem ficha, sem lotes, sem sínteses)
+
+
+def nenhum(st: dict[str, Any]) -> bool:
+    """Os blocos desligados nos Ajustes (Blocos › Nenhum)."""
+    return st.get("cardsBlocos") == [NENHUM]
+
+
 def cards_do_plano(st: dict[str, Any]) -> list[str]:
     """Os cards da Compreensão nesta pesquisa: os escolhidos em `cardsBlocos` (com a Síntese sempre, porque a definição
-    nuclear é a lente dos outros) ou, vazio, o arranjo inteiro."""
+    nuclear é a lente dos outros) ou, vazio, o arranjo inteiro. Com «nenhum», nada; na relação «A e B», a Síntese de
+    cada conceito mesmo assim (a Relação e as Tabelas leem o núcleo dela)."""
     explicit = st.get("cardsBlocos")
+    if nenhum(st):
+        return ["sintese"] if st.get("multiMode") == "relation" else []
     if isinstance(explicit, list) and explicit:
         return list(dict.fromkeys(["sintese", *(c for c in explicit if c in POR_CARD)]))
     return list(POR_ARRANJO["compreensao_blocos"].cards)

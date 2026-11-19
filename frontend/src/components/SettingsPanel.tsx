@@ -48,7 +48,7 @@ const ROLE_BY_ID = Object.fromEntries(AI_ROLES.map((r) => [r.id, r])) as Record<
 const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; info: string }[] =
   AI_ROLES.map((r) => ({ id: r.id, name: r.name, roles: [r.id], info: r.info }));
 
-/** Ajuste «Abas» (1.5.039): quais abas a pesquisa produz, além das essenciais (a Compreensão sai sempre); desmarcar
+/** Ajuste «Abas» (1.5.039): quais abas a pesquisa produz, além das essenciais (os Blocos têm o Ajuste deles); desmarcar
  *  uma aba poupa as chamadas à IA e a carga dela. */
 function TabsChoice({ value, onChange }: { value: ChoiceTab[]; onChange: (v: ChoiceTab[]) => void }) {
   const on = new Set(value);
@@ -84,34 +84,49 @@ function TabsChoice({ value, onChange }: { value: ChoiceTab[]; onChange: (v: Cho
   );
 }
 
-/** A Compreensão (1.6.000, ADR 0005): os cards montados dos blocos, escolhidos um a um. Cada card desmarcado poupa os
+/** Os Blocos (1.6.000, ADR 0005; 1.6.015: antes «Compreensão»): os cards montados dos blocos, escolhidos um a um. Cada card desmarcado poupa os
  *  lotes dos blocos dele, e o bloco pode ser gerado depois, na própria aba. */
+/** 1.6.014: `cardsBlocos` = ["nenhum"] desliga os blocos (backend planejador.NENHUM). */
+export const CARDS_NENHUM = "nenhum";
+
 function CardsChoice({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const all = BLOCO_CARDS.map((c) => c.id);
-  const on = new Set(value.length ? value : all);
+  const none = value.length === 1 && value[0] === CARDS_NENHUM;
+  const on = new Set(none ? [] : ["sintese", ...(value.length ? value : all)]);  // a Síntese, fixa fora do «Nenhum»
   const flip = (id: string) => {
     const next = all.filter((c) => (c === id ? !on.has(c) : on.has(c)));
     onChange(next.length === all.length ? [] : next);  // todos = vazio (o padrão)
   };
+  // 1.6.015: o mesmo cabeçalho do Ajuste «Abas» (contagem à esquerda, Todos / Nenhum à direita)
+  const btn = "rounded-md px-1.5 py-0.5 text-[11px] text-[var(--tone)] hover:bg-[var(--tone-bg)] disabled:opacity-40";
   return (
-    <div className="space-y-1">
-      <ul className="space-y-0.5" aria-label="Cards da Compreensão">
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11.5px] text-muted">{on.size} de {all.length} marcados</span>
+        <span className="flex gap-1">
+          <button type="button" className={btn} disabled={value.length === 0} onClick={() => onChange([])}>Todos</button>
+          <button type="button" className={btn} disabled={none} onClick={() => onChange([CARDS_NENHUM])}>Nenhum</button>
+        </span>
+      </div>
+      <ul className="space-y-0.5" aria-label="Cards dos blocos">
         {BLOCO_CARDS.map((c) => (
           <li key={c.id}>
-            <label className={cx("flex items-start gap-2 rounded-md px-1 py-0.5", c.fixed ? "" : "cursor-pointer hover:bg-[var(--tone-bg)]/50")}>
-              <input type="checkbox" checked={c.fixed || on.has(c.id)} disabled={c.fixed} onChange={() => flip(c.id)}
+            <label className={cx("flex items-start gap-2 rounded-md px-1 py-0.5", c.fixed && !none ? "" : "cursor-pointer hover:bg-[var(--tone-bg)]/50")}>
+              <input type="checkbox" checked={c.fixed ? !none : on.has(c.id)} disabled={c.fixed && !none}
+                onChange={() => (c.fixed ? onChange([c.id]) : none ? onChange([c.id]) : flip(c.id))}
                 className="mt-[3px] accent-[var(--tone)]" />
               <span className="min-w-0 text-[12.5px] leading-snug">
                 <span className="text-ink">{c.label}</span>
-                <span className="block text-[11px] text-muted">{c.fixed ? `${c.hint} · sempre (a lente dos outros)` : c.hint}</span>
+                <span className="block text-[11px] text-muted">{c.fixed && !none ? `${c.hint} · sempre (a lente dos outros)` : c.hint}</span>
               </span>
             </label>
           </li>
         ))}
       </ul>
-      <p className="px-1 text-[11px] leading-snug text-muted">
-        Etimologia, Sinônimos, Terminologia e Remissiologia vêm das abas Terminologia, Neologia, Verbetes e Pensatas, sem
-        custo próprio. Um card desmarcado pode ser gerado depois, na própria aba.
+      <p className="text-[11px] leading-snug text-muted">
+        {none
+          ? "Sem blocos: nem a ficha do trecho nem os cards (o Foco, o Mapa e as relações do Grafo ficam sem eles; na relação «A e B», a Síntese de cada conceito sai mesmo assim). Para gerar depois, refaça a pesquisa."
+          : "Etimologia, Sinônimos, Terminologia e Remissiologia vêm das abas Terminologia, Neologia, Verbetes e Pensatas, sem custo próprio. Um card desmarcado pode ser gerado depois, na própria aba."}
       </p>
     </div>
   );
@@ -580,11 +595,11 @@ export function SettingsPanel({
       </Group>
 
       <Group tone="lav" icon={<Brain size={11} />}
-        title={`Compreensão · ${(settings.cardsBlocos?.length || BLOCO_CARDS.length)}/${BLOCO_CARDS.length} cards`} {...gp("comp")}>
+        title={`Blocos · ${settings.cardsBlocos?.[0] === CARDS_NENHUM ? 0 : new Set(["sintese", ...(settings.cardsBlocos?.length ? settings.cardsBlocos : BLOCO_CARDS.map((c) => c.id))]).size}/${BLOCO_CARDS.length}`} {...gp("comp")}>
         <CardsChoice value={settings.cardsBlocos ?? []} onChange={(v) => set("cardsBlocos", v)} />
         <Switch
           label="Relações Interdisciplinares"
-          info="Áreas do conhecimento fora da Conscienciologia (3 a 6), cada uma pesquisada com busca na internet: a etapa mais cara e demorada da pesquisa. Desligadas no padrão; ligadas, saem na aba Interrelações e nos Campos da Compreensão. Modelo e esforço em Modelos e esforços."
+          info="Áreas do conhecimento fora da Conscienciologia (3 a 6), cada uma pesquisada com busca na internet: a etapa mais cara e demorada da pesquisa. Desligadas no padrão; ligadas, saem na aba Interrelações e no card Campos dos Blocos. Modelo e esforço em Modelos e esforços."
           checked={settings.interdisciplinar ?? false}
           onChange={(v) => set("interdisciplinar", v)}
         />
@@ -619,13 +634,13 @@ export function SettingsPanel({
           <Row label="Corte da nota (1–10)" info="Nota contínua da IA: quanto o parágrafo acrescenta sobre o conceito (definição, taxologias/tipos, escalas, critérios, técnicas, repercussões, contrastes). Abaixo do corte o trecho fica de fora, mesmo que a base fique menor; o piso mínimo real do sistema é 1,5 (quem só menciona o termo sai sempre, portanto 1 equivale a 1,5). O padrão 2 aceita casos limítrofes na entrada para que os filtros finos de blocos, sistematização e síntese façam a seleção depois. O verbete, as definições do glossário, cabeçalhos estruturados sobre o termo e as fórmulas «Termo: …» entram sem corte. Vale também para a base da relação e para a aba Busca semântica.">
             <Stepper value={Math.max(1, settings.aiCanonCut ?? 2)} min={1} max={10} onChange={(v) => set("aiCanonCut", v)} />
           </Row>
-          <Row label="Trechos na base" info="Teto da base canônica (aba Canônica), com mínimo por obra e por aspecto, e com parte do teto para cada camada do léxico (família 25%, vizinhança 15%); o verbete e o glossário entram fixos. Os blocos da Compreensão leem a base que a ficha do trecho dá a cada um (a Desambiguação, a Antonimologia e a Autopesquisa, a base temática que a triagem tira desta base). Teto maior dá mais trechos à ficha e à triagem e encarece a pesquisa. Cada vaga vai para a nota menos a semelhança com os trechos que já entraram: o que diz algo novo passa à frente da paráfrase. Com vários conceitos, a canônica da relação segue o mesmo teto; a base do card da Relação (até 60 parágrafos conjuntos e 10 de cada conceito) é fixa no registro dos cards.">
+          <Row label="Trechos na base" info="Teto da base canônica (aba Canônica), com mínimo por obra e por aspecto, e com parte do teto para cada camada do léxico (família 25%, vizinhança 15%); o verbete e o glossário entram fixos. Os blocos leem a base que a ficha do trecho dá a cada um (a Desambiguação, a Antonimologia e a Autopesquisa, a base temática que a triagem tira desta base). Teto maior dá mais trechos à ficha e à triagem e encarece a pesquisa. Cada vaga vai para a nota menos a semelhança com os trechos que já entraram: o que diz algo novo passa à frente da paráfrase. Com vários conceitos, a canônica da relação segue o mesmo teto; a base do card da Relação (até 60 parágrafos conjuntos e 10 de cada conceito) é fixa no registro dos cards.">
             <Stepper value={settings.aiCanon ?? 400} min={10} max={2000} step={10} onChange={(v) => set("aiCanon", v)} />
           </Row>
         </Group>
 
         <Group tone="sage" icon={<PenLine size={11} />} title="Redação" {...gp("writing")}>
-          <Row label="Itens por lista" info="Teto de itens de cada bloco da Compreensão. É teto, não meta: só entra item que a base do bloco sustenta.">
+          <Row label="Itens por lista" info="Teto de itens de cada bloco. É teto, não meta: só entra item que a base do bloco sustenta.">
             <Stepper value={settings.compItems ?? 12} min={4} max={30} onChange={(v) => set("compItems", v)} />
           </Row>
           <SubHead title="Vários conceitos" />
@@ -711,7 +726,7 @@ export function SettingsPanel({
         })}
         <p className="text-[11px] leading-snug text-muted">
           A Decisions API (notas, triagens, perguntas fechadas e a ficha dos trechos) usa o gpt-6-luna, fixo no
-          MainServer. Na Compreensão (os blocos), a 2ª etapa da ficha usa o gpt-6.1-terra · baixo e a síntese dos
+          MainServer. Nos Blocos, a 2ª etapa da ficha usa o gpt-6.1-terra · baixo e a síntese dos
           cards o gpt-6-luna, calibrados na medição; os lotes seguem o nível Rápido.
         </p>
       </Group>

@@ -112,6 +112,10 @@ Interdisciplinares (de 7 a 14 áreas, uma chamada com busca na web por área, es
   entravam em `result.citations` (a conferência deles é fora do banco). O snapshot passou a exportar todo [T#] citado
   no resultado, e o «Gerar» sob demanda grava e devolve os trechos novos. As pesquisas já gravadas não se recuperam
   (os textos desses trechos não foram salvos).
+- **1.6.014:** os blocos podem ser desligados (Ajustes › Compreensão › Nenhum): sem ficha, sem lotes, sem sínteses.
+  Antes, a Síntese era fixa e a lista vazia queria dizer «todos», e uma pesquisa só de vitrines pagava o núcleo.
+- **1.6.015:** nos Ajustes, o grupo «Compreensão» virou «Blocos» (o nome do grupo na barra), com o cabeçalho do Ajuste
+  «Abas» (contagem e Todos / Nenhum); a lista das abas «sempre» não traz mais a Compreensão.
 - **Não verificado ao vivo** na implementação (por decisão, sem custo de medição): só os testes de unidade (na 1.6.003:
   backend 607, frontend 97) e o `tsc`/`eslint`/`ruff`. A próxima medição deve conferir custo, tempo e qualidade dos blocos
   relacionais com a triagem.

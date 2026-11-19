@@ -247,10 +247,14 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   // clicável. 1.5.039: o Caderno desligado sai sob demanda, na aba; na Relação da consulta «A e B», a Compreensão e as
   // Interrelações mostram a relação, que sai sempre
   const disabled = ALL_TABS.filter((t) => !tabOn(t, research.settings) && t !== "caderno") as Tab[];
-  // 1.6.009: cards dos blocos desligados nos Ajustes (› Compreensão · cards; vazio = todos; a Síntese sai sempre)
+  // 1.6.009: cards dos blocos desligados nos Ajustes (› Blocos; vazio = todos; a Síntese sai sempre);
+  // 1.6.014: «Nenhum» desliga todos (na relação «A e B», a Síntese de cada conceito segue)
   const cardsOn = research.settings.cardsBlocos ?? [];
-  const blocoOff = (id: Tab): string | undefined => !isBlocoTab(id) || id === "sintese" ? undefined
-    : cardsOn.length && !cardsOn.includes(id) ? "Card desligado nesta pesquisa (Ajustes › Compreensão · cards)"
+  const semBlocos = cardsOn.length === 1 && cardsOn[0] === "nenhum" && multi?.mode !== "relation";
+  const blocoOff = (id: Tab): string | undefined => semBlocos && (isBlocoTab(id) || id === "dimensoes")
+    ? "Blocos desligados nesta pesquisa (Ajustes › Blocos · Nenhum)"
+    : !isBlocoTab(id) || id === "sintese" ? undefined
+    : cardsOn.length && !cardsOn.includes(id) ? "Card desligado nesta pesquisa (Ajustes › Blocos)"
       : sel === REL ? REL_ONLY_SYNTH : undefined;
   const tabs: TabSpec[] = tabsAll.map((t) => ({ ...t, off: blocoOff(t.id) ?? tabOff(t, {
     running,
@@ -558,7 +562,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
           {tab === "dimensoes" && (
             <div className="space-y-3">
               {selector}
-              {sel === REL ? <p className="px-1 text-sm text-muted">As dimensões são de cada conceito; escolha um deles acima.</p>
+              {blocoOff("dimensoes") ? <p className="px-1 text-sm text-muted">{blocoOff("dimensoes")}.</p>
+                : sel === REL ? <p className="px-1 text-sm text-muted">As dimensões são de cada conceito; escolha um deles acima.</p>
                 : <DimensoesView blocos={blocosOf(rAll.blocos, multi ? sel : research.term)?.blocos} onResearch={onResearch} />}
             </div>
           )}

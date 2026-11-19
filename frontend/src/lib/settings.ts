@@ -220,7 +220,7 @@ export function effortsFor(o: Options | null | undefined, model: string): string
  * (config.PAPEIS) segue um nível; o orquestrador, a 2ª conferência e o corretor guardam o esforço próprio. */
 export const AI_ROLES = [
   { id: "rapido", name: "Rápido", model: "model", effort: "effort",
-    info: "Os lotes dos blocos da Compreensão, os cards da Terminologia e da Neologia, os Termos Associados, a porteira (leitura da consulta, corretor, 1ª conferência no corpus), a ponte, os sinônimos do conceito e o Grafo (padrão: gpt-6-luna · baixo; o corretor sem raciocínio)." },
+    info: "Os lotes dos blocos, os cards da Terminologia e da Neologia, os Termos Associados, a porteira (leitura da consulta, corretor, 1ª conferência no corpus), a ponte, os sinônimos do conceito e o Grafo (padrão: gpt-6-luna · baixo; o corretor sem raciocínio)." },
   { id: "raciocinio", name: "Raciocínio", model: "reasoningModel", effort: "dossieEffort",
     info: "Foco, Relação e Tabelas comparativas; também o Orquestrador e a 2ª tentativa da conferência no corpus, com esforço baixo (padrão: gpt-6.1-terra · médio)." },
   { id: "web", name: "Relações Interdisciplinares", model: "interModel", effort: "interEffort",
@@ -295,18 +295,18 @@ export function useStoredState<T>(key: string, initial: T): [T, (v: T | ((prev: 
 }
 
 /** Perfis prontos (1.6.000, ADR 0005): o custo e o tempo da pesquisa em três níveis, sem mexer ajuste por ajuste.
- *  Mudam os modelos, os cards da Compreensão, as Relações Interdisciplinares, a conferência dos blocos e as abas; as
+ *  Mudam os modelos, os cards dos Blocos, as Relações Interdisciplinares, a conferência dos blocos e as abas; as
  *  fontes, a busca e a lista ficam como estão. */
 export const PERFIS: { id: string; nome: string; info: string; aplicar: (s: Settings, o: Options | null | undefined) => Settings }[] = [
   {
     id: "economico", nome: "Econômico",
-    info: "Tudo no gpt-6-luna · baixo, só os cards essenciais da Compreensão (Dossiê, Como funciona, A consciência, Prática), sem conferência dos blocos, sem Relações Interdisciplinares e só o Caderno entre as abas opcionais; base canônica de até 200 trechos.",
+    info: "Tudo no gpt-6-luna · baixo, só os cards essenciais dos Blocos (Síntese, Como funciona, A consciência, Prática), sem conferência dos blocos, sem Relações Interdisciplinares e só o Caderno entre as abas opcionais; base canônica de até 200 trechos.",
     aplicar: (s, o) => ({ ...allRoles(s, o, "gpt-6-luna", "low"), interdisciplinar: false, blocosConferencia: false,
       cardsBlocos: ["sintese", "funcionamento", "consciencia", "pratica"], tabs: ["caderno"], aiCanon: 200 }),
   },
   {
     id: "padrao", nome: "Padrão",
-    info: "Os modelos indicados para cada papel, todos os cards da Compreensão com a conferência, sem Relações Interdisciplinares; Mapa e Caderno entre as abas opcionais.",
+    info: "Os modelos indicados para cada papel, todos os cards dos Blocos com a conferência, sem Relações Interdisciplinares; Mapa e Caderno entre as abas opcionais.",
     aplicar: (s, o) => ({ ...resetRoles(s, o), interdisciplinar: false, blocosConferencia: true, cardsBlocos: [],
       tabs: [...DEFAULT_TABS], aiCanon: DEFAULT_SETTINGS.aiCanon }),
   },

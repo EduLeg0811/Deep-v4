@@ -178,3 +178,26 @@ def test_gerar_sob_demanda_acrescenta_os_trechos_citados_so_pelos_blocos_novos()
            "blocos": {"x": {"atributologia": {"itens": [{"texto": "exige [T1, T2]", "citacoes": ["T1", "T2"]}]}}},
            "sinteses": {"x": {"consciencia": {"texto": "card [T3]"}}}}
     assert [c["id"] for c in arranjos.citacoes_novas(res, "x")] == ["T2", "T3"]
+
+
+def test_nenhum_desliga_os_blocos_menos_na_relacao():
+    from app import planejador
+
+    """1.6.014: Ajustes › Compreensão · Nenhum. Na relação «A e B», a Síntese de cada conceito segue (o núcleo dela)."""
+    assert planejador.plano({"cardsBlocos": ["nenhum"]}) == {"cards": [], "blocos": []}
+    rel = planejador.plano({"cardsBlocos": ["nenhum"], "multiMode": "relation"})
+    assert rel["cards"] == ["sintese"] and "definologia" in rel["blocos"]
+
+
+def test_sem_blocos_nao_roda_a_ficha_e_libera_quem_espera_o_nucleo():
+    from types import SimpleNamespace
+
+    from app import blocos_run
+
+    class Pool:
+        def submit(self, fn):
+            raise AssertionError("a ficha não deveria rodar")
+
+    run = SimpleNamespace(pool=Pool(), st={"cardsBlocos": ["nenhum"]}, term="x", sense_text=lambda: "s")
+    blocos_run.start(run, "x", [], [])
+    assert blocos_run.nucleo(run, "x", timeout=0.01) is None and not run.__dict__.get("blocos_futures")

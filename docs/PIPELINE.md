@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 18/11/2026, versão 1.6.013. Este é o documento de referência do fluxo; quando ele e o código divergirem,
+**Estado:** 18/11/2026, versão 1.6.015. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões e motivos: `docs/adr/`. Vocabulário: `CONTEXT.md`.
 
 Há um tronco comum até a base canônica e, depois dela, os blocos (ADR 0004; desde a 1.6.000, ADR 0005, o único
@@ -160,6 +160,12 @@ busca na web por área, gpt-6.1-terra · médio) são desligadas no padrão: é 
   fora do banco; por isso `result.citations` (no snapshot) é `bank.cited` mais todo [T#] citado no resultado
   (`citations.ids_in`). O «Gerar» sob demanda acrescenta os trechos que só ele cita (`arranjos.citacoes_novas`) e a
   tela os soma ao mapa (`useAddCitations`). Sem isso, a marca de um trecho citado só pelos blocos saía como texto.
+- **Blocos desligados** (1.6.014, Ajustes › Blocos › Todos / Nenhum; 1.6.015: o grupo «Compreensão» virou «Blocos», com o
+  cabeçalho igual ao das Abas): `cardsBlocos` = `["nenhum"]`
+  (`planejador.NENHUM`) dá um plano vazio; `blocos_run.start` então não roda a ficha nem os lotes e publica o núcleo
+  vazio na hora (o Grafo e a Relação não esperam). As abas dos cards e Dimensões ficam esmaecidas. O Foco e o Mapa
+  ficam sem os blocos; o «Gerar» sob demanda não existe (sem ficha). Na relação «A e B», a Síntese de cada conceito
+  sai mesmo assim (a Relação e as Tabelas leem o núcleo).
 
 - **Cards do registro** (`cards.py`): cada card declara aba, tipo, o que lê, a seleção, o executor, as conferências
   e o Ajuste, e (1.6.005) a apresentação: título, tom, ícone e o resumo do pedido. É a fonte única: a ordem dos cards

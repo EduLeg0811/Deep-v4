@@ -241,10 +241,13 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
         log.warning("Ficha do trecho: candidatos indisponíveis", exc_info=True)
         _publica(run, term, None)
         return
-    texts = {t["_ref"]["T"]: t["text"] for t in trechos if t["_ref"].get("T")}
-    texts.update({t: item_text(e["item"]).strip() for e, t in zip(chosen, ids) if t and t not in texts})
     st = dict(run.st)
     plano = planejador.plano(st)
+    if not plano["blocos"]:  # 1.6.014: blocos desligados (Ajustes › Nenhum): sem ficha; quem espera o núcleo segue já
+        _publica(run, term, None)
+        return
+    texts = {t["_ref"]["T"]: t["text"] for t in trechos if t["_ref"].get("T")}
+    texts.update({t: item_text(e["item"]).strip() for e, t in zip(chosen, ids) if t and t not in texts})
     # a 2ª etapa da ficha classifica os blocos do plano; os relacionais têm as perguntas deles na 1ª
     ficha_ids = [b for b in plano["blocos"] if b not in bloco.RELACIONAIS]
     relacionais = [b for b in plano["blocos"] if b in bloco.RELACIONAIS]
