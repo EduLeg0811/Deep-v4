@@ -166,6 +166,18 @@ def default_plan(items: list[dict[str, Any]]) -> list[str]:
     return [c["id"] for c in items if not c.get("optional")]
 
 
+def caderno_megacons(snapshot: dict[str, Any]) -> bool:
+    """A escolha salva prevalece sobre o formato inicial da Busca Corpus."""
+    saved = snapshot.get("caderno") or {}
+    return bool(saved.get("megacons", not saved and (snapshot.get("settings") or {}).get("researchMode") == "corpus"))
+
+
+def initial_plan(snapshot: dict[str, Any], items: list[dict[str, Any]]) -> list[str]:
+    if (snapshot.get("settings") or {}).get("researchMode") == "corpus":
+        return [it["id"] for it in items if it["tab"] in ("lexica", "semantica", "verbetes", "pensatas")]
+    return default_plan(items)
+
+
 def build_report(snapshot: dict[str, Any], out_path: Path, plan: list[str] | None = None) -> Path:
     """Monta o caderno: abertura (sempre) e as seções de `plan`, na ordem dada. Sem `plan`, vale a escolha
     salva na aba Caderno (`caderno.sections`) ou, sem ela, todas as seções na ordem padrão. As quantidades
@@ -176,11 +188,11 @@ def build_report(snapshot: dict[str, Any], out_path: Path, plan: list[str] | Non
     items = {c["id"]: c for c in catalog(snapshot, folder)}
     caderno = snapshot.get("caderno") or {}
     if plan is None:
-        plan = caderno.get("sections") or default_plan(list(items.values()))
+        plan = caderno.get("sections") or initial_plan(snapshot, list(items.values()))
     plan = [sid for sid in plan if sid in items]
     settings = snapshot.get("settings") or {}
     counts = {sid: resolve_count(it.get("count"), (caderno.get("counts") or {}).get(sid)) for sid, it in items.items()}
-    if caderno.get("megacons"):  # botão Megacons da aba Caderno: outro template e as quantidades dele
+    if caderno_megacons(snapshot):
         from .megacons import build
 
         chosen = {k: counts[k] for k in caderno.get("counts") or {} if k in counts}  # as que o usuário mudou

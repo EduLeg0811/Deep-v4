@@ -17,7 +17,9 @@ export function ResultsHeader({ research, result, displayTerm }: {
   return (
     <div className="flex flex-wrap items-end gap-4">
       <div className="min-w-0 flex-1">
-        <div className="mb-1 text-xs font-medium tracking-wide text-clay uppercase">Caderno de Estudos</div>
+        <div className="mb-1 text-xs font-medium tracking-wide text-clay uppercase">
+          {research.settings.researchMode === "corpus" ? "Busca Corpus" : "Caderno de Estudos"}
+        </div>
         <h1 className="font-serif text-4xl font-semibold tracking-tight">{titleCase(displayTerm)}</h1>
         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
           <span>{new Date(research.createdAt).toLocaleString("pt-BR")}</span>

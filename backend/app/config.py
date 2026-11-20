@@ -109,6 +109,7 @@ USD_BRL = float(os.getenv("DEEPRESEARCH_USD_BRL", "5.40"))
 TABS_PADRAO = ("mapa", "caderno")  # Ajuste «Abas»: o padrão, além das essenciais (a Compreensão sai sempre, 1.6.000)
 
 DEFAULTS = {
+    "researchMode": "deep",
     "earlyCore": True,
     "adaptiveDecisions": True,
     "lexicalPerSource": 10,
@@ -158,8 +159,23 @@ DEFAULTS = {
     "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)
     "showcaseMode": "canon",  # canon (Base canônica) | independent (busca vetorial semântica própria)
     "showcaseCut": 5,  # nota mínima da IA (0–10) na Base canônica para entrar nas vitrines (5 = 0.50)
-    "sources": ["ec", "lo", "dac"],  # Enciclopédia, Léxico de Ortopensatas e Dicionário de Argumentos ([] = todas as obras)
+    "sources": ["ec_wv", "lo", "dac"],  # Enciclopédia WV, Léxico de Ortopensatas e Dicionário de Argumentos
 }
+
+
+def research_settings(settings: dict) -> dict:
+    """Resolve os ajustes efetivos, inclusive para chamadas diretas à API."""
+    st = {**DEFAULTS, **{k: v for k, v in settings.items() if v not in (None, "")}}
+    if st["researchMode"] == "corpus":
+        st.update(
+            porteiraMode="grafia", termScope="literal", queryPlan=None, multiMode="single",
+            earlyCore=False, cardsBlocos=["nenhum"], blocosConferencia=False,
+            interdisciplinar=False, interWebSearch=False, comparisonTables=False,
+            graphPrefetch=False, showcaseMode="independent",
+            ordering=settings.get("ordering") or "bm25",
+            tabs=["caderno", *(t for t in settings.get("tabs") or [] if t in ("verbetes", "pensatas"))],
+        )
+    return st
 
 # 1.6.006: três níveis de modelo nos Ajustes (Modelos e esforços), cada um com o modelo e o esforço dele; a tela
 # (lib/settings.ts, AI_ROLES) tem o mesmo mapa

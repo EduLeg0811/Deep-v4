@@ -182,6 +182,7 @@ class ConceptField(BaseModel):
 
 
 class ResearchRequest(_AIRoleFields):
+    researchMode: Literal["deep", "corpus"] = "deep"
     earlyCore: bool = DEFAULTS["earlyCore"]
     adaptiveDecisions: bool = DEFAULTS["adaptiveDecisions"]
     term: Term = Field(min_length=1, max_length=MAX_QUERY_LENGTH)
@@ -384,11 +385,13 @@ def _decisions_cache(on: bool) -> None:
 def check_term(payload: CheckTermRequest) -> dict[str, Any]:
     """Porteira ortográfica: devolve o termo corrigido (ou o mesmo, se já estava certo) e, em `glossary`,
     as opções quando o glossário conhece o termo sob outra forma (o usuário escolhe)."""
-    _check_roles(payload.model_dump(), ("leitura", "leitura_pergunta", "corretor"))
+    settings = payload.model_dump()
+    roles = ("corretor",) if payload.porteiraMode == "grafia" else ("leitura", "leitura_pergunta", "corretor")
+    _check_roles(settings, roles)
     _decisions_cache(payload.llmCache)
     return speller.check_with_glossary(payload.term, payload.glossaryMode, porteira=payload.porteiraMode,
                                        sources=payload.sources, interpret_query=payload.interpret,
-                                       st=payload.model_dump())
+                                       st=settings)
 
 
 class CorpusMatchRequest(BaseModel):
@@ -560,8 +563,12 @@ def term_field(payload: FieldRequest) -> dict[str, Any]:
 
 @app.post("/api/research")
 def create(payload: ResearchRequest) -> dict[str, Any]:
-    _check_roles(payload.model_dump())
-    job = pipeline.start_job(payload.term, payload.model_dump())
+    settings = payload.model_dump()
+    if payload.researchMode == "deep":
+        _check_roles(settings)
+    elif "ordering" not in payload.model_fields_set:
+        settings.pop("ordering")
+    job = pipeline.start_job(payload.term, settings)
     return job.snapshot(full=False)
 
 
@@ -668,7 +675,8 @@ def download(job_id: JobId) -> FileResponse:
     _docx_ready(job_id)  # se o Word ainda o tiver aberto, entrega a versão anterior
     from .megacons import file_name
 
-    megacons = bool(((pipeline.load_saved(job_id) or {}).get("caderno") or {}).get("megacons"))
+    from .report_docx import caderno_megacons
+    megacons = caderno_megacons(pipeline.load_saved(job_id) or {})
     return FileResponse(
         path,
         filename=file_name(path.name) if megacons else path.name,
@@ -741,16 +749,17 @@ class CadernoRequest(BaseModel):
 @app.get("/api/research/{job_id}/caderno")
 def caderno_get(job_id: JobId) -> dict[str, Any]:
     """Aba Caderno: as seções que esta pesquisa tem (na ordem padrão) e a escolha salva (ou o padrão)."""
-    from .report_docx import catalog, default_plan
+    from .report_docx import caderno_megacons, catalog, initial_plan
 
     data = pipeline.load_saved(job_id)
     if not data or data.get("status") != "done":
         raise HTTPException(404, "Pesquisa concluída não encontrada.")
     items = catalog(data, REPORTS_DIR / job_id)
     saved = (data.get("caderno") or {}).get("sections")
-    return {"catalog": items, "sections": saved if saved is not None else default_plan(items), "saved": saved is not None,
+    defaults = initial_plan(data, items)
+    return {"catalog": items, "sections": saved if saved is not None else defaults, "defaultSections": defaults, "saved": saved is not None,
             "counts": (data.get("caderno") or {}).get("counts") or {},
-            "megacons": bool((data.get("caderno") or {}).get("megacons"))}
+            "megacons": caderno_megacons(data)}
 
 
 @app.put("/api/research/{job_id}/caderno")

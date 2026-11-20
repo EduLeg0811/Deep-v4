@@ -44,12 +44,6 @@ export function menuSources<T extends MenuSource>(all: T[], advanced: boolean, e
   return all.filter((s) => !hidden.includes(s.indexId) && (advanced || !isBasicHidden(s.label)));
 }
 
-/** As obras que o botão «Todos» dos Ajustes marca: nos dois modos, sem as ocultas do Básico (no Avançado elas
- *  continuam no menu e entram só marcadas à mão) e só com a Enciclopédia à vista. */
-export function allButtonSources<T extends MenuSource>(all: T[], enc: EncMode = "all"): T[] {
-  return menuSources(all, false, enc);
-}
-
 /** Rótulos curtos das obras no card Fontes (chave: rótulo sem acento/caixa); o nome completo fica no tooltip.
  *  «da Conscienciologia» sobra num corpus todo conscienciológico, e cortado não distinguia as três Enciclopédias. */
 const SHORT_SOURCE_LABELS: Record<string, string> = {

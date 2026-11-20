@@ -87,8 +87,9 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   onSaved?: (id: string) => Promise<void>;
   /** «Gerar mesmo assim»: refaz a pesquisa com o card pulado pelo Orquestrador (o resto vem do cache). */
 }) {
-  const [tab, setTab] = useState<Tab>("geral");
-  const { data: arranjos } = useFetch<Arranjos>("arranjos", api.arranjos);  // os blocos de cada card (o número das abas)
+  const corpus = research.settings.researchMode === "corpus";
+  const [tab, setTab] = useState<Tab>(corpus ? research.settings.searchType === "semantic" ? "semantica" : "lexica" : "geral");
+  const { data: arranjos } = useFetch<Arranjos>(corpus ? null : "arranjos", api.arranjos);
   // exibição própria de cada aba (vence a global até "seguir o ajuste global"); lembrada no navegador
   const [tabViews, setTabViews] = useState<Partial<Record<Tab, ViewMode>>>(() => {
     try {  // 1.6.003: as chaves com os ids de aba de antes passam aos de hoje
@@ -183,7 +184,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const displayTerm = rAll.definologia?.verbete || (fold(entry).trim() === fold(research.term).trim() ? entry : "") || research.term;
 
   const scopeIds = useMemo(() => research.settings.sources.filter((id) => id !== NO_SOURCES), [research.settings.sources]);
-  const family = useFamily(famTerm, scopeIds, research.status === "done" || tab === "formas");
+  const family = useFamily(famTerm, scopeIds, !corpus && (research.status === "done" || tab === "formas"));
   // card com conteúdo: os que vieram só com o aviso (sem evidência no corpus) ou com erro não entram nas contagens
   const filled = (k: string) => !!r.modules[k]?.content?.trim();
   const expanded = expandedOf(r, rAll, research.term);
@@ -262,7 +263,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     : !isBlocoTab(id) || id === "sintese" ? undefined
     : cardsOn.length && !cardsOn.includes(id) ? "Card desligado nesta pesquisa (Ajustes › Blocos)"
       : sel === REL ? REL_ONLY_SYNTH : undefined;
-  const tabs: TabSpec[] = tabsAll.map((t) => ({ ...t, off: blocoOff(t.id) ?? tabOff(t, {
+  const visibleTabs = corpus ? tabsAll.filter(({ id }) => (
+    id === "caderno" || id === "relatorio" || id === "semantica"
+    || (id === "lexica" && research.settings.searchType !== "semantic")
+    || ((id === "verbetes" || id === "pensatas") && tabOn(id, research.settings))
+  )) : tabsAll;
+  const tabs: TabSpec[] = visibleTabs.map((t) => ({ ...t, off: blocoOff(t.id) ?? tabOff(t, {
     running,
     disabled,
     // o Thesaurus de um conceito da consulta «A e B» e a Família só têm número depois de carregados; o Grafo, se foi pulado
@@ -647,6 +653,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
             </>
           )}
 
+          {corpus && glossaryItem && (tab === "lexica" || tab === "semantica") && (
+            <details className="rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink-soft">
+              <summary className="cursor-pointer font-semibold text-ink">Definição do glossário</summary>
+              <p className="mt-2">{glossaryItem}</p>
+            </details>
+          )}
           {tab === "lexica" && (
             <>
               {selector}

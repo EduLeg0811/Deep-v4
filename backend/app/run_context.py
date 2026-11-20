@@ -103,6 +103,15 @@ class ContextSteps:
             "sources": catalog,
         }
 
+        if self.corpus_only:
+            def corpus_context() -> None:
+                r["glossary"] = self.glossary_slot(self.safe_context(term), term)
+                r["glossary"].pop("_other", None)
+                job.step("contexto", "done", f"{len(catalog)} obras selecionadas")
+
+            self.ctx_future = self.pool.submit(corpus_context)
+            return
+
         def context_job() -> None:
             if self.parts:  # um sentido por conceito; o glossário da consulta inteira não existe
                 ctxs = [self.part_ctx[p].result() for p in self.parts]

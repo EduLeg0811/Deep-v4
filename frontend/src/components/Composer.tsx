@@ -56,7 +56,8 @@ export function Composer({
           value={term}
           onChange={(e) => setTerm(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}
-          placeholder="Digite um termo da Conscienciologia…"
+          aria-label={settings.researchMode === "corpus" ? "Busca Corpus" : "Termo da pesquisa"}
+          placeholder={settings.researchMode === "corpus" ? "Buscar nas obras do corpus…" : "Digite um termo da Conscienciologia…"}
           className="w-full bg-transparent py-1.5 font-serif text-[19px] text-ink outline-none placeholder:text-muted/70"
         />
         <button

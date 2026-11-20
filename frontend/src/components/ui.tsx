@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Info, ScanSearch, X } from "lucide-react";
 import { motion } from "motion/react";
@@ -16,35 +16,60 @@ export function cx(...parts: (string | false | null | undefined)[]) {
 
 /** Ícone ⓘ discreto: explica algo ao passar o mouse, focar ou clicar. Em portal, pois os cards cortam o que vaza. */
 export function InfoTip({ children, label = "Mais informações" }: { children: ReactNode; label?: string }) {
+  const tooltipId = useId();
   const btn = useRef<HTMLButtonElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ y: number; left: number; above: boolean; maxHeight: number } | null>(null);
   const width = Math.min(320, (typeof window !== "undefined" ? window.innerWidth : 1024) - 24);
   const show = () => {
     const r = btn.current?.getBoundingClientRect();
-    if (r) setPos({ top: r.bottom + 6, left: Math.max(12, Math.min(r.right - width, window.innerWidth - width - 12)) });
+    if (!r) return;
+    const below = window.innerHeight - r.bottom - 18;
+    const above = below < Math.min(240, r.top - 18);
+    setPos({
+      y: above ? r.top : r.bottom,
+      left: Math.max(12, Math.min(r.right - width, window.innerWidth - width - 12)),
+      above,
+      maxHeight: Math.max(48, above ? r.top - 18 : below),
+    });
   };
   const hide = () => setPos(null);
   // posição fixa: ao rolar, o ícone sai do lugar, então o tooltip fecha
   const open = pos !== null;
   useEffect(() => {
     if (!open) return;
-    const close = () => setPos(null);
+    const close = (event: Event) => {
+      if (event.target instanceof Element && event.target.id === tooltipId) return;
+      setPos(null);
+    };
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") close(event);
+    };
     window.addEventListener("scroll", close, true);
-    return () => window.removeEventListener("scroll", close, true);
-  }, [open]);
+    window.addEventListener("keydown", escape);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("keydown", escape);
+      window.removeEventListener("resize", close);
+    };
+  }, [open, tooltipId]);
   return (
     <>
       <button
-        ref={btn} type="button" aria-label={label}
-        onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}
+        ref={btn} type="button" aria-label={label} aria-describedby={open ? tooltipId : undefined}
+        onMouseEnter={show} onMouseLeave={(e) => {
+          if (e.relatedTarget instanceof Node && document.getElementById(tooltipId)?.contains(e.relatedTarget)) return;
+          if (document.activeElement !== btn.current) hide();
+        }} onFocus={show} onBlur={hide}
         onClick={show}
-        className="grid size-5 place-items-center rounded-full text-muted/70 transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none"
+        className="grid size-6 place-items-center rounded-full text-muted transition-colors hover:text-ink focus-visible:text-ink"
       >
-        <Info size={13} />
+        <Info size={13} aria-hidden />
       </button>
       {pos && createPortal(
-        <div role="tooltip" style={{ top: pos.top, left: pos.left, width }}
-          className="pointer-events-none fixed z-[80] rounded-xl border border-line bg-surface px-3 py-2.5 text-[12px] leading-relaxed text-ink shadow-[0_14px_40px_-18px_rgba(0,0,0,0.35)]">
+        <div id={tooltipId} role="tooltip" onMouseLeave={() => { if (document.activeElement !== btn.current) hide(); }}
+          style={{ top: pos.y, left: pos.left, width, maxHeight: pos.maxHeight, transform: pos.above ? "translateY(-100%)" : undefined }}
+          className="fixed z-[80] overflow-auto rounded-xl border border-line bg-surface px-3 py-2.5 text-[12px] leading-relaxed text-ink shadow-[0_14px_40px_-18px_rgba(0,0,0,0.35)]">
           {children}
         </div>,
         document.body,
@@ -262,10 +287,11 @@ export function Segmented<T extends string>({
         <button
           key={o.value}
           type="button"
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
             "rounded-[10px] font-medium transition-colors",
-            compact ? "px-0.5 py-0.5 text-[11px]" : cx("py-1 text-xs", full ? "px-1.5" : "px-2.5"),
+            compact ? "min-h-6 px-0.5 py-0.5 text-[11px]" : cx("py-1 text-xs", full ? "px-1.5" : "px-2.5"),
             full && "min-w-0 flex-1 truncate",
             value === o.value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
           )}

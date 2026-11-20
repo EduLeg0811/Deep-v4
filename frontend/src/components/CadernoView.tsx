@@ -69,14 +69,16 @@ const MEGACONS_QTY: Record<string, string> = {
   "lex:ec": "Megacons: só se não houver Verbetes sugeridos", "lex:dac": "Megacons: os 10 mais bem colocados",
   "lex:lo": "Megacons: só se não houver Pensatas selecionadas",
 };
-const megaconsRow = (r: CadernoItem) =>
-  (r.tab === "geral" && r.id !== "sumario") || r.tab === "lexica" || r.id === "verbetes" || r.id === "pensatas";
+const megaconsRow = (r: CadernoItem, corpus: boolean) =>
+  (corpus ? r.id === "semantica" : r.tab === "geral" && r.id !== "sumario")
+  || r.tab === "lexica" || r.id === "verbetes" || r.id === "pensatas";
 
 /** Aba Caderno: quais seções entram no .docx e em que ordem, e o template do Word. `megacons`: cliques no botão
  *  Megacons do título da aba (cada um marca as seções do MEGACONS e liga o modo). */
 export function CadernoView({ research, megacons = 0 }: { research: Research; megacons?: number }) {
+  const corpus = research.settings.researchMode === "corpus";
   const [rows, setRows] = useState<CadernoRow[] | null>(null);
-  const [mega, setMega] = useState(false);
+  const [mega, setMega] = useState(corpus);
   const [defaults, setDefaults] = useState<string[]>([]);
   const [counts, setCounts] = useState<Record<string, CadernoQty>>({});
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +99,7 @@ export function CadernoView({ research, megacons = 0 }: { research: Research; me
         // escolhidas na ordem salva; as demais (desmarcadas) depois, na ordem padrão
         const rest = c.catalog.filter((x) => !chosen.includes(x.id));
         setRows([...chosen.map((id) => ({ ...byId.get(id)!, on: true })), ...rest.map((x) => ({ ...x, on: false }))]);
-        setDefaults(c.catalog.filter((x) => !x.optional).map((x) => x.id));  // as opcionais (os blocos) ficam fora
+        setDefaults(c.defaultSections ?? c.catalog.filter((x) => !x.optional).map((x) => x.id));
         setCounts(c.counts ?? {});
         setMega(!!c.megacons);
       })
@@ -115,7 +117,7 @@ export function CadernoView({ research, megacons = 0 }: { research: Research; me
   const [clicks, setClicks] = useState(megacons);
   if (clicks !== megacons) {
     setClicks(megacons);
-    setRows((rs) => rs && rs.map((r) => ({ ...r, on: megaconsRow(r) })));
+    setRows((rs) => rs && rs.map((r) => ({ ...r, on: megaconsRow(r, corpus) })));
     setMega(true);
     setDone(null);
   }
@@ -142,7 +144,10 @@ export function CadernoView({ research, megacons = 0 }: { research: Research; me
   const resetOrder = () => {
     if (!rows) return;
     const by = new Map(rows.map((r) => [r.id, r]));
-    touch(defaults.filter((id) => by.has(id)).map((id) => ({ ...by.get(id)!, on: true })));
+    touch([
+      ...defaults.filter((id) => by.has(id)).map((id) => ({ ...by.get(id)!, on: true })),
+      ...rows.filter((r) => !defaults.includes(r.id)).map((r) => ({ ...r, on: false })),
+    ]);
   };
 
   const generate = async (open: boolean) => {
@@ -255,7 +260,7 @@ export function CadernoView({ research, megacons = 0 }: { research: Research; me
                     <span className="shrink-0 text-[12px] text-muted">
                       {r.tab === "lexica" || MEGACONS_QTY[r.id]
                         ? (MEGACONS_QTY[r.id] ?? "Megacons: entra nas 10 melhores de Fontes Diversas") + (r.count && counts[r.id] == null ? " · ou mude ao lado" : "")
-                        : megaconsRow(r) ? "" : "Megacons: entra depois dos blocos dele"}
+                        : megaconsRow(r, false) ? "" : "Megacons: entra depois dos blocos dele"}
                     </span>
                   )}
                   {r.count && r.on && (

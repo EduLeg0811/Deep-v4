@@ -20,7 +20,7 @@ from typing import Any, Callable
 from . import cards as cards_mod, durations, schema
 from . import mainserver as ms  # noqa: F401  (testes e módulos antigos acessam pipeline.ms)
 from .citations import CitationBank, ids_in
-from .config import DEFAULTS, MAX_CONCURRENT_JOBS, REPORTS_DIR
+from .config import DEFAULTS, MAX_CONCURRENT_JOBS, REPORTS_DIR, research_settings
 from .research import EARLY_GRAPHS, ResearchRun
 from .run_common import REPORT_TYPICAL_MS
 from .steps import (  # noqa: F401  (reexportados: main.py, graph.py e os testes usam pipeline.<nome>)
@@ -61,6 +61,10 @@ def unused_steps(st: dict[str, Any]) -> dict[str, str]:
     kind = st.get("searchType") or "lexical"
     if kind == "lexical":
         out["semantica"] = "tipo de pesquisa léxica"
+    if st.get("researchMode") == "corpus":
+        out.update(dict.fromkeys(("definologia", "canonica", "modulos", "blocos", "tesauro", "neologia", "grafo"), "modo Busca Corpus"))
+        if kind == "semantic":
+            out["lexica"] = "tipo de pesquisa semântica"
     # na semântica a léxica ainda corre, sem lista: a base canônica lê os parágrafos com o termo (research.read_lex)
     if not st.get("graphPrefetch", DEFAULTS["graphPrefetch"]):
         out["grafo"] = "desativado nos Ajustes (Avançado › Grafo)"
@@ -90,7 +94,7 @@ class Job:
     def __init__(self, term: str, settings: dict[str, Any]):
         self.id = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         self.term = term.strip()
-        self.settings = {**DEFAULTS, **{k: v for k, v in settings.items() if v not in (None, "")}}
+        self.settings = research_settings(settings)
         self.query = to_engine_syntax((self.settings.get("lexicalQuery") or self.term).strip())
         self.status = "running"
         self.error: str | None = None

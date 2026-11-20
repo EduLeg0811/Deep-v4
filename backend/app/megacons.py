@@ -24,13 +24,14 @@ from docx.shared import Pt, RGBColor
 
 from . import mainserver as ms
 from .config import MEGACONS_TEMPLATE, active_template
+from .encyclopedia import ec_index
 from .report_docx import (BLOCK_TITLES, Report, _block, _display_term, _lex_items, _lexexp_map, _render_definologia,
                           _render_panorama, render_item)
 from .textutil import inline_runs, norm, plain
 
 log = logging.getLogger("deepresearch.megacons")
 
-EC, DAC, LO = "ec", "dac", "lo"
+DAC, LO = "dac", "lo"
 EC_N, DAC_N, OTHERS_N, LO_N = 3, 10, 10, 50  # os mais bem colocados de cada bloco
 GREEN = RGBColor(0x38, 0x56, 0x23)  # a entrada da pensata no template
 PENSATA = Pt(11)
@@ -132,10 +133,10 @@ def _pensata(rep: Report, it: dict[str, Any], ppr, num_id: int | None) -> None:
         rep.run(p, chunk, bold=bold, italic=italic, size=PENSATA)
 
 
-def _verbete_rows(title: str) -> list[dict[str, Any]]:
+def _verbete_rows(title: str, index: str) -> list[dict[str, Any]]:
     """Os parágrafos do verbete na Enciclopédia (para a Definologia e a Argumentologia)."""
     try:
-        rows = ms.occurrences(title, EC, 60, "bm25").get("results") or []
+        rows = ms.occurrences(title, index, 60, "bm25").get("results") or []
     except Exception:  # noqa: BLE001  (sem a busca, o verbete sai com o que o verbete completo trouxer)
         log.warning("MEGACONS: parágrafos do verbete %s indisponíveis", title, exc_info=True)
         return []
@@ -186,7 +187,7 @@ def _verbete_vitrine(rep: Report, v: dict[str, Any]) -> None:
     ])
 
 
-def _verbete(rep: Report, it: dict[str, Any]) -> None:
+def _verbete(rep: Report, it: dict[str, Any], index: str) -> None:
     """Um verbete da Enciclopédia achado na Busca léxica (pesquisa sem vitrine): o verbete completo vem do
     MainServer; o cabeçalho e os parágrafos como em `_verbete_vitrine`."""
     title = re.sub(r"\*+", "", it.get("title") or "").strip()
@@ -200,7 +201,7 @@ def _verbete(rep: Report, it: dict[str, Any]) -> None:
     _verbete_head(rep, title, data.get("area") or meta.get("area") or "", data.get("author") or meta.get("author") or "",
                   str(data.get("numverb") or data.get("number") or meta.get("number") or ""),
                   data.get("date") or meta.get("date") or "")
-    rows = _verbete_rows(title)
+    rows = _verbete_rows(title, index)
     raw = str(data.get("argumentologia") or data.get("argumento") or "").strip()
     exemplo = re.match(r"^Exemplologia\s*:\s*(.*)$", raw, re.S | re.I)
     # o acervo guarda a Exemplologia no campo «argumentologia» e, em geral, não tem a Argumentologia: ela entra só
@@ -297,10 +298,11 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
     def n_of(*sids: str, default: int) -> int:
         return next((int(chosen[s]) for s in sids if chosen.get(s)), default)
 
-    ec_n, dac_n = n_of("verbetes", "lex:ec", default=EC_N), n_of("lex:dac", default=DAC_N)
-    lo_n = n_of("pensatas", "lex:lo", default=LO_N)
     order = {**settings, "displayOrder": "rank"}  # os mais bem colocados primeiro
     sources = {s["indexId"]: s for s in (res.get("lexical") or {}).get("sources") or []}
+    ec = ec_index(sources)
+    ec_n, dac_n = n_of("verbetes", f"lex:{ec}", default=EC_N), n_of("lex:dac", default=DAC_N)
+    lo_n = n_of("pensatas", "lex:lo", default=LO_N)
     picked = [sid[4:] for sid in plan if sid.startswith("lex:") and sid[4:] in sources]
 
     def take(sid: str, n: int) -> list[dict[str, Any]]:
@@ -313,7 +315,7 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
     # Enciclopédia e Ortopensatas: pela vitrine (linhas Verbetes e Pensatas do Caderno); sem ela, pela Busca léxica
     verbetes = vitrine("verbetes") if "verbetes" in plan else []
     pensatas = vitrine("pensatas")[:lo_n] if "pensatas" in plan else []
-    ec_lex = not verbetes and EC in sources and ("verbetes" in plan or EC in picked)
+    ec_lex = not verbetes and ec in sources and ("verbetes" in plan or ec in picked)
     lo_lex = not pensatas and LO in sources and ("pensatas" in plan or LO in picked)
 
     # propriedades da seção do template (margens, cabeçalho, primeira página diferente)
@@ -348,8 +350,8 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
         block("Estatística das Fontes", new_page=False)
         # o que a Busca léxica rende em cada obra e quantos itens dela entram aqui; a EC e o LO pela vitrine, à parte
         listed = {sid: min(n, int(sources[sid].get("total") or n)) for sid, n, on in
-                  ((EC, ec_n, ec_lex), (DAC, dac_n, DAC in picked), (LO, lo_n, lo_lex)) if on}
-        listed.update({sid: int(sources[sid].get("total") or 0) for sid, on in ((EC, bool(verbetes)), (LO, bool(pensatas)))
+                  ((ec, ec_n, ec_lex), (DAC, dac_n, DAC in picked), (LO, lo_n, lo_lex)) if on}
+        listed.update({sid: int(sources[sid].get("total") or 0) for sid, on in ((ec, bool(verbetes)), (LO, bool(pensatas)))
                        if on and sid in sources})
         _render_panorama(rep, res, listed)
         if verbetes:
@@ -373,17 +375,17 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
     elif ec_lex:
         block("Enciclopédia da Conscienciologia")
         seen: set[str] = set()
-        for it in take(EC, max(30, ec_n * 10)):  # verbetes distintos: dois trechos do mesmo verbete contam uma vez
+        for it in take(ec, max(30, ec_n * 10)):  # verbetes distintos: dois trechos do mesmo verbete contam uma vez
             key = norm(it.get("title") or "")
             if key in seen:
                 continue
             seen.add(key)
             if len(seen) > 1:
                 rep.blank()
-            _verbete(rep, it)
+            _verbete(rep, it, ec)
             if len(seen) >= ec_n:
                 break
-    others = [sid for sid in picked if sid not in (EC, DAC, LO)]
+    others = [sid for sid in picked if sid not in (ec, DAC, LO)]
     if others:
         block("Fontes Diversas")
         # as 10 melhores entre as obras; com a quantidade mudada na aba, a soma das escolhidas

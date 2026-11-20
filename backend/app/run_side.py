@@ -34,10 +34,15 @@ class SideSteps:
         self.cand_factor = 3  # ≥3: o excedente alimenta o "Mostrar mais" (mesmo fator da léxica)
         # candidatos pela base canônica, não pela lista: os aprovados pela IA concorrem todos à base (até o seu teto)
         self.sem_want = min(SEM_POOL_MAX, max(m_total * self.cand_factor, int(st.get("aiCanon", DEFAULTS["aiCanon"]))))
+        if self.corpus_only:
+            self.sem_want = min(SEM_POOL_MAX, m_total * self.cand_factor)
         self.dedupe = self.do_lex  # híbrida: tira da semântica o que a léxica já trouxe
         self.drop_literal = self.do_lex  # híbrida: só os trechos sem o termo literal (os com ele já vêm da léxica)
 
         def semantic_raw() -> dict[str, Any]:
+            if self.corpus_only:
+                return ms.semantic_overview(self.term, max(10, self.sem_want), float(st["semanticMinScore"]),
+                                            use_rag=False, source_ids=self.works(), exclude_lexical=self.dedupe)
             # candidatos além do N: a nota de relevância da IA descarta os que só tangenciam o tema
             # com a leitura da consulta, a busca procura pelo objetivo, não só pelo termo
             query = self.tab("semantica").get("consulta") or self.term  # a frase que o orquestrador deu
@@ -72,7 +77,8 @@ class SideSteps:
             min_rel = float(st["semanticMinRelevance"]) if "semanticMinRelevance" in st else (bases.floor(st) / 10.0)
             # só semântica: trechos com o termo literal também valem (na híbrida, a léxica já os trouxe)
             return sem, _semantic_items(sem, self.lex_sources if self.dedupe else [], self.pats if self.drop_literal else [],
-                                        self.m_total, self.label_by_index, self.focused(self.sense_ready()), self.term,
+                                        self.m_total, self.label_by_index,
+                                        "" if self.corpus_only else self.focused(self.sense_ready()), self.term,
                                         warn=self.warnings.add,
                                         min_relevance=min_rel,
                                         cand_factor=self.cand_factor, pool_max=self.sem_want)
@@ -80,7 +86,8 @@ class SideSteps:
         self.sem_future = self.pool.submit(semantic_finish)
         self.handoffs.put("semantica", "", self.sem_future)
         # a etapa fecha quando o trabalho termina (o resultado só é recolhido no fim da pesquisa, depois dos cards)
-        self.sem_future.add_done_callback(self.semantic_finished)
+        if not self.corpus_only:
+            self.sem_future.add_done_callback(self.semantic_finished)
 
 
     def semantic_finished(self, fut: Future) -> None:
@@ -102,6 +109,8 @@ class SideSteps:
         try:
             if self.sem_future is None:
                 raise _Skipped
+            if self.corpus_only:
+                self.semantic_finished(self.sem_future)
             sem, items = self.sem_future.result()
             # a etapa já foi fechada ao terminar (semantic_finished); aqui só se guarda o resultado
             r["semantic"] = self.sem_payload or _with_rag(sem, items)
@@ -284,7 +293,7 @@ class SideSteps:
             return
         mode = str(self.st.get("showcaseMode") or DEFAULTS["showcaseMode"])
         cut = float(self.st.get("showcaseCut", DEFAULTS["showcaseCut"])) / 10.0
-        target_ec = mode_index(self.st.get("encMode"), self.selected)
+        target_ec = ec_index(self.selected) if self.corpus_only else mode_index(self.st.get("encMode"), self.selected)
         is_ind = mode == "independent"
         self.job.step("vitrines", "running",
                       "Buscando verbetes e pensatas por semântica vetorial…" if is_ind
@@ -308,9 +317,9 @@ class SideSteps:
                     query,
                     limit,
                     float(self.st.get("semanticMinScore", DEFAULTS["semanticMinScore"])),
-                    True,
-                    self.st["model"],
-                    self.st.get("effort") or "low",
+                    not self.corpus_only,
+                    None if self.corpus_only else self.st["model"],
+                    None if self.corpus_only else self.st.get("effort") or "low",
                     source_ids=[source_id],
                     exclude_lexical=False,
                 )
@@ -318,6 +327,17 @@ class SideSteps:
 
             return cards_mod.execute(self, key, work)
 
+        if self.corpus_only:
+            self.show_futures = {}
+            if cards_mod.tab_on("verbetes", self.st) and target_ec in self.selected:
+                self.show_futures["verbetes"] = self.pool.submit(
+                    run_independent, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3, index=target_ec)
+            if cards_mod.tab_on("pensatas", self.st) and "lo" in self.selected:
+                self.show_futures["pensatas"] = self.pool.submit(
+                    run_independent, "vitrine_pensatas", selected_thoughts, "lo", max(self.show_n * 3, PENSATAS_POOL))
+            if not self.show_futures:
+                self.job.step("vitrines", "skipped", "Selecione as obras correspondentes às vitrines nos Ajustes")
+            return
         if is_ind:
             self.show_futures = {
                 "verbetes": self.pool.submit(run_independent, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3, index=target_ec),
@@ -393,7 +413,10 @@ class SideSteps:
                     fut.result()
                 except Exception:  # noqa: BLE001  (o aviso sai em store_showcase)
                     pass
-            self.store_showcase()
+            if self.corpus_only:
+                self.showcase_finished(next(iter(self.show_futures.values())))
+            else:
+                self.store_showcase()
         self.job.check()
 
 

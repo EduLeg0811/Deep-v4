@@ -15,9 +15,9 @@ import { cx, Markdown } from "./components/ui";
 import { DEFAULT_TYPO, sanitizeTypo, ViewToolbar, type Typography } from "./components/ViewToolbar";
 import { api, follow } from "./lib/api";
 import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
-import { DEFAULT_SETTINGS, fitToOptions, loadSettings, roleValues, useStoredState } from "./lib/settings";
+import { CORPUS_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadSettings, roleValues, useStoredState } from "./lib/settings";
 import { usePorteira } from "./lib/usePorteira";
-import type { GraphWatchState, HistoryItem, Options, Research, RuntimeMetrics, Settings } from "./lib/types";
+import type { GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
 
 /** Larguras da coluna dos resultados, da central até a total. */
 const WIDTH_CLASSES = ["max-w-5xl", "max-w-6xl", "max-w-7xl", "max-w-[100rem]", "max-w-[120rem]", "max-w-none 2xl:px-14"];
@@ -32,7 +32,14 @@ function greeting() {
 
 export default function App() {
   const [options, setOptions] = useState<Options | null>(null);
-  const [settings, setSettingsState] = useState<Settings>(loadSettings);
+  const [deepSettings, setSettingsState] = useState<Settings>(loadSettings);
+  const [storedCorpusSettings, setCorpusSettings] = useStoredState<Partial<Settings>>("dr.corpusSettings", {});
+  const [researchMode, setResearchMode] = useStoredState<ResearchMode>("dr.researchMode", "deep");
+  const [corpusQuery, setCorpusQuery] = useState("");
+  const corpusSettings = useMemo(() => ({
+    ...CORPUS_SETTINGS, ...storedCorpusSettings, researchMode: "corpus" as const, lexicalQuery: corpusQuery,
+  }), [storedCorpusSettings, corpusQuery]);
+  const settings = researchMode === "corpus" ? corpusSettings : deepSettings;
   // o modelo dos sinônimos da IA na porteira (Ajustes › Modelos e esforços): estável entre renderizações
   const fieldModels = useMemo(() => roleValues(settings, ["rapido"]), [settings.model, settings.effort]); // eslint-disable-line react-hooks/exhaustive-deps
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -109,6 +116,11 @@ export default function App() {
   const setSettings = (s: Settings) => {
     if (!sourcesTouched && JSON.stringify(s.sources) !== JSON.stringify(settings.sources)) {
       setSourcesTouched(true);
+    }
+    if (researchMode === "corpus") {
+      setCorpusQuery(s.lexicalQuery ?? "");
+      setCorpusSettings({ ...s, lexicalQuery: "" });
+      return;
     }
     setSettingsState(s);
     try {
@@ -332,7 +344,9 @@ export default function App() {
               onTab={setSideTab}
               settingsPanel={
                 <ErrorBoundary label="os Ajustes">
-                  <SettingsPanel options={options} settings={settings} setSettings={setSettings} defaults={DEFAULT_SETTINGS}
+                  <SettingsPanel key={researchMode} options={options} settings={settings} setSettings={setSettings}
+                    defaults={researchMode === "corpus" ? CORPUS_SETTINGS : DEFAULT_SETTINGS}
+                    onResearchMode={(mode) => { clearForOpen(); setResearchMode(mode); setSourcesTouched(false); }}
                     advanced={advancedMode} onAdvanced={chooseMode}
                     onRestore={() => setSourcesTouched(false)} />
                 </ErrorBoundary>

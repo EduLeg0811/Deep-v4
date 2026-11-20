@@ -97,6 +97,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     def __init__(self, job: Job) -> None:
         self.job = job
         self.st = st = job.settings
+        self.corpus_only = st.get("researchMode") == "corpus"
         self.term, self.query = job.term, job.query
         self.search_type = st.get("searchType") or "lexical"
         self.do_lex, self.do_sem = self.search_type != "semantic", self.search_type != "lexical"
@@ -119,7 +120,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         # o corpus diz se a frase é uma locução («livro dos credores»: uma unidade, também pela estrutura «X de Y»)
         # ou se junta conceitos (compound.reading)
         srcs = [x for x in st.get("sources") or [] if x != "__none__"]
-        read = (compound_reading(self.term, srcs) if not parts and not st.get("lexicalQuery")
+        read = (compound_reading(self.term, srcs) if not self.corpus_only and not parts and not st.get("lexicalQuery")
                 and not is_boolean(self.query) and len(self.term.split()) > 1 else {})
         if read and st.get("asPhrase"):  # a porteira perguntou e o usuário escolheu a frase como um termo só
             read = {**read, "parts": None, "locution": True}
@@ -138,7 +139,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
             self.lex_query, self.thesaurus_forms = lexical_query(self.term, self.query, lst)
             # a Busca léxica é do termo literal com as variantes dele (plural, gênero, grau: as do Thesaurus com
             # ocorrência nas obras); siglas, compostos e sinônimos vão à Léxica expandida (o funil da base)
-            if (len(self.term.split()) == 1 and not self.thesaurus_forms and not st.get("lexicalQuery")
+            if (not self.corpus_only and len(self.term.split()) == 1 and not self.thesaurus_forms and not st.get("lexicalQuery")
                     and not is_boolean(self.query)):
                 off = rare.off_forms(st)
                 variants = [f for f in thesaurus_funnel_forms(self.term, srcs, ("variant",))
@@ -150,7 +151,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.r = job.result
         # só semântica: a léxica ainda corre, sem lista, para a base canônica ler os parágrafos com o termo (o Tipo
         # escolhe o que se vê, não o quanto a IA lê), também com vários conceitos
-        self.read_lex = True
+        self.read_lex = not self.corpus_only or self.do_lex
         if parts:
             self.r["multi"] = {"mode": mode, "parts": parts}
             # na relação, cada conceito ganha só a Terminologia (análise da palavra, sem o corpus)
@@ -201,6 +202,9 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         ms.cache_decisions(_cache_mode(self.st))  # e o cache das respostas (o Ajuste «Respostas em cache»)
         ms.set_cancel_check(job.check)  # propagado via ContextPool aos lotes da Decisions e chamadas LLM
         self.pool = job.pool = ms.ContextPool(max_workers=20, thread_name_prefix=f"dr-{job.id[-6:]}")
+        if self.corpus_only:
+            self.run_corpus(decisions)
+            return
         self.orch_future = self.pool.submit(self.orchestrate)  # o que cada aba estuda: antes de tudo, em paralelo
         self.start_context()
         self.start_semantic()
@@ -289,6 +293,23 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         except Exception:  # noqa: BLE001
             log.warning("Grafias de exibição indisponíveis", exc_info=True)
         self.r["warnings"] = self.warnings.list()
+
+    def run_corpus(self, decisions: list[dict[str, Any]]) -> None:
+        """Recupera trechos e vitrines sem iniciar a produção editorial."""
+        self.start_context()
+        self.start_semantic()
+        self.start_lexical()
+        self.start_showcase()
+        self.collect_lexical()
+        self.start_semantic_finish()
+        self.collect_semantic()
+        self.collect_showcase()
+        self.ctx_future.result()
+        self.pool.shutdown(wait=False)
+        records = ms.snapshot_decisions(decisions)
+        self.r["llm"] = _llm_summary(self.trace, self.st, ms.decisions_usage(records), attempts=records)
+        self.r["warnings"] = self.warnings.list()
+        self.job.check()
 
 
     # -- orquestração ------------------------------------------------------------

@@ -1,10 +1,11 @@
 /** Ajustes da pesquisa e preferências guardados no navegador: padrões, migrações únicas e estado persistido. */
 import { useEffect, useState } from "react";
-import { oneEncyclopedia } from "./config";
+import { ENC_INDEX, oneEncyclopedia } from "./config";
 import { ALL_TABS, DEFAULT_TABS, OLD_TAB_IDS, type ChoiceTab } from "./tabs";
 import type { Options, Settings } from "./types";
 
 export const DEFAULT_SETTINGS: Settings = {
+  researchMode: "deep",
   earlyCore: true,
   lexicalPerSource: 10,
   semanticMinScore: 0.45,
@@ -18,8 +19,8 @@ export const DEFAULT_SETTINGS: Settings = {
   ordering: "explain",
   displayOrder: "source",
   lexicalQuery: "",
-  sources: ["ec", "lo", "dac"], // Enciclopédia, Léxico de Ortopensatas e Dicionário de Argumentos da Conscienciologia
-  encMode: "all",
+  sources: ["ec_wv", "lo", "dac"],
+  encMode: "wv",
   tabs: [...DEFAULT_TABS],
   cardsBlocos: [],
   blocosConferencia: true,
@@ -45,7 +46,22 @@ export const DEFAULT_SETTINGS: Settings = {
   llmCache: true,
 };
 
-// Padrões revistos em 13/11/2026 (Relações Interdisciplinares em gpt-6.1-terra · alto + web_search).
+export const CORPUS_SETTINGS: Settings = {
+  ...DEFAULT_SETTINGS,
+  researchMode: "corpus",
+  porteiraMode: "grafia",
+  termScope: "literal",
+  ordering: "bm25",
+  tabs: ["caderno"],
+  cardsBlocos: ["nenhum"],
+  earlyCore: false,
+  comparisonTables: false,
+  blocosConferencia: false,
+  graphPrefetch: false,
+  interWebSearch: false,
+  showcaseMode: "independent",
+};
+
 const DEFAULTS_REVISION = "2026-11-13";
 
 /** Migrações únicas dos ajustes salvos; devolve true se alguma foi aplicada. */
@@ -163,23 +179,8 @@ function migrateStored(stored: Partial<Settings>): boolean {
     localStorage.setItem("dr.migr.cut2", "1");
   }
   if (localStorage.getItem("dr.defaults.rev") !== DEFAULTS_REVISION) {
-    delete stored.sources;
     delete (stored as Record<string, unknown>).graphInReport; // ajuste antigo (grafo no Word), substituído por graphPrefetch
-    delete stored.aiCanon;
-    delete stored.compModel;
-    delete stored.compEffort;
-    delete stored.interModel;
-    delete stored.interEffort;
-    delete stored.interWebSearch;
-    delete stored.aiPool;
-    delete stored.aiTotal;
     delete (stored as Record<string, unknown>).allMax;
-    try {
-      const typo = JSON.parse(localStorage.getItem("dr.typo") || "null");
-      localStorage.setItem("dr.typo", JSON.stringify({ ...(typo ?? {}), fontScale: 0.85, lineHeight: 1.5 }));
-    } catch {
-      /* preferência de leitura inválida: fica o padrão */
-    }
     localStorage.setItem("dr.defaults.rev", DEFAULTS_REVISION);
     changed = true;
   }
@@ -192,11 +193,15 @@ export function loadSettings(): Settings {
     const stored = raw ? JSON.parse(raw) : {};
     let migrated = migrateStored(stored);
     if (Array.isArray(stored.sources)) {  // uma Enciclopédia só (as três juntas repetiam os parágrafos)
+      if (!stored.encMode) {
+        stored.encMode = (Object.keys(ENC_INDEX) as (keyof typeof ENC_INDEX)[]).find((mode) => stored.sources!.includes(ENC_INDEX[mode]));
+        migrated ||= !!stored.encMode;
+      }
       const one = oneEncyclopedia(stored.sources, stored.encMode);
       migrated ||= one.length !== stored.sources.length;
       stored.sources = one;
     }
-    const settings = { ...DEFAULT_SETTINGS, ...stored, lexicalQuery: "" };
+    const settings: Settings = { ...DEFAULT_SETTINGS, ...stored, researchMode: "deep", lexicalQuery: "" };
     // Alinhamento com os pisos validados pela API (EXPLAIN_POOL = 30, MENTION_FLOOR = 1.5, familyMax 1..40)
     if (settings.aiPool < 30) { settings.aiPool = 50; migrated = true; }
     if (settings.aiCanonCut < 1) { settings.aiCanonCut = 1; migrated = true; }
@@ -301,19 +306,19 @@ export function useStoredState<T>(key: string, initial: T): [T, (v: T | ((prev: 
 export const PERFIS: { id: string; nome: string; info: string; aplicar: (s: Settings, o: Options | null | undefined) => Settings }[] = [
   {
     id: "economico", nome: "Econômico",
-    info: "Tudo no gpt-6-luna · baixo, só os cards essenciais dos Blocos (Síntese, Como funciona, A consciência, Prática), sem conferência dos blocos, sem Relações Interdisciplinares e só o Caderno entre as abas opcionais; base canônica de até 200 trechos.",
+    info: "4 cards, sem conferência e sem web. Base de até 200 trechos, com Mapa e Caderno.",
     aplicar: (s, o) => ({ ...allRoles(s, o, "gpt-6-luna", "low"), interdisciplinar: false, blocosConferencia: false,
-      cardsBlocos: ["sintese", "funcionamento", "consciencia", "pratica"], tabs: ["caderno"], aiCanon: 200 }),
+      cardsBlocos: ["sintese", "funcionamento", "consciencia", "pratica"], tabs: [...DEFAULT_TABS], aiCanon: 200 }),
   },
   {
-    id: "padrao", nome: "Padrão",
-    info: "Os modelos indicados para cada papel, todos os cards dos Blocos com a conferência, sem Relações Interdisciplinares; Mapa e Caderno entre as abas opcionais.",
+    id: "padrao", nome: "Equilibrado",
+    info: "Todos os cards com conferência. Base de até 400 trechos, com Mapa e Caderno.",
     aplicar: (s, o) => ({ ...resetRoles(s, o), interdisciplinar: false, blocosConferencia: true, cardsBlocos: [],
       tabs: [...DEFAULT_TABS], aiCanon: DEFAULT_SETTINGS.aiCanon }),
   },
   {
     id: "profundo", nome: "Profundo",
-    info: "Os modelos indicados, todos os cards com a conferência, as Relações Interdisciplinares com busca na web e todas as abas (Neologia, Terminologia, vitrines, Grafos). O mais caro e demorado.",
+    info: "Todos os cards e abas, com conferência e pesquisa interdisciplinar na web. Maior custo e tempo.",
     aplicar: (s, o) => ({ ...resetRoles(s, o), interdisciplinar: true, interWebSearch: true, blocosConferencia: true,
       cardsBlocos: [], tabs: [...ALL_TABS], aiCanon: DEFAULT_SETTINGS.aiCanon }),
   },

@@ -71,13 +71,15 @@ class LexicalSteps:
         self.ai_total = int(st.get("aiTotal", DEFAULTS["aiTotal"]))
         self.ai_pool_n = max(EXPLAIN_POOL, min(self.ai_pool_want, self.ai_total // n_works))
         self.fetch_n = min(BEYOND_MAX, max(self.pool_n, self.ai_pool_n))
+        if self.corpus_only:
+            self.fetch_n = self.pool_n
         self.capped: list[str] = []  # obras em que o teto somado deixou parágrafos sem avaliação
         self.lex_srcs = [s for s in self.sources if self.read_lex and s["indexId"] in self.selected]
         # locução fora do Thesaurus: as expressões irmãs do corpus («Enciclopédia dos Credores») entram no funil, na
         # camada da Família, e no grafo
         self.sister_future = (self.pool.submit(sister_phrases, self.term, [s["indexId"] for s in self.lex_srcs])
                               if self.locution and self.lex_srcs and not self.parts else None)
-        if self.lex_srcs and not self.parts and not st.get("lexicalQuery"):
+        if self.lex_srcs and not self.corpus_only and not self.parts and not st.get("lexicalQuery"):
             # frase sem ocorrência exata: os termos juntos no parágrafo, depois com variações, depois separados
             got = compound.choose(self.term, self.lex_query, self.compound, [s["indexId"] for s in self.lex_srcs],
                                   [s["indexId"] for s in self.sources], self.pool)
@@ -85,7 +87,7 @@ class LexicalSteps:
                 self.lex_fallback = got
                 self.lex_query = got["query"]
                 self.pats = term_regexes(self.lex_query)
-        if (self.lex_srcs and not self.parts and not self.compound and self.lex_fallback is None
+        if (self.lex_srcs and not self.corpus_only and not self.parts and not self.compound and self.lex_fallback is None
                 and not st.get("lexicalQuery") and not is_boolean(self.query)):
             self.forms_future = self.pool.submit(self.funnel_forms)
             # o termo raro nas obras: os sinônimos do corpus (uma camada própria) e a busca semântica dele
@@ -105,8 +107,9 @@ class LexicalSteps:
             self.handoffs.put("lexica", "", True)  # sem obras na léxica: o Sentido pelo corpus não espera
             self.handoffs.put("notas", "", True)  # nem os conceitos de «cada um»
         self.lex_futures = [self.pool.submit(self.fetch, s) for s in self.lex_srcs]
-        for fut in self.lex_futures:
-            fut.add_done_callback(self.notes_finished)
+        if not self.corpus_only:
+            for fut in self.lex_futures:
+                fut.add_done_callback(self.notes_finished)
 
 
     def notes_finished(self, _fut: Future) -> None:
@@ -348,7 +351,7 @@ class LexicalSteps:
         # além dos `fetch_n` primeiros por BM25, a busca olha mais fundo: dali só seguem os parágrafos com sinal
         # forte de definição (o termo no título ou em destaque, ou a seção Definologia)
         # a obra com até `fetch_n` parágrafos do termo vem inteira, e a IA avalia todos
-        wide = min(BEYOND_MAX, self.fetch_n * 2)
+        wide = self.fetch_n if self.corpus_only else min(BEYOND_MAX, self.fetch_n * 2)
         if is_boolean(q):  # & | ! "frase" curinga* → motor booleano do MainServer
             data = ms.boolean_search(q, src["indexId"], wide)
         else:
@@ -366,6 +369,14 @@ class LexicalSteps:
         items = [_lexical_item(row, rank, q_pats) for rank, row in enumerate(data.get("results") or [], start=1)]
         for it in items:
             it["form"] = label  # o termo (ou o conceito) pesquisado: o núcleo do léxico
+        if self.corpus_only:
+            clusters.enrich_items(src["indexId"], items, st=self.st)
+            if self.explain:
+                items = self.rate_source_candidates(items, label, label, take)
+                items.sort(key=lambda it: (-(it.get("relevance") or 0), it["rank"]))
+                for rank, it in enumerate(items, start=1):
+                    it["rank"] = rank
+            return data, items[:take], items[take:take * 3], []
         if not whole:
             deep = [it for it in items[self.fetch_n:] if _defines(it, q_pats)][:BEYOND_TAKE]
             for it in deep:
@@ -453,7 +464,11 @@ class LexicalSteps:
             self.lex_searched()
             self.lex_tick(2)
             return {"src": src, "data": total_data, "items": picked, "reserve": reserve, "partTotals": part_totals}
-        data, items, reserve, rated = self.run_query(src, self.lex_query, self.term, self.n, self.lex_searched)
+        searched = None if self.corpus_only else self.lex_searched
+        data, items, reserve, rated = self.run_query(src, self.lex_query, self.term, self.n, searched)
+        if self.corpus_only:
+            self.lex_tick(2)
+            return {"src": src, "data": data, "items": items, "reserve": reserve}
         self.lex_tick()
         if self.parts:  # a relação: a base de entrada é a dela (relation_job), não a desta lista
             self.lex_tick()
@@ -533,7 +548,7 @@ class LexicalSteps:
         if off:
             funnel_forms = [f for f in funnel_forms if norm(f) not in off]
             layer_forms = {k: kept for k, v in layer_forms.items() if (kept := [f for f in v if norm(f) not in off])}
-        term_counts = self.term_counts([self.term, *self.thesaurus_forms, *funnel_forms,
+        term_counts = {} if self.corpus_only else self.term_counts([self.term, *self.thesaurus_forms, *funnel_forms,
                                         *(f for v in layer_forms.values() for f in v)])
         # o termo raro e os parágrafos que a base leu por outras formas (Thesaurus, sinônimos, semântica)
         info = {k: v for k, v in self.rare_info().items() if k != "semantic"}

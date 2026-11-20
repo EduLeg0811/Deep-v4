@@ -108,10 +108,11 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
     let c: CheckResult | null = null;
     try {
       if (!literal) {
-        const reads = !from && (term.trim().split(/\s+/).length >= 3 || /\?\s*$/.test(term));
+        const corpus = settings.researchMode === "corpus";
+        const reads = !corpus && !from && (term.trim().split(/\s+/).length >= 3 || /\?\s*$/.test(term));
         c = await api.checkTerm(term, settings.glossaryMode, settings.porteiraMode,
-          settings.sources.filter((id) => id !== NO_SOURCES), true, reads ? 55_000 : 25_000,
-          roleValues(settings, ["rapido", "raciocinio"]), settings.llmCache !== false, settings.familyMax).catch(() => null);
+          settings.sources.filter((id) => id !== NO_SOURCES), !corpus, reads ? 55_000 : 25_000,
+          roleValues(settings, corpus ? ["rapido"] : ["rapido", "raciocinio"]), settings.llmCache !== false, settings.familyMax).catch(() => null);
         dispatch({ type: "CHECKING", value: false });
         if (seq !== startSeq.current) return;
         if (!c && reads) {
@@ -125,7 +126,7 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
         } else if (from) {
           dispatch({ type: "SET_CORRECTION", correction: { original: from, term, reason: "", kind: "glossary" } });
         }
-        if (!from && c?.presence && c.presence.docs === 0 && !c.multi?.parts.length && !c.plan) {
+        if (!corpus && !from && c?.presence && c.presence.docs === 0 && !c.multi?.parts.length && !c.plan) {
           const ai = settings.porteiraMode !== "grafia";
           dispatch({ type: "OPEN_MATCH", match: { typed: term, presence: c.presence, ai, check: c } });
           api.corpusMatch(term, settings.sources.filter((id) => id !== NO_SOURCES), ai,
@@ -135,6 +136,10 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
           return;
         }
       }
+      if (settings.researchMode === "corpus") {
+        await launch(seq, term);
+        return;
+      }
       await gate(seq, term, c, from);
     } catch (e) {
       dispatch({ type: "CHECKING", value: false });
@@ -142,7 +147,7 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
       onCurrent(null);
       onError((e as Error).message);
     }
-  }, [settings, stopWatch, onCurrent, onError, gate]);
+  }, [settings, stopWatch, onCurrent, onError, gate, launch]);
 
   const startAll = useCallback((term: string) => {
     sourcesOnce.current = [];

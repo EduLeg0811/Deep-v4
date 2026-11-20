@@ -767,7 +767,14 @@ export type CadernoQty = number | "all";
 /** `optional`: fora do caderno padrão (as seções dos blocos, fase 5). */
 export interface CadernoItem { id: string; label: string; tab: string; tabLabel: string; hint: string; count?: CadernoCount; optional?: boolean }
 /** `megacons`: o .docx sai no template MEGACONS (botão da aba Caderno). */
-export interface CadernoState { catalog: CadernoItem[]; sections: string[]; saved: boolean; counts: Record<string, CadernoQty>; megacons?: boolean }
+export interface CadernoState {
+  catalog: CadernoItem[];
+  sections: string[];
+  defaultSections?: string[];
+  saved: boolean;
+  counts: Record<string, CadernoQty>;
+  megacons?: boolean;
+}
 export interface TemplateInfo { kind?: "caderno" | "megacons"; custom: boolean; name: string; size: number; updatedAt: string }
 
 export interface LlmTally {
@@ -902,8 +909,10 @@ export interface HistoryItem {
 export type EncMode = "wv" | "authors" | "all";
 /** Abas extras (Verbetes e Pensatas): escolhidos na Base canônica ou por busca vetorial semântica própria. */
 export type ShowcaseMode = "canon" | "independent";
+export type ResearchMode = "deep" | "corpus";
 
 export interface Settings {
+  researchMode?: ResearchMode;
   earlyCore?: boolean;
   lexicalPerSource: number;
   semanticMinScore: number;

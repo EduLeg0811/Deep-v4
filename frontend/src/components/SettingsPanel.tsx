@@ -1,9 +1,9 @@
 import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Cpu, Database, DoorOpen, LayoutGrid, Library, List, Minus, PenLine, Plus, RotateCcw, Search } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
-import type { EncMode, GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
+import type { EncMode, GlossaryMode, Options, ResearchMode, Settings, ShowcaseMode } from "../lib/types";
 import { toneVars, type Tone } from "../lib/tones";
-import { allButtonSources, ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../lib/config";
+import { ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../lib/config";
 import { AI_ROLES, allRoles, effortsFor, fitToOptions, PERFIS, resetRoles } from "../lib/settings";
 import { VIEW_MODES } from "../lib/viewMode";
 import { ALL_TABS, BLOCO_CARDS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type ChoiceTab } from "../lib/tabs";
@@ -21,7 +21,10 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
     ["searchType", "tipo"], ["lexicalMatch", "correspondência"], ["lexicalStem", "prefixo"],
     ["semanticMinScore", "similaridade"],
   ],
-  comp: [["cardsBlocos", "cards"], ["interdisciplinar", "Relações Interdisciplinares"], ["blocosConferencia", "conferência"], ["earlyCore", "definição antecipada"]],
+  comp: [
+    ["cardsBlocos", "cards"], ["interdisciplinar", "Relações Interdisciplinares"], ["blocosConferencia", "conferência"],
+    ["earlyCore", "definição antecipada"], ["interWebSearch", "web"], ["interModel", "modelo web"], ["interEffort", "esforço web"],
+  ],
   tabs: [["tabs", "abas"]],
   list: [["lexicalPerSource", "trechos por obra"], ["ordering", "quais mostrar"], ["displayOrder", "ordem"], ["viewMode", "exibição"]],
   base: [
@@ -33,8 +36,7 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
     ["thesaurusRelated", "Thesaurus"], ["llmCache", "cache"],
   ],
   models: [
-    ...AI_ROLES.flatMap((r): [keyof Settings, string][] => [[r.model, r.name], [r.effort, r.name]]),
-    ["interWebSearch", "Relações Interdisciplinares"],
+    ...AI_ROLES.filter((r) => r.id !== "web").flatMap((r): [keyof Settings, string][] => [[r.model, r.name], [r.effort, r.name]]),
   ],
 };
 
@@ -44,27 +46,28 @@ const EFFORT_LABELS: Record<string, string> = { none: "nenhum", low: "baixo", me
 type RoleId = (typeof AI_ROLES)[number]["id"];
 const ROLE_BY_ID = Object.fromEntries(AI_ROLES.map((r) => [r.id, r])) as Record<RoleId, (typeof AI_ROLES)[number]>;
 
-/** 1.6.006: um controle por nível de modelo (AI_ROLES). */
-const MODEL_GROUPS: { id: string; name: string; roles: readonly RoleId[]; info: string }[] =
-  AI_ROLES.map((r) => ({ id: r.id, name: r.name, roles: [r.id], info: r.info }));
-
 /** Ajuste «Abas» (1.5.039): quais abas a pesquisa produz, além das essenciais (os Blocos têm o Ajuste deles); desmarcar
  *  uma aba poupa as chamadas à IA e a carga dela. */
-function TabsChoice({ value, onChange }: { value: ChoiceTab[]; onChange: (v: ChoiceTab[]) => void }) {
+function TabsChoice({ value, onChange, corpus, tables }: {
+  value: ChoiceTab[]; onChange: (v: ChoiceTab[]) => void; corpus: boolean; tables: boolean;
+}) {
+  const choices = corpus ? CHOICE_TABS.filter((t) => t.id === "verbetes" || t.id === "pensatas") : CHOICE_TABS;
+  const ids = choices.map((t) => t.id);
   const on = new Set(value);
-  const flip = (id: ChoiceTab) => onChange(ALL_TABS.filter((t) => (t === id ? !on.has(t) : on.has(t))));
+  const count = ids.filter((t) => on.has(t)).length;
+  const flip = (id: ChoiceTab) => onChange(ids.filter((t) => (t === id ? !on.has(t) : on.has(t))));
   const btn = "rounded-md px-1.5 py-0.5 text-[11px] text-[var(--tone)] hover:bg-[var(--tone-bg)] disabled:opacity-40";
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11.5px] text-muted">{value.length} de {ALL_TABS.length} marcadas</span>
+        <span className="text-[11.5px] text-muted">{count} de {ids.length} marcadas</span>
         <span className="flex gap-1">
-          <button type="button" className={btn} disabled={value.length === ALL_TABS.length} onClick={() => onChange([...ALL_TABS])}>Todas</button>
-          <button type="button" className={btn} disabled={!value.length} onClick={() => onChange([])}>Nenhuma</button>
+          <button type="button" className={btn} disabled={count === ids.length} onClick={() => onChange(ids)}>Todas</button>
+          <button type="button" className={btn} disabled={!count} onClick={() => onChange([])}>Nenhuma</button>
         </span>
       </div>
       <ul className="space-y-0.5">
-        {CHOICE_TABS.map((t) => (
+        {choices.map((t) => (
           <li key={t.id}>
             <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-0.5 hover:bg-[var(--tone-bg)]/50">
               <input type="checkbox" checked={on.has(t.id)} onChange={() => flip(t.id)} className="mt-[3px] accent-[var(--tone)]" />
@@ -78,7 +81,8 @@ function TabsChoice({ value, onChange }: { value: ChoiceTab[]; onChange: (v: Cho
       </ul>
       <p className="flex items-start gap-1.5 text-[11px] leading-snug text-muted">
         <Check size={11} className="mt-[2px] shrink-0" aria-hidden />
-        <span>Sempre: {ESSENTIAL_TABS.map((t) => t.label).join(", ")}. Na consulta «A e B», a Relação e as Tabelas comparativas também.</span>
+        <span>{corpus ? "O Caderno Megacons usa os trechos encontrados e as vitrines que você marcar." :
+          <>Abas essenciais: {ESSENTIAL_TABS.map((t) => t.label).join(", ")}. Em «A e B», inclui Relação{tables ? " e Tabelas comparativas" : ""}.</>}</span>
       </p>
     </div>
   );
@@ -216,15 +220,17 @@ function Switch({ label, info, checked, onChange }: { label: string; info?: Reac
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={cx("relative block h-5 w-9 rounded-full transition-colors", checked ? "bg-[var(--tone)]" : "bg-line-strong")}
+        className={cx("relative block h-6 w-10 rounded-full transition-colors", checked ? "bg-[var(--tone)]" : "bg-line-strong")}
       >
-        <span className={cx("absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-all", checked ? "left-[18px]" : "left-0.5")} />
+        <span className={cx("absolute left-1 top-1 size-4 rounded-full bg-white shadow-sm transition-transform", checked && "translate-x-4")} />
       </button>
     </Row>
   );
 }
 
-function Stepper({ value, min, max, step = 1, onChange }: { value: number; min: number; max: number; step?: number; onChange: (v: number) => void }) {
+function Stepper({ label, value, min, max, step = 1, onChange }: {
+  label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void;
+}) {
   const clamp = (v: number) => Math.max(min, Math.min(max, v));
   // o texto digitado fica livre enquanto a caixa tem o foco; o valor só é conferido ao sair dela ou com Enter
   const [draft, setDraft] = useState<string | null>(null);
@@ -240,7 +246,7 @@ function Stepper({ value, min, max, step = 1, onChange }: { value: number; min: 
   };
   return (
     <div className={cx("flex h-7 items-center rounded-lg border border-line bg-paper", max >= 10000 ? "w-[96px]" : "w-[84px]")}>
-      <button type="button" aria-label="Diminuir" onClick={() => onChange(clamp(value - step))} className="px-1.5 text-muted hover:text-ink">
+      <button type="button" aria-label={`Diminuir ${label}`} onClick={() => onChange(clamp(value - step))} className="h-full px-1.5 text-muted hover:text-ink">
         <Minus size={12} />
       </button>
       <input
@@ -252,12 +258,12 @@ function Stepper({ value, min, max, step = 1, onChange }: { value: number; min: 
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
-          else if (e.key === "Escape") { setDraft(null); e.currentTarget.blur(); }
+          else if (e.key === "Escape") { e.preventDefault(); setDraft(null); }
         }}
-        aria-label={`Valor (${min}–${max})`}
-        className="w-full min-w-0 [appearance:textfield] bg-transparent text-center text-[12.5px] font-semibold tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none"
+        aria-label={`${label} (${min}–${max})`}
+        className="w-full min-w-0 bg-transparent text-center text-[12.5px] font-semibold tabular-nums"
       />
-      <button type="button" aria-label="Aumentar" onClick={() => onChange(clamp(value + step))} className="px-1.5 text-muted hover:text-ink">
+      <button type="button" aria-label={`Aumentar ${label}`} onClick={() => onChange(clamp(value + step))} className="h-full px-1.5 text-muted hover:text-ink">
         <Plus size={12} />
       </button>
     </div>
@@ -330,6 +336,7 @@ export function SettingsPanel({
   defaults,
   advanced,
   onAdvanced,
+  onResearchMode,
   onRestore,
 }: {
   options: Options | null;
@@ -339,6 +346,7 @@ export function SettingsPanel({
   /** Modo Avançado (o estado fica no App: a caixa de pesquisa também o usa). */
   advanced: boolean;
   onAdvanced: (advanced: boolean) => void;
+  onResearchMode: (mode: ResearchMode) => void;
   /** Chamado depois de "Restaurar padrões". */
   onRestore?: () => void;
 }) {
@@ -347,15 +355,29 @@ export function SettingsPanel({
   const changed = (id: CardId) =>
     [...new Set(CARD_KEYS[id].filter(([k]) => !same(settings[k] ?? defaults[k], defaults[k])).map(([, name]) => name))];
   const gp = (id: CardId) => ({ open: !!open[id], changed: changed(id), onToggle: () => setOpen((o) => ({ ...o, [id]: !o[id] })) });
-  // aviso breve de que os padrões voltaram
-  const [restored, setRestored] = useState(false);
-  useEffect(() => {
-    if (!restored) return;
-    const t = setTimeout(() => setRestored(false), 3500);
-    return () => clearTimeout(t);
-  }, [restored]);
-  const groupIds: CardId[] = advanced ? ["sources", "porteira", "search", "list", "comp", "tabs", "base", "writing", "extra", "models"]
-    : ["sources", "search", "list", "comp", "tabs", "models"];
+  const corpus = settings.researchMode === "corpus";
+  const [feedback, setFeedback] = useState<{ message: string; previous: Settings; applied: Settings; restore: boolean } | null>(null);
+  const apply = (next: Settings, message: string, restore = false) => {
+    setSettings(next);
+    setFeedback({ message, previous: settings, applied: next, restore });
+  };
+  const undo = feedback && (Object.keys(settings) as (keyof Settings)[]).every((key) => same(settings[key], feedback.applied[key]));
+  const feedbackNotice = undo && (
+    <div className="flex items-center justify-between gap-2 rounded-lg bg-line/40 px-2 py-1 text-[11px] text-ink">
+      <span role="status">{feedback.message}</span>
+      <button type="button" className="min-h-6 font-medium text-clay hover:underline" onClick={() => {
+        setSettings(feedback.previous);
+        setFeedback(null);
+      }}>Desfazer</button>
+    </div>
+  );
+  const profile = PERFIS.find((pf) => {
+    const next = pf.aplicar(settings, options);
+    return (Object.keys(next) as (keyof Settings)[]).every((key) => same(next[key], settings[key]));
+  });
+  const groupIds: CardId[] = corpus ? ["sources", "porteira", "search", "list", "tabs", "extra", "models"]
+    : advanced ? ["sources", "porteira", "search", "list", "comp", "tabs", "base", "writing", "extra", "models"]
+      : ["sources", "porteira", "search", "list", "comp", "tabs"];
   const allOpen = groupIds.every((g) => open[g]);
   const toggleAll = () => setOpen(Object.fromEntries(groupIds.map((g) => [g, !allOpen])));
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings({ ...settings, [k]: v });
@@ -370,9 +392,7 @@ export function SettingsPanel({
     set("sources", next.length === 0 ? [NO_SOURCES] : next.length === allSources.length ? [] : next);
   };
   const selectAllSources = () => {
-    // "todos" = todas menos as ocultas do Básico (Minitertúlias, Projeciologia 1986, Zéfiro), também no Avançado
-    const ids = allButtonSources(allSources, enc).map((s) => s.indexId);
-    set("sources", ids.length === allSources.length ? [] : ids);
+    if (visibleSources.length) set("sources", visibleSources.map((s) => s.indexId));
   };
   // Autores: trocar a Enciclopédia leva a marcação junto (a que sai marcada passa a que entra)
   const setEnc = (mode: EncMode) => {
@@ -399,44 +419,76 @@ export function SettingsPanel({
   };
   const models = (options?.models ?? [settings.model]).map((m) => ({ value: m, label: m }));
   const type = settings.searchType;
+  const chosenTabs = tabsOf(settings);
+  const showcases = chosenTabs.filter((id) => id === "verbetes" || id === "pensatas");
+  const webOn = !!settings.interdisciplinar && settings.interWebSearch !== false;
+  const hiddenChanges = !advanced && !corpus && (["base", "writing", "extra", "models"] as const).some((id) => changed(id).length);
+  const modelFields = (g: (typeof AI_ROLES)[number], label: string = g.name) => {
+    const model = settings[g.model] ?? defaults[g.model] ?? "";
+    const effort = settings[g.effort] ?? defaults[g.effort] ?? "";
+    const modelOptions = models.some((m) => m.value === model) ? models : [{ value: model, label: model }, ...models];
+    return (
+      <Block key={g.id} label={label} info={corpus ? undefined : g.info}>
+        <div className={cx("grid gap-1", corpus ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_82px]")}>
+          <MiniSelect label={`Modelo · ${label}`} value={model} onChange={setGroupModel([g.id])} options={modelOptions} />
+          {!corpus && <MiniSelect label={`Esforço · ${label}`} value={effort} onChange={setGroupEffort([g.id])} options={efforts(model)} />}
+        </div>
+      </Block>
+    );
+  };
 
   return (
-    <div className="space-y-2 px-3 pb-4">
-      <div className="relative flex justify-center gap-0.5 text-[11.5px]" role="tablist" aria-label="Modo dos ajustes">
+    <div className="space-y-2 px-3 pb-4 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-1 [&_:focus-visible]:outline-clay">
+      <div className="flex flex-wrap items-center gap-1">
+        <div className="flex gap-0.5 text-[11.5px]" role="group" aria-label="Detalhamento dos ajustes">
+          {([[false, "Básico"], [true, "Avançado"]] as const).map(([adv, label]) => (
+            <button key={label} type="button" aria-pressed={advanced === adv} onClick={() => onAdvanced(adv)}
+              className={cx("min-h-7 rounded-md px-1.5 transition-colors",
+                advanced === adv ? "bg-line/70 font-medium text-ink" : "text-muted hover:text-ink")}>
+              {label}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           onClick={toggleAll}
           title={allOpen ? "Retrair todos" : "Expandir todos"}
           aria-label={allOpen ? "Retrair todos os cards" : "Expandir todos os cards"}
-          className="absolute top-0 right-0 rounded-md p-1 text-muted/70 hover:bg-line/60 hover:text-ink"
+          className="order-last grid size-7 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
         >
           {allOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
         </button>
-        {([[false, "Básico"], [true, "Avançado"]] as const).map(([adv, label]) => (
-          <button
-            key={label}
-            role="tab"
-            aria-selected={advanced === adv}
-            onClick={() => onAdvanced(adv)}
-            className={cx(
-              "rounded-md px-2.5 py-0.5 transition-colors",
-              advanced === adv ? "bg-line/70 font-medium text-ink" : "text-muted hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
+        <label className="ml-auto flex items-center gap-1 text-[11px] text-muted">
+          Modo
+          <MiniSelect label="Modo da pesquisa" value={corpus ? "corpus" : "deep"} onChange={onResearchMode}
+            options={[{ value: "deep", label: "Deep Research" }, { value: "corpus", label: "Busca Corpus" }]} />
+        </label>
       </div>
 
-      <div className="grid grid-cols-3 gap-1" role="group" aria-label="Perfis">
-        {PERFIS.map((pf) => (
-          <button key={pf.id} type="button" title={pf.info}
-            onClick={() => setSettings(pf.aplicar(settings, options))}
-            className="rounded-lg border border-line px-1.5 py-1 text-[11px] text-muted hover:bg-line/50 hover:text-ink">
-            {pf.nome}
-          </button>
-        ))}
-      </div>
+      {!corpus && (
+        <div className="space-y-1">
+          <div className="grid grid-cols-3 gap-1" role="group" aria-label="Perfis de pesquisa">
+            {PERFIS.map((pf) => (
+              <button key={pf.id} type="button" aria-pressed={profile?.id === pf.id} aria-describedby={`perfil-${pf.id}`}
+                onClick={() => apply(pf.aplicar(settings, options), `Perfil ${pf.nome} aplicado`)}
+                className={cx("min-h-7 rounded-lg border border-line px-1 text-[11px] hover:bg-line/50 hover:text-ink",
+                  profile?.id === pf.id ? "bg-line/60 font-semibold text-ink" : "text-muted")}>
+                {pf.nome}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] leading-snug text-muted">{profile ? profile.info : "Perfil personalizado"}</p>
+          {profile?.id !== "profundo" && <p className="text-[11px] leading-snug text-muted">Profundo ativa a pesquisa na web e todas as abas opcionais.</p>}
+          <details className="text-[11px] leading-snug text-muted">
+            <summary className="cursor-pointer">O que cada perfil altera</summary>
+            <ul className="mt-1 space-y-1">
+              {PERFIS.map((pf) => <li key={pf.id} id={`perfil-${pf.id}`}><b>{pf.nome}.</b> {pf.info}</li>)}
+            </ul>
+          </details>
+        </div>
+      )}
+      {hiddenChanges && <p className="text-[11px] text-muted">Ajustes personalizados no Avançado estão ativos.</p>}
+      {!feedback?.restore && feedbackNotice}
 
       <Group tone="fontes" icon={<Library size={11} />} title={`Fontes · ${visibleSelected}/${visibleSources.length || "–"} obras`} {...gp("sources")}>
         <div className="flex flex-wrap gap-1">
@@ -446,10 +498,11 @@ export function SettingsPanel({
               <button
                 key={s.indexId}
                 type="button"
+                aria-pressed={on}
                 onClick={() => toggleSource(s.indexId)}
                 title={`${s.label} · ${s.records} registros`}
                 className={cx(
-                  "inline-flex max-w-full items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[11px] transition-all",
+                  "inline-flex min-h-6 max-w-full items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[11px] transition-colors",
                   on ? "border-[var(--fontes-pill-bd)] bg-[var(--fontes-pill-bg)] font-medium text-[var(--fontes-pill-fg)]"
                     : "border-line text-muted hover:border-line-strong hover:text-ink",
                 )}
@@ -461,8 +514,8 @@ export function SettingsPanel({
           })}
         </div>
         <div className="flex gap-3 text-[11px] text-muted">
-          <button className="hover:text-ink hover:underline" onClick={selectAllSources}>Todos</button>
-          <button className="hover:text-ink hover:underline" onClick={() => set("sources", [NO_SOURCES])}>Nenhum</button>
+          <button type="button" disabled={!visibleSources.length} className="min-h-6 hover:text-ink hover:underline disabled:opacity-50" onClick={selectAllSources}>Todas as obras visíveis</button>
+          <button type="button" className="min-h-6 hover:text-ink hover:underline" onClick={() => set("sources", [NO_SOURCES])}>Nenhuma</button>
         </div>
         <SubHead title="Enciclopédia" info={<>
           Que verbetes da Enciclopédia da Conscienciologia entram: <b>WV</b>, só os de Waldo Vieira; <b>Autores</b>, só os dos
@@ -475,14 +528,16 @@ export function SettingsPanel({
             { value: "authors", label: "Autores" },
             { value: "all", label: "Todos" },
           ]} />
-        {advanced && <>
+        {(advanced || corpus) && <>
           <SubHead title="Glossário" />
           <GlossaryFields mode={settings.glossaryMode ?? "canonical"} onMode={(v) => set("glossaryMode", v)} />
         </>}
       </Group>
 
-      {advanced && (
+      {(
         <Group tone="clay" icon={<DoorOpen size={11} />} title="Porteira" {...gp("porteira")}>
+          {corpus ? <p className="text-xs text-ink-soft">Grafia. A consulta segue direto para a busca depois da correção.</p> : <>
+          {advanced && (
           <Block label="Conferência do termo" info={<>
             O que é conferido no termo antes de a pesquisa começar.<br />
             <b>Grafia:</b> só corrige erros de grafia; sem sinônimos, glossário nem pergunta (mais rápida).<br />
@@ -502,6 +557,7 @@ export function SettingsPanel({
                 { value: "variantes", label: "Variantes" },
               ]} />
           </Block>
+          )}
           <Block label="O que estudar" info={<>
             <b>Campo Semântico:</b> a base canônica lê o termo literal, a <b>Família Léxica</b> (derivados do mesmo
             radical — prefixos, sufixos e compostos — no Thesaurus) e o <b>Campo Semântico</b> (sinônimos e equivalentes
@@ -517,9 +573,9 @@ export function SettingsPanel({
                 { value: "literal", label: "Termo literal" },
               ]} />
           </Block>
-          <Row label="Formas da família no funil" info="Quantas formas da Família Léxica (derivados do mesmo radical mostrados na porteira e na camada Família) o funil do backend lê como apoio no Campo Semântico. Na porteira, as excedentes ficam marcadas como «fora do teto». Padrão: 12.">
-            <Stepper value={settings.familyMax ?? 12} min={1} max={40} onChange={(v) => set("familyMax", v)} />
-          </Row>
+          {advanced && <Row label="Formas da família no funil" info="Quantas formas da Família Léxica (derivados do mesmo radical mostrados na porteira e na camada Família) o funil do backend lê como apoio no Campo Semântico. Na porteira, as excedentes ficam marcadas como «fora do teto». Padrão: 12.">
+            <Stepper label="Formas da família no funil" value={settings.familyMax ?? 12} min={1} max={40} onChange={(v) => set("familyMax", v)} />
+          </Row>}</>}
         </Group>
       )}
 
@@ -536,7 +592,7 @@ export function SettingsPanel({
               { value: "hybrid", label: "Híbrida" },
             ]} />
         </Block>
-        {advanced && type !== "semantic" && <>
+        {(advanced || corpus) && type !== "semantic" && <>
           <SubHead title="Léxica" />
           <Block label="Correspondência" info="Termo com várias palavras: automática, todas, alguma delas ou a frase exata.">
             <Segmented full compact value={settings.lexicalMatch} onChange={(v) => set("lexicalMatch", v)}
@@ -555,9 +611,9 @@ export function SettingsPanel({
           />
         </>}
 
-        {advanced && type !== "lexical" && <>
+        {(advanced || corpus) && type !== "lexical" && <>
           <SubHead title="Semântica" />
-          <Range label="Similaridade mínima" info="Semelhança de sentido (embeddings) para o trecho virar candidato; o corte de relevância da IA é unificado com o «Corte da nota (0–10)» da Base canônica." value={settings.semanticMinScore}
+          <Range label="Similaridade mínima" info={corpus ? "Similaridade mínima para o trecho entrar na lista." : "Similaridade para entrar como candidato. Depois, vale o mesmo corte da nota da Base canônica (escala de 1 a 10, piso efetivo de 1,5)."} value={settings.semanticMinScore}
             min={0.3} max={0.8} step={0.05} shown={settings.semanticMinScore.toFixed(2)} onChange={(v) => set("semanticMinScore", v)} />
         </>}
       </Group>
@@ -566,12 +622,12 @@ export function SettingsPanel({
         <Row label={type === "semantic" ? "Trechos" : "Trechos por obra"}
           info={<>Quantos trechos as abas Busca léxica e Busca semântica mostram de início; o «Mostrar mais» guarda até o triplo.
             {" "}{type === "lexical" ? "Por obra." : type === "semantic" ? "No total." : "Léxica: por obra. Semântica: no total."}
-            {" "}Não muda o que a IA lê (Base canônica).</>}>
-          <Stepper value={settings.lexicalPerSource} min={1} max={200} onChange={(v) => set("lexicalPerSource", v)} />
+            {!corpus && " Não muda a Base canônica."}</>}>
+          <Stepper label="Quantidade inicial de trechos" value={settings.lexicalPerSource} min={1} max={200} onChange={(v) => set("lexicalPerSource", v)} />
         </Row>
-        {advanced && type !== "semantic" && <>
+        {(advanced || corpus) && type !== "semantic" && <>
           <Block label="Quais mostrar" info={<>
-            <b>IA:</b> os que mais explicam o conceito, pela nota da IA, entre todos os parágrafos avaliados.<br />
+            <b>IA:</b> os que mais explicam o conceito, pela nota da IA.{corpus && " Avalia até o triplo da quantidade exibida por obra."}<br />
             <b>BM25:</b> os mais relevantes por frequência de palavras.<br />
             <b>Início:</b> os primeiros na ordem da obra.
           </>}>
@@ -587,22 +643,23 @@ export function SettingsPanel({
               options={[{ value: "source", label: "Da obra" }, { value: "relevance", label: "Relevância" }]} />
           </Block>
         </>}
-        {advanced && (
+        {(advanced || corpus) && (
           <Block label="Exibição das abas" info="Linhas: um card por linha. Cards: vários por linha. Texto: corrido, sem cards. Vale para todas as abas, menos Grafos; cada aba tem seu próprio seletor.">
             <Segmented full compact value={settings.viewMode} onChange={(v) => set("viewMode", v)} options={VIEW_MODES} />
           </Block>
         )}
       </Group>
 
-      <Group tone="lav" icon={<Brain size={11} />}
+      {!corpus && <Group tone="lav" icon={<Brain size={11} />}
         title={`Blocos · ${settings.cardsBlocos?.[0] === CARDS_NENHUM ? 0 : new Set(["sintese", ...(settings.cardsBlocos?.length ? settings.cardsBlocos : BLOCO_CARDS.map((c) => c.id))]).size}/${BLOCO_CARDS.length}`} {...gp("comp")}>
         <CardsChoice value={settings.cardsBlocos ?? []} onChange={(v) => set("cardsBlocos", v)} />
         <Switch
-          label="Relações Interdisciplinares"
-          info="Áreas do conhecimento fora da Conscienciologia (3 a 6), cada uma pesquisada com busca na internet: a etapa mais cara e demorada da pesquisa. Desligadas no padrão; ligadas, saem na aba Interrelações e no card Campos dos Blocos. Modelo e esforço em Modelos e esforços."
-          checked={settings.interdisciplinar ?? false}
-          onChange={(v) => set("interdisciplinar", v)}
+          label="Pesquisar relações interdisciplinares na web"
+          info="Pesquisa áreas fora da Conscienciologia para confirmar obras e citações. Aumenta o custo e o tempo e aparece em Interrelações e no card Campos."
+          checked={webOn}
+          onChange={(v) => setSettings({ ...settings, interdisciplinar: v, interWebSearch: v || defaults.interWebSearch })}
         />
+        {webOn && modelFields(ROLE_BY_ID.web)}
         {advanced && (<>
           <Switch
             label="Definição antecipada"
@@ -617,19 +674,20 @@ export function SettingsPanel({
             onChange={(v) => set("blocosConferencia", v)}
           />
         </>)}
+      </Group>}
+
+      <Group tone="sage" icon={<LayoutGrid size={11} />} title={`Abas · ${corpus ? `${showcases.length}/2` : `${chosenTabs.length}/${ALL_TABS.length}`}`} {...gp("tabs")}>
+        <TabsChoice value={chosenTabs} corpus={corpus} tables={settings.comparisonTables !== false}
+          onChange={(v) => set("tabs", corpus ? ["caderno", ...v] : v)} />
       </Group>
 
-      <Group tone="sage" icon={<LayoutGrid size={11} />} title={`Abas · ${tabsOf(settings).length}/${ALL_TABS.length}`} {...gp("tabs")}>
-        <TabsChoice value={tabsOf(settings)} onChange={(v) => set("tabs", v)} />
-      </Group>
-
-      {advanced && <>
+      {advanced && !corpus && <>
         <Group tone="lav" icon={<Database size={11} />} title="Base canônica" {...gp("base")}>
           <Row label="Avaliados por obra" info="Parágrafos do termo que a IA (Decisions API: nota e aspecto, sem gerar texto) avalia em cada obra. Se a obra tem até tantos, todos; acima disso, os primeiros pelo BM25 e, mais fundo (até o dobro), os que trazem o termo no título, em negrito ou na Definologia. É a base de entrada: cada parágrafo dela recebe nota uma vez, e o custo da Decisions cresce com ela.">
-            <Stepper value={settings.aiPool ?? 1000} min={50} max={5000} step={50} onChange={(v) => set("aiPool", v)} />
+            <Stepper label="Avaliados por obra" value={settings.aiPool ?? 1000} min={50} max={5000} step={50} onChange={(v) => set("aiPool", v)} />
           </Row>
           <Row label="Teto somado" info="Teto da base de entrada somadas as obras: com muitas obras, cada uma fica com a sua parte. Quando o teto deixa parágrafos de fora, a pesquisa avisa em quais obras.">
-            <Stepper value={settings.aiTotal ?? 6000} min={1000} max={30000} step={1000} onChange={(v) => set("aiTotal", v)} />
+            <Stepper label="Teto somado" value={settings.aiTotal ?? 6000} min={1000} max={30000} step={1000} onChange={(v) => set("aiTotal", v)} />
           </Row>
           {selected.length * (settings.aiPool ?? 1000) > (settings.aiTotal ?? 6000) && (
             <p className="-mt-0.5 text-[11px] leading-snug text-muted">
@@ -638,16 +696,16 @@ export function SettingsPanel({
           )}
           <SubHead title="Escolha dos trechos" />
           <Row label="Corte da nota (1–10)" info="Nota contínua da IA: quanto o parágrafo acrescenta sobre o conceito (definição, taxologias/tipos, escalas, critérios, técnicas, repercussões, contrastes). Abaixo do corte o trecho fica de fora, mesmo que a base fique menor; o piso mínimo real do sistema é 1,5 (quem só menciona o termo sai sempre, portanto 1 equivale a 1,5). O padrão 2 aceita casos limítrofes na entrada para que os filtros finos de blocos, sistematização e síntese façam a seleção depois. O verbete, as definições do glossário, cabeçalhos estruturados sobre o termo e as fórmulas «Termo: …» entram sem corte. Vale também para a base da relação e para a aba Busca semântica.">
-            <Stepper value={Math.max(1, settings.aiCanonCut ?? 2)} min={1} max={10} onChange={(v) => set("aiCanonCut", v)} />
+            <Stepper label="Corte da nota canônica" value={Math.max(1, settings.aiCanonCut ?? 2)} min={1} max={10} onChange={(v) => set("aiCanonCut", v)} />
           </Row>
           <Row label="Trechos na base" info="Teto da base canônica (aba Canônica), com mínimo por obra e por aspecto, e com parte do teto para cada camada do léxico (família 25%, vizinhança 15%); o verbete e o glossário entram fixos. Os blocos leem a base que a ficha do trecho dá a cada um (a Desambiguação, a Antonimologia e a Autopesquisa, a base temática que a triagem tira desta base). Teto maior dá mais trechos à ficha e à triagem e encarece a pesquisa. Cada vaga vai para a nota menos a semelhança com os trechos que já entraram: o que diz algo novo passa à frente da paráfrase. Com vários conceitos, a canônica da relação segue o mesmo teto; a base do card da Relação (até 60 parágrafos conjuntos e 10 de cada conceito) é fixa no registro dos cards.">
-            <Stepper value={settings.aiCanon ?? 400} min={10} max={2000} step={10} onChange={(v) => set("aiCanon", v)} />
+            <Stepper label="Trechos na base" value={settings.aiCanon ?? 400} min={10} max={2000} step={10} onChange={(v) => set("aiCanon", v)} />
           </Row>
         </Group>
 
         <Group tone="sage" icon={<PenLine size={11} />} title="Redação" {...gp("writing")}>
           <Row label="Itens por lista" info="Teto de itens de cada bloco. É teto, não meta: só entra item que a base do bloco sustenta.">
-            <Stepper value={settings.compItems ?? 12} min={4} max={30} onChange={(v) => set("compItems", v)} />
+            <Stepper label="Itens por lista" value={settings.compItems ?? 12} min={4} max={30} onChange={(v) => set("compItems", v)} />
           </Row>
           <SubHead title="Vários conceitos" />
           <Switch
@@ -659,8 +717,8 @@ export function SettingsPanel({
         </Group>
 
         <Group tone="teal" icon={<LayoutGrid size={11} />} title="Abas extras e sistema" {...gp("extra")}>
-          <Row label="Verbetes e pensatas" info="Quantos sugerir em cada vitrine. As vitrines saem com as abas Verbetes e Pensatas marcadas (Abas).">
-            <Stepper value={Math.max(1, settings.showcaseTotal ?? 12)} min={1} max={60} onChange={(v) => set("showcaseTotal", v)} />
+          <Row label="Verbetes e pensatas" info="Quantos sugerir em cada vitrine marcada em Abas. Zero desliga as vitrines.">
+            <Stepper label="Itens por vitrine" value={settings.showcaseTotal ?? 12} min={0} max={60} onChange={(v) => set("showcaseTotal", v)} />
           </Row>
           <Block label="Origem das vitrines" info={<>
             <b>Base canônica:</b> escolhe entre os parágrafos já avaliados da Base canônica pela nota da IA (sem a obra entre as fontes, a vitrine fica vazia).<br />
@@ -671,11 +729,11 @@ export function SettingsPanel({
           </Block>
           {(settings.showcaseMode ?? "canon") === "canon" && (
             <Row label="Corte das vitrines (0–10)" info="Nota mínima da IA (0–10) para um verbete ou pensata da Base canônica entrar nas vitrines (5 = «relacionado ao conceito» para cima; 0 = sem corte).">
-              <Stepper value={settings.showcaseCut ?? 5} min={0} max={10} onChange={(v) => set("showcaseCut", v)} />
+              <Stepper label="Corte das vitrines" value={settings.showcaseCut ?? 5} min={0} max={10} onChange={(v) => set("showcaseCut", v)} />
             </Row>
           )}
           <Row label="Termos do Thesaurus" info="Máximo de termos que andam com o conceito, no mapa de relações (aba Formas).">
-            <Stepper value={settings.thesaurusRelated ?? 80} min={10} max={200} onChange={(v) => set("thesaurusRelated", v)} />
+            <Stepper label="Termos do Thesaurus" value={settings.thesaurusRelated ?? 80} min={10} max={200} onChange={(v) => set("thesaurusRelated", v)} />
           </Row>
           <SubHead title="Sistema" />
           <Switch
@@ -687,69 +745,62 @@ export function SettingsPanel({
         </Group>
       </>}
 
-      <Group tone="indigo" icon={<Cpu size={11} />} title="Modelos e esforços" {...gp("models")}>
-        <div className="grid grid-cols-2 gap-1">
-          <button type="button" onClick={() => setSettings(allRoles(settings, options, "gpt-6-luna", "low"))}
-            title="Todos os papéis no gpt-6-luna, esforço baixo (o mais barato e rápido)"
-            className="rounded-lg border border-line px-1.5 py-1 text-[11px] text-muted hover:bg-line/50 hover:text-ink">
-            Tudo em luna · baixo
-          </button>
-          <button type="button" onClick={() => setSettings(resetRoles(settings, options))}
-            title="Os modelos e esforços indicados para cada papel (os padrões do app)"
-            className="rounded-lg border border-line px-1.5 py-1 text-[11px] text-muted hover:bg-line/50 hover:text-ink">
-            Padrões indicados
-          </button>
-        </div>
-        {MODEL_GROUPS.map((g) => {
-          const groupModels = [...new Set(g.roles.map((id) => settings[ROLE_BY_ID[id].model] ?? defaults[ROLE_BY_ID[id].model] ?? ""))];
-          const groupEfforts = [...new Set(g.roles.map((id) => settings[ROLE_BY_ID[id].effort] ?? defaults[ROLE_BY_ID[id].effort] ?? ""))];
-          const mixedModel = groupModels.length > 1;
-          const mixedEffort = groupEfforts.length > 1;
-          const modelVal = mixedModel ? "__mixed__" : groupModels[0];
-          const effortVal = mixedEffort ? "__mixed__" : groupEfforts[0];
-          const effortRefModel = mixedModel ? (settings[ROLE_BY_ID[g.roles[0]].model] ?? defaults[ROLE_BY_ID[g.roles[0]].model] ?? "") : modelVal;
-          const modelOpts = mixedModel ? [{ value: "__mixed__", label: "Misto (padrão)" }, ...models] : models;
-          const effortOpts = mixedEffort ? [{ value: "__mixed__", label: "Misto" }, ...efforts(effortRefModel)] : efforts(effortRefModel);
-          if (g.id === "web" && !(settings.interdisciplinar ?? false)) return null;  // desligadas: sem modelo
-          return (
-            <Block key={g.id} label={g.name} info={g.info}>
-              <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-1">
-                <MiniSelect label={`Modelo · ${g.name}`} value={modelVal} onChange={setGroupModel(g.roles)} options={modelOpts} />
-                <MiniSelect label={`Esforço · ${g.name}`} value={effortVal} onChange={setGroupEffort(g.roles)} options={effortOpts} />
-              </div>
-              {g.id === "web" && (
-                <div className="pt-1">
-                  <Switch
-                    label="Busca na web"
-                    info="Consulta a internet em cada área externa para confirmar obras (título e ano) e citações literais. A OpenAI cobra US$ 10 por mil buscas, além do texto lido, e cada área leva 1–2 min. As Relações Interdisciplinares saem com a aba Interrelações marcada (Abas)."
-                    checked={settings.interWebSearch ?? true}
-                    onChange={(v) => set("interWebSearch", v)}
-                  />
-                </div>
-              )}
-            </Block>
-          );
-        })}
-        <p className="text-[11px] leading-snug text-muted">
-          A Decisions API (notas, triagens, perguntas fechadas e a ficha dos trechos) usa o gpt-6-luna, fixo no
-          MainServer. Nos Blocos, a 2ª etapa da ficha usa o gpt-6.1-terra · baixo e a síntese dos
-          cards o gpt-6-luna, calibrados na medição; os lotes seguem o nível Rápido.
-        </p>
-      </Group>
+      {corpus && (
+        <Group tone="teal" icon={<LayoutGrid size={11} />} title="Abas extras e sistema" {...gp("extra")}>
+          {showcases.length > 0 && (
+            <Row label="Itens por vitrine" info="Busca vetorial com a similaridade mínima da Busca nas obras. Verbetes requer a Enciclopédia. Pensatas requer o Léxico de Ortopensatas. Zero desliga as vitrines.">
+              <Stepper label="Itens por vitrine" value={settings.showcaseTotal ?? 12} min={0} max={60}
+                onChange={(v) => set("showcaseTotal", v)} />
+            </Row>
+          )}
+          {showcases.length > 0 && type === "lexical" && (
+            <Range label="Similaridade mínima das vitrines" value={settings.semanticMinScore} min={0.3} max={0.8} step={0.05}
+              shown={settings.semanticMinScore.toFixed(2)} onChange={(v) => set("semanticMinScore", v)} />
+          )}
+          <Switch label="Respostas em cache" info="Reaproveita correções, notas da IA e resultados da busca vetorial."
+            checked={settings.llmCache !== false} onChange={(v) => set("llmCache", v)} />
+        </Group>
+      )}
+
+      {(advanced || corpus) && (
+        <Group tone="indigo" icon={<Cpu size={11} />} title={corpus ? "Modelo da grafia" : "Modelos e esforços"} {...gp("models")}>
+          {corpus ? <>
+            {modelFields(ROLE_BY_ID.rapido, "Correção de grafia")}
+            <p className="text-[11px] leading-snug text-muted">
+              A grafia usa o esforço mínimo do modelo. A semântica usa busca vetorial. Se você escolher IA para a lista léxica,
+              as notas vêm do modelo fixo da Decisions API.
+            </p>
+          </> : <>
+            <div className="grid grid-cols-2 gap-1">
+              <button type="button" onClick={() => apply(allRoles(settings, options, "gpt-6-luna", "low"), "Modelos econômicos aplicados")}
+                className="min-h-7 rounded-lg border border-line px-1.5 text-[11px] text-muted hover:bg-line/50 hover:text-ink">
+                Tudo em luna · baixo
+              </button>
+              <button type="button" onClick={() => apply(resetRoles(settings, options), "Modelos e esforços restaurados")}
+                className="min-h-7 rounded-lg border border-line px-1.5 text-[11px] text-muted hover:bg-line/50 hover:text-ink">
+                Padrões indicados
+              </button>
+            </div>
+            {modelFields(ROLE_BY_ID.rapido)}
+            {modelFields(ROLE_BY_ID.raciocinio)}
+            <p className="text-[11px] leading-snug text-muted">
+              A Decisions API usa gpt-6-luna, fixo no MainServer. Nos Blocos, a segunda etapa da ficha usa gpt-6.1-terra com
+              esforço baixo, a síntese usa gpt-6-luna e os lotes seguem o nível Rápido.
+            </p>
+          </>}
+        </Group>
+      )}
 
       <div className="space-y-1 pt-1">
         <button
-          onClick={() => { setSettings({ ...defaults }); onRestore?.(); setRestored(true); }}
+          type="button"
+          onClick={() => { apply({ ...defaults }, "Ajustes do modo restaurados", true); onRestore?.(); }}
           title="Restaurar os ajustes padrão"
           className="flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs whitespace-nowrap text-muted hover:bg-line/50 hover:text-ink"
         >
-          <RotateCcw size={13} /> Restaurar
+          <RotateCcw size={13} /> Restaurar padrões deste modo
         </button>
-        {restored && (
-          <p role="status" className="flex items-center justify-center gap-1.5 text-xs text-[var(--tone-sage-fg)]">
-            <Check size={13} /> Ajustes restaurados aos padrões
-          </p>
-        )}
+        {feedback?.restore && feedbackNotice}
       </div>
     </div>
   );

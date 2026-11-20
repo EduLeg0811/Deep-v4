@@ -153,6 +153,72 @@ def test_pesquisa_completa_sem_rede(tmp_path, monkeypatch):
     assert not r["warnings"]
 
 
+@pytest.mark.parametrize("kind", ["hybrid", "lexical", "semantic"])
+def test_busca_corpus_pula_redacao_e_gera_megacons(tmp_path, monkeypatch, kind):
+    from docx import Document
+
+    from app.report_docx import caderno_megacons, catalog, initial_plan
+
+    calls = []
+
+    class CorpusMS(FakeMS):
+        def install(self, mp):
+            super().install(mp)
+            mp.setattr(pipeline.ms, "semantic_overview", self.semantic)
+
+        def semantic(self, term, limit, threshold, *, use_rag, source_ids, exclude_lexical):
+            calls.append((use_rag, tuple(sorted(source_ids)), exclude_lexical))
+            return {"groups": [{"matches": [{
+                "text": "Um trecho recuperado exclusivamente pela proximidade semântica da consulta nas obras.",
+                "index_id": "lo", "score": 0.8, "metadata": {"number": 10},
+            }]}]}
+
+        def decide(self, *args, **kwargs):
+            pytest.fail("Busca Corpus com BM25 e semântica simples não aciona a Decisions API")
+
+    upstream = CorpusMS()
+    job = _run(tmp_path, monkeypatch, upstream, researchMode="corpus", searchType=kind,
+               tabs=["neo", "grafo"], interdisciplinar=True, termScope="campo")
+    assert job.status == "done", job.error
+    assert not upstream.llm_calls
+    assert job.settings["tabs"] == ["caderno"]
+    assert job.settings["porteiraMode"] == "grafia" and job.settings["termScope"] == "literal"
+    assert not job.settings["interdisciplinar"]
+    assert job.result["modules"] == {} and "canon" not in job.result and "blocos" not in job.result
+    assert all(step["status"] != "pending" for step in job.steps)
+    assert bool(job.result["lexical"]["sources"]) == (kind != "semantic")
+    assert bool(job.result["semantic"]["items"]) == (kind != "lexical")
+    assert calls == ([] if kind == "lexical" else [(False, ("dac", "lo"), kind == "hybrid")])
+    snapshot = job.snapshot()
+    assert caderno_megacons(snapshot)
+    assert not caderno_megacons({**snapshot, "caderno": {"sections": ["semantica"], "megacons": False}})
+    plan = initial_plan(snapshot, catalog(snapshot))
+    assert ("semantica" in plan) == (kind != "lexical")
+    assert ("lex:lo" in plan) == (kind != "semantic")
+    doc = Document(tmp_path / job.id / job.result["docx"])
+    if kind != "lexical":
+        assert any("trecho recuperado exclusivamente" in p.text for p in doc.paragraphs)
+
+
+def test_busca_corpus_gera_so_a_vitrine_marcada(tmp_path, monkeypatch):
+    calls = []
+
+    class CorpusMS(FakeMS):
+        def install(self, mp):
+            super().install(mp)
+            mp.setattr(pipeline.ms, "semantic_overview", self.semantic)
+
+        def semantic(self, term, limit, threshold, use_rag, model, effort, *, source_ids, exclude_lexical):
+            calls.append((use_rag, source_ids))
+            return {"groups": []}
+
+    job = _run(tmp_path, monkeypatch, CorpusMS(), researchMode="corpus", tabs=["pensatas"], showcaseTotal=12)
+    assert job.status == "done", job.error
+    assert calls == [(False, ["lo"])]
+    assert "pensatas" in job.result and "verbetes" not in job.result
+    assert any(step["id"] == "vitrines" and step["status"] == "done" for step in job.steps)
+
+
 def test_obra_fora_do_ar_vira_aviso(tmp_path, monkeypatch):
     job = _run(tmp_path, monkeypatch, FakeMS(down={"dac"}))
     assert job.status == "done", job.error

@@ -41,19 +41,26 @@ describe("ajustes guardados", () => {
 
   it("sem nada salvo: os padrões, e as migrações ficam marcadas como feitas", () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
+    expect(DEFAULT_SETTINGS.sources).toEqual(["ec_wv", "lo", "dac"]);
+    expect(DEFAULT_SETTINGS.encMode).toBe("wv");
+    expect(DEFAULT_SETTINGS.glossaryMode).toBe("canonical");
     expect(store.get("dr.migr.explain")).toBe("1");
     expect(store.get("dr.defaults.rev")).toBeTruthy();
   });
 
-  it("a revisão dos padrões descarta os valores antigos uma vez e grava o resultado", () => {
+  it("a revisão dos padrões preserva preferências e remove ajustes obsoletos", () => {
+    loadSettings();
+    store.set("dr.defaults.rev", "anterior");
+    store.set("dr.typo", JSON.stringify({ fontScale: 1.2, lineHeight: 1.7 }));
     store.set("dr.settings", JSON.stringify({ aiCanon: 80, sources: ["ec"], lexicalPerSource: 25, compSplit: true }));
     const s = loadSettings();
-    expect(s.aiCanon).toBe(DEFAULT_SETTINGS.aiCanon);
-    expect(s.sources).toEqual(DEFAULT_SETTINGS.sources);
-    expect(s.lexicalPerSource).toBe(25); // o que não foi revisto fica
+    expect(s.aiCanon).toBe(80);
+    expect(s.sources).toEqual(["ec"]);
+    expect(s.encMode).toBe("all");
+    expect(s.lexicalPerSource).toBe(25);
     expect("compSplit" in s).toBe(false);
-    expect(saved().aiCanon).toBe(DEFAULT_SETTINGS.aiCanon); // gravado: o antigo não volta ao recarregar
-    expect(JSON.parse(store.get("dr.typo")!)).toMatchObject({ fontScale: 0.85, lineHeight: 1.5 });
+    expect(saved().aiCanon).toBe(80);
+    expect(JSON.parse(store.get("dr.typo")!)).toMatchObject({ fontScale: 1.2, lineHeight: 1.7 });
   });
 
   it("já migrado: o valor salvo vale e nada é regravado", () => {
