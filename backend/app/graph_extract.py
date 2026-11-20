@@ -322,10 +322,15 @@ def metered(fn):
         out = contextvars.copy_context().run(run)
         if isinstance(out, dict):
             before = (kwargs.get("prepared") or {}).get("usage") or {}
+            decisions = ms.snapshot_decisions(decisions)
             dec = ms.decisions_usage(decisions)
             for k, v in (before.get("decisions") or {}).items():
                 dec[k] = dec.get(k, 0) + int(v or 0)
-            out["usage"] = {"trace": [*(before.get("trace") or []), *trace], "decisions": dec}
+            from .usage import attempt_ids
+
+            trace = list(trace)
+            out["usage"] = {"trace": [*(before.get("trace") or []), *trace], "decisions": dec,
+                            "attemptIds": sorted(set(before.get("attemptIds") or []) | set(attempt_ids(trace, decisions)))}
         return out
     return wrapper
 

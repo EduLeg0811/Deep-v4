@@ -35,8 +35,11 @@ def test_prompts_facade_reexports_all_submodules():
 def test_prompts_version_unificada_e_inclui_submodulos():
     assert steps.PROMPTS_VERSION is usage.PROMPTS_VERSION
     assert len(usage.PROMPTS_VERSION) == 10
-    files = set(usage._PROMPT_FILES)
-    assert {"prompts.py", "prompts_common.py", "prompts_cards.py", "prompts_multi.py"} <= files
+    files = {name for family in usage._PROMPT_FAMILIES.values() for name in family}
+    assert {"prompts", "prompts_common", "prompts_cards", "prompts_multi", "ficha", "bloco",
+            "conferencia", "evidence", "interdisciplinar"} <= files
+    assert set(usage.PROMPT_VERSIONS) == set(usage._PROMPT_FAMILIES)
+    assert all(len(version) == 10 for version in usage.PROMPT_VERSIONS.values())
 
 
 def test_research_run_typed_state_containers_e_descritores():
@@ -89,7 +92,6 @@ def test_list_history_expoe_interrupted_para_checkpoints_recuperaveis(tmp_path: 
 
 def test_semantic_overview_cache_e_calibracao_empirica(tmp_path: Path, monkeypatch):
     assert config.DECISIONS_MAX_CONCURRENT == 12
-    assert ms.HEDGE_DECISIONS_AFTER == 6.0
 
     monkeypatch.setattr(ms, "LLM_CACHE_DIR", tmp_path)
     calls = {"n": 0}

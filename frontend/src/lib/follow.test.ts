@@ -43,10 +43,12 @@ describe("follow", () => {
   it("encerra se a pesquisa já terminou", async () => {
     serve("done");
     const onEnd = vi.fn();
-    follow("x", () => {}, onEnd);
+    const onUpdate = vi.fn();
+    follow("x", onUpdate, onEnd);
     FakeES.all[0].onerror?.();
     await vi.advanceTimersByTimeAsync(1500);
     expect(FakeES.all).toHaveLength(1);
+    expect(onUpdate).toHaveBeenCalledWith({ id: "x", status: "done" });
     expect(onEnd).toHaveBeenCalledOnce();
   });
 
@@ -59,4 +61,21 @@ describe("follow", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(FakeES.all).toHaveLength(1);
   });
+
+  it("retenta depois de uma falha transitória do GET e entrega o resultado terminal", async () => {
+    const get = vi.fn()
+      .mockRejectedValueOnce(new Error("rede"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "x", status: "done" }), { status: 200 }));
+    vi.stubGlobal("fetch", get);
+    const onUpdate = vi.fn();
+    const onEnd = vi.fn();
+    follow("x", onUpdate, onEnd);
+    FakeES.all[0].onerror?.();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onEnd).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(onUpdate).toHaveBeenCalledWith({ id: "x", status: "done" });
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
 });

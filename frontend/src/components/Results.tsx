@@ -71,7 +71,7 @@ const BLOCO_ICONS: Record<BlocoTab, typeof Brain> = { sintese: Brain, tipos_limi
   consciencia: UserRound, pratica: Hammer, valores: Scale, campos_blocos: LayoutGrid };
 const REL_ONLY_SYNTH = "Na relação «A e B», os blocos da relação estão na aba Síntese; os outros cards são de cada conceito";
 
-export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, allSources = [], graphState = null, prices }: {
+export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, allSources = [], graphState = null, prices, onSaved }: {
   research: Research;
   /** Tabela de preços da OpenAI (Relatório). */
   prices?: Prices;
@@ -84,6 +84,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   onResearch?: (term: string) => void;
   /** A mesma pesquisa em todas as obras (termo raro nas marcadas). */
   onResearchAll?: (term: string) => void;
+  onSaved?: (id: string) => Promise<void>;
   /** «Gerar mesmo assim»: refaz a pesquisa com o card pulado pelo Orquestrador (o resto vem do cache). */
 }) {
   const [tab, setTab] = useState<Tab>("geral");
@@ -148,10 +149,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
       )}
     </div>
   );
-  const relNote = (rAll.relation?.inferred || rare.length > 0) && (
+  const insufficientWithDetails = (rAll.relation?.estado === "insuficiente" || rAll.relation?.estado === "indisponivel") && rAll.relation.done
+    && relacaoCount(rAll.relation.blocos) > 0;
+  const relNote = (rAll.relation?.inferred || insufficientWithDetails || rare.length > 0) && (
     <p className="rounded-lg bg-[var(--tone-clay-bg)] px-3 py-2 text-[12.5px] leading-snug text-[var(--tone-clay-fg)]">
-      {rAll.relation?.inferred && <>Nenhum parágrafo das obras selecionadas reúne os conceitos: a relação abaixo foi
-        <b> inferida</b> do que os trechos dizem de cada um (aba Canônica), não de uma passagem que os trate juntos. </>}
+      {rAll.relation?.inferred && <>A relação abaixo foi <b>inferida</b> a partir dos trechos selecionados sobre cada conceito. </>}
+      {insufficientWithDetails && rAll.relation?.aviso}
       {rare.map(([c, v]) => (
         <span key={c} className="block">
           «{c}» é raro nas obras ({v.paragraphs.toLocaleString("pt-BR")} parágrafos): a busca leu também os sinônimos
@@ -479,6 +482,16 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
               {rAll.focus && <ResultsLayout><FocusCard focus={rAll.focus} running={running} /></ResultsLayout>}
               {selector}
               {sense && <ResultsLayout><SenseCard sense={sense} /></ResultsLayout>}
+              {running && Object.entries(rAll.definitionsPreview ?? {})
+                .filter(([term]) => !multi || !sel || sel === term)
+                .map(([term, definition]) => (
+                  <section key={term} className="rounded-xl border border-[var(--line)] px-4 py-3">
+                    <h3 className="mb-2 text-sm font-semibold text-ink">
+                      {definition.origin === "corpus" ? "Definição no corpus" : "Definição inicial"}{multi && ` · ${term}`}
+                    </h3>
+                    <div className="prose-cons"><InlineCorpus text={definition.text} onResearch={onResearch} /></div>
+                  </section>
+                ))}
               <Panoramas r={r} lexSources={lexSources} running={running} onPick={pickSource} withSemantic={!multi}
                 // obras sem ocorrência: só na consulta inteira (por conceito, os zeros não foram contados)
                 zero={multi?.mode === "each" && sel ? [] : (r.lexical?.zeroSources ?? []).filter((z) => !lexSources.some((s) => s.indexId === z.indexId))}
@@ -536,7 +549,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                         <ResultsLayout><p className="px-1 text-[12.5px] text-muted">{defNote || r.aviso}</p></ResultsLayout>
                       )}
                       <BlocosView blocos={got?.blocos} sinteses={got ? rAll.sinteses?.[got.term] : undefined}
-                        onResearch={onResearch} running={running} card={tab}
+                        onResearch={onResearch} running={running} card={tab} onSaved={onSaved}
                         gerar={got && rAll.ficha?.conceitos?.[got.term] ? { researchId: research.id, term: got.term } : undefined} />
                     </div>
                   );

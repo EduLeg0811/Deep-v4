@@ -8,8 +8,8 @@ import re
 import time
 from typing import Any
 
-from . import mainserver as ms
-from .citations import CitationBank
+from . import evidence, mainserver as ms
+from .citations import CitationBank, ids_in, prompt_ids, verify
 from .citations import head as cite_head
 from .config import DEFAULTS, effort_for, role_model
 from .usage import (  # noqa: F401
@@ -23,7 +23,7 @@ from .usage import (  # noqa: F401
     add_graph_usage,
 )
 from .prompts import (JSON_CARDS, MODULES, TABELAS_CITE, TABELAS_COMPARA_SYSTEM, TABELAS_SCHEMA, TABELAS_SYSTEM,
-                      blocos_markdown, module_task, module_user, tabelas_user, task_text)
+                      blocos_markdown, module_task, module_user, plan_focus, tabelas_user, task_text)
 from . import clusters, funnel
 from .textutil import contains_term, is_boolean, norm, plain, trim_list_paragraph
 
@@ -445,7 +445,12 @@ def _comparison_tables(parts: list[str], r: dict[str, Any], excerpts: str, st: d
 
     t0 = time.perf_counter()
     rel = r.get("relation") or {}
-    nucleos = {p: b for p, b in (nucleos or {}).items() if b}
+    nucleos = {
+        p: {bid: {**block, "itens": [item for item in block.get("itens") or []
+                                     if item.get("sustentacao") != "indisponivel"]}
+            for bid, block in b.items()}
+        for p, b in (nucleos or {}).items() if b
+    }
     lado = blocos_run.lado_a_lado(parts, nucleos) if nucleos else None
     per_part: dict[str, str] = {}
     for slot in r.get("parts") or []:
@@ -454,34 +459,101 @@ def _comparison_tables(parts: list[str], r: dict[str, Any], excerpts: str, st: d
         if not text and slot.get("definologia"):
             text = plain(slot["definologia"]["text"])
         if text:
-            per_part[slot["term"]] = str(text)[:2600]
+            per_part[slot["term"]] = str(text)
+    if bank is None:
+        return {"tabelas": [], "tabelasMs": 0, "tabelasNote": "Sem trechos disponíveis para conferir as células."}
+    valid = bank.ids()
+    relation_fields = (
+        ("Definição", {norm(row["term"]): row["text"] for row in (rel.get("definologia") or {}).get("parts") or []}),
+        ("Papel distintivo", {norm(row["titulo"]): row["texto"] for row in
+                             ((rel.get("blocos") or {}).get("distincoes") or {}).get("itens") or []}),
+    )
+    published_rows = []
+    for criterion, by_part in relation_fields:
+        cells = [by_part.get(norm(part), "") for part in parts]
+        # Essas frases já passaram pela conferência da Relação. Reutilize o cotejo por inteiro.
+        if all(refs and refs <= valid for refs in map(ids_in, cells)):
+            published_rows.append({"criterio": criterion, "celulas": cells})
+    if lado:
+        complete = {row["criterio"] for row in published_rows}
+        lado["linhas"] = [row for row in lado["linhas"] if row["criterio"] not in complete]
     if not per_part and not excerpts:
-        gl = (r.get("glossary") or {}).get("context") or ""
-        if not gl:
-            return {"tabelas": [], "tabelasMs": 0, "tabelasNote": "Sem evidência no corpus para cotejar os conceitos."}
+        excerpts = (r.get("glossary") or {}).get("context") or ""
+    user = tabelas_user(parts, per_part, blocos_markdown(rel.get("blocos")), excerpts,
+                        plan_focus(st.get("queryPlan"), st.get("porteiraTyped") or ""))
+    scope = prompt_ids(user) & valid
+    direct_scope = ids_in(lado) & valid
+    if not (scope or direct_scope or published_rows):
+        return {"tabelas": [], "tabelasMs": 0, "tabelasNote": "Sem evidência no corpus para cotejar os conceitos."}
+    generated = []
+    error = ""
+    if scope:
+        try:
+            base_system = TABELAS_COMPARA_SYSTEM if lado or published_rows else TABELAS_SYSTEM
+            system = f"{base_system}\n\n{TABELAS_CITE}"
+            model, effort = card_model("tabelas", st)
+            raw = ms.llm(system, user, model=model, effort=effort, verbosity="medium", rag=False,
+                         trace=llm_trace, response_schema=TABELAS_SCHEMA, hedge_after=60, cache=_cache_mode(st))
+            generated = json.loads(raw).get("tabelas") or []
+        except Cancelled:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Geração das tabelas de %s falhou", parts, exc_info=True)
+            error = str(exc)[:300]
     try:
-        base_system = TABELAS_COMPARA_SYSTEM if lado else TABELAS_SYSTEM
-        system = f"{base_system}\n\n{TABELAS_CITE}" if bank is not None else base_system
-        model, effort = card_model("tabelas", st)
-        raw = ms.llm(system, tabelas_user(parts, per_part, blocos_markdown(rel.get("blocos")), excerpts),
-                     model=model, effort=effort, verbosity="medium",
-                     rag=False, trace=llm_trace, response_schema=TABELAS_SCHEMA, hedge_after=60, cache=_cache_mode(st))
-        tables: list[dict[str, Any]] = [lado] if lado else []
-        for t in json.loads(raw).get("tabelas") or []:
+        inputs = []
+        prompts = []
+        table_rows = []
+        scoped = [(lado, direct_scope)] if lado and lado["linhas"] else []
+        scoped.extend((table, scope) for table in generated)
+        for table, allowed in scoped:
+            title = str(table.get("titulo") or "").strip()
+            if not title:
+                continue
             rows = []
-            for row in t.get("linhas") or []:
-                cells = [_checked(str(c).strip(), bank)[0].strip() or "—" for c in (row.get("celulas") or [])][:len(parts)]
-                cells += ["—"] * (len(parts) - len(cells))
-                if str(row.get("criterio") or "").strip() and any(c != "—" for c in cells):
-                    rows.append({"criterio": str(row["criterio"]).strip(), "celulas": cells})
-            if rows and str(t.get("titulo") or "").strip():
-                tables.append({"titulo": str(t["titulo"]).strip(), "linhas": rows})
-        return {"tabelas": tables, "tabelasMs": round((time.perf_counter() - t0) * 1000)}
+            for row in table.get("linhas") or []:
+                criterion = str(row.get("criterio") or "").strip()
+                if not criterion:
+                    continue
+                offset = len(inputs)
+                cells = list(row.get("celulas") or [])[:len(parts)]
+                cells += [""] * (len(parts) - len(cells))
+                for part, cell in zip(parts, cells):
+                    text = str(cell).strip()
+                    inputs.append(verify(text if text != "—" else "", allowed)[:2])
+                    prompts.append(f"O que se pode afirmar sobre «{part}» no critério «{criterion}»? Julgue a célula inteira.")
+                rows.append((criterion, slice(offset, len(inputs))))
+            table_rows.append((title, rows, table.get("origem")))
+        texts = {x["id"]: x["text"] for x in bank.export(scope | direct_scope) if x.get("text")}
+        checked = evidence.check_texts(inputs, texts, prompts=prompts, joint=True, whole=True, stage="tabelas.sustentacao")
+        tables = []
+        incomplete = 0
+        for title, candidates, origin in table_rows:
+            rows = list(published_rows) if origin == "blocos" else []
+            for criterion, span in candidates:
+                cells = [item["text"] or "—" for item in checked[span]]
+                filled = sum(cell != "—" for cell in cells)
+                if filled and (origin == "blocos" or filled == len(cells)):
+                    rows.append({"criterio": criterion, "celulas": cells})
+                elif filled:
+                    incomplete += 1
+            if rows:
+                tables.append({"titulo": title, "linhas": rows, **({"origem": origin} if origin else {})})
+        if published_rows and not (lado and lado["linhas"]):
+            tables.insert(0, {"titulo": "Os conceitos lado a lado", "linhas": published_rows, "origem": "blocos"})
+        rejected = sum(bool(body) and not item["text"] for (body, _), item in zip(inputs, checked))
+        return {"tabelas": tables, "tabelasMs": round((time.perf_counter() - t0) * 1000),
+                **({"tabelasCelulasSemApoio": rejected} if rejected else {}),
+                **({"tabelasLinhasIncompletas": incomplete} if incomplete else {}),
+                **({"tabelasError": error} if error else {}),
+                **({"tabelasNote": "A sustentação das células não pôde ser verificada."}
+                   if not tables and evidence.publication_state(checked) == "indisponivel" else
+                   {"tabelasNote": "Sem evidência confirmada para um cotejo completo."} if not tables else {})}
     except Cancelled:
         raise
     except Exception as exc:  # noqa: BLE001
         log.warning("Tabelas comparativas de %s falharam", parts, exc_info=True)
-        return {"tabelas": [lado] if lado else [], "tabelasMs": round((time.perf_counter() - t0) * 1000), "tabelasError": str(exc)[:300]}
+        return {"tabelas": [], "tabelasMs": round((time.perf_counter() - t0) * 1000), "tabelasError": str(exc)[:300]}
 
 
 def _entries_text(entries: list[dict[str, Any]], bank: CitationBank | None, chars: int = 2200,
@@ -490,6 +562,7 @@ def _entries_text(entries: list[dict[str, Any]], bank: CitationBank | None, char
     chunks: list[str] = []
     for e in entries:
         it = e["item"]
+        body = clusters.item_text(it)
         if bank is not None:
             # trecho já numerado (definição literal do glossário): o mesmo número, qualquer que seja a chave do banco
             cid = it["cid"] if it.get("cid") and bank.get(it["cid"]) else bank.add(e["source"], it, e.get("indexId") or "")
@@ -497,11 +570,14 @@ def _entries_text(entries: list[dict[str, Any]], bank: CitationBank | None, char
                 ids_out.append(cid or "")  # "" mantém o alinhamento com `entries`
             if not cid:  # depois das canônicas, trecho de fora delas não tem número nem vai ao modelo (ADR 0001)
                 continue
-            head = cite_head(bank.get(cid))  # type: ignore[arg-type]
+            source = bank.get(cid)
+            assert source is not None
+            head = cite_head(source)
+            body = source["text"]
         else:
             loc = ", ".join(f"{m['label']} {m['value']}" for m in it.get("meta") or [] if m["label"] in ("Pág.", "Nº"))
             head = f"[{e['source']} — {plain(it.get('title') or '')}{(' — ' + loc) if loc else ''}]"
-        body = plain(clusters.item_text(it)).replace(" | ", " / ")
+        body = plain(body).replace(" | ", " / ")
         if len(body) > chars:
             body = body[:chars].rsplit(" ", 1)[0] + " […]"
         chunks.append(f"{head}\n{body}")
@@ -571,12 +647,14 @@ def _semantic_items(sem, lex_sources, pats, m_total: int, label_by_index, rate_i
     for idx, grp in by_idx.items():
         clusters.enrich_items(idx, grp)
     discarded = 0
-    notes = funnel.rate_and_tag(rate_input, EXPLAIN_Q.format(term=term), [clusters.item_text(it) for it in out]) if rate_input and out else None
-    if notes is None and rate_input and out:
-        warn("Busca semântica: filtro de relevância da IA indisponível — trechos por similaridade, sem descarte.")
-    if notes:
-        top_sim = max(it["score"] for it in out) or 1
+    notes = (funnel.rate_and_tag(rate_input, EXPLAIN_Q.format(term=term),
+                                 [clusters.item_text(it) for it in out], aspects=False) if rate_input and out else None)
+    if rate_input and out:
         funnel.apply(out, notes)
+    if rate_input and out and (notes is None or any(a.get("ratingStatus") == "indisponivel" for a in notes)):
+        warn("Busca semântica: filtro de relevância da IA indisponível — trechos por similaridade, sem descarte.")
+    if notes and any(it.get("relevance") is not None for it in out):
+        top_sim = max(it["score"] for it in out) or 1
         for it in out:
             it.setdefault("relevance", None)
         ranked = sorted(out, key=lambda it: -(0.7 * (it["relevance"] or 0) + 0.3 * it["score"] / top_sim))
@@ -584,7 +662,7 @@ def _semantic_items(sem, lex_sources, pats, m_total: int, label_by_index, rate_i
         out = [it for it in ranked if (it["relevance"] or 0) >= min_relevance]
         discarded = len(ranked) - len(out)
     else:
-        pool = out
+        pool = out = [it for it in out if it.get("ratingStatus") != "recusado"]
     more = out[m_total:m_total * 3]
     out = out[:m_total]
     return {

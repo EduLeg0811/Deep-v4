@@ -21,7 +21,7 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
     ["searchType", "tipo"], ["lexicalMatch", "correspondência"], ["lexicalStem", "prefixo"],
     ["semanticMinScore", "similaridade"],
   ],
-  comp: [["cardsBlocos", "cards"], ["interdisciplinar", "Relações Interdisciplinares"], ["blocosConferencia", "conferência"]],
+  comp: [["cardsBlocos", "cards"], ["interdisciplinar", "Relações Interdisciplinares"], ["blocosConferencia", "conferência"], ["earlyCore", "definição antecipada"]],
   tabs: [["tabs", "abas"]],
   list: [["lexicalPerSource", "trechos por obra"], ["ordering", "quais mostrar"], ["displayOrder", "ordem"], ["viewMode", "exibição"]],
   base: [
@@ -603,14 +603,20 @@ export function SettingsPanel({
           checked={settings.interdisciplinar ?? false}
           onChange={(v) => set("interdisciplinar", v)}
         />
-        {advanced && (
+        {advanced && (<>
+          <Switch
+            label="Definição antecipada"
+            info="Mostra uma definição com citação na Visão geral enquanto os demais resultados são produzidos."
+            checked={settings.earlyCore ?? true}
+            onChange={(v) => set("earlyCore", v)}
+          />
           <Switch
             label="Conferência dos blocos"
-            info="No fim, cada citação de cada item é conferida (a que não sustenta sai), os itens repetidos entre blocos saem, o item de outro bloco fica marcado «fronteira?» e cada bloco recebe uma nota; o bloco reprovado é refeito uma vez. Perguntas à Decisions API e, no máximo, uma chamada a mais por bloco reprovado."
+            info="Confere a sustentação das citações, elimina repetições, sinaliza itens fora do bloco e atribui uma nota. Um bloco refeito passa por nova conferência."
             checked={settings.blocosConferencia ?? true}
             onChange={(v) => set("blocosConferencia", v)}
           />
-        )}
+        </>)}
       </Group>
 
       <Group tone="sage" icon={<LayoutGrid size={11} />} title={`Abas · ${tabsOf(settings).length}/${ALL_TABS.length}`} {...gp("tabs")}>

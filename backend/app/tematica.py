@@ -107,6 +107,7 @@ def _aspect_compatible(entry: Entry, compat: tuple[str, ...]) -> bool:
     return any(float(aspects.get(a) or 0.0) >= TEMA_ASPECT_MIN for a in compat)
 
 
+@ms.decision_stage("interdisciplinar.triagem")
 def triagem(input_text: str, term: str, entries: list[Entry],
            keys: list[str] | None = None, lenses: dict[str, str] | None = None) -> dict[str, list[float | None]] | None:
     """Nota de 0 a 10 de cada trecho (na ordem de `entries`) para cada card; None se a API falhar. `lenses`: o que,

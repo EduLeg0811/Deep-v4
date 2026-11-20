@@ -1,6 +1,8 @@
 """Proteções da API (sem rede): origem local, id de pesquisa validado, Word aberto e gravações em série."""
 import threading
 import time
+import json
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -18,6 +20,53 @@ def test_id_fora_do_formato_e_recusado(job_id):
 
 def test_id_valido_inexistente_da_404():
     assert client.get(f"/api/research/{JOB}").status_code == 404
+
+
+def test_old_research_can_be_read_but_not_regenerated(tmp_path, monkeypatch):
+    from app import pipeline
+
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
+    folder = tmp_path / JOB
+    folder.mkdir()
+    data = {"id": JOB, "term": "Proéxis", "status": "done", "createdAt": "2026-10-20",
+            "result": {"schema": 3, "dossie": "Pesquisa histórica."}}
+    path = folder / "result.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert client.get("/api/research").json()["items"][0]["archived"]
+    archived = client.get(f"/api/research/{JOB}").json()
+    assert archived["archive"]["sections"][0]["text"] == "Pesquisa histórica."
+    assert client.get(f"/api/research/{JOB}/archive").json() == data
+    assert client.post(f"/api/research/{JOB}/blocos", json={"term": "Proéxis", "blocos": ["definologia"]}).status_code == 404
+    assert json.loads(path.read_text(encoding="utf-8")) == data
+
+
+def test_regeneration_serializes_snapshot_updates(tmp_path, monkeypatch):
+    from app import arranjos, pipeline, schema
+
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
+    folder = tmp_path / JOB
+    folder.mkdir()
+    path = folder / "result.json"
+    data = {"status": "done", "result": {"schema": schema.VERSAO, "blocos": {"t": {}}, "llm": {"calls": 0}}}
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    def generate(snapshot, term, ids):
+        time.sleep(0.02)
+        res = snapshot["result"]
+        res["blocos"][term][ids[0]] = {"itens": []}
+        res["llm"]["calls"] += 1
+        return {}
+
+    monkeypatch.setattr(arranjos, "gerar", generate)
+    with ThreadPoolExecutor(2) as pool:
+        responses = [pool.submit(main.blocos_gerar, JOB, main.BlocosRequest(term="t", blocos=[bid]))
+                     for bid in ("definologia", "caracterologia")]
+        for response in responses:
+            response.result(timeout=5)
+    res = json.loads(path.read_text(encoding="utf-8"))["result"]
+    assert set(res["blocos"]["t"]) == {"definologia", "caracterologia"}
+    assert res["llm"]["calls"] == 2
 
 
 def test_origem_de_outro_site_e_bloqueada():
@@ -114,3 +163,24 @@ def test_termos_associados_nao_apaga_gravacao_concorrente(tmp_path, monkeypatch)
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert saved["steps"][0]["status"] == "done"
     assert saved["result"]["modules"]["termos_associados"]["content"] == "novo"
+
+
+def test_exclusao_durante_recalculo_nao_recria_pesquisa(tmp_path, monkeypatch):
+    from app import associations, pipeline, schema
+    from app.storage import write_json_atomic
+
+    jid = "20261119-220000-abcd12"
+    target = tmp_path / jid / "result.json"
+    write_json_atomic(target, {"id": jid, "term": "Exemplo", "status": "done", "settings": {},
+                               "result": {"schema": schema.VERSAO, "modules": {}}})
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(main.ms, "lexical_sources", lambda: [])
+
+    def generate(*args, **kwargs):
+        assert pipeline.delete_saved(jid)
+        return {"content": "Resultado do recálculo."}
+
+    monkeypatch.setattr(associations, "associated_terms", generate)
+    assert client.post(f"/api/research/{jid}/associated").status_code == 404
+    assert not target.parent.exists()

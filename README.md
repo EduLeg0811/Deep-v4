@@ -8,7 +8,7 @@ Pesquisa profunda de um termo no Corpus da Conscienciologia, com relatório fina
 Dê duplo clique em **`Iniciar DeepResearch.bat`** (ou rode `.\DeepResearch.ps1`).
 O inicializador:
 
-1. encerra instâncias antigas (portas 8000, 8020, 5190 e PIDs salvos em `.run/`);
+1. encerra serviços que o inicializador registrou em `.run/` e informa conflitos nas portas 8000, 8020 e 5190;
 2. instala dependências na primeira execução (pip / npm);
 3. sobe o **MainServer** (8000), o **backend DeepResearch** (8020) e o **frontend** (5190);
 4. espera cada um responder e abre `http://localhost:5190`.
@@ -18,7 +18,7 @@ Para encerrar: **`Parar DeepResearch.bat`** (ou `.\DeepResearch.ps1 -Stop`). Log
 ## Arquitetura
 
 ```
-frontend/  (Vite 7 + React 19 + TS + Tailwind 4 + Motion)  :5190
+frontend/  (Vite 8 + React 19 + TS + Tailwind 4 + Motion)  :5190
    │  /api  (proxy)
 backend/   (FastAPI — orquestrador)                         :8020
    │  HTTP
@@ -56,11 +56,42 @@ O backend **não reimplementa** nada que o MainServer já faz; usa:
 - No máximo 2 pesquisas ao mesmo tempo (as demais ficam *na fila*) e 16 chamadas ao LLM em paralelo no backend.
 - Respostas do LLM (`.cache/llm`, 60 dias) e da Decisions ficam em cache local: repetir a mesma pergunta não paga de novo
   (Ajustes › Respostas em cache).
-- Chamada em duplicata (`mainserver._hedged`): a chamada que passa do tempo normal (Decisions 6 s, LLM 35 s) ganha
-  uma cópia, e fica a primeira resposta. Chamadas com ferramenta (busca na web) não ganham cópia.
+- A Decisions tem um prazo total por chamada e por etapa, incluindo fila e tentativas. O modo rápido usa uma
+  tentativa por lote. O normal repete uma vez se o erro for transitório e sobrar prazo. Respostas tardias com
+  consumo informado aparecem no Relatório da pesquisa em uma linha própria.
+- A busca pontua uma faixa inicial por obra e amplia a leitura quando a cobertura fica abaixo do alvo. A fila
+  conserva os destaques e as definições explícitas que apareceram abaixo do topo.
 - O custo de cada pesquisa (aba Relatório) soma o LLM, a Decisions, o grafo, as buscas na web (US$ 10 por mil) e o
   contexto longo, pelos preços de `backend/app/config.py` (`PRICES`). O painel da OpenAI soma tudo o que usa a mesma
   chave, inclusive outros apps.
+
+Na Visão geral, a definição antecipada pode aparecer com uma citação enquanto os demais resultados são produzidos.
+O histórico inclui pesquisas antigas em modo somente leitura, com acesso ao resultado original e ao Caderno salvo.
+
+### Comparar pesquisas
+
+```powershell
+python scripts/benchmark.py run sem-previa --only Consciência "Paradireito e Cosmoética" "Personalidade antigargalo" --set earlyCore=false
+python scripts/benchmark.py run com-previa --only Consciência "Paradireito e Cosmoética" "Personalidade antigargalo" --set earlyCore=true
+python scripts/benchmark.py compare sem-previa com-previa
+```
+
+`run` chama a IA. `replay NOME CAMINHO [CAMINHO...]` calcula as métricas a partir de pesquisas salvas. Ambos aceitam
+`--references` com um JSON por termo, por exemplo `{"Consciência":{"excerpts":[{"indexId":"ec","row":123}]}}`.
+Use os identificadores dos parágrafos selecionados para a avaliação. O relatório compara tempo, custo por etapa,
+cobertura da canônica e sustentação registrada pelo pipeline. `scripts/judge.py --what blocos` faz uma avaliação
+adicional com as evidências de cada rodada.
+
+O benchmark permite comparar a triagem adaptativa com a avaliação integral usando `adaptiveDecisions=true`
+e `adaptiveDecisions=false`. O comando `replay` opera inteiramente sobre arquivos já gravados. A métrica de
+apoio integral por afirmação requer um resultado com a nova conferência.
+
+Para calibração offline, `python scripts/benchmark.py calibrate anotacoes.json` compara limiares e margens por
+precisão, recall, aceites indevidos e abstenções. A entrada é uma lista de exemplos com `expected` e
+`probabilities`. Os rótulos válidos são `integral`, `parcial`, `contradicao` e `sem_evidencia`.
+Uma pesquisa com `DEEPRESEARCH_DECISION_AUDIT=1` guarda a distribuição e o trecho julgado em
+`result.conferencia[conceito].sustentacao.amostra`, para anotação independente. Os limiares de 0,70 e margem de
+0,10 são valores iniciais à espera de avaliação com um conjunto anotado.
 
 ## Configuração
 
@@ -69,10 +100,19 @@ Variáveis de ambiente opcionais (backend): `MAINSERVER_URL`, `DEEPRESEARCH_TEMP
 `DEEPRESEARCH_MAX_JOBS` (2), `DEEPRESEARCH_LLM_CONCURRENCY` (16), `DEEPRESEARCH_LLM_CACHE` (`.cache/llm`),
 `DEEPRESEARCH_LLM_CACHE_DAYS` (60). Padrões em `backend/app/config.py`.
 
+`DEEPRESEARCH_CORPUS_REVISION` registra a revisão do corpus quando o MainServer não informa uma. O resultado também
+guarda as fontes selecionadas, a impressão digital do catálogo e os modelos efetivamente usados.
+
 Checagens: `cd backend; python -m pytest -q; python -m ruff check app tests` (com
 `DEEPRESEARCH_CHECK_REPORTS=1`, o teste de invariantes inclui as pesquisas locais em `reports/`) e
 `cd frontend; npm run check` (tipos, ESLint e Vitest). Os testes da API pedem `pytest` e `httpx2` (o cliente
 HTTP que o `TestClient` do Starlette 1.x usa).
+
+Antes de publicar uma versão, execute `cd backend; python -m pytest -q tests/test_editorial_replay.py`.
+O portão editorial também faz parte da suíte normal do backend. Ele reaplica a leitura, a seleção de fontes,
+as regras de publicação e a exportação para Word com dados gravados. Os testes bloqueiam a rede durante
+o replay. A [documentação dos casos](backend/tests/fixtures/editorial/README.md) registra a origem e
+o alcance dessas verificações.
 
 Os padrões e os limites de cada ajuste estão em `backend/app/config.py` (`DEFAULTS`) e
 `frontend/src/lib/settings.ts` (`DEFAULT_SETTINGS`), conferidos um contra o outro pelos testes.

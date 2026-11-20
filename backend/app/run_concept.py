@@ -42,10 +42,11 @@ def public_base(term: str, chosen: list[funnel.Entry], ids: list[str], entries: 
         meta = {m.get("label"): m.get("value") for m in it.get("meta") or []}
         raw = str(it.get("text") or "")
         crows = it.get("contextRows")
-        return {"source": e["source"], "indexId": e.get("indexId") or "",
+        return {"source": e["source"], "indexId": e.get("indexId") or "", "row": it.get("row"),
                 "title": plain(str(it.get("title") or "")), "page": meta.get("Pág.") or "",
                 "number": meta.get("Nº") or "", "text": raw[:chars], "trimmed": len(raw) > chars,
                 "level": funnel.level(e), "aspect": funnel.main_aspect(e),
+                **({"ratingStatus": it["ratingStatus"]} if it.get("ratingStatus") else {}),
                 "via": it.get("via") or ("semantic" if e.get("via") == "semantic" else "lexical"),
                 **({"contextRows": [int(x) for x in crows]} if isinstance(crows, list) and len(crows) > 1 else {}),
                 **({"leadRow": int(it["leadRow"])} if it.get("leadRow") is not None else {}),
@@ -84,7 +85,7 @@ def public_base(term: str, chosen: list[funnel.Entry], ids: list[str], entries: 
 class ConceptSteps:
     """Etapas da `ResearchRun` (research.py); o estado é o dela."""
 
-    def canon(self, term: str, entries: list[funnel.Entry], pinned: list[funnel.Entry]) -> dict[str, Any]:
+    def canon(self, term: str, entries: list[funnel.Entry], pinned: list[funnel.Entry]) -> bases.Canonica:
         """A base canônica de um conceito (bases.build_canonica), a partir da base de entrada dele."""
         return bases.build_canonica(self, bases.Entrada(term, list(entries), list(pinned)))  # type: ignore[arg-type]
 
@@ -430,6 +431,7 @@ class ConceptSteps:
             job.step("canonica", "running", "Montando a base canônica e o sentido técnico…")
         with self.feed_lock:
             self.writing = True
+        semantic = []
         if self.sem_future is not None:
             # semântica (só ela ou híbrida): os trechos que ela trouxe, já com nota da IA e sem os repetidos da
             # léxica, também concorrem à base — o conceito dito com outras palavras
@@ -438,9 +440,10 @@ class ConceptSteps:
                 for s in _semantic_as_sources({"items": sem_items.get("pool") or sem_items["items"]}):
                     for it in s["items"]:
                         it["via"] = "semantic"
-                    self.entrada += [{"source": s["label"], "indexId": s["indexId"], "item": it} for it in s["items"]]
+                    semantic.extend({"source": s["label"], "indexId": s["indexId"], "item": it} for it in s["items"])
             except Exception:  # noqa: BLE001  (o erro é registrado na coleta da semântica)
                 pass
+        self.entrada = self.merge_concept_candidates(self.entrada, semantic)
         pinned = ([definologia_entry(r["definologia"])] if r.get("definologia") else []) + self.gl_pinned
         base = self.canon(term, self.entrada, pinned)
         chosen = base["entries"]

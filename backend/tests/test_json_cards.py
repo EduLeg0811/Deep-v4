@@ -43,14 +43,14 @@ def test_card_em_json_pede_os_campos():
 def test_relacao_em_blocos_a_partir_do_json():
     """1.6.005: a relação é gravada em blocos (o formato da Compreensão), na ordem de leitura; o vazio não entra."""
     b = relacao_blocos({"natureza": {"sintese": "complementaridade", "texto": "os dois se apoiam [T1]"},
-                        "contatos": [{"sintese": "reciclagem", "texto": "ambos pedem revisão [T2] [T1]"}],
+                        "contatos": [{"sintese": "reciclagem", "texto": "ambos pedem revisão [T1, T2] [T3]"}],
                         "distincoes": [{"conceito": "**Paradireito**", "texto": "a lei extrafísica"}], "estudo": []},
-                       check=lambda t: t.replace("[T2]", "").strip(), base=["T1", "T2"])
-    assert list(b) == ["natureza", "contatos", "distincoes"]
+                       check=lambda t: t.replace("[T3]", "").strip(), base=["T1", "T2"])
+    assert list(b) == ["natureza", "contatos"]
     assert b["natureza"]["itens"] == [{"titulo": "Complementaridade", "texto": "os dois se apoiam [T1]",
                                        "tipo": "interpretacao", "citacoes": ["T1"], "origem": "relacao"}]
-    assert b["contatos"]["itens"][0]["citacoes"] == ["T1"]  # a citação que a conferência tirou não fica
-    assert b["distincoes"]["itens"][0]["titulo"] == "Paradireito" and b["contatos"]["base"] == ["T1", "T2"]
+    assert b["contatos"]["itens"][0]["citacoes"] == ["T1", "T2"]  # a citação que a conferência tirou não fica
+    assert b["contatos"]["base"] == ["T1", "T2"]
     assert blocos_markdown(b).split("\n\n")[0] == "### Natureza da relação\n- **Complementaridade:** os dois se apoiam [T1]"
 
 
@@ -70,3 +70,35 @@ def test_relacao_abre_com_a_definicao():
     assert d["text"] == "A interação é a articulação, cf. o par. [T7, T8]" and d["names"] == "*ciclo recéxis-recin*"
 
 
+
+
+def test_relacao_preserva_estado_e_separa_bases(monkeypatch):
+    from app.run_multi import _relacao_verificada
+
+    calls = []
+
+    def decide(rules, questions):
+        calls.append((rules, questions))
+        return [{"name": q["name"], "type": "choice",
+                 "probabilities": [{"value": "integral", "probability": 0.95}]}
+                for q in questions]
+
+    monkeypatch.setattr(ms, "decide", decide)
+    texts = {"T1": "Traço de A", "T2": "Traço de B", "T3": "Relação explícita entre A e B"}
+    data = {"estado": "documentada",
+            "definologia": {"relacao": "A relação é explícita [T3]", "nomes": "Nome sem base",
+                            "conceitos": [{"conceito": "A", "texto": "A tem um traço [T1]"}]},
+            "contatos": [{"sintese": "Escopo errado", "texto": "A ligação é explícita [T1]"}]}
+    state, blocks, definitions = _relacao_verificada(data, ["T3"], {"T1", "T2"}, texts)
+    assert state == "documentada" and not blocks
+    assert definitions["text"].endswith("[T3]") and definitions["parts"][0]["text"].endswith("[T1]")
+    assert "names" not in definitions
+
+    data.update(estado="inferida", contatos=[{"sintese": "Hipótese", "texto": "Pode haver relação [T1, T2]"}])
+    state, blocks, definitions = _relacao_verificada(data, [], {"T1", "T2"}, texts)
+    assert state == "inferida" and not definitions["text"]
+    assert blocks["contatos"]["itens"][0]["citacoes"] == ["T1", "T2"]
+    assert "hipótese" in calls[-1][0]
+    data["contatos"][0]["texto"] = "Pode haver relação [T1]"
+    state, blocks, _ = _relacao_verificada(data, [], {"T1", "T2"}, texts)
+    assert state == "insuficiente" and not blocks

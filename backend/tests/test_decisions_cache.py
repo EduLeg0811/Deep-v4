@@ -22,7 +22,7 @@ def _fake(monkeypatch):
 
 
 def _q(name: str, text: str) -> dict:
-    return {"type": "score", "name": name, "instructions": text}
+    return {"type": "score", "name": name, "instructions": text, "levels": [{"label": str(n)} for n in range(5)]}
 
 
 def _in_mode(mode: str, fn):
@@ -74,7 +74,7 @@ def test_refresh_pergunta_de_novo_e_off_nem_grava(monkeypatch):
     assert len(asked) == 4
 
 
-def test_recusa_nao_fica_guardada_e_resposta_faltando_vira_recusa(monkeypatch):
+def test_recusa_nao_fica_guardada_e_resposta_faltando_outro_estado(monkeypatch):
     asked: list[int] = []
     monkeypatch.setattr(ms, "_hedged", lambda call, after, label, backup=None, **_: call())
     monkeypatch.setattr(ms, "_check", lambda res, label: res)
@@ -85,7 +85,7 @@ def test_recusa_nao_fica_guardada_e_resposta_faltando_vira_recusa(monkeypatch):
 
     monkeypatch.setattr(ms._session, "post", post)
     out = ms.decide("termo", [_q("s0", "a"), _q("s1", "b")])
-    assert out == [{"name": "s0", "type": "refusal"}, {"name": "s1", "type": "refusal"}]
+    assert out == [{"name": "s0", "type": "refusal"}, {"name": "s1", "type": "unavailable"}]
     ms.decide("termo", [_q("s0", "a"), _q("s1", "b")])
     assert asked == [2, 2]
 
@@ -194,3 +194,62 @@ def test_migracao_dos_json_antigos_do_llm(tmp_path, monkeypatch):
     assert not fresh.exists() and not old.exists() and not old.parent.exists()
     assert ms._json_cache_get(payload) == {"content": "guardada"}
     assert ms.migrate_legacy_cache() == {"moved": 0, "expired": 0, "failed": 0}  # nada a fazer na 2ª vez
+
+
+def test_materiais_compartilhados_respeitam_cache_por_pergunta(monkeypatch):
+    payloads = []
+
+    def post(url, json, timeout):
+        payloads.append(json)
+        return {"answers": [{"name": q["name"], "type": "score", "score": 2} for q in json["questions"]]}
+
+    monkeypatch.setattr(ms._session, "post", post)
+    monkeypatch.setattr(ms, "_check", lambda reply, _: reply)
+    first = "Texto único da primeira fonte"
+    other = "Texto da outra fonte"
+    ms.decide("rubrica", [_q("a", "Relevância"), _q("b", "Definição"), _q("c", "Relevância")],
+              passages={"a": first, "b": first, "c": other})
+    wire = payloads[0]
+    assert wire["input"].count(first) == 1 and wire["input"].count(other) == 1
+    assert [q["instructions"].split(". ")[0] for q in wire["questions"]] == [
+        "Material [P1]", "Material [P1]", "Material [P2]"]
+    result = ms.decide("rubrica", [_q("outra_posicao", "Definição")], passages={"outra_posicao": first})
+    assert len(payloads) == 1
+    assert result == [{"name": "outra_posicao", "type": "score", "score": 2}]
+    ms.decide("rubrica", [_q("a", "Definição")], passages={"a": other})
+    assert len(payloads) == 2
+
+
+def test_cache_aguarda_um_escritor_externo(monkeypatch):
+    import sqlite3
+    from concurrent.futures import ThreadPoolExecutor
+
+    import pytest
+
+    ms._dcache()
+    payload = {"messages": [{"role": "user", "content": "Teste de concorrência"}]}
+    holder = sqlite3.connect(ms._dcache_path())
+    try:
+        holder.execute("BEGIN IMMEDIATE")
+        with ThreadPoolExecutor(1) as pool:
+            queued = pool.submit(ms._json_cache_put, payload, {"content": "Gravado"})
+            try:
+                with pytest.raises(TimeoutError):
+                    queued.result(timeout=0.2)
+            finally:
+                holder.commit()
+            queued.result(timeout=2)
+    finally:
+        holder.close()
+    assert ms._json_cache_get(payload) == {"content": "Gravado"}
+
+
+def test_cache_off_nao_atualiza_modelo_nem_abre_sqlite(monkeypatch):
+    monkeypatch.setattr(ms, "_check", lambda reply, _: reply)
+    monkeypatch.setattr(ms._session, "post", lambda url, json, timeout: {
+        "model": "outro-modelo", "answers": [{"name": json["questions"][0]["name"], "type": "score", "score": 2}]
+    })
+    opened = []
+    monkeypatch.setattr(ms, "_dcache", lambda: opened.append(True))
+    answer = _in_mode("off", lambda: ms.decide("termo", [_q("s0", "teste")]))
+    assert answer[0]["type"] == "score" and not opened

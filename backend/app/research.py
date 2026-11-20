@@ -7,12 +7,14 @@ resultado) e guarda no próprio objeto o que as etapas seguintes usam.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
-from . import arranjos, bases, conferencia, bloco, cards as cards_mod, durations, glossary, orchestrator, planejador, rare, blocos_run
+from . import arranjos, bases, conferencia, bloco, cards as cards_mod, durations, glossary, interpret, orchestrator, planejador, rare, blocos_run, schema
 from .prompts import MODULE_ORDER
 from . import mainserver as ms
 from .citations import CitationBank
@@ -98,15 +100,20 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.term, self.query = job.term, job.query
         self.search_type = st.get("searchType") or "lexical"
         self.do_lex, self.do_sem = self.search_type != "semantic", self.search_type != "lexical"
+        plan = st.get("queryPlan") or None
+        self.plan: dict[str, Any] | None = plan if plan and norm(plan.get("term") or "") == norm(self.term) else None
         # consulta com mais de um conceito («Paradireito e Cosmoética»), a pedido do usuário na porteira
         mode = st.get("multiMode") or "single"
-        parts = split_concepts(self.term) if mode in ("each", "relation") and not st.get("lexicalQuery") else []
+        parts = []
+        if mode in ("each", "relation") and not st.get("lexicalQuery"):
+            planned = (self.plan or {}).get("conceitos") or []
+            if (self.plan or {}).get("mode") == "relation" and norm(" e ".join(planned)) == norm(self.term):
+                parts = list(planned)
+            else:
+                parts = split_concepts(self.term)
         if len(parts) < 2:
             mode, parts = "single", []
         self.multi_mode, self.parts = mode, parts
-        # a leitura da consulta confirmada na porteira (interpret.py): vale para o termo que ela propôs
-        plan = st.get("queryPlan") or None
-        self.plan: dict[str, Any] | None = plan if plan and norm(plan.get("term") or "") == norm(self.term) else None
         # expressão composta («Comunex de Paraprocedência»): a frase não é termo, mas junta conceitos que são
         # (a locução do corpus, como «personalidade antigargalo», fica de fora: é um conceito só)
         # o corpus diz se a frase é uma locução («livro dos credores»: uma unidade, também pela estrutura «X de Y»)
@@ -121,7 +128,11 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.compound = read.get("parts") if self.search_type != "semantic" else None
         # a locução segue como frase: os prefixos (lexicalStem) a desfariam em palavras soltas (livro* & dos* & …)
         lst = {**st, "lexicalStem": False} if self.locution else st
-        if parts:
+        if parts and mode == "relation" and interpret.scoped_only(self.plan or {}):
+            searches = [_multi_query(list(group), st, "relation") for group in interpret.question_groups(self.plan or {})]
+            self.lex_query = " | ".join(f"({query})" for query, _ in searches)
+            self.thesaurus_forms = list(dict.fromkeys(form for _, forms in searches for form in forms))
+        elif parts:
             self.lex_query, self.thesaurus_forms = _multi_query(parts, st, "relation" if mode == "relation" else "each")
         else:
             self.lex_query, self.thesaurus_forms = lexical_query(self.term, self.query, lst)
@@ -147,6 +158,11 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.gl_mode = glossary.mode_of(st)  # glossário: off | canonical | full (ver glossary.py)
         self.trace: list[dict[str, Any]] = []  # modelo/esforço efetivos devolvidos pelo MainServer
         self.warnings = Warnings()  # partes que não puderam ser aplicadas (ver result.warnings)
+        if self.plan:
+            if omitted := self.plan.get("alvosOmitidos"):
+                self.warnings.add("Alvos fora do limite da pesquisa: " + ", ".join(omitted) + ".")
+            for question in self.plan.get("perguntasOmitidas") or []:
+                self.warnings.add(f"Pergunta fora do limite da pesquisa: «{question}».")
         # trechos numerados [T#] que os textos gerados citam, com a conferência do apoio de cada citação
         self.bank = CitationBank(check_support=True)
         job.bank = self.bank
@@ -218,6 +234,8 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         blocos_run.collect(self)  # a ficha do trecho e os blocos de cada conceito (ADR 0004, 0005)
         conferencia.rodar(self)  # sustentação, repetição, fronteira e portão dos blocos
         arranjos.sintetizar(self)  # a síntese dos cards que a pedem
+        if self.parts:
+            self.tables_job()
         self.focus_job()  # o Foco da pesquisa: uma síntese sobre os blocos (1.6.003)
         if self.__dict__.get("blocos_futures"):
             cheios = sum(1 for bs in (self.r.get("blocos") or {}).values() for b in bs.values()
@@ -241,9 +259,27 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
                 pass
         if self.reading:  # quantos trechos o funil avaliou e quantos cada card leu
             self.r["reading"] = self.reading
-        self.r["llm"] = _llm_summary(self.trace, self.st, ms.decisions_usage(decisions))
+        decisions = ms.snapshot_decisions(decisions)
+        self.r["llm"] = _llm_summary(self.trace, self.st, ms.decisions_usage(decisions), attempts=decisions)
+        if provenance := self.r.get("provenance"):
+            usage = self.r["llm"]
+            provenance.update(models=usage["models"], stepModels=usage["stepModels"],
+                              promptsVersion=usage["promptsVersion"], promptVersions=usage["promptVersions"])
+            bases_used = [(p.get("canon") or {}).get("items") or [] for _, p in schema.conceitos(self.r, self.term)]
+            bases_used.append(((self.r.get("relation") or {}).get("canon") or {}).get("items") or [])
+            excerpt_keys = sorted({(str(t.get("indexId") or ""), str(t.get("row") or ""), str(t.get("text") or ""))
+                                   for items in bases_used for t in items})
+            provenance["evidenceFingerprint"] = hashlib.sha256(json.dumps(excerpt_keys).encode()).hexdigest()
+        if "firstUsefulMs" not in self.r:
+            for term, concept in schema.conceitos(self.r, self.term):
+                pinned = next((p for p in (concept.get("canon") or {}).get("items") or [] if p.get("pinned") and p.get("text")), None)
+                checked = next((it for it in ((self.r.get("blocos") or {}).get(term, {}).get("definologia") or {}).get("itens") or []
+                                if it.get("sustentacao") == "conferida"), None)
+                if pinned or checked:
+                    self.r["firstUsefulMs"] = round(1000 * (time.perf_counter() - job.started_clock))
+                    break
         if decisions:  # espera das chamadas à Decisions: mede as travadas no Relatório
-            self.r["decisions"] = ms.decisions_summary(decisions)
+            self.r["decisions"] = {**ms.decisions_summary(decisions), "byStage": ms.decisions_by_stage(decisions)}
         # citações retiradas: número inexistente e trecho que não sustenta a frase
         self.r["citationStats"] = {**self.bank.stats, "supportChecked": self.bank.check_support}
         job.check()

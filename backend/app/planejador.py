@@ -78,6 +78,7 @@ SENTIDO DE REFERÊNCIA:
 {sentido}"""
 
 
+@ms.decision_stage("blocos.pertinencia")
 def pertinencia(term: str, sense: str, bases: dict[str, list[str]], texts: dict[str, str]) -> dict[str, float]:
     """{bloco: probabilidade} para os blocos com base (os de NUNCA_PULA ficam de fora: valem sempre). Sem a
     Decisions, devolve {} (nada é pulado)."""

@@ -66,7 +66,6 @@ from .prompts_multi import (  # noqa: F401
     TABELAS_SCHEMA,
     TABELAS_SYSTEM,
     blocos_markdown,
-    foco_markdown,
     foco_user,
     plan_focus,
     plan_objective,

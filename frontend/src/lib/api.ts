@@ -209,55 +209,84 @@ export function follow(
   onUpdate: (r: Research) => void,
   onEnd: () => void,
   onSteps?: (patch: ResearchStepsPatch) => void,
+  onConnection?: (state: "connected" | "reconnecting" | "missing") => void,
 ): () => void {
   let es: EventSource | null = null;
   let stopped = false;
-  let retries = 0; // quedas seguidas sem nenhuma mensagem entre elas
+  let retries = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const end = () => {
-    if (stopped) return;
-    stopped = true;
-    es?.close();
-    onEnd();
-  };
-  const open = () => {
-    if (stopped) return;
-    es = new EventSource(`/api/research/${id}/events`);
-    es.onmessage = (ev) => {
-      retries = 0;
-      const data = JSON.parse(ev.data) as Research;
-      onUpdate(data);
-      if (data.status !== "running") end();
-    };
-    es.addEventListener("steps", (ev) => {
-      retries = 0;
-      const patch = JSON.parse((ev as MessageEvent).data) as ResearchStepsPatch;
-      onSteps?.(patch);
-      if (patch.status !== "running") end();
-    });
-    // 1.5.030: uma queda do stream (rede, proxy) não encerra o acompanhamento enquanto a pesquisa roda: antes, a
-    // tela ficava parada em «em andamento» até a pesquisa ser reaberta
-    es.onerror = () => {
-      es?.close();
-      if (stopped) return;
-      api
-        .get(id)
-        .then((r) => {
-          if (stopped) return;
-          if (r.status !== "running" || ++retries > FOLLOW_MAX_RETRIES) return end();
-          onUpdate(r);
-          timer = setTimeout(open, FOLLOW_RETRY_MS * retries);
-        })
-        .catch(end);
-    };
-  };
-  open();
-  return () => {
+  const stop = () => {
     stopped = true;
     clearTimeout(timer);
     es?.close();
+    es = null;
   };
+  const publish = (r: Research) => {
+    registerFormDisplay(r.result?.formDisplay);
+    onUpdate(r);
+    if (r.status !== "running") {
+      stop();
+      onEnd();
+    }
+  };
+  const retry = () => {
+    if (stopped) return;
+    const delay = Math.min(1000 * 2 ** retries, 15000);
+    retries = Math.min(retries + 1, 4);
+    timer = setTimeout(recover, delay);
+  };
+  const recover = async () => {
+    const response = await fetch(`/api/research/${id}`).catch(() => null);
+    if (stopped) return;
+    if (response?.status === 404) {
+      stop();
+      onConnection?.("missing");
+      onEnd();
+      return;
+    }
+    const result = response?.ok ? await json<Research>(response).catch(() => null) : null;
+    if (stopped) return;
+    if (!result || result.id !== id) {
+      retry();
+      return;
+    }
+    publish(result);
+    if (!stopped) open();
+  };
+  const open = () => {
+    const stream = new EventSource(`/api/research/${id}/events`);
+    es = stream;
+    const received = () => {
+      retries = 0;
+      onConnection?.("connected");
+    };
+    stream.onmessage = (ev) => {
+      if (stopped || es !== stream) return;
+      try {
+        const data = JSON.parse(ev.data) as Research;
+        if (data.id !== id) { reconnect(); return; }
+        received();
+        publish(data);
+      } catch { reconnect(); }
+    };
+    stream.addEventListener("steps", (ev) => {
+      if (stopped || es !== stream) return;
+      try {
+        const patch = JSON.parse((ev as MessageEvent).data) as ResearchStepsPatch;
+        if (patch.id !== id || patch.status !== "running") { reconnect(); return; }
+        received();
+        onSteps?.(patch);
+      } catch { reconnect(); }
+    });
+    const reconnect = () => {
+      if (stopped || es !== stream) return;
+      stream.close();
+      es = null;
+      onConnection?.("reconnecting");
+      retry();
+    };
+    stream.onerror = reconnect;
+  };
+  open();
+  return stop;
 }
-
-const FOLLOW_RETRY_MS = 1000;
-const FOLLOW_MAX_RETRIES = 10;

@@ -48,6 +48,8 @@ def test_titulo_flexionado_e_lista_de_sinonimia_sobem_ao_corte():
 def test_pergunta_do_sinonimo_diz_a_palavra(monkeypatch):
     """1.5.008 (memorial seção 7.36): o trecho de «depuração» em «decantação» é perguntado pela palavra dele."""
 
+    from types import SimpleNamespace
+
     from app import funnel, run_lexical
     from app.steps import explain_questions
 
@@ -60,8 +62,13 @@ def test_pergunta_do_sinonimo_diz_a_palavra(monkeypatch):
     monkeypatch.setattr(funnel.ms, "decide", lambda base, q, **k: sent.setdefault("q", q) and [])
     funnel.rate_and_tag("base", qs[:2], ["A depuração da Lógica.", "A decantação."], aspects=False)
     assert "«depuração»" in sent["q"][0]["instructions"] and "«depuração»" not in sent["q"][1]["instructions"]
-    assert "explain_questions(self.term, items)" in inspect.getsource(run_lexical)
-    assert "explain_questions(part" in inspect.getsource(run_multi)
+    inputs = [dict(item, text="Texto.") for item in items]
+    for parts in ([], ["decantação", "depuração"]):
+        run = SimpleNamespace(parts=parts, warnings=set(), sense_ready=lambda: "base", focused=lambda base: base)
+        sent.clear()
+        run_lexical.LexicalSteps.rate_concept_items(run, "decantação", inputs)
+        assert "«depuração»" in sent["q"][0]["instructions"]
+        assert "«depuração»" not in sent["q"][1]["instructions"]
 
 
 def test_polaridade_e_fallback_ontologico():

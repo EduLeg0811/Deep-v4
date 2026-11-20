@@ -2,8 +2,8 @@
 
 Roda no fim da pesquisa (e depois de cada produção sob demanda), sobre os blocos de conteúdo de cada conceito:
 
-1. **Sustentação** — cada citação de cada item vai à Decisions como `predicate` (a pergunta da conferência de apoio das
-   citações, `citations.SUPPORT_Q`): a citação que não sustenta o item sai; o item que fica sem citação sai.
+1. **Sustentação** — as afirmações dos itens e das sínteses são verificadas contra os trechos citados.
+   A classificação distingue apoio integral, parcial, contradição, falta de evidência e falha de avaliação.
 2. **Fronteira** — cada item, uma `choice` entre os blocos do catálogo: o item cuja distribuição diz, com folga, que ele
    é de outro bloco fica marcado (`fronteira`), para a tela e a revisão (não é movido).
 3. **Repetição** — os vetores dos itens (ms.embed) acham os pares próximos; só esses vão a um `predicate` («dizem a
@@ -18,14 +18,14 @@ from __future__ import annotations
 
 import logging
 import time
+from collections import Counter
 from typing import Any
 
 import numpy as np
 
-from . import mainserver as ms
+from . import evidence, mainserver as ms, schema
 from .catalogo import BLOCOS, POR_ID
-from .citations import SUPPORT_INPUT, SUPPORT_Q, WEAK_MAX, verify
-from .rerank import _excerpt
+from .citations import verify
 
 log = logging.getLogger("deepresearch.conferencia")
 
@@ -38,10 +38,10 @@ ORDEM = {b.id: i for i, b in enumerate(BLOCOS)}
 
 PORTAO_LEVELS = [
     {"label": "0", "description": "os itens não respondem à pergunta do bloco ou não são deste aspecto"},
-    {"label": "1", "description": "a maior parte dos itens é de outro aspecto, vaga ou repetida"},
+    {"label": "1", "description": "poucos itens respondem à pergunta dentro da fronteira"},
     {"label": "2", "description": "metade dos itens responde à pergunta, dentro da fronteira"},
-    {"label": "3", "description": "quase todos os itens respondem à pergunta, dentro da fronteira, sem repetir"},
-    {"label": "4", "description": "todos os itens respondem à pergunta, próprios do aspecto, claros e sem repetir"},
+    {"label": "3", "description": "quase todos os itens respondem à pergunta dentro da fronteira"},
+    {"label": "4", "description": "todos os itens respondem à pergunta dentro da fronteira"},
 ]
 CONF_INPUT = ("Conferência dos blocos de uma pesquisa sobre o CONCEITO «{termo}» da Conscienciologia. Cada bloco é uma "
               "seção com fronteira própria. Catálogo (id: pergunta; fronteira):\n{catalogo}")
@@ -55,46 +55,59 @@ def _ask(inp: str, qs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     if not qs:
         return {}
     try:
-        return {a.get("name"): a for a in ms.decide(inp, qs) if isinstance(a, dict)}
+        return {a.get("name"): a for a in ms.decide(inp, qs) if isinstance(a, dict)
+                and a.get("type") not in ("refusal", "unavailable")}
     except Exception:  # noqa: BLE001 — sem a Decisions, a etapa não muda nada
         log.warning("Conferência dos blocos: Decisions indisponível", exc_info=True)
         return {}
 
 
-def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) -> dict[str, int]:
-    qs, keys = [], []
+def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) -> dict[str, Any]:
+    rows = [(b, it) for b in ids for it in store[b]["itens"]]
+    summaries = [(b, store[b]["sintese"]) for b in ids if store[b].get("sintese")]
+    inputs = [(it["texto"], it.get("citacoes") or []) for _, it in rows]
+    inputs.extend((text, verify(text, set(texts))[1]) for _, text in summaries)
+    checks = evidence.check_texts(inputs, texts, implicit=True)
+    claims: Counter[str] = Counter()
+    pairs: Counter[str] = Counter()
+    for checked in checks:
+        claims.update(checked["claims"])
+        pairs.update(checked["pairs"])
+    removed = empty = 0
+    kept: dict[str, list[dict[str, Any]]] = {b: [] for b in ids}
+    for (b, item), checked in zip(rows, checks):
+        verdicts = checked["claims"]
+        if checked["text"]:
+            removed += len(set(item.get("citacoes") or []) - set(checked["citations"]))
+            item["texto"] = checked["text"]
+            item["citacoes"] = checked["citations"]
+            item["sustentacao"] = "conferida" if set(verdicts) == {"integral"} else "parcial"
+            kept[b].append(item)
+        elif set(verdicts) & {"indisponivel", "recusado", "incerto"} and not set(verdicts) & {"contradicao", "sem_evidencia", "parcial"}:
+            item["sustentacao"] = "indisponivel"
+            kept[b].append(item)
+        else:
+            removed += len(item.get("citacoes") or [])
+            empty += 1
     for b in ids:
-        for k, it in enumerate(store[b]["itens"]):
-            for t in it.get("citacoes") or []:
-                if t in texts:
-                    keys.append((b, k, t))
-                    qs.append({"type": "predicate", "name": f"s{len(qs)}",
-                               "instructions": f"{SUPPORT_Q}\nAfirmação: «{it['titulo']}: {it['texto']}»\n"
-                                               f"Trecho: «{_excerpt(texts[t], it['texto'])}»"})
-    ans = _ask(SUPPORT_INPUT, qs)
-    fracas: set[tuple[str, int, str]] = set()
-    for i, key in enumerate(keys):
-        p = (ans.get(f"s{i}") or {}).get("probability")
-        if isinstance(p, (int, float)) and p < WEAK_MAX:
-            fracas.add(key)
-    removidas = itens = 0
-    for b in ids:
-        keep = []
-        for k, it in enumerate(store[b]["itens"]):
-            drop = [t for t in it.get("citacoes") or [] if (b, k, t) in fracas]
-            if drop:
-                removidas += len(drop)
-                it["citacoes"] = [t for t in it["citacoes"] if t not in drop]
-                it["texto"] = verify(it["texto"], set(it["citacoes"]))[0]
-            if it.get("citacoes"):
-                keep.append(it)
-            else:
-                itens += 1
-        store[b]["itens"] = keep
-    return {"perguntas": len(qs), "citacoesRemovidas": removidas, "itensSemApoio": itens}
+        store[b]["itens"] = kept[b]
+        store[b].setdefault("meta", {})["sustentacao"] = (
+            "indisponivel" if any(it["sustentacao"] == "indisponivel" for it in kept[b]) else "conferida")
+    for (b, _), checked in zip(summaries, checks[len(rows):]):
+        if checked["text"]:
+            store[b]["sintese"] = checked["text"]
+        else:
+            store[b].pop("sintese", None)
+            if set(checked["claims"]) & {"indisponivel", "recusado", "incerto"}:
+                store[b]["meta"]["sustentacao"] = "indisponivel"
+    sample = [row for check in checks for row in check.get("sample") or []]
+    return {"perguntas": sum(pairs.values()), "avaliadas": sum(n for k, n in pairs.items() if k not in ("indisponivel", "recusado")),
+            "citacoesRemovidas": removed, "itensSemApoio": empty, "afirmacoes": dict(claims), "versao": 2,
+            **({"amostra": sample} if sample else {})}
 
 
-def fronteira(term: str, store: dict[str, Any], ids: list[str], inp: str) -> int:
+@ms.decision_stage("conferencia.fronteira")
+def fronteira(term: str, store: dict[str, Any], ids: list[str], inp: str) -> int | None:
     qs, keys = [], []
     for b in ids:
         for it in store[b]["itens"]:
@@ -115,7 +128,7 @@ def fronteira(term: str, store: dict[str, Any], ids: list[str], inp: str) -> int
             marcados += 1
         else:
             it.pop("fronteira", None)
-    return marcados
+    return None if any(f"f{i}" not in ans for i in range(len(keys))) else marcados
 
 
 def _vecs(texts: list[str]) -> np.ndarray | None:
@@ -131,13 +144,14 @@ def _vecs(texts: list[str]) -> np.ndarray | None:
     return m / np.where(n == 0, 1, n)
 
 
-def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, int]:
+@ms.decision_stage("conferencia.repeticao")
+def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, Any]:
     flat = [(b, it) for b in sorted(ids, key=lambda x: ORDEM.get(x, 99)) for it in store[b]["itens"]]
     if len(flat) < 2:
         return {"pares": 0, "removidos": 0}
     m = _vecs([f"{it['titulo']}: {it['texto']}" for _, it in flat])
     if m is None:
-        return {"pares": 0, "removidos": 0}
+        return {"pares": 0, "removidos": 0, "indisponivel": True}
     sims = m @ m.T
     pairs = [(i, j) for i in range(len(flat)) for j in range(i + 1, len(flat)) if sims[i, j] >= REPETIDO_COS]
     qs = [{"type": "predicate", "name": f"r{k}",
@@ -154,9 +168,11 @@ def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, int]
         b, it = flat[j]
         store[b]["itens"] = [x for x in store[b]["itens"] if x is not it]
         store[b].setdefault("meta", {})["repetidosRemovidos"] = store[b]["meta"].get("repetidosRemovidos", 0) + 1
-    return {"pares": len(pairs), "removidos": len(sai)}
+    faltaram = any(f"r{i}" not in ans for i in range(len(pairs)))
+    return {"pares": len(pairs), "removidos": len(sai), **({"indisponivel": True} if faltaram else {})}
 
 
+@ms.decision_stage("conferencia.nota")
 def portao(term: str, store: dict[str, Any], ids: list[str], inp: str) -> dict[str, float]:
     qs = []
     for i, b in enumerate(ids):
@@ -164,8 +180,8 @@ def portao(term: str, store: dict[str, Any], ids: list[str], inp: str) -> dict[s
         its = "\n".join(f"- {it['titulo']}: {it['texto']}" for it in store[b]["itens"])
         qs.append({"type": "score", "name": f"g{i}", "levels": PORTAO_LEVELS,
                    "instructions": f"Bloco {bl.nome} — {bl.responde} Fronteira: {bl.fronteira}\nItens:\n{its}\n"
-                                   f"Os itens respondem à pergunta do bloco sobre «{term}», dentro da fronteira, "
-                                   "fiéis e sem repetir?"})
+                                   f"Que proporção dos itens responde à pergunta do bloco sobre «{term}» "
+                                   "dentro da fronteira? Julgue apenas pertinência editorial."})
     ans = _ask(inp, qs)
     out = {}
     for i, b in enumerate(ids):
@@ -176,10 +192,14 @@ def portao(term: str, store: dict[str, Any], ids: list[str], inp: str) -> dict[s
     return out
 
 
+@ms.decision_stage("conferencia", budget=60)
 def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str], st: dict[str, Any], *,
-             rows: list[dict[str, Any]] | None = None, ids: list[str] | None = None, refazer: bool = True) -> dict[str, Any]:
+             rows: list[dict[str, Any]] | None = None, ids: list[str] | None = None, refazer: bool = True,
+             lentes: dict[str, str] | None = None, principal: bool = True) -> dict[str, Any]:
     """As quatro etapas sobre os blocos de conteúdo de `store` (só `ids`, se dados). `rows`: a ficha (para refazer o
     bloco reprovado com a mesma base). Muda `store` no lugar; devolve o registro."""
+    if not st.get("blocosConferencia", True):
+        return {}
     t0 = time.perf_counter()
     alvo = _conteudo(store, ids)
     if not alvo:
@@ -196,28 +216,57 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
     reprovados = [b for b, s in notas.items() if s < PORTAO_MIN]
     reg["portao"] = notas
     reg["reprovados"] = reprovados
+    motivos = {}
+    for b in reprovados:
+        motivo = (f"A nota {notas[b]:g} indica cobertura insuficiente da pergunta «{POR_ID[b].responde}» "
+                  f"dentro da fronteira «{POR_ID[b].fronteira}».")
+        store[b].setdefault("meta", {})["motivoPortao"] = motivo
+        motivos[b] = motivo
+    if motivos:
+        reg["motivosReprovacao"] = motivos
     refeitos = []
     lote = [b for b in reprovados if "novo" in (store[b].get("origens") or []) and rows]
     if refazer and lote:
         from . import bloco
         from .arranjos import merge_bloco
 
-        nota = ("A versão anterior destes blocos foi reprovada na conferência (itens fora da fronteira, vagos ou "
-                "repetidos): refaça só com o que é próprio de cada bloco; vazio é melhor que fraco.")
+        nota = "\n".join(f"{b}: {motivos[b]}" for b in lote)
+        nota += "\nRefaça só com evidência própria do bloco. Devolva vazio quando a base não responder à pergunta."
         lente = str((store.get("definologia") or {}).get("sintese") or "")
         try:
             out = bloco.produce_new(term, sense, rows or [], texts, st, ids=lote, pertinente=False, lente=lente,
-                                    nota=nota)
+                                    nota=nota, lentes=lentes, principal=principal)
             for b, novo in out["blocos"].items():
                 merge_bloco(store, b, novo)
                 store[b].setdefault("meta", {})["refeito"] = "portão"
                 refeitos.append(b)
             reg["refazerCustoUsd"] = out["stats"].get("custoUsd")
+            reg["novaSustentacao"] = sustentacao(store, _conteudo(store, refeitos), texts)
+            todos = _conteudo(store, ids)
+            reg["novaRepeticao"] = repeticao(store, todos, inp)
+            revisados = _conteudo(store, refeitos)
+            reg["novaFronteira"] = fronteira(term, store, revisados, inp)
+            reg["novoPortao"] = portao(term, store, revisados, inp)
         except Exception:  # noqa: BLE001
             log.warning("Conferência: refazer %s indisponível", lote, exc_info=True)
     for b in reprovados:
-        if b not in refeitos:
+        if b not in refeitos or reg.get("novoPortao", {}).get(b, PORTAO_MIN) < PORTAO_MIN:
             store[b].setdefault("meta", {})["reprovado"] = True
+    for b in _conteudo(store, ids):
+        meta = store[b].setdefault("meta", {})
+        faltam = []
+        if meta.get("sustentacao") == "indisponivel":
+            faltam.append("sustentação")
+        if reg["repeticao"].get("indisponivel") or reg.get("novaRepeticao", {}).get("indisponivel"):
+            faltam.append("repetição")
+        if reg["fronteira"] is None or (b in refeitos and reg.get("novaFronteira") is None):
+            faltam.append("fronteira")
+        if b not in (reg.get("novoPortao", {}) if b in refeitos else notas):
+            faltam.append("nota do bloco")
+        if faltam:
+            meta["conferenciaIncompleta"] = faltam
+        else:
+            meta.pop("conferenciaIncompleta", None)
     reg["refeitos"] = refeitos
     reg["ms"] = round((time.perf_counter() - t0) * 1000)
     return reg
@@ -247,9 +296,13 @@ def rodar(run: Any) -> None:
     ficha = (run.r.get("ficha") or {}).get("conceitos") or {}
     out = {}
     for term, store in todos.items():
-        sense = run.sense_text() if term == run.term else ""
+        sense = str((schema.conceito(run.r, term).get("sense") or {}).get("base") or "")
+        if not sense and term == run.term:
+            sense = run.sense_text()
         try:  # no fim da pesquisa: os cards já gravaram os seus blocos
-            out[term] = conferir(term, sense, store, texts, run.st, rows=(ficha.get(term) or {}).get("trechos"))
+            lenses = (run.tab("blocos").get("lentes") or {}) if term == run.term and hasattr(run, "tab") else {}
+            out[term] = conferir(term, sense, store, texts, run.st, rows=(ficha.get(term) or {}).get("trechos"),
+                                 lentes=lenses, principal=term == run.term)
         except Exception:  # noqa: BLE001 — a conferência nunca derruba a pesquisa
             log.warning("Conferência dos blocos de %s indisponível", term, exc_info=True)
     if out:

@@ -137,9 +137,9 @@ export interface InterAreaBlock {
   conceitos_analogos: string;
   aproximacoes: string;
   distincoes: string;
-  autores: { nome: string; contribuicao: string }[];
-  obras: { titulo: string; ano: string }[];
-  citacoes: { texto: string; autor: string; obra_ano: string }[];
+  autores: { nome: string; contribuicao: string; fonte?: string }[];
+  obras: { titulo: string; ano: string; fonte?: string }[];
+  citacoes: { texto: string; autor: string; obra_ano: string; fonte?: string; localizador?: string }[];
   pontes?: string;
 }
 
@@ -311,6 +311,9 @@ export type QueryPlan = {
   recorte: string;
   intencao: string;
   perguntas: string[];
+  escopos?: Record<string, { alvos: string[]; omitidos: string[] }>;
+  alvosOmitidos?: string[];
+  perguntasOmitidas?: string[];
   /** Área, contexto e pergunta: formas do foco que a busca do card «Foco da pesquisa» soma ao conceito. */
   termos_foco?: string[];
   /** O termo da pesquisa: o conceito, ou os conceitos ligados por «e» quando a busca é a relação entre eles. */
@@ -514,13 +517,14 @@ export interface FocusResult {
   intencao: string;
   recorte: string;
   perguntas: string[];
-  /** Markdown com citações [T#]: síntese, uma seção por pergunta e o que o corpus não cobre. */
+  respostas?: { id: string; pergunta: string; estado: "respondida" | "parcial" | "insuficiente" | "indisponivel"; texto: string }[];
+  /** Síntese, respostas sustentadas com citações [T#] e lacunas por pergunta. */
   content: string;
   /** No lugar do conteúdo: sem evidência, ou nenhum trecho trata do foco. */
   note: string;
   done: boolean;
   error?: string;
-  reading?: { literal: number; candidates: number; chosen: number };
+  reading?: { blocos: number; citacoes: number } | { literal: number; candidates: number; chosen: number };
 }
 
 /** Parágrafos em que os conceitos aparecem juntos e a síntese da relação entre eles. */
@@ -572,7 +576,8 @@ export interface RelationResult {
   tabelasNote?: string;
   /** Verbetes da Enciclopédia cujo título reúne os conceitos («Ciclo Recéxis-Recin»): abrem a leitura da relação. */
   pairVerbetes?: { title: string; link?: string }[];
-  /** Nenhum parágrafo reúne os conceitos: a relação foi inferida do que os trechos dizem de cada um. */
+  estado?: "documentada" | "inferida" | "insuficiente" | "indisponivel";
+  /** Relação inferida dos trechos sobre os conceitos. */
   inferred?: boolean;
   /** Conceitos raros nas obras lidas: quantos parágrafos tinham e os sinônimos do corpus que a busca leu também. */
   rare?: Record<string, { paragraphs: number; synonyms: { form: string; docs: number; reason?: string }[] }>;
@@ -587,6 +592,7 @@ export interface RelationResult {
 
 export interface RelationDefinition {
   text: string;
+  resumo?: string;
   /** Como o corpus nomeia a relação, quando a nomeia de outro modo que a moldura pedida. */
   names?: string;
   parts: { term: string; text: string }[];
@@ -623,7 +629,7 @@ export interface SenseInfo {
 export interface BlocoItem { titulo: string; texto: string; tipo: "definicao" | "descricao" | "orientacao" | "interpretacao"; citacoes: string[]; rotulo?: string; origem: string; fronteira?: string }
 /** Um bloco de conteúdo de um conceito (`result.blocos[conceito][bloco]`). */
 /** `tipo` «lingua»/«apoio» (fase 6d): o texto vem em `markdown`, sem itens nem citações. */
-export interface Bloco { bloco: string; nome: string; itens: BlocoItem[]; sintese?: string; base: string[]; fraca: boolean; origens: string[]; tipo?: "conteudo" | "lingua" | "apoio"; markdown?: string; meta?: { vazio?: string; pertinencia?: number; portao?: number; refeito?: string; reprovado?: boolean; [k: string]: unknown } }
+export interface Bloco { bloco: string; nome: string; itens: BlocoItem[]; sintese?: string; base: string[]; fraca: boolean; origens: string[]; tipo?: "conteudo" | "lingua" | "apoio"; markdown?: string; meta?: { vazio?: string; pertinencia?: number; portao?: number; refeito?: string; reprovado?: boolean; conferenciaIncompleta?: string[]; [k: string]: unknown } }
 /** A síntese de um card (fase 5), em `result.sinteses[conceito][card]`. */
 export interface CardSintese { texto: string; citacoes: string[]; removidas?: number; nota?: string; erro?: string; custoUsd?: number }
 /** Fase 5: os cards como receitas de blocos e os arranjos (`GET /api/arranjos`). */
@@ -635,6 +641,7 @@ export interface Arranjos {
 }
 
 export interface ResearchResult {
+  definitionsPreview?: Record<string, { text: string; origin: "corpus" | "bloco" }>;
   /** ADR 0004, fases 4 e 5: os blocos de cada conceito e as sínteses dos cards. */
   blocos?: Record<string, Record<string, Bloco>>;
   /** A ficha do trecho de cada conceito (até a 1.5.052, `sombra`; o servidor migra na leitura, backend schema.py); a
@@ -731,10 +738,12 @@ export interface ResearchResult {
     cost?: number;
     /** Hash dos prompts usados (pesquisas com o mesmo valor usaram as mesmas instruções). */
     promptsVersion?: string;
+    promptVersions?: Record<string, string>;
     mismatch: boolean;
     downgraded: boolean;
     /** Tokens por etapa (dossie, secao:<módulo>, associados…, decisoes, grafo) e por modelo: o Relatório. */
     byStep?: Record<string, LlmTally>;
+    attempts?: { started: number; paid: number; failed: number; unknown: number };
     byModel?: Record<string, LlmTally>;
     /** Modelo de cada etapa (dossie, secao:<módulo>…). */
     stepModels?: Record<string, string>;
@@ -744,7 +753,10 @@ export interface ResearchResult {
   /** Citações retiradas: número inexistente (removed) e trecho que não sustenta a frase (weak). */
   citationStats?: { removed: number; weak: number; supportChecked?: boolean };
   /** Chamadas à Decisions API: espera somada e maior (ms), tempo na OpenAI e quantas passaram de 4 s. */
-  decisions?: { calls: number; waitMs: number; maxMs: number; openaiMs: number; slow: number; questions?: number; cached?: number };
+  decisions?: { calls: number; waitMs: number; maxMs: number; openaiMs: number; slow: number; questions?: number; cached?: number;
+    attempts?: number; failedAttempts?: number; pending?: number; unavailable?: number; refused?: number;
+    byStage?: Record<string, { cost: number; attempts: number; paidResponses: number; unavailable: number; refused: number }>;
+    lateByStage?: Record<string, { cost: number; paidResponses: number }> };
 }
 
 /** Quantidade ajustável de uma seção do caderno: o padrão (o que a tela mostra), o que a pesquisa guardou e o máximo («todos»). */
@@ -872,6 +884,7 @@ export interface Research {
   version: number;
   steps: Step[];
   result?: ResearchResult;
+  archive?: { schema?: number | null; docx: boolean; sections: { title: string; text: string }[] };
 }
 
 export interface HistoryItem {
@@ -879,6 +892,7 @@ export interface HistoryItem {
   term: string;
   status: JobStatus;
   interrupted?: boolean;
+  archived?: boolean;
   createdAt: string;
   totalFound?: number | null;
   docx?: string | null;
@@ -890,6 +904,7 @@ export type EncMode = "wv" | "authors" | "all";
 export type ShowcaseMode = "canon" | "independent";
 
 export interface Settings {
+  earlyCore?: boolean;
   lexicalPerSource: number;
   semanticMinScore: number;
   model: string;

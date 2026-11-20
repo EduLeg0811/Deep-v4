@@ -15,8 +15,9 @@ Entregas (handoff.py): `ENTRADA` (a `Entrada` do conceito) e `CANONICA` (a canô
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypedDict
 
 from . import blocos_run, clusters, funnel
 from .config import DEFAULTS
@@ -65,6 +66,19 @@ class Entrada:
     fixos: list[funnel.Entry] = field(default_factory=list)  # verbete e glossário: sempre passam à canônica
 
 
+class Canonica(TypedDict):
+    entries: list[funnel.Entry]
+    ids: list[str]
+    text_ids: list[str]
+    text: str
+    read: int
+    found: int
+    focus: Callable[[str], list[str] | None]
+    below: list[funnel.Entry]
+    public: dict[str, Any]
+    keyed: list[tuple[str, str]]
+
+
 def geral(found: list[funnel.Entry], term: str) -> list[funnel.Entry]:
     """A temática geral: até `GERAL_MAX` trechos da canônica (sem os fixos), com vagas por aspecto, na ordem dela. O
     trecho curto de nota abaixo de `SHORT_KEEP` só preenche as vagas que os demais não ocupam; fragmentos curtos
@@ -106,7 +120,7 @@ def title_floor(entries: list[funnel.Entry], term: str, low: float) -> None:
             it["relevance"] = round(low / 10, 3)
 
 
-def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
+def build_canonica(run: "ResearchRun", entrada: Entrada) -> Canonica:
     """A base canônica de um conceito: os fixos e os melhores avaliados acima do corte (funnel.build_canon),
     numerados [T#] na ordem em que os cards os leem. Entrega `ENTRADA` e `CANONICA`.
 
@@ -120,11 +134,12 @@ def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
     fate: dict[int, tuple[str, funnel.Entry | None]] = {}
     k, low = size(st), floor(st)
     title_floor(entries, term, low)
-    eligible = pinned + [e for e in entries if (funnel.score10(e) if funnel.score10(e) is not None else low) >= low]
+    usable = funnel.available_candidates(entries)
+    eligible = pinned + [e for e in usable if (funnel.score10(e) if funnel.score10(e) is not None else low) >= low]
     # mesma ideia com outra redação: os pares saem só dos que podem entrar (comparar milhares, dois a dois, pesa)
     eligible = eligible[:len(pinned)] + funnel._head(funnel._order(eligible[len(pinned):]), k)
     sense_in = sense_input(term, run.sense_text() if term == run.term else "")
-    forms = [e for e in entries if term and funnel.is_formula(e["item"].get("text") or "", term)][:funnel.FORMULA_MAX]
+    forms = [e for e in usable if term and funnel.is_formula(e["item"].get("text") or "", term)][:funnel.FORMULA_MAX]
     funnel.tag_aspects(sense_in, eligible[len(pinned):] + forms)
     same = funnel.same_idea(sense_in, term, funnel.idea_pairs(eligible, term))
     caps = {x: max(1, round(LAYER_SHARE[x] * k)) for x in LAYER_SHARE}
@@ -155,9 +170,13 @@ def build_canonica(run: "ResearchRun", entrada: Entrada) -> dict[str, Any]:
 
     public = public_base(term, chosen, ids, entries, fate, fixed, formulas, stats, k, True, cut(st),
                          **({"geral": len(general)} if len(general) < len(found) else {}))
+    if st.get("earlyCore", True) and n_fixed and not (term == run.term and st.get("acepcao")):
+        first = public["items"][0]
+        if first.get("id") and first.get("text") and hasattr(getattr(run, "job", None), "publish_definition"):
+            run.job.publish_definition(term, f"{first['text']} [{first['id']}]", "corpus")
     below = [e for e in entries if fate.get(id(e), ("fora", None))[0] in ("abaixo", "fora")]
-    out = {"entries": chosen, "ids": ids, "text_ids": text_ids, "text": text, "read": n_fixed + len(general),
-           "found": len(found), "focus": focus, "below": below, "public": public, "keyed": keyed}
+    out: Canonica = {"entries": chosen, "ids": ids, "text_ids": text_ids, "text": text, "read": n_fixed + len(general),
+                     "found": len(found), "focus": focus, "below": below, "public": public, "keyed": keyed}
     run.handoffs.put(CANONICA, term, out)
     run.canon_numbered()  # com todas as canônicas numeradas, o banco é selado
     blocos_run.start(run, term, chosen, ids)  # a ficha do trecho e os blocos, em segundo plano

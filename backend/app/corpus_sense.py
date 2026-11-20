@@ -137,6 +137,7 @@ def candidates(term: str, source_ids: list[str], label_by_index: dict[str, str],
     return out
 
 
+@ms.decision_stage("sentido")
 def _decide(input_text: str, questions: list[dict[str, Any]]) -> dict[str, dict[str, Any]] | None:
     try:
         return {a.get("name"): a for a in ms.decide(input_text, questions, timeout=ms.DECISIONS_FAST)

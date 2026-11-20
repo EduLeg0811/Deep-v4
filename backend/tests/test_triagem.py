@@ -12,7 +12,9 @@ def _setup(monkeypatch, answers_by_form, snippets=None):
         out = []
         for q in questions:
             form = q["instructions"].split("«")[1].split("»")[0]
-            out.append({"name": q["name"], "type": "choice", "choice": answers_by_form.get(form)})
+            choice = answers_by_form.get(form)
+            out.append({"name": q["name"], "type": "choice", "choice": choice,
+                        "probabilities": [{"value": choice, "probability": 0.95}] if choice else []})
         return out
 
     monkeypatch.setattr(ms, "decide", decide)
@@ -139,16 +141,17 @@ def test_radical_usa_o_sentido_ja_conferido(monkeypatch):
 
 
 def test_veredito_pelas_probabilidades():
-    """1.5.034: mesmo só com folga; fora só com maioria; o meio a meio fica vizinho."""
+    """1.5.034: mesmo só com folga; fora só com maioria; a incerteza mantém classe própria."""
     def ans(m, v, f):
         return {"choice": "x", "probabilities": [{"value": "mesmo", "probability": m}, {"value": "vizinho", "probability": v},
                                                  {"value": "fora", "probability": f}]}
 
-    assert triagem.verdict(ans(0.52, 0.46, 0.02))[0] == "vizinho"
+    assert triagem.verdict(ans(0.52, 0.46, 0.02))[0] == "incerto"
     assert triagem.verdict(ans(0.8, 0.18, 0.02))[0] == "mesmo"
-    assert triagem.verdict(ans(0.1, 0.45, 0.45))[0] == "vizinho"
+    assert triagem.verdict(ans(0.1, 0.45, 0.45))[0] == "incerto"
+    assert triagem.verdict(ans(0.1, 0.82, 0.08))[0] == "vizinho"
     assert triagem.verdict(ans(0.0, 0.3, 0.7))[0] == "fora"
-    assert triagem.verdict({"choice": "fora"}) == ("fora", {})
+    assert triagem.verdict({"choice": "fora"}) == ("incerto", {})
     assert triagem.verdict(None) == ("incerto", {})
 
 

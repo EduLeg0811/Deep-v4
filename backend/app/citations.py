@@ -3,6 +3,7 @@ o texto gerado cita esses números entre colchetes e, antes de exibir, cada cita
 de trechos — número inexistente sai do texto."""
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import threading
@@ -99,7 +100,8 @@ class CitationBank:
             from . import mainserver as ms  # tardio: o banco não depende do servidor para numerar
 
             try:
-                answers = {a.get("name"): a for a in ms.decide(SUPPORT_INPUT, questions) if isinstance(a, dict)}
+                with ms.decision_stage("conferencia.citacoes"):
+                    answers = {a.get("name"): a for a in ms.decide(SUPPORT_INPUT, questions) if isinstance(a, dict)}
             except Exception:  # noqa: BLE001
                 log.warning("Conferência de apoio das citações indisponível; citações mantidas", exc_info=True)
                 return text, 0
@@ -144,6 +146,11 @@ class CitationBank:
         raw_pos = str(item.get("row") or item.get("id") or plain(text)[:80])
         crows = item.get("contextRows")
         pos_key = f"{raw_pos}+{'_'.join(str(x) for x in crows)}" if isinstance(crows, list) and len(crows) > 1 else raw_pos
+        # Listas longas podem ser recortadas de modos distintos para cada conceito. A mesma posição
+        # física não torna dois recortes intercambiáveis na conferência de uma afirmação.
+        if "[…]" in text or "[...]" in text:
+            digest = hashlib.blake2s(" ".join(plain(text).split()).encode(), digest_size=12).hexdigest()
+            pos_key += f"|recorte:{digest}"
         key = (index_id or source, pos_key)
         same = (index_id or source, "txt:" + " ".join(plain(text).lower().split())) if text else None
         return key, same
@@ -229,6 +236,14 @@ def ids_in(obj: Any) -> set[str]:
         elif isinstance(x, (list, tuple)):
             stack.extend(x)
     return out
+
+
+_PASSAGE_HEADER = re.compile(r"(?m)^[ \t]*\[(T\d+) · ")
+
+
+def prompt_ids(text: str) -> set[str]:
+    """Referências comuns e cabeçalhos numerados dos trechos fornecidos em um prompt."""
+    return ids_in(text) | set(_PASSAGE_HEADER.findall(text))
 
 
 def head(x: dict[str, Any]) -> str:

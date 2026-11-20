@@ -87,3 +87,21 @@ def test_hedge_copy_is_traced(monkeypatch):
     while len(trace) < 2 and time.time() < deadline:
         time.sleep(0.01)
     assert len(trace) == 2 and all(t["inputTokens"] == 7 for t in trace)
+def test_custo_tardio_reabre_com_total_idempotente(tmp_path, monkeypatch):
+    import json
+
+    from app import pipeline, schema
+
+    job_id = "20261119-100000-ff1234"
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
+    folder = tmp_path / job_id
+    folder.mkdir()
+    path = folder / "result.json"
+    path.write_text(json.dumps({"result": {"schema": schema.VERSAO,
+                                          "llm": {"byStep": {"decisoes": {"cost": .01, "inputTokens": 100000}}}}}))
+    pipeline.record_late_decision(job_id, {"paid": 1, "stage": "ficha", "inputTokens": 10000})
+    first = pipeline.load_saved(job_id)
+    assert first["result"]["llm"]["cost"] == .011
+    assert first["result"]["decisions"]["lateByStage"]["ficha"]["paidResponses"] == 1
+    path.write_text(json.dumps(first))
+    assert pipeline.load_saved(job_id)["result"]["llm"]["cost"] == .011

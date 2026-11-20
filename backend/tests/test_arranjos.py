@@ -107,7 +107,11 @@ def test_gerar_sob_demanda_funde_o_bloco_e_refaz_a_sintese(monkeypatch):
         return "Síntese nova [T2]."
 
     monkeypatch.setattr(ms, "llm", llm)
-    monkeypatch.setattr(ms, "decide", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("sem Decisions")))
+    def decide(inp, questions, **kwargs):
+        return [{"name": q["name"], "probabilities": [{"value": "integral", "probability": .95}]}
+                for q in questions if q["name"].startswith("s")]
+
+    monkeypatch.setattr(ms, "decide", decide)
     monkeypatch.setattr(ms, "embed", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("sem vetores")))
     data = {"term": "t", "settings": {}, "result": {
         "citations": [{"id": "T2", "text": "texto dois"}],

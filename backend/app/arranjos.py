@@ -89,6 +89,7 @@ os itens dos blocos abaixo (cada um já com as citações [T#] do corpus) e os j
 
 Regras:
 - Um parágrafo (até {max} palavras), em português, começando pelo que o conceito é.
+- Uma afirmação verificável por frase.
 - Só diga o que os itens dizem; cada frase termina com as citações [T#] dos itens em que se apoia. Não use [T#] que
   não esteja nos itens.
 - Sem título, sem lista, sem repetir o nome dos blocos."""
@@ -107,10 +108,15 @@ def citacoes_do_card(blocos: dict[str, Any], card: CardReceita) -> set[str]:
     return out
 
 
-def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, Any]) -> dict[str, Any] | None:
+def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, Any], *,
+            texts: dict[str, str] | None = None) -> dict[str, Any] | None:
     """A síntese de um card (None se os blocos dele não têm item). Só cita [T#] dos itens do card."""
     from .steps import _cache_mode
 
+    if texts is not None:
+        blocos = {b: {**value, "itens": [it for it in value.get("itens") or []
+                                         if it.get("sustentacao") in ("conferida", "parcial")]}
+                  for b, value in blocos.items()}
     rows = _itens_do_card(blocos, card)
     if not rows:
         return None
@@ -131,11 +137,20 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
     raw = ms.llm(system, "\n\n".join(parts), model=SINTESE_MODEL, effort="low", verbosity="medium", rag=False,
                  trace=trace, cache=_cache_mode(st))
     text, cited, removed = verify(str(raw or "").strip(), valid)
+    support = {}
+    if cited and texts is not None:
+        from .evidence import check_texts
+
+        checked = check_texts([(text, cited)], texts)[0]
+        removed += len(set(cited) - set(checked["citations"]))
+        text, cited = checked["text"], checked["citations"]
+        support = {"sustentacao": checked["claims"], "sustentacaoVersao": 2}
     if not cited:
-        return {"texto": "", "citacoes": [], "removidas": removed, "nota": "a síntese saiu sem citação válida"}
+        return {"texto": "", "citacoes": [], "removidas": removed, **support,
+                "nota": "a síntese ficou sem uma afirmação com apoio verificável"}
     tok = {k: sum(int(t.get(k) or 0) for t in trace)
            for k in ("inputTokens", "cachedTokens", "cacheWriteTokens", "outputTokens")}
-    return {"texto": text, "citacoes": cited, "removidas": removed, "modelo": SINTESE_MODEL,
+    return {"texto": text, "citacoes": cited, "removidas": removed, "modelo": SINTESE_MODEL, **support,
             "ms": round((time.perf_counter() - t0) * 1000), "custoUsd": round(usage_cost(SINTESE_MODEL, tok), 5)}
 
 
@@ -147,11 +162,14 @@ def sintetizar(run: "ResearchRun") -> None:
     jobs = [(term, c) for term in todos for c in CARDS if c.sintese]
     if not jobs:
         return
+    from . import conferencia
+
+    texts = conferencia.textos(run) if run.st.get("blocosConferencia", True) and getattr(run, "bank", None) else None
 
     def one(job: tuple[str, CardReceita]) -> tuple[str, str, dict[str, Any] | None]:
         term, c = job
         try:
-            return term, c.id, sintese(term, todos[term], c, run.st)
+            return term, c.id, sintese(term, todos[term], c, run.st, texts=texts) if texts is not None else sintese(term, todos[term], c, run.st)
         except Exception as exc:  # noqa: BLE001 — a síntese nunca derruba a pesquisa
             log.warning("Síntese de %s (%s) indisponível", c.id, term, exc_info=True)
             return term, c.id, {"texto": "", "citacoes": [], "erro": str(exc)[:300]}
@@ -176,6 +194,8 @@ def markdown(card: CardReceita, blocos: dict[str, Any], sint: dict[str, Any] | N
         if not its and not blk.get("sintese") and not blk.get("markdown"):
             continue
         out.append(f"### {POR_ID[b].nome if b in POR_ID else bloco.EXTRA.get(b, (b,))[0]}")
+        if faltam := (blk.get("meta") or {}).get("conferenciaIncompleta"):
+            out.append(f"*Conferência incompleta ({', '.join(faltam)}).*")
         if blk.get("markdown"):
             out.append(blk["markdown"])
             continue
@@ -209,6 +229,7 @@ def merge_bloco(store: dict[str, Any], bid: str, novo: dict[str, Any]) -> None:
     cur["base"] = list(dict.fromkeys([*cur.get("base", []), *novo.get("base", [])]))
     cur["fraca"] = novo.get("fraca", False)
     cur["meta"] = {**{k: v for k, v in cur.get("meta", {}).items() if k != "vazio"}, **novo.get("meta", {})}
+    cur.pop("sintese", None)
     if novo.get("sintese"):
         cur["sintese"] = novo["sintese"]
 
@@ -241,8 +262,8 @@ def gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
         return _gerar(data, term, ids)
 
     reg = contextvars.copy_context().run(run)
-    llm = (data.get("result") or {}).get("llm")
-    if isinstance(llm, dict) and (trace or decisions):
+    if trace or decisions:
+        llm = data["result"].setdefault("llm", {})
         add_step_usage(llm, "sobDemanda", trace, decisions)
     return reg
 
@@ -255,27 +276,59 @@ def _gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
         raise SemFicha(term)
     st = dict(data.get("settings") or {})
     # os textos de toda a canônica (não só os citados); na consulta de vários conceitos, a do conceito
-    canon = (schema.conceito(res, term).get("canon") or {}).get("items") or []
+    concept = schema.conceito(res, term)
+    canon = (concept.get("canon") or {}).get("items") or []
     texts = {c["id"]: str(c.get("text") or "") for c in [*canon, *(res.get("citations") or [])] if c.get("id")}
-    sense = str((res.get("sense") or {}).get("base") or "") if term == data.get("term") else ""
+    sense = str((concept.get("sense") or {}).get("base") or "")
+    principal = term == data.get("term")
+    lenses = ((((res.get("orchestration") or {}).get("abas") or {}).get("blocos") or {}).get("lentes") or {}) if principal else {}
+    if plan := ficha.get("plano"):
+        classified = set(plan.get("blocos") or []) | set(ficha.get("classificados") or [])
+        pending = [b for b in ids if b not in classified]
+        if pending:
+            from .blocos_run import run_ficha
+            from .steps import _cache_mode
+
+            by_id = {c["id"]: c for c in canon if c.get("id")}
+            candidates = [{"source": c.get("source"), "title": c.get("title"), "n": row["n"],
+                           "text": texts[c["id"]], "_ref": row}
+                          for row in rows if (c := by_id.get(row.get("T"))) and texts.get(c["id"])]
+            extra = run_ficha(term, sense, candidates, [b for b in pending if b not in bloco.RELACIONAIS],
+                              [b for b in pending if b in bloco.RELACIONAIS], lenses, cache=_cache_mode(st))
+            by_number = {row["n"]: row for row in extra["trechos"]}
+            for row in rows:
+                new = by_number.get(row["n"], {})
+                if new.get("blocos"):
+                    row["blocos"] = list(dict.fromkeys([*(row.get("blocos") or []), *new["blocos"]]))
+                if new.get("relac"):
+                    row.setdefault("relac", {}).update(new["relac"])
+            ficha["classificados"] = sorted(classified | set(pending))
     store = res.setdefault("blocos", {}).setdefault(term, {})
     lente = str((store.get("definologia") or {}).get("sintese") or "")
-    out = bloco.produce_new(term, sense, rows, texts, st, ids=ids, pertinente=False, lente=lente)
+    out = bloco.produce_new(term, sense, rows, texts, st, ids=ids, pertinente=False, lente=lente,
+                            lentes=lenses, principal=principal)
     for bid, b in out["blocos"].items():
         merge_bloco(store, bid, b)
     from . import conferencia  # fase 7: os blocos gerados agora passam pela mesma conferência
 
-    conf = conferencia.conferir(term, sense, store, texts, st, rows=rows, ids=ids, refazer=False)
+    conf = conferencia.conferir(term, sense, store, texts, st, rows=rows, ids=ids, lentes=lenses, principal=principal)
     if conf:
         res.setdefault("conferencia", {}).setdefault(term, {}).setdefault("sobDemanda", []).append(conf)
     sints = res.setdefault("sinteses", {}).setdefault(term, {})
     refeitas = []
     for c in CARDS:
         if c.sintese and set(c.blocos) & set(ids):
-            got = sintese(term, store, c, st)
+            got = sintese(term, store, c, st, texts=texts if st.get("blocosConferencia", True) else None)
             if got is not None:
                 sints[c.id] = got
                 refeitas.append(c.id)
+            else:
+                sints.pop(c.id, None)
+    plan = st.get("queryPlan") or {}
+    if term == data.get("term") and res.get("focus") and plan.get("intencao"):
+        from .run_focus import render_focus
+
+        res["focus"] = render_focus(term, sense, plan, st, store, ms.LocalTrace("foco"), texts)
     reg = {**out["stats"], "sintesesRefeitas": refeitas,
            "custoUsd": round(out["stats"]["custoUsd"] + sum(float(sints[c].get("custoUsd") or 0) for c in refeitas), 5)}
     res.setdefault("blocosProducao", {}).setdefault(term, {}).setdefault("sobDemanda", []).append(reg)

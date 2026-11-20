@@ -11,7 +11,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Results } from "./components/Results";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Sidebar, type SidebarTab } from "./components/Sidebar";
-import { cx } from "./components/ui";
+import { cx, Markdown } from "./components/ui";
 import { DEFAULT_TYPO, sanitizeTypo, ViewToolbar, type Typography } from "./components/ViewToolbar";
 import { api, follow } from "./lib/api";
 import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
@@ -38,6 +38,7 @@ export default function App() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [current, setCurrent] = useState<Research | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
   const [serverOk, setServerOk] = useState<boolean | null>(null);
   const [runtime, setRuntime] = useState<RuntimeMetrics | null>(null);
   const [resuming, setResuming] = useState(false);
@@ -158,24 +159,22 @@ export default function App() {
   const watch = useCallback(
     (id: string) => {
       stopRef.current?.();
+      setReconnecting(false);
       stopRef.current = follow(
         id,
         (r) => setCurrent((c) => (c && c.id !== id ? c : r)),
         () => {
+          setReconnecting(false);
           refreshHistory();
-          api
-            .get(id)
-            .then((r) => setCurrent((c) => (c && c.id !== id ? c : r)))
-            .catch(() =>
-              // não está mais no servidor: o backend reiniciou no meio (o progresso só fica em memória)
-              setCurrent((c) =>
-                c && c.id === id && c.status === "running"
-                  ? { ...c, status: "error", error: "A pesquisa foi interrompida: o servidor reiniciou durante a execução. Inicie-a de novo." }
-                  : c,
-              ),
-            );
         },
         (patch) => setCurrent((c) => (!c || c.id !== id ? c : { ...c, ...patch })),
+        (state) => {
+          setReconnecting(state === "reconnecting");
+          if (state === "missing") {
+            setCurrent((c) => c?.id === id && c.status === "running"
+              ? { ...c, status: "error", error: "O servidor não encontrou esta pesquisa." } : c);
+          }
+        },
       );
     },
     [refreshHistory],
@@ -183,9 +182,12 @@ export default function App() {
 
   const stopWatch = useCallback(() => {
     stopRef.current?.();
+    setReconnecting(false);
   }, []);
 
   const handleStarted = useCallback((job: Research) => {
+    openSeq.current++;
+    setReconnecting(false);
     setCurrent(job);
     setSideTab("pesquisas");
     refreshHistory();
@@ -226,8 +228,8 @@ export default function App() {
       const r = await api.get(id);
       if (seq !== openSeq.current) return;
       setCurrent(r);
-      if (r.status === "running") watch(id);
-      else stopRef.current?.();
+      if (r.status === "running" && !r.archive) watch(id);
+      else stopWatch();
     } catch (e) {
       if (seq === openSeq.current) setError((e as Error).message);
     }
@@ -263,17 +265,29 @@ export default function App() {
   }, [running]);
 
   // gaveta da direita: abre sozinha enquanto a pesquisa roda e se recolhe ao terminar (a menos que fixada)
-  const graphState = useGraphWatch(current);
+  const graphState = useGraphWatch(current?.archive ? null : current);
   // o grafo em segundo plano costuma terminar depois da pesquisa: o custo dele (Relatório) vem da pesquisa salva
   const currentId = current?.id;
   const graphCostPending = typeof graphState === "number" && current?.result?.llm?.cost != null && !current.result.llm.byStep?.grafo;
+  const attemptsPending = !running && (current?.result?.llm?.attempts?.started ?? 0) > 0;
   useEffect(() => {
-    if (!graphCostPending || !currentId) return;
-    api.get(currentId).then((r) => {
-      const llm = r.result?.llm;
-      if (llm?.byStep?.grafo) setCurrent((c) => (c && c.id === currentId && c.result ? { ...c, result: { ...c.result, llm } } : c));
-    }).catch(() => { /* fica o custo sem o grafo */ });
-  }, [graphCostPending, currentId]);
+    if ((!graphCostPending && !attemptsPending) || !currentId) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = async () => {
+      try {
+        const llm = (await api.get(currentId)).result?.llm;
+        if (active && llm) {
+          setCurrent((c) => (c?.id === currentId && c.result ? { ...c, result: { ...c.result, llm } } : c));
+        }
+      } catch {
+        // O último resumo confirmado continua visível.
+      }
+      if (active && attemptsPending) timer = setTimeout(refresh, 3000);
+    };
+    void refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, [graphCostPending, attemptsPending, currentId]);
   const wide = useMediaQuery("(min-width: 1280px)");
   const [pinned, setPinned] = useStoredState("dr.drawerPinned", false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -443,6 +457,7 @@ export default function App() {
                   </div>
                 ))}
               </div>}
+              {reconnecting && <p role="status" className="text-sm text-muted">Reconectando ao servidor…</p>}
               {error && <ErrorBox msg={error} />}
             </motion.div>
           ) : (
@@ -468,7 +483,7 @@ export default function App() {
                   </button>
                 </p>
               )}
-              {(current.status === "error" || current.status === "cancelled") && (
+              {!current.archive && (current.status === "error" || current.status === "cancelled") && (
                 <div className="mb-8">
                   {current.status === "error" && current.interrupted ? (
                     <InterruptedBox
@@ -483,8 +498,28 @@ export default function App() {
                 </div>
               )}
               <ErrorBoundary resetKey={current.id} label="a pesquisa">
-                <Results research={current} typo={typo} viewMode={settings.viewMode} onResearch={start} onResearchAll={startAll} allSources={options?.sources ?? []} graphState={graphState} prices={options?.prices} />
+                {current.archive ? (
+                  <article className="mx-auto max-w-3xl space-y-6">
+                    <h1 className="text-2xl font-semibold text-ink">{current.term}</h1>
+                    <p className="text-sm text-muted">Pesquisa arquivada · somente leitura</p>
+                    <div className="flex flex-wrap gap-4 text-sm">
+                      <a className="underline" href={`/api/research/${current.id}/archive`}>Baixar resultado original</a>
+                      {current.archive.docx && <a className="underline" href={`/api/research/${current.id}/docx`}>Baixar Caderno</a>}
+                    </div>
+                    {current.archive.sections.map(({ title, text }, i) => (
+                      <section key={i} className="space-y-2">
+                        <h2 className="text-lg font-semibold text-ink">{title}</h2>
+                        <Markdown>{text}</Markdown>
+                      </section>
+                    ))}
+                  </article>
+                ) : (
+                  <Results research={current} typo={typo} viewMode={settings.viewMode} onResearch={start} onResearchAll={startAll}
+                    allSources={options?.sources ?? []} graphState={graphState} prices={options?.prices}
+                    onSaved={(id) => api.get(id).then((r) => setCurrent((c) => c?.id === id ? r : c))} />
+                )}
               </ErrorBoundary>
+              {reconnecting && <p role="status" className="text-sm text-muted">Reconectando ao servidor…</p>}
               {error && <ErrorBox msg={error} />}
             </motion.div>
           )}
@@ -492,11 +527,11 @@ export default function App() {
         </FieldModels.Provider>
       </main>
 
-      {!drawerShown && current && !porteiraOpen && (
+      {!drawerShown && current && !current.archive && !porteiraOpen && (
         <DrawerTrigger research={current} graphState={graphState} onClick={() => { setSlowExit(false); setLinger(false); setDrawerOpen(true); }} />
       )}
       <Drawer
-        research={porteiraOpen ? null : current}
+        research={porteiraOpen || current?.archive ? null : current}
         graphState={graphState}
         allSources={options?.sources ?? []}
         open={drawerOpen}

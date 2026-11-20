@@ -370,7 +370,8 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
     from . import interpret
 
     # a leitura da consulta pela IA corre em paralelo com o resto da porteira (ver interpret)
-    reading = (_pool.submit(interpret.read, term, *role_model(st or {}, "leitura")) if interpret_query and porteira != "grafia" and interpret.wants(term)
+    reader = "leitura_pergunta" if "?" in term or len(term.split()) > MAX_WORDS else "leitura"
+    reading = (_pool.submit(interpret.read, term, *role_model(st or {}, reader)) if interpret_query and porteira != "grafia" and interpret.wants(term)
                else None)
     out = check(term, st)
     out["presence"] = presence(out["term"], sources or [])
@@ -407,7 +408,7 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
     if reading is not None:
         try:
             out["plan"] = interpret.plan(reading.result(timeout=interpret.DEADLINE), term, coh)
-            if out["plan"] and out["plan"]["mode"] == "relation":
+            if out["plan"] and out["plan"]["mode"] == "relation" and not interpret.question_groups(out["plan"]):
                 n = out["plan"]["together"] = interpret.together(out["plan"]["conceitos"], sources or [])
                 # quase nada reúne os conceitos nas obras marcadas: a porteira avisa e diz quantos há em todas
                 if n is not None and n < interpret.TOGETHER_FEW and sources:

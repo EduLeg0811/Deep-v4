@@ -78,35 +78,35 @@ def test_lenta_dispara_a_copia_alternativa():
     assert calls == ["original", "backup"]
 
 
-def test_decisions_copia_em_metades_mantem_a_ordem_e_prazo_curto_sem_retry(monkeypatch):
+def test_decisions_deadline_no_retry_and_meter_late_response(monkeypatch):
     from app import mainserver as ms
 
     posts = []
-
-    class Res:
-        ok = True
-
-        def __init__(self, body):
-            self.body = body
-
-        def json(self):
-            return self.body
+    release = threading.Event()
+    metered = threading.Event()
+    late = []
 
     def post(_url, json, timeout):
-        posts.append((len(json["questions"]), json["timeout"], json["maxRetries"]))
-        if len(json["questions"]) == 4:  # o lote inteiro fica preso no pico
-            time.sleep(1.0)
-        return Res({"answers": [{"name": q["name"]} for q in json["questions"]], "durationMs": 5})
+        posts.append((json["timeout"], json["maxRetries"]))
+        release.wait(2)
+        return {"answers": [{"name": "s", "type": "predicate", "probability": .9}], "usage": {"input_tokens": 17}}
 
+    def record(row):
+        late.append(row)
+        metered.set()
+
+    monkeypatch.setattr(ms, "_check", lambda res, label: res)
     monkeypatch.setattr(ms._session, "post", post)
-    monkeypatch.setattr(ms, "HEDGE_DECISIONS_AFTER", 0.1)
-    qs = [{"type": "score", "name": f"s{i}"} for i in range(4)]
-    t0 = time.perf_counter()
-    out = ms.decide("x", qs, timeout=ms.DECISIONS_FAST)
-    assert [a["name"] for a in out] == ["s0", "s1", "s2", "s3"]
-    assert time.perf_counter() - t0 < 0.8
-    assert sorted(p[0] for p in posts) == [2, 2, 4]
-    assert all(p[1] == ms.DECISIONS_FAST and p[2] == 0 for p in posts)
+    started = time.perf_counter()
+    try:
+        with ms.late_decision_scope(record):
+            out = ms.decide("x", [{"name": "s", "type": "predicate", "instructions": "oui?"}], timeout=.15)
+        assert out == [{"name": "s", "type": "unavailable"}]
+        assert time.perf_counter() - started < .75
+        assert len(posts) == 1 and 0 < posts[0][0] <= .15 and posts[0][1] == 0
+    finally:
+        release.set()
+    assert metered.wait(2) and late[0]["inputTokens"] == 17
 
 
 def test_prazo_conta_da_vaga_nao_da_fila():
@@ -143,3 +143,49 @@ def test_cancelamento_chega_a_thread_do_hedging():
 
     with pytest.raises(Cancelled):
         contextvars.copy_context().run(run)
+
+
+def test_responses_tardia_reconcilia_consumo_sem_duplicar(tmp_path, monkeypatch):
+    import threading
+
+    from app import mainserver as ms, pipeline, schema, usage
+
+    directory = tmp_path
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", directory)
+    jid = "20261119-220000-abcd98"
+    store = pipeline.research_store()
+    store.save(jid, {"status": "done", "result": {"schema": schema.VERSAO}}, create=True)
+    entered = threading.Event()
+    release = threading.Event()
+    persisted = threading.Event()
+
+    def post(*args, **kwargs):
+        if not entered.is_set():
+            entered.set()
+            assert release.wait(5)
+            tokens = 100
+        else:
+            tokens = 200
+        return {"model": "gpt-6-luna", "content": "resultado", "usage": {"input_tokens": tokens}}
+
+    def record(row):
+        pipeline.record_attempt(jid, row)
+        if row.get("inputTokens") == 100:
+            persisted.set()
+
+    monkeypatch.setattr(ms._session, "post", post)
+    monkeypatch.setattr(ms, "_check", lambda data, _: data)
+    trace = []
+    try:
+        with ms.attempt_scope(record):
+            ms.llm("Sistema", "Entrada", model="gpt-6-luna", trace=trace, cache="off", hedge_after=0.01)
+        store.save(jid, {"status": "done", "result": {"schema": schema.VERSAO, "llm": usage._llm_summary(trace, {})}})
+        assert pipeline.load_saved(jid)["result"]["llm"]["inputTokens"] == 200
+        release.set()
+        assert persisted.wait(5)
+        result = pipeline.load_saved(jid)["result"]
+        assert result["llm"]["inputTokens"] == 300 and result["llm"]["calls"] == 2
+        usage.merge_attempts(result, store.attempts(jid))
+        assert result["llm"]["inputTokens"] == 300 and result["llm"]["calls"] == 2
+    finally:
+        release.set()

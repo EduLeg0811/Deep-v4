@@ -84,6 +84,14 @@ def _display_term(snapshot: dict[str, Any]) -> str:
     return term[:1].upper() + term[1:]
 
 
+def _module_content(mod: dict[str, Any]) -> str:
+    if areas := mod.get("interAreas"):
+        from .interdisciplinar import render_areas_md
+
+        return render_areas_md(areas)
+    return mod.get("content") or ""
+
+
 def _concept_block(rep: Report, snapshot: dict[str, Any], res: dict[str, Any], term: str) -> None:
     """Um conceito no caderno: definologia, síntese conceitual e Terminologia."""
     rep.heading(f"{term} no Corpus da Conscienciologia", 2)
@@ -131,8 +139,8 @@ def _concept_block(rep: Report, snapshot: dict[str, Any], res: dict[str, Any], t
         rep.blank()
         rep.label_only(COSMO_LABELS[key])
         mod = modules.get(key) or {}
-        if mod.get("content"):
-            rep.markdown_block(mod["content"])
+        if content := _module_content(mod):
+            rep.markdown_block(content)
         elif mod.get("note"):  # seção não redigida por falta de evidência
             p = rep.par()
             rep.run(p, mod["note"], italic=True, size=SMALL, color=GRAY)
@@ -149,11 +157,11 @@ def _terms_block(rep: Report, part: dict[str, Any]) -> None:
     modules = part.get("modules") or {}
     for key in MODULE_ORDER:
         mod = modules.get(key) or {}
-        if not mod.get("content"):
+        if not (content := _module_content(mod)):
             continue
         rep.blank()
         rep.label_only(COSMO_LABELS[key])
-        rep.markdown_block(mod["content"])
+        rep.markdown_block(content)
 
 
 def _shade(cell, fill: str) -> None:
@@ -198,6 +206,8 @@ def _comparison_table(rep: Report, parts: list[str], table: dict[str, Any]) -> N
         rep.run(cells[0].paragraphs[0], row["criterio"], bold=True, size=SMALL)
         for i, text in enumerate(row["celulas"]):
             rep.md_runs(cells[i + 1].paragraphs[0], text, size=SMALL)
+    if any("—" in row["celulas"] for row in table["linhas"]):
+        rep.run(rep.par(), "— Sem evidência confirmada para esta célula.", italic=True, size=SMALL, color=GRAY)
     rep.blank()
 
 
@@ -208,12 +218,17 @@ def _relation_block(rep: Report, parts: list[str], relation: dict[str, Any]) -> 
     if relation.get("totalFound"):
         p = rep.par()
         rep.run(p, f"{relation['totalFound']} parágrafos reúnem os conceitos", size=SMALL, color=GRAY)
+    editorial = relation.get("definologia") or {}
+    definition = editorial.get("text") or editorial.get("resumo")
+    notice = relation.get("aviso") or relation.get("error")
+    if notice or not (definition or relation.get("blocos")):
+        p = rep.par()
+        rep.run(p, notice or "(indisponível)", italic=True, size=SMALL, color=GRAY)
+    if definition:
+        rep.markdown_block(definition)
     if relation.get("blocos"):
         rep.blank()
         rep.markdown_block(blocos_markdown(relation["blocos"]))
-    else:
-        p = rep.par()
-        rep.run(p, relation.get("aviso") or relation.get("error") or "(indisponível)", italic=True, size=SMALL, color=GRAY)
     for tb in relation.get("tabelas") or []:
         _comparison_table(rep, parts, tb)
 

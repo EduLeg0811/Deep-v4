@@ -15,10 +15,11 @@ import time
 from concurrent.futures import Future
 from typing import TYPE_CHECKING, Any
 
-from . import bloco, funnel, planejador
+from . import bloco, funnel, planejador, schema
 from . import ficha as fc
 from .catalogo import BLOCOS
 from .clusters import item_text
+from .textutil import plain
 
 if TYPE_CHECKING:
     from .research import ResearchRun
@@ -91,17 +92,26 @@ def candidates(chosen: list[funnel.Entry], ids: list[str], limit: int | None = N
 
 
 def run_ficha(term: str, sense: str, trechos: list[dict[str, Any]], ids: list[str] | None = None,
-              relacionais: list[str] | None = None, lentes: dict[str, str] | None = None) -> dict[str, Any]:
+              relacionais: list[str] | None = None, lentes: dict[str, str] | None = None,
+              *, cache: str = "use") -> dict[str, Any]:
     """As duas etapas e o resumo. Os trechos saem com a referência de hoje (`_ref`) e as respostas da ficha. A 1ª etapa
     pontua também os blocos `relacionais` pedidos (a base deles; 1.6.003); a 2ª, os demais blocos do plano (`ids`)."""
     t0 = time.perf_counter()
     plain = [{k: v for k, v in t.items() if k != "_ref"} for t in trechos]
     relac = {t["n"]: rs for t in trechos if (rs := fc.relacionais_do_trecho(t["_ref"].get("layer"), relacionais or []))}
-    s1 = fc.ficha(term, sense, plain, por_req=5, blocos=False, relac=relac, lentes=lentes)
+    s1 = fc.ficha(term, sense, plain, por_req=16, blocos=False, relac=relac, lentes=lentes,
+                 definicao=False, entrada_estavel=True)
     rel = {n: f.get("rel") for n, f in s1["fichas"].items()}
     vai = [t for t in plain if (rel.get(t["n"]) or 0) >= REL_MIN]
     vai.sort(key=lambda t: -(rel.get(t["n"]) or 0))
-    s2 = fc.blocos_llm(term, sense, vai[:ETAPA2_MAX], ids=ids) if vai else {"blocos": {}, "stats": {"trechos": 0, "custoUsd": 0}}
+    direct = {t["n"]: {"blocos": ["definologia"], "tipo": "definicao"}
+              for t in vai if "definologia" in (ids or ()) and (rel[t["n"]] or 0) >= 3
+              and funnel.is_formula(t["text"], term)}
+    ambiguous = [t for t in vai if t["n"] not in direct][:ETAPA2_MAX]
+    s2 = (fc.blocos_llm(term, sense, ambiguous, ids=ids, cache=cache) if ambiguous and ids != []
+          else {"blocos": {}, "stats": {"trechos": 0, "custoUsd": 0}})
+    s2["blocos"].update(direct)
+    s2["stats"]["classificadosPorRegra"] = len(direct)
     rows = []
     for t in trechos:
         f = s1["fichas"].get(t["n"]) or {}
@@ -223,8 +233,14 @@ def nucleo_material(blocos: dict[str, Any]) -> str:
         blk = blocos.get(bid) or {}
         lines = ([f"Síntese: {blk['sintese']}"] if blk.get("sintese") else []) + [
             f"- {it.get('titulo') or ''}: {it.get('texto') or ''}" for it in (blk.get("itens") or [])[:10]]
-        if lines:
-            out.append(f"{nome}:\n" + "\n".join(lines))
+        selected = []
+        size = 0
+        for line in lines:
+            if size + len(line) <= 900:
+                selected.append(line)
+                size += len(line) + 1
+        if selected:
+            out.append(f"{nome}:\n" + "\n".join(selected))
     return "\n\n".join(out)
 
 
@@ -236,7 +252,11 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
         return
     try:
         trechos = candidates(chosen, ids)
-        sense = run.sense_text() if term == run.term else ""
+        if term == run.term:
+            sense = run.sense_text()
+        else:
+            concept = schema.conceito(run.r, term)
+            sense = plain((concept.get("definologia") or {}).get("text") or "") or (concept.get("glossary") or {}).get("context") or ""
     except Exception:  # noqa: BLE001 — os blocos nunca derrubam a pesquisa
         log.warning("Ficha do trecho: candidatos indisponíveis", exc_info=True)
         _publica(run, term, None)
@@ -253,15 +273,32 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
     relacionais = [b for b in plano["blocos"] if b in bloco.RELACIONAIS]
     lenses = (run.tab("blocos").get("lentes") or {}) if term == run.term and hasattr(run, "tab") else {}
 
+    def publish_core(blocks: dict[str, Any]) -> None:
+        _publica(run, term, blocks)
+        if not st.get("earlyCore", True) or not st.get("blocosConferencia", True):
+            return
+        if not hasattr(getattr(run, "job", None), "publish_definition") or (run.r.get("definitionsPreview") or {}).get(term):
+            return
+        from copy import deepcopy
+        from .conferencia import sustentacao
+
+        definition = deepcopy(blocks.get("definologia") or {})
+        if definition.get("itens"):
+            sustentacao({"definologia": definition}, ["definologia"], texts)
+            items = [it for it in definition["itens"] if it.get("sustentacao") == "conferida"]
+            if items and not (run.r.get("definitionsPreview") or {}).get(term):
+                run.job.publish_definition(term, items[0]["texto"], "bloco")
+
     def job() -> dict[str, Any]:
+        from .steps import _cache_mode
+
         try:
-            out = run_ficha(term, sense, trechos, ficha_ids, relacionais, lenses)
+            out = run_ficha(term, sense, trechos, ficha_ids, relacionais, lenses, cache=_cache_mode(st))
             out["plano"] = plano
             try:
-                rel = bloco.bases_relacionais(out["trechos"])
-                out["blocosProducao"] = bloco.produce_new(term, sense, out["trechos"], texts, st, bases_extra=rel,
-                                                          lentes=lenses,
-                                                          on_nucleo=lambda b: _publica(run, term, b))
+                out["blocosProducao"] = bloco.produce_new(term, sense, out["trechos"], texts, st,
+                                                          lentes=lenses, principal=term == run.term,
+                                                          on_nucleo=publish_core)
             except Exception as exc:  # noqa: BLE001
                 log.warning("Blocos de %s indisponíveis", term, exc_info=True)
                 out["blocosProducao"] = {"erro": str(exc)[:300]}

@@ -15,11 +15,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import AfterValidator, BaseModel, Field, create_model
 
-from . import mainserver as ms
-from . import cards as cards_mod, pipeline, speller
+from . import __version__, mainserver as ms
+from . import cards as cards_mod, pipeline, schema, speller
 from .casing import normalize_term
-from .config import (AI_ROLES, DEFAULTS, PAPEIS, TABS_PADRAO, EFFORTS, MAINSERVER_URL, MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED,
+from .config import (AI_ROLES, DEFAULTS, PAPEIS, TABS_PADRAO, EFFORTS, MAINSERVER_URL, MAX_QUERY_LENGTH, MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED,
                      REPORTS_DIR, USD_BRL, effort_ok, role_model)
+from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
+from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
 from .storage import write_json_atomic
 
 # o termo de cada pedido: todo em maiúsculas, a sigla fica e o resto vai para minúsculas (casing.py)
@@ -55,7 +57,7 @@ async def _lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="DeepResearch", version="1.0.0", lifespan=_lifespan)
+app = FastAPI(title="DeepResearch", version=__version__, lifespan=_lifespan)
 
 # Só a própria máquina: o backend inicia pesquisas (gasta IA), apaga e abre arquivos. Uma página de outro
 # site aberta no navegador não pode chamá-lo — nem com requisições "simples", que o CORS não bloqueia.
@@ -85,13 +87,20 @@ JobId = Annotated[str, Path(pattern=pipeline.JOB_ID_PATTERN)]
 
 DOCX_STALE = ".docx_desatualizado"  # marca: o Word estava aberto quando o grafo mudou
 DOCX_LOCKED = "O relatório está aberto no Word; feche-o para que seja atualizado (o grafo já foi salvo)."
-_locks: dict[str, threading.Lock] = {}
-_locks_guard = threading.Lock()
+def _saved_for_update(job_id: str) -> dict[str, Any]:
+    data = pipeline.read_snapshot(job_id)
+    if not schema.atual(data) or data.get("status") != "done" or job_id in pipeline.JOBS:
+        raise HTTPException(404, "Pesquisa concluída não encontrada.")
+    return data
 
 
-def _lock(job_id: str) -> threading.Lock:
-    with _locks_guard:
-        return _locks.setdefault(job_id, threading.Lock())
+def _save_revision(job_id: str, data: dict[str, Any], *, expected: int | None = None) -> None:
+    try:
+        pipeline.research_store().save(job_id, data, expected=expected)
+    except MissingResearch:
+        raise HTTPException(404, "Pesquisa removida durante a atualização.") from None
+    except RevisionConflict:
+        raise HTTPException(409, "A pesquisa mudou durante a geração. Atualize e tente novamente.") from None
 
 
 def _refresh_outputs(job_id: str, data: dict[str, Any], graph: dict[str, Any] | None = None, *,
@@ -107,8 +116,14 @@ def _refresh_outputs(job_id: str, data: dict[str, Any], graph: dict[str, Any] | 
     out = REPORTS_DIR / job_id
     with _lock(job_id):
         if reload:
-            data = pipeline.load_saved(job_id) or data
+            current = pipeline.read_snapshot(job_id)
+            if current is None:
+                return False
+            data = current
         if graph is not None:
+            current_graph = out / "graph.json"
+            if reload and current_graph.is_file():
+                graph = json.loads(current_graph.read_text(encoding="utf-8"))
             render_graph_png(graph, out / "graph.png")
         name = (data.get("result") or {}).get("docx")
         if not name:
@@ -128,17 +143,25 @@ def _docx_ready(job_id: str) -> bool:
     if not (REPORTS_DIR / job_id / DOCX_STALE).exists():
         return True
     data = pipeline.load_saved(job_id)
-    return bool(data) and _refresh_outputs(job_id, data)
+    return bool(data) and _refresh_outputs(job_id, data, reload=True)
+
+
+class QuestionScope(BaseModel):
+    alvos: list[str] = Field(default_factory=list, max_length=MAX_QUESTION_CONCEPTS)
+    omitidos: list[str] = Field(default_factory=list)
 
 
 class QueryPlan(BaseModel):
     tipo: Literal["conceito", "relacao", "contraponto", "area", "contexto", "pergunta"]
-    conceitos: list[str] = Field(min_length=1, max_length=6)
+    conceitos: list[str] = Field(min_length=1, max_length=MAX_CONCEPTS)
     moldura: str = Field(default="", max_length=60)
     sentido: str = Field(default="", max_length=200)
     recorte: str = Field(default="", max_length=120)
     intencao: str = Field(default="", max_length=300)
     perguntas: list[str] = Field(default_factory=list, max_length=6)
+    escopos: dict[str, QuestionScope] = Field(default_factory=dict, max_length=6)
+    alvosOmitidos: list[str] = Field(default_factory=list)
+    perguntasOmitidas: list[str] = Field(default_factory=list)
     termos_foco: list[str] = Field(default_factory=list, max_length=10)
     term: str = Field(default="", max_length=300)
     mode: Literal["single", "relation"] = "single"
@@ -159,7 +182,9 @@ class ConceptField(BaseModel):
 
 
 class ResearchRequest(_AIRoleFields):
-    term: Term = Field(min_length=1, max_length=120)
+    earlyCore: bool = DEFAULTS["earlyCore"]
+    adaptiveDecisions: bool = DEFAULTS["adaptiveDecisions"]
+    term: Term = Field(min_length=1, max_length=MAX_QUERY_LENGTH)
     lexicalQuery: str | None = Field(default=None, max_length=250)
     lexicalPerSource: int = Field(default=DEFAULTS["lexicalPerSource"], ge=1, le=200)
     semanticMinScore: float = Field(default=DEFAULTS["semanticMinScore"], ge=0.0, le=1.0)
@@ -209,7 +234,7 @@ class ResearchRequest(_AIRoleFields):
     multiMode: Literal["single", "each", "relation"] = "single"  # consulta com vários conceitos: ver pipeline
     porteiraMode: Literal["grafia", "variantes", "auto"] = DEFAULTS["porteiraMode"]  # «auto» (antigo) = variantes
     # o que a porteira recebeu e por que mudou (card «Termos da pesquisa»); None = o termo seguiu como digitado
-    porteiraTyped: str | None = Field(default=None, max_length=300)
+    porteiraTyped: str | None = Field(default=None, max_length=MAX_QUERY_LENGTH)
     porteiraReason: str | None = Field(default=None, max_length=300)
     # a leitura da consulta confirmada na porteira (interpret.plan): o que estudar, além dos conceitos buscados
     queryPlan: QueryPlan | None = None
@@ -224,6 +249,7 @@ def health() -> dict[str, Any]:
         upstream, ok = {"error": str(exc)}, False
     return {
         "ok": True,
+        "version": __version__,
         "mainServer": {"url": MAINSERVER_URL, "ok": ok, **upstream},
         "runtime": {"pipeline": pipeline.runtime_snapshot(), "mainserver": ms.telemetry_snapshot()},
     }
@@ -336,14 +362,16 @@ def thesaurus_expand(q: str, related: bool = False, sources: str = "", limit: in
 
 
 class CheckTermRequest(BaseModel):
-    term: Term = Field(min_length=1, max_length=300)
+    term: Term = Field(min_length=1, max_length=MAX_QUERY_LENGTH)
     porteiraMode: Literal["grafia", "variantes", "auto"] = DEFAULTS["porteiraMode"]  # «auto» (antigo) = variantes
     sources: list[str] = Field(default_factory=list, max_length=200)  # contagens nas obras selecionadas
     familyMax: int = Field(default=DEFAULTS["familyMax"], ge=1, le=40)
     glossaryMode: Literal["off", "canonical", "full"] = DEFAULTS["glossaryMode"]
     interpret: bool = True  # a IA lê o que a consulta pede (`plan` na resposta)
-    model: str = DEFAULTS["model"]  # o nível «rápido» (config.AI_ROLES): leitura da consulta e corretor
+    model: str = DEFAULTS["model"]  # leitura curta e corretor
     effort: str = DEFAULTS["effort"]
+    reasoningModel: str = DEFAULTS["reasoningModel"]
+    dossieEffort: str = DEFAULTS["dossieEffort"]
     llmCache: bool = DEFAULTS["llmCache"]
 
 
@@ -356,7 +384,7 @@ def _decisions_cache(on: bool) -> None:
 def check_term(payload: CheckTermRequest) -> dict[str, Any]:
     """Porteira ortográfica: devolve o termo corrigido (ou o mesmo, se já estava certo) e, em `glossary`,
     as opções quando o glossário conhece o termo sob outra forma (o usuário escolhe)."""
-    _check_roles(payload.model_dump(), ("leitura", "corretor"))
+    _check_roles(payload.model_dump(), ("leitura", "leitura_pergunta", "corretor"))
     _decisions_cache(payload.llmCache)
     return speller.check_with_glossary(payload.term, payload.glossaryMode, porteira=payload.porteiraMode,
                                        sources=payload.sources, interpret_query=payload.interpret,
@@ -546,6 +574,11 @@ def history() -> dict[str, Any]:
 def get(job_id: JobId) -> dict[str, Any]:
     data = pipeline.load_saved(job_id)
     if not data:
+        saved = pipeline.read_snapshot(job_id)
+        if schema.legado(saved):
+            archive = schema.leitura_legada(saved)
+            archive["archive"]["docx"] = pipeline.docx_path(job_id) is not None
+            return archive
         raise HTTPException(404, "Pesquisa não encontrada.")
     if isinstance(data.get("result"), dict):
         # a grafia de exibição das formas coladas, lida da tabela do tesauro a cada abertura: as pesquisas antigas
@@ -553,6 +586,14 @@ def get(job_id: JobId) -> dict[str, Any]:
         res = data["result"]
         res["formDisplay"] = {**(res.get("formDisplay") or {}), **_form_display(res)}
     return data
+
+
+@app.get("/api/research/{job_id}/archive")
+def download_archive(job_id: JobId) -> FileResponse:
+    if not schema.legado(pipeline.read_snapshot(job_id)):
+        raise HTTPException(404, "Pesquisa arquivada não encontrada.")
+    return FileResponse(pipeline.REPORTS_DIR / job_id / "result.json", filename=f"pesquisa-{job_id}.json",
+                        media_type="application/json")
 
 
 @app.get("/api/research/{job_id}/prompts")
@@ -577,7 +618,8 @@ def delete(job_id: JobId) -> dict[str, Any]:
     if job and job.status == "running":
         job.cancelled = True
         return {"ok": True, "cancelled": True}
-    return {"ok": pipeline.delete_saved(job_id)}
+    with _lock(job_id):
+        return {"ok": pipeline.delete_saved(job_id)}
 
 
 @app.post("/api/research/{job_id}/cancel")
@@ -640,7 +682,7 @@ def rebuild(job_id: JobId) -> dict[str, Any]:
     data = pipeline.load_saved(job_id)
     if not data or data.get("status") != "done" or not (data.get("result") or {}).get("docx"):
         raise HTTPException(404, "Pesquisa concluída não encontrada.")
-    if not _refresh_outputs(job_id, data):
+    if not _refresh_outputs(job_id, data, reload=True):
         raise HTTPException(409, DOCX_LOCKED)
     return {"ok": True, "docx": data["result"]["docx"]}
 
@@ -660,28 +702,32 @@ def blocos_gerar(job_id: JobId, payload: BlocosRequest) -> dict[str, Any]:
     ids = [b for b in dict.fromkeys(payload.blocos) if b in POR_ID]
     if not ids:
         raise HTTPException(400, "Nenhum bloco do catálogo.")
-    data = pipeline.load_saved(job_id)
-    if not data or data.get("status") != "done" or job_id in pipeline.JOBS:
-        raise HTTPException(404, "Pesquisa concluída não encontrada.")
-    st = data.get("settings") or {}
-    _decisions_cache(st.get("llmCache", True))
-    work = json.loads(json.dumps(data))
-    try:
-        reg = arranjos.gerar(work, payload.term, ids)
-    except arranjos.SemFicha:
-        raise HTTPException(409, "Esta pesquisa não guardou a ficha do trecho deste conceito: refaça a pesquisa.") from None
-    res = work["result"]
-    with _lock(job_id):  # relê e troca só os blocos, as sínteses e o registro deste conceito
-        data = pipeline.load_saved(job_id) or data
-        out = data.setdefault("result", {})
-        for key in ("blocos", "sinteses", "blocosProducao", "conferencia"):
-            if payload.term in (res.get(key) or {}):
-                out.setdefault(key, {})[payload.term] = res[key][payload.term]
-        novos = arranjos.citacoes_novas(out, payload.term)  # 1.6.013: os trechos que só os blocos novos citam
-        out.setdefault("citations", []).extend(novos)
-        write_json_atomic(REPORTS_DIR / job_id / "result.json", data, indent=1)
+    with generation_lock(job_id):
+        with _lock(job_id):
+            data = _saved_for_update(job_id)
+            revision = int(data.get("revision") or 0)
+        st = data.get("settings") or {}
+        _decisions_cache(st.get("llmCache", True))
+        try:
+            with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
+                reg = arranjos.gerar(data, payload.term, ids)
+        except arranjos.SemFicha:
+            raise HTTPException(409, "Esta pesquisa não guardou a ficha do trecho deste conceito: refaça a pesquisa.") from None
+        res = data["result"]
+        novos = arranjos.citacoes_novas(res, payload.term)
+        res.setdefault("citations", []).extend(novos)
+        with _lock(job_id):
+            _save_revision(job_id, data, expected=revision)
+            if res.get("docx"):
+                (REPORTS_DIR / job_id / DOCX_STALE).touch()
+    if res.get("docx"):
+        try:
+            _refresh_outputs(job_id, data, reload=True)
+        except Exception:  # noqa: BLE001 — o resultado já foi salvo; o próximo download tenta de novo
+            log.warning("Falha ao atualizar o Caderno após gerar blocos", exc_info=True)
     return {"term": payload.term, "blocos": res["blocos"][payload.term],
-            "sinteses": (res.get("sinteses") or {}).get(payload.term) or {}, "registro": reg, "citations": novos}
+            "sinteses": (res.get("sinteses") or {}).get(payload.term) or {}, "registro": reg, "citations": novos,
+            "llm": res.get("llm")}
 
 
 class CadernoRequest(BaseModel):
@@ -714,15 +760,15 @@ def caderno_put(job_id: JobId, payload: CadernoRequest) -> dict[str, Any]:
     if not data or data.get("status") != "done" or job_id in pipeline.JOBS:
         raise HTTPException(404, "Pesquisa concluída não encontrada.")
     with _lock(job_id):
-        data = pipeline.load_saved(job_id) or data
+        data = _saved_for_update(job_id)
         data["caderno"] = {"sections": list(dict.fromkeys(payload.sections)), "counts": payload.counts,
                            **({"megacons": True} if payload.megacons else {})}
         # aba Caderno desligada nos Ajustes: o .docx não saiu no fim da pesquisa e nasce aqui, sob demanda
         res = data.setdefault("result", {})
         if not res.get("docx"):
             res["docx"] = pipeline.docx_name(str(data.get("term") or job_id))
-        write_json_atomic(REPORTS_DIR / job_id / "result.json", data, indent=1)
-    fresh = _refresh_outputs(job_id, data)
+        _save_revision(job_id, data)
+    fresh = _refresh_outputs(job_id, data, reload=True)
     return {"ok": True, "docxStale": not fresh}
 
 
@@ -863,7 +909,8 @@ def graph_build(job_id: JobId, rebuild: bool = False, wide: bool = False) -> dic
     if path.is_file() and not rebuild:
         return {"status": "done", "graph": json.loads(path.read_text(encoding="utf-8"))}
 
-    return graph_mod.start_graph_job(job_id, data, _graph_saver(job_id, data), wide)
+    with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
+        return graph_mod.start_graph_job(job_id, data, _graph_saver(job_id, data), wide)
 
 
 def _mark_graph_step(result_file, n_nodes: int, usage: dict[str, Any] | None = None) -> None:
@@ -881,18 +928,28 @@ def _mark_graph_step(result_file, n_nodes: int, usage: dict[str, Any] | None = N
             pipeline.add_graph_usage(llm, usage)
             changed = True
         if changed:
-            write_json_atomic(result_file, data, indent=1)
+            _save_revision(result_file.parent.name, data)
     except Exception:  # noqa: BLE001  (só o rótulo da etapa; o grafo já está salvo)
         log.warning("Não foi possível atualizar a etapa do grafo", exc_info=True)
 
 
 def _graph_saver(job_id: str, data: dict[str, Any]):
+    path = _graph_file(job_id)
+
+    def stamp() -> tuple[int, int] | None:
+        try:
+            info = path.stat()
+            return info.st_mtime_ns, info.st_size
+        except FileNotFoundError:
+            return None
+
+    expected = stamp()
+
     def save(graph: dict[str, Any]) -> None:
         """Salva o grafo, renova a imagem e regera o .docx para incluí-lo. Word aberto não é
         erro do grafo: a atualização do .docx fica pendente (ver _refresh_outputs)."""
-        path = _graph_file(job_id)
         with _lock(job_id):
-            if not (path.parent / "result.json").is_file():
+            if stamp() != expected or not (path.parent / "result.json").is_file():
                 return  # a pesquisa foi apagada durante a construção: não recria a pasta
             write_json_atomic(path, graph)
             _mark_graph_step(path.parent / "result.json", len(graph.get("nodes") or []), graph.get("usage"))
@@ -900,7 +957,9 @@ def _graph_saver(job_id: str, data: dict[str, Any]):
             _refresh_outputs(job_id, data, graph, reload=True)
         except Exception:  # noqa: BLE001
             log.warning("Falha ao atualizar imagem/relatório do grafo %s", job_id, exc_info=True)
-            (path.parent / DOCX_STALE).touch()
+            with _lock(job_id):
+                if (path.parent / "result.json").is_file():
+                    (path.parent / DOCX_STALE).touch()
 
     return save
 
@@ -915,11 +974,12 @@ def _prefetch_graph(job_id: str) -> None:
         return
     if not (data.get("settings") or {}).get("graphPrefetch", DEFAULTS["graphPrefetch"]) or not cards_mod.tab_on("grafo", data.get("settings") or {}):
         return
-    if early is not None:  # já em construção desde a pesquisa: só recolher e gravar
-        graph_mod.adopt_graph_job(job_id, early, _graph_saver(job_id, data),
-                                  lambda: graph_mod.start_graph_job(job_id, data, _graph_saver(job_id, data)))
-        return
-    graph_mod.start_graph_job(job_id, data, _graph_saver(job_id, data))
+    with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
+        if early is not None:  # já em construção desde a pesquisa: só recolher e gravar
+            graph_mod.adopt_graph_job(job_id, early, _graph_saver(job_id, data),
+                                      lambda: graph_mod.start_graph_job(job_id, data, _graph_saver(job_id, data)))
+            return
+        graph_mod.start_graph_job(job_id, data, _graph_saver(job_id, data))
 
 
 pipeline.AFTER_DONE.append(_prefetch_graph)
@@ -934,9 +994,12 @@ def graph_expand(payload: ExpandRequest) -> dict[str, Any]:
     model, effort = role_model(st, "grafo")
     _decisions_cache(st.get("llmCache", True))
     # 1.4.198 (ADR 0001): a expansão lê a base canônica gravada da pesquisa (sem ela, nada)
-    return expand_node(payload.label.strip(), payload.existing, payload.sources,
-                       model=model, effort=effort, existing_labels=payload.existingLabels,
-                       canon=canon_paras(saved) if saved else [])
+    action = (ms.attempt_scope(lambda row: pipeline.record_attempt(payload.researchId, row))
+              if saved and payload.researchId else contextlib.nullcontext())
+    with action:
+        return expand_node(payload.label.strip(), payload.existing, payload.sources,
+                           model=model, effort=effort, existing_labels=payload.existingLabels,
+                           canon=canon_paras(saved) if saved else [])
 
 
 _NODE_KEYS = ("id", "label", "level", "kind", "cluster", "corpusTotal", "cooccurrences", "degree",
@@ -963,19 +1026,20 @@ def associated_rescope(job_id: JobId) -> dict[str, Any]:
     _decisions_cache(st.get("llmCache", True))
     result = data.get("result") or {}
     canon = [(x["id"], str(x.get("text") or "")) for x in (result.get("canon") or {}).get("items") or [] if x.get("id")]
-    res = associated_terms(data["term"], st.get("sources") or all_ids, all_ids, model=model, effort=effort,
-                           warn=warnings.add, found=canon or None)
+    with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
+        res = associated_terms(data["term"], st.get("sources") or all_ids, all_ids, model=model, effort=effort,
+                               warn=warnings.add, found=canon or None)
     old = ((data.get("result") or {}).get("modules") or {}).get("termos_associados") or {}
     module = {"label": old.get("label") or "Termos Associados",
               "error": None, "ms": round((time.perf_counter() - t0) * 1000), **res}
     # 1.5.030: relê a pesquisa dentro do lock e troca só este card; gravar o `data` lido antes da chamada à IA apagava
     # o que outra rota gravou nesse intervalo (o grafo em segundo plano: etapa e custo; a escolha do Caderno)
     with _lock(job_id):
-        data = pipeline.load_saved(job_id) or data
+        data = _saved_for_update(job_id)
         data.setdefault("result", {}).setdefault("modules", {})["termos_associados"] = module
-        write_json_atomic(REPORTS_DIR / job_id / "result.json", data, indent=1)
+        _save_revision(job_id, data)
     try:
-        fresh = _refresh_outputs(job_id, data)
+        fresh = _refresh_outputs(job_id, data, reload=True)
     except Exception:  # noqa: BLE001 — a seção já está salva; só o relatório falhou
         log.warning("Falha ao regerar o relatório após Termos Associados", exc_info=True)
         fresh = False
@@ -998,6 +1062,7 @@ def graph_save(job_id: JobId, payload: GraphSaveRequest) -> dict[str, Any]:
     path = _graph_file(job_id)
     graph = {"term": payload.term, "nodes": nodes, "links": links, "clusters": payload.clusters, "meta": payload.meta}
     with _lock(job_id):
+        _saved_for_update(job_id)
         write_json_atomic(path, graph)
     try:
         fresh = _refresh_outputs(job_id, data, graph, reload=True)  # 1.5.030: o Caderno atual, não o lido antes

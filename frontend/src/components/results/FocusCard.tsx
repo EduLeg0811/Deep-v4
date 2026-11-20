@@ -5,10 +5,13 @@ import { Skeleton } from "./shared";
 
 /** Visão geral: a resposta ao foco da consulta (área, contexto ou pergunta), pelos trechos do corpus que tratam dele. */
 export function FocusCard({ focus, running }: { focus: FocusResult; running: boolean }) {
-  const r = focus.reading;
+  const reading = focus.reading;
+  const read = reading && ("blocos" in reading
+    ? (reading.blocos > 0 ? `${reading.blocos} blocos lidos` : "")
+    : (reading.chosen > 0 ? `${reading.chosen} trechos sobre o foco` : ""));
   return (
     <ToneCard tone="teal" title="Foco da pesquisa" icon={<Crosshair size={14} />} audit="foco"
-      aside={r && r.chosen > 0 ? <span className="text-xs text-muted">{r.chosen} trechos sobre o foco</span> : undefined}>
+      aside={read ? <span className="text-xs text-muted">{read}</span> : undefined}>
       <p className="mb-3 text-[13.5px] leading-relaxed text-ink-soft italic">
         {focus.intencao}
         {focus.recorte && <span className="ml-2 rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2 py-0.5 text-[11.5px] text-[var(--tone)] not-italic">{focus.recorte}</span>}

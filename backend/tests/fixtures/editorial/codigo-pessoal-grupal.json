@@ -1,0 +1,1286 @@
+{
+  "consulta": "Como diferem o Código Pessoal de Cosmoética e o Código Grupal de Cosmoética quanto a quem propõe e cumpre as normas?",
+  "leitura": {
+    "tipo": "contraponto",
+    "conceitos": [
+      {
+        "termo": "Código Pessoal de Cosmoética",
+        "papel": "alvo"
+      },
+      {
+        "termo": "Código Grupal de Cosmoética",
+        "papel": "alvo"
+      },
+      {
+        "termo": "Normas",
+        "papel": "auxiliar"
+      }
+    ],
+    "moldura": "diferem",
+    "sentido": "distinção entre conceitos",
+    "recorte": "",
+    "intencao": "Comparar os códigos pessoal e grupal quanto a quem propõe e cumpre as normas.",
+    "perguntas": [
+      {
+        "texto": "Como diferem o Código Pessoal de Cosmoética e o Código Grupal de Cosmoética quanto a quem propõe e cumpre as normas?",
+        "alvos": [
+          "Código Pessoal de Cosmoética",
+          "Código Grupal de Cosmoética"
+        ]
+      }
+    ],
+    "termos_foco": []
+  },
+  "tipo": "relacao",
+  "rascunho": {
+    "estado": "documentada",
+    "definologia": {
+      "relacao": "A distinção entre o Código Pessoal de Cosmoética e o Código Grupal de Cosmoética é a diferença entre normas criadas e seguidas pela consciência mais lúcida e normas de conduta coletiva propostas e cumpridas por grupos de consciências afins. [T3, T4, T26, T34]",
+      "nomes": "",
+      "conceitos": [
+        {
+          "conceito": "Código Pessoal de Cosmoética",
+          "texto": "O Código Pessoal de Cosmoética é a compilação sistemática ou o conjunto de normas de retidão, ortopensenidade e autocomportamento policármico do mais alto grau moral, criado e seguido pela consciência mais lúcida, em qualquer dimensão existencial. [T1]"
+        },
+        {
+          "conceito": "Código Grupal de Cosmoética",
+          "texto": "O Código Grupal de Cosmoética é o conjunto de normas de conduta coletiva embasado no discernimento, na responsabilidade, na integridade, na equidade e no respeito à individualidade, proposto e cumprido por grupos de conscins e / ou consciexes afins nas múltiplas dimensões de manifestação, a partir do maximecanismo interassistencial. [T2]"
+        }
+      ]
+    },
+    "natureza": {
+      "sintese": "Distinção de agentes e articulação entre códigos",
+      "texto": "O código pessoal se refere à consciência que cria e segue suas normas, enquanto o grupal se refere a grupos que propõem e cumprem normas coletivas. [T3, T4] No contexto de equipes de pesquisadores, o código grupal é apresentado como assentado no código pessoal de cada integrante. [T28]"
+    },
+    "contatos": [
+      {
+        "sintese": "Consenso da equipe",
+        "texto": "O código grupal nasce da procura de consenso entre os integrantes de uma equipe empenhada em esforços conjuntos e é distinto do código pessoal. [T26]"
+      },
+      {
+        "sintese": "Aptidão para composição",
+        "texto": "As conscins portadoras, teaticamente, de códigos pessoais são apresentadas como as mais aptas para compor o código grupal. [T19]"
+      },
+      {
+        "sintese": "Avaliação dos costumes",
+        "texto": "O código pessoal permite avaliar a qualidade dos costumes da conscin, enquanto o grupal permite avaliar a dos costumes do grupo de conscins ou da instituição. [T34]"
+      }
+    ],
+    "distincoes": [
+      {
+        "conceito": "Código Pessoal de Cosmoética",
+        "texto": "Distingue-se pelo caráter de autorregulamento, criado e seguido pela consciência, ainda que suas normas incluam o autocomportamento policármico. [T3, T5]"
+      },
+      {
+        "conceito": "Código Grupal de Cosmoética",
+        "texto": "Distingue-se por estabelecer normas de conduta coletiva propostas e cumpridas por grupos de conscins e / ou consciexes afins. [T4]"
+      }
+    ],
+    "estudo": [
+      {
+        "sintese": "Comparar as definições",
+        "texto": "Examinar as definições dos dois códigos, observando os agentes, o âmbito das normas e seus fundamentos. [T3, T4]"
+      },
+      {
+        "sintese": "Aprofundar a articulação",
+        "texto": "Estudar a relação entre os códigos pessoais dos pesquisadores e o código grupal da equipe no contexto da busca de consenso. [T28]"
+      }
+    ],
+    "respostas": [
+      {
+        "id": "q1",
+        "afirmacoes": [
+          {
+            "texto": "Os códigos diferem quanto ao âmbito pessoal ou grupal das normas.",
+            "fontes": [
+              "T26",
+              "T34"
+            ]
+          },
+          {
+            "texto": "No Código Pessoal de Cosmoética, a consciência mais lúcida cria e segue as próprias normas.",
+            "fontes": [
+              "T3"
+            ]
+          },
+          {
+            "texto": "No Código Grupal de Cosmoética, grupos de conscins e / ou consciexes afins propõem e cumprem as normas de conduta coletiva.",
+            "fontes": [
+              "T4"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "conjuntas": [
+    "T25",
+    "T26",
+    "T27",
+    "T28",
+    "T29",
+    "T30",
+    "T31",
+    "T32",
+    "T33",
+    "T34",
+    "T35",
+    "T36",
+    "T37",
+    "T38",
+    "T39",
+    "T40",
+    "T41",
+    "T42",
+    "T43",
+    "T44",
+    "T45",
+    "T46",
+    "T47",
+    "T48",
+    "T49",
+    "T50"
+  ],
+  "individuais": [
+    "T1",
+    "T10",
+    "T11",
+    "T12",
+    "T13",
+    "T14",
+    "T15",
+    "T16",
+    "T17",
+    "T18",
+    "T19",
+    "T2",
+    "T20",
+    "T21",
+    "T22",
+    "T23",
+    "T24",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8",
+    "T9"
+  ],
+  "fontes_por_pergunta": {},
+  "esperado": [
+    {
+      "titulo": "Como diferem o Código Pessoal de Cosmoética e o Código Grupal de Cosmoética quanto a quem propõe e cumpre as normas?",
+      "texto": "Os códigos diferem quanto ao âmbito pessoal ou grupal das normas. [T26, T34] No Código Pessoal de Cosmoética, a consciência mais lúcida cria e segue as próprias normas. [T3] No Código Grupal de Cosmoética, grupos de conscins e / ou consciexes afins propõem e cumprem as normas de conduta coletiva. [T4]",
+      "tipo": "descricao",
+      "origem": "relacao",
+      "citacoes": [
+        "T26",
+        "T3",
+        "T34",
+        "T4"
+      ],
+      "estado": "respondida"
+    }
+  ],
+  "revisao": null,
+  "tabelas": {
+    "tabelas": [
+      {
+        "titulo": "Semelhanças e diferenças",
+        "linhas": [
+          {
+            "criterio": "Proposição",
+            "celulas": [
+              "A consciência mais lúcida cria as próprias normas. [T3]",
+              "Grupos de conscins e / ou consciexes afins propõem as normas coletivas. [T4]"
+            ]
+          },
+          {
+            "criterio": "Cumprimento",
+            "celulas": [
+              "A própria consciência criadora segue suas normas. [T3]",
+              "Os grupos proponentes cumprem as normas de conduta coletiva. [T4]"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tabelas_esperadas": [
+    {
+      "titulo": "Os conceitos lado a lado",
+      "linhas": [
+        {
+          "criterio": "Definição",
+          "celulas": [
+            "O Código Pessoal de Cosmoética é a compilação sistemática ou o conjunto de normas de retidão, ortopensenidade e autocomportamento policármico do mais alto grau moral, criado e seguido pela consciência mais lúcida, em qualquer dimensão existencial. [T1]",
+            "O Código Grupal de Cosmoética é o conjunto de normas de conduta coletiva embasado no discernimento, na responsabilidade, na integridade, na equidade e no respeito à individualidade, proposto e cumprido por grupos de conscins e / ou consciexes afins nas múltiplas dimensões de manifestação, a partir do maximecanismo interassistencial. [T2]"
+          ]
+        },
+        {
+          "criterio": "Papel distintivo",
+          "celulas": [
+            "Distingue-se pelo caráter de autorregulamento, criado e seguido pela consciência, ainda que suas normas incluam o autocomportamento policármico. [T3]",
+            "Distingue-se por estabelecer normas de conduta coletiva propostas e cumpridas por grupos de conscins e / ou consciexes afins. [T4]"
+          ]
+        }
+      ],
+      "origem": "blocos"
+    },
+    {
+      "titulo": "Semelhanças e diferenças",
+      "linhas": [
+        {
+          "criterio": "Proposição",
+          "celulas": [
+            "A consciência mais lúcida cria as próprias normas. [T3]",
+            "Grupos de conscins e / ou consciexes afins propõem as normas coletivas. [T4]"
+          ]
+        },
+        {
+          "criterio": "Cumprimento",
+          "celulas": [
+            "A própria consciência criadora segue suas normas. [T3]",
+            "Os grupos proponentes cumprem as normas de conduta coletiva. [T4]"
+          ]
+        }
+      ]
+    }
+  ],
+  "escopo_tabelas": [
+    "T10",
+    "T11",
+    "T12",
+    "T13",
+    "T14",
+    "T15",
+    "T16",
+    "T17",
+    "T18",
+    "T19",
+    "T20",
+    "T21",
+    "T22",
+    "T23",
+    "T24",
+    "T25",
+    "T26",
+    "T27",
+    "T28",
+    "T29",
+    "T3",
+    "T30",
+    "T31",
+    "T32",
+    "T33",
+    "T34",
+    "T35",
+    "T36",
+    "T37",
+    "T38",
+    "T39",
+    "T4",
+    "T40",
+    "T41",
+    "T42",
+    "T43",
+    "T44",
+    "T45",
+    "T46",
+    "T47",
+    "T48",
+    "T49",
+    "T5",
+    "T50",
+    "T6",
+    "T7",
+    "T8",
+    "T9"
+  ],
+  "citacoes": [
+    {
+      "id": "T1",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": "234:0-266",
+      "title": "Código Pessoal de Cosmoética",
+      "page": "",
+      "number": "234",
+      "text": "**Definologia**. O *código pessoal de Cosmoética* é a compilação sistemática ou o conjunto de normas de retidão, ortopensenidade e autocomportamento policármico do mais alto grau moral, criado e seguido pela consciência mais lúcida, em qualquer dimensão existencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T2",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": "3585:0-354",
+      "title": "Código Grupal de Cosmoética",
+      "page": "",
+      "number": "3598",
+      "text": "**Definologia**. O *código grupal de Cosmoética* é o conjunto de normas de conduta coletiva embasado no discernimento, na responsabilidade, na integridade, na equidade e no respeito à individualidade, proposto e cumprido por grupos de conscins e / ou consciexes afins nas múltiplas dimensões de manifestações, a partir do maximecanismo interassistencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T3",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": "verbete:234",
+      "title": "Código Pessoal de Cosmoética",
+      "page": "",
+      "number": "234",
+      "text": "O *código pessoal de Cosmoética* é a compilação sistemática ou o conjunto de normas de retidão, ortopensenidade e autocomportamento policármico do mais alto grau moral, criado e seguido pela consciência mais lúcida, em qualquer dimensão existencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T4",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": "verbete:3598",
+      "title": "Código Grupal de Cosmoética",
+      "page": "",
+      "number": "3598",
+      "text": "O *código grupal de Cosmoética* é o conjunto de normas de conduta coletiva embasado no discernimento, na responsabilidade, na integridade, na equidade e no respeito à individualidade, proposto e cumprido por grupos de conscins e / ou consciexes afins nas múltiplas dimensões de manifestações, a partir do maximecanismo interassistencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T5",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 2934,
+      "title": "Materiologia",
+      "page": "898",
+      "number": "2933",
+      "text": "**Cosmoeticologia.** O *Código Pessoal de Cosmoética* (CPC) é o primeiro autorregulamento da vida da consciência lúcida em qualquer dimensão existencial, inclusive para o *Homo sapiens serenissimus.* O Serenão faz de todo o Planeta Terra a sua tumba ao se tornar Consciex Livre (CL). As CLs mais capazes ocupam os primeiros lugares na vida do Cosmos.",
+      "trimmed": false
+    },
+    {
+      "id": "T6",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 5088,
+      "title": "Codigologia",
+      "page": "427",
+      "number": "5088",
+      "text": "**Codigologia**. Quem quer ajudar os outros há de expor níveis de existência exemplares. Nesse esquema de **reciclagem íntima,** o mais sério é a neovivência da anticorrupção aplicada no combate direto à autocorrupção antiga. Para isso, a pessoa tem de admitir a autocrítica máxima capaz de introduzi-la no universalismo teático ou na megafraternidade. Vamos objetivar a melhoria de todo o mundo ou do Cosmos. O CPC não funciona se não tratar de tais temas inafastáveis e suas premissas, parágrafos, artigos e alíneas, inclusive as cláusulas críticas.",
+      "trimmed": false
+    },
+    {
+      "id": "T7",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5160,
+      "title": "Valorização do CPC",
+      "page": "",
+      "number": "5173",
+      "text": "**Definologia**. A *valorização do CPC* é o ato ou efeito de a consciência atribuir importância, qualidade, destaque e prioridade às cláusulas, alíneas, prescrições ou premissas do código pessoal de Cosmoética, em qualquer contexto ou dimensão existencial, a partir da aplicação teática dos autopreceitos, com seriedade, integridade, lisura e autoincorruptibilidade.",
+      "trimmed": false
+    },
+    {
+      "id": "T8",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 6573,
+      "title": "CPC",
+      "page": "543",
+      "number": "6573",
+      "text": "**CPC**. O CPC é a **cartilha** fundamental para o cumprimento de nossos deveres, quando considerados individualmente.",
+      "trimmed": false
+    },
+    {
+      "id": "T9",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 6471,
+      "title": "Cosmoeticologia",
+      "page": "536",
+      "number": "6470",
+      "text": "**Cosmoeticologia**. O *Código Pessoal de Cosmoética* (CPC) deve ser dinâmico, admitindo **extrapolacionismos** rigorosos, teáticos, às vezes sugeridos pelos amparadores extrafísicos.",
+      "trimmed": false
+    },
+    {
+      "id": "T10",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 6581,
+      "title": "CPC",
+      "page": "544",
+      "number": "6581",
+      "text": "**CPC**. As **cláusulas** do seu CPC têm de estar ao seu alcance de vivência, acessíveis, factíveis, exequíveis, sem possibilidades de excusas ou justificativas.",
+      "trimmed": false
+    },
+    {
+      "id": "T11",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 5478,
+      "title": "Comunexes",
+      "page": "460",
+      "number": "5478",
+      "text": "**Comunexes**. Os ***termos*** do *Código Pessoal de Cosmoética* (CPC) dos habitantes das *Comunexes Evoluídas* não estão *escritos,* mas **inscritos** em seus mentalsomas.",
+      "trimmed": false
+    },
+    {
+      "id": "T12",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 6566,
+      "title": "CPC",
+      "page": "543",
+      "number": "6566",
+      "text": "**CPC**. *CPC: autestatuto antiilicitude.*",
+      "trimmed": false
+    },
+    {
+      "id": "T13",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 6576,
+      "title": "CPC",
+      "page": "544",
+      "number": "6576",
+      "text": "**CPC**. Há **cláusulas** do seu CPC que devem ser imutáveis, no entanto, há outras que devem ser alteradas constantemente.",
+      "trimmed": false
+    },
+    {
+      "id": "T14",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 6575,
+      "title": "CPC",
+      "page": "544",
+      "number": "6575",
+      "text": "**CPC**. O CPC, quando evoluído, apresenta alíneas sobre a **autotransafetividade.**",
+      "trimmed": false
+    },
+    {
+      "id": "T15",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6555,
+      "title": "CGC do Grinvex",
+      "page": "",
+      "number": "6555",
+      "text": "**15/01/2024**: **Definologia**. O *CGC do Grinvex* é o conjunto de normas de conduta coletiva, embasado no discernimento, na responsabilidade e nos valores inversivos, proposto e cumprido pelo grupo de inversores existenciais, com o objetivo de estabelecer bases cosmoéticas otimizadoras das proéxis individuais e grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T16",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 17702,
+      "title": "Paradireito",
+      "page": "1451",
+      "number": "17702",
+      "text": "**Paradireito**. O melhor ***Código Grupal de Cosmoética*** (CGC) é o fundamentado nas cláusulas evolutivas do Paradireito. Nas *Comunexes Evoluídas* o Paradireito é ínsito nas consciências lá manifestantes.",
+      "trimmed": false
+    },
+    {
+      "id": "T17",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 2319,
+      "title": "Grupocarmologia",
+      "page": "718",
+      "number": "2278",
+      "text": "**Codigologia.** O Código Grupal de Cosmoética (CGC) há de ser, com o tempo, o primeiro princípio da comunidade consciente, da urbe, da cidade, do burgo, do bairro, da pólis, da capital ou da megalópolis. Esse será o caminho próprio para destravar a implantação do Estado Mundial neste Planeta.",
+      "trimmed": false
+    },
+    {
+      "id": "T18",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6839,
+      "title": "Técnica do Empresograma",
+      "page": "",
+      "number": "6852",
+      "text": "**Definologia**. A *técnica do empresograma* é a sistemática de avaliação dos elementos evolutivos e assistenciais presentes nas práticas empresariais, a partir de instrumento conscienciométrico fundamentado no código grupal de Cosmoética (CGC) de empresas conscienciocêntricas (ECs).",
+      "trimmed": false
+    },
+    {
+      "id": "T19",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 4681,
+      "title": "CGC",
+      "page": "397",
+      "number": "4681",
+      "text": "**CGC**. As conscins portadoras, teaticamente, de ***Códigos Pessoais de Cosmoética*** (CPCs) são as mais aptas para compor o *Código Grupal de Cosmoética* (CGC).",
+      "trimmed": false
+    },
+    {
+      "id": "T20",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 3636,
+      "title": "Omniparafraternologia",
+      "page": "1105",
+      "number": "3595",
+      "text": "**Sinonimologia.** Com a finalidade de expandir a compreensão da expressão, vale acrescentar que a Omniparafraternologia pode ser admitida como sendo sinônim destas 4 locuções constituídas com afixos, dispostas na ordem alfanumérica: | **1. Omniparacosmoeticologia:** o nível médio do *Código Grupal de Cosmoética das Consciexes* (ParaCGC). | **2. Omniparademocraciologia:** o nível médio da Parapoliticologia. | **3. Omniparaevoluciologia:** o nível médio da evolução grupal. | **4. Omniparautenticologia:** o nível médio da verdade grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T21",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 3264,
+      "title": "Ministeriologia",
+      "page": "1002",
+      "number": "3223",
+      "text": "**Heterocriticologia.** Neste Século XXI, Terceiro Milênio, vivemos a Era da Fartura, por isso, o mais inteligente e consentâneo com o *Zeitgeist,* é atuarmos com o mentalsoma no máximo de nossa abordagem e criatividade, expandindo os nossos ortopensenes, inclusive heterocríticos. A corrupção viciosa do Estado abre todas as portas para a criminalidade. Assim nasce o Estado Paralelo que vemos por aí. O esforço cooperativo é a consciência de equipe, seja equipin ou equipex. Este princípio é a cláusula pétrea do *Código Grupal de Cosmoética* (CGC). O *fracasso* apresenta um lado bom em comum com o *sucesso:* a reciclagem inevitável.",
+      "trimmed": false
+    },
+    {
+      "id": "T22",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 69,
+      "title": "Abstraciologia",
+      "page": "69",
+      "number": "28",
+      "text": "**Conscienciometrologia.** Sem análise dos fatos, a assertiva não aparece, e vamos errar mais. Temos de gostar dos fatos, não podemos ir contra eles. A *fatofilia* é a base do *Conscienciograma,* do *Código Grupal de Cosmoética* (CGC) e da conscienciometria do evoluciente. O evoluciente deve expor os fatos vivenciados para o consciencioterapeuta analisar. Se mascara a realidade, não adianta nada. Na Conscienciologia, tudo é com base em fatos, principalmente nos pessoais. Há de se examinar as vivências para tirar conclusões corretas. A *Descrenciologia* é com base no descarte dos pseudofatos que você não crê, alijando a versão espúria, o factoide, por meio das experimentações pessoais, vivenciadas, diretas. Quem crê em factoide não vive o *princípio da descrença* (PD). É a admissão da versão suja, errada, na interpretação das ocorrências. Desde criança, sempre gostei de analisar os acontecimentos. Nunca apreciei nem coloquei acima de tudo qualquer tipo de ficção. Na Baratrosfera, tudo tem factoides. *A Baratrosfera é a Factoidolândia*. Esta dimensão pode ser uma espécie de filial da Baratrosfera para muita gente. Isso permanecerá enquanto o Mega-Hospital ainda estiver à frente da Megaescola Terrestre. Vamos empregar as tarefas do esclarecimento, ou a Taristicologia, como proposição inafastável. *Aprendamos pelos fatos.*",
+      "trimmed": false
+    },
+    {
+      "id": "T23",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 2665,
+      "title": "Interaciologia",
+      "page": "811",
+      "number": "2624",
+      "text": "**Codigologia.** Quando a Cosmoética existir na consciência política da maioria dos cidadãos, o Estado Mundial será inevitável. Por enquanto o primeiro passo nesse sentido é a vivência do *Código Grupal de Cosmoética* (CGC), a partir das equipes evolutivas dos voluntários das Cognópolis da Conscienciologia.",
+      "trimmed": false
+    },
+    {
+      "id": "T24",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 2510,
+      "title": "Holomaturologia",
+      "page": "764",
+      "number": "2469",
+      "text": "**Fisiologia.** A partir daí, a conscin pré-serenona pode receber a atenção de pessoas e consciexes manifestando-se por meio dessas 7 funções, ou pela Fisiologia Humana, intrafísica, e a Parafisiologia Holossomática, extrafísica, aqui dispostas na ordem alfabética: | 1. **Assessoria:** a Conviviologia com a potencialização máxima na fase executiva da *técnica da recéxis pessoal e grupal. | 2. **Assistência:** a Amparologia em autovivências compartilhadas nas interações intergeracionais. | 3. **Atendimento:** o apoio interconsciencial com as neossinapses de significativos cons magnos ou megacons recuperados. | 4. **Coautoria:** a Proexologia, na maturidade física ou biológica, expressando a automaturidade consciencial. | 5. **Orientação:** a tutoria no âmbito vivenciado do *Código Grupal de Cosmoética* (CGC). | 6. **Preceptoria:** a Propedêutica Evolutiva, inclusive com a Parapreceptoria de ponta multidimensional. | 7. **Reeducação:** a Evoluciologia ou as realizações duradouras do autodiscernimento prioritário. *As boas maneiras distinguem os homens dos bichos.*",
+      "trimmed": false
+    },
+    {
+      "id": "T25",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 3031,
+      "title": "Megaevoluciologia",
+      "page": "930",
+      "number": "2990",
+      "text": "**Taxologia.** Eis, por exemplo, na ordem alfanumérica, 7 conquistas *(top seven)* sem dúvida mais avançadas e destacáveis à conscin pré-serenona, homem ou mulher: | **1. Autocompléxis:** o completismo da programação existencial; o autojubileu evolutivo. Dependendo do contexto, até quem não faz, erra. | **2. Autodespertologia:** a autodesassedialidade interconsciencial; a autoinconflitividade; a Autotaquirritmologia. | **3. Autofiex:** a oficina extrafísica pessoal funcionante. | **4. Automegagesconologia:** a megagestação consciencial; a obra-prima pessoal; o autorrevezamento multiexistencial. | **5. Autoortopensenologia:** a autopensenidade retilínea em cada momento evolutivo. De acordo com a Mentalsomatologia, o *homem neuronioso* é sempre superior ao *homem musculoso.* | **6. Autoparapercepciologia:** o autoparapsiquismo; a Parafenomenologia; a Epiconologia. | **7. Interassistenciologia:** a minipeça do *Maximecanismo Multidimensional Interassistencial;* a Taristicologia Pessoal; a Policarmologia. A consciência somente se sente bem quando em companhia dos seres evolutivamente afins. Não existe bem-estar no isolamento prolongado da pessoa. *Ninguém evolui sozinho.*\n\n**Infraestruturologia.** Para se alcançar as 7 conquistas listadas, no caso da conscin autorreconhecida como sendo intermissivista, ela pode empregar os recursos da infraestrutura técnica evolutiva da Conscienciologia, começando pelas avaliações do *Conscienciograma,* ou na condição de conscin-cobaia; usando o *Código Pessoal de Cosmoética* (CPC); integrando-se ao *Código Grupal de Cosmoética* (CGC) da *Instituição Conscienciocêntrica* (IC), na qual voluntaria; e redigindo, com a autocrítica máxima, o *Manual das Prioridades Pessoais* (MPP). *O cultivo do autodiscernimento é o verdadeiro doutoramento.* A autavaliação dos aportes existenciais, pessoais, recebidos na vida humana é o primeiro passo para a manutenção do equilíbrio permanente da conscin. A reciclagem deve substituir as lamentações da perda. Sempre que determinada porta se fecha é desafio para se abrir outra. *Avancemos mais longe. Viver é autopesquisar.*",
+      "trimmed": false,
+      "contextRows": [
+        3030,
+        3031
+      ]
+    },
+    {
+      "id": "T26",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 6047,
+      "title": "Consenso",
+      "page": "504",
+      "number": "6047",
+      "text": "**Consenso**. Toda equipe empenhada em esforços conjuntos, de qualquer natureza, procura o **consenso** dos seus pares. Assim, nasce o *Código Grupal de Cosmoética* (CGC), diferente do *Código Pessoal de Cosmoética* (CPC), do *Código Duplista de Cosmoética* (CDC) e do *Código Existencial Pessoal* (CEP).",
+      "trimmed": false
+    },
+    {
+      "id": "T27",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2964,
+      "title": "Cosmoeticoterapia",
+      "page": "",
+      "number": "2976",
+      "text": "**Definologia**. A *Cosmoeticoterapia* é a técnica terapêutica dedicada ao tratamento, abrandamento ou remissão das autocorrupções por meio da qualificação da autointencionalidade pela elaboração e aplicação do código pessoal de Cosmoética (CPC), código duplista de Cosmoética (CDC) e / ou código grupal de Cosmoética (CGC).",
+      "trimmed": false
+    },
+    {
+      "id": "T28",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 2808,
+      "title": "Introspecciologia",
+      "page": "854",
+      "number": "2767",
+      "text": "**Neoposturologia.** A influência corruptora da linguagem é tratada e evitada na Conscienciologia pela *Orismologia, Terminologia, Nomenclatura, Conformaticologia, Etimologia, Lexicologia* e *Neologia.* As falácias do pesquisador e dos seus preconceitos são combatidas pela busca do consenso entre os achados das investigações, a partir do *Código Grupal de Cosmoética* (CGC), assentado no *Código Pessoal de Cosmoética* (CPC) de cada qual dos integrantes da equipe dos pesquisadores. A *técnica da conscin-cobaia* e a avaliação pessoal por meio do *Conscienciograma* ampliam os níveis das autobservações corretas.",
+      "trimmed": false
+    },
+    {
+      "id": "T29",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 6457,
+      "title": "Cosmoética",
+      "page": "535",
+      "number": "6457",
+      "text": "**Cosmoética**. A Cosmoética significa o mesmo **código** moral, evolutivo e insubstituível para todas as consciências, firmado no Universalismo e na Holofilosofia.",
+      "trimmed": false
+    },
+    {
+      "id": "T30",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 7423,
+      "title": "Código de Conduta do Autor Tarístico",
+      "page": "",
+      "number": "7423",
+      "text": "**01/06/2026**: **Definologia**. O *código de conduta do autor tarístico* é o conjunto de princípios, normas, regras e parâmetros cosmoéticos, criado e seguido pela conscin conscienciografologista, homem ou mulher, nos processos de produção e publicação de textos pessoais fundamentados no paradigma consciencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T31",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 1651,
+      "title": "Conscienciologia",
+      "page": "521",
+      "number": "1610",
+      "text": "**Autexperimentaciologia.** Além do exposto, a Conscienciologia, como foi proposta e explicitada, na teoria e na prática -, Teaticologia -, até aqui, apresenta dificuldade para qualquer aventureiro, explorador ou intrusor sacá-la ou transmutá-la da condição de Neociência, ou Paraciência, em nível avançado, para outra linha de cognição convencional incompatível, ao modo das múltiplas existentes. A partir dessa premissa lógica, a Conscienciologia não pode, racionalmente, ser cooptada ou desviada, ilícita ou anticosmoeticamente, para a condição de Ciência Convencional porque se apresenta com a pretensão explícita de ser, como já afirmado, a *Ciência das Ciências,* assentada nos pilares do *princípio da descrença* (Descrenciologia). Assim, ela se assenta no requisito essencial das autexperimentações, ou seja, das pesquisas participativas, extrafísicas, multidimensionais e cosmoéticas, compondo o *Código Grupal de Cosmoética* (CGC), gerado como consequência do *Código Pessoal de Cosmoética* (CPC), e do *Curso Intermissivo* (CI) pré-ressomático de cada personalidade humana interessada, ou os intermissivistas.",
+      "trimmed": false
+    },
+    {
+      "id": "T32",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 19226,
+      "title": "Poderes",
+      "page": "1573",
+      "number": "19226",
+      "text": "**Poderes**. Os políticos humanos vivem se digladiando por meio de 3 poderes básicos: os preconceitos dos costumes, as leis da Jurisprudência e as competições comerciais-industriais. A **Paradireitologia** melhora esse quadro existencial intrafísico a partir do *Código Pessoal de Cosmoética* (CPC) e do *Código Grupal de Cosmoética* (CGC).",
+      "trimmed": false
+    },
+    {
+      "id": "T33",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3278,
+      "title": "Código Cosmoético Profissional",
+      "page": "",
+      "number": "3278",
+      "text": "**25/01/2015**: **Definologia**. O *código cosmoético profissional* é o conjunto de princípios, cláusulas, normas, regras, parâmetros e regulamentos homeostáticos, orientadores do comportamento laboral da conscin, homem ou mulher, devendo ser aplicado pelo colaborador e / ou empregador nas interrelações cotidianas.",
+      "trimmed": false
+    },
+    {
+      "id": "T34",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 1723,
+      "title": "Cosmoeticologia",
+      "page": "541",
+      "number": "1682",
+      "text": "**Codigologia.** Pelo *Código Pessoal de Cosmoética* (CPC) podemos avaliar a qualidade dos costumes da conscin. Pelo *Código Grupal de Cosmoética* (CGC) podemos avaliar a qualidade dos costumes do grupo de conscins ou da instituição. A interassistencialidade é constituída pela recompensa do bem praticado cosmoeticamente. Dogmas, fanatismos, peremptoriedades e apriorismos não permitem reformas nem renovações: são fossilizações intelectuais mantendo cadáveres ideológicos. A cognição evolutiva é o maior tesouro que a conscin lúcida pode distribuir para a Sociedade Humana. *Autovivência: autoconhecimento explícito.*",
+      "trimmed": false
+    },
+    {
+      "id": "T35",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 17383,
+      "title": "Padrões",
+      "page": "1427",
+      "number": "17383",
+      "text": "**Padrões**. Segundo a **Paradireitologia** e os *Códigos Pessoais e Grupais de Cosmoética* (CPCs, CGCs), os autojuízos e os heterojuízos obedecem aos mesmos padrões de crítica e julgamento, sem impunidades ou privilégios.",
+      "trimmed": false
+    },
+    {
+      "id": "T36",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6141,
+      "title": "Código de Condutas do Revisor",
+      "page": "",
+      "number": "6141",
+      "text": "**27/11/2022**: **Definologia**. O *código de condutas do revisor* é o conjunto de princípios, normas, regras e parâmetros cosmoéticos, criado e seguido pela conscin conscienciografologista, homem ou mulher, nos processos de revisão grafotarística.",
+      "trimmed": false
+    },
+    {
+      "id": "T37",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 1104,
+      "title": "Autometacogniciologia",
+      "page": "354",
+      "number": "1063",
+      "text": "**Caracterologia.** Eis, por exemplo, na ordem funcional, 5 manifestações intrafísicas perante as quais a lucidez da conscin, quando personalidade de qualidades especiais ou superdotações, pode atuar à frente da média dos componentes da população terrestre, a partir do seu grupo evolutivo: | ***1.* Costumes.** A Socin Patológica. A cultura específica. As tradições do povo. A luta pessoal contra os idiotismos culturais. | ***2.* Leis.** Os *princípios do Direito*. A Cosmoética na Jurisprudenciologia. | ***3.* Paraleis.** Os *princípios do Paradireito*. As recéxis. A Era dos Serenões. A Reurbanologia Terrestre. *Paradireitologia: reta justiça.* | ***4.* CPC.** O *Código Pessoal de Cosmoética* da conscin lúcida, intermissivista, epicon. Os itens inusuais do CPC revelam sutilezas irrefutáveis do autodiscernimento evolutivo da conscin. *Respirar é fácil. Viver é difícil.* | ***5.* CGC.** O *Código Grupal de Cosmoética.* O grupo evolutivo, a *Instituição Conscienciocêntrica* (IC). O voluntariado conscienciológico evolutivo.",
+      "trimmed": false
+    },
+    {
+      "id": "T38",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 6587,
+      "title": "CPC",
+      "page": "544",
+      "number": "6587",
+      "text": "**CPC**. A vida, nesta dimensão respiratória, apresenta princípios conscienciais evolutivos embrionários, tanto vegetais quanto animais. Nós, intermissivistas, já somos consciências com algum nível de maturidade e não temos mais o direito de insistir na condição de **primatas.** Daí nasceram o *Código Pessoal de Cosmoética* e o *Código Grupal de Cosmoética* (CGC).",
+      "trimmed": false
+    },
+    {
+      "id": "T39",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3476,
+      "title": "Código Pessoal de Generosidade",
+      "page": "",
+      "number": "3476",
+      "text": "**11/08/2015**: **Definologia**. O *código pessoal de generosidade* é a compilação sistêmica de preceitos, prescrições, ditames, normas, princípios, regulamentos e paraleis, embasadas na interassistência a partir da doação, abnegação, gratidão, perdão, prestimosidade, cosmoeticidade e bondade, da conscin, homem ou mulher, lúcida quanto à Paradireitologia, interessada em aplicar prioritariamente a benignidade nas interrelações grupocármicas objetivando a policarmalidade.",
+      "trimmed": false
+    },
+    {
+      "id": "T40",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 4668,
+      "title": "Trimegaparafenomenologia",
+      "page": "1419",
+      "number": "4627",
+      "text": "**Autexperienciologia.** A razão das razões é a autexperiência consciente. Neste ponto é imprescindível o Código Pessoal de Cosmoética (CPC), capaz de indicar, em seguinte, o Código Grupal de Cosmoética (CGC).",
+      "trimmed": false
+    },
+    {
+      "id": "T41",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 23635,
+      "title": "Teoreticologia",
+      "page": "1922",
+      "number": "23635",
+      "text": "**Teoreticologia**. - \"O que orienta você? Qual o seu *Código Pessoal de Cosmoética,* o CPC? Qual o seu materpensene? Qual o *Código Grupal de Cosmoética* (CGC) da sua equipe evolutiva íntima?\" O mais torna-se secundário. Nessa altura dos acontecimentos, certas consciências terrestres ouviram falar de **Cosmoética,** pela primeira vez, no *Curso Intermissivo* (CI) pré-ressomático. As abordagens morais exigem muito tato ou, se possível, maior paradiplomacia para se obter frutos de imediato.",
+      "trimmed": false
+    },
+    {
+      "id": "T42",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 3452,
+      "title": "Neomodismologia",
+      "page": "1055",
+      "number": "3411",
+      "text": "**Caracterologia.** Eis, por exemplo, dispostas na ordem alfabética, 7 categorias de neomodismos evolutivos e desafiadores vigentes na *Comunidade Conscienciológica Cosmoética Internacional* (CCCI), atualmente (Ano-base: 2012): | 1. **Autassistenciologia.** O ego mais evoluído assumir a condição ou o *status* de minipeça autoconsciente do *Maximecanismo Multidimensional Interassistencial,* no âmbito da Interassistenciologia. | 2. **Autocompletismologia.** O proexista concluir satisfatoriamente o completismo existencial (compléxis) da autoprogramação existencial (autoproéxis). | 3. **Autocosmoeticologia.** O cosmoeticista dedicar-se à formação teática dos 3 *códigos interativos:* o *Código Pessoal de Cosmoética* (CPC), o *Código Duplista de Cosmoética* (CDC) e o *Código Grupal de Cosmoética* (CGC), aplicados simultaneamente à autovivência diária. | 4. **Autodespertologia.** A personalidade humana tornar-se ser desperto (*des*assediado *per*manente *to*tal) autolúcido. | 5. **Autofiexologia.** A conscin obter a instalação da oficina extrafísica pessoal (autofiex) interassistencial. | 6. **Autolucidologia.** A pessoa ultrapassar os 100 anos (1 século) de vida humana com autolucidez construtiva ou exemplarista. | 7. **Autosseriexologia.** O intermissivista deixar consolidadas as bases sólidas do autorrevezamento multiexistencial (Autorrevezamentologia).",
+      "trimmed": false
+    },
+    {
+      "id": "T43",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 3016,
+      "title": "Megaestagiologia",
+      "page": "925",
+      "number": "2975",
+      "text": "**Traf*o*rologia.** Sem dúvida, tais áreas de cognição exigem a entrada, na composição dos estágios existenciais, no mínimo, de 7 condições intraconscienciais, ou autotraf*o*res, em bases *multidimensionais, ressomatológicas, recexológicas, cosmoéticas, conviviológicas, interassistenciais* e *proexológicas.*\n\n**Taxologia.** A partir do exposto, eis, por exemplo, na ordem funcional e de acordo com a Terminologia da Conscienciologia, 7 estágios existenciais fundamentais, evolutivos, do conscienciólogo ou consciencióloga, assentados no *polinômio racionalidade-lógica-autodiscernimento-megaprioridade:* | 1. **Intermissiologia:** a conscin reconhece ter concluído o *Curso Intermissivo* (CI) pré-ressomático. | 2. **Abertismo consciencial pessoal:** está predisposta às reciclagens existenciais (recins e recéxis). | 3. ***Código Pessoal de Cosmoética:*** vivencia o CPC. | 4. ***Comunidade Conscienciológica Cosmoética Internacional:*** participa teaticamente do voluntariado de *Instituição Conscienciocêntrica* (IC) da CCCI. | 5. ***Código Grupal de Cosmoética:*** busca entrosamento com o CGC mais afim aos seus objetivos. | 6. **Tenepessologia:** pratica a tenepes. | 7. **Megaproexologia:** empenha-se na consecução sistemática da automegagescon.",
+      "trimmed": false,
+      "contextRows": [
+        3015,
+        3016
+      ],
+      "leadRow": 3015
+    },
+    {
+      "id": "T44",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 2156,
+      "title": "Exemplarismologia",
+      "page": "664",
+      "number": "2115",
+      "text": "**Perfilologia.** No perfil da consciência capaz de servir de espelho e padrão para consultoria evolutiva, *urbi et orbi,* ou seja, a personalidade especular deve ser composta, de modo justo e consensual, com autotraf*o*res do nível da Autodescrenciologia, Autoverbaciologia, Tenepessologia, Autocosmoeticologia, por meio do *Código Pessoal de Cosmoética* (CPC) vivenciado e do voluntariado teático interassistencial. No consenso da escolha, devem entrar, racionalmente, *a sinceridade, a autocrítica, a heterocrítica, o realismo, a Cosmoética, a autoconsciência* e o *Código Grupal de Cosmoética* (CGC).",
+      "trimmed": false
+    },
+    {
+      "id": "T45",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 35,
+      "title": "Introdução",
+      "page": "51",
+      "number": "",
+      "text": "**Insinuações.** Atendendo à solicitação de amigos intermissivistas, eis, a seguir, nesta *Introdução,* a listagem de 112 itens inéditos, componentes com aproximações simples das pesquisas racionais das *insinuações evidentes da Evoluciologia,* ou, numa abordagem mais pretensiosa, *insinuações evidentes da Serenologia,* componentes evolutivos da FEP, como subsídios realistas das investigações da *Pseudocabotinismologia,* no caso, os traços e ocorrências existenciais deste autor, na condição de *conscin-cobaia-bufão* da Conscienciologia, debatidos exaustivamente nas minitertúlias conscienciológicas matutinas, reuniões não gravadas e sem o *online,* no *Tertuliarium* do *campus* do CEAEC, em 2013: | […] | 28. ***Código Pessoal de Cosmoética*** (CPC): proposição; agenda; indução ao *Código Duplista de Cosmoética* (CDC) e ao *Código Grupal de Cosmoética* (CGC); Cosmoeticologia; Teaticologia. | […]",
+      "trimmed": false
+    },
+    {
+      "id": "T46",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 898,
+      "title": "Autodesafiologia",
+      "page": "297",
+      "number": "857",
+      "text": "**Exemplarismologia.** Devemos compreender que a massa da Humanidade atual, normal, comum, é ainda incapaz de acompanhar os princípios da Conscienciologia e, consequentemente, os exemplos evolutivos dos conscienciólogos e conscienciólogas praticantes da Cosmoética (CPC; CGC).",
+      "trimmed": false
+    },
+    {
+      "id": "T47",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 1355,
+      "title": "Autorreparticiologia",
+      "page": "429",
+      "number": "1314",
+      "text": "**Taxologia.** Eis, por exemplo, na ordem alfanumérica, 12 categorias de elementos de duplas de divisões essenciais ou partilhas básicas por parte da conscin lúcida: | ***01.* Companhiologia.** Duplologia e Megafraternologia. | ***02.* Conviviologia.** Família nuclear e família consciencial. | ***03.* Cosmoeticologia.** *Código Pessoal de Cosmoética* (CPC) e *Código Grupal de Cosmoética* (CGC). | ***04.* Cronologia.** Passado e presente; infância e maturidade. | ***05.* Evoluciologia.** Atenção ordinária e atenção dividida; o nível da autobservação; Geneticologia e Parageneticologia. | ***06.* Holocarmologia.** Egocarma e policarma. | ***07.* Holossomatologia.** Somatologia e Mentalsomatologia; Sexossomatologia e Transafetivologia. | ***08.* Interassistenciologia.** Tenepessologia e Autofiexologia. | ***09.* Interdimensiologia.** Intrafisicologia e Extrafisicologia; vigília física e *projetabilidade lúcida* (PL). | ***10.* Paracerebrologia.** Cerebelo e cérebro; psicomotricidade e autodiscernimento. | ***11.* Parapercepciologia.** Animismo e Parapsiquismo; soma e holossoma. | ***12.* Ressomatologia.** Conscin e consciex; cidadão vulgar e identidade extra.",
+      "trimmed": false
+    },
+    {
+      "id": "T48",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 3054,
+      "title": "Megagesconologia",
+      "page": "936",
+      "number": "3013",
+      "text": "**Neoabertismologia.** Eis, por exemplo, na ordem alfanumérica, 15 especialidades da Conscienciologia intimamente relacionadas com a Automegagesconologia: | **01. Auterudiciologia:** a autopolimatia. | **02. Autocosmoeticologia:** o *Código Pessoal de Cosmoética* (CPC); o *Código Grupal de Cosmoética* (CGC). | **03. Autocosmovisiologia:** a condição do atacadismo consciencial. | **04. Autojubilaciologia:** a conquista cosmoética, evolutiva, interassistencial, parapsíquica e proexológica. | **05. Autoparacerebrologia:** os produtos intelectuais pessoais. | **06. Autopolineurolexicologia:** as neossinapses. | **07. Autoproexologia:** a Grafopensenologia; a Megagesconografia. | **08. Autoprospectivologia:** a manutenção do automegafoco prioritário. | **09. Autoradologia:** a *opus major* intelectiva. | **10. Autorreeducaciologia:** a Matesiologia; as autoparanálises. | **11. Autorrevezamentologia:** a autorretromegagescon encriptada; a confluência autocognitiva. | **12. Autoverponologia:** a Heurística Teática. | **13. Exopensenologia:** os megacons ou os cons magnos; a Autolucidologia. | **14. Parapsicofarmacologia:** a tarefa do esclarecimento; a Taristicologia. | **15. Policarmologia:** a autevolução; a *Inteligência Evolutiva* (IE).",
+      "trimmed": false
+    },
+    {
+      "id": "T49",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 2643,
+      "title": "Integraciologia",
+      "page": "805",
+      "number": "2602",
+      "text": "**Taxologia.** Não se deve esquecer que, além das *megaintegrações existenciais,* naturais, imperativas, existem as importantíssimas *multintegrações técnicas,* escolhidas pela conscin lúcida para a autevolução, por exemplo, além de outras, estas 25 dispostas na ordem alfanumérica: | **01. Amparando-amparador.** | **02. Artigo-verbete.** | **03. Assistido-assistente.** | **04. Autoproéxis-maxiproéxis.** | **05. Autor-coautor.** | **06. Baratrosfera-Interlúdio.** | **07. CCCI-CCCE.** | **08. Coadjutor-epicon.** | **09. Cognópolis-Socin.** | **10. CPC-CGC.** | **11. EC-EI.** | **12. Egocarma-policarma.** | **13. Equipin-equipex.** | **14. Evoluciente-consciencioterapeuta.** | **15. Ginoduplista-androduplista.** | **16. Inversor-reciclante.** | **17. Pré-Serenão-Serenão.** | **18. Proexista-evoluciólogo.** | **19. Soma-macrossoma.** | **20. Tacon-tares.** | **21. Tenepes-autofiex.** | **22. Teoria-prática.** | **23. *Tertuliarium*-CI.** | **24. Verpon-neoverpon.** | **25. Voluntário-minipeça.**",
+      "trimmed": false
+    },
+    {
+      "id": "T50",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 4438,
+      "title": "Siglologia",
+      "page": "1350",
+      "number": "4397",
+      "text": "**Taxologia.** Eis, por exemplo, na ordem alfanumérica, sem listar as referências aos Cursos Conscienciológicos, *Instituições Conscienciocêntricas* e *Centrais Extrafísicas,* 30 siglas específicas, mais prioritárias, empregadas nos contextos pedagógicos da Conscienciologia, diretamente relacionadas à conscin, capazes de apresentar as bases da panorâmica evolutiva da personalidade nesta dimensão respiratória: | […] | 4. **CGC:** *Código Grupal de Cosmoética. | […] | 10. **CPC:** *Código Pessoal de Cosmoética. | […]\n\n**Autopesquisologia.** Conclusão evidente: através das significações dessas siglas, a conscin interessada pode identificar as nuanças intraconscienciais que dizem respeito às próprias carências, neste momento evolutivo, ao modo de teste simples e eficaz. *Você está a par dos significados de todas essas siglas?*",
+      "trimmed": false,
+      "contextRows": [
+        4438,
+        4439
+      ]
+    }
+  ],
+  "decisoes": {
+    "f036a8f38de72c0626dd820c050f4b48d53510752c5b655cf0d48d3b384f4d46": {
+      "type": "choice",
+      "choice": "parcial",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.05
+        },
+        {
+          "value": "parcial",
+          "probability": 0.75
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.05
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.15
+        }
+      ],
+      "confidence": 0.67
+    },
+    "900b96d0407de4f0c7b5d1c8f4a7ce149ed0afc4d3d8b47f3eab12537567face": {
+      "type": "choice",
+      "choice": "parcial",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.07
+        },
+        {
+          "value": "parcial",
+          "probability": 0.62
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.18
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.13
+        }
+      ],
+      "confidence": 0.49
+    },
+    "5ef0218fe22172fe9c2c55dc6f94a85bc0f1d22491b825c72082294e70c2f186": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.99
+        },
+        {
+          "value": "parcial",
+          "probability": 0.0
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 0.99
+    },
+    "beed6e7295a7d7840e1e4718d51212883f219baab0781ca188b3097b13d20d85": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.98
+        },
+        {
+          "value": "parcial",
+          "probability": 0.01
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 0.97
+    },
+    "5c1fe09f0c17f93672c94827d04e40bbb8c4654621c8f5d8eed7ebffeaaba3b5": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.99
+        },
+        {
+          "value": "parcial",
+          "probability": 0.01
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.0
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 0.99
+    },
+    "e5a771dc8e3aad09375c64a804463e141f2293d431acd0347827c83f1242ea76": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.96
+        },
+        {
+          "value": "parcial",
+          "probability": 0.02
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.02
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 0.95
+    },
+    "2a9d16e9ebb0f598549d489fb14c47304f5c121f5833c1455bd5ea89afcf800a": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 1.0
+        },
+        {
+          "value": "parcial",
+          "probability": 0.0
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.0
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 1.0
+    },
+    "96c1643cbdced061a1c6af1de412516e40ef134e5f878dc8a60e8a6067f22aa3": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.84
+        },
+        {
+          "value": "parcial",
+          "probability": 0.1
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.05
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.79
+    },
+    "40be5e880e3d6e529af895c0e4cab2f9864abfec7876465ebf98de3df29c93fe": {
+      "type": "choice",
+      "choice": "parcial",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.09
+        },
+        {
+          "value": "parcial",
+          "probability": 0.79
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.06
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.06
+        }
+      ],
+      "confidence": 0.72
+    },
+    "7d2e233f11bf56aafd0dd499248c6778e55e6460dacda2f50d33b44b56a54db0": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.9
+        },
+        {
+          "value": "parcial",
+          "probability": 0.06
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.03
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.87
+    },
+    "0af5d26df5227dbcde47a3f684f85970efc39a26ac7a69014c50f648a4f45824": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.83
+        },
+        {
+          "value": "parcial",
+          "probability": 0.11
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.04
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.02
+        }
+      ],
+      "confidence": 0.77
+    },
+    "2f7269d8656d1c4ef36a561b8b61c2ffcacdbf83c0e93d09d097646ca35443fc": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.87
+        },
+        {
+          "value": "parcial",
+          "probability": 0.07
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.05
+        }
+      ],
+      "confidence": 0.83
+    },
+    "a94fb5afe82e8057fe7bd2b8bee8b7a508be63f001ae44bf82a5b4e9eac0b495": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.96
+        },
+        {
+          "value": "parcial",
+          "probability": 0.02
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.95
+    },
+    "0b2afa024a93f1ae5f3cd11744103362821bd68c71b56b3a252920b22aaac1fe": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.95
+        },
+        {
+          "value": "parcial",
+          "probability": 0.03
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.93
+    },
+    "968e53ef7166e1ea0d460a22d72a61eeea5826a83d62c3c37852e2f4d4f5026d": {
+      "type": "predicate",
+      "probability": 0.99
+    },
+    "136f51dec05023ccbc49862e8fbbafbaa84802875e168161d94a969733c0cb94": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.94
+        },
+        {
+          "value": "parcial",
+          "probability": 0.03
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.02
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.92
+    },
+    "bdd100a1b86b467ba4cda969496083f52dd119bbc2ee9025947994ad4296b44d": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.89
+        },
+        {
+          "value": "parcial",
+          "probability": 0.05
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.05
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.85
+    },
+    "49abad7216696cd05397fd289284045d26bee930122add5ca6a12c7f3bedc1da": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.93
+        },
+        {
+          "value": "parcial",
+          "probability": 0.03
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.02
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.02
+        }
+      ],
+      "confidence": 0.91
+    },
+    "833fa467866d70d826458af7a281b8774eb516103a39712c5fd64a9c5047b05c": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.77
+        },
+        {
+          "value": "parcial",
+          "probability": 0.07
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.08
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.08
+        }
+      ],
+      "confidence": 0.69
+    }
+  }
+}

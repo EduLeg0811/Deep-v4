@@ -45,7 +45,6 @@ def test_blocks_triage_deduplica_textos_e_filtra_por_aspecto_em_base_grande(monk
 
 
 def test_mainserver_heuristica_hedging_e_semaforo_decisions():
-    assert ms.HEDGE_DECISIONS_AFTER >= 6.0  # calibrado empiricamente (>10x p95 medido de 572 ms)
     assert ms.DECISIONS_MAX <= 250
     assert isinstance(ms._decisions_slots, type(threading.BoundedSemaphore(1)))
 
@@ -432,21 +431,34 @@ def test_interdisciplinar_duas_etapas_e_web_search(monkeypatch):
                 {"area": "Filosofia do Direito", "eixo": "nucleo", "macrodominio": "direito_etica",
                  "equivalente": "Direito natural", "foco": "Norma suprapositiva", "conceitos_alvo": "Jusnaturalismo"},
             ]})
+        source = "https://example.org/kant"
+        kw["web_documents"][source] = [
+            "Immanuel Kant, A Paz Perpétua (1795), seção 3. "
+            "O direito cosmopolita deve limitar-se às condições da hospitalidade universal."
+        ]
         return json.dumps({
-            "area": "Filosofia do Direito",
-            "equivalente": "Direito natural",
-            "sintese": "Fundamenta princípios de justiça supralegais análogos ao paradireito.",
-            "conceitos_analogos": "Fundamenta normas acima da lei posta [T1].",
-            "convergencias": "Converge na busca de justiça supralegal.",
-            "divergencias": "Opera sem holossoma ou bioenergias [T99].",
-            "autores": [{"nome": "Immanuel Kant", "contribuicao": "Razão prática e direito cosmopolita"}],
-            "obras": [{"titulo": "A Paz Perpétua", "ano": "1795"}],
+            "afirmacoes": [
+                {"campo": "conceitos_analogos", "texto": "Kant formula condições para a hospitalidade universal.",
+                 "excerto_fonte": "O direito cosmopolita deve limitar-se às condições da hospitalidade universal.",
+                 "fonte": source, "fontes_corpus": []},
+                {"campo": "convergencias", "texto": "O paradireito e o direito cosmopolita propõem normas.",
+                 "excerto_fonte": "O direito cosmopolita deve limitar-se às condições da hospitalidade universal.",
+                 "fonte": source, "fontes_corpus": ["T1"]},
+                {"campo": "divergencias", "texto": "Atribuição sem fonte.",
+                 "excerto_fonte": "Trecho que não está no documento.", "fonte": source, "fontes_corpus": ["T99"]},
+            ],
+            "autores": [{"nome": "Immanuel Kant", "contribuicao": "Razão prática e direito cosmopolita", "fonte": source}],
+            "obras": [{"titulo": "A Paz Perpétua", "ano": "1795", "fonte": source}],
             "citacoes": [{"texto": "O direito cosmopolita deve limitar-se às condições da hospitalidade universal.",
-                          "autor": "Immanuel Kant", "obra_ano": "A Paz Perpétua (1795)"}],
+                          "autor": "Immanuel Kant", "obra_ano": "A Paz Perpétua (1795)",
+                          "fonte": source, "localizador": "seção 3"}],
             "pontes": "Articular direito cosmopolita com maxiproéxis grupal.",
         })
 
     monkeypatch.setattr(interdisciplinar.ms, "llm", fake_llm)
+    monkeypatch.setattr(interdisciplinar.ms, "decide", lambda _, questions: [
+        {"name": q["name"], "type": "choice", "probabilities": [{"value": "integral", "probability": 0.95}]}
+        for q in questions])
     bank = CitationBank()
     bank.add("HSR — Waldo Vieira", {"text": "O paradireito é multidimensional e cosmoético.", "row": 10}, "hsr")
 
@@ -465,12 +477,15 @@ def test_interdisciplinar_duas_etapas_e_web_search(monkeypatch):
     assert len(out["interAreas"]) == 1
     assert out["interAreas"][0]["area"] == "Filosofia do Direito"
     assert out["interAreas"][0]["sintese"]
-    assert "[T1]" in out["interAreas"][0]["conceitos_analogos"]
-    assert "[T99]" not in out["interAreas"][0]["distincoes"]
-    assert out["citationsRemoved"] == 1
+    assert "[T1]" in out["interAreas"][0]["aproximacoes"]
+    assert "https://example.org/kant" in out["interAreas"][0]["conceitos_analogos"]
+    assert not out["interAreas"][0]["distincoes"]
+    assert out["verificacao"] == {"candidatas": 3, "comFonte": 2, "confirmadas": 2,
+                                  "areasPesquisadas": 1, "areasConfirmadas": 1, "verificacoesInconclusivas": 0}
     assert "Conscienciologia — Paradireitologia" not in out["content"]
-    assert "### 01. Filosofia do Direito — *Direito natural*" in out["content"]
+    assert "### 01. Filosofia do Direito" in out["content"]
     assert "*A Paz Perpétua* (1795)" in out["content"]
+    assert out["interAreas"][0]["citacoes"][0]["localizador"] == "seção 3"
 
     # Verifica que apenas áreas externas recebem pesquisa com web_search no modelo/esforço configurados
     ext_calls = [c for c in calls if "Filosofia do Direito" in c["user"] and "tools" in c["kw"]]
@@ -480,6 +495,26 @@ def test_interdisciplinar_duas_etapas_e_web_search(monkeypatch):
     assert ext_calls[0]["kw"].get("tools") == [{"type": "web_search"}]
     assert ext_calls[0]["kw"]["model"] == "gpt-6.1-terra"
     assert ext_calls[0]["kw"]["effort"] == "high"
+
+
+def test_interdisciplinar_para_quando_o_primeiro_lote_nao_confirma_fontes(monkeypatch):
+    from app import interdisciplinar
+
+    areas = [{"area": f"Área {i}", "eixo": "nucleo", "macrodominio": "filosofia"} for i in range(5)]
+    searches = []
+
+    def llm(system, user, **kwargs):
+        if not kwargs.get("tools"):
+            return json.dumps({"areas": areas})
+        searches.append(user)
+        return json.dumps({"afirmacoes": []})
+
+    monkeypatch.setattr(interdisciplinar.ms, "llm", llm)
+    out = interdisciplinar.run("termo", {"interWebSearch": True}, [])
+    assert out["error"] is None and out["interAreas"] == []
+    assert len(searches) == out["verificacao"]["areasPesquisadas"] == 2
+    assert out["verificacao"]["areasPlanejadas"] == 5
+    assert out["verificacao"]["confirmadas"] == 0
 
 
 def test_thesaurus_builder_preserva_prefixados_cabecas_elisao_e_curtas(tmp_path, monkeypatch):
@@ -697,3 +732,48 @@ def test_decisions_api_aprimoramentos_d1_a_d7(monkeypatch):
         {"name": "art", "probabilities": [{"value": "A", "probability": 0.95}]},
     ])
     assert prompts_common.article_from("tenepes", [], use_decisions=True) == "A"
+
+
+def test_interdisciplinar_aspas_exigem_correspondencia_na_fonte(monkeypatch):
+    from app import interdisciplinar
+
+    url = "https://example.org/obra"
+    exact = "Este é o trecho exato da fonte"
+    documents = {url: []}
+    raw = {"area": "Filosofia", "convergencias": "Hipótese de aproximação.",
+           "citacoes": [{"texto": exact, "autor": "Autor Exemplo", "obra_ano": "Obra (1800)",
+                         "fonte": url, "localizador": "Parte I"},
+                        {"texto": "Trecho inventado pelo modelo", "autor": "Autor Exemplo",
+                         "obra_ano": "Obra (1800)", "fonte": url, "localizador": "Parte I"}]}
+    called = []
+
+    def read(source):
+        called.append(source)
+        return f"Autor Exemplo, Obra (1800), Parte I. {exact}"
+
+    monkeypatch.setattr(interdisciplinar, "_read_public_source", read)
+    assert not interdisciplinar._sanitize_area(raw, {})["citacoes"]
+    interdisciplinar._complete_documents(raw, documents)
+    assert called == [url]
+    assert [item["texto"] for item in interdisciplinar._sanitize_area(raw, {}, documents)["citacoes"]] == [exact]
+
+
+def test_comparacao_externa_nao_publica_oracao_dependente(monkeypatch):
+    from app import interdisciplinar
+
+    url = "https://example.org/artigo"
+    excerpt = "O ensino por turnos organiza turmas menores."
+    raw = {"afirmacoes": [{
+        "campo": "convergencias", "fonte": url, "excerto_fonte": excerpt, "fontes_corpus": ["T1"],
+        "texto": "Ambos os modelos exigem testes antes da aula. O modelo externo organiza turmas menores.",
+    }]}
+
+    def decide(_, questions):
+        assert len(questions) == 1
+        assert "exigem testes" in questions[0]["instructions"] and "organiza turmas" in questions[0]["instructions"]
+        return [{"name": questions[0]["name"], "type": "choice",
+                 "probabilities": [{"value": "parcial", "probability": 0.99}]}]
+
+    monkeypatch.setattr(interdisciplinar.ms, "decide", decide)
+    out, stats = interdisciplinar._ground_area(raw, {url: [excerpt]}, {"T1": "As turmas têm até dez alunos."})
+    assert not out["convergencias"] and stats["confirmadas"] == 0

@@ -5,6 +5,7 @@ import { ALL_TABS, DEFAULT_TABS, OLD_TAB_IDS, type ChoiceTab } from "./tabs";
 import type { Options, Settings } from "./types";
 
 export const DEFAULT_SETTINGS: Settings = {
+  earlyCore: true,
   lexicalPerSource: 10,
   semanticMinScore: 0.45,
   model: "gpt-6-luna",

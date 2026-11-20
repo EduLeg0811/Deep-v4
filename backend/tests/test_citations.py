@@ -125,10 +125,25 @@ def test_pesquisa_cita_e_confere(tmp_path, monkeypatch):
 
 
 def test_tabelas_conferem_citacoes(tmp_path, monkeypatch):
-    job = _run(tmp_path, monkeypatch, CitingMS(), term="Paradireito e Cosmoética", multiMode="each")
+    from app.citations import prompt_ids
+
+    class TableMS(CitingMS):
+        table_ref = ""
+
+        def llm(self, system, user, **kw):
+            if "tabelas" in ((kw.get("response_schema") or {}).get("properties") or {}):
+                self.table_ref = min(prompt_ids(user))
+                return json.dumps({"tabelas": [{"titulo": "Natureza", "linhas": [
+                    {"criterio": "Campo", "celulas": [f"x [{self.table_ref}]", "y [T999]"]}
+                ]}]})
+            return super().llm(system, user, **kw)
+
+    fake = TableMS()
+    job = _run(tmp_path, monkeypatch, fake, term="Paradireito e Cosmoética", multiMode="each")
     assert job.status == "done", job.error
-    rows = job.result["relation"]["tabelas"][0]["linhas"]
-    assert rows[0]["celulas"][0] == "x [T1]" and rows[0]["celulas"][1] == "y"
+    relation = job.result["relation"]
+    assert all(table["titulo"] != "Natureza" for table in relation["tabelas"])
+    assert relation["tabelasCelulasSemApoio"] == 1 and relation["tabelasLinhasIncompletas"] == 1
 
 
 def test_word_traz_citacoes_e_trechos(tmp_path, monkeypatch):
@@ -172,6 +187,25 @@ def test_mesmo_paragrafo_com_posicoes_diferentes_tem_um_numero():
     assert bank.add("HSR", {"text": "outro", "row": 2187}, "hsr") == "T1"  # a mesma posição continua valendo
 
 
+def test_recortes_do_mesmo_paragrafo_preservam_texto_do_prompt_e_da_fonte():
+    from app.steps import _entries_text
+
+    bank = CitationBank()
+    entries = [{"source": "Manual", "indexId": "ob", "item": {"row": 15, "text": text}}
+               for text in ("Introdução. […] A oficina fecha aos sábados. […]",
+                            "Introdução. […] A biblioteca abre aos sábados. […]")]
+    ids = []
+    prompt = _entries_text(entries, bank, ids_out=ids)
+    assert ids == ["T1", "T2"]
+    assert [ref["text"] for ref in bank.export()] == [entry["item"]["text"] for entry in entries]
+    assert "fecha aos sábados" in prompt and "abre aos sábados" in prompt
+    bank.seal()
+    assert bank.find("Manual", entries[1]["item"], "ob") == "T2"
+    reused = {**entries[1], "item": {**entries[1]["item"], "cid": "T1"}}
+    assert "fecha aos sábados" in _entries_text([reused], bank)
+    assert "abre aos sábados" not in _entries_text([reused], bank)
+
+
 def test_teto_e_limite_e_citacao_so_do_que_vem_da_base():
     """1.4.214 (auditoria dos prompts, achados 1 e 2): nenhum pedido manda chegar ao teto, e o lembrete de citação
     deixa sem citação o que vem do conhecimento geral."""
@@ -198,3 +232,39 @@ def test_snapshot_exporta_os_trechos_citados_so_pelos_blocos():
     job.result["sinteses"] = {"x": {"sintese": {"texto": "card [T3, T9]"}}}  # T9: fora do banco, não sai
     assert {c["id"] for c in job.snapshot()["result"]["citations"]} == {"T1", "T2", "T3"}
     assert ids_in({"citations": [{"id": "T5"}], "a": ["T6", "não T7"]}) == {"T6"}
+
+
+def test_word_exporta_fonte_externa_como_hiperlink(tmp_path):
+    from zipfile import ZipFile
+    from app.report_docx import build_report
+
+    target = tmp_path / "res.docx"
+    url = "https://example.org/obra?q=texto&cap=2"
+    snap = {"term": "Exemplo", "settings": {}, "result": {"modules": {
+        "especialidades": {"content": f"Comparação [T1]. [Fonte externa](<{url}>)"}
+    }}}
+    build_report(snap, target)
+    with ZipFile(target) as doc:
+        relationships = doc.read("word/_rels/document.xml.rels").decode()
+        document = doc.read("word/document.xml").decode()
+    assert 'Target="https://example.org/obra?q=texto&amp;cap=2"' in relationships
+    assert "w:hyperlink" in document and "[Fonte externa]" not in document
+
+
+def test_word_reconstroi_links_bibliograficos_de_pesquisa_salva(tmp_path):
+    from docx import Document
+    from app.report_docx import build_report
+
+    author = "https://example.org/autor"
+    book = "https://example.org/obra"
+    claim = "https://example.org/comparacao"
+    snap = {"term": "Exemplo", "settings": {}, "result": {"modules": {
+        "especialidades": {"content": "Conteúdo salvo sem os hiperlinks bibliográficos", "interAreas": [{
+            "area": "Filosofia", "distincoes": f"Comparação. [Fonte externa](<{claim}>)",
+            "autores": [{"nome": "Pesquisadora", "fonte": author}],
+            "obras": [{"titulo": "Estudo", "ano": "2020", "fonte": book}],
+            "citacoes": [{"texto": "Texto", "autor": "Pesquisadora", "obra_ano": "Estudo", "fonte": book}],
+        }]},
+    }}}
+    word = Document(build_report(snap, tmp_path / "caderno.docx"))
+    assert {rel.target_ref for rel in word.part.rels.values() if rel.is_external} == {author, book, claim}

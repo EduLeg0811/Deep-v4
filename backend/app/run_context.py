@@ -1,10 +1,13 @@
 """Contexto da pesquisa: o glossário, o verbete, a conferência pelo corpus e o sentido técnico do termo."""
 from __future__ import annotations
 
+import hashlib
+import json
+import os
 from concurrent.futures import Future
 from typing import Any
 
-from . import corpus_sense, glossary, orchestrator
+from . import __version__, corpus_sense, glossary, orchestrator
 from . import mainserver as ms
 from .rerank import sense_input
 from .run_common import bank_entries, definologia_entry, glossary_primary, log, one_encyclopedia
@@ -86,10 +89,19 @@ class ContextSteps:
     def start_context(self) -> None:
         job, r, term = self.job, self.r, self.term
         job.step("contexto", "running", "Conectando ao MainServer…")
-        ms.health()
+        health = ms.health()
         self.sources = sources = ms.lexical_sources()
         self.label_by_index = {s["indexId"]: s["label"] for s in sources}
         self.selected = one_encyclopedia(self.st.get("sources") or [s["indexId"] for s in sources])
+        catalog = [{k: s[k] for k in ("indexId", "fileStem", "recordCount") if k in s}
+                   for s in sorted(sources, key=lambda s: s["indexId"]) if s["indexId"] in self.selected]
+        r["provenance"] = {
+            "version": __version__,
+            "mainServerVersion": (health or {}).get("version"),
+            "corpusRevision": (health or {}).get("corpusRevision") or os.getenv("DEEPRESEARCH_CORPUS_REVISION"),
+            "catalogFingerprint": hashlib.sha256(json.dumps(catalog, sort_keys=True).encode()).hexdigest(),
+            "sources": catalog,
+        }
 
         def context_job() -> None:
             if self.parts:  # um sentido por conceito; o glossário da consulta inteira não existe

@@ -36,6 +36,61 @@ def _ai(**over):
             "perguntas": ["Como a recin influi na recéxis?", "Como a recéxis influi na recin?"], **over}
 
 
+def test_verbete_nomeado_preserva_titulo_e_escopo_da_pergunta(monkeypatch):
+    _th(monkeypatch)
+    monkeypatch.setitem(FakeTh.terms, "ciclo recexis recin", {"term": "Ciclo Recéxis-Recin"})
+    typed = "Como o verbete Ciclo Recéxis-Recin descreve a dupla evolutiva?"
+    data = _ai(conceitos=["Dupla Evolutiva", "Recin"], perguntas=[typed])
+    plan = interpret.plan(data, typed)
+    assert (plan["term"], plan["mode"], plan["perguntas"]) == ("Ciclo Recéxis-Recin", "single", [typed])
+
+
+def test_referencia_a_verbete_preserva_comparacao_explicita(monkeypatch):
+    _th(monkeypatch)
+    typed = "Compare o verbete Recin com a Recéxis quanto ao alcance."
+    data = _ai(tipo="contraponto", conceitos=["Recéxis"], perguntas=[typed])
+    plan = interpret.plan(data, typed)
+    assert plan["conceitos"] == ["Recin", "Recéxis"] and plan["mode"] == "relation"
+
+
+def test_subperguntas_conservam_a_uniao_de_alvos_e_resolvem_referencia(monkeypatch):
+    from app.main import ResearchRequest
+
+    _th(monkeypatch)
+    typed = "Como Recin e Recéxis se relacionam na Dupla Evolutiva? Compare Tenepes e Proéxis. A segunda relação é mútua?"
+    data = _ai(tipo="pergunta", conceitos=["Recin", "Recéxis", "Dupla Evolutiva", "Tenepes"], perguntas=[
+        {"texto": "Como Recin e Recéxis se relacionam na Dupla Evolutiva?",
+         "alvos": ["Recin", "Recéxis", "Dupla Evolutiva"]},
+        {"texto": "Como Tenepes e Proéxis se comparam?", "alvos": ["Tenepes", "Proéxis"]},
+        {"texto": "A segunda relação é mútua?", "alvos": ["Tenepes", "Proéxis", "Cosmoética"]},
+    ])
+    plan = interpret.plan(data, typed)
+    assert plan["conceitos"] == ["Recin", "Recéxis", "Dupla Evolutiva", "Tenepes", "Proéxis"]
+    assert plan["escopos"]["q3"] == {"alvos": ["Tenepes", "Proéxis"], "omitidos": []}
+    assert interpret.question_groups(plan) == [("Recin", "Recéxis", "Dupla Evolutiva"), ("Tenepes", "Proéxis")]
+    assert interpret.scoped_only(plan)
+    assert not interpret.scoped_only({**plan, "tipo": "contraponto"})
+    request = ResearchRequest(term=plan["term"], multiMode="relation", queryPlan=plan)
+    assert request.model_dump()["queryPlan"]["escopos"] == plan["escopos"]
+
+
+def test_limites_registram_o_que_ficou_fora_e_reservam_espaco_para_o_ultimo_pedido(monkeypatch):
+    _th(monkeypatch)
+    names = ["Recin", "Recéxis", "Dupla Evolutiva", "Tenepes", "Proéxis", "Autopesquisa", "Cosmoética", "Paradireito"]
+    data = _ai(tipo="pergunta", conceitos=names, perguntas=[
+        {"texto": "Pergunta A", "alvos": names[:5]},
+        {"texto": "Pergunta B", "alvos": names[5:]},
+        {"texto": "Pergunta C", "alvos": names[:1]},
+        {"texto": "Pergunta D", "alvos": names[-1:]},
+        {"texto": "Pergunta E", "alvos": names[1:2]},
+    ])
+    plan = interpret.plan(data, ", ".join(names) + " em comparação?")
+    assert plan["escopos"]["q4"]["alvos"] == ["Paradireito"]
+    assert "Proéxis" in plan["escopos"]["q1"]["omitidos"]
+    assert len(plan["conceitos"]) == 6 and set(plan["alvosOmitidos"]) == set(names) - set(plan["conceitos"])
+    assert plan["perguntasOmitidas"] == ["Pergunta E"]
+
+
 def test_quando_a_ia_le_a_consulta(monkeypatch):
     _th(monkeypatch)
     assert interpret.wants("interação recin-recéxis")
@@ -43,6 +98,13 @@ def test_quando_a_ia_le_a_consulta(monkeypatch):
     assert not interpret.wants("recin")  # uma palavra
     assert not interpret.wants("Público-Alvo") and not interpret.wants("dupla evolutiva")  # termos do Thesaurus
     assert not interpret.wants("recin & recéxis")  # expressão booleana
+
+
+def test_porteira_le_pergunta_com_varios_pedidos_dentro_do_limite(monkeypatch):
+    _th(monkeypatch)
+    query = "Como o corpus distingue a prática da tenepes e da ofiex e em que condições propõe estudar as duas juntas?"
+    assert interpret.wants(query)
+    assert not interpret.wants(query + " fora do limite" * 30)
 
 
 def test_relacao_com_moldura_busca_so_os_conceitos(monkeypatch):
@@ -57,6 +119,15 @@ def test_conceito_que_a_ia_acrescentou_sai(monkeypatch):
     p = interpret.plan(_ai(conceitos=["Recin", "Recéxis", "Proéxis"]), "interação recin-recéxis")
     assert p["conceitos"] == ["Recin", "Recéxis"]  # «Proéxis» não está na consulta
     assert interpret.plan(_ai(conceitos=["Proéxis"]), "interação recin-recéxis") is None
+
+
+def test_fonte_e_condicao_ficam_no_recorte_sem_virem_colunas(monkeypatch):
+    _th(monkeypatch)
+    query = "Segundo o tratado de recin, o que distingue a recin da recéxis quando há dupla evolutiva?"
+    plan = interpret.plan(_ai(conceitos=[{"termo": "Recin", "papel": "alvo"}, {"termo": "Recéxis", "papel": "alvo"},
+                                        {"termo": "Tratado de Recin", "papel": "fonte"},
+                                        {"termo": "Dupla Evolutiva", "papel": "condicao"}], perguntas=[query]), query)
+    assert plan["conceitos"] == ["Recin", "Recéxis"] and plan["perguntas"] == [query]
 
 
 def test_grafia_do_thesaurus_e_tolerancia(monkeypatch):
@@ -110,10 +181,20 @@ def test_porteira_devolve_o_plano(monkeypatch):
     monkeypatch.setattr(speller, "glossary_choice", lambda *a: None)
     monkeypatch.setattr(speller, "multi_concepts", lambda t, v="active": None)
     monkeypatch.setattr(speller, "cohesion_of", lambda t, s, p: None)
-    monkeypatch.setattr(interpret.ms, "llm", lambda *a, **k: json.dumps(_ai()))
+    seen = []
+
+    def llm(*args, **kwargs):
+        seen.append((kwargs["model"], kwargs["effort"]))
+        return json.dumps(_ai())
+
+    monkeypatch.setattr(interpret.ms, "llm", llm)
     monkeypatch.setattr(interpret, "together", lambda c, s: 135)
     out = speller.check_with_glossary("interação recin-recéxis", interpret_query=True)
     assert out["plan"]["term"] == "Recin e Recéxis" and out["plan"]["together"] == 135
+    assert seen[-1][0] == "gpt-6-luna"
+    speller.check_with_glossary("Como a recin e a recéxis se influenciam?", interpret_query=True,
+                                st={"reasoningModel": "gpt-6.1-sol"})
+    assert seen[-1] == ("gpt-6.1-sol", "low")
     assert speller.check_with_glossary("interação recin-recéxis")["plan"] is None  # desligada: sem IA
     assert "plan" not in speller.check_with_glossary("interação recin-recéxis", porteira="grafia", interpret_query=True)
 

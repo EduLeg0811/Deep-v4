@@ -123,8 +123,10 @@ function makeAuditInner(x: AuditInput): (key: string) => CardAudit | null {
       case "foco": {
         const f = rAll.focus?.reading;
         return {
-          base: "Os parágrafos com o conceito e os termos do foco, mais os da Base canônica, com nota pela intenção da pesquisa.",
-          selection: f ? [`${n(f.literal)} parágrafos com os termos do foco`, `${n(f.candidates)} candidatos com nota da IA`, `${n(f.chosen)} escolhidos (nota mínima e diversidade)`] : [],
+          base: "Os itens dos blocos do conceito e os trechos citados nesses itens.",
+          selection: f ? ("blocos" in f
+            ? [`${n(f.blocos)} blocos lidos`, `${n(f.citacoes)} referências disponíveis`]
+            : [`${n(f.literal)} parágrafos com os termos do foco`, `${n(f.candidates)} candidatos com nota da IA`, `${n(f.chosen)} escolhidos`]) : [],
           prompt: PROMPT_SUMMARY.foco, steps: ["foco"], part: "", settings: SETTINGS_OF.reasoning,
         };
       }

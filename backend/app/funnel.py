@@ -45,6 +45,7 @@ SECTION_BASE = 5  # trechos de definição que toda seção recebe, como base
 Entry = dict[str, Any]  # {"source": rótulo da obra, "indexId": str, "item": item léxico (com relevance/aspects)}
 
 
+@ms.decision_stage("busca.relevancia")
 def rate_and_tag(input_text: str, question: str | list[str], texts: list[str], *, aspects: bool = True,
                  levels: list[dict[str, str]] | None = None, term: str = "") -> list[dict[str, Any]] | None:
     """Para cada trecho: {"relevance": 0–1 | None, "aspects": {aspecto: prob}}. None se a API falhar. `question`: a
@@ -61,7 +62,7 @@ def rate_and_tag(input_text: str, question: str | list[str], texts: list[str], *
     for i, t in enumerate(texts):
         ex = _excerpt(t, anchor)
         q = question[i] if isinstance(question, list) else question
-        key = (q, norm(ex)[:300] or ex)
+        key = (q, norm(ex) or ex)
         u = uniq_idx.get(key)
         if u is None:
             u = len(uniq_idx)
@@ -85,6 +86,8 @@ def rate_and_tag(input_text: str, question: str | list[str], texts: list[str], *
         score = s.get("score")
         uniq_out.append({
             "relevance": round(float(score) / top, 3) if isinstance(score, (int, float)) else None,
+            "ratingStatus": ("avaliado" if isinstance(score, (int, float)) else
+                             "recusado" if s.get("type") == "refusal" else "indisponivel"),
             "aspects": {p["value"]: round(float(p["probability"]), 3) for p in a.get("probabilities") or []
                         if p.get("value") in ASPECTS and isinstance(p.get("probability"), (int, float))},
         })
@@ -93,13 +96,27 @@ def rate_and_tag(input_text: str, question: str | list[str], texts: list[str], *
 
 def apply(items: list[dict[str, Any]], ratings: list[dict[str, Any]] | None) -> None:
     """Grava nota e aspectos nos itens (a nota só se veio)."""
-    for it, rt in zip(items, ratings or []):
+    if ratings is None:
+        for it in items:
+            it.setdefault("ratingStatus", "indisponivel")
+        return
+    for it, rt in zip(items, ratings):
+        if rt.get("ratingStatus"):
+            it["ratingStatus"] = rt["ratingStatus"]
         if rt.get("relevance") is not None:
             it["relevance"] = rt["relevance"]
         if rt.get("aspects"):
             it["aspects"] = rt["aspects"]
 
 
+def available_candidates(entries: list[Entry]) -> list[Entry]:
+    """Quando há notas, a falha de um lote não concorre com trechos avaliados."""
+    any_rated = any(score10(e) is not None for e in entries)
+    blocked = {"recusado", "indisponivel"} if any_rated else {"recusado"}
+    return [e for e in entries if e["item"].get("ratingStatus") not in blocked]
+
+
+@ms.decision_stage("canonica.aspectos")
 def tag_aspects(input_text: str, entries: list[Entry], term: str = "") -> None:
     """Classifica o aspecto principal apenas dos trechos que ainda não o têm (ex.: os aprovados para a Base Canônica,
     evitando cobrar a pergunta de aspecto sobre os candidatos reprovados no corte da Base de Entrada)."""
@@ -195,6 +212,7 @@ def idea_pairs(entries: list[Entry], term: str) -> list[tuple[Entry, Entry]]:
     return [(a, b) for _, a, b in found[:IDEA_MAX_PAIRS]]
 
 
+@ms.decision_stage("canonica.repeticao")
 def same_idea(input_text: str, term: str, pairs: list[tuple[Entry, Entry]]) -> set[frozenset[int]]:
     """Os pares (por id) que a Decisions API confirma dizerem o mesmo. Fora do ar: nenhum (fica só a remoção de
     quase duplicatas do texto)."""
@@ -421,13 +439,14 @@ def build_canon(entries: list[Entry], k: int, cut: float = 3, pinned: list[Entry
     `layer_caps`: vagas máximas de cada camada do léxico além do núcleo (item["layer"]); a sobra fica «fora».
     `lam`: quanto a semelhança com os já escolhidos desconta da nota (_mmr; 0 = só a nota)."""
     pinned = list(pinned or [])
-    is_form = {id(e) for e in entries if term and is_formula(e["item"].get("text") or "", term)}
-    forms = _order([e for e in entries if id(e) in is_form])
+    usable = available_candidates(entries)
+    is_form = {id(e) for e in usable if term and is_formula(e["item"].get("text") or "", term)}
+    forms = _order([e for e in usable if id(e) in is_form])
     rated = [e for e in entries if level(e) is not None]
     floor = max(cut, MENTION_FLOOR)  # quem só menciona o termo fica fora mesmo com corte baixo
     below = [e for e in rated if (score10(e) or 0) < floor and id(e) not in is_form]
     low = {id(e) for e in below}
-    keep = [e for e in entries if id(e) not in low and id(e) not in is_form]
+    keep = [e for e in usable if id(e) not in low and id(e) not in is_form]
     for name, cap in (layer_caps or {}).items():  # as melhores de cada camada, até a sua parte do teto
         over = {id(e) for e in _order([e for e in keep if e["item"].get("layer") == name])[cap:]}
         keep = [e for e in keep if id(e) not in over]
@@ -456,8 +475,10 @@ QUESTION_CUT = 5.0  # nota (0–10) mínima para o trecho contar como resposta �
 QUESTION_MAX = 8  # trechos apontados a cada pergunta (os de maior nota)
 
 
+@ms.decision_stage("relacao.perguntas")
 def question_map(input_text: str, questions: list[str], entries: list[Entry], ids: list[str],
-                 cut: float = QUESTION_CUT, k: int = QUESTION_MAX) -> list[dict[str, Any]] | None:
+                 cut: float = QUESTION_CUT, k: int = QUESTION_MAX, *,
+                 eligible: dict[int, set[str]] | None = None) -> list[dict[str, Any]] | None:
     """Para cada pergunta da pesquisa (do Orquestrador), os trechos da base que a respondem: envia todas as perguntas
     em lote único (deduplicando excertos repetidos) à Decisions API, sem abrir pools paralelos extras por pergunta.
     Ficam os `k` de maior nota com pelo menos `cut`, mais as notas de todos ({"pergunta", "ids", "scores": {id: nota}}).
@@ -474,7 +495,10 @@ def question_map(input_text: str, questions: list[str], entries: list[Entry], id
     ref_name: dict[tuple[int, int], str] = {}
     for qi, q in enumerate(questions):
         ask = QUESTION_Q.format(q=q)
+        allowed = (eligible or {}).get(qi)
         for ei, ex in enumerate(excerpts):
+            if allowed is not None and ids[ei] not in allowed:
+                continue
             uk = (qi, norm_keys[ei])
             qname = uniq_name.get(uk)
             if qname is None:
@@ -491,13 +515,12 @@ def question_map(input_text: str, questions: list[str], entries: list[Entry], id
     top_level = len(LEVELS) - 1
     scores_by_q: list[list[tuple[int, float]]] = [[] for _ in questions]
     any_score = False
-    for qi in range(len(questions)):
-        for ei in range(len(entries)):
-            a = by_name.get(ref_name[(qi, ei)]) or {}
-            sc = a.get("score")
-            if isinstance(sc, (int, float)):
-                any_score = True
-                scores_by_q[qi].append((ei, round((float(sc) / top_level) * 10, 1)))
+    for (qi, ei), name in ref_name.items():
+        a = by_name.get(name) or {}
+        sc = a.get("score")
+        if isinstance(sc, (int, float)):
+            any_score = True
+            scores_by_q[qi].append((ei, round((float(sc) / top_level) * 10, 1)))
     if not any_score:
         return None
     out = []

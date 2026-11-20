@@ -85,7 +85,8 @@ class FakeMS:
                 out.append({"name": q["name"], "type": "score", "score": 3})
             elif q["type"] == "choice":
                 i = int(q["name"][1:])
-                top = "definicao" if i % 2 == 0 else "contrapontos"
+                top = ("integral" if any(c["value"] == "integral" for c in q["choices"])
+                       else "definicao" if i % 2 == 0 else "contrapontos")
                 out.append({"name": q["name"], "type": "choice", "choice": top,
                             "probabilities": [{"value": c["value"], "probability": 0.9 if c["value"] == top else 0.01}
                                               for c in q["choices"]]})

@@ -19,7 +19,7 @@ def _data():
 
 def test_caderno_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
-    monkeypatch.setattr(pipeline, "load_saved", lambda jid: json.loads((tmp_path / jid / "result.json").read_text(encoding="utf-8")))
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
     (tmp_path / JOB).mkdir()
     (tmp_path / JOB / "result.json").write_text(json.dumps(_data()), encoding="utf-8")
     c = TestClient(main.app)
@@ -47,7 +47,7 @@ def test_template_upload_and_reset(tmp_path, monkeypatch):
 
 def test_caderno_inclui_lexexp_e_verbetes_do_par(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
-    monkeypatch.setattr(pipeline, "load_saved", lambda jid: json.loads((tmp_path / jid / "result.json").read_text(encoding="utf-8")))
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
     (tmp_path / JOB).mkdir()
     snap = {
         "id": JOB, "term": "Proéxis", "query": "Proéxis", "status": "done", "settings": {},

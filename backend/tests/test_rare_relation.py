@@ -46,8 +46,9 @@ def test_relacao_inferida_no_pedido():
     from app.prompts import RELACAO_SYSTEM, relacao_user
 
     txt = relacao_user(["Seriedade", "Leveza"], "", "", definitions="[T1] …", inferred=True)
-    assert "RELAÇÃO É INFERIDA" in txt and "os conceitos juntos" not in txt
-    assert "RELAÇÃO INFERIDA" in RELACAO_SYSTEM
+    assert "inferência sustentada" in txt and "estado insuficiente" in txt
+    assert "os conceitos juntos" not in txt
+    assert "Use inferida se" in RELACAO_SYSTEM
     assert "os conceitos juntos" in relacao_user(["A", "B"], "", "[T2] …")
 
 

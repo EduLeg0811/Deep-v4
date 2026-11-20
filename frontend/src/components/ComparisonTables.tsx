@@ -7,12 +7,14 @@ import { conceptTone, toneVars } from "../lib/tones";
 import { cx, ToneCard } from "./ui";
 import { cap } from "../lib/text";
 
+const MISSING_CELL = "— Sem evidência confirmada para esta célula.";
 
 function toMarkdown(parts: string[], t: ComparisonTable) {
   const head = `| Critério | ${parts.map(cap).join(" | ")} |`;
   const sep = `|---|${parts.map(() => "---").join("|")}|`;
   const rows = t.linhas.map((l) => `| ${l.criterio} | ${l.celulas.map((c) => c.replace(/\|/g, "\\|")).join(" | ")} |`);
-  return [`**${t.titulo}**`, "", head, sep, ...rows].join("\n");
+  const legend = t.linhas.some((row) => row.celulas.includes("—")) ? ["", MISSING_CELL] : [];
+  return [`**${t.titulo}**`, "", head, sep, ...rows, ...legend].join("\n");
 }
 
 function CopyButton({ text }: { text: string }) {
@@ -126,6 +128,7 @@ export function ComparisonTables({ parts, tables, ms, error, note, skeleton }: {
                 </tbody>
               </table>
             </div>
+            {t.linhas.some((row) => row.celulas.includes("—")) && <p className="mt-2 text-xs text-muted">{MISSING_CELL}</p>}
           </ToneCard>
         </motion.div>
       ))}

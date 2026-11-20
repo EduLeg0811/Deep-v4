@@ -19,7 +19,8 @@ const secs = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)} min ${M
 const STEP_LABELS: Record<string, string> = {
   dossie: "Dossiê", associados: "Termos Associados", neologia: "Neologia (etimologia)", relacao: "Relação entre os conceitos",
   tabelas: "Tabelas comparativas", semantica: "Busca semântica (expansão)", outros: "Outras chamadas",
-  decisoes: "Decisions API", grafo: "Grafo relacional",
+  decisoes: "Decisions API", decisoesTardias: "Decisions API · respostas tardias", grafo: "Grafo relacional",
+  responsesConciliadas: "Responses · consumo adicional", decisoesConciliadas: "Decisions · consumo adicional",
   ficha: "Ficha do trecho (blocos)", blocos: "Blocos (lotes)", sintese: "Síntese dos cards", revisao: "Revisão",
   sobDemanda: "Blocos gerados depois",
 };
@@ -193,6 +194,8 @@ export function ReportView({ research, result, prices }: { research: Research; r
                 chamadas repetidas contra a lentidão da OpenAI. Respostas já guardadas pelo app não custam nada. Fica de
                 fora a leitura da consulta na porteira, feita antes de a pesquisa começar (frações de centavo). O painel
                 da OpenAI soma tudo o que usa a mesma chave, inclusive outros apps e scripts do MainServer.
+                {!!llm?.attempts?.started && ` Aguardando confirmação de ${llm.attempts.started} tentativa(s).`}
+                {!!((llm?.attempts?.failed ?? 0) + (llm?.attempts?.unknown ?? 0)) && " Há tentativas sem confirmação de consumo."}
                 {llm?.cost == null && " Esta pesquisa é anterior a essa conta completa: o valor acima é só o do LLM."}
               </p>
             </InfoTip>
@@ -214,7 +217,17 @@ export function ReportView({ research, result, prices }: { research: Research; r
               {secs(result.decisions.waitMs)} · maior {secs(result.decisions.maxMs)} · na OpenAI {secs(result.decisions.openaiMs)}
               {result.decisions.slow ? <span className="text-[var(--tone-rose-fg)]"> · {result.decisions.slow} passaram de 4 s</span> : " · nenhuma lenta"}
               {result.decisions.questions ? ` · ${fmt(result.decisions.cached ?? 0)} de ${fmt(result.decisions.questions)} respostas do cache` : ""}
+              {result.decisions.attempts != null && ` · ${fmt(result.decisions.attempts)} tentativas HTTP`}
+              {!!result.decisions.refused && ` · ${fmt(result.decisions.refused)} recusas`}
+              {!!result.decisions.unavailable && ` · ${fmt(result.decisions.unavailable)} indisponíveis`}
             </p>
+          )}
+          {!!result.decisions?.byStage && (
+            <ul className="mt-2 space-y-1 text-[12px] text-muted">
+              {Object.entries(result.decisions.byStage).sort((a, b) => b[1].cost - a[1].cost).map(([stage, row]) => (
+                <li key={stage}>{stage} · {usd(row.cost)} · {fmt(row.attempts)} tentativas · {fmt(row.paidResponses)} respostas pagas</li>
+              ))}
+            </ul>
           )}
         </ToneCard>
       </div>

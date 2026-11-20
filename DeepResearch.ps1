@@ -23,44 +23,65 @@ try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 
 function Say($msg, $color = "Gray") { Write-Host "  $msg" -ForegroundColor $color }
 
-function Stop-Tree([int]$ProcessId) {
-    Get-CimInstance Win32_Process -Filter "ParentProcessId = $ProcessId" -ErrorAction SilentlyContinue |
-        ForEach-Object { Stop-Tree $_.ProcessId }
-    Stop-Process -Id $ProcessId -Force -ErrorAction SilentlyContinue
+$pidFile = Join-Path $runDir "pids.json"
+
+function Save-Services($services) {
+    $tmp = "$pidFile.$PID.tmp"
+    $services | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $tmp -Encoding UTF8
+    try {
+        if (Test-Path -LiteralPath $pidFile) {
+            [IO.File]::Replace($tmp, $pidFile, "$tmp.bak")
+        } else {
+            [IO.File]::Move($tmp, $pidFile)
+        }
+    } finally {
+        Remove-Item -LiteralPath @($tmp, "$tmp.bak") -ErrorAction SilentlyContinue
+    }
 }
 
-function Stop-Port([int]$Port, [string]$Name) {
-    $owners = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
-        Select-Object -ExpandProperty OwningProcess -Unique
-    foreach ($procId in $owners) {
-        if ($procId -le 4) { continue }
-        $proc = Get-Process -Id $procId -ErrorAction SilentlyContinue
-        if ($proc) {
-            Say "Encerrando $Name antigo na porta $Port (PID $procId, $($proc.ProcessName))" Yellow
-            # Uvicorn --reload mantém um processo pai que reergue o filho: derruba a árvore toda.
-            $parent = (Get-CimInstance Win32_Process -Filter "ProcessId = $procId" -ErrorAction SilentlyContinue).ParentProcessId
-            if ($parent) {
-                $pp = Get-Process -Id $parent -ErrorAction SilentlyContinue
-                if ($pp -and $pp.ProcessName -match "python|uvicorn|node") { Stop-Tree $parent }
-            }
-            Stop-Tree $procId
+function Stop-OwnedServices {
+    if (-not (Test-Path -LiteralPath $pidFile)) { return }
+    try { $services = Get-Content -LiteralPath $pidFile -Raw | ConvertFrom-Json }
+    catch { throw "O registro de serviços está ilegível. Confira $pidFile." }
+    if ($services.version -ne 2) {
+        Say "Registro antigo sem identidade dos serviços. Nenhum processo deste registro foi encerrado." Yellow
+        return
+    }
+    foreach ($service in $services.services) {
+        $process = Get-Process -Id $service.pid -ErrorAction SilentlyContinue
+        if (-not $process) { continue }
+        try {
+            if ($process.StartTime.ToUniversalTime().Ticks.ToString() -ne $service.started -or
+                $process.Path -ne $service.executable) { continue }
+            Say "Encerrando $($service.name) (PID $($service.pid))" Yellow
+            $process.Kill()
+            if (-not $process.WaitForExit(5000)) { throw "O processo não encerrou a tempo." }
+        } catch {
+            if (-not $process.HasExited) { throw }
         }
     }
+    Remove-Item -LiteralPath $pidFile
 }
 
-function Stop-All {
-    $pidFile = Join-Path $runDir "pids.json"
-    if (Test-Path $pidFile) {
-        try {
-            (Get-Content $pidFile -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object {
-                if (Get-Process -Id $_.Value -ErrorAction SilentlyContinue) { Stop-Tree ([int]$_.Value) }
-            }
-        } catch {}
-        Remove-Item $pidFile -ErrorAction SilentlyContinue
+function Assert-FreePort([int]$Port, [string]$Name) {
+    $owners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty OwningProcess -Unique)
+    if ($owners.Count) { throw "Porta $Port de $Name ocupada pelos PIDs $($owners -join ', '). Libere a porta ou escolha outra." }
+}
+
+function Register-Service($process, [string]$Name, [int]$Port) {
+    $script:services.services += @{
+        name = $Name
+        port = $Port
+        pid = $process.Id
+        started = $process.StartTime.ToUniversalTime().Ticks.ToString()
+        executable = $process.Path
     }
-    Stop-Port $FrontendPort "frontend"
-    Stop-Port $BackendPort "backend do Cosmovisão"
-    Stop-Port $MainServerPort "MainServer"
+    try { Save-Services $script:services }
+    catch {
+        if (-not $process.HasExited) { $process.Kill() }
+        throw
+    }
 }
 
 function Wait-Http([string]$Url, [string]$Name, [int]$TimeoutSec = 90) {
@@ -76,13 +97,29 @@ function Wait-Http([string]$Url, [string]$Name, [int]$TimeoutSec = 90) {
     return $false
 }
 
+$hasher = [Security.Cryptography.SHA256]::Create()
+try {
+    $key = [BitConverter]::ToString($hasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($root.ToLowerInvariant())))
+} finally { $hasher.Dispose() }
+$mutex = [Threading.Mutex]::new($false, "Local\DeepResearch-$key")
+$ownsMutex = $false
+try {
+    try { $ownsMutex = $mutex.WaitOne(0) }
+    catch [Threading.AbandonedMutexException] { $ownsMutex = $true }
+    if (-not $ownsMutex) { throw "O inicializador já está em execução neste projeto." }
+
 Write-Host ""
 Write-Host "  Cosmovisão · Corpus Conscienciologicus" -ForegroundColor DarkYellow
 Write-Host ""
 
-Stop-All
-if ($Stop) { Say "Tudo encerrado." Green; exit 0 }
-Start-Sleep -Milliseconds 600
+Stop-OwnedServices
+if ($Stop) { Say "Serviços registrados do Cosmovisão encerrados." Green; exit 0 }
+if (@($MainServerPort, $BackendPort, $FrontendPort | Select-Object -Unique).Count -ne 3) {
+    throw "Informe portas distintas para os três serviços."
+}
+Assert-FreePort $MainServerPort "MainServer"
+Assert-FreePort $BackendPort "backend"
+Assert-FreePort $FrontendPort "frontend"
 
 # --- MainServer ---------------------------------------------------------------
 if (-not $MainServerPath) {
@@ -114,7 +151,8 @@ if (-not (Test-Path (Join-Path $root "frontend\node_modules"))) {
 }
 
 # --- Sobe os três serviços ---------------------------------------------------------
-$pids = @{}
+$services = @{version = 2; services = @()}
+try {
 
 Say "Iniciando MainServer ($MainServerPath)…" Cyan
 # O padrão do MainServer (1) serializa busca semântica, léxica e glossário no servidor inteiro, por causa
@@ -124,23 +162,27 @@ $env:HEAVY_REQUEST_CONCURRENCY = "6"
 $p = Start-Process $python -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", $MainServerPort `
     -WorkingDirectory $MainServerPath -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $logDir "mainserver.log") -RedirectStandardError (Join-Path $logDir "mainserver.err.log")
-$pids.mainserver = $p.Id
+Register-Service $p "MainServer" $MainServerPort
 
 Say "Iniciando backend do Cosmovisão…" Cyan
 $env:MAINSERVER_URL = "http://127.0.0.1:$MainServerPort"
 $p = Start-Process $python -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", $BackendPort `
     -WorkingDirectory (Join-Path $root "backend") -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $logDir "backend.log") -RedirectStandardError (Join-Path $logDir "backend.err.log")
-$pids.backend = $p.Id
+Register-Service $p "backend" $BackendPort
 
 Say "Iniciando frontend…" Cyan
 $env:DEEPRESEARCH_API = "http://127.0.0.1:$BackendPort"
-$p = Start-Process $npm -ArgumentList "run", "dev", "--", "--port", $FrontendPort, "--strictPort" `
+$node = (Get-Command node -ErrorAction Stop).Source
+$p = Start-Process $node -ArgumentList "node_modules/vite/bin/vite.js", "--port", $FrontendPort, "--strictPort" `
     -WorkingDirectory (Join-Path $root "frontend") -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $logDir "frontend.log") -RedirectStandardError (Join-Path $logDir "frontend.err.log")
-$pids.frontend = $p.Id
+Register-Service $p "frontend" $FrontendPort
 
-$pids | ConvertTo-Json | Set-Content (Join-Path $runDir "pids.json") -Encoding UTF8
+} catch {
+    Stop-OwnedServices
+    throw
+}
 
 $ok = (Wait-Http "http://127.0.0.1:$MainServerPort/api/health" "MainServer") -and
       (Wait-Http "http://127.0.0.1:$BackendPort/api/health" "Backend") -and
@@ -154,5 +196,11 @@ if ($ok) {
     Say "Logs em $logDir  ·  para encerrar: .\DeepResearch.ps1 -Stop  (ou 'Parar DeepResearch.bat')" DarkGray
 } else {
     Say "Algum serviço falhou ao iniciar. Confira os logs em $logDir" Red
+    Stop-OwnedServices
     exit 1
+}
+
+} finally {
+    if ($ownsMutex) { $mutex.ReleaseMutex() }
+    $mutex.Dispose()
 }

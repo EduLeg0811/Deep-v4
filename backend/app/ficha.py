@@ -147,7 +147,7 @@ def vetores(textos: list[str], termo: str = "") -> np.ndarray:
 
 
 def _perguntas(n: int, blocos: list[str] | None, relac: list[str] | tuple[str, ...] = (), termo: str = "",
-               lentes: dict[str, str] | None = None) -> list[dict[str, Any]]:
+               lentes: dict[str, str] | None = None, *, definicao: bool = True) -> list[dict[str, Any]]:
     """As perguntas de um trecho; `blocos=None`: só relevância e definição (a 1ª etapa, ADR 0004 fase 3), mais as dos
     blocos relacionais `relac` (com a lente da pesquisa, quando há)."""
     p = f"Trecho [n={n}]: "
@@ -157,6 +157,8 @@ def _perguntas(n: int, blocos: list[str] | None, relac: list[str] | tuple[str, .
          "instructions": p + "o trecho define o PRÓPRIO conceito (diz o que ele é)? Definir um derivado, uma locução ou "
                              "um vizinho não conta."},
     ]
+    if not definicao:
+        qs.pop()
     for bid in relac:
         spec = RELACIONAIS[bid]
         lente = ((lentes or {}).get(bid) or "").strip()
@@ -191,9 +193,11 @@ def _score(ans: dict[str, Any], top: int) -> float | None:
     return float(s) if isinstance(s, (int, float)) and 0 <= s <= top else None
 
 
+@ms.decision_stage("ficha", budget=30)
 def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: int = 5, k_vet: int | None = K_VET,
           vecs: np.ndarray | None = None, timeout: float = 30, workers: int = 8, blocos: bool = True,
-          relac: dict[Any, list[str]] | None = None, lentes: dict[str, str] | None = None) -> dict[str, Any]:
+          relac: dict[Any, list[str]] | None = None, lentes: dict[str, str] | None = None,
+          definicao: bool = True, entrada_estavel: bool = False) -> dict[str, Any]:
     """`trechos`: [{"n", "text", "source"?, "title"?}]. `k_vet=None`: nota em todos os blocos (sem o pré-filtro).
     `blocos=False`: só relevância e definição, sem vetores (a 1ª etapa; os blocos vão a `blocos_llm`). `relac`: n → os
     blocos relacionais a pontuar naquele trecho (a nota, de 0 a 4, vai em `relac` da ficha; vale a maior das perguntas).
@@ -212,6 +216,8 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
             order = np.argsort(-sims[i])
             escolhidos[t["n"]] = [ids[j] for j in (order[:k_vet] if k_vet else order)]
     fixa = parte_fixa(termo, sentido)
+    if entrada_estavel:
+        fixa = fixa.replace("Cada pergunta indica o trecho pelo número [n].", "Cada pergunta indica o seu material [P#].")
     key = cache_key(termo)
     grupos = [trechos[i:i + max(1, por_req)] for i in range(0, len(trechos), max(1, por_req))]
     calls: list[dict[str, Any]] = []
@@ -221,11 +227,22 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
             f"TRECHO [n={t['n']}]" + (f" ({' · '.join(str(x) for x in (t.get('source'), t.get('title')) if x)})"
                                       if t.get("source") or t.get("title") else "")
             + f"\n{_excerpt(str(t.get('text') or ''), termo)}" for t in grupo)
-        qs = [q for t in grupo for q in _perguntas(t["n"], escolhidos[t["n"]], (relac or {}).get(t["n"]) or (),
-                                                     termo, lentes)]
+        qs = []
+        passages = {}
+        for t in grupo:
+            local = _perguntas(t["n"], escolhidos[t["n"]], (relac or {}).get(t["n"]) or (),
+                               termo, lentes, definicao=definicao)
+            if entrada_estavel:
+                extract = _excerpt(str(t.get("text") or ""), termo)
+                for q in local:
+                    q["instructions"] = q["instructions"].partition(": ")[2]
+                    passages[q["name"]] = extract
+            qs.extend(local)
+        messages = [{"role": "developer", "content": fixa}]
+        if not entrada_estavel:
+            messages.append({"role": "user", "content": user})
         try:
-            return ms.decide([{"role": "developer", "content": fixa}, {"role": "user", "content": user}], qs,
-                             timeout=timeout, cache_key=key)
+            return ms.decide(messages, qs, timeout=timeout, cache_key=key, **({"passages": passages} if passages else {}))
         except Exception:  # noqa: BLE001 — um grupo que falha só fica de fora
             return None
 
@@ -251,7 +268,10 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
         for t in grupo:
             n = t["n"]
             i = pos[n]
-            fichas[n] = {"rel": _score(by.get(f"r{n}") or {}, 4), "def": (by.get(f"d{n}") or {}).get("probability")}
+            rel_score = _score(by.get(f"r{n}") or {}, 4)
+            if rel_score is None:
+                falhas += 1
+            fichas[n] = {"rel": rel_score, "def": (by.get(f"d{n}") or {}).get("probability")}
             notas_x = {}
             for bid in (relac or {}).get(n) or ():
                 xs = [s for i in range(len(RELACIONAIS[bid]["perguntas"]))
@@ -283,7 +303,7 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
 # -- 2ª etapa: os blocos por um LLM com a régua escrita (a Decisions não os separa bem: reports/ficha_sombra_2026-11) --
 BLOCOS_MODEL = "gpt-6.1-terra"
 BLOCOS_EFFORT = "low"
-BLOCOS_LOTE = 5
+BLOCOS_LOTE = 10
 BLOCOS_SYSTEM = """Você classifica trechos do corpus da Conscienciologia nos blocos de uma pesquisa sobre o CONCEITO
 «{termo}». Os trechos já foram julgados relevantes para o conceito. Seja estrito e fiel ao que o trecho DIZ.
 
@@ -313,7 +333,7 @@ def _blocos_schema(ids: list[str] | None = None) -> dict[str, Any]:
 
 def blocos_llm(termo: str, sentido: str, trechos: list[dict[str, Any]], *, model: str = BLOCOS_MODEL,
                effort: str = BLOCOS_EFFORT, lote: int = BLOCOS_LOTE, workers: int = 6,
-               ids: list[str] | None = None) -> dict[str, Any]:
+               ids: list[str] | None = None, cache: str = "use") -> dict[str, Any]:
     """A 2ª etapa: os blocos (até 3) e o tipo de cada trecho, por um LLM com a régua do juiz e o catálogo.
     Devolve {"blocos": {n: {"blocos", "tipo"}}, "stats": {...}}; um lote que falha fica de fora."""
     t0 = time.perf_counter()
@@ -329,7 +349,7 @@ def blocos_llm(termo: str, sentido: str, trechos: list[dict[str, Any]], *, model
         user = "\n\n".join(f"[n={t['n']}]\n{_excerpt(str(t.get('text') or ''), termo)}" for t in grupo)
         try:
             raw = ms.llm(system, f"CONCEITO: «{termo}»\n\nTRECHOS:\n\n{user}", model=model, effort=effort,
-                         response_schema=schema, trace=trace, max_output_tokens=4000)
+                         response_schema=schema, trace=trace, max_output_tokens=4000, cache=cache)
             want = {t["n"] for t in grupo}
             return [x for x in json.loads(raw).get("itens") or [] if x.get("n") in want]
         except Exception:  # noqa: BLE001 — um lote que falha só fica de fora

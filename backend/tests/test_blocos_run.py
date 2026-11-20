@@ -17,7 +17,7 @@ def _e(text, row, score, via=None, pinned=False):
 def _fake(monkeypatch):
     seen = {"decide": [], "llm": []}
 
-    def decide(inp, qs, *, timeout=30, cache_key=None):
+    def decide(inp, qs, *, timeout=30, cache_key=None, passages=None):
         seen["decide"].append(qs)
         out = []
         for q in qs:
@@ -52,15 +52,15 @@ def test_duas_etapas_e_resumo(monkeypatch):
     es = [_e(f"trecho {i}", i, 10 - i) for i in range(1, 7)]
     trechos = blocos_run.candidates(es, [f"T{i}" for i in range(1, 7)])
     out = blocos_run.run_ficha("termo", "sentido", trechos)
-    # 1ª etapa: só relevância e definição; 2ª: só os de relevância ≥ 2,5 (os ímpares)
-    assert all(q["name"][0] in "rd" for qs in seen["decide"] for q in qs)
+    # 1ª etapa: só relevância; 2ª: só os de relevância ≥ 2,5 (os ímpares)
+    assert all(q["name"][0] == "r" for qs in seen["decide"] for q in qs)
     sent = sorted(int(x.split("]")[0]) for u in seen["llm"] for x in u.split("[n=")[1:])
     assert sent == [1, 3, 5]
     rows = {r["n"]: r for r in out["trechos"]}
     assert rows[1]["blocos"] == ["efeitologia", "relacoes"] and rows[2]["blocos"] is None
     res = out["resumo"]
     assert res["lidos"] == 6 and res["canonica"] == 6 and res["canonicaRelMenor2"] == 3 and "foraRel3" not in res
-    assert res["bases"]["efeitologia"] == 3 and "taxologia" in res["blocosVazios"] and res["definicoes"] == 1
+    assert res["bases"]["efeitologia"] == 3 and "taxologia" in res["blocosVazios"] and res["definicoes"] == 0
     assert out["etapa1"]["blocos"] is False and out["etapa2"]["trechos"] == 3
 
 
@@ -85,7 +85,7 @@ def test_grava_a_ficha_no_result(monkeypatch):
 
 def test_falha_da_ficha_vira_registro_de_erro(monkeypatch):
     _fake(monkeypatch)
-    monkeypatch.setattr(blocos_run, "run_ficha", lambda *a: (_ for _ in ()).throw(RuntimeError("caiu")))
+    monkeypatch.setattr(blocos_run, "run_ficha", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("caiu")))
     run = _Run({})
     blocos_run.start(run, "termo", [_e("um", 1, 9)], ["T1"])
     blocos_run.collect(run)

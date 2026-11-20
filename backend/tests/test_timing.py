@@ -27,25 +27,27 @@ def test_etapa_sem_marca_de_fim_mede_ate_o_done():
 
 
 def test_decisions_registra_espera_nas_threads_da_pesquisa(monkeypatch):
-    def fake_hedged(call, after, label, backup=None, **_):
+    def fake_post(url, json, timeout):
         time.sleep(0.05)
-        return {"answers": [{"name": "s0", "type": "score", "score": 1}], "durationMs": 20}
+        return {"answers": [{"name": q["name"], "type": "predicate", "probability": 0.9} for q in json["questions"]],
+                "durationMs": 20}
 
-    monkeypatch.setattr(ms, "_hedged", fake_hedged)
+    monkeypatch.setattr(ms, "_check", lambda res, label: res)
+    monkeypatch.setattr(ms._session, "post", fake_post)
     calls: list[dict] = []
 
     def research_thread():
         ms.track_decisions(calls)
         ms.cache_decisions("off")  # as perguntas são iguais (só o nome muda): o cache responderia a 2ª chamada
         with ms.ContextPool(max_workers=2) as ex:  # as threads da pesquisa herdam o registro
-            ex.submit(ms.decide, "termo", [{"type": "score", "name": "s0"}]).result()
-            ex.submit(ms.decide, "termo", [{"type": "score", "name": f"s{i}"} for i in range(250)]).result()
+            ex.submit(ms.decide, "termo", [{"type": "predicate", "name": "s0"}]).result()
+            ex.submit(ms.decide, "termo", [{"type": "predicate", "name": f"s{i}"} for i in range(250)]).result()
 
     import threading
     t = threading.Thread(target=research_thread)
     t.start()
     t.join()
-    ms.decide("termo", [{"type": "score", "name": "s0"}])  # fora da pesquisa: não registra
+    ms.decide("termo", [{"type": "predicate", "name": "s0"}])  # fora da pesquisa: não registra
     assert [c["n"] for c in calls] == [1, 250]
     assert all(c["ms"] >= 40 and c["openaiMs"] == 20 for c in calls)
     summary = ms.decisions_summary(calls)

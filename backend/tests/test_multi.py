@@ -32,24 +32,42 @@ def test_multi_query_modes():
 
 
 
+def _comparison_bank(monkeypatch):
+    from app.citations import CitationBank
+
+    bank = CitationBank()
+    for i, text in enumerate(("A é renovação íntima.", "A tem natureza íntima.", "B é a reciclagem existencial."), 1):
+        bank.add("Fonte", {"text": text, "row": i}, "s")
+
+    def decide(_, questions):
+        return [{"name": question["name"], "type": "choice", "probabilities": [
+            {"value": "contradicao" if "inverte a relação" in question["instructions"] else "integral", "probability": 0.95}
+        ]} for question in questions]
+
+    monkeypatch.setattr(pipeline.ms, "decide", decide)
+    return bank
+
+
 def test_comparison_tables_normalised(monkeypatch):
     import json
     raw = json.dumps({"tabelas": [
         {"titulo": "Natureza", "linhas": [
-            {"criterio": "Campo", "celulas": ["Direito", "Ética", "sobra"]},
-            {"criterio": "Curta", "celulas": ["só um"]},
+            {"criterio": "Campo", "celulas": ["Direito [T1]", "Ética [T2]", "sobra"]},
+            {"criterio": "Sem fonte", "celulas": ["Direito [T1]", "Ética sem fonte"]},
+            {"criterio": "Curta", "celulas": ["Curta [T2]"]},
+            {"criterio": "Inversão", "celulas": ["O trecho inverte a relação [T1]", "Fora da base [T3]"]},
             {"criterio": "Vazia", "celulas": ["—", "—"]},
         ]},
         {"titulo": "Sem linhas", "linhas": []},
     ]})
     monkeypatch.setattr(pipeline.ms, "llm", lambda *a, **k: raw)
     r = {"parts": [{"term": "A"}, {"term": "B"}], "relation": {"blocos": {"natureza": {"nome": "Natureza da relação", "itens": [{"titulo": "Ligação", "texto": "rel"}]}}}}
-    out = pipeline._comparison_tables(["A", "B"], r, "trechos", {"model": "m"}, [])
+    out = pipeline._comparison_tables(["A", "B"], r, "trechos [T1, T2]", {"model": "m"}, [], bank=_comparison_bank(monkeypatch))
     assert [t["titulo"] for t in out["tabelas"]] == ["Natureza"]
     assert out["tabelas"][0]["linhas"] == [
-        {"criterio": "Campo", "celulas": ["Direito", "Ética"]},
-        {"criterio": "Curta", "celulas": ["só um", "—"]},
+        {"criterio": "Campo", "celulas": ["Direito [T1]", "Ética [T2]"]},
     ]
+    assert out["tabelasLinhasIncompletas"] == 2
 
 
 def test_tabelas_com_blocos_lado_a_lado_pelo_codigo_e_comparacao_pela_ia(monkeypatch):
@@ -59,7 +77,7 @@ def test_tabelas_com_blocos_lado_a_lado_pelo_codigo_e_comparacao_pela_ia(monkeyp
     def llm(system, user, **k):
         seen["system"], seen["user"] = system, user
         return json.dumps({"tabelas": [{"titulo": "Semelhanças e diferenças",
-                                        "linhas": [{"criterio": "Base", "celulas": ["íntima", "existencial"]}]}]})
+                                        "linhas": [{"criterio": "Base", "celulas": ["íntima [T1]", "existencial [T3]"]}]}]})
 
     monkeypatch.setattr(pipeline.ms, "llm", llm)
     nuc = {"A": {"definologia": {"sintese": "A é renovação íntima [T1].", "itens": []},
@@ -67,7 +85,8 @@ def test_tabelas_com_blocos_lado_a_lado_pelo_codigo_e_comparacao_pela_ia(monkeyp
            "B": {"definologia": {"itens": [{"titulo": "Def", "texto": "B é a reciclagem existencial [T3].",
                                             "citacoes": ["T3"]}]}}}
     r = {"parts": [{"term": "A", "definologia": {"text": "velho A"}}, {"term": "B"}], "relation": {"blocos": {"natureza": {"nome": "Natureza da relação", "itens": [{"titulo": "Ligação", "texto": "rel"}]}}}}
-    out = pipeline._comparison_tables(["A", "B"], r, "trechos", {"model": "m"}, [], nucleos=nuc)
+    out = pipeline._comparison_tables(["A", "B"], r, "trechos", {"model": "m"}, [],
+                                      bank=_comparison_bank(monkeypatch), nucleos=nuc)
     lado, comp = out["tabelas"]
     assert lado == {"titulo": "Os conceitos lado a lado", "origem": "blocos", "linhas": [
         {"criterio": "Definição", "celulas": ["A é renovação íntima [T1].", "B é a reciclagem existencial [T3]."]},
@@ -88,6 +107,105 @@ def test_comparison_tables_in_word(tmp_path):
     # a 1ª tabela é o quadro de dados gerais da abertura; depois vem a comparativa
     comp = [t for t in d.tables if len(t.columns) == 3]
     assert len(comp) == 1 and comp[0].rows[1].cells[2].text == "y"
+
+
+def test_tabela_reutiliza_texto_conferido_da_relacao_em_ordem(monkeypatch):
+    bank = _comparison_bank(monkeypatch)
+    monkeypatch.setattr(pipeline.ms, "llm", lambda *args, **kwargs: '{"tabelas": []}')
+    relation = {"definologia": {"parts": [{"term": "B", "text": "B é a reciclagem existencial [T3]."},
+                                          {"term": "A", "text": "A é renovação íntima [T1]."}]},
+                "blocos": {"distincoes": {"itens": [{"titulo": "A", "texto": "A tem natureza íntima [T2]."},
+                                                     {"titulo": "B", "texto": "B atua na existência [T3]."}]}}}
+    out = pipeline._comparison_tables(["A", "B"], {"relation": relation}, "", {}, [], bank=bank)
+    assert out["tabelas"][0]["linhas"] == [
+        {"criterio": "Definição", "celulas": ["A é renovação íntima [T1].", "B é a reciclagem existencial [T3]."]},
+        {"criterio": "Papel distintivo", "celulas": ["A tem natureza íntima [T2].", "B atua na existência [T3]."]},
+    ]
+
+
+def test_relacao_cobre_ids_originais_e_expoe_lacunas(monkeypatch):
+    from app.run_multi import _relacao_verificada
+
+    def decide(_, questions):
+        return [{"name": question["name"], "type": "choice", "probabilities": [
+            {"value": "integral", "probability": 0.95}]} for question in questions]
+
+    monkeypatch.setattr(pipeline.ms, "decide", decide)
+    questions = {"q1": "Uma condição impede a outra?", "q2": "Qual é a duração?", "q3": "Qual é a origem?"}
+    data = {"respostas": [
+        {"id": "q1", "afirmacoes": [{"texto": "A condição inicial pode coexistir com a outra.", "fontes": ["T1"]},
+                                     {"texto": "A duração é de oito dias.", "fontes": ["T9"]}]},
+        {"id": "q2", "afirmacoes": [{"texto": "Duração inventada", "fontes": ["T9"]}]},
+        {"id": "q3", "afirmacoes": [{"texto": "Resposta repetida", "fontes": ["T1"]}]},
+        {"id": "q3", "afirmacoes": [{"texto": "Outra resposta repetida", "fontes": ["T1"]}]},
+        {"id": "q4", "afirmacoes": [{"texto": "Pergunta inventada", "fontes": ["T1"]}]},
+    ]}
+    _, blocks, _ = _relacao_verificada(data, ["T1"], set(), {"T1": "A condição inicial pode coexistir com a outra."}, questions)
+    rows = blocks["perguntas"]["itens"]
+    assert [row["titulo"] for row in rows] == list(questions.values())
+    assert rows[0]["citacoes"] == ["T1"] and "coexistir" in rows[0]["texto"]
+    assert "parte da resposta" in rows[0]["texto"] and "oito dias" not in rows[0]["texto"]
+    assert all("não pôde ser confirmada" in row["texto"] and not row["citacoes"] for row in rows[1:])
+
+
+def test_respostas_restringem_as_fontes_e_sinalizam_cobertura_parcial(monkeypatch):
+    from app.run_multi import _relacao_verificada
+
+    def decide(_, questions):
+        return [{"name": q["name"], "type": "predicate", "probability": 0.04}
+                if q["type"] == "predicate" else {"name": q["name"], "type": "choice",
+                "probabilities": [{"value": "integral", "probability": 0.96}]} for q in questions]
+
+    monkeypatch.setattr(pipeline.ms, "decide", decide)
+    data = {"respostas": [
+        {"id": "q1", "afirmacoes": [{"texto": "O evento ocorre em maio.", "fontes": ["T1"]},
+                                   {"texto": "A taxa é anual.", "fontes": ["T2"]}]},
+        {"id": "q2", "afirmacoes": [{"texto": "A taxa é anual.", "fontes": ["T2"]}]},
+    ]}
+    _, blocks, _ = _relacao_verificada(
+        data, [], set(), {"T1": "O evento ocorre em maio.", "T2": "A taxa é anual."},
+        {"q1": "Quando e onde ocorre?", "q2": "Qual a periodicidade?"},
+        scoped={"q1": {"T1"}, "q2": {"T2"}}, omitted={"q2": ["Taxa extraordinária"]},
+    )
+    first, second = blocks["perguntas"]["itens"]
+    assert first["estado"] == "parcial" and first["citacoes"] == ["T1"] and "taxa" not in first["texto"].lower()
+    assert second["estado"] == "parcial" and second["citacoes"] == ["T2"]
+    assert "Alvos fora do limite desta pergunta: Taxa extraordinária." in second["texto"]
+
+
+def test_revisao_da_relacao_completa_sem_trocar_fontes_entre_perguntas(monkeypatch):
+    from app.run_multi import _relacao_verificada
+
+    def decide(_, questions):
+        return [{"name": q["name"], "type": "predicate",
+                 "probability": 0.96 if "maio" in q["instructions"] and "Recife" in q["instructions"] else 0.03}
+                if q["type"] == "predicate" else {"name": q["name"], "type": "choice",
+                "probabilities": [{"value": "integral", "probability": 0.96}]} for q in questions]
+
+    def review(questions, previous):
+        assert list(questions) == ["q1"] and "maio" in previous["q1"]
+        return [{"id": "q1", "afirmacoes": [{"texto": "O evento ocorre no Recife.", "fontes": ["T2"]},
+                                            {"texto": "A taxa é anual.", "fontes": ["T3"]}]}]
+
+    monkeypatch.setattr(pipeline.ms, "decide", decide)
+    _, blocks, _ = _relacao_verificada(
+        {"respostas": [{"id": "q1", "afirmacoes": [{"texto": "O evento ocorre em maio.", "fontes": ["T1"]}]}]},
+        [], set(), {"T1": "O evento ocorre em maio.", "T2": "O evento ocorre no Recife.", "T3": "A taxa é anual."},
+        {"q1": "Quando e onde ocorre o evento?"}, scoped={"q1": {"T1", "T2"}}, review=review,
+    )
+    row = blocks["perguntas"]["itens"][0]
+    assert row["estado"] == "respondida" and row["citacoes"] == ["T1", "T2"]
+    assert "Recife" in row["texto"] and "maio" in row["texto"] and "taxa" not in row["texto"]
+
+
+def test_busca_da_pergunta_conserva_grupo_e_qualificadores():
+    from app.run_multi import _question_queries
+
+    queries = _question_queries(("Conscin", "Consciex"), "Distinção entre conscin e consciex por dimensão ou lucidez?",
+                                {"Conscin": "(conscin | conscins)", "Consciex": "(consciex)"})
+    assert all(q.startswith("(conscin | conscins) & (consciex) & ") for q in queries)
+    assert any(q.endswith("dimens* & lucide*") for q in queries[:-1])
+    assert "dimens*" in queries[-1] and "lucide*" in queries[-1] and "consci*" not in queries[-1]
 
 
 def test_caderno_plan_order_and_selection(tmp_path):
@@ -211,3 +329,23 @@ def test_docx_appendix_lists_canonical_base(tmp_path):
     assert "Canônica" in text and "entre 50 parágrafos" in text
     assert "2*. Trecho explicativo." in text and "1. Definição do verbete." in text and "1*." not in text
     assert "nota 4/5" in text and "verbete (fixo)" in text
+
+
+def test_tabelas_leem_blocos_depois_da_conferencia(tmp_path, monkeypatch):
+    from app import conferencia, run_multi
+    from .test_pipeline_offline import FakeMS, _run
+
+    def conference(run):
+        run.r["blocos"] = {"Paradireito": {"relacoes": {"itens": [
+            {"titulo": "Relação", "texto": "Bloco final conferido."},
+        ]}}}
+
+    def tables(parts, result, excerpts, st, trace, bank, nucleos):
+        assert nucleos["Paradireito"]["relacoes"]["itens"][0]["texto"] == "Bloco final conferido."
+        return {"tabelas": [{"titulo": "Verificado", "linhas": []}], "tabelasMs": 1}
+
+    monkeypatch.setattr(conferencia, "rodar", conference)
+    monkeypatch.setattr(run_multi, "_comparison_tables", tables)
+    job = _run(tmp_path, monkeypatch, FakeMS(), term="Paradireito e Cosmoética", multiMode="each")
+    assert job.status == "done", job.error
+    assert job.result["relation"]["tabelas"][0]["titulo"] == "Verificado"

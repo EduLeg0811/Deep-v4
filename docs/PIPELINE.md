@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 19/11/2026, versão 1.6.017. Este é o documento de referência do fluxo; quando ele e o código divergirem,
+**Estado:** 19/11/2026, versão 1.7.000. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões e motivos: `docs/adr/`. Vocabulário: `CONTEXT.md`.
 
 Há um tronco comum até a base canônica e, depois dela, os blocos (ADR 0004; desde a 1.6.000, ADR 0005, o único
@@ -26,6 +26,8 @@ leem a base de entrada).
 - Corrige a grafia (Decisions e, se houver o que corrigir, o LLM).
 - Lê a consulta (gpt-6-luna): um conceito, uma relação («A e B»), um contraponto, um conceito visto por uma área ou
   num contexto, uma pergunta.
+- Nas consultas compostas, associa cada subpergunta aos seus alvos. A pesquisa comporta até quatro perguntas,
+  quatro alvos por pergunta e seis no conjunto. Os itens que excedem essas cotas geram avisos no aplicativo e no Caderno.
 - Propõe a acepção, quando o corpus usa o termo em mais de um sentido.
 - Abre os níveis do «O que estudar» (Ajustes): termo literal → Família Léxica → Campo Semântico. A pessoa confirma as
   formas da família e os sinônimos (os marcados vão à busca; os desmarcados ficam fora).
@@ -62,10 +64,11 @@ Tudo isso, mais os **trechos fixos** (o verbete e o glossário), forma a **base 
 
 `run_lexical.py` (as notas), `funnel.py` e `bases.build_canonica` (a canônica).
 
-1. **Nota**: cada trecho da entrada recebe da Decisions API, uma vez, uma nota contínua de 0 a 10 (quanto acrescenta
+1. **Nota**: cada trecho selecionado para avaliação recebe da Decisions API uma nota contínua de 0 a 10 (quanto acrescenta
    sobre o conceito), com o objetivo do Orquestrador como lente. Teto: `aiPool` = 1.000 trechos por obra e
    `aiTotal` = 6.000 somados (acima disso, os primeiros pelo BM25 e, mais fundo, os que trazem o termo no título, em
-   negrito ou na Definologia).
+   negrito ou na Definologia). A busca começa com uma faixa por obra e só avalia as próximas quando a cobertura
+   ainda é insuficiente. Recusas e respostas indisponíveis ficam com estados distintos.
 2. **Base canônica** — o único lugar de corte e de teto:
    - os fixos entram sempre, e também as fórmulas «Termo: …»;
    - os demais, acima do corte (`aiCanonCut` = 2; abaixo de 1,5 o trecho só menciona o termo e sai sempre), até o
@@ -89,17 +92,15 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
    pertinente» e não é redigido (a Definologia nunca é pulada).
 2. **Ficha do trecho**, assim que a canônica fica pronta, em segundo plano, só sobre os trechos da canônica (os
    únicos que podem entrar na base de um bloco; até a 1.6.000 lia também o resto da base de entrada):
-   - 1ª etapa: a Decisions dá a cada trecho a relevância (0–4) e diz se ele define o termo;
-   - 2ª etapa: o gpt-6.1-terra (esforço baixo) diz a quais blocos servem os trechos de relevância ≥ 2 (até 150), só
-     entre os blocos do plano (menos os relacionais).
+   - 1ª etapa: a Decisions dá a relevância (0–4) e as notas relacionais. O contexto da ficha é fixo entre lotes,
+     com o trecho correspondente na pergunta.
+   - 2ª etapa: fórmulas literais com relevância alta podem ir à Definologia por regra. O gpt-6.1-terra classifica os
+     demais trechos de relevância ≥ 2 (até 150), só entre os blocos do plano (menos os relacionais).
 3. **Base de cada bloco**: os trechos de relevância ≥ 2,5 marcados para ele; abaixo do mínimo do bloco, completa com
    os de ≥ 2.
-4. **Blocos relacionais** (Desambiguação, Antonimologia, Autopesquisa): a ficha quase não marca trechos para eles,
-   então a base vem da **triagem temática** (`tematica.triagem`: a Decisions faz a pergunta do bloco a todos os
-   trechos da canônica, com escala própria e a lente do Orquestrador, que vai também ao cabeçalho do bloco no lote;
-   `bloco.bases_relacionais`). Só rodam se um card
-   pedido os usa, e correm em paralelo à ficha. Abaixo do mínimo do bloco, a base desce ao corte da canônica (como
-   nas bases temáticas); se ainda faltar, o bloco fica marcado «fraca».
+4. **Blocos relacionais** (Desambiguação, Antonimologia, Autopesquisa) têm perguntas próprias na primeira etapa da
+   ficha. A seleção em `bloco.bases_relacionais` vale também para revisão e geração sob demanda. Ao pedir um bloco
+   fora do plano inicial, a geração complementa a ficha para o bloco pedido.
 5. **Lotes** (modelo das Seções; o esforço baixo sobe a médio): o núcleo (Definologia, Caracterologia, Relações)
    primeiro; a definição nuclear vai de lente aos outros lotes, em paralelo. O bloco que volta vazio com base de 3
    ou mais é pedido de novo, sozinho. Assim que o lote do núcleo volta, ele é publicado (`blocos_run.nucleo`, até
@@ -108,12 +109,19 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
 6. **Fontes sem chamada nova**: os cards de língua, a Sinonimologia, a Etimologia conscienciológica (Neologia) e as
    vitrines viram blocos em Markdown. Com as Relações Interdisciplinares ligadas, os itens delas vão ao bloco Campos,
    como externos.
-7. **Conferência dos blocos** (Ajuste ligado no padrão): cada citação de cada item é conferida (a que não sustenta
-   sai; item sem citação sai), os repetidos entre blocos saem do bloco de depois, o item de outro bloco fica marcado
-   «fronteira?», e cada bloco recebe uma nota; o bloco reprovado é refeito uma vez.
-8. **Síntese**: o card que a pede (a Síntese, gpt-6-luna) recebe um texto que só cita os [T#] dos seus blocos.
-9. **Foco da pesquisa** (`run_focus.py`, desde a 1.6.003): depois da síntese, uma chamada que lê os itens dos blocos
-   do conceito (até 8 por bloco) e responde ao foco da consulta, só com os [T#] desses itens. Sem blocos, uma nota.
+7. **Conferência dos blocos** (Ajuste ligado no padrão): a Decisions classifica o apoio de cada citação a cada
+   afirmação. Só trechos com apoio integral passam às sínteses. Os repetidos entre blocos saem do bloco de depois e o item de outro bloco fica marcado
+   «fronteira?», e cada bloco recebe uma nota. Um bloco reprovado pode ser refeito uma vez e passa novamente pela
+   conferência. A interface e o Caderno indicam quais verificações ficaram incompletas.
+8. **Síntese**: o card que a pede (a Síntese, gpt-6-luna) recebe um texto que só cita os [T#] dos seus blocos. Com
+   conferência ativa, as novas afirmações são verificadas contra os trechos citados antes de entrar na saída.
+9. **Foco da pesquisa** (`run_focus.py`). A redação recebe até oito itens por bloco, os trechos fixos da base
+   canônica e uma seleção de trechos distribuída entre as subperguntas. A Decisions verifica as afirmações
+   de cada resposta contra as fontes citadas. Quando a primeira verificação deixa afirmações sem confirmação e
+   há fonte canônica disponível, uma revisão em lote tenta recuperar os pontos pedidos. A substituição exige
+   sustentação e cobertura. Uma afirmação confirmada pode entrar no exame de cobertura mesmo quando a revisão
+   completa não é aceita. O Foco pode aproveitar uma afirmação de outro bloco ou subpergunta se ela acrescenta
+   um ponto central e passa pela conferência para a pergunta de destino.
 
 Um bloco não pedido ou não pertinente pode ser **gerado depois**, na própria aba (`POST /api/research/{id}/blocos`).
 
@@ -123,8 +131,14 @@ características dos blocos de cada conceito) e as Tabelas comparativas (modelo 
 Relações); a IA acrescenta só as comparações (semelhanças e diferenças, articulação, contextos). Desde a 1.6.005
 a Relação é gravada em blocos (`relation.blocos`: natureza, contatos, distinções, estudo; `prompts_multi.relacao_blocos`),
 no mesmo formato da Compreensão, e o texto corrido (`blocos_markdown`) só se monta para o Caderno e as Tabelas; os cards de língua (Terminologia) e a Sinonimologia e a Etimologia (Neologia);
-os Termos Associados. As **Relações Interdisciplinares** (`interdisciplinar.py`: de 3 a 6 áreas, uma chamada com
-busca na web por área, gpt-6.1-terra · médio) são desligadas no padrão: é a etapa mais cara, e liga-se nos Ajustes.
+os Termos Associados. As **Relações Interdisciplinares** (`interdisciplinar.py`) vêm desligadas por padrão.
+Quando ativadas, planejam até seis áreas por pertinência e pesquisam duas em paralelo por vez. A pesquisa
+avança para o lote seguinte quando o lote atual confirma ao menos uma área com conteúdo publicável.
+
+Quando as subperguntas têm grupos de alvos diferentes, a Relação faz buscas curtas por grupo e por qualificadores da
+pergunta. A Decisions ordena os trechos de cada grupo e confere a sustentação e a cobertura da resposta. A revisão de
+lacunas usa apenas as fontes oferecidas para aquela pergunta. O aplicativo e o Caderno indicam a cobertura parcial.
+As tabelas gerais ficam disponíveis quando há uma comparação explícita ou um grupo que reúne todos os alvos.
 
 ## 6. Em paralelo, com fontes próprias
 
@@ -181,10 +195,11 @@ busca na web por área, gpt-6.1-terra · médio) são desligadas no padrão: é 
 - **Cards de blocos**: são receitas (`arranjos.CARDS`), listas de blocos — «Tipos e limites» = Taxologia +
   Desambiguação + Antonimologia. A aba Compreensão é o arranjo `compreensao_blocos`: a tela junta os blocos de cada
   receita, põe o Foco e a síntese no topo e recolhe os vazios numa linha, com o motivo e o botão «Gerar». O Mapa
-  didático lê os itens dos blocos direto (1.6.005; sem o Dossiê montado de antes). Pesquisas salvas: só as do esquema de hoje (`schema.VERSAO`, 4) entram no histórico e
-  abrem; as anteriores ficam no disco, sem migração nem leitura (1.6.004). Mudou um nome gravado, sobe a versão.
+  didático lê os itens dos blocos direto. O histórico abre os resultados de esquema 4 na interface atual e os
+  anteriores no leitor de arquivo. O leitor mostra as seções reconhecidas e disponibiliza o JSON original e o
+  Caderno, quando salvo.
 - **Caderno (Word)** (`report_docx*.py`): o catálogo de seções sai dos cards produzidos; as seções dos blocos entram
-  sempre (`caderno_blocos`). **MEGACONS** (`megacons.py`): documento próprio, com as
+  sempre (`caderno_blocos`), e uma geração sob demanda atualiza o documento já existente. **MEGACONS** (`megacons.py`): documento próprio, com as
   vitrines e a busca; o arranjo `megacons` está só declarado.
 - **Relatório**: tempo, chamadas, tokens e o custo por etapa (`usage.py`; preços em `config.PRICES`, com as buscas na
   web e o contexto longo).

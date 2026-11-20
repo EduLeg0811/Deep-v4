@@ -111,7 +111,7 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
         const reads = !from && (term.trim().split(/\s+/).length >= 3 || /\?\s*$/.test(term));
         c = await api.checkTerm(term, settings.glossaryMode, settings.porteiraMode,
           settings.sources.filter((id) => id !== NO_SOURCES), true, reads ? 55_000 : 25_000,
-          roleValues(settings, ["rapido"]), settings.llmCache !== false, settings.familyMax).catch(() => null);
+          roleValues(settings, ["rapido", "raciocinio"]), settings.llmCache !== false, settings.familyMax).catch(() => null);
         dispatch({ type: "CHECKING", value: false });
         if (seq !== startSeq.current) return;
         if (!c && reads) {

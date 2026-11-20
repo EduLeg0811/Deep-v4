@@ -20,6 +20,36 @@ class LexicalSteps:
     """Etapas da `ResearchRun` (research.py); o estado é o dela."""
 
     # -- léxica ------------------------------------------------------------
+    @staticmethod
+    def form_groups(core: list[str], layers: dict[str, list[str]], synonyms: list[str],
+                    sisters: list[str] | None = None) -> list[tuple[str, list[str], int]]:
+        return [("nucleo", core, FUNNEL_EXTRA), *((layer, forms, LAYER_EXTRA) for layer, forms in layers.items()),
+                ("familia", sisters or [], LAYER_EXTRA), ("sinonimos", synonyms, LAYER_EXTRA)]
+
+    def merge_concept_candidates(self, *groups: list[funnel.Entry]) -> list[funnel.Entry]:
+        """A mesma identidade do trecho em busca individual, por conceito e na relação."""
+        seen = set()
+        entries = []
+        for group in groups:
+            for entry in group:
+                key = self.row_key(entry)
+                if key not in seen:
+                    seen.add(key)
+                    entries.append(entry)
+        return entries
+
+    def rate_concept_items(self, term: str, items: list[dict[str, Any]]) -> None:
+        if not items:
+            return
+        sense = self.sense_ready()
+        if not self.parts:
+            sense = self.focused(sense)
+        ratings = funnel.rate_and_tag(sense, explain_questions(term, items),
+                                     [clusters.item_text(it) for it in items], aspects=False)
+        if ratings is None or any(r.get("ratingStatus") == "indisponivel" for r in ratings):
+            self.warnings.add(f"«{term}»: notas da IA indisponíveis em parte da base de entrada.")
+        funnel.apply(items, ratings)
+
     def start_lexical(self) -> None:
         st = self.st
         if self.do_lex:
@@ -291,26 +321,21 @@ class LexicalSteps:
     def form_items(self, src: dict[str, Any], seen_rows: set[int]) -> list[dict[str, Any]]:
         """Parágrafos das formas do Thesaurus nesta obra (os que o termo não trouxe), já com nota e aspecto: as do
         núcleo (variantes, siglas) e as da Família e da Vizinhança, marcadas pela camada."""
-        groups = [("nucleo", self.forms_future.result() if self.forms_future else [], FUNNEL_EXTRA)]
+        core = self.forms_future.result() if self.forms_future else []
+        expanded = {}
         layers = self.layer_future
         if layers is not None:
             try:
-                groups += [(x, forms, LAYER_EXTRA) for x, forms in layers.result().items()]
+                expanded = dict(layers.result())
             except Exception:  # noqa: BLE001 — sem as camadas, segue o núcleo
                 log.warning("Camadas do léxico indisponíveis", exc_info=True)
-        if rare.field_on(self.st):
-            groups.append(("familia", self.sisters_strong(), LAYER_EXTRA))
         info = self.rare_info()
         syn = [x["form"] for x in info.get("synonyms") or []]
-        if syn:
-            groups.append(("sinonimos", syn, LAYER_EXTRA))
+        groups = self.form_groups(core, expanded, syn, self.sisters_strong() if rare.field_on(self.st) else None)
         items = self.collect_source_extras(
             src, self.term, groups, seen_rows, sem_rows=info.get("semantic") or [], pats=self.pats,
         )
-        if not items:
-            return []
-        funnel.apply(items, funnel.rate_and_tag(self.focused(self.sense_ready()), explain_questions(self.term, items),
-                                                [clusters.item_text(it) for it in items], aspects=False))
+        self.rate_concept_items(self.term, items)
         return items
 
 
@@ -352,19 +377,48 @@ class LexicalSteps:
         # 1.4.196: na relação, a base de entrada é a da relação (relation_job): a lista da aba fica na ordem da busca,
         # sem pagar a Decisions por notas que ninguém lê
         rate = bool(items) and not (self.parts and self.multi_mode == "relation")
-        ratings = (funnel.rate_and_tag(rate_base, EXPLAIN_Q.format(term=label), [clusters.item_text(it) for it in items],
-                                       aspects=False) if rate else [])
-        if ratings is None:
-            self.warnings.add("Busca léxica: notas da IA indisponíveis em parte das obras — nelas, os trechos seguem "
-                              "a ordem BM25 e os cards leem os primeiros.")
-        funnel.apply(items, ratings)
+        if rate:
+            items = self.rate_source_candidates(items, rate_base, label, take)
         shown = items
-        if self.explain and ratings:
+        if self.explain and rate:
             # nota da IA primeiro; empate (ou recusa) resolvido pela posição no BM25
             shown = sorted(items, key=lambda it: (-(it.get("relevance") or 0), it["rank"]))
             for rank, it in enumerate(shown, start=1):
                 it["rank"] = rank
         return data, shown[:take], shown[take:take * 3], items
+
+
+    @ms.decision_stage("busca.relevancia", budget=12)
+    def rate_source_candidates(self, items: list[dict[str, Any]], sense: str, term: str, take: int) -> list[dict[str, Any]]:
+        """Avalia a primeira faixa BM25 e os destaques. Amplia só quando a obra ficou pouco coberta."""
+        if not items:
+            return []
+        goal = max(take * 3, math.ceil(int(self.st.get("aiCanon", DEFAULTS["aiCanon"])) / max(1, len(self.lex_srcs))))
+        size = max(40, min(120, goal * 2)) if self.st.get("adaptiveDecisions", True) else len(items)
+        cut = max(float(self.st.get("aiCanonCut", DEFAULTS["aiCanonCut"])), funnel.MENTION_FLOOR) / 10
+        known_rows = set()
+        unique = []
+        for item in items:
+            if item["row"] not in known_rows:
+                known_rows.add(item["row"])
+                unique.append(item)
+        first = unique[:size]
+        protected = [it for it in unique[size:] if it.get("beyondTop") or funnel.is_formula(it.get("text") or "", term)][:BEYOND_TAKE]
+        protected_rows = {it["row"] for it in protected}
+        rest = [it for it in unique[size:] if it["row"] not in protected_rows]
+        selected: list[dict[str, Any]] = []
+        eligible = 0
+        for group in (first + protected, *(rest[i:i + size] for i in range(0, len(rest), size))):
+            ratings = funnel.rate_and_tag(sense, EXPLAIN_Q.format(term=term), [clusters.item_text(it) for it in group],
+                                          aspects=False)
+            funnel.apply(group, ratings)
+            selected.extend(group)
+            eligible += sum((it.get("relevance") or 0) >= cut for it in group)
+            if not ratings or any(r.get("ratingStatus") == "indisponivel" for r in ratings):
+                self.warnings.add(f"«{term}»: notas indisponíveis em parte da busca léxica.")
+            if eligible >= goal or not ratings or all(r.get("ratingStatus") == "indisponivel" for r in ratings):
+                break
+        return sorted(selected, key=lambda it: it["rank"])
 
 
     def fetch(self, src: dict[str, Any]) -> dict[str, Any]:

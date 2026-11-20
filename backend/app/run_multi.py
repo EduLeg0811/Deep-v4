@@ -5,23 +5,197 @@ import json
 import re
 import time
 from concurrent.futures import Future
-from typing import Any
+from typing import Any, Callable
 
-from . import bases, bloco, blocos_run, tematica, bridge, cards as cards_mod, clusters, durations, funnel, orchestrator, rare as rare_mod
-from . import mainserver as ms
+from . import bases, bloco, blocos_run, tematica, bridge, cards as cards_mod, clusters, durations, evidence, funnel, orchestrator, rare as rare_mod
+from . import interpret, mainserver as ms
+from .citations import CITE_RE, ids_in, prompt_ids, verify
 from .config import DEFAULTS
-from .prompts import (RELACAO_SCHEMA, RELACAO_SYSTEM, blocos_markdown, canon_system, plan_focus,
+from .prompts import (FOCO_SCHEMA, RELACAO_SCHEMA, RELACAO_SYSTEM, blocos_markdown, canon_system, plan_focus,
                       relacao_blocos, relacao_definition, relacao_user, with_citations)
+from .prompts_multi import RELACAO_BLOCOS, _first_sentence
 from .encyclopedia import ec_index
 from .rerank import _concept_blocks, sense_input
 from .run_concept import public_base
-from .run_common import (CARD_PART, _form_pats, by_source as concept_sources, _matched_form, _unlabeled, EC_INDEXES, FAMILY_MAX, FUNNEL_EXTRA, LAYER_EXTRA, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
-                         REL_DEF_ASPECTS, REL_DEF_PREF_MIN, REL_DEF_Q, REL_Q, REL_Q_PLAN, REL_SEM_WAIT, SECTIONS_MULTI_TYPICAL_MS, TABLES_SHARE, TABLES_TYPICAL_MS, bank_entries, definologia_entry,
+from .run_common import (CARD_PART, _form_pats, by_source as concept_sources, _matched_form, _unlabeled, EC_INDEXES, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
+                         REL_DEF_ASPECTS, REL_DEF_PREF_MIN, REL_DEF_Q, REL_Q, REL_Q_PLAN, REL_SEM_WAIT, SECTIONS_MULTI_TYPICAL_MS, TABLES_SHARE, bank_entries, definologia_entry,
                          log, reading_of, thesaurus_funnel_forms)
-from .steps import (_cache_mode, _checked, _comparison_tables, _entries_text, _find_definologia, _lexical_item,
-                    _module_payload, _pretty_label, _semantic_as_sources, Cancelled, explain_questions, card_model,
+from .steps import (_cache_mode, _comparison_tables, _entries_text, _find_definologia, _lexical_item,
+                    _module_payload, _pretty_label, _semantic_as_sources, Cancelled, card_model,
                     lexical_query, pair_verbetes)
+from .thesaurus.text import is_stopword
 from .textutil import contains_term, is_boolean, norm, plain, term_regexes
+
+
+def _question_queries(anchors: tuple[str, ...], question: str, forms: dict[str, str]) -> list[str]:
+    own = set(norm(" ".join(anchors)).split())
+    words = re.findall(r"[^\W\d_]+", norm(question))
+    stems = list(dict.fromkeys(word[:6] + "*" for word in words
+                              if len(word) >= 6 and word not in own and not is_stopword(word)))[:5]
+    if not anchors or not stems:
+        return []
+    prefix = " & ".join(forms[part] for part in anchors) + " & "
+    pairs = [prefix + a + " & " + b for a, b in zip(stems, stems[1:])]
+    return [*pairs, prefix + "(" + " | ".join(stems) + ")"]
+
+
+def _checked_answers(raw: list[dict[str, Any]], questions: dict[str, str], scope: set[str], texts: dict[str, str],
+                     scoped: dict[str, set[str]]) -> dict[str, list[dict[str, Any]]]:
+    answers: dict[str, list[list[dict[str, Any]]]] = {}
+    for item in raw:
+        if item.get("id") in questions:
+            answers.setdefault(item["id"], []).append(item.get("afirmacoes") or [])
+    inputs: list[tuple[str, list[str]]] = []
+    prompts = []
+    groups = {}
+    for cid, question in questions.items():
+        start = len(inputs)
+        supplied = answers.get(cid, [])
+        for item in supplied[0] if len(supplied) == 1 else []:
+            text = CITE_RE.sub("", str(item.get("texto") or "")).strip()
+            if text:
+                allowed = scoped.get(cid, scope)
+                refs = list(dict.fromkeys(ref for ref in (item.get("fontes") or []) if ref in allowed))
+                inputs.append((f"{text} [{', '.join(refs)}]" if refs else text, refs))
+                prompts.append(question)
+        groups[cid] = slice(start, len(inputs))
+    checked = evidence.check_texts(inputs, texts, prompts=prompts, joint=True, whole=True,
+                                   stage="relacao.perguntas.sustentacao")
+    return {cid: checked[span] for cid, span in groups.items()}
+
+
+AnswerReview = Callable[[dict[str, str], dict[str, str]], list[dict[str, Any]]]
+
+
+def _relation_answers(raw: list[dict[str, Any]], questions: dict[str, str], scope: set[str],
+                      texts: dict[str, str], *, scoped: dict[str, set[str]] | None = None,
+                      omitted: dict[str, list[str]] | None = None, review: AnswerReview | None = None) -> dict[str, Any]:
+    scoped = scoped or {}
+    units_by_q = _checked_answers(raw, questions, scope, texts, scoped)
+    bodies = {cid: " ".join(row["text"] for row in units if row["text"]) for cid, units in units_by_q.items()}
+    assessed = {cid for cid in questions if review is not None or cid in scoped}
+    coverage = _answer_coverage(questions, bodies, assessed)
+    retry = {cid: question for cid, question in questions.items()
+             if review is not None and scoped.get(cid, scope) and coverage.get(cid) is not True}
+    if retry and review is not None:
+        with_candidates = _checked_answers(review(retry, bodies), retry, scope, texts, scoped)
+        combined = {}
+        for cid, rows in with_candidates.items():
+            existing = {norm(CITE_RE.sub("", row["text"])) for row in units_by_q[cid] if row["text"]}
+            added = []
+            for row in rows:
+                key = norm(CITE_RE.sub("", row["text"]))
+                if key and key not in existing:
+                    existing.add(key)
+                    added.append(row)
+            if added:
+                units_by_q[cid] = [*added, *units_by_q[cid]]
+                combined[cid] = " ".join(row["text"] for row in units_by_q[cid] if row["text"])
+        bodies.update(combined)
+        coverage.update(_answer_coverage(questions, combined, set(combined)))
+    items = []
+    for cid, question in questions.items():
+        units = units_by_q[cid]
+        body = bodies[cid]
+        refs = sorted(ids_in(body))
+        status = evidence.publication_state(units)
+        missing = (omitted or {}).get(cid, [])
+        if not body:
+            body = "A resposta não pôde ser confirmada nos trechos selecionados."
+        elif coverage.get(cid) is True and not missing:
+            status = "respondida"
+        elif status == "parcial" or coverage.get(cid) is False or missing:
+            status = "parcial"
+            body += " *Os trechos sustentam apenas parte da resposta.*"
+        elif cid in assessed and coverage.get(cid) is None:
+            status = "parcial"
+            body += " *A cobertura integral desta pergunta não pôde ser confirmada.*"
+        if missing:
+            body += " Alvos fora do limite desta pergunta: " + ", ".join(missing) + "."
+        items.append({"titulo": question, "texto": body, "tipo": "descricao", "origem": "relacao", "citacoes": refs,
+                      "estado": status})
+    return {"bloco": "perguntas", "nome": "Respostas às perguntas da pesquisa", "itens": items,
+            "base": sorted(scope), "fraca": False, "origens": ["relacao"], "meta": {}}
+
+
+def _answer_coverage(questions: dict[str, str], bodies: dict[str, str], assessed: set[str]) -> dict[str, bool]:
+    checks = [{"type": "predicate", "name": cid, "instructions": f"Pergunta: {questions[cid]}\nResposta: {bodies[cid]}"}
+              for cid in questions if cid in assessed and bodies.get(cid)]
+    if not checks:
+        return {}
+    try:
+        with ms.decision_stage("relacao.perguntas.cobertura"):
+            verdicts = ms.decide("Responda sim se a resposta cobre todas as partes expressas da pergunta. "
+                                 "Dê atenção à conclusão pedida, aos lados da comparação e às condições. "
+                                 "Ignore detalhes que não foram solicitados. A sustentação foi verificada.", checks)
+    except Exception:
+        ms.check_cancelled()
+        return {}
+    return {v["name"]: v["probability"] >= 0.8 for v in verdicts if v.get("type") == "predicate"
+            and v.get("name") in assessed and isinstance(v.get("probability"), (int, float))
+            and (v["probability"] >= 0.8 or v["probability"] <= 0.2)}
+
+
+def _relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: set[str],
+                       texts: dict[str, str], questions: dict[str, str] | None = None, *,
+                       scoped: dict[str, set[str]] | None = None,
+                       omitted: dict[str, list[str]] | None = None,
+                       review: AnswerReview | None = None) -> tuple[str, dict[str, Any], dict[str, Any]]:
+    estado = data.get("estado")
+    if estado not in ("documentada", "inferida") or (estado == "documentada" and not rel_ids):
+        estado = "insuficiente"
+    diretos = set(rel_ids)
+    relacionais = diretos if estado == "documentada" else individuais if estado == "inferida" else set()
+    definition = data.get("definologia") or {}
+    vetted: dict[str, Any] = {"definologia": {"relacao": "", "nomes": "", "conceitos": []}}
+    pending: list[tuple[dict[str, Any], str, str, set[str]]] = []
+    inferred: list[tuple[dict[str, Any], str, str, set[str]]] = []
+    checked_relation = []
+
+    def enqueue(target: dict[str, Any], key: str, text: Any, scope: set[str], infer: bool = False) -> None:
+        if isinstance(text, str) and text.strip() and scope:
+            (inferred if infer else pending).append((target, key, text, scope))
+
+    if estado == "documentada":
+        for key in ("relacao", "nomes"):
+            enqueue(vetted["definologia"], key, definition.get(key), diretos)
+    for item in definition.get("conceitos") or []:
+        part = {"conceito": item.get("conceito"), "texto": ""}
+        enqueue(part, "texto", item.get("texto"), individuais)
+        vetted["definologia"]["conceitos"].append(part)
+    scopes = {}
+    for bid, _, label, _ in RELACAO_BLOCOS:
+        scope = individuais if bid == "distincoes" else relacionais
+        scopes[bid] = sorted(scope)
+        raw = data.get(bid) or []
+        vetted[bid] = []
+        for item in ([raw] if isinstance(raw, dict) else raw)[:{"natureza": 1, "contatos": 6, "estudo": 4}.get(bid)]:
+            row = {label: item.get(label), "texto": ""}
+            enqueue(row, "texto", item.get("texto"), scope, estado == "inferida" and bid != "distincoes")
+            vetted[bid].append(row)
+    for queue, is_inference in ((pending, False), (inferred, True)):
+        if queue:
+            inputs = [verify(text, scope)[:2] for _, _, text, scope in queue]
+            for (target, key, _, _), result in zip(queue, evidence.check_texts(
+                    inputs, texts, inference=is_inference, stage="relacao.sustentacao")):
+                target[key] = result["text"]
+                if (target is vetted["definologia"] and key == "relacao") or any(
+                        target is row for bid in ("natureza", "contatos") for row in vetted[bid]):
+                    checked_relation.append(result)
+    blocks = relacao_blocos(vetted, bases=scopes)
+    if not (vetted["definologia"]["relacao"] or blocks.get("natureza") or blocks.get("contatos")):
+        estado = "indisponivel" if evidence.publication_state(checked_relation) == "indisponivel" else "insuficiente"
+        blocks.pop("estudo", None)
+        vetted["definologia"]["nomes"] = ""
+    editorial = relacao_definition(vetted) or {"text": "", "parts": []}
+    if estado == "documentada" and not editorial["text"] and blocks.get("natureza"):
+        editorial["resumo"] = _first_sentence(blocks["natureza"]["itens"][0]["texto"])
+    if questions:
+        scope = individuais | diretos | set().union(*(scoped or {}).values())
+        answers = _relation_answers(data.get("respostas") or [], questions, scope, texts, scoped=scoped, omitted=omitted,
+                                    review=review)
+        blocks = {"perguntas": answers, **blocks}
+    return estado, blocks, editorial
 
 
 def shared_canon(slots: list[dict[str, Any]]) -> None:
@@ -163,7 +337,6 @@ class MultiSteps:
         vez, numa escala só."""
         st = self.st
         part_q = lexical_query(part, part, st)[0]
-        part_pats = term_regexes(part)
         boolean = is_boolean(part_q)
         field = rare_mod.field_on(st) and not boolean
         self.handoffs.get("notas", "")
@@ -171,16 +344,11 @@ class MultiSteps:
 
         def one(src: dict[str, Any]) -> list[funnel.Entry]:
             try:
-                if boolean:
-                    rows = ms.boolean_search(part_q, src["indexId"], self.ai_pool_n).get("results") or []
-                else:
-                    rows = ms.occurrences(part_q, src["indexId"], self.ai_pool_n, "bm25").get("results") or []
+                _, _, _, items = self.run_query(src, part_q, part, self.n)
             except Exception:  # noqa: BLE001 — o dossiê segue com as demais obras
                 log.warning("Trechos de %r em %s indisponíveis", part, src["indexId"], exc_info=True)
                 return []
             label = _pretty_label(src["label"])
-            items = [{**_lexical_item(row, k, part_pats), "form": part} for k, row in enumerate(rows, start=1)]
-            clusters.enrich_items(src["indexId"], items, st=st)
             return [{"source": label, "indexId": src["indexId"], "item": it} for it in items]
 
         if lexical or self.lex_srcs:
@@ -205,8 +373,7 @@ class MultiSteps:
             for x in LAYER_KINDS
         } if field else {}
         syn = [x for x in self.concept_synonyms(part) if norm(x["form"]) not in have and norm(x["form"]) not in off] if not boolean else []
-        groups = [("nucleo", forms, FUNNEL_EXTRA), *((x, fs, LAYER_EXTRA) for x, fs in layers.items()),
-                  ("sinonimos", [x["form"] for x in syn], LAYER_EXTRA)]
+        groups = self.form_groups(forms, layers, [x["form"] for x in syn])
         more: list[funnel.Entry] = []
         if any(fs for _, fs, _ in groups):
             def extra(src: dict[str, Any]) -> list[funnel.Entry]:
@@ -221,20 +388,11 @@ class MultiSteps:
         # léxica não trouxe
         sem = self.semantic_entries(rare_mod.semantic(part, (self.plan or {}).get("intencao") or "", ids), part, part) if field else []
         sem += self.relation_semantic({p: self.relation_forms(p) for p in self.parts})[1].get(part, [])
-        seen_keys = {self.row_key(e) for e in entries + more}
-        for e in sem:
-            if (k := self.row_key(e)) not in seen_keys:
-                seen_keys.add(k)
-                more.append(e)
-        entries = entries + more
-        from . import clusters
-        unrated = [e for e in entries if e["item"].get("relevance") is None and "aspects" not in e["item"]]
-        ratings = funnel.rate_and_tag(self.sense_ready(), explain_questions(part, [e["item"] for e in unrated]),
-                                      [clusters.item_text(e["item"]) for e in unrated], aspects=False) if unrated else []
-        if ratings is None:
-            self.warnings.add(f"«{part}»: notas da IA indisponíveis — o dossiê e as seções leem os primeiros trechos da busca.")
-        funnel.apply([e["item"] for e in unrated], ratings)
-        return {"entries": entries, "more": len(more), "forms": forms + [f for fs in layers.values() for f in fs],
+        candidates = self.merge_concept_candidates(entries, more, sem)
+        self.rate_concept_items(part, [e["item"] for e in candidates
+                                       if e["item"].get("relevance") is None and "aspects" not in e["item"]
+                                       and not e["item"].get("ratingStatus")])
+        return {"entries": candidates, "more": len(candidates) - len(entries), "forms": forms + [f for fs in layers.values() for f in fs],
                 "syn": syn}
 
 
@@ -459,6 +617,33 @@ class MultiSteps:
         return out
 
 
+    def question_sources(self, queries: list[str]) -> dict[str, list[funnel.Entry]]:
+        """Busca curta por subpergunta, com cota distribuída entre as obras."""
+        queries = list(dict.fromkeys(filter(None, queries)))
+        if not queries:
+            return {}
+
+        def read(task) -> list[funnel.Entry]:
+            query, src = task
+            try:
+                rows = ms.boolean_search(query, src["indexId"], 4).get("results") or []
+            except Exception:
+                ms.check_cancelled()
+                self.warnings.add(f"Busca por subpergunta indisponível em {_pretty_label(src['label'])}.")
+                return []
+            pats = term_regexes(query)
+            return [{"source": _pretty_label(src["label"]), "indexId": src["indexId"],
+                     "item": _lexical_item(row, i, pats)} for i, row in enumerate(rows, 1)]
+
+        tasks = [(query, src) for query in queries for src in self.search_ids]
+        with ms.ContextPool(max_workers=6) as pool:
+            hits = iter(pool.map(read, tasks))
+            out = {}
+            for query in queries:
+                by_source = [next(hits) for _ in self.search_ids]
+                out[query] = [rows[i] for i in range(4) for rows in by_source if i < len(rows)][:10]
+        return out
+
     def relation_job(self) -> None:
         job, st, parts, bank, r = self.job, self.st, self.parts, self.bank, self.r
         per_src = int(st["lexicalPerSource"])
@@ -467,6 +652,9 @@ class MultiSteps:
         entries: list[funnel.Entry] = []  # os parágrafos que reúnem os conceitos (a relação)
         singles: dict[str, list[funnel.Entry]] = {p: [] for p in parts}  # os que têm um conceito só (a definição dele)
         try:
+            plan = self.plan or {}
+            question_groups = interpret.question_groups(plan)
+            scoped_only = interpret.scoped_only(plan)
             # a busca ampla: cada conceito com as suas formas do Thesaurus; os parágrafos com todos eles (E) mostram a
             # relação, os com um só dão a definição e as características daquele conceito
             forms = {p: self.relation_forms(p) for p in parts}
@@ -484,7 +672,7 @@ class MultiSteps:
             rel_q = " & ".join(groups.values())
             rel_pats = term_regexes(" | ".join(groups.values()))
             exact = {p: term_regexes(p) for p in parts}
-            rel["query"] = rel_q
+            rel["query"] = self.lex_query if scoped_only else rel_q
             if any(len(fs) > 1 for fs in forms.values()):
                 rel["forms"] = {p: fs[1:] for p, fs in forms.items()}
 
@@ -518,6 +706,10 @@ class MultiSteps:
 
             def one(src: dict[str, Any]) -> dict[str, Any] | None:
                 label = _pretty_label(src["label"])
+                if scoped_only:
+                    if self.multi_mode != "each":
+                        alone(src, label, set())
+                    return None
                 try:
                     data = ms.boolean_search(rel_q, src["indexId"], max(per_src * 3, self.ai_pool_n))
                 except Exception:  # noqa: BLE001 — a relação segue com as demais obras
@@ -544,7 +736,7 @@ class MultiSteps:
             with_ec = any(src["indexId"] in EC_INDEXES for src in self.search_ids)
             ec = ec_index(self.selected)  # a divisão escolhida (só Waldo Vieira, só os demais autores ou a inteira)
             with ms.ContextPool(max_workers=6) as ex:
-                pair_fut = ex.submit(pair_verbetes, parts, ec) if with_ec else None
+                pair_fut = ex.submit(pair_verbetes, parts, ec) if with_ec and not scoped_only else None
                 verb_futs = [ex.submit(self.concept_verbete, p) for p in parts]  # o verbete de cada conceito
                 # o conceito raro: também os trechos da busca semântica dele (a nota da IA decide)
                 # a busca semântica de cada conceito: estudando a ideia, de todos; só o termo, de nenhum (em «cada um»,
@@ -572,7 +764,7 @@ class MultiSteps:
             pair_rowset = {(e["indexId"], e["item"]["row"]) for e in pair}
             entries = pair + [e for e in entries if e["item"].get("id") not in pair_ids
                               and (e["indexId"], e["item"]["row"]) not in pair_rowset]
-            sem_rel, sem_one = self.relation_semantic(forms)
+            sem_rel, sem_one = ([], {}) if scoped_only else self.relation_semantic(forms)
             entries += sem_rel
             if self.multi_mode == "each":
                 # os parágrafos de um conceito só são os da base de entrada dele (lote 4: a mesma do conceito, com as
@@ -633,7 +825,7 @@ class MultiSteps:
             k_rel, k_def = cards_mod.card("relacao").maximo, cards_mod.RELACAO_DEFS
 
             def passing(es: list[funnel.Entry]) -> list[funnel.Entry]:
-                return [e for e in es if (s := funnel.score10(e)) is None or s >= floor]
+                return [e for e in funnel.available_candidates(es) if (s := funnel.score10(e)) is None or s >= floor]
 
             # «cada um» (lote 3): a definição de cada conceito sai da canônica dele (os mesmos [T#] da aba do conceito);
             # sem ela (erro), da base de entrada, como antes
@@ -696,6 +888,15 @@ class MultiSteps:
             # 1.4.196: a relação numera depois das canônicas dos conceitos («cada um», esperadas acima), numa ordem
             # fixa; com ela, o glossário de cada conceito ganha os seus números (os mesmos, se o conceito já os deu)
             r["glossary"]["context"] = self.glossary_cited()
+            question_scopes = (self.plan or {}).get("escopos") or {}
+            original_questions = list(plan.get("perguntas") or [])
+            requested = {f"q{i}": question for i, question in enumerate(original_questions, 1)}
+            anchors = {cid: tuple(p for p in parts if p in spec["alvos"]) for cid, spec in question_scopes.items()
+                       if question_groups and cid in requested}
+            group_queries = {group: " & ".join(groups[p] for p in group) for group in question_groups if len(group) > 1}
+            specific = {cid: _question_queries(group, requested[cid], groups) for cid, group in anchors.items()}
+            scoped_rows = self.question_sources([*group_queries.values(), *(q for queries in specific.values() for q in queries)])
+            omitted = {cid: row["omitidos"] for cid, row in question_scopes.items() if row["omitidos"]}
             ids: list[str] = []
             def_text = _entries_text(pinned + defs, bank, ids_out=ids)
             nucleo_text = "\n\n".join(f"«{p}» (núcleo dos blocos):\n{blocos_run.nucleo_material(nuc[p])}"
@@ -703,6 +904,29 @@ class MultiSteps:
             defs_llm = "\n\n".join(x for x in (def_text, nucleo_text) if x)
             rel_text = _entries_text(relation, bank, ids_out=ids)
             _entries_text(rest, bank, ids_out=ids)  # o resto da canônica da relação: numerado, fora da base do card
+            known_rows = {self.row_key(e): cid for e, cid in zip(chosen + rest, ids)}
+            extra_entries: list[funnel.Entry] = []
+            scoped_ids: dict[str, set[str]] = {}
+            gl = dict(_concept_blocks(r["glossary"]["context"], parts))
+            for key, group in anchors.items():
+                if not group:
+                    continue
+                own = {self.row_key(e) for p in group for e in singles[p]}
+                selected = [cid for e, cid in zip(pinned + defs, ids)
+                            if e["item"].get("concept") in group or self.row_key(e) in own]
+                related = scoped_rows.get(group_queries.get(group, ""), [])
+                concentrated = [scoped_rows[q] for q in specific[key][:-1]]
+                focused = [rows[i] for i in range(3) for rows in concentrated if i < len(rows)]
+                if specific[key]:
+                    focused += scoped_rows[specific[key][-1]][:5]
+                for entry in [*focused, *related[:6], *(e for p in group for e in singles[p][:2])]:
+                    key_row = self.row_key(entry)
+                    if key_row not in known_rows:
+                        extra_entries.append(entry)
+                        _entries_text([entry], bank, ids_out=ids)
+                        known_rows[key_row] = ids[-1]
+                    selected.append(known_rows[key_row])
+                scoped_ids[key] = set(filter(None, selected)) | prompt_ids("\n".join(gl.get(p, "") for p in group))
             self.handoffs.put(bases.CANONICA, bases.RELACAO, {"entries": chosen})  # as vitrines da relação a leem
             self.canon_numbered()  # a base da relação está numerada: com todas, o banco é selado
             excerpts = rel_text
@@ -715,17 +939,27 @@ class MultiSteps:
                      "relation": len(relation), "relationCandidates": len(entries),
                      **({"relationCanon": len(rel_canon)} if self.multi_mode == "each" else {})}
             each = self.multi_mode == "each"
-            rel["canon"] = self.relation_base(" e ".join(parts), chosen + rest, ids, rated_all, len(pinned), floor,
+            rel["canon"] = self.relation_base(" e ".join(parts), chosen + rest + extra_entries, ids, rated_all, len(pinned), floor,
                                               stats, bases.size(st) if each else k_rel + len(parts) * k_def, cut,
                                               card=chosen if each else None, twins=twins)
             # as perguntas do Orquestrador: cada uma recebe, entre os trechos da base, os que a respondem
-            questions = list(self.tab("perguntas").get("lista") or [])
-            qmap = funnel.question_map(rel_in, questions, chosen, ids) if questions else []
+            questions = original_questions or list(self.tab("perguntas").get("lista") or [])
+            if scoped_ids:
+                eligible = {i: scoped_ids[cid] for i, cid in enumerate(requested) if cid in scoped_ids}
+                qmap = funnel.question_map(rel_in, questions, chosen + rest + extra_entries, ids, eligible=eligible)
+            else:
+                qmap = funnel.question_map(rel_in, questions, chosen, ids) if questions else []
             if qmap is None:
                 self.warnings.add("Relação: notas por pergunta indisponíveis — o card leu as perguntas sem os trechos de cada uma.")
                 qmap = []
-            if qmap:
+            if scoped_ids:
+                rel["perguntas"] = [{"pergunta": question, "alvos": question_scopes.get(cid, {}).get("alvos", []),
+                                     "omitidos": omitted.get(cid, []),
+                                     "ids": (qmap[i]["ids"] if qmap else sorted(scoped_ids.get(cid, set())))}
+                                    for i, (cid, question) in enumerate(requested.items())]
+            elif qmap:
                 rel["perguntas"] = [{"pergunta": x["pergunta"], "ids": x["ids"]} for x in qmap]
+            if qmap:
                 funnel.mark_questions(rel["canon"], qmap)
             pair = pair_in
             # a definição literal de cada conceito: o verbete homônimo ou, sem ele, a principal do glossário
@@ -738,12 +972,14 @@ class MultiSteps:
                               "relation": len(relation), **({"pair": len(pair)} if pair else {})}
             # as tabelas leem o mesmo: a definição de cada conceito e os parágrafos da relação
             self.rel_excerpts = f"{def_text}\n\n{rel_text}" if def_text and rel_text else rel_text or def_text
-            inferred = not relation and bool(defs_llm)
-            if inferred:
-                rel["inferred"] = True
-            if not excerpts and not inferred:
+            inferred = not scoped_only and not relation and bool(defs_llm)
+            rel["estado"] = "insuficiente"
+            scoped_texts = {item["id"]: item["text"] for item in bank.export(set().union(*scoped_ids.values()))
+                            if item.get("text")}
+            if not excerpts and not inferred and not scoped_texts:
                 rel["aviso"] = ("Nenhum parágrafo das obras selecionadas reúne " + names
                                      + ". Os conceitos aparecem separados; veja o que cada um diz nas abas ao lado.")
+                _, rel["blocos"], _ = _relacao_verificada({}, [], set(), {}, requested, omitted=omitted)
             else:
                 n_def = len(pinned) + len(defs)
                 rel_ids = ids[n_def:n_def + len(relation)]
@@ -752,25 +988,87 @@ class MultiSteps:
                     """`instr`: uma instrução a mais (o card refeito)."""
                     model, effort = card_model("relacao", st)
                     dossie_defs = "" if usa_nucleo else "\n\n".join(f"«{p}»: {n}" for p, n in self._nucleos(False).items())
+                    direct_questions = []
+                    offered = {}
+                    for i, (cid, question) in enumerate(requested.items()):
+                        lines = [f"{cid}: {question}"]
+                        if cid in scoped_ids:
+                            lines.append("Alvos desta pergunta: " + ", ".join(question_scopes[cid]["alvos"]))
+                            preferred = qmap[i]["ids"] if qmap else []
+                            refs = list(dict.fromkeys([*preferred, *sorted(scoped_ids[cid], key=lambda ref: int(ref[1:]))]))[:16]
+                            offered[cid] = set(refs) & scoped_texts.keys()
+                            lines.extend(f"[{ref}] {scoped_texts[ref]}" for ref in refs if ref in scoped_texts)
+                        direct_questions.append("\n".join(lines))
                     text = ms.llm(
                         with_citations(RELACAO_SYSTEM, True),
                         relacao_user(parts, r["glossary"]["context"], excerpts,
-                                     focus=plan_focus({**self.plan, "perguntas": questions} if self.plan and questions
-                                                      else self.plan, st.get("porteiraTyped") or ""),
+                                     focus=plan_focus(self.plan, st.get("porteiraTyped") or ""),
                                      questions=funnel.questions_text(qmap),
                                      pair=[e["item"]["title"] for e in pair], definition=definition,
                                      definitions=defs_llm, inferred=inferred,
-                                     dossie_defs=dossie_defs) + (f"\n\nINSTRUÇÃO: {instr}" if instr else ""),
+                                     dossie_defs=dossie_defs) + (
+                                         "\n\nPERGUNTAS PARA RESPONDER DIRETAMENTE:\n"
+                                         + ("Use as fontes listadas para cada pergunta que tem alvos próprios.\n" if scoped_ids else "")
+                                         + ("Há grupos independentes de alvos. Preencha as respostas por pergunta e deixe a relação geral como insuficiente.\n" if scoped_only else "")
+                                         + "\n\n".join(direct_questions) if requested else ""
+                                     ) + (f"\n\nINSTRUÇÃO: {instr}" if instr else ""),
                         model=model, effort=effort, verbosity="medium",
                         rag=False, trace=self.tagged("relacao"), hedge_after=60, response_schema=RELACAO_SCHEMA,
                         cache=_cache_mode(st))
-                    data = json.loads(text)
-                    rel["blocos"] = relacao_blocos(data, lambda t: _checked(t, bank)[0], rel_ids)
-                    d = relacao_definition(data)
-                    if d:  # a relação por inteiro e cada conceito: abre a Compreensão
-                        rel["definologia"].update(text=_checked(d["text"], bank)[0],
-                                                  parts=[{**x, "text": _checked(x["text"], bank)[0]} for x in d["parts"]],
-                                                  **({"names": d["names"]} if d.get("names") else {}))
+                    individuais = set(ids[:n_def]) | prompt_ids("\n".join([defs_llm, dossie_defs, r["glossary"]["context"]]))
+                    texts = {item["id"]: item["text"] for item in bank.export(individuais | set(rel_ids))
+                             if item.get("text")}
+                    texts.update(scoped_texts)
+
+                    def review(missing: dict[str, str], previous: dict[str, str]) -> list[dict[str, Any]]:
+                        packet = []
+                        for i, cid in enumerate(requested):
+                            if cid not in missing:
+                                continue
+                            allowed = offered.get(cid, individuais | set(rel_ids))
+                            preferred = qmap[i]["ids"] if qmap else []
+                            priority = dict.fromkeys([*ids[:len(pinned)], *preferred, *sorted(allowed, key=lambda ref: int(ref[1:]))])
+                            refs = [ref for ref in priority if ref in allowed and ref in texts][:16]
+                            packet.append(f"{cid}: {missing[cid]}\nAlvos: {', '.join(question_scopes.get(cid, {}).get('alvos', []))}"
+                                          f"\nResposta já conferida: {previous[cid] or '(vazia)'}\n"
+                                          + "\n".join(f"[{ref}] {texts[ref]}" for ref in refs))
+                        try:
+                            revised = ms.llm(
+                                "Complete apenas as perguntas indicadas usando os trechos de cada uma. "
+                                "Enuncie primeiro a conclusão positiva que o trecho afirma, em uma unidade própria. "
+                                "Se há alternativas, declare em unidade separada qualquer exclusão, só com apoio explícito. "
+                                "Para critérios de classificação ou definições, cite literalmente a oração que dá o critério, "
+                                "com uma atribuição ao corpus. Use uma única afirmação por item. A resposta conferida "
+                                "será preservada, portanto entregue só o que falta. "
+                                "Cite os IDs apenas no campo fontes. Use lista vazia quando as fontes não respondem ao pedido.",
+                                "\n\n".join(packet), model=model, effort=effort, verbosity="low", rag=False,
+                                trace=self.tagged("relacao"), hedge_after=None, response_schema=FOCO_SCHEMA, cache=_cache_mode(st),
+                            )
+                            return json.loads(revised).get("respostas") or []
+                        except Cancelled:
+                            raise
+                        except Exception:
+                            ms.check_cancelled()
+                            log.warning("Revisão das respostas da Relação indisponível.", exc_info=True)
+                            return []
+
+                    estado, blocks, definitions = _relacao_verificada(
+                        json.loads(text), rel_ids, individuais, texts, requested,
+                        scoped=offered, omitted=omitted, review=review if question_scopes else None)
+                    rel.update(estado=estado, inferred=estado == "inferida", blocos=blocks)
+                    rel["definologia"].pop("names", None)
+                    rel["definologia"].pop("resumo", None)
+                    rel["definologia"].update(definitions)
+                    if scoped_only:
+                        rel["aviso"] = "As fontes e conclusões são apresentadas para cada conjunto de alvos nas respostas às perguntas."
+                    elif estado == "insuficiente":
+                        rel["aviso"] = "Não foi possível sustentar uma relação entre os conceitos com os trechos selecionados."
+                    elif estado == "indisponivel":
+                        rel["aviso"] = "A relação entre os conceitos não pôde ser verificada."
+                    elif estado == "inferida":
+                        rel["aviso"] = "A relação é uma inferência que parte dos trechos sobre cada conceito."
+                    else:
+                        rel.pop("aviso", None)
                 # o card da Relação pelo executor (cards.py: tempo, estado e conferências; mínimo do registro)
                 self.rel_redo = write
                 cards_mod.execute(self, "relacao", write,
@@ -778,6 +1076,7 @@ class MultiSteps:
                                                   "note": rel.get("aviso") or ""})
         except Exception as exc:  # noqa: BLE001
             log.warning("Relação entre %s falhou", parts, exc_info=True)
+            rel.update(estado="indisponivel", aviso="A relação entre os conceitos não pôde ser produzida.")
             rel["error"] = str(exc)[:300]
         rel["done"] = True
         job._touch()
@@ -804,8 +1103,8 @@ class MultiSteps:
         return out
 
     def finish_multi(self) -> None:
-        """4/5. Dossiê e seções: um conjunto por conceito, mais a relação entre eles e as tabelas comparativas."""
-        job, r, st, parts = self.job, self.r, self.st, self.parts
+        """4/5. Seções por conceito e relação, antes da conferência final dos blocos."""
+        job, r, parts = self.job, self.r, self.parts
         for fut in self.part_futs:
             fut.result()
         if self.multi_mode == "each":
@@ -815,22 +1114,6 @@ class MultiSteps:
         if self.rel_fut is not None:
             self.rel_fut.result()
         job.check()
-        if r.get("relation") is not None and st.get("comparisonTables", DEFAULTS["comparisonTables"]):
-            # trecho final da mesma etapa (não reinicia o pill nem o tempo dela)
-            tables_key = "tabelas:" + ":".join(card_model("tabelas", st))
-            job.detail("modulos", "Montando as tabelas comparativas…")
-            job.estimate("modulos", TABLES_SHARE, durations.typical(tables_key, TABLES_TYPICAL_MS))
-            t_tables = time.perf_counter()
-            r["relation"].update(cards_mod.execute(
-                self, "tabelas_comparativas",
-                lambda: _comparison_tables(parts, r, self.rel_excerpts, st, self.tagged("tabelas"), self.bank,
-                                           nucleos=self._nucleo_blocos()),
-                view=lambda res: {"content": json.dumps(res.get("tabelas") or "", ensure_ascii=False)
-                                  if res.get("tabelas") else "", "note": res.get("tabelasNote") or "",
-                                  "error": res.get("tabelasError")}))
-            if r["relation"].get("tabelas"):
-                durations.record(tables_key, 1000 * (time.perf_counter() - t_tables))
-            job._touch()
         if getattr(self, "part_field", None):  # 1.5.037: o que a triagem tirou de cada conceito (ADR 0003)
             r["conceptField"] = {p: f["info"] for p, f in self.part_field.items()}
         bad = [x["term"] for x in r["parts"] if x.get("error")]
@@ -841,3 +1124,24 @@ class MultiSteps:
                  (f"{len(parts)} conceitos × {len(self.order)} seções" if self.multi_mode == "each"
                   else f"A relação e a Terminologia de {len(parts)} conceitos")
                  + (f" · falhas: {', '.join(bad)}" if bad else ""))
+
+    def tables_job(self) -> None:
+        """Usa a versão final da Compreensão, depois das revisões de sustentação e fronteira."""
+        job, r, st, parts = self.job, self.r, self.st, self.parts
+        if interpret.scoped_only(self.plan or {}):
+            return
+        if r.get("relation") is not None and st.get("comparisonTables", DEFAULTS["comparisonTables"]):
+            # trecho final da mesma etapa (não reinicia o pill nem o tempo dela)
+            tables_key = "tabelas:" + ":".join(card_model("tabelas", st))
+            job.detail("blocos", "Montando as tabelas com os blocos conferidos…")
+            t_tables = time.perf_counter()
+            r["relation"].update(cards_mod.execute(
+                self, "tabelas_comparativas",
+                lambda: _comparison_tables(parts, r, self.rel_excerpts, st, self.tagged("tabelas"), self.bank,
+                                           nucleos=r.get("blocos")),
+                view=lambda res: {"content": json.dumps(res.get("tabelas") or "", ensure_ascii=False)
+                                  if res.get("tabelas") else "", "note": res.get("tabelasNote") or "",
+                                  "error": res.get("tabelasError")}))
+            if r["relation"].get("tabelas"):
+                durations.record(tables_key, 1000 * (time.perf_counter() - t_tables))
+            job._touch()

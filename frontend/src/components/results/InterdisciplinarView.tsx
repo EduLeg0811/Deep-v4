@@ -202,7 +202,8 @@ function InterdisciplinarAreaBody({
                 <span aria-hidden className="text-muted">•</span>
                 <span>
                   <strong className="font-semibold text-ink">{a.nome}</strong>
-                  {a.contribuicao ? ` — ${a.contribuicao}` : ""}
+                  {a.contribuicao ? ` — ${a.contribuicao}` : ""}{" "}
+                  <SourceLink url={a.fonte} />
                 </span>
               </li>
             ))}
@@ -223,6 +224,7 @@ function InterdisciplinarAreaBody({
               >
                 <em className="not-italic font-medium text-ink">{o.titulo}</em>
                 {o.ano && <span className="text-[11px] tabular-nums text-muted">({o.ano})</span>}
+                <SourceLink url={o.fonte} />
               </span>
             ))}
           </div>
@@ -241,9 +243,10 @@ function InterdisciplinarAreaBody({
                 className="rounded-r-lg border-l-2 border-[var(--tone-bd)] bg-[var(--tone-bg)]/45 px-3 py-2 text-[13.5px] leading-relaxed text-ink"
               >
                 <p className="italic">“{c.texto}”</p>
-                {(c.autor || c.obra_ano) && (
+                {(c.autor || c.obra_ano || c.localizador || c.fonte) && (
                   <footer className="mt-1 text-[11.5px] not-italic text-muted">
-                    <Markdown>{[c.autor, c.obra_ano].filter(Boolean).join(", ")}</Markdown>
+                    <Markdown>{[c.autor, c.obra_ano, c.localizador].filter(Boolean).join(", ")}</Markdown>
+                    <SourceLink url={c.fonte} />
                   </footer>
                 )}
               </blockquote>
@@ -262,6 +265,12 @@ function InterdisciplinarAreaBody({
       )}
     </div>
   );
+}
+
+function SourceLink({ url }: { url?: string }) {
+  return url?.startsWith("https://")
+    ? <a className="underline" href={url} target="_blank" rel="noreferrer">Fonte</a>
+    : null;
 }
 
 /** Um card próprio para cada área interdisciplinar analisada. */

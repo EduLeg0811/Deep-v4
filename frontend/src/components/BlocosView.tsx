@@ -68,6 +68,7 @@ export function BlocoSection({ bloco, nome, withSintese, onResearch, bare }: {
   bare?: boolean;
 }) {
   const groups = groupItems(bloco.itens);
+  const faltam = bloco.meta?.conferenciaIncompleta;
   if (bloco.markdown?.trim()) {  // fase 6d: língua e apoio (sem itens nem citações), o texto do card de hoje
     return (
       <section>
@@ -79,11 +80,12 @@ export function BlocoSection({ bloco, nome, withSintese, onResearch, bare }: {
   return (
     <section>
       <h4 className={cx("mb-1.5 flex items-baseline gap-2 text-[11px] font-semibold tracking-wide text-[var(--tone)] uppercase",
-        bare && !(bloco.fraca || bloco.meta?.refeito || bloco.meta?.reprovado) && "hidden")}>
+        bare && !(bloco.fraca || bloco.meta?.refeito || bloco.meta?.reprovado || faltam?.length) && "hidden")}>
         {!bare && nome}
         {bloco.fraca && <span className="font-normal tracking-normal text-muted normal-case" title={`${bloco.base.length} trechos na base`}>base fraca</span>}
         {bloco.meta?.refeito && <span className="font-normal tracking-normal text-muted normal-case" title="Reprovado no portão da conferência e refeito uma vez.">refeito</span>}
         {bloco.meta?.reprovado && <span className="font-normal tracking-normal text-muted normal-case" title={`Nota ${bloco.meta.portao ?? "?"} de 4 no portão da conferência.`}>reprovado na conferência</span>}
+        {!!faltam?.length && <span className="font-normal tracking-normal text-muted normal-case">conferência incompleta ({faltam.join(", ")})</span>}
       </h4>
       {withSintese && bloco.sintese && <p className="prose-cons mb-2"><InlineCorpus text={bloco.sintese} onResearch={onResearch} /></p>}
       <div className="space-y-2.5">
@@ -176,9 +178,10 @@ export function blocosCount(blocos?: Record<string, Bloco>): number {
 
 /** A aba Compreensão: o arranjo `compreensao_blocos`. `gerar`: a pesquisa (concluída, com a ficha guardada)
  *  e o conceito, para a produção sob demanda; o que volta fica por cima dos blocos da pesquisa até ela ser relida. */
-export function BlocosView({ blocos, sinteses, onResearch, running, gerar, card }: {
+export function BlocosView({ blocos, sinteses, onResearch, running, gerar, card, onSaved }: {
   blocos?: Record<string, Bloco>; sinteses?: Record<string, CardSintese>; onResearch?: (t: string) => void; running?: boolean;
   gerar?: { researchId: string; term: string };
+  onSaved?: (id: string) => Promise<void>;
   /** 1.6.009: só este card-receita, com um card por bloco (a aba dele). */
   card?: string;
 }) {
@@ -198,7 +201,13 @@ export function BlocosView({ blocos, sinteses, onResearch, running, gerar, card 
     setBusy(true);
     setFail(null);
     api.gerarBlocos(gerar.researchId, gerar.term, ids)
-      .then((r) => { addCitations?.(r.citations ?? []); setExtra({ key, blocos: r.blocos, sinteses: r.sinteses }); })
+      .then(async (r) => {
+        addCitations?.(r.citations ?? []);
+        setExtra({ key, blocos: r.blocos, sinteses: r.sinteses });
+        if (onSaved) {
+          await onSaved(gerar.researchId).then(() => setExtra(null)).catch(() => undefined);
+        }
+      })
       .catch((e) => setFail(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
   } : undefined;
@@ -206,10 +215,10 @@ export function BlocosView({ blocos, sinteses, onResearch, running, gerar, card 
     <>
       {fail && <p className="mb-2 text-sm text-muted">Não foi possível gerar: {fail}</p>}
       {card ? (
-        <BlocosDoCard decl={data} card={card} blocos={mine?.blocos ?? blocos} sinteses={mine ? { ...sinteses, ...mine.sinteses } : sinteses}
+        <BlocosDoCard decl={data} card={card} blocos={mine?.blocos ?? blocos} sinteses={mine?.sinteses ?? sinteses}
           onResearch={onResearch} onGerar={onGerar} busy={busy} />
       ) : (
-        <BlocosArranjo decl={data} blocos={mine?.blocos ?? blocos} sinteses={mine ? { ...sinteses, ...mine.sinteses } : sinteses}
+        <BlocosArranjo decl={data} blocos={mine?.blocos ?? blocos} sinteses={mine?.sinteses ?? sinteses}
           onResearch={onResearch} onGerar={onGerar} busy={busy} />
       )}
     </>

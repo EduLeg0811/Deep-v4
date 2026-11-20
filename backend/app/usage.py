@@ -3,28 +3,91 @@ from __future__ import annotations
 
 import hashlib
 import re
+import time
 from pathlib import Path
 from typing import Any
 
 from . import mainserver as ms
-from .config import usage_cost
+from .config import LLM_TIMEOUT, usage_cost
 
-_PROMPT_FILES = (
-    *sorted(p.name for p in Path(__file__).parent.glob("prompts*.py")),
-    "associations.py",
-    "graph.py",
-    "tematica.py",
-)
-PROMPTS_VERSION = hashlib.sha1(b"".join(
-    (Path(__file__).parent / f).read_bytes() for f in _PROMPT_FILES
-)).hexdigest()[:10]
+# Inclui os esquemas, as rubricas, os construtores dos pedidos e os leitores da saída.
+_PROMPT_FAMILIES = {
+    "triagem": ("acepcao", "interpret", "radical", "rare", "sentido", "speller", "synonyms", "triagem"),
+    "evidencias": ("citations", "corpus_sense", "evidence", "ficha", "funnel", "rerank", "run_common", "tematica"),
+    "blocos": ("arranjos", "bloco", "blocos_run", "catalogo", "conferencia", "planejador"),
+    "focoRelacao": ("run_focus", "run_multi", "prompts_multi", "prompts_common", "evidence"),
+    "interdisciplinar": ("interdisciplinar", "mainserver", "prompts_common"),
+    "planejamento": ("orchestrator", "prompts", "prompts_cards", "prompts_common", "steps"),
+    "grafo": ("associations", "bridge", "clusters", "graph", "graph_ai", "neology"),
+}
+
+
+def _prompt_version(files: tuple[str, ...]) -> str:
+    digest = hashlib.sha256()
+    for name in sorted(files):
+        digest.update(name.encode())
+        digest.update(b"\0")
+        source = (Path(__file__).parent / f"{name}.py").read_text(encoding="utf-8")
+        digest.update(hashlib.sha256(source.encode()).digest())
+    return digest.hexdigest()[:10]
+
+
+PROMPT_VERSIONS = {family: _prompt_version(files) for family, files in _PROMPT_FAMILIES.items()}
+PROMPTS_VERSION = hashlib.sha256(repr(sorted(PROMPT_VERSIONS.items())).encode()).hexdigest()[:10]
 
 USAGE_KEYS = ("inputTokens", "cachedTokens", "cacheWriteTokens", "outputTokens", "cacheWrite12hTokens", "webSearches",
               "fileSearches")
 
 
+def merge_late_decisions(result: dict[str, Any], rows: list[dict[str, Any]]) -> None:
+    if not rows:
+        return
+    late = {k: sum(int(r.get(k) or 0) for r in rows) for k in USAGE_KEYS}
+    late.update(calls=len(rows), cachedCalls=0, cost=round(usage_cost(ms.DECISIONS_MODEL, late), 6))
+    result.setdefault("decisions", {})["lateByStage"] = ms.decisions_by_stage(
+        [{"stage": r.get("stage"), "tokens": r, "asked": 1, "ms": 0, "openaiMs": 0} for r in rows])
+    llm = result.setdefault("llm", {})
+    llm.setdefault("byStep", {})["decisoesTardias"] = late
+    _usage_totals(llm)
+
+
+def attempt_ids(trace: list[dict[str, Any]], decisions: list[dict[str, Any]]) -> list[str]:
+    return sorted({t["attemptId"] for t in trace if t.get("attemptId")}
+                  | {aid for call in decisions for aid in call.get("attemptIds", [])})
+
+
+def merge_attempts(result: dict[str, Any], rows: list[dict[str, Any]]) -> None:
+    """Concilia tentativas que chegaram depois de um resumo ou fora do seu escopo."""
+    if not rows:
+        return
+    latest = {r["attemptId"]: r for r in rows}
+    llm = result.setdefault("llm", {})
+    included = set(llm.get("attemptIds") or []) | set(llm.get("graphAttemptIds") or [])
+    pending = [r for aid, r in latest.items() if aid not in included and r.get("status") == "paid"]
+    by_step = llm.setdefault("byStep", {})
+    for name, code in (("responsesConciliadas", "responses"), ("decisoesConciliadas", "decisions")):
+        extra = [r for r in pending if r["api"] == code]
+        by_step.pop(name, None)
+        if extra:
+            row = {key: sum(int(r.get(key) or 0) for r in extra) for key in USAGE_KEYS}
+            row.update(calls=len(extra), cachedCalls=0,
+                       cost=round(sum(usage_cost(r["model"], r, one_call=code == "responses") for r in extra), 6))
+            by_step[name] = row
+    added_calls = sum(r["api"] == "responses" for r in pending)
+    llm["calls"] = int(llm.get("calls") or 0) - int(llm.get("reconciledCalls") or 0) + added_calls
+    llm["reconciledCalls"] = added_calls
+    cutoff = time.time() - LLM_TIMEOUT - 60
+    unresolved = sum(r.get("status") == "started" and r.get("at", cutoff) < cutoff for r in latest.values())
+    llm["attempts"] = {state: sum(r.get("status") == state for r in latest.values())
+                       for state in ("started", "paid", "failed")}
+    llm["attempts"]["started"] -= unresolved
+    llm["attempts"]["unknown"] = unresolved
+    _usage_totals(llm)
+
+
 def _llm_summary(trace: list[dict[str, Any]], st: dict[str, Any],
-                 decisions: dict[str, int] | None = None) -> dict[str, Any]:
+                 decisions: dict[str, int] | None = None,
+                 attempts: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Modelos e esforços que o MainServer confirmou ter usado nas chamadas desta pesquisa, com os tokens e o custo.
     `decisions` (mainserver.decisions_usage): a entrada paga à Decisions API, que entra como a etapa «decisoes»."""
     order = ["none", "low", "medium", "high", "xhigh", "max"]
@@ -36,6 +99,8 @@ def _llm_summary(trace: list[dict[str, Any]], st: dict[str, Any],
         "calls": len(trace),
         "cachedCalls": sum(1 for t in trace if t.get("cached")),
         "promptsVersion": PROMPTS_VERSION,
+        "attemptIds": attempt_ids(trace, attempts or []),
+        "promptVersions": dict(PROMPT_VERSIONS),
         "mismatch": any(t["model"] != t["requested"] for t in trace),
         "downgraded": any(t["downgraded"] for t in trace),
         # Relatório: tokens e custo por etapa e por modelo (preços em config.PRICES)
@@ -114,6 +179,7 @@ def add_graph_usage(llm: dict[str, Any], usage: dict[str, Any]) -> dict[str, Any
     row["cost"] = round(float(trace_row.get("cost") or 0) + usage_cost(ms.DECISIONS_MODEL, dec), 6)
     if row["calls"]:
         by_step["grafo"] = row
+        llm["graphAttemptIds"] = usage.get("attemptIds") or []
     return _usage_totals(llm)
 
 
@@ -121,6 +187,9 @@ def add_step_usage(llm: dict[str, Any], step: str, trace: list[dict[str, Any]],
                    decisions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Soma ao resumo da pesquisa o que um passo feito depois dela gastou (a produção sob demanda dos blocos): o LLM e
     a Decisions numa etapa só, que acumula a cada vez."""
+    trace = list(trace)
+    decisions = ms.snapshot_decisions(decisions or [])
+    llm["attemptIds"] = sorted(set(llm.get("attemptIds") or []) | set(attempt_ids(trace, decisions)))
     by_step = llm.setdefault("byStep", {})
     row = by_step.setdefault(step, {"calls": 0, "cachedCalls": 0, **dict.fromkeys(USAGE_KEYS, 0), "cost": 0.0})
     for r in [*_tally(trace, "x").values()]:

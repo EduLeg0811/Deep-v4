@@ -173,6 +173,7 @@ def _excerpt(text: str, term: str = "") -> str:
     return t[:PASSAGE_CHARS].rsplit(" ", 1)[0] + " […]"
 
 
+@ms.decision_stage("busca.relevancia")
 def rate_passages(input_text: str, question: str, texts: list[str], *,
                   levels: list[dict[str, str]] | None = None, term: str = "") -> list[float | None] | None:
     """Nota 0–1 (valor esperado da escala) para cada trecho; None no item recusado,
@@ -193,6 +194,7 @@ def rate_passages(input_text: str, question: str, texts: list[str], *,
             for a in answers]
 
 
+@ms.decision_stage("termo.relevancia")
 def relevant_terms(term: str, candidates: list[dict[str, Any]] | list[str], *,
                    sense: str = "") -> dict[str, float] | None:
     """{candidato: probabilidade de ser termo técnico relevante para `term`}. Candidatos podem vir

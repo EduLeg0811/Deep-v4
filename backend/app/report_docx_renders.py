@@ -25,6 +25,7 @@ from .report_docx_base import (
 from .report_docx_sections import (
     _assoc_lines,
     _canon_bases,
+    _module_content,
     _render_editorial,
     _sem_by_source,
 )
@@ -96,8 +97,8 @@ def _neo_row(rep: Report, head: str, extra: str, gloss: str, docs: int) -> None:
 
 
 def _render_module(rep: Report, mod: dict[str, Any]) -> None:
-    if mod.get("content"):
-        rep.markdown_block(mod["content"])
+    if content := _module_content(mod):
+        rep.markdown_block(content)
     else:
         p = rep.par()
         rep.run(p, mod.get("note") or f"(indisponível{': ' + mod['error'] if mod.get('error') else ''})",

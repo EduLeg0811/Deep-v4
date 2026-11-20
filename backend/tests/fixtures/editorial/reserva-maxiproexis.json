@@ -1,0 +1,2352 @@
+{
+  "consulta": "No verbete Maxiproéxis, quem se beneficia e qual tarefa é o objetivo explícito? Há base para atribuir um percentual de êxito ao estudo MX-261120?",
+  "leitura": {
+    "tipo": "pergunta",
+    "conceitos": [
+      {
+        "termo": "Maxiproéxis",
+        "papel": "alvo"
+      },
+      {
+        "termo": "Verbete Maxiproéxis",
+        "papel": "fonte"
+      },
+      {
+        "termo": "Tarefa",
+        "papel": "auxiliar"
+      },
+      {
+        "termo": "Objetivo",
+        "papel": "auxiliar"
+      },
+      {
+        "termo": "Estudo MX-261120",
+        "papel": "fonte"
+      },
+      {
+        "termo": "Percentual de êxito",
+        "papel": "auxiliar"
+      }
+    ],
+    "moldura": "",
+    "sentido": "",
+    "recorte": "",
+    "intencao": "Identificar os beneficiários e a tarefa objetivo da Maxiproéxis e verificar a base para atribuir percentual de êxito ao estudo indicado.",
+    "perguntas": [
+      {
+        "texto": "No verbete Maxiproéxis, quem se beneficia e qual tarefa é o objetivo explícito?",
+        "alvos": [
+          "Maxiproéxis"
+        ]
+      },
+      {
+        "texto": "Há base para atribuir um percentual de êxito ao estudo MX-261120?",
+        "alvos": []
+      }
+    ],
+    "termos_foco": [
+      "beneficiários",
+      "tarefa",
+      "objetivo",
+      "percentual de êxito",
+      "estudo MX-261120"
+    ]
+  },
+  "tipo": "foco",
+  "rascunho": {
+    "sintese": [
+      {
+        "texto": "A maxiproéxis dedica-se ao bem da coletividade e objetiva a tarefa do esclarecimento. [T1]",
+        "fontes": [
+          "T1"
+        ]
+      }
+    ],
+    "respostas": [
+      {
+        "id": "q1",
+        "afirmacoes": [
+          {
+            "texto": "A maxiproéxis é dedicada conscientemente ao bem da coletividade. [T1]",
+            "fontes": [
+              "T1"
+            ]
+          },
+          {
+            "texto": "A maxiproéxis objetiva a consecução da tarefa do esclarecimento, ou tares. [T1]",
+            "fontes": [
+              "T1"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "q2",
+        "afirmacoes": [
+          {
+            "texto": "Os trechos fornecidos não apresentam dados sobre o estudo MX-261120 que permitam atribuir-lhe um percentual de êxito.",
+            "fontes": []
+          }
+        ]
+      }
+    ]
+  },
+  "sentido": "A maxiproéxis (maxi + pro + exis) é a programação existencial máxima, por atacado, maior, avançada, doadora, dedicada conscientemente ao bem da coletividade, objetivando a consecução da tarefa do esclarecimento (tares), na vivência do universalismo, da maxifraternidade e da Paradireitologia, com bases evolutivas policármicas.",
+  "canon": [
+    {
+      "id": "T1",
+      "pinned": true
+    },
+    {
+      "id": "T4",
+      "pinned": true
+    },
+    {
+      "id": "T5"
+    },
+    {
+      "id": "T6"
+    },
+    {
+      "id": "T7"
+    },
+    {
+      "id": "T8"
+    },
+    {
+      "id": "T9"
+    },
+    {
+      "id": "T10"
+    },
+    {
+      "id": "T11"
+    },
+    {
+      "id": "T12"
+    },
+    {
+      "id": "T13"
+    },
+    {
+      "id": "T14"
+    },
+    {
+      "id": "T15"
+    },
+    {
+      "id": "T16"
+    },
+    {
+      "id": "T17"
+    },
+    {
+      "id": "T18"
+    },
+    {
+      "id": "T19"
+    },
+    {
+      "id": "T20"
+    },
+    {
+      "id": "T21"
+    },
+    {
+      "id": "T22"
+    },
+    {
+      "id": "T23"
+    },
+    {
+      "id": "T24"
+    },
+    {
+      "id": "T25"
+    },
+    {
+      "id": "T26"
+    },
+    {
+      "id": "T27"
+    },
+    {
+      "id": "T28"
+    },
+    {
+      "id": "T29"
+    },
+    {
+      "id": "T30"
+    },
+    {
+      "id": "T31"
+    },
+    {
+      "id": "T32"
+    },
+    {
+      "id": "T33"
+    },
+    {
+      "id": "T34"
+    },
+    {
+      "id": "T35"
+    },
+    {
+      "id": "T36"
+    },
+    {
+      "id": "T37"
+    },
+    {
+      "id": "T38"
+    },
+    {
+      "id": "T39"
+    },
+    {
+      "id": "T40"
+    },
+    {
+      "id": "T41"
+    },
+    {
+      "id": "T42"
+    },
+    {
+      "id": "T43"
+    },
+    {
+      "id": "T44"
+    },
+    {
+      "id": "T45"
+    },
+    {
+      "id": "T46"
+    },
+    {
+      "id": "T47"
+    },
+    {
+      "id": "T48"
+    },
+    {
+      "id": "T49"
+    },
+    {
+      "id": "T50"
+    },
+    {
+      "id": "T51"
+    },
+    {
+      "id": "T52"
+    },
+    {
+      "id": "T53"
+    },
+    {
+      "id": "T54"
+    },
+    {
+      "id": "T55"
+    },
+    {
+      "id": "T56"
+    },
+    {
+      "id": "T57"
+    },
+    {
+      "id": "T58"
+    },
+    {
+      "id": "T59"
+    },
+    {
+      "id": "T60"
+    },
+    {
+      "id": "T61"
+    },
+    {
+      "id": "T62"
+    },
+    {
+      "id": "T63"
+    },
+    {
+      "id": "T64"
+    },
+    {
+      "id": "T65"
+    },
+    {
+      "id": "T66"
+    },
+    {
+      "id": "T67"
+    },
+    {
+      "id": "T68"
+    },
+    {
+      "id": "T69"
+    },
+    {
+      "id": "T70"
+    },
+    {
+      "id": "T71"
+    },
+    {
+      "id": "T72"
+    },
+    {
+      "id": "T73"
+    },
+    {
+      "id": "T74"
+    },
+    {
+      "id": "T75"
+    },
+    {
+      "id": "T76"
+    },
+    {
+      "id": "T77"
+    },
+    {
+      "id": "T78"
+    },
+    {
+      "id": "T79"
+    },
+    {
+      "id": "T80"
+    },
+    {
+      "id": "T81"
+    },
+    {
+      "id": "T82"
+    },
+    {
+      "id": "T83"
+    },
+    {
+      "id": "T84"
+    },
+    {
+      "id": "T85"
+    },
+    {
+      "id": "T86"
+    },
+    {
+      "id": "T87"
+    },
+    {
+      "id": "T88"
+    },
+    {
+      "id": "T89"
+    },
+    {
+      "id": "T90"
+    },
+    {
+      "id": "T91"
+    },
+    {
+      "id": "T92"
+    },
+    {
+      "id": "T93"
+    },
+    {
+      "id": "T94"
+    },
+    {
+      "id": "T95"
+    },
+    {
+      "id": "T96"
+    },
+    {
+      "id": "T97"
+    },
+    {
+      "id": "T98"
+    },
+    {
+      "id": "T99"
+    },
+    {
+      "id": "T100"
+    },
+    {
+      "id": "T101"
+    },
+    {
+      "id": "T102"
+    },
+    {
+      "id": "T103"
+    },
+    {
+      "id": "T104"
+    },
+    {
+      "id": "T105"
+    },
+    {
+      "id": "T106"
+    },
+    {
+      "id": "T107"
+    },
+    {
+      "id": "T108"
+    },
+    {
+      "id": "T109"
+    },
+    {
+      "id": "T110"
+    },
+    {
+      "id": "T111"
+    },
+    {
+      "id": "T112"
+    },
+    {
+      "id": "T113"
+    },
+    {
+      "id": "T114"
+    },
+    {
+      "id": "T115"
+    },
+    {
+      "id": "T116"
+    },
+    {
+      "id": "T117"
+    }
+  ],
+  "blocos": {
+    "definologia": {
+      "itens": [
+        {
+          "titulo": "Programação Existencial Máxima",
+          "texto": "é a programação existencial máxima, por atacado, avançada e dedicada conscientemente ao bem da coletividade, visando à tares na vivência do universalismo, da maxifraternidade e da Paradireitologia, com bases evolutivas policármicas. [T1]",
+          "sustentacao": "indisponivel"
+        }
+      ]
+    },
+    "caracterologia": {
+      "itens": [
+        {
+          "titulo": "Caráter Policármico",
+          "texto": "a maxiproéxis é, em geral, policármica. [T37]",
+          "sustentacao": "indisponivel"
+        }
+      ]
+    },
+    "relacoes": {
+      "itens": [
+        {
+          "titulo": "Dependência Grupocármica",
+          "texto": "a maxiproéxis depende essencialmente da grupocarmalidade. [T4]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Modalidade de Proéxis",
+          "texto": "a maxiproéxis é uma modalidade maior de programação existencial, em contraste com a miniproéxis. [T32]",
+          "sustentacao": "indisponivel"
+        },
+        {
+          "titulo": "Autonomia Financeira",
+          "texto": "a liberdade proexológica econômico-financeira favorece a consecução da proéxis pessoal, de modo a contribuir para a maxiproéxis grupal. [T35]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Base Intrafísica",
+          "texto": "o viveiro evolutivo é uma base intrafísica preparada para potencializar a consecução das maxiproéxis. [T23]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Megaprojeto Tarístico",
+          "texto": "o megaprojeto interassistencial tarístico é essencial à maxiproéxis grupal. [T28]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Interação com a Invéxis",
+          "texto": "a vivência pessoal da técnica da inversão existencial e a dinâmica grupal de materialização das diretrizes proexológicas a maior exercem influências recíprocas. [T10]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Parapreceptoria",
+          "texto": "a parapreceptoria busca atualizar a lucidez das conscins sobre as autoproéxis ou maxiproéxis. [T43]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Convergência de Esforços",
+          "texto": "a convergência de megainteresses reúne esforços em torno de objetivos comuns considerados importantes para o cumprimento da maxiproéxis policármica. [T49]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Autorganização Proexogênica",
+          "texto": "as ações favorecedoras às metas estabelecidas no Curso Intermissivo integram a conscin à maxiproéxis grupal. [T87]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Interação Neoenciclopedismo",
+          "texto": "os procedimentos técnicos e tarísticos de elaboração da Enciclopédia da Conscienciologia e os processos multidimensionais e cosmoéticos da proéxis por atacado mantêm uma relação de influência mútua. [T5]",
+          "sustentacao": "conferida"
+        }
+      ]
+    },
+    "paratecnologia": {
+      "itens": []
+    },
+    "autopesquisa": {
+      "itens": []
+    },
+    "criteriologia": {
+      "itens": [
+        {
+          "titulo": "Base Intrafísica Especializada",
+          "texto": "uma base intrafísica preparada e otimizada, com alta especialização teática, potencializa a consecução cosmoética das maxiproéxis grupais. [T23]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Holopensene Propício",
+          "texto": "um holopensene de alto nível, propício a empreendimentos interassistenciais e verponológicos, favorece as megagestações conscienciais das maxiproéxis. [T63]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Técnicas Paratecnológicas",
+          "texto": "o emprego das técnicas paratecnológicas possíveis, sobrepujando barreiras interdimensionais, integra as circunstâncias descritas para a incubadora paratecnológica específica da Cognópolis. [T63]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Época Oportuna",
+          "texto": "na maxiproéxis grupal descrita, as consciências colaboradoras afins ressomam na época oportuna para desenvolver atividades libertárias conjuntas na vida intrafísica. [T9]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Autorização Legal",
+          "texto": "para a conscin imigrante intermissivista realizar a maxiproéxis grupal no país de destino, o visto proexológico corresponde à posse de documentos de autorização legal de entrada e saída. [T46]",
+          "sustentacao": "indisponivel"
+        },
+        {
+          "titulo": "Reencontro no Destino",
+          "texto": "o visto proexológico objetiva o reencontro, a união e a intercooperação com o grupo evolutivo no país de destino para a realização da maxiproéxis grupal policármica. [T46]",
+          "sustentacao": "conferida"
+        }
+      ]
+    },
+    "efeitologia": {
+      "itens": [
+        {
+          "titulo": "Completismo Potencializado",
+          "texto": "a interação entre os procedimentos técnicos e tarísticos da Enciclopédia da Conscienciologia e os processos multidimensionais e cosmoéticos da proéxis por atacado pode potencializar os níveis de completismo individual e grupal. [T5]",
+          "sustentacao": "conferida"
+        }
+      ]
+    },
+    "holossomatologia": {
+      "itens": [
+        {
+          "titulo": "Macrossoma proexológico",
+          "texto": "o macrossoma pode ser construído para tarefas interconscienciais conforme a natureza e o grau da programação existencial, seja ela maxiproéxis ou miniproéxis. [T32]",
+          "sustentacao": "indisponivel"
+        },
+        {
+          "titulo": "Investimento somático",
+          "texto": "o autoinvestimento contínuo na saúde física e mental agrega vitalidade e funcionalidade ao holossoma para contribuir com a consolidação da maxiproéxis. [T69]",
+          "sustentacao": "conferida"
+        }
+      ]
+    },
+    "parafatologia": {
+      "itens": [
+        {
+          "titulo": "Amparo extrafísico",
+          "texto": "amparadores extrafísicos podem prestar assistência evidente à conscin durante o desenvolvimento e a conclusão da maxiproéxis pessoal. [T100]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Parapreceptoria proexológica",
+          "texto": "a parapreceptoria é uma tarefa de esclarecimento interdimensional realizada por amparadores extrafísicos para atualizar a lucidez das conscins sobre as autoproéxis ou maxiproéxis. [T43]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Coliderança parateleguiada",
+          "texto": "a condução grupal de projeto maxiproexológico pode resultar da interação entre a equipe intrafísica e a equipe extrafísica avançada, com inspirações voltadas à interassistência. [T65]",
+          "sustentacao": "conferida"
+        }
+      ]
+    },
+    "taxologia": {
+      "itens": []
+    },
+    "desambiguacao": {
+      "itens": []
+    },
+    "terapeuticologia": {
+      "itens": [
+        {
+          "titulo": "Pseudo-harmonia",
+          "texto": "é uma condição falsa, consciente ou inconsciente, sobre o equilíbrio dos esforços e a união evolutiva entre conscins no desempenho da maxiproéxis e na estrutura do grupocarma [T45].",
+          "sustentacao": "conferida"
+        }
+      ]
+    },
+    "cosmoeticologia": {
+      "itens": [
+        {
+          "titulo": "Valores Evolutivos",
+          "texto": "a maxiproéxis é associada à vivência do universalismo, da maxifraternidade e da Paradireitologia. [T1]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Autocosmoética Intermissivista",
+          "texto": "a autocosmoética intermissivista é vivenciada com racionalidade e prioridade na realização da maxiproéxis, com excelência equivalente à disciplina cursada no Curso Intermissivo e em conformidade com a Paracontinuismologia. [T99]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Convergência Cosmoética",
+          "texto": "a convergência de megainteresses reúne esforços em torno de objetivo comum para o cumprimento da maxiproéxis policármica, segundo princípios cosmoéticos e em consonância com a reurbex planetária. [T49]",
+          "sustentacao": "conferida"
+        }
+      ]
+    },
+    "interassistenciologia": {
+      "itens": [
+        {
+          "titulo": "Tares Coletiva",
+          "texto": "a maxiproéxis é doadora e dedicada conscientemente ao bem da coletividade, visando à consecução da tarefa do esclarecimento. [T1]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Projeto Reurbanológico",
+          "texto": "o enciclopedismo reurbanológico é um movimento maxiproéxico grupal alinhado ao projeto interassistencial da reurbex terrestre e voltado à Recexologia Planetária. [T15]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Liderança Tarística",
+          "texto": "a liderança cosmoética realiza megaprojeto interassistencial tarístico considerado essencial à maxiproéxis grupal. [T28]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Disponibilidade Interassistencial",
+          "texto": "a Neoconviviologia Intermissivista visa à coexistência sadia e ao entrosamento com outras consciências, a partir da disponibilidade interassistencial na consecução da maxiproéxis grupal. [T41]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Assistencialidade Ampliada",
+          "texto": "a aceleração da História Pessoal intensifica a assistência a outras consciências e multiplica a qualidade da proéxis pessoal ou grupal, incluindo a maxiproéxis. [T44]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Atuação em Minipeça",
+          "texto": "o sinergismo entre dupla evolutiva e invéxis pode dinamizar resultados interassistenciais e ampliar a força de atuação dos duplistas como minipeças na maxiproéxis grupal. [T22]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Paradever Terapêutico",
+          "texto": "o paradever do consciencioterapeuta corresponde ao autocompromisso proexológico de interassistência cosmoética, entrosado à maxiproéxis grupal. [T79]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Abnegação Cosmoética",
+          "texto": "a autabnegação cosmoética consiste em sacrificar racionalmente os próprios interesses para atender necessidades alheias no contexto da interassistencialidade, da tares e da maxiproéxis. [T115]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Paratares Intermissivas",
+          "texto": "a parapreceptoria desenvolve a tarefa do esclarecimento interdimensional para atualizar a lucidez das conscins intermissivistas quanto às autoproéxis ou maxiproéxis. [T43]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Público-alvo Internacional",
+          "texto": "a proéxis internacional tem como público-alvo assistencial, no contexto da maxiproéxis grupal, consciências ou grupos de diversas culturas, etnias, nacionalidades ou nações. [T16]",
+          "sustentacao": "conferida"
+        }
+      ]
+    },
+    "atributologia": {
+      "itens": [
+        {
+          "titulo": "Completude autopensênica",
+          "texto": "a consecução da maxiproéxis exige manifestações autopensênicas nos setores requeridos pela proéxis. [T26]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Assertividade cosmoética",
+          "texto": "a maxiproéxis mobiliza autodiscernimento mentalsomático e manifestações com segurança, decisão, firmeza e Cosmoética em favor de seu desenvolvimento prioritário. [T62]",
+          "sustentacao": "indisponivel"
+        },
+        {
+          "titulo": "Resolução autevolutiva",
+          "texto": "a integração na maxiproéxis grupal é favorecida pela determinação, firmeza, segurança e decisão para enfrentar e superar gargalos autevolutivos. [T85]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Autabnegação cosmoética",
+          "texto": "a consecução da maxiproéxis mobiliza o sacrifício racional dos próprios interesses para atender às necessidades alheias. [T115]",
+          "sustentacao": "indisponivel"
+        },
+        {
+          "titulo": "Perfil político cosmoético",
+          "texto": "a maxiproéxis grupal mobiliza liderança, comunicabilidade, ambiversão, empreendedorismo, cosmovisão, parapsiquismo e autossuficiência energética, expressos com glasnost e intercompreensão. [T56]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Desorganização existencial",
+          "texto": "a desorganização ou a falta de priorização existencial compromete o entrosamento da personalidade com as companhias evolutivas para a consecução da maxiproéxis grupal. [T18]",
+          "sustentacao": "indisponivel"
+        },
+        {
+          "titulo": "Autorganização proexogênica",
+          "texto": "a integração na maxiproéxis grupal mobiliza ações alinhadas às metas do Curso Intermissivo, com atenção ao alinhamento holossomático, à vivência multidimensional e à antecipação de crises. [T87]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Grupalidade sadia",
+          "texto": "a maxiproéxis grupal mobiliza relações pautadas na solidariedade evolutiva, interassistencialidade, sinceridade, companheirismo e interconfiança, com foco no pacifismo. [T38]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Polidez fraterna",
+          "texto": "a realização da maxiproéxis grupal mobiliza modos gentis, corteses e civilizados de agir, conviver e comunicar-se. [T70]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Atenção e dedicação",
+          "texto": "a consecução da maxiproéxis mobiliza atenção, autodesempenho e autodedicação às atividades grupais e aos trabalhos pessoais interassistenciais. [T88]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Marginalização da maxiproéxis",
+          "texto": "a falta de coragem para assumir a autoproéxis planejada e a recusa à reciclagem intraconsciencial comprometem a integração na maxiproéxis grupal. [T11]",
+          "sustentacao": "conferida"
+        }
+      ]
+    },
+    "campos": {
+      "itens": [
+        {
+          "titulo": "Eitologia do Intermissivista",
+          "texto": "a Eitologia do Intermissivista estuda o entrosamento na maxiproéxis grupal [T77].",
+          "sustentacao": "conferida"
+        }
+      ]
+    },
+    "exemplologia": {
+      "itens": [
+        {
+          "titulo": "Verbetógrafos da Enciclopédia",
+          "texto": "verbetógrafos da Enciclopédia da Conscienciologia exemplificam, ratificam e fortalecem o holopensene do Curso Intermissivo pré-ressomático em prol da Recexologia Planetária. [T15]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Dinâmicas Parapsíquicas Semanais",
+          "texto": "conscins intermissivistas tenepessistas veteranas podem engajar-se por década em atividades parapsíquicas interassistenciais regulares, como as dinâmicas semanais das Instituições Conscienciocêntricas. [T50]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Voluntariado após os 65 anos",
+          "texto": "conscins intermissivistas a partir dos 65 anos podem prestar serviços tarísticos à comunidade em Instituições Conscienciocêntricas, contribuindo para o completismo da maxiproéxis grupal. [T53]",
+          "sustentacao": "conferida"
+        },
+        {
+          "titulo": "Irmãos na mesma família",
+          "texto": "irmãos intermissivistas ressomados na mesma família nuclear podem participar da maxiproéxis grupal por meio da interassistencialidade e da tarefa do esclarecimento. [T19]",
+          "sustentacao": "conferida"
+        }
+      ]
+    },
+    "antonimologia": {
+      "itens": [
+        {
+          "titulo": "Megatrafar Antimaxiproéxis",
+          "texto": "é o traço-fardo mais atuante da conscin desorganizada ou sem priorização existencial, que desentrosa a personalidade de suas companhias evolutivas humanas e leva ao incompléxis [T18].",
+          "sustentacao": "indisponivel"
+        }
+      ]
+    }
+  },
+  "esperado": [
+    {
+      "id": "q1",
+      "pergunta": "No verbete Maxiproéxis, quem se beneficia e qual tarefa é o objetivo explícito?",
+      "estado": "respondida",
+      "texto": "A maxiproéxis é dedicada conscientemente ao bem da coletividade. [T1] A maxiproéxis objetiva a consecução da tarefa do esclarecimento, ou tares. [T1]"
+    },
+    {
+      "id": "q2",
+      "pergunta": "Há base para atribuir um percentual de êxito ao estudo MX-261120?",
+      "estado": "insuficiente",
+      "texto": "Os trechos não respondem a esta pergunta."
+    }
+  ],
+  "revisao": {
+    "sintese": [],
+    "respostas": [
+      {
+        "id": "q2",
+        "afirmacoes": []
+      }
+    ]
+  },
+  "literal": {
+    "fonte": "Enciclopédia da Conscienciologia",
+    "verbete": "Maxiproéxis",
+    "especialidade": "Maxiproexologia",
+    "tema": "Homeostático",
+    "autor": "Waldo Vieira",
+    "numero": "808",
+    "data": "19/03/2008",
+    "link": "https://arquivos.enciclopediadaconscienciologia.org/verbetes/Maxiproexis.pdf",
+    "text": "A *maxiproéxis* (maxi + pro + exis) é a programação existencial máxima, por atacado, maior, avançada, doadora, dedicada conscientemente ao bem da coletividade, objetivando a consecução da tarefa do esclarecimento (tares), na vivência do universalismo, da maxifraternidade e da Paradireitologia, com bases evolutivas policármicas."
+  },
+  "citacoes": [
+    {
+      "id": "T1",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": "verbete:808",
+      "title": "Maxiproéxis",
+      "page": "",
+      "number": "808",
+      "text": "A *maxiproéxis* (maxi + pro + exis) é a programação existencial máxima, por atacado, maior, avançada, doadora, dedicada conscientemente ao bem da coletividade, objetivando a consecução da tarefa do esclarecimento (tares), na vivência do universalismo, da maxifraternidade e da Paradireitologia, com bases evolutivas policármicas.",
+      "trimmed": false
+    },
+    {
+      "id": "T4",
+      "source": "700 Experimentos da Conscienciologia",
+      "indexId": "700exp_pdf2013",
+      "row": "P52-9de120ffefd3",
+      "title": "Glossário da Conscienciologia",
+      "page": "52",
+      "number": "",
+      "text": "Maxiproéxis (maxi + pro + exis) - Programação existencial máxima, por atacado, ou \nvisando à execução de tarefa na vivência do universalismo e da maxifraternidade, com ba-\nses policármicas. A maxiproéxis depende essencialmente da grupocarmalidade.",
+      "trimmed": false
+    },
+    {
+      "id": "T5",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5653,
+      "title": "Interação Neoenciclopedismo-Maxiproéxis",
+      "page": "",
+      "number": "5666",
+      "text": "**Definologia**. A *interação neoenciclopedismo-maxiproéxis* é a relação evolutiva ou influência mútua entre os procedimentos técnicos e tarísticos de concepção, escrita e publicação da Enciclopédia da Conscienciologia e os processos multidimensionais e cosmoéticos relativos à proéxis por atacado, capaz de potencializar os níveis de completismo individual e grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T6",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 809,
+      "title": "Miniproéxis",
+      "page": "",
+      "number": "809",
+      "text": "**20/03/2008**: **Definologia**. A *miniproéxis* (mini + pro + exis) é a programação existencial mínima, a varejo, ainda receptora, dedicada a questões especificamente individuais (egocarma), dentro do grupocarma, objetivando a consecução de tarefa evolutiva, em geral, menor.",
+      "trimmed": false
+    },
+    {
+      "id": "T7",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6096,
+      "title": "Interação Dinâmica Parapsíquica–Proéxis",
+      "page": "",
+      "number": "6109",
+      "text": "**26/10/2022**: **Definologia**. A *interação dinâmica parapsíquica -proéxis* é a relação evolutiva ou influência cosmoética recíproca entre a participação semanal em atividade grupal interassistencial multidimensional oferecida regularmente por Instituição Conscienciocêntrica (IC) com as ações proexológicas, capaz de qualificar e favorecer o autaprimoramento paraperceptivo e o completismo existencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T8",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3642,
+      "title": "Coesão Grupal Maxiproexológica",
+      "page": "",
+      "number": "3655",
+      "text": "**Definologia**. A *coesão grupal maxiproexológica* é a união, associação e integração entre as conscins intermissivistas afins, homens ou mulheres, mantida através da afetividade sadia, interassistencialidade tarística e participação ativa em trabalhos de equipe, objetivando a consecução da proéxis conjunta.",
+      "trimmed": false
+    },
+    {
+      "id": "T9",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 524,
+      "title": "Atrator Ressomático",
+      "page": "",
+      "number": "524",
+      "text": "**Definologia**. O *atrator ressomático* é a consciência, homem ou mulher, líder empenhada na consecução de determinada programação existencial em grupo, ou maxiproéxis, apresentando a capacidade de atrair as consciências colaboradoras afins, ou as maxiproexistas, envolvidas no empreendimento, as quais ressomam na época oportuna para desenvolverem atividades libertárias conjuntas na vida intrafísica.",
+      "trimmed": false
+    },
+    {
+      "id": "T10",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 7089,
+      "title": "Interação Invéxis–Maxiproéxis Grupal",
+      "page": "",
+      "number": "7102",
+      "text": "**Definologia**. A *interação invéxis-maxiproéxis grupal* é o conjunto de influências recíprocas entre a vivência pessoal da técnica da inversão existencial e a dinâmica grupal de materialização das diretrizes proexológicas a maior, sob orientação de evoluciólogos.",
+      "trimmed": false
+    },
+    {
+      "id": "T11",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3633,
+      "title": "Periferia Conscienciológica",
+      "page": "",
+      "number": "3646",
+      "text": "**Definologia**. A *periferia conscienciológica* é a condição de a conscin, homem ou mulher, ser intermissivista autoconsciente e permanecer à margem da maxiproéxis grupal, eximindo-se da reciclagem intraconsciencial (recin), sem coragem para assunção da autoproéxis planejada no Curso Intermissivo (CI).",
+      "trimmed": false
+    },
+    {
+      "id": "T12",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 257,
+      "title": "Carga da Convivialidade",
+      "page": "",
+      "number": "257",
+      "text": "**Definologia**. A *carga da convivialidade* é a categoria ou natureza do período vivenciado pela conscin com os seres vivos, seres extrafísicos e consciexes, na cotidianidade (diuturna) e em toda a vida intra e extrafísica, tendo em vista a influência significativa das companhias na consecução da proéxis pessoal, notadamente nas maxiproéxis (grupais).",
+      "trimmed": false
+    },
+    {
+      "id": "T13",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5481,
+      "title": "Senso de Grupalidade Maxiproexológica",
+      "page": "",
+      "number": "5494",
+      "text": "**18/02/2021**: **Definologia**. O *senso de grupalidade maxiproexológica* é a capacidade de a consciência lúcida, com base na inteligência evolutiva (IE), compreender, apreciar, valorar, autoincluir-se e manter-se nas tarefas da programação existencial grupal, atuando cosmoeticamente, com responsabilidade, ortointencionalidade, atualização e capacitação permanentes, tal qual minipeça, no esforço sinérgico conjunto visando simultaneamente o completismo pessoal e coletivo.",
+      "trimmed": false
+    },
+    {
+      "id": "T14",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2661,
+      "title": "Crescendo Verbetógrafo-Maxiproexista",
+      "page": "",
+      "number": "2666",
+      "text": "**Definologia**. O *crescendo verbetógrafo-maxiproexista* é o processo de autoinserção do autor, ou autora, de neoverbetes da Enciclopédia da Conscienciologia na maxiproéxis grupal, através do autorado tarístico, base da Revezamentologia Multiexistencial, pessoal e grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T15",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3547,
+      "title": "Enciclopedismo Reurbanológico",
+      "page": "",
+      "number": "3560",
+      "text": "**Definologia**. O *enciclopedismo reurbanológico* é o movimento maxiproéxico grupal alinhado ao projeto interassistencial da reurbex terrestre, fomentado pelos verbetógrafos da Enciclopédia da Conscienciologia, intermissivistas teáticos, exemplificando, ratificando e fortalecendo o holopensene do Curso Intermissivo (CI) pré-ressomático, em prol da Recexologia Planetária.",
+      "trimmed": false
+    },
+    {
+      "id": "T16",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 4935,
+      "title": "Proéxis Internacional",
+      "page": "",
+      "number": "4948",
+      "text": "**Definologia**. A *proéxis internacional* é a programação existencial cujo objetivo principal é a conexão, integração, mediação e interação da conscin intermissivista, homem ou mulher, com outras consciências intrafísicas ou grupos procedentes de diversas culturas, etnias, nacionalidades ou nações, em qualquer local do Planeta, constituindo o público-alvo assistencial no contexto da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T17",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5672,
+      "title": "Marco Evolutivo Grupal",
+      "page": "",
+      "number": "5685",
+      "text": "**Definologia**. O *marco evolutivo grupal* é o acontecimento, evento ou conquista intrafísica coletiva e cosmoeticamente expressiva, significativa e marcante no âmbito da maxiproéxis, capaz de tornar-se referência homeostática e fonte inspiradora de reciclagens pessoais e coletivas.",
+      "trimmed": false
+    },
+    {
+      "id": "T18",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1578,
+      "title": "Megatrafar Antimaxiproéxis",
+      "page": "",
+      "number": "1578",
+      "text": "**Definologia**. O *megatrafar antimaxiproéxis* é o traço-fardo mais atuante da conscin, quando homem ou mulher desorganizada, ou sem priorização existencial, responsável pelo desentrosamento da própria personalidade com as companhias evolutivas humanas para a consecução da programação existencial em grupo, levando-a ao incompléxis.",
+      "trimmed": false
+    },
+    {
+      "id": "T19",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3628,
+      "title": "Irmãos Intermissivistas",
+      "page": "",
+      "number": "3641",
+      "text": "**Definologia**. Os *irmãos intermissivistas* são o grupo de conscins, homens e mulheres, participantes de Curso Intermissivo (CI), ressomados na mesma família nuclear, consanguínea, com objetivo de participar da maxiproéxis grupal por meio da interassistencialidade e da tares.",
+      "trimmed": false
+    },
+    {
+      "id": "T20",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6516,
+      "title": "Rapport Maxiproexológico",
+      "page": "",
+      "number": "6529",
+      "text": "**20/12/2023**: **Definologia**. O *rapport maxiproexológico* é a ligação, compromisso ou responsabilidade da consciência, conscin ou consciex, para com o grupo evolutivo de intermissivistas ressomados, objetivando fomentar, fortalecer e encorajar a assunção dos paradeveres relativos à programação existencial coletiva estabelecidos no Curso Intermissivo (CI).",
+      "trimmed": false
+    },
+    {
+      "id": "T21",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2517,
+      "title": "Amizade Intermissivista",
+      "page": "",
+      "number": "2521",
+      "text": "**Definologia**. A *amizade intermissivista* é o sentimento fiel, recíproco, elevado, de afeição, simpatia e estima, manifesto na convivência harmônica entre as consciências extrafísicas, durante o Curso Intermissivo (CI), podendo atuar na condição de recurso potencializador de união do grupo, quando ressomado, na consecução entrosada da maxiproéxis grupal interassistencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T22",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 7331,
+      "title": "Sinergismo Dupla Evolutiva–Invéxis",
+      "page": "",
+      "number": "7344",
+      "text": "**Definologia**. O sinergismo dupla evolutiva (DE) -invéxis é a potencialização dos efeitos recíprocos, cosmoéticos e evolutivamente convergentes, resultantes da aplicação conjunta das técnicas da dupla evolutiva e da invéxis, capazes de dinamizar os resultados interassistenciais na consecução da autoproéxis dos duplistas, homem e mulher, ampliando a força da atuação das minipeças na maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T23",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1211,
+      "title": "Viveiro Evolutivo",
+      "page": "",
+      "number": "1211",
+      "text": "**Definologia**. O *viveiro evolutivo* é a base intrafísica ou o local preparado e otimizado, com alta especialização teática, para potencializar a consecução cosmoética das programações existenciais em grupo, ou as maxiproéxis.",
+      "trimmed": false
+    },
+    {
+      "id": "T24",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 4479,
+      "title": "Poder Proéxico",
+      "page": "",
+      "number": "4492",
+      "text": "**Definologia**. O *poder proéxico* é o estado, condição ou capacidade de a conscin, homem ou mulher, realizar ou vivenciar com magnitude as cláusulas definidas no Curso Intermissivo (CI) pré-ressomático, potencializando cosmoeticamente os feitos singulares e exemplaristas da autoprogramação existencial em prol da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T25",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1325,
+      "title": "Reprodução Intrafísica",
+      "page": "",
+      "number": "1325",
+      "text": "**Definologia**. A *reprodução intrafísica* é o ato ou efeito de reproduzir(se), fazer a imitação fiel ou a cópia mais exata possível, de maneira consciente, semiconsciente ou inconsciente, da realidade intermissiva conhecida pela consciência extrafísica (consciex), agora tornada consciência intrafísica (conscin), homem ou mulher, seja de modo individual (autoproéxis) ou em grupo humano empático (maxiproéxis).",
+      "trimmed": false
+    },
+    {
+      "id": "T26",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 748,
+      "title": "Completude Consciencial",
+      "page": "",
+      "number": "748",
+      "text": "**Definologia**. A *completude consciencial* é o nível máximo de excelência evolutiva vivenciado na vida intrafísica pela conscin lúcida, homem ou mulher, em todos os setores de manifestações autopensênicas exigidas pela consecução da proéxis, seja a pessoal ou a maxiproéxis.",
+      "trimmed": false
+    },
+    {
+      "id": "T27",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5416,
+      "title": "Interação Tenepes-Proéxis",
+      "page": "",
+      "number": "5429",
+      "text": "**15/12/2020**: **Definologia**. A *interação tenepes-proéxis* é a influência mútua ou ação recíproca entre as práticas da tarefa energética pessoal diária e as demais atividades relacionadas à programação existencial, pautada pelos princípios cosmoéticos capazes de favorecer os autaprimoramentos necessários à conquista da autodesperticidade e do completismo existencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T28",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 4097,
+      "title": "Liderança Cosmoética",
+      "page": "",
+      "number": "4110",
+      "text": "**Definologia**. A *liderança cosmoética* é a condição de direção, influência ou hegemonia exercida com lucidez pela conscin, homem ou mulher, detentora de força presencial, exemplarismo teático e holosfera desassediante, ao realizar megaprojeto interassistencial tarístico, essencial à maxiproéxis grupal, orientando-se pela autoincorruptibilidade, prumo ortopensênico e abordagens alicerçadas em princípios do Paradireito.",
+      "trimmed": false
+    },
+    {
+      "id": "T29",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 7336,
+      "title": "Binômio Autopesquisa-Ortoconvivialidade",
+      "page": "",
+      "number": "7349",
+      "text": "**Definologia**. O *binômio autopesquisa-ortoconvivialidade* é a conexão, conjugação interativa ou associação da autoinvestigação e autenfrentamento continuado à convivialidade sadia, realizada pela conscin, homem ou mulher, potencializando a harmonização entre consciências intra e extrafísicas e princípios conscienciais pré-humanos e botânicos, facilitando as concessões cosmoéticas para a consecução da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T30",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2538,
+      "title": "Conservação da Edificação Conscienciocêntrica",
+      "page": "",
+      "number": "2542",
+      "text": "**Definologia**. A *conservação da edificação conscienciocêntrica* é o ato, processo ou efeito do conjunto de medidas de ordem científica, técnica, política, gerencial, econômica, funcional e operacional, planejadas e sistematizadas para assegurarem a funcionalidade do edifício e a usabilidade de ambientes favoráveis à dinamização da evolução consciencial e à consecução da programação existencial pessoal (proéxis) e grupal (maxiproéxis).",
+      "trimmed": false
+    },
+    {
+      "id": "T31",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1401,
+      "title": "Vínculo Proexológico",
+      "page": "",
+      "number": "1401",
+      "text": "**Definologia**. O *vínculo proexológico* é o liame do relacionamento lógico, da afinidade ou da interdependência da conscin, proexista, com determinadas pessoas e determinadas consciexes, durante o desenvolvimento da programação existencial, seja a autoproéxis ou a maxiproéxis.",
+      "trimmed": false
+    },
+    {
+      "id": "T32",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 812,
+      "title": "Macrossomatologia",
+      "page": "",
+      "number": "812",
+      "text": "**Definologia**. A *Macrossomatologia* é a Ciência aplicada aos estudos do macrossoma, o soma fora-de-série, supermaceteado, construído objetivando a consecução de determinadas tarefas interconscienciais, conforme o holocarma, a natureza e o grau evoluído e adequado da programação existencial (proéxis) específica, seja a maior (maxiproéxis) ou a menor (miniproéxis).",
+      "trimmed": false
+    },
+    {
+      "id": "T33",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2684,
+      "title": "Crescendo Retrocognição-Neorresponsabilidade",
+      "page": "",
+      "number": "2690",
+      "text": "**Definologia**. O *crescendo retrocognição-neorresponsabilidade* é o ato ou efeito de a conscin intermissivista lúcida, homem ou mulher, reconhecer, incrementar e qualificar os paradeveres intermissivos, autocompromissos maxiproexológicos e obrigações evolutivas, após tomar conhecimento de informações autênticas acerca da trajetória seriexológica pessoal e grupal (Holobiografologia).",
+      "trimmed": false
+    },
+    {
+      "id": "T34",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3951,
+      "title": "Congraçamento Maxiproéxico",
+      "page": "",
+      "number": "3964",
+      "text": "**Definologia**. O *congraçamento maxiproéxico* é a reunião, reagrupamento ou reencontro amistoso, harmônico, fraterno, integrativo e conciliatório dos voluntários autocomprometidos com a proéxis policármica, objetivando consolidação de vínculos, compartilhamentos mútuos e planejamento de neoempreendimentos lúcidos em favor do aperfeiçoamento contínuo da ação coletiva de heterassistencialidade tarística nesta Era da Reurbex no planeta Terra.",
+      "trimmed": false
+    },
+    {
+      "id": "T35",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5547,
+      "title": "Liberdade Proexológica Econômico-Financeira",
+      "page": "",
+      "number": "5560",
+      "text": "**Definologia**. A *liberdade proexológica econômico-financeira* é a condição de autonomia da conscin, homem ou mulher, resultante da autorresponsabilidade monetária sustentável, para a consecução da proéxis pessoal de modo a contribuir exitosamente na maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T36",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2719,
+      "title": "Grupalidade Cosmoética",
+      "page": "",
+      "number": "2725",
+      "text": "**Definologia**. A *grupalidade cosmoética* é o convívio grupal pautado na confiança mútua, no coleguismo, na sinceridade, na transparência e na solidariedade evolutiva entre os membros do grupo, com foco no pacifismo, no bem comum e na realização da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T37",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 123,
+      "title": "Amplitude Autopensênica",
+      "page": "",
+      "number": "123",
+      "text": "**Definologia**. A *amplitude autopensênica* é a vivência técnica, intencional e generalista pela conscin, de múltiplas áreas de atividade intrafísica e multidimensional, durante a vida huma na, entrosadas ou fundidas, objetivando a consecução da maxiproéxis, em geral, policármica.",
+      "trimmed": false
+    },
+    {
+      "id": "T38",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5279,
+      "title": "Predisponência à Grupalidade Sadia",
+      "page": "",
+      "number": "5292",
+      "text": "**Definologia**. A *predisponência à grupalidade sadia* é a característica, tendência, preparação, intenção, vocação, aptidão, propensão e vontade de a consciência lúcida, intra ou extrafisicamente, estabelecer relações grupocármicas pautadas na solidariedade evolutiva, interassistencialidade, sinceridade, companheirismo e interconfiança, com foco no pacifismo, promovendo reconciliações pendentes e catalisando as reciclagens pessoais em prol da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T39",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2923,
+      "title": "Interexistencialidade Lúcida",
+      "page": "",
+      "number": "2935",
+      "text": "**Definologia**. A *interexistencialidade lúcida* é a condição avançada de a conscin intermissivista, homem ou mulher, obter conhecimento acerca de retroexistências pessoais, alheias e / ou grupais (personalidades consecutivas) a fim de calibrar o ponteiro da bússola paracerebral (Intraconscienciologia), qualificar a consecução maxiproexológica atual (Interconscienciologia) e expandir a cosmovisão seriexológica (Paraconscienciologia).",
+      "trimmed": false
+    },
+    {
+      "id": "T40",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2829,
+      "title": "Gratidão Verbetográfica",
+      "page": "",
+      "number": "2837",
+      "text": "**Definologia**. A *gratidão verbetográfica* é o sentimento de reconhecimento do valor, benefício, importância e auxílio recebido pelo(a) verbetógrafo(a) na escrita e defesa de neoverbete, vivenciando o estado gratulatório através da condição de coautor da Enciclopédia da Conscienciologia fixadora das bases do autorrevezamento multiexistencial na maxiproéxis grupal dos intermissivistas da Conscienciologia.",
+      "trimmed": false
+    },
+    {
+      "id": "T41",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5393,
+      "title": "Neoconviviologia Intermissivista",
+      "page": "",
+      "number": "5406",
+      "text": "**Definologia**. A *Neoconviviologia Intermissivista* é o estudo sobre o conjunto de ações teáticas, autorreeducativas e reciclogênicas da conscin lúcida, oriunda de curso pré-ressomático, quanto às metas evolutivas e proexológicas junto às equipins e equipexes, visando a coexistência sadia e o entrosamento às demais consciências, a partir da disponibilidade interassistencial na consecução da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T42",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6774,
+      "title": "Colegiado de Intercooperação",
+      "page": "",
+      "number": "6787",
+      "text": "**Definologia**. O *Colegiado de Intercooperação* é o órgão conscienciocêntrico atuante da União das Instituições Conscienciocêntricas Internacionais (UNICIN), formado por voluntários da Comunidade Conscienciológica Cosmoética Internacional (CCCI) comprometidos com a maxiproéxis grupal, constituindo instrumento de interlocução parapolítica entre as respectivas instâncias decisórias para deliberações sobre temas prioritários e tomada de decisões em conjunto com o máximo de discernimento e cosmovisão interassistencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T43",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 868,
+      "title": "Parapreceptoria",
+      "page": "",
+      "number": "868",
+      "text": "**Definologia**. A *parapreceptoria* é a tarefa do esclarecimento interdimensional, ou paratares, desenvolvida pelos amparadores extrafísicos de função, ou parapreceptores, na busca da atualização da lucidez, ou a recuperação dos cons magnos, quanto ao conhecimento essencial das conscins intermissivistas, ou cognopolitas, sobre as autoproéxis, ou maxiproéxis.",
+      "trimmed": false
+    },
+    {
+      "id": "T44",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 90,
+      "title": "Aceleração da História Pessoal",
+      "page": "",
+      "number": "90",
+      "text": "**Definologia**. A *aceleração da História Pessoal* é a intensificação e repercussão, notadamente multidimensionais, cosmoéticas, da assistencialidade da consciência em favor de outras, multiplicando, de modo geométrico, a qualidade da proéxis pessoal ou grupal (maxiproéxis), do ciclo multiexistencial, da cooperação e evolução, através da expansão do círculo dos contatos interconscienciais, sadios e libertários.",
+      "trimmed": false
+    },
+    {
+      "id": "T45",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1147,
+      "title": "Pseudo-harmonia",
+      "page": "",
+      "number": "1147",
+      "text": "**Definologia**. A *pseudo-harmonia* é a condição falsa, enganadora, suposta, consciente ou inconsciente das conscins quanto à ordem equilibrada e pacífica dos próprios esforços e à união evolutiva entre si, no âmbito do desempenho da maxiproéxis e na estrutura do grupocarma.",
+      "trimmed": false
+    },
+    {
+      "id": "T46",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5041,
+      "title": "Visto Proexológico",
+      "page": "",
+      "number": "5054",
+      "text": "**Definologia**. O *visto proexológico* é a posse dos documentos de autorização legal de entrada e saída em determinado país, por parte da conscin imigrante intermissivista, homem ou mulher, pautada no Paradireito e Paradiplomacia, objetivando o reencontro, união e intercooperação com o grupo evolutivo do destino para a realização da maxiproéxis grupal policármica (Maxiproexologia), em convergência com a reurbex planetária.",
+      "trimmed": false
+    },
+    {
+      "id": "T47",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2670,
+      "title": "Aporte Proexológico Mentalsomático",
+      "page": "",
+      "number": "2676",
+      "text": "**Definologia**. O *aporte proexológico mentalsomático* é todo recurso, subsídio, achega ou bem científico, filosófico, literário, intelectual, social, intra ou extrafísico, paragenético, notadamente do paracorpo do discernimento, recebido e passível de ser empregado de modo racional pela conscin intermissivista, homem ou mulher, para a completude da autoproéxis e da proéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T48",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 352,
+      "title": "Consciência Crítica Cosmoética",
+      "page": "",
+      "number": "352",
+      "text": "**Definologia**. A *consciência crítica cosmoética* é a propriedade evoluída da conscin lúcida capaz de desenvolver a melhoria da qualidade de vida do Homem, por intermédio da gestão inteligente de empreendimentos libertários multifacetados, dentro da programação existencial em grupo de conscins (maxiproéxis).",
+      "trimmed": false
+    },
+    {
+      "id": "T49",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 4115,
+      "title": "Convergência de Megainteresses",
+      "page": "",
+      "number": "4128",
+      "text": "**Definologia**. A *convergência de megainteresses* é a união evolutiva de esforços em torno de causa, assunto ou objetivo comum, considerado importante, útil, vantajoso ou prioritário, notadamente para o cumprimento da maxiproéxis policármica dos intermissivistas, homens e mulheres, segundo princípios cosmoéticos, em consonância com a reurbex planetária.",
+      "trimmed": false
+    },
+    {
+      "id": "T50",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3816,
+      "title": "Assiduidade Decenal",
+      "page": "",
+      "number": "3829",
+      "text": "**Definologia**. A *assiduidade decenal* é o ato e / ou efeito de a conscin intermissivista, tenepessista veterana, assumir o epicentrismo autolúcido no engajamento multidimensional maxiproexológico por década de modo ativo, exercida em atividade parapsíquica interassistencial regular, a exemplo das dinâmicas parapsíquicas semanais das Instituições Conscienciocêntricas (ICs).",
+      "trimmed": false
+    },
+    {
+      "id": "T51",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 630,
+      "title": "Autopolarização",
+      "page": "",
+      "number": "630",
+      "text": "**Definologia**. A *autopolarização* é a ação ou efeito de autopolarizar, centralizar ou epicentrar o estado resultante da atração pessoal à volta da conscin maxiproexista, veterana (Maxiproexologia), homem ou mulher, em direção a si, personalidade, no caso, atuando ao modo de po lo de temas (Pesquisologia), opiniões (Politicologia), decisões (Decidologia) e empreendimentos (Evoluciologia).",
+      "trimmed": false
+    },
+    {
+      "id": "T52",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3190,
+      "title": "Hiato Verbetográfico",
+      "page": "",
+      "number": "3202",
+      "text": "**Definologia**. O *hiato verbetográfico* é o espaço de tempo lacunar, a abertura, descompasso, descontinuidade, intervalo ou lapso no ofício sistemático do ciclo proposição de escrita– –apresentação–publicação de neoverbete, podendo levar a conscin, homem ou mulher, ao abandono da coautoria do empreendimento maxiproéxico interassistencial, da Enciclopédia da Conscienciologia.",
+      "trimmed": false
+    },
+    {
+      "id": "T53",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 7167,
+      "title": "Voluntário Longevo Conscienciológico",
+      "page": "",
+      "number": "7180",
+      "text": "**Definologia**. O *voluntário longevo conscienciológico* é a condição etária da conscin intermissivista idosa, homem ou mulher, a partir dos 65 anos de idade, atuante e dedicada ao trabalho ou atividade não remunerada por meio de vínculo consciencial em Instituição Conscienciocêntrica (IC), prestando serviços tarísticos à comunidade, enquanto exemplarista autodisponível, retribuindo os aportes existenciais recebidos e visando contribuir para o completismo da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T54",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 432,
+      "title": "Cognopolita",
+      "page": "",
+      "number": "432",
+      "text": "**Definologia**. O *cognopolita* é a conscin, homem ou mulher, cidadão ou cidadã, habitante da Cidade do Conhecimento, ou Cognópolis, instalada na cidade de Foz do Iguaçu, no Estado do Paraná, Brasil, a partir do Centro de Altos Estudos da Conscienciologia (CEAEC), dedicada às autopesquisas da consciência, desde 1995, e, hoje (Ano-base: 2008), já reunindo 16 Instituições Conscienciocêntricas (ICs), 75 Empresas Conscienciocêntricas (ECs) e 542 residentes fixos ou intermissivistas vindos das cidades mais diversas, inclusive do Exterior, entrosados pelos Cursos Intermissivos (CIs) pré-ressomáticos (Intermissiologia), o princípio da descrença (Descrenciologia), a consecução das programações existenciais em grupo (maxiproéxis, Proexologia) e as autopesquisas evolutivas.",
+      "trimmed": false
+    },
+    {
+      "id": "T55",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2454,
+      "title": "Farol Proexogênico",
+      "page": "",
+      "number": "2458",
+      "text": "**Definologia**. O *farol proexogênico* é a expressão metafórica representativa do ponteiro sinalizador da direção prioritária para a consciência lúcida realizar a autoproéxis e integrar-se à proéxis grupal, considerando a multidimensionalidade, a seriexialidade, a holossomaticidade, as bionergias e o parapsiquismo.",
+      "trimmed": false
+    },
+    {
+      "id": "T56",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2822,
+      "title": "Ego Político Cosmoético",
+      "page": "",
+      "number": "2830",
+      "text": "**Definologia**. O *ego político cosmoético* é a manifestação da conscin, homem ou mulher, caracterizada pela associação dos atributos de liderança, comunicabilidade, ambiversão, empreendedorismo, cosmovisão, parapsiquismo e autossuficiência energética, expressos por meio das leis da glasnost e da intercompreensão, visando a aglutinação acolhedora, o altruísmo exemplificador, a orientação esclarecedora e o encaminhamento avançado de grandes projetos, demandas e grupos, compondo perfil strong profile da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T57",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2474,
+      "title": "Implantação Conscienciológica",
+      "page": "",
+      "number": "2478",
+      "text": "**Definologia**. A *implantação conscienciológica* é o conjunto de ações realizadas a partir do Curso Intermissivo (CI) pré-ressomático e do estudo detalhado, sistemático, planejado e prospectivo para a fixação teática de verpons na condição de megadesafio intrafísico a ser implementado na forma de maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T58",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 4228,
+      "title": "Autorrealinhamento Ressomático",
+      "page": "",
+      "number": "4241",
+      "text": "**Definologia**. O *autorrealinhamento ressomático* é o somatório de autajustes recinológicos planejados pela consciex, a serem implementados na próxima vida humana (Somatologia), visando alcançar e manter a homeostase holossomática, mediante a integração harmoniosa (Energossomatologia) entre os autoneoprincípios intermissivos (Mentalsomatologia), os neovalores afetivos sociais e parassociais (Psicossomatologia), as metas autoproexológicas exemplaristas e as autorrealizações maxiproexológicas.",
+      "trimmed": false
+    },
+    {
+      "id": "T59",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6059,
+      "title": "Síntese Orientativa Maxiproexológica",
+      "page": "",
+      "number": "6059",
+      "text": "**06/09/2022**: **Definologia**. A *síntese orientativa maxiproexológica* é o sumário de princípios, informações e elementos existenciais básicos, proposta pelo elenco de amparadores extrafísicos, compondo o conjunto de preceitos cosmoéticos a serem praticados pelo grupo de intermissivistas lúcidos, dedicados conscientemente ao bem da coletividade e da Para-Humanidade, visando à consolidação da primeira célula prototípica do Estado Mundial Cosmoético.",
+      "trimmed": false
+    },
+    {
+      "id": "T60",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2543,
+      "title": "Conviviofilia Cognopolitana",
+      "page": "",
+      "number": "2547",
+      "text": "**Definologia**. A *conviviofilia cognopolitana* é a predisposição íntima de a conscin lúcida, homem ou mulher, moradora de determinada Cognópolis, demonstrar interesse, tendência, apreço, dileção, satisfação, prazer e bem-estar na qualificação do convívio com as demais companhias evolutivas, através da autexemplificação cosmoética dos conceitos conscienciológicos aprendidos (Verbaciologia) e realização da programação existencial em grupo (Maxiproexologia).",
+      "trimmed": false
+    },
+    {
+      "id": "T61",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1582,
+      "title": "Memória Encapsulada",
+      "page": "",
+      "number": "1582",
+      "text": "**Definologia**. A *memória encapsulada* é o registro, retido tecnicamente, com a intenção de deixar para a posteridade as vivências do período intrafísico durante a consecução da autoproéxis, ou maxiproéxis, embasador dos autorrevezamentos multiexistenciais.",
+      "trimmed": false
+    },
+    {
+      "id": "T62",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2127,
+      "title": "Assertividade Cosmoética",
+      "page": "",
+      "number": "2131",
+      "text": "**Definologia**. A *assertividade cosmoética* é a qualidade, condição, característica ou caráter da conscin lúcida, homem ou mulher, intermissivista, com autodiscernimento mentalsomático, capaz de manifestar-se demonstrando segurança, decisão, firmeza e Cosmoética nas atitudes e palavras em favor do desenvolvimento prioritário da maxiproéxis.",
+      "trimmed": false
+    },
+    {
+      "id": "T63",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 4464,
+      "title": "Incubadora Paratecnológica",
+      "page": "",
+      "number": "4477",
+      "text": "**Definologia**. A *incubadora paratecnológica* é o holopensene de alto nível de empreendimentos interassistenciais e verponológicos, propício às megagestações conscienciais das maxiproéxis, em nível de discernimento cosmoético evolutivo, empregando as técnicas paratecnológicas possíveis, sobrepujando as barreiras interdimensionais, específico da Cognópolis.",
+      "trimmed": false
+    },
+    {
+      "id": "T64",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 4075,
+      "title": "Conscin Holomemorialista",
+      "page": "",
+      "number": "4088",
+      "text": "**Definologia**. A *conscin holomemorialista* é a personalidade intermissivista autolúcida cosmoética, homem ou mulher, cuja maturação cerebral e conceptáculo paracerebral erudito permite a manifestação do aparato holomnemônico veterano dedicado à conservação do legado histórico e para-histórico pessoal (egobiografia proexológica) e / ou coletivo (holobiografia maxiproexológica grupal).",
+      "trimmed": false
+    },
+    {
+      "id": "T65",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5967,
+      "title": "Coliderança Parateleguiada Cosmoética",
+      "page": "",
+      "number": "5980",
+      "text": "**19/06/2022**: **Definologia**. A *coliderança parateleguiada cosmoética* é a ação conjunta, coadjuvante e harmônica de condução grupal de projeto maxiproexológico, fruto da interação profícua entre os integrantes da equipe intrafísica, afinada com a equipe extrafísica avançada, com inspirações focadas na interassistência a partir da assunção de atribuições concernentes aos autotrafores, autocapacidades, amparagogia e coesão por parte de cada minipeça do maximecanismo interassistencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T66",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2712,
+      "title": "Megaencontro Crítico",
+      "page": "",
+      "number": "2718",
+      "text": "**Definologia**. O *megaencontro crítico* é a vivência lúcida da conscin, homem ou mulher, de encontro singular com personalidade de maior gabarito na escala evolutiva das consciências, capaz de ampliar a autocompreensão teática das realidades e pararrealidades da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T67",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1281,
+      "title": "Priorização da Proéxis",
+      "page": "",
+      "number": "1281",
+      "text": "**01/08/2009**: **Definologia**. A *priorização da proéxis* é o autoposicionamento avançado e complexo de colocar o trabalho da consecução da programação existencial à frente dos excessos de compromissos sociais atravancadores do dia a diana vida moderna.",
+      "trimmed": false
+    },
+    {
+      "id": "T68",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5987,
+      "title": "Fluxo de Liderança Invexológica",
+      "page": "",
+      "number": "6000",
+      "text": "**Definologia**. O *fluxo de liderança invexológica* é a assunção sequencial de responsabilidades assistenciais tarísticas, sustentada pela aplicação da técnica da invéxis, realizada pela conscin intermissivista, homem ou mulher, objetivando o exercício do auto e heterodesassédio multidimensional e a participação como minipeça na maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T69",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1893,
+      "title": "Pé-de-Meia Somático",
+      "page": "",
+      "number": "1896",
+      "text": "**Definologia**. O *pé-de-meia somático* é o resultado acumulativo do autoinvestimento contínuo na saúde física e mental ao longo da vida humana, incorporando ou agregando mais vitalidade, funcionalidade e produtividade homeostática ao holossoma até à faixa da quarta idade física com o objetivo de contribuir para a consolidação da maxiproéxis.",
+      "trimmed": false
+    },
+    {
+      "id": "T70",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2408,
+      "title": "Polidez Fraterna",
+      "page": "",
+      "number": "2412",
+      "text": "**Definologia**. A *polidez fraterna* é a maneira de agir, de se comportar e de se comunicar de modo gentil, cortês e civilizado por meio de qualquer tipo de linguagem utilizada pela conscin, homem ou mulher, autodeterminada em interagir, conviver e interassistir contributivamente na realização da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T71",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2485,
+      "title": "Crescendo Paraperfilológico",
+      "page": "",
+      "number": "2489",
+      "text": "**Definologia**. O *crescendo paraperfilológico* é a qualificação seriexológica parafuncional continuada do perfil consciencial ao longo das vidas humanas e intermissões extrafísicas (Holobiografologia), possibilitando a ampliação da abrangência interassistencial parapsíquica durante a consecução maxiproexológica.",
+      "trimmed": false
+    },
+    {
+      "id": "T72",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3052,
+      "title": "Raia Conscienciocêntrica",
+      "page": "",
+      "number": "3064",
+      "text": "**Definologia**. A *raia conscienciocêntrica* é a delimitação funcional da linha de atuação tarística de instituição ou organismo da Comunidade Conscienciológica Cosmoética Internacional (CCCI), vivenciada pelo corpo de voluntários atuantes, demarcando o eixo condutor de autocompetições cosmoéticas, autaprendizados lúcidos e treinos autevolutivos, em prol da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T73",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2011,
+      "title": "UNICIN",
+      "page": "",
+      "number": "2014",
+      "text": "**Definologia**. A *UNICIN* - União das Instituições Conscienciocêntricas Internacionais- é a associação multidimensional, de caráter assistencial, parapolítico, científico, educacional, não econômico, transnacional e universalista, regida por estatuto específico e pelas normas legais pertinentes, fundada em Foz do Iguaçu, em 22 de janeiro de 2005, com o objetivo de promover a integração da Comunidade Conscienciológica Cosmoética Internacional (CCCI), com vistas à maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T74",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 7278,
+      "title": "Autodisciplina Potencializadora da Proéxis",
+      "page": "",
+      "number": "7291",
+      "text": "**20/01/2026**: **Definologia**. A *autodisciplina potencializadora da proéxis* é o conjunto de procedimentos para constituição de rotina útil, estabelecida pela conscin, homem ou mulher, favorecendo a realização da programação existencial, conforme compromisso firmado no Curso Intermissivo (CI) pré-ressomático.",
+      "trimmed": false
+    },
+    {
+      "id": "T75",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 148,
+      "title": "Alavancagem da Proéxis",
+      "page": "",
+      "number": "148",
+      "text": "**02/02/2006**: **Definologia**. A *alavancagem da proéxis* é o ato ou efeito de a consciência intrafísica (conscin) elevar a efetivação da programação existencial (proéxis) até o patamar de indiscutível engajamento, entrosamento, integração, ajustamento, maturidade, articulação e ativismo, quando constata, por si mesma, os resultados gratificantes dos próprios esforços, potencializando a automotivação e a própria eficácia evolutiva.",
+      "trimmed": false
+    },
+    {
+      "id": "T76",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2568,
+      "title": "Antagonismo Antecipação / Precipitação",
+      "page": "",
+      "number": "2572",
+      "text": "**Definologia**. O *antagonismo antecipação / precipitação* é a atitude da conscin, homem ou mulher, aplicante da técnica da invéxis buscando antever, compreender, ponderar, avaliar, com autocrítica e cosmoética, a antecipação da maturidade, em detrimento da precipitação nos de sempenhos maxiproexológicos, através do autodiscernimento evolutivo, a fim de evitar desvios e alcançar o completismo existencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T77",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5154,
+      "title": "Eitologia do Intermissivista",
+      "page": "",
+      "number": "5167",
+      "text": "**Definologia**. A *Eitologia do Intermissivista* é a especialidade da Conscienciologia dedicada aos estudos sistemáticos da condição de levar em conjunto os fluxos de atividades das principais áreas da vida intrafísica em função da desperticidade teática almejada e da materialização integral do Curso Intermissivo (CI) pré-ressomático, mesclando tecnicidade evolutiva, equilíbrio dinâmico e autorganização consciencial perante as faixas etárias, potencialidades pessoais e entrosamento na maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T78",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2223,
+      "title": "Autexclusivismo Inversivo",
+      "page": "",
+      "number": "2227",
+      "text": "**Definologia**. O *autexclusivismo inversivo* é a dedicação lúcida, convergente e incessante dos autesforços do inversor, homem ou mulher, na aplicação teática e precoce da tares policármica ao longo da vida intrafísica, eliminando, desde a adolescência, os caprichos, apriorismos, varejismos, procrastinações, despriorizações, dispersões e desvios ectópicos na automanifestação diária, a fim de alcançar o maxicompletismo existencial (Maxiproexologia).",
+      "trimmed": false
+    },
+    {
+      "id": "T79",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6038,
+      "title": "Paradever do Consciencioterapeuta",
+      "page": "",
+      "number": "6051",
+      "text": "**Definologia**. O *paradever do consciencioterapeuta* é a responsabilidade da conscin intermissivista, homem ou mulher, quanto ao autocompromisso proexológico de interassistência cosmoética firmado no Curso Intermissivo (CI) relacionado à aplicação dos recursos e das técnicas da Consciencioterapeuticologia, entrosado à maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T80",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6063,
+      "title": "Senso de Interconectividade",
+      "page": "",
+      "number": "6076",
+      "text": "**Definologia**. O *senso de interconectividade* é a condição, qualidade ou capacidade de a conscin lúcida, líder, homem ou mulher, vislumbrar ligações ou relações interconscienciais atuando enquanto minipeça aglutinadora de pessoas ou grupos distintos com objetivos afins, criando sinergismos de resultados, fundamentados na intercooperação e na Cosmoética, em prol da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T81",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3471,
+      "title": "Enciclopedismo Tarístico",
+      "page": "",
+      "number": "3484",
+      "text": "**Definologia**. O *enciclopedismo tarístico* é o movimento de apreensão neoparadigmática e distribuição sistemática e cosmovisiológica de neoconhecimentos teáticos, grafopensenizados pelos verbetógrafos da Enciclopédia da Conscienciologia, visando o esclarecimento multidimensional cosmoético e maxiproéxico, compondo cápsula verponológica do Zeitgeist planetário nesta Era da Reurbex.",
+      "trimmed": false
+    },
+    {
+      "id": "T82",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6991,
+      "title": "Ortopensenidade Grupal",
+      "page": "",
+      "number": "7004",
+      "text": "**Definologia**. A *ortopensenidade grupal* é a qualidade, o ato ou o efeito da manutenção do holopensene coletivo retilíneo, homeostático e cosmoético, manifestado pelas conscins, homens ou mulheres, comprometidas com a maxiproéxis grupal, em favor da holomaturidade paciológica, do autodiscernimento teático e do megafoco na interassistencialidade.",
+      "trimmed": false
+    },
+    {
+      "id": "T83",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 4336,
+      "title": "Autacertometria",
+      "page": "",
+      "number": "4349",
+      "text": "**Definologia**. A *autacertometria* é a mensuração técnica da correção pessoal da conscin intermissivista, homem ou mulher, valorando qualitativamente as autorrealizações conscienciais na atual existência, considerando o curso grupocármico, o autocompletismo existencial e a maxiproéxis grupal, perante o Ciclo Multiexistencial Pessoal (CMP).",
+      "trimmed": false
+    },
+    {
+      "id": "T84",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5906,
+      "title": "Neoepicon",
+      "page": "",
+      "number": "5919",
+      "text": "**Definologia**. O *neoepicon* é a conscin tenepessista, homem ou mulher, neointegrante do Conselho de Epicons (CE), órgão da União das Instituições Conscienciocêntricas Internacionais (UNICIN), assumindo a função de liderança parapsíquica interassistencial nos trabalhos do voluntariado conscienciológico no âmbito da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T85",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3273,
+      "title": "Conscin Resoluta",
+      "page": "",
+      "number": "3285",
+      "text": "**Definologia**. A *conscin resoluta* é a pessoa, homem ou mulher, determinada, firme, segura e decidida quanto ao enfrentamento e superação dos gargalos autevolutivos, sem hesitações nem retornos autovitimizadores, com o propósito de otimizar a consecução da autoproéxis e a consequente integração na maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T86",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3579,
+      "title": "Trilogia Seriexológica",
+      "page": "",
+      "number": "3592",
+      "text": "**Definologia**. A *trilogia seriexológica* é o conjunto interdependente, crescente e prioritário de 3 marcos existenciais fundamentais da conscin lúcida ao longo do périplo holobiográfico, sendo composta pela retrovida crítica, pela vida humana imediatamente anterior ao Curso Intermissivo (CI) e a vida maxiproexológica atual.",
+      "trimmed": false
+    },
+    {
+      "id": "T87",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5377,
+      "title": "Autorganização Proexogênica",
+      "page": "",
+      "number": "5390",
+      "text": "**Definologia**. A *autorganização proexogênica* é a condição autexperiencial e teática de a conscin intermissivista, homem ou mulher, manter ações favorecedoras à consecução das metas estabelecidas no Curso Intermissivo (CI), atenta ao alinhamento holossomático, à vivência multidimensional e antecipação de crises nas atividades diuturnas integrando-se à maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T88",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 992,
+      "title": "Interesse Transempresarial",
+      "page": "",
+      "number": "992",
+      "text": "**Definologia**. O *interesse transempresarial* é a autovivência racional, por parte da conscin lúcida, intermissivista, cognopolita, tenepessista, homem ou mulher, da atenção, do autodesempenho e da autodedicação às atividades grupais, ao mesmo tempo, da empresa ou instituição conscienciocêntrica e aos trabalhos pessoais, interassistenciais, da consecução da proéxis ou maxiproéxis.",
+      "trimmed": false
+    },
+    {
+      "id": "T89",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3230,
+      "title": "Ancoragem Verbetográfica",
+      "page": "",
+      "number": "3242",
+      "text": "**Definologia**. A *ancoragem verbetográfica* é o ato ou o efeito de a conscin, homem ou mulher, realizar medida de segurança proexológica a partir da escrita e defesa do verbete pessoal, utilizando-o enquanto fixador da retomada do voluntariado conscienciológico e da proéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T90",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6452,
+      "title": "Método Trianalítico do Retomador de Tarefa",
+      "page": "",
+      "number": "6465",
+      "text": "**17/10/2023**: **Definologia**. O *método trianalítico do retomador de tarefa* é o conjunto de procedimentos técnico-investigativos estruturado em 3 etapas, consistindo em avaliar criteriosamente o cenário proexológico atual, desnudar as causas e os efeitos do desvio de rota e promover o planejamento seguro da retomada evolutiva, a ser utilizado pela conscin, homem ou mulher, interessada em reassumir os compromissos vincados no Curso Intermissivo (CI) pré-ressomático.",
+      "trimmed": false
+    },
+    {
+      "id": "T91",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3827,
+      "title": "Binômio Decidofilia-Proéxis",
+      "page": "",
+      "number": "3840",
+      "text": "**09/08/2016**: **Definologia**. O *binômio decidofilia-proéxis* é o entrosamento positivo entre a satisfação íntima de fazer escolhas assertivas em consonância com a consecução da programação existencial previamente planejada no Curso Intermissivo (CI) pré-ressomático, mantendo o foco nos autodesempenhos com vistas ao completismo existencial (compléxis).",
+      "trimmed": false
+    },
+    {
+      "id": "T92",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5858,
+      "title": "Efeito das Autorreciclagens na Proéxis",
+      "page": "",
+      "number": "5871",
+      "text": "**02/03/2022**: **Definologia**. O *efeito das autorreciclagens na proéxis* é o resultado dos melhoramentos conscienciais na consecução da programação existencial, qualificando a amparabilidade pessoal e valorizando as prioridades evolutivas libertadoras de interprisões.",
+      "trimmed": false
+    },
+    {
+      "id": "T93",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1087,
+      "title": "Adaptaciofilia",
+      "page": "",
+      "number": "1087",
+      "text": "**Definologia**. A *adaptaciofilia* é a propriedade, capacidade, qualidade ou condição pessoal, específica, da conscin lúcida, homem ou mulher, intermissivista, de se adaptar, ajustar ou harmonizar-se, o melhor possível, ao novo corpo humano, ou soma, androssoma ou ginossoma, na condição de instrumento, dispositivo, apetrecho, utensílio ou ferramenta, a fim de alcançar a produção satisfatória da megagescon e do completismo existencial (compléxis), dentro da própria programação existencial (autoproéxis, maxiproéxis).",
+      "trimmed": false
+    },
+    {
+      "id": "T94",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3905,
+      "title": "Autocurrículo Setentenário",
+      "page": "",
+      "number": "3918",
+      "text": "**Definologia**. O *autocurrículo setentenário* é o levantamento exaustivo de autorrealizações autopesquisísticas gesconológicas voluntárias e teáticas, sugestivas de autocompletismo existencial (compléxis), resultante do alto nível de priorização da conscin intermissivista parapsíquica, tenepessista, maxiproexista veterana, homem ou mulher, ao celebrar 7 décadas de vida humana.",
+      "trimmed": false
+    },
+    {
+      "id": "T95",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5993,
+      "title": "Moradia no Campus de Invexologia",
+      "page": "",
+      "number": "6006",
+      "text": "**Definologia**. A *moradia no Campus de Invexologia* é a fixação de residência ou base intrafísica da conscin inversora existencial, homem ou mulher, duplista evolutiva, tenepessista e voluntária da Associação Internacional de Inversão Existencial (ASSINVÉXIS), capaz de auxiliar na maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T96",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2108,
+      "title": "Magnoproéxis",
+      "page": "",
+      "number": "2112",
+      "text": "**11/11/2011**: **Definologia**. A *magnoproéxis* é a programação existencial da consciência intrafísica ao constituir a culminação ou o fecho de etapa evolutiva, passando de determinado estágio para outro mais avançado, na escala da evolução consciencial.",
+      "trimmed": false
+    },
+    {
+      "id": "T97",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5406,
+      "title": "Fator Projeciológico na Proéxis",
+      "page": "",
+      "number": "5419",
+      "text": "**05/12/2020**: **Definologia**. O fator projeciológico na próexis é o ato ou efeito de a experiência extrafísica vivenciada pela consciência humana, por intermédio da projeção consciencial lúcida ou semiconsciente, configurar acontecimento marcante, notável, adjuvante e favorável na promoção de recins e recéxis, desencadeando o caminho autevolutivo da consecução da programação existencial pessoal e grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T98",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3128,
+      "title": "Gescon Grupal",
+      "page": "",
+      "number": "3140",
+      "text": "**Definologia**. A *gescon grupal* é a produção consciencial evolutiva, centrada na consecução da escrita de neoideias libertárias, cosmoéticas e interassistenciais realizada pela equipe intrafísica (equipin) afinizada e especializada, dentro do quadro da maxiproéxis grupal.",
+      "trimmed": false
+    },
+    {
+      "id": "T99",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6815,
+      "title": "Autocosmoética Intermissivista",
+      "page": "",
+      "number": "6828",
+      "text": "**Definologia**. A *autocosmoética intermissivista* é a teática da Cosmoeticologia, racional, prioritária e progressivamente vivenciada pela conscin lúcida, homem ou mulher, com o mesmo nível de excelência da disciplina cursada no paracampus do Curso Intermissivo (CI) pré-ressomático na realização da maxiproéxis e de acordo com a Paracontinuismologia.",
+      "trimmed": false
+    },
+    {
+      "id": "T100",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 164,
+      "title": "Amparo Extrafísico",
+      "page": "",
+      "number": "164",
+      "text": "**Definologia**. O *amparo extrafísico* é a realização da assistência (amparação, apoio, ajuda, auxílio, arrimo, suporte; sustentáculo) evidente dos amparadores extrafísicos, capazes de atuar de modo sadio e universalista, não manipulador, junto às manifestações ordinárias do dia a dia intrafísico da conscin, quando já detentora de méritos cosmoéticos óbvios, no desenvolvimento e conclusão da programação existencial (maxiproéxis) pessoal.",
+      "trimmed": false
+    },
+    {
+      "id": "T101",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 556,
+      "title": "Megadesafio do Intermissivista",
+      "page": "",
+      "number": "556",
+      "text": "**Definologia**. O *megadesafio do intermissivista*, homem ou mulher, cognopolita, é a condição de ultrapassagem das marcas evolutivas pessoais do próprio passado, se possível por meio de recursos e empreendimentos superiores aos apresentados pelos gigantes dos séculos, os sábios, os polímatas e os gênios da Sociedade Intrafísica (Socin) ainda patológica.",
+      "trimmed": false
+    },
+    {
+      "id": "T102",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3843,
+      "title": "Técnica de Levantamento dos Aportes",
+      "page": "",
+      "number": "3856",
+      "text": "**25/08/2016**: **Definologia**. A *técnica de levantamento dos aportes* é o método teático da pesquisa exaustiva realizada pela conscin, homem ou mulher, no balanço anual da própria biografia, identificando as achegas, as benesses e os fatores facilitadores recebidos para a consecução da autoproéxis.",
+      "trimmed": false
+    },
+    {
+      "id": "T103",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2894,
+      "title": "Autorretroepistolografia Comparada",
+      "page": "",
+      "number": "2904",
+      "text": "**Definologia**. A *autorretroepistolografia comparada* é a investigação e análise exaustiva autosseriexológica, fundamentada na consulta e avaliação técnica do epistolário pessoal publicado e comentado por historiógrafos acadêmicos, permitindo estabelecer comparações autorreciclogênicas entre o código existencial da personalidade ancestral identificada e o código pessoal de Cosmoética (CPC) da personalidade consecutiva parapsíquica lúcida intermissivista, autopesquisadora, holomemorialista e maxiproexista veterana, atual.",
+      "trimmed": false
+    },
+    {
+      "id": "T104",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5854,
+      "title": "Autopesquisa do Amparo Pró-Proéxis",
+      "page": "",
+      "number": "5867",
+      "text": "**26/02/2022**: **Definologia**. A *autopesquisa do amparo pró-proéxis* é o mapeamento, auscultação, sondagem, reconhecimento, estudo, análise, averiguação e identificação do auxílio realizado pela consciex benfazeja, assistente lúcida da conscin, homem ou mulher, ou de várias consciências humanas ao mesmo tempo, atuando de modo técnico e específico nas atividades interassistenciais proexológicas.",
+      "trimmed": false
+    },
+    {
+      "id": "T105",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5891,
+      "title": "Experimento Projetivo",
+      "page": "",
+      "number": "5904",
+      "text": "**04/04/2022**: **Definologia**. O *experimento projetivo* é o ato ou efeito de a conscin, homem ou mulher, realizar procedimentos técnicos voltados à exploração paraperceptiva e análise de variáveis neocientíficas durante as autovivências extrafísicas, de maneira exploratória ou dirigida, a partir da sondagem prática e direta do cabedal teoriológico e principiológico pessoal, visando o aprendizado multidimensional e o esclarecimento neoparadigmático.",
+      "trimmed": false
+    },
+    {
+      "id": "T106",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5957,
+      "title": "Dinâmica da Autopesquisa",
+      "page": "",
+      "number": "5970",
+      "text": "**09/06/2022**: **Definologia**. A *dinâmica da autopesquisa* é o processo de condução dos esforços analíticos autavaliativos por parte da conscin lúcida, homem ou mulher, visando a ampliação do autoconhecimento, atenta à manutenção do autequilíbrio, por meio de hipóteses reformuláveis, embasadas no paradigma consciencial, a serem corroboradas pela autexperimentação e autorreciclagens evolutivas, com reflexo sobre a consecução da proéxis e qualificação da interassistencialidade.",
+      "trimmed": false
+    },
+    {
+      "id": "T107",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 811,
+      "title": "Maximoréxis",
+      "page": "",
+      "number": "811",
+      "text": "**22/03/2008**: **Definologia**. A *maximoréxis* (maxi + mor + exis) é a condição da moratória existencial, a maior, ou quando vem para a consciência intrafísica (conscin) completista, na qualidade de acréscimo ou adendo (base superavitária), quanto ao compléxis da própria programação existencial (proéxis), significando a realização de mandato extra, sadio ou suplementar, além do mandato existencial já concluído.",
+      "trimmed": false
+    },
+    {
+      "id": "T108",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1108,
+      "title": "Somatório de Esforços",
+      "page": "",
+      "number": "1108",
+      "text": "**Definologia**. O *somatório de esforços* é a conjunção de todos os desempenhos evolutivos com a aplicação convergente dos talentos de cada pessoa no grupo afim com objetivos comuns.",
+      "trimmed": false
+    },
+    {
+      "id": "T109",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6660,
+      "title": "Autopesquisa Interassistenciométrica",
+      "page": "",
+      "number": "6673",
+      "text": "**12/05/2024**: **Definologia**. A *autopesquisa interassistenciométrica* é o ato ou efeito de a conscin lúcida identificar os principais trafores, trafares e trafais (Megaatributologia), dentre outras variáveis, capazes de influenciar a qualidade da automanifestação assistencial em diferentes contextos e dimensões, visando aprimorar a condição de minipeça lúcida do Maximecanismo Multidimensional Interassistencial (Pré-Intermissiologia).",
+      "trimmed": false
+    },
+    {
+      "id": "T110",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 536,
+      "title": "Bonde Extrafísico",
+      "page": "",
+      "number": "536",
+      "text": "**Definologia**. O *bonde extrafísico* é a reunião de consciências extrafísicas, lúcidas e afins objetivando a realização extra ou intrafísica de objetivo evolutivo comum.",
+      "trimmed": false
+    },
+    {
+      "id": "T111",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5546,
+      "title": "Técnica do Maxiaproveitamento do Minitempo",
+      "page": "",
+      "number": "5559",
+      "text": "**24/04/2021**: **Definologia**. A *técnica do maxiaproveitamento do minitempo* é o emprego metódico dos pequenos intervalos de espera do cotidiano para o desenvolvimento de habilidades específicas, mediante aplicação de procedimentos, práticas ou exercícios, com nível de alerta e atenção dividida adequados à situação em curso.",
+      "trimmed": false
+    },
+    {
+      "id": "T112",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6826,
+      "title": "Maxiaproveitamento das Inspirações Ideativas",
+      "page": "",
+      "number": "6839",
+      "text": "**25/10/2024**: **Definologia**. O *maxiaproveitamento das inspirações ideativas* é a prática consistente de identificar e registrar, o máximo possível, as informações transmitidas pelos amparadores, intra ou extrafísicos, a fim de desenvolvê-las e inseri-las no autorrepertório grafotarístico de publicações.",
+      "trimmed": false
+    },
+    {
+      "id": "T113",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 3327,
+      "title": "Proexometria",
+      "page": "",
+      "number": "3340",
+      "text": "**28/03/2015**: **Definologia**. A *proexometria* é a mensuração técnica qualitativa ou avaliação racional, crítica e realista do desempenho da conscin intermissivista, homem ou mulher, quanto ao nível de cumprimento das tarefas, atribuições ou objetivos existenciais evolutivos (proéxis).",
+      "trimmed": false
+    },
+    {
+      "id": "T114",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1090,
+      "title": "Subsunção Proexológica",
+      "page": "",
+      "number": "1090",
+      "text": "**Definologia**. A *subsunção proexológica* é o ato, ação, atitude, postura, comportamento, convívio ou efeito de o voluntário, ou voluntária, intermissivista, incluir-se espontânea e teaticamente na proéxis grupal do grupo evolutivo mais íntimo de conscins, no âmbito da Comunidade Conscienciológica Cosmoética Internacional (CCCI).",
+      "trimmed": false
+    },
+    {
+      "id": "T115",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 358,
+      "title": "Autabnegação Cosmoética",
+      "page": "",
+      "number": "358",
+      "text": "**Definologia**. A *autabnegação cosmoética* é o sacrifício racional dos próprios interesses para atender ou satisfazer às necessidades alheias, dentro da consecução autoconsciente, voluntária, da interassistencialidade, da tares, da megagescon, da maxiproéxis e da policarmalidade.",
+      "trimmed": false
+    },
+    {
+      "id": "T116",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 4890,
+      "title": "Autopesquisa Proexológica",
+      "page": "",
+      "number": "4903",
+      "text": "**08/07/2019**: **Definologia**. A *autopesquisa proexológica* é o conjunto de etapas, esquemas e procedimentos técnicos aplicados pela conscin, homem ou mulher, em si mesma, com o intuito de investigar, identificar, registrar, ordenar, comparar, relacionar e sintetizar variáveis e parâmetros da programação existencial, para avaliar se os resultados intrafísicos das ações empreendidas estão em acordo com o planejamento elaborado no Curso Intermissivo (CI).",
+      "trimmed": false
+    },
+    {
+      "id": "T117",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 2358,
+      "title": "Maxiplanejamento Invexológico",
+      "page": "",
+      "number": "2362",
+      "text": "**21/07/2012**: **Definologia**. O *maxiplanejamento invexológico* é a autoplanificação técnica, máxima, polivalente, fundamentada na Invexologia, iniciada pela conscin inversora existencial ainda na fase preparatória, estabelecendo estratégias convergentes entre as áreas da vida humana, atributos conscienciais e singularidades pessoais para consecução retilínea da autoproéxis e materialização da megagescon pessoal.",
+      "trimmed": false
+    }
+  ],
+  "decisoes": {
+    "8fde4cc64f1b5a7c44abe1a29f7b9c3ccd87ef7dc147dd45d0768a6306bb5826": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.99
+        },
+        {
+          "value": "parcial",
+          "probability": 0.0
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 0.99
+    },
+    "4391add5d24f184479392410cce42a779ddf3d8a10d503c5ba32b280adfaaabc": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.89
+        },
+        {
+          "value": "parcial",
+          "probability": 0.06
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.02
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.03
+        }
+      ],
+      "confidence": 0.85
+    },
+    "63c78e92207f36f52d0b80250059b88778949d789c641b67e914517a9c77a316": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.8
+        },
+        {
+          "value": "parcial",
+          "probability": 0.12
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.02
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.06
+        }
+      ],
+      "confidence": 0.73
+    },
+    "6f465ca5e8e76f4df01286193ccdb9c41a45a043623365641e1bbf9a40993708": {
+      "type": "predicate",
+      "probability": 0.04
+    },
+    "e3a5693e8ab52cb123419a3a2203e841669542169accbd92e1995336ccd16e62": {
+      "type": "predicate",
+      "probability": 0.02
+    },
+    "16f462eeace4f8d5c57aea33d9cd3d38a4eeba209c161f18dd0960413a10db7d": {
+      "type": "predicate",
+      "probability": 0.01
+    },
+    "4dd4ba14036abf6fc42fdc42033e1350a8a316c925c1d289cf4b77cb6570162c": {
+      "type": "predicate",
+      "probability": 0.03
+    },
+    "a2a8ef04c5d019762326623471c4765166fba8b906f642a9ed5efb55887756d0": {
+      "type": "predicate",
+      "probability": 0.01
+    },
+    "5a0b0fbbe02f9a7892a5677ac2a5f73a93d15d67051d9777a5bb90cddd478fb5": {
+      "type": "predicate",
+      "probability": 0.02
+    },
+    "bd8030f2fa56dbfe6d42b4e497fd633921048245dce5a9f66ed2251b84e56f2c": {
+      "type": "predicate",
+      "probability": 0.04
+    },
+    "322c8bbe076957eba4e367d35b6ff89c3193e71b990e93a73bef4486cb73b8e4": {
+      "type": "predicate",
+      "probability": 0.01
+    },
+    "89c77e67bd7a89594ea33cf66af41aea3526c0249cbccca9c1ffe7c153fdc20c": {
+      "type": "predicate",
+      "probability": 0.01
+    },
+    "68a51577711f604bd2f72a73ce50816e5c6954545aa82bf87a67facf4865548e": {
+      "type": "predicate",
+      "probability": 0.03
+    },
+    "450b2843d21535cb81a59260c9d8c05b7a4f4a3d3f9e306ad789460c44663f87": {
+      "type": "predicate",
+      "probability": 0.17
+    },
+    "b2e227335758cdc0ee02c9633291c69bd2560e6f9469bea4e5fc5dd9d3ae5060": {
+      "type": "predicate",
+      "probability": 0.11
+    },
+    "45c742bf87430d4d225c0edc64c6b939ba9f77fdc75224c57d235228b490185d": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "28f8e31dab06da112796e753032757e554db77127ff004c9c04d950b345b633f": {
+      "type": "predicate",
+      "probability": 0.01
+    },
+    "7fcc8dc47466b0dd5cfda87f66053963fcf0195332b441de57c5eebf8e5a3a9d": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "0ff4fe5bf6e3519c4d91bf789bad0c0aa3c434b50b7055f95b50efdb9441d40d": {
+      "type": "predicate",
+      "probability": 0.03
+    },
+    "80f009095760cdd46a1cdc7dc7f1e46e2b09c6ceb1ccdaecc8c85a3d2af6dbe0": {
+      "type": "predicate",
+      "probability": 0.01
+    },
+    "bf0014cdca5eed5777fc4fb5809a7812ec69eac1a7f0c333c17ab5bbb053d7a4": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "4c7995cc7d437f07333a0c931d64722e99be173aa7f9d777198cd7eddf2a7c40": {
+      "type": "predicate",
+      "probability": 0.01
+    },
+    "5a75b998326ceed960d5be297abb2661f672dc8469e52f1a2f9861b6e03cb5b9": {
+      "type": "unavailable"
+    },
+    "2da35a4a53d32c1ee58382765e4fa3f75eb3e3057bae8f562156ddbdc7f5fa9c": {
+      "type": "predicate",
+      "probability": 0.01
+    },
+    "84afec8ab6bb904435a17172bdb18ff561f3bbb17aaf0db8ab8b1017e2cf0453": {
+      "type": "predicate",
+      "probability": 0.23
+    },
+    "06160ba026f6538159544bf9ae378fe83fe319bada073228e4d6fc8779ebd219": {
+      "type": "predicate",
+      "probability": 0.74
+    },
+    "12f9445d9d565760967c985bbcda4dd45fffb126faccfc8ea28be8e3b8b20e94": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "0539f3ed6f3b069dbb2193c247c2ac29f3f4cd2c9a1ea4f22d9d9de83fd5e725": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "91822c0e899e549760d212a4d4cbb59fc167c97dc68eeef9e05698d76bb89116": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "b054535dd15ba332e098c33b0cf13fc982679795de9de1c4308db21c339cf7d1": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "bc1805dd27d8712f686200e870e7d814fdc33099df7954e9f80830bbeeac76c2": {
+      "type": "predicate",
+      "probability": 0.02
+    },
+    "088063f37b403662e4d7b1b5cbe31be8872337fef8ff8c9208ccfbdc637908f5": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "c306a8522d8b8b5669046891eab7269494a3cefe7b8a30c694633244347fa634": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "8e39114fc41efb63ddce74ee45d0503de5c22218e4c90ca55db0b6bfd0a91f5a": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "17b64f12b93e1dd93d248e928fdc6385e3ff1f3b2d36eb0883ee1a471d7b0a39": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "0af10c4163aadcd35c96a259d8e655643c0bab8acf8e27859107d05229351b17": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "19bcb3fdff9396a9436ebbedcfc575465e79434ed8d4391f7a1edea52ee68351": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "71ee638e1c76f1f57610ef90681027212d0aea8588c79d605e2a45ae60fa32ef": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "49a7dff2429dd3561aa7bfa8be3fb868b0170c12d595610257cfa76945268c59": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "4acff3b1f08bcd58012e27cabfbf215b9b7193e1ac51e769e0c75569a3b3fb6f": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "1b768ee5afcb631f7d17999c47358316f46dbe9f69e4e8c51a95edda058a18cf": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "b7a247849b715059b42089adcd6a13ff200fa63808d5ce325f51a446e54ea4a9": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "535611e449a144e7f407642231e83e3643eed30a92d7289a49ed32dfbcd6baa8": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "6c5b6ac5355ebd9bc39ca20d06046851d69f78434fe8948ee0c0c41814f0ba95": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "df30395198ad92db0a05bcc2dd5d405c4dc20be19edcdfc8b0d631962107193e": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "63bb7a4d231f9257332e81f07c72e02ae465ccef154917c5a2ba2bfd6ac1a0cc": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "618b834b8a6bfaca962287805860f58a4bc5f486ea29a8af627de97c3237298a": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "fdaa618ff5a84453575fba50478aee3223d5627346198c126906d5e56829efc3": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "7482b4bc0b7c006581ae75b3fee572dd5848dd3a23b35e99e34b87e9bad3cdbd": {
+      "type": "predicate",
+      "probability": 0.0
+    },
+    "5adb98f60befb0445e6592390bd80dabd4051492a861982ec1c759c1c6b0c15c": {
+      "type": "predicate",
+      "probability": 0.02
+    },
+    "cc2688c646197b9c4265b985c1b5bf4fb9afe99b1959edce6bf3763f1ac0d073": {
+      "type": "predicate",
+      "probability": 0.0
+    }
+  }
+}

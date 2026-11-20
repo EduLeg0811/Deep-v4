@@ -198,6 +198,7 @@ export function Sidebar({
                       </div>
                       <div className="truncate text-[11px] text-muted">
                         {when(it.createdAt)}
+                        {it.archived && " · arquivo"}
                         {it.totalFound != null && ` · ${it.totalFound} achados`}
                         {it.interrupted && " · checkpoint"}
                       </div>

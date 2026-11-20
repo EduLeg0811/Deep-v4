@@ -22,6 +22,8 @@ lento. As ocorrências totais, usadas para medir a especificidade, são sempre d
 """
 from __future__ import annotations
 
+import contextvars
+
 import logging
 import math
 import re
@@ -525,7 +527,8 @@ def start_graph_job(job_id: str, snapshot: dict[str, Any], on_done, wide: bool =
             log.error("Grafo %s falhou", job_id, exc_info=True)
             state.update(status="error", error=str(exc)[:300])
 
-    threading.Thread(target=run, daemon=True, name=f"graph-{job_id}").start()
+    context = contextvars.copy_context()
+    threading.Thread(target=context.run, args=(run,), daemon=True, name=f"graph-{job_id}").start()
     return state
 
 
@@ -555,5 +558,6 @@ def adopt_graph_job(job_id: str, future, on_done, fallback) -> dict[str, Any]:
             log.error("Grafo %s: falha ao gravar", job_id, exc_info=True)
             state.update(status="error", error=str(exc)[:300])
 
-    threading.Thread(target=run, daemon=True, name=f"graph-adopt-{job_id}").start()
+    context = contextvars.copy_context()
+    threading.Thread(target=context.run, args=(run,), daemon=True, name=f"graph-adopt-{job_id}").start()
     return state

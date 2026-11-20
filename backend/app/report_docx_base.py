@@ -5,9 +5,11 @@ import copy
 import logging
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import docx
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
@@ -19,6 +21,9 @@ from .storage import replace_atomic, temp_beside
 from .textutil import inline_runs
 
 log = logging.getLogger("deepresearch.report_docx")
+
+_MD_LINK = re.compile(r"\[([^\]\r\n]+)\]\((?:<([^<>\s]+)>|([^()\s]+))\)|<(https?://[^<>\s]+)>")
+
 
 BLUE = RGBColor(0x00, 0x70, 0xC0)
 GRAY = RGBColor(0x80, 0x80, 0x80)
@@ -167,6 +172,29 @@ class Report:
         return r
 
     def md_runs(self, p, text: str, *, size=None, color=None, lead_color=None, base_bold=False):
+        """Renderiza links externos como relações OOXML e preserva a formatação do texto ao redor."""
+        start = 0
+        for match in _MD_LINK.finditer(text):
+            label, angle, direct, bare = match.groups()
+            target = angle or direct or bare
+            try:
+                uri = urlsplit(target)
+                valid = uri.scheme in ("http", "https") and uri.hostname and uri.username is None
+            except ValueError:
+                valid = False
+            if not valid:
+                continue
+            self._md_text(p, text[start:match.start()], size=size, color=color, lead_color=lead_color, base_bold=base_bold)
+            link = OxmlElement("w:hyperlink")
+            link.set(qn("r:id"), p.part.relate_to(target, RT.HYPERLINK, is_external=True))
+            run = self.run(p, label or target, size=size, color=BLUE, bold=base_bold)
+            run.underline = True
+            link.append(run._r)
+            p._p.append(link)
+            start = match.end()
+        self._md_text(p, text[start:], size=size, color=color, lead_color=lead_color, base_bold=base_bold)
+
+    def _md_text(self, p, text: str, *, size=None, color=None, lead_color=None, base_bold=False):
         """Markdown inline → runs. `lead_color` pinta o primeiro trecho em negrito (título do verbete)."""
         first_bold_done = False
         pos = 0

@@ -42,7 +42,7 @@ def test_bloco_abaixo_do_minimo_desce_ao_corte_da_canonica(tematicas_de_teste):
 
 
 def test_acepcao_proposta_e_lida_pelos_cards(tmp_path, monkeypatch):
-    """1.4.211: a porteira propõe a acepção; a escolhida vai aos cards e ao dossiê, não à nota da base."""
+    """A acepção escolhida orienta os cards e filtra a base de redação após a nota ampla."""
     import json
 
     from app import acepcao
@@ -67,9 +67,12 @@ def test_acepcao_proposta_e_lida_pelos_cards(tmp_path, monkeypatch):
     fake.llm = lambda system, user, **k: (calls.append(system + "\n" + user), real(system, user, **k))[1]
     rated = []
     real_decide = fake.decide
-    fake.decide = lambda input_text, questions, **k: (rated.append(input_text), real_decide(input_text, questions, **k))[1]
+    fake.decide = lambda input_text, questions, **k: (rated.append((input_text, questions)), real_decide(input_text, questions, **k))[1]
     job = _run(tmp_path, monkeypatch, fake, acepcao="o ser: a conscin ou consciex", acepcaoOutras=["a lucidez"])
     assert job.status == "done", job.error
     with_acep = [c for c in calls if "ACEPÇÃO ESTUDADA" in c]
     assert with_acep  # os cards que leem o corpus (1.6.000: sem o Dossiê antigo)
-    assert not any("ACEPÇÃO ESTUDADA" in x for x in rated)  # a nota (Decisions) não muda
+    scoped = [(text, questions) for text, questions in rated if "ACEPÇÃO ESTUDADA" in text]
+    assert scoped
+    assert all("Classifique o uso do conceito" in text for text, _ in scoped)
+    assert all(q["type"] == "predicate" and q["name"].startswith("T") for _, questions in scoped for q in questions)

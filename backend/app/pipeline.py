@@ -27,6 +27,7 @@ from .steps import (  # noqa: F401  (reexportados: main.py, graph.py e os testes
     META_FIELDS, PROMPTS_VERSION, Cancelled, _comparison_tables, add_graph_usage, _find_definologia, _lexical_item,
     _llm_summary, _module_payload, _multi_query, _pretty_label, _safe_filename, _semantic_items,
     lexical_query)
+from .research_store import JOB_ID_PATTERN, ResearchStore, lock as research_lock
 from .storage import write_json_atomic
 from .textutil import to_engine_syntax
 
@@ -94,6 +95,7 @@ class Job:
         self.status = "running"
         self.error: str | None = None
         self.created_at = datetime.now().isoformat(timespec="seconds")
+        self.started_clock = time.perf_counter()
         self.finished_at: str | None = None
         self.steps = [
             {"id": sid, "label": label, "status": "pending", "detail": "", "ms": None} for sid, label in STEPS
@@ -110,7 +112,7 @@ class Job:
         self.cancelled = False
         self.queued = False  # aguardando vaga (ver _wait_turn)
         self.cond = threading.Condition()
-        self._persist_lock = threading.Lock()
+        self.managed = False
         self.pool: ThreadPoolExecutor | None = None
         self.bank: CitationBank | None = None  # trechos citados: entram no snapshot enquanto as seções chegam
         # os pedidos enviados à LLM (verso de cada card): fora do snapshot, que é relido a cada passo; ao fim, em
@@ -131,6 +133,13 @@ class Job:
             self.result_version += 1
             self.version += 1
             self.cond.notify_all()
+
+    def publish_definition(self, term: str, text: str, origin: str) -> None:
+        with self.cond:
+            self.result.setdefault("firstUsefulMs", round(1000 * (time.perf_counter() - self.started_clock)))
+            self.result["definitionsPreview"] = {**self.result.get("definitionsPreview", {}),
+                                                 term: {"text": text, "origin": origin}}
+            self.touch_result()
 
     def checkpoint(self) -> None:
         """Persiste um checkpoint incremental em disco durante a execução (sem bloquear em falha)."""
@@ -216,7 +225,7 @@ class Job:
         if self.cancelled:
             raise Cancelled()
 
-    def snapshot(self, full: bool = True) -> dict[str, Any]:
+    def snapshot(self, full: bool = True, *, reconcile: bool = True) -> dict[str, Any]:
         snap = {
             "id": self.id,
             "term": self.term,
@@ -232,6 +241,8 @@ class Job:
         }
         if full:
             snap["result"] = self._copy_result()
+            if reconcile:
+                _reconcile_usage(self.id, snap)
             if self.bank is not None:
                 # 1.6.013: também os [T#] que os blocos e as sínteses citam (conferidos fora do banco)
                 snap["result"]["citations"] = self.bank.export(self.bank.cited | ids_in(snap["result"]))
@@ -270,7 +281,8 @@ class Job:
 
 JOBS: dict[str, Job] = {}
 
-JOB_ID_PATTERN = r"^\d{8}-\d{6}-[0-9a-f]{6}$"  # formato gerado em Job.__init__
+def research_store() -> ResearchStore:
+    return ResearchStore(REPORTS_DIR)
 
 
 def _valid_id(job_id: str | None) -> bool:
@@ -297,6 +309,7 @@ def _prune_unsaved(now: datetime | None = None) -> None:
 def start_job(term: str, settings: dict[str, Any]) -> Job:
     _prune_unsaved()
     job = Job(term, settings)
+    job.managed = True
     JOBS[job.id] = job
     threading.Thread(target=_run, args=(job,), daemon=True, name=f"job-{job.id}").start()
     return job
@@ -323,7 +336,10 @@ def _run(job: Job) -> None:
         _wait_turn(job)
         holding = True
         job.checkpoints_enabled = True
-        _pipeline(job)
+        if not _persist_result(job):
+            raise OSError("Não foi possível salvar o estado inicial da pesquisa.")
+        with ms.attempt_scope(lambda row: record_attempt(job.id, row)):
+            _pipeline(job)
         job.status = "done"
     except Cancelled:
         job.status = "cancelled"
@@ -456,9 +472,11 @@ def _decode_prompts(data: Any) -> list[dict[str, Any]]:
 
 
 def _persist_result(job: Job) -> bool:
-    with job._persist_lock:
+    with research_lock(job.id):
+        if job.managed and JOBS.get(job.id) is not job:
+            return False
         try:
-            write_json_atomic(REPORTS_DIR / job.id / "result.json", job.snapshot(), indent=1)
+            research_store().save(job.id, job.snapshot(reconcile=False), create=True)
             return True
         except Exception:  # noqa: BLE001
             log.warning("Falha ao persistir %s", job.id, exc_info=True)
@@ -466,14 +484,15 @@ def _persist_result(job: Job) -> bool:
 
 
 def _persist(job: Job) -> bool:
-    if not _persist_result(job):
-        return False
-    if job.prompts:
-        try:
-            write_json_atomic(REPORTS_DIR / job.id / "prompts.json", _encode_prompts(list(job.prompts)))
-        except Exception:  # noqa: BLE001 — só o verso dos cards fica sem o pedido inteiro
-            log.warning("Falha ao gravar os pedidos de %s", job.id, exc_info=True)
-    return True
+    with research_lock(job.id):
+        if not _persist_result(job):
+            return False
+        if job.prompts:
+            try:
+                write_json_atomic(REPORTS_DIR / job.id / "prompts.json", _encode_prompts(list(job.prompts)))
+            except Exception:  # noqa: BLE001 — só o verso dos cards fica sem o pedido inteiro
+                log.warning("Falha ao gravar os pedidos de %s", job.id, exc_info=True)
+        return True
 
 
 def load_prompts(job_id: str, step: str, part: str = "") -> list[dict[str, Any]] | None:
@@ -499,13 +518,59 @@ def load_prompts(job_id: str, step: str, part: str = "") -> list[dict[str, Any]]
 def load_saved(job_id: str) -> dict[str, Any] | None:
     if not _valid_id(job_id):  # nunca monta caminho com id fora do formato (ex.: "..\")
         return None
-    if job_id in JOBS:
-        return JOBS[job_id].snapshot()
-    path = REPORTS_DIR / job_id / "result.json"
-    if not path.is_file():
-        return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return data if schema.atual(data) else None  # 1.6.004: as de esquema anterior não abrem (schema.py)
+    if (job := JOBS.get(job_id)) is not None:
+        return job.snapshot()
+    data = read_snapshot(job_id)
+    if schema.atual(data):
+        _reconcile_usage(job_id, data)
+        return data
+    return None
+
+
+_late_decisions_lock = threading.Lock()
+
+
+def record_late_decision(job_id: str, row: dict[str, Any]) -> None:
+    folder = REPORTS_DIR / job_id
+    with _late_decisions_lock:
+        if job_id not in JOBS and not (folder / "result.json").is_file():
+            return
+        folder.mkdir(parents=True, exist_ok=True)
+        with (folder / "decisions-late.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def record_attempt(job_id: str, row: dict[str, Any]) -> None:
+    with research_lock(job_id):
+        research_store().append_attempt(job_id, row, active=job_id in JOBS)
+
+
+def _reconcile_usage(job_id: str, snapshot: dict[str, Any]) -> None:
+    from .usage import merge_attempts
+
+    _merge_late_decisions(job_id, snapshot)
+    merge_attempts(snapshot["result"], research_store().attempts(job_id))
+
+
+def _merge_late_decisions(job_id: str, snapshot: dict[str, Any]) -> None:
+    try:
+        with _late_decisions_lock:
+            lines = (REPORTS_DIR / job_id / "decisions-late.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    from .usage import merge_late_decisions
+
+    rows = []
+    for line in lines:
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            continue
+    merge_late_decisions(snapshot["result"], rows)
+
+
+def read_snapshot(job_id: str) -> dict[str, Any] | None:
+    return research_store().read(job_id)
 
 
 # Resumo de cada pesquisa salva, pela data/tamanho do result.json: o histórico só relê o que mudou
@@ -563,8 +628,9 @@ def _found(res: dict[str, Any]) -> int | None:
 
 
 def _summary(data: dict[str, Any]) -> dict[str, Any] | None:
-    """O resumo da pesquisa para o histórico; None para as de esquema anterior (não aparecem)."""
-    if not schema.atual(data):
+    """O resumo de uma pesquisa atual ou disponível para leitura como arquivo."""
+    legacy = schema.legado(data)
+    if not schema.atual(data) and not legacy:
         return None
     res = data.get("result") or {}
     return {
@@ -574,21 +640,21 @@ def _summary(data: dict[str, Any]) -> dict[str, Any] | None:
         "createdAt": data["createdAt"],
         "totalFound": _found(res),
         "docx": res.get("docx"),
+        **({"archived": True} if legacy else {}),
         **({"interrupted": True} if data.get("interrupted") else {}),
     }
 
 
 def delete_saved(job_id: str) -> bool:
-    import shutil
-
     if not _valid_id(job_id):
         return False
-    path = REPORTS_DIR / job_id
-    JOBS.pop(job_id, None)
-    if path.is_dir() and path.resolve().parent == REPORTS_DIR.resolve():
-        shutil.rmtree(path)
-        return True
-    return False
+    with research_lock(job_id):
+        job = JOBS.get(job_id)
+        if job is not None and job.status == "running":
+            return False
+        deleted = research_store().delete(job_id)
+        JOBS.pop(job_id, None)
+        return deleted
 
 
 def delete_all_saved() -> dict[str, int]:
@@ -651,7 +717,7 @@ def recover_interrupted_jobs(reports_dir: Path | None = None) -> int:
             elif s.get("status") == "pending":
                 s["status"] = "skipped"
         try:
-            write_json_atomic(path, data, indent=1)
+            research_store().save(jid, data, expected=int(data.get("revision") or 0))
             with _history_lock:
                 _HISTORY_CACHE.pop(path, None)
             recovered += 1
@@ -663,9 +729,12 @@ def recover_interrupted_jobs(reports_dir: Path | None = None) -> int:
 def docx_path(job_id: str) -> Path | None:
     data = load_saved(job_id)
     if not data:
+        saved = read_snapshot(job_id)
+        data = saved if schema.legado(saved) else None
+    if not data:
         return None
     name = (data.get("result") or {}).get("docx")
-    if not name:
+    if not isinstance(name, str) or not name.lower().endswith(".docx") or any(c in name for c in "/\\:"):
         return None
     path = REPORTS_DIR / job_id / name
     return path if path.is_file() else None

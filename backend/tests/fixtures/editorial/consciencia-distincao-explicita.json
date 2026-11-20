@@ -1,0 +1,2033 @@
+{
+  "consulta": "Segundo o corpus, como a consciência enquanto individualidade se distingue de seus veículos, soma e energossoma? O que distingue as condições de conscin e consciex? Elas classificam a consciência pela dimensão ou pelo grau de lucidez?",
+  "leitura": {
+    "tipo": "pergunta",
+    "conceitos": [
+      {
+        "termo": "Consciência",
+        "papel": "alvo"
+      },
+      {
+        "termo": "Individualidade",
+        "papel": "auxiliar"
+      },
+      {
+        "termo": "Veículos",
+        "papel": "auxiliar"
+      },
+      {
+        "termo": "Soma",
+        "papel": "alvo"
+      },
+      {
+        "termo": "Energossoma",
+        "papel": "alvo"
+      },
+      {
+        "termo": "Conscin",
+        "papel": "alvo"
+      },
+      {
+        "termo": "Consciex",
+        "papel": "alvo"
+      },
+      {
+        "termo": "Dimensão",
+        "papel": "auxiliar"
+      },
+      {
+        "termo": "Lucidez",
+        "papel": "auxiliar"
+      }
+    ],
+    "moldura": "",
+    "sentido": "",
+    "recorte": "",
+    "intencao": "Distinguir a consciência de seus veículos e comparar as condições de conscin e consciex e seus critérios de classificação.",
+    "perguntas": [
+      {
+        "texto": "Segundo o corpus, como a consciência enquanto individualidade se distingue de seus veículos, soma e energossoma?",
+        "alvos": [
+          "Consciência",
+          "Soma",
+          "Energossoma"
+        ]
+      },
+      {
+        "texto": "O que distingue as condições de conscin e consciex?",
+        "alvos": [
+          "Conscin",
+          "Consciex"
+        ]
+      },
+      {
+        "texto": "As condições de conscin e consciex classificam a consciência pela dimensão ou pelo grau de lucidez?",
+        "alvos": [
+          "Consciência",
+          "Conscin",
+          "Consciex"
+        ]
+      }
+    ],
+    "termos_foco": [
+      "individualidade",
+      "veículos de manifestação",
+      "distinção",
+      "dimensão",
+      "grau de lucidez",
+      "classificação"
+    ]
+  },
+  "tipo": "relacao",
+  "rascunho": {
+    "estado": "insuficiente",
+    "definologia": {
+      "relacao": "",
+      "nomes": "",
+      "conceitos": [
+        {
+          "conceito": "Consciência",
+          "texto": "A consciência é a pessoa, um dos dois componentes básicos do Cosmos, em constante evolução, que utiliza veículos específicos para se manifestar nas diversas dimensões e processa ideias e ações autopensênicas por meio da autoconsciência e da racionalidade. [T1]"
+        },
+        {
+          "conceito": "Soma",
+          "texto": "O soma é o corpo humano, pertencente ao indivíduo da espécie Homo sapiens. [T4]"
+        },
+        {
+          "conceito": "Energossoma",
+          "texto": "O energossoma é o conjunto de energias conscienciais que estruturam as conexões entre o psicossoma e o soma da consciência intrafísica. [T7]"
+        },
+        {
+          "conceito": "Conscin",
+          "texto": "A conscin é a personalidade humana, consciência intrafísica e cidadã da Socin, que se manifesta na dimensão intrafísica por meio do soma. [T9]"
+        },
+        {
+          "conceito": "Consciex",
+          "texto": "A consciex é a consciência extrafísica, paracidadã da Sociedade Extrafísica. [T12]"
+        }
+      ]
+    },
+    "natureza": {
+      "sintese": "",
+      "texto": ""
+    },
+    "contatos": [],
+    "distincoes": [
+      {
+        "conceito": "Consciência",
+        "texto": "É a individualidade em evolução que utiliza veículos de manifestação, e não um dos veículos utilizados. [T1]"
+      },
+      {
+        "conceito": "Soma",
+        "texto": "É o corpo humano e o veículo mais rústico do holossoma da consciência humana. [T5]"
+      },
+      {
+        "conceito": "Energossoma",
+        "texto": "É o paracorpo energético que estrutura as conexões entre o soma e o psicossoma da conscin. [T8]"
+      },
+      {
+        "conceito": "Conscin",
+        "texto": "É a condição intrafísica da consciência, que se manifesta na dimensão humana por meio do soma. [T9]"
+      },
+      {
+        "conceito": "Consciex",
+        "texto": "É a condição extrafísica da consciência, livre do corpo humano em períodos intermissivos ou intervalos entre vidas intrafísicas. [T12, T13]"
+      }
+    ],
+    "estudo": [],
+    "respostas": [
+      {
+        "id": "q1",
+        "afirmacoes": [
+          {
+            "texto": "A consciência é a individualidade em evolução que utiliza veículos específicos para se manifestar nas diversas dimensões.",
+            "fontes": [
+              "T1"
+            ]
+          },
+          {
+            "texto": "O soma é o corpo físico e o instrumento da conscin para viver na dimensão intrafísica.",
+            "fontes": [
+              "T26"
+            ]
+          },
+          {
+            "texto": "O energossoma é o conjunto de energias conscienciais que estruturam as conexões entre o soma e o psicossoma da consciência intrafísica.",
+            "fontes": [
+              "T7"
+            ]
+          },
+          {
+            "texto": "Soma e energossoma integram o holossoma, conjunto de veículos de manifestação da consciência.",
+            "fontes": [
+              "T69"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "q2",
+        "afirmacoes": [
+          {
+            "texto": "A conscin é a consciência intrafísica, manifestante na dimensão humana por meio do soma.",
+            "fontes": [
+              "T9"
+            ]
+          },
+          {
+            "texto": "A consciex é a consciência extrafísica, livre do corpo humano em períodos intermissivos ou intervalos entre vidas intrafísicas.",
+            "fontes": [
+              "T12",
+              "T13"
+            ]
+          },
+          {
+            "texto": "A consciex na intermissão passa temporariamente à condição de conscin na vida humana.",
+            "fontes": [
+              "T14"
+            ]
+          },
+          {
+            "texto": "Na alternância descrita pela Alternanciologia, a consciex lúcida apresenta dois veículos de manifestação e, em seguida, como conscin lúcida, apresenta quatro.",
+            "fontes": [
+              "T79"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "q3",
+        "afirmacoes": [
+          {
+            "texto": "A classificação em conscin e consciex considera os veículos e as dimensões existenciais.",
+            "fontes": [
+              "T88"
+            ]
+          },
+          {
+            "texto": "Nessa classificação, a conscin continua sendo conscin mesmo quando projetada lucidamente.",
+            "fontes": [
+              "T88"
+            ]
+          },
+          {
+            "texto": "As condições não são classificadas pelo grau de lucidez: a consciência contínua, ou hiperlucidez, é descrita como condição rara possível tanto à conscin quanto à consciex.",
+            "fontes": [
+              "T88",
+              "T89"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "conjuntas": [],
+  "individuais": [
+    "T1",
+    "T10",
+    "T11",
+    "T12",
+    "T13",
+    "T14",
+    "T15",
+    "T16",
+    "T17",
+    "T18",
+    "T19",
+    "T2",
+    "T20",
+    "T21",
+    "T22",
+    "T23",
+    "T24",
+    "T25",
+    "T26",
+    "T27",
+    "T28",
+    "T29",
+    "T3",
+    "T30",
+    "T31",
+    "T32",
+    "T33",
+    "T34",
+    "T35",
+    "T36",
+    "T37",
+    "T38",
+    "T39",
+    "T4",
+    "T40",
+    "T41",
+    "T42",
+    "T43",
+    "T44",
+    "T45",
+    "T46",
+    "T47",
+    "T48",
+    "T49",
+    "T5",
+    "T50",
+    "T51",
+    "T52",
+    "T53",
+    "T54",
+    "T55",
+    "T56",
+    "T57",
+    "T58",
+    "T59",
+    "T6",
+    "T60",
+    "T61",
+    "T62",
+    "T63",
+    "T64",
+    "T65",
+    "T7",
+    "T8",
+    "T9"
+  ],
+  "fontes_por_pergunta": {
+    "q1": [
+      "T1",
+      "T15",
+      "T16",
+      "T18",
+      "T2",
+      "T26",
+      "T3",
+      "T30",
+      "T35",
+      "T4",
+      "T42",
+      "T5",
+      "T6",
+      "T69",
+      "T7",
+      "T8"
+    ],
+    "q2": [
+      "T10",
+      "T11",
+      "T12",
+      "T13",
+      "T14",
+      "T18",
+      "T26",
+      "T34",
+      "T46",
+      "T50",
+      "T51",
+      "T56",
+      "T61",
+      "T63",
+      "T79",
+      "T9"
+    ],
+    "q3": [
+      "T1",
+      "T10",
+      "T11",
+      "T12",
+      "T13",
+      "T18",
+      "T2",
+      "T3",
+      "T50",
+      "T51",
+      "T56",
+      "T61",
+      "T79",
+      "T88",
+      "T89",
+      "T9"
+    ]
+  },
+  "esperado": [
+    {
+      "titulo": "Segundo o corpus, como a consciência enquanto individualidade se distingue de seus veículos, soma e energossoma?",
+      "texto": "Segundo o corpus, “A consciência é você, ele ou ela, a pessoa, 1 dos 2 componentes básicos do Cosmos - o outro, a energia - em constante evolução, utilizando veículos específicos para se manifestar nas diversas dimensões”. [T2] O soma é o corpo físico e o instrumento da conscin para viver na dimensão intrafísica. [T26] O energossoma é o conjunto de energias conscienciais que estruturam as conexões entre o soma e o psicossoma da consciência intrafísica. [T7] Soma e energossoma integram o holossoma, conjunto de veículos de manifestação da consciência. [T69]",
+      "tipo": "descricao",
+      "origem": "relacao",
+      "citacoes": [
+        "T2",
+        "T26",
+        "T69",
+        "T7"
+      ],
+      "estado": "respondida"
+    },
+    {
+      "titulo": "O que distingue as condições de conscin e consciex?",
+      "texto": "A conscin é a consciência intrafísica, manifestante na dimensão humana por meio do soma. [T9] A consciex é a consciência extrafísica, livre do corpo humano em períodos intermissivos ou intervalos entre vidas intrafísicas. [T12, T13] A consciex na intermissão passa temporariamente à condição de conscin na vida humana. [T14] Na alternância descrita pela Alternanciologia, a consciex lúcida apresenta dois veículos de manifestação e, em seguida, como conscin lúcida, apresenta quatro. [T79]",
+      "tipo": "descricao",
+      "origem": "relacao",
+      "citacoes": [
+        "T12",
+        "T13",
+        "T14",
+        "T79",
+        "T9"
+      ],
+      "estado": "respondida"
+    },
+    {
+      "titulo": "As condições de conscin e consciex classificam a consciência pela dimensão ou pelo grau de lucidez?",
+      "texto": "Segundo o corpus, a conscin é a “consciência intrafísica; através do soma; ginossoma ou androssoma”. [T88] A hiperlucidez pode ocorrer tanto na conscin quanto na consciex. [T89] A classificação em conscin e consciex considera os veículos e as dimensões existenciais. [T88] Nessa classificação, a conscin continua sendo conscin mesmo quando projetada lucidamente. [T88]",
+      "tipo": "descricao",
+      "origem": "relacao",
+      "citacoes": [
+        "T88",
+        "T89"
+      ],
+      "estado": "respondida"
+    }
+  ],
+  "revisao": {
+    "sintese": [],
+    "respostas": [
+      {
+        "id": "q1",
+        "afirmacoes": [
+          {
+            "texto": "Segundo o corpus, “A consciência é você, ele ou ela, a pessoa, 1 dos 2 componentes básicos do Cosmos - o outro, a energia - em constante evolução, utilizando veículos específicos para se manifestar nas diversas dimensões”.",
+            "fontes": [
+              "T2"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "q3",
+        "afirmacoes": [
+          {
+            "texto": "Segundo o corpus, a conscin é a “consciência intrafísica; através do soma; ginossoma ou androssoma”.",
+            "fontes": [
+              "T88"
+            ]
+          },
+          {
+            "texto": "Segundo o corpus, a consciex é a “consciência extrafísica; através do psicossoma”.",
+            "fontes": [
+              "T88"
+            ]
+          },
+          {
+            "texto": "A hiperlucidez pode ocorrer tanto na conscin quanto na consciex.",
+            "fontes": [
+              "T89"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "citacoes": [
+    {
+      "id": "T1",
+      "source": "Homo sapiens reurbanisatus",
+      "indexId": "hsr",
+      "row": "429:0-307",
+      "title": "21. CONSCIÊNCIA",
+      "page": "77",
+      "number": "429",
+      "text": "**Definição.** A *consciência* é você, ele (ela) e eu, 1 dos 2 componentes cósmicos básicoso outro, a energia – em constante evolução, utilizando veículos específicos para se manifestar nas diversas dimensões, através da autoconsciência e da racionalidade pelas quais processa idéias e ações autopensênicas.",
+      "trimmed": false
+    },
+    {
+      "id": "T2",
+      "source": "Homo sapiens pacificus",
+      "indexId": "hsp",
+      "row": "4640:0-420",
+      "title": "56. Inconsciência.",
+      "page": "612",
+      "number": "4640",
+      "text": "**Definição.** A *consciência* é você, ele ou ela, a pessoa, 1 dos 2 componentes básicos do Cosmos - o outro, a energia - em constante evolução, utilizando veículos específicos para se manifestar nas diversas dimensões, através da autoconsciência e da racionalidade pelas quais processa idéias e ações autopensênicas, e aplicando o sentido ou percepção do cosmoeticamente certo ou errado em atividade e motivos pessoais.",
+      "trimmed": false
+    },
+    {
+      "id": "T3",
+      "source": "Projeciologia (1986)",
+      "indexId": "proj1986",
+      "row": "258:0-149",
+      "title": "14. PROJEÇÃO CONSCIENTE E A CONSCIÊNCIA HUMANA",
+      "page": "",
+      "number": "",
+      "text": "**Definição.** Consciência: atributo do conhecimento interior da própria existência e de suas modificações, altamente desenvolvido na espécie humana.",
+      "trimmed": false
+    },
+    {
+      "id": "T4",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": "804:0-249",
+      "title": "Soma",
+      "page": "",
+      "number": "804",
+      "text": "**Definologia**. O *soma* é o corpo humano ou o corpo do indivíduo do reino Animal, filo Cordata, classe Mamíferos, ordem Primatas, família Hominídia, gênero Homo, espécie Homo sapiens, o mais elevado nível de animal existente sobre o planeta Terra.",
+      "trimmed": false
+    },
+    {
+      "id": "T5",
+      "source": "Homo sapiens reurbanisatus",
+      "indexId": "hsr",
+      "row": "G1467",
+      "title": "Glossário autoral",
+      "page": "1464",
+      "number": "",
+      "text": "Corpo humano; o corpo do indivíduo do reino Animal, filo Cordata, classe Ma-\nmíferos, ordem Primatas, família Hominídia, gênero Homo, espécie Homo sapiens, o mais eleva-\ndo nível de animal sobre este Planeta; apesar do exposto, o veículo mais rústico do holossoma da \nconsciência humana.",
+      "trimmed": false
+    },
+    {
+      "id": "T6",
+      "source": "Manual da Tenepes",
+      "indexId": "tnp_pdf2011",
+      "row": "P102-e41eee766a71",
+      "title": "Glossário autoral: Soma",
+      "page": "102",
+      "number": "",
+      "text": "Soma – Corpo humano; o corpo do indivíduo do reino Ani-\nmal, filo Cordata, classe Mamíferos, ordem Primatas, família Hominí-\ndia, gênero Homo, espécie Homo sapiens, o mais elevado nível de \nanimal sobre este Planeta; apesar do exposto, o veículo mais rústico \ndo holossoma da consciência humana.",
+      "trimmed": false
+    },
+    {
+      "id": "T7",
+      "source": "Homo sapiens reurbanisatus",
+      "indexId": "hsr",
+      "row": "5749:0-153",
+      "title": "308. ENERGOSSOMÁTICA",
+      "page": "801",
+      "number": "5749",
+      "text": "**Definição.** O *energossoma* é o conjunto de energias conscienciais estruturadoras das conexões entre o psicossoma e o soma da consciência intrafísica.",
+      "trimmed": false
+    },
+    {
+      "id": "T8",
+      "source": "Homo sapiens pacificus",
+      "indexId": "hsp",
+      "row": "6173:0-201",
+      "title": "356. Serenões & Energossomática",
+      "page": "925",
+      "number": "6173",
+      "text": "**Definição.** O *energossoma* (holochacra) ou paracorpo energético da conscin é o conjunto de energias conscienciais estruturadoras das conexões entre o psicossoma e o soma da consciência intrafísica.",
+      "trimmed": false
+    },
+    {
+      "id": "T9",
+      "source": "Homo sapiens reurbanisatus",
+      "indexId": "hsr",
+      "row": "2318:0-190",
+      "title": "91. CONSCIN PROJETADA",
+      "page": "256",
+      "number": "2318",
+      "text": "**Definição.** A *conscin* é a personalidade humana, *consc*iência *in*trafísica, o cidadão ou cidadã da Socin, manifestante na dimensão intrafísica através do soma, androssoma ou ginossoma.",
+      "trimmed": false
+    },
+    {
+      "id": "T10",
+      "source": "Homo sapiens reurbanisatus",
+      "indexId": "hsr",
+      "row": "C258_0",
+      "title": "258. CONSRÉUS FALHADAS",
+      "page": "674",
+      "number": 258,
+      "text": "A conscin – eu ou você – é o ser com razoável conhecimento da existência \nhumana e manifestações pessoais (pensenes).",
+      "trimmed": false
+    },
+    {
+      "id": "T11",
+      "source": "Manual da Tenepes",
+      "indexId": "tnp_pdf2011",
+      "row": "P87-7011002f4f5d",
+      "title": "Glossário autoral: Conscin",
+      "page": "87",
+      "number": "",
+      "text": "Conscin (consci + in) – Consciência intrafísica; a perso-\nnalidade humana; o cidadão ou cidadã da Socin. Sinônimo envilecido \npelo uso: encarnado.",
+      "trimmed": false
+    },
+    {
+      "id": "T12",
+      "source": "Homo sapiens reurbanisatus",
+      "indexId": "hsr",
+      "row": "1559:0-125",
+      "title": "59. CONSCIEXES",
+      "page": "183",
+      "number": "1559",
+      "text": "**Definição.** A *consciex* é a *consci*ência *ex*trafísica, o paracidadão ou a paracidadã da Sociedade Extrafísica (Sociex).",
+      "trimmed": false
+    },
+    {
+      "id": "T13",
+      "source": "Projeciologia",
+      "indexId": "proj",
+      "row": "6460:0-163",
+      "title": "343. A CONSCIÊNCIA PROJETADA E OS SERESEXTRAFÍSICOS",
+      "page": "671",
+      "number": "6460",
+      "text": "**Definição.** Consciex: a consciência quando livre do corpo humano, em períodos mais longos, intermissivos ou durante os intervalos entre duas vidas intrafísicas.",
+      "trimmed": false
+    },
+    {
+      "id": "T14",
+      "source": "700 Experimentos da Conscienciologia",
+      "indexId": "700exp_pdf2013",
+      "row": "P598-959836a715b2",
+      "title": "534. RENASCIMENTO   INTRAFÍSICO – DESATIVAÇÃO   SOMÁTICA",
+      "page": "598",
+      "number": 534,
+      "text": "A consciex que estava na intermissão, como elemento da Para-huma-\nnidade ou da Sociex, apenas, passa, temporariamente, a pertencer à humanidade terrestre, \npropriamente dita, na condição de conscin.",
+      "trimmed": false
+    },
+    {
+      "id": "T15",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": "verbete:804",
+      "title": "Soma",
+      "page": "",
+      "number": "804",
+      "text": "O *soma* é o corpo humano ou o corpo do indivíduo do reino Animal, filo Cordata, classe Mamíferos, ordem Primatas, família Hominídia, gênero Homo, espécie Homo sapiens, o mais elevado nível de animal existente sobre o planeta Terra.",
+      "trimmed": false
+    },
+    {
+      "id": "T16",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 5733,
+      "title": "Consciência",
+      "page": "481",
+      "number": "5732",
+      "text": "**Consciência**. A consciência é o *alter ego* dentro de você. A *autoidentidade extra* é o ***paralter ego*** identificado e denominado segundo as suas vivências multiexistenciais, multimilenares e interassistenciais.",
+      "trimmed": false
+    },
+    {
+      "id": "T17",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1148,
+      "title": "Personalidade Bem Formada",
+      "page": "",
+      "number": "1148",
+      "text": "**Definologia**. A *personalidade bem formada* é a consciência constituída por óbvia maturidade, autolucidez, cosmoética, ortocentrada dinâmica e evolutivamente.",
+      "trimmed": false
+    },
+    {
+      "id": "T18",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 502,
+      "title": "Antirrestringimentologia",
+      "page": "184",
+      "number": "461",
+      "text": "**Voliciologia.** A tendência da consciência com autolucidez maior é priorizar a volição -, a maior potência da consciência -, em qualquer dimensão existencial, empregando qualquer veículo de manifestação (Autopriorologia). Por outro viés, o autodiscernimento é a matéria-prima da evolução da consciência. O *paracérebro* carrega a consciência, a *consciência* carrega o soma e o *soma* carrega a conscin. *Respiro, portanto, sou Ser Humano.* Da ressoma à dessoma (conscin) somos movidos pelo *cérebro*. Da dessoma à nova ressoma (consciex) somos movidos pelo *paracérebro*. A idade real da consciência transparece, na verdade, não pelo soma, mas pelo autodiscernimento evolutivo. A mais alta categoria do tempo da conscin intermissivista é o tempo dedicado ao autorrevezamento multiexistencial. *Conhecimento é reencontro.*",
+      "trimmed": false
+    },
+    {
+      "id": "T19",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 2304,
+      "title": "Autoconsciência",
+      "page": "205",
+      "number": "2304",
+      "text": "**Autoconsciência**. Pela qualidade da autoperceptibilidade, na **introversão da consciência,** ou pelas sensações centrípetas ou que se voltam para si mesmas, a consciência, *ser pensante,* alcança a cognição da sua própria consciência, a autoconsciência, a *consciência da consciência,* ou o conhecimento subjetivo do ego, quando se apercebe de suas próprias funções e racionaliza a existência pessoal, tornando-se cônscia da existência da própria consciência.",
+      "trimmed": false
+    },
+    {
+      "id": "T20",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1051,
+      "title": "Hibernante",
+      "page": "",
+      "number": "1051",
+      "text": "**Definologia**. O *hibernante* é o princípio consciencial – a consciência em evolução – em qualquer estágio evolutivo, ainda vivendo a condição da hibernação efêmera ou prolongada, intra ou extrafisicamente, com inatividade parcial, redução metabólica extrema, fisiologia ou parafisiologia mínima, evidenciando a estagnação evolutiva da vida latente.",
+      "trimmed": false
+    },
+    {
+      "id": "T21",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 1102,
+      "title": "Autometacogniciologia",
+      "page": "354",
+      "number": "1061",
+      "text": "**Autolucidologia.** O mais relevante é manter incontaminada a memória das ideias componentes dos cons magnos (megacons), o *imprinting* intermissivo da consciência ressomada, contra as forças fisiológicas do soma, no processo do autorrestringimento intrafísico (Ressomatologia). A consciência é a sua memória. O futuro pertencerá àqueles que tiverem melhor memória. A morte definitiva da consciência não existe, contudo a vida intrafísica é morte parcial e temporária da consciência, em função do restringimento da ressoma com a perda das unidades magnas de lucidez. A imperturbabilidade prova para você que o conhecimento de hoje é superior a todas as suas recordações. Quando o Ser Humano coloca a autosseriéxis no universo das suas cogitações prioritárias, o seu destino é potencializado para melhor. Um só megapensene esclarecedor pode pacificar e unir 1 milhão de consciências. *Na manifestação do ortopensene há raciocínio sem emoção.*",
+      "trimmed": false
+    },
+    {
+      "id": "T22",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 5725,
+      "title": "Consciência",
+      "page": "480",
+      "number": "5724",
+      "text": "**Consciência**. *Consciência: autocognição viva.*",
+      "trimmed": false
+    },
+    {
+      "id": "T23",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1112,
+      "title": "Evolução Agonística",
+      "page": "",
+      "number": "1112",
+      "text": "**Definologia**. A *evolução agonística* é o desenvolvimento da consciência desde o nível subumano, físico, somático, muscular, miológico, cerebelar ou vegetativo até o domínio íntimo, pleno, autoconsciente, pacífico, do microuniverso pessoal reagindo equilibradamente ante os fluxos sincrônicos mais sutis das múltiplas dimensões conscienciais do Cosmos.",
+      "trimmed": false
+    },
+    {
+      "id": "T24",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 600,
+      "title": "Alma",
+      "page": "82",
+      "number": "600",
+      "text": "**Alma**. *Alma: consciência sutilizada.*",
+      "trimmed": false
+    },
+    {
+      "id": "T25",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1078,
+      "title": "Conscienciologia Profunda",
+      "page": "",
+      "number": "1078",
+      "text": "**Definologia**. A *Conscienciologia Profunda* é a Neociência aplicada às pesquisas, em nível da máxima profundidade e abrangência, da consciência de modo integral, multidisciplinar, multicultural, multidimensional, multitemporal, multiexistencial, holopensênico, holomnemônico, holobiográfico, holocármico, holossomático e, sobretudo, segundo as reações pessoais perante as energias imanentes (EIs) e as energias conscienciais (ECs), bem como nos múltiplos estados, níveis de acuidade e condições de manifestações autopensênicas, através dos auto e heterexperimentos com os atributos mentaissomáticos (Mentalsomatologia), paracerebrais (Paracerebrologia), dimensões e fenômenos conscienciais (Parafenomenologia) em geral.",
+      "trimmed": false
+    },
+    {
+      "id": "T26",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 2075,
+      "title": "Estereotipologia",
+      "page": "642",
+      "number": "2034",
+      "text": "**Somatologia.** O soma, ou corpo físico da conscin, é o instrumento que a reprodução humana concede ao homem (Androssomatologia) e à mulher (Ginossomatologia) para se viver nesta dimensão respiratória intrafísica. O soma é máquina biológica, única, insubstituível e perdurável durante a vida, em média de 1 século, da personalidade consciente fixada por aqui (Intrafisicologia; Autoproexologia).",
+      "trimmed": false
+    },
+    {
+      "id": "T27",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 22754,
+      "title": "Soma",
+      "page": "1855",
+      "number": "22754",
+      "text": "**Soma**. O **soma** é o conteúdo da *soma das autexperiências pretéritas,* a partir da Paragenética Pessoal, fundamentado na Genética dos pais.",
+      "trimmed": false
+    },
+    {
+      "id": "T28",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5850,
+      "title": "Corpo Criptografado",
+      "page": "",
+      "number": "5863",
+      "text": "**Definologia**. O *corpo criptografado* é o soma ou corpo humano com marcas de nascença e / ou adquiridas durante o período intrafísico, por meio de acidentes ou cirurgias, podendo insinuar, sugerir, advertir, propor, sugestionar, inspirar ou demostrar indícios da holobiografia da consciência ressomada.",
+      "trimmed": false
+    },
+    {
+      "id": "T29",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 2909,
+      "title": "Macrossomatologia",
+      "page": "891",
+      "number": "2868",
+      "text": "**Fisiologia.** O soma é o corpo de células. As células são compostas de matéria. A matéria é composta de átomos. O conjunto de átomos forma a molécula. O soma, portanto, é o *corpo de moléculas.* Paralelamente, o macrossoma seria o *corpo de duréculas?* Estas são elucubrações metafóricas sobre a Fisiologia Avançada (Parafisiologia) na Macrossomatologia. *Inexiste omnivisão intrafísica.*",
+      "trimmed": false
+    },
+    {
+      "id": "T30",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 9822,
+      "title": "Evoluções",
+      "page": "810",
+      "number": "9822",
+      "text": "**Evoluções**. O *soma,* ou o corpo humano, é um conjunto de poeira que acaba em cinzas. O *holossoma* é um conjunto de veículos de manifestação da consciência que acaba no mentalsoma, ou mais apropriadamente, no **paracérebro.**",
+      "trimmed": false
+    },
+    {
+      "id": "T31",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5323,
+      "title": "Autoconsciência Somatossistêmica",
+      "page": "",
+      "number": "5336",
+      "text": "**Definologia**. A *autoconsciência somatossistêmica* é o ato, efeito ou condição de a conscin, homem ou mulher, perceber, compreender ou conscientizar-se do soma enquanto sistema complexo, integrado, conectado, flexível e dinâmico, ampliando os limites da autopercepção, predispondo ajustes homeostáticos do todo (sistema) por meio da regulação fina das partes (subsistemas) de modo a potencializar o domínio multiveicular mais avançado do holossoma.",
+      "trimmed": false
+    },
+    {
+      "id": "T32",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 188,
+      "title": "Algiologia",
+      "page": "102",
+      "number": "147",
+      "text": "**Somatologia.** Na condição de octogenário, o maior assediador que tenho é o próprio soma. Devemos entender: o corpo humano, órgãos e sistemas *estão batendo pino,* devagar e em baixo volume, mas reclamando, já trabalharam muito e enfrentaram doenças e acidentes. Há falências e esgotamentos parciais, setorizados, localizados, dos órgãos e sistemas.",
+      "trimmed": false
+    },
+    {
+      "id": "T33",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 18126,
+      "title": "Pararrobótica",
+      "page": "1488",
+      "number": "18126",
+      "text": "**Pararrobótica**. O soma humano é a máquina mais sofisticada, existente no Cosmos Intrafísico, governado pelo cérebro, superior ao computador e aos produtos da Robótica. O *macrossoma,* ou paraproduto, é manifestação da **Pararrobótica.**",
+      "trimmed": false
+    },
+    {
+      "id": "T34",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 22751,
+      "title": "Soma",
+      "page": "1854",
+      "number": "22751",
+      "text": "**Soma**. O *soma* é a nova roupa que a consciex enverga em nova vida intrafísica. Quem não se ajusta bem ao ***gênero*** do próprio *soma* evidencia desajuste do **holossoma.**",
+      "trimmed": false
+    },
+    {
+      "id": "T35",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 4645,
+      "title": "Centralização",
+      "page": "393",
+      "number": "4645",
+      "text": "**Centralização**. O estado da **Centralização da Consciência** é alcançado, através dos milênios, multividas intrafísicas e períodos intermissivos, a partir do holossoma: o soma, do psicossoma e do mentalsoma, nesta ordem, por meio do energossoma. Desse modo ocorrem: o domínio dos órgãos e sistemas do corpo humano até o macrossoma; o domínio do psicossoma, neste caso, da psicomotricidade, dos instintos, das habilidades manuais do artesão e das habilidades bioenergéticas, por exemplo, a força presencial; e, por fim, o domínio dos paraatributos do mentalsoma, da concentração mental até o estado parapsíquico da cosmoconsciência.",
+      "trimmed": false
+    },
+    {
+      "id": "T36",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 7136,
+      "title": "Autoconsciência Energossomatossistêmica",
+      "page": "",
+      "number": "7149",
+      "text": "**Definologia**. A *autoconsciência energossomatossistêmica* é o ato, efeito ou condição de a conscin, homem ou mulher, perceber, compreender ou conscientizar-se do energossoma enquanto sistema complexo, integrado, conectado, flexível e dinâmico, ampliando os limites da autopercepção, predispondo ajustes homeostáticos do todo (sistema) por meio da regulação fina das partes (subsistemas) de modo a potencializar o domínio multiveicular mais avançado do holossoma.",
+      "trimmed": false
+    },
+    {
+      "id": "T37",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 4347,
+      "title": "Bitanatose",
+      "page": "",
+      "number": "4360",
+      "text": "**Definologia**. A *bitanatose* é a desativação e descarte do energossoma ou paracorpo energético pela consciex, passando a manifestar-se no extrafísico com o holossoma biveicular com posto pelo psicossoma e mentalsoma.",
+      "trimmed": false
+    },
+    {
+      "id": "T38",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6913,
+      "title": "Técnica da Circulação Fechada de Energias",
+      "page": "",
+      "number": "6926",
+      "text": "**Definologia**. A *técnica da circulação fechada de energias* é a maneira, jeito ou habilidade, de a conscin, homem ou mulher, estimular, aprimorar, potencializar, intensificar e otimizar o energossoma, por meio da impulsão da vontade na geração de fluxos contínuos de energias conscienciais (ECs) mantidas nos limites do holossoma.",
+      "trimmed": false
+    },
+    {
+      "id": "T39",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6363,
+      "title": "Desintoxicação Energossomática do Ectoplasta",
+      "page": "",
+      "number": "6376",
+      "text": "**Definologia**. A *desintoxicação energossomática do ectoplasta* é higienização do paracorpo energético da conscin doadora de ectoplasma, homem ou mulher, mediante a desassimilação das energias conscienciais (ECs) densas, e / ou de substâncias danosas e patológicas, preservando o cuidado à saúde multiveicular integrada.",
+      "trimmed": false
+    },
+    {
+      "id": "T40",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6538,
+      "title": "Dessoma Homeostática do Inversor",
+      "page": "",
+      "number": "6551",
+      "text": "**Definologia**. A *dessoma homeostática do inversor* é a desativação do corpo biológico da conscin, homem ou mulher, aplicante da técnica da inversão existencial, com autequilíbrio íntimo, viabilizando o descarte sadio também do energossoma (bitanatose).",
+      "trimmed": false
+    },
+    {
+      "id": "T41",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6083,
+      "title": "Vibropensenidade",
+      "page": "",
+      "number": "6096",
+      "text": "**Definologia**. A *vibropensenidade* é a qualidade, ato ou efeito da manifestação consciencial caracterizada pelo predomínio de pensamentos, sentimentos e energias da dinamização máxima do energossoma, o estado vibracional (EV), além das vibrações lentas do soma, por meio da impulsão cosmoética da vontade, compondo condição avançada e crescente quanto à Autevoluciologia.",
+      "trimmed": false
+    },
+    {
+      "id": "T42",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 1699,
+      "title": "Escala Perceptiva das Consciências",
+      "page": "",
+      "number": "1700",
+      "text": "**Definologia**. A *escala perceptiva das consciências* é a sequência das percepções das conscins, homens e mulheres, na ordem crescente, expansiva ou evolutiva, a partir dos veículos utilizados para manifestação consciencial soma, energossoma, psicossoma e mentalsoma, incluindo a paraperceptibilidade ao abranger as conexões com todo o o holossoma.",
+      "trimmed": false
+    },
+    {
+      "id": "T43",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5916,
+      "title": "Educação Energossomática",
+      "page": "",
+      "number": "5929",
+      "text": "**Definologia**. A *educação energossomática* é o ato, processo ou efeito de ensinar, instruir, orientar ou educar a conscin, homem ou mulher, no desenvolvimento de habilidades e competências em perceber, dominar e mobilizar as bioenergias do energossoma de modo profícuo, visando a autonomia evolutiva pessoal.",
+      "trimmed": false
+    },
+    {
+      "id": "T44",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6451,
+      "title": "Técnica da Antinércia Evolutiva",
+      "page": "",
+      "number": "6464",
+      "text": "**Definologia**. A *técnica da antinércia evolutiva* é a estratégia de ruptura com a negligência ao autoprogresso consciencial, mediante o estabelecimento de rotina para mobilização holossomática, notadamente da conexão energossoma-mentalsoma, aplicável pela conscin, homem ou mulher.",
+      "trimmed": false
+    },
+    {
+      "id": "T45",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 7227,
+      "title": "Deficit Energético",
+      "page": "",
+      "number": "7240",
+      "text": "**Definologia**. O *deficit energético* é a condição de debilidade, deficiência, defasagem, deterioração, descompensação, desgaste e desequilíbrio das energias do energossoma.",
+      "trimmed": false
+    },
+    {
+      "id": "T46",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5430,
+      "title": "Conscin Emocional",
+      "page": "",
+      "number": "5443",
+      "text": "**29/12/2020**: **Definologia**. A *conscin emocional* é a consciência intrafísica, homem ou mulher, movida por memórias, desejos, caprichos e anseios instintuais, sob ascendência do subcérebro abdominal, comprometendo a avaliação, apreensão, compreensão, lucidez, discernimento, conduta e comportamento nas interrelações conscienciais e desempenho autevolutivo.",
+      "trimmed": false
+    },
+    {
+      "id": "T47",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 814,
+      "title": "Autoconscienciometrologia",
+      "page": "269",
+      "number": "773",
+      "text": "**Autocaracterologia.** Na face da Terra, nesta existência respiratória transitória, a consciência humana ou conscin, seja homem ou mulher, na faixa etária madura, por exemplo, na terceira idade biológica (65 anos de vida), apresenta e se define, numa abordagem abrangente, por 1 destes 2 posicionamentos existenciais: | 1. **Etniologia.** A autovivência subordinada às prisões tradicionais, biológicas, da própria etnia, ou Autogenética, condição acomodada às lavagens subcerebrais do *Zeitgeist* ou à Primatologia. | 2. **Recexologia.** A autovivência orientada pela liberdade do autodiscernimento renovador da *Inteligência Evolutiva* (IE), teática, acima ou além dos instintos da Biologia Humana, a partir da Autoparagenética Autorreconhecida.\n\n**Maioriologia.** Eis, por exemplo, na ordem alfabética, 21 razões características do perfil da conscin ainda sob o domínio estagnador da própria etnia, ou do animal biológico humano, participante da maioria absoluta dos componentes da Humanidade: | 1. **Arte.** | 2. **Autassedialidade.** | 3. **Autoconflitividade.** | 4. **Autofossilização evolutiva.** | 5. ***Cascagrossismo antiparapsíquico.*** | 6. **Crendice.** | 7. **Dogmatologia.** | 8. **Lavagem subcerebral.** | 9. **Livro sagrado.** | 10. **Moda retrô.** | 11. **Monovisiologia.** | 12. **Moral social.** | 13. **Omniprisiologia.** | 14. **Passadologia.** | 15. **Primatologia.** | 16. **Psicossomaticidade.** | 17. **Religiosismo.** | 18. **Sectarismo.** | 19. **Somaticidade.** | 20. **Tradiciologia.** | 21. **Vida mundana.**",
+      "trimmed": false,
+      "contextRows": [
+        814,
+        815
+      ]
+    },
+    {
+      "id": "T48",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 2315,
+      "title": "Autoconsciencialidade",
+      "page": "206",
+      "number": "2315",
+      "text": "**Autoconsciencialidade**. A conscin, por ter sido princípio consciencial pré-humano, durante milhões de anos e milhares de vidas multivariegadas, já cometeu largo acervo de **tolices** de alto nível de *imaturidade evolutiva,* até chegar à condição de primata ou do chimpanzé. Com o atingimento da capacidade da autoconscientização humana, em muitos casos ainda não deixou de cometer tolices de menor nível de imaturidade evolutiva, não raro, até maiores ou piores do que as anteriores. Nenhuma conscin perde por viver atenta à força da sua instintividade milenar, dando o máximo valor à *Inteligência Evolutiva* (IE).",
+      "trimmed": false
+    },
+    {
+      "id": "T49",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 622,
+      "title": "Animal Humano",
+      "page": "",
+      "number": "622",
+      "text": "**Definologia**. O *animal humano* é a conscin, homem ou mulher, rendida regressiva e perigosamente aos primórdios da própria evolução consciencial, permitindo reações violentas do cérebro protorreptiliano - incrustrado na Genética e anulando a Paragenética -, temporariamente dominadoras do atual autodiscernimento ou maturidade evolutiva, podendo ultrapassar todos os requintes instintivos dos animais subumanos em função do planejamento minucioso da intencionalidade criminosa.",
+      "trimmed": false
+    },
+    {
+      "id": "T50",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 3164,
+      "title": "Megarrevisiologia",
+      "page": "970",
+      "number": "3123",
+      "text": "**Mentalsomatologia.** Há duas modalidades distintas de consciências em você, leitor ou leitora: a *consciência humana menor,* manifesta na hora da mastigação ou do gastrossoma e a *consciência permanente maior,* manifesta no momento da criação mentalsomática ou do autodiscernimento teático. Em outras palavras: você ou a *conscin **está** humanamente menor,* contudo, você, a mesma *conscin **é** consciência permanentemente maior. A consciex permanece.*",
+      "trimmed": false
+    },
+    {
+      "id": "T51",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 6652,
+      "title": "Conscin Soberba",
+      "page": "",
+      "number": "6665",
+      "text": "**04/05/2024**: **Definologia**. A *conscin soberba* é a consciência intrafísica, homem ou mulher, com determinado nível regressivo e remanescente de padrão comportamental caracterizado pela pretensão de superioridade sobre outras consciências, arrogância, presunção, capaz de manipular pessoas próximas para se manter na condição dominante.",
+      "trimmed": false
+    },
+    {
+      "id": "T52",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 2905,
+      "title": "Longevologia",
+      "page": "887",
+      "number": "2864",
+      "text": "**Somatologia.** Frequentemente se comprova que o grande desafio da conscin é manter, em todas as fases etárias da vida intrafísica, a lucidez da consciência e, ao mesmo tempo, o equilíbrio do soma, observando atentamente os detalhes do entorno existencial. Esta é a personalidade com eficácia no governo da estrutura dos veículos conscienciais. Neste sentido, importa observar, por exemplo, a evitação das exposições pessoais ao Sol, atualmente tão cancerígenas quanto às lâmpadas fluorescentes e os *tôneres* das impressoras.",
+      "trimmed": false
+    },
+    {
+      "id": "T53",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 5769,
+      "title": "Conscin com Deficiência",
+      "page": "",
+      "number": "5782",
+      "text": "**03/12/2021**: **Definologia**. A *conscin com deficiência* é a consciência intrafísica com impedimento somático de qualquer natureza, temporário ou definitivo, expressão integrante da diversidade humana, devidamente amparada por dispositivos normativos nacionais e internacionais de direitos humanos a fim de assegurar-lhe defesa e proteção.",
+      "trimmed": false
+    },
+    {
+      "id": "T54",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 1496,
+      "title": "Biparatranselogia",
+      "page": "469",
+      "number": "1455",
+      "text": "**Relevanciologia.** Na união dos transes intraconscienciais, o mais relevante, no *primeiro tempo,* é a predisposição da conscin para a criação pessoal de neoideias (Neoverponologia), e, no *segundo tempo,* quando acolhe as inspirações do amparador extrafísico de função (Amparologia). *Epicon: ponto convergente.*\n\n**Paracerebrologia.** O *primeiro transe* é a *criatividade interna,* intraconsciencial, pura, da conscin consigo mesma ou do seu paracérebro. O *segundo transe* é a *criatividade externa,* extraconsciencial, vinda como acréscimo ou reforço do paracérebro da *consciex emissora,* comunicante, transmitida para o paracérebro da *conscin receptora.* O que importa, neste caso, é o nível da capacidade de acolhimento da conscin parapsíquica -, ou a passividade ativa -, aos exopensenes homeostáticos da consciex amparadora.",
+      "trimmed": false,
+      "contextRows": [
+        1496,
+        1497
+      ]
+    },
+    {
+      "id": "T55",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 1718,
+      "title": "Cosmoeticologia",
+      "page": "539",
+      "number": "1677",
+      "text": "**Paradireitologia.** O estudo geral da consciência é, racionalmente, o mais importante para as próprias consciências. Assim, foi proposta a Neociência Conscienciologia, que tem na Evoluciologia, na Autodiscernimentologia, na Paradireitologia e na Cosmoeticologia, como sendo especialidades fundamentais. *O Direito se assenta na Ética, o Paradireio se assenta na Cosmoética.* A maior genialidade é tornar simples a complexidade da evolução das consciências. A consciência intrafísica (conscin) é sempre complexa e paradoxal: *mortal* pelo *soma* e *imortal* pelo *paracérebro*. *Viver e autoconscientizar-se.*",
+      "trimmed": false
+    },
+    {
+      "id": "T56",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 5980,
+      "title": "Consciex",
+      "page": "499",
+      "number": "5980",
+      "text": "**Consciex**. A **consciex,** consciência extrafísica, na Intermissão, é a verdadeira consciência, completa, individualizada. O sexo torna a vida da conscin, consciência intrafísica, geminada, pois somente se completa com outra. A Duplologia existe para sustentar a vida humana e, ao mesmo tempo, estimular forçosamente a fraternidade nos pré-serenões. Extrafisicamente, em tese, a Duplologia é dispensável.",
+      "trimmed": false
+    },
+    {
+      "id": "T57",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 194,
+      "title": "Antítipo Extrafísico",
+      "page": "",
+      "number": "194",
+      "text": "**Definologia**. O *antítipo extrafísico* é a consciex na condição transfigurada, através do psicossoma, exatamente de acordo com o paravisual de outra, a fim de se passar por esta e influir sobre as impressões de conscin suscetível, seja através de intrusão interconsciencial, aparição ou mesmo durante projeção consciente ou semiconsciente, podendo, em certos casos, ser assistencial quando a consciência busca fazer maior rapport com o assistido.",
+      "trimmed": false
+    },
+    {
+      "id": "T58",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 3728,
+      "title": "Paraconscienciologia",
+      "page": "1138",
+      "number": "3687",
+      "text": "**Definologia.** O *paraconscienciólogo* é a consciência extrafísica, ou consciex, que conhece com profundidade e busca vivenciar a Conscienciologia. Daqui para a frente vão surgir os amparadores extrafísicos de função ex-conscienciólogos, ou seja: paraconscienciólogos. *O amparador extrafísico está sempre presente, evocado ou não.*",
+      "trimmed": false
+    },
+    {
+      "id": "T59",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 4644,
+      "title": "Centralização",
+      "page": "393",
+      "number": "4644",
+      "text": "**Centralização**. A **Centralização da Consciência** no paracérebro, ou mais tecnicamente, no mentalsoma, constitui a culminação da passagem evolutiva da consciex da condição de Ser Serenona para a condição de *Consciex Livre* (CL). A consciex, em tal estado, é uma bola de energia, central de autodiscernimento ou a *noz* da *hiperparapercuciência.*",
+      "trimmed": false
+    },
+    {
+      "id": "T60",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 4849,
+      "title": "Parapsicótico Pós-Dessomático",
+      "page": "",
+      "number": "4862",
+      "text": "**Definologia**. O *parapsicótico pós-dessomático* é a consciência extrafísica (consciex), energívora, perturbada pelo choque da morte biológica, julgando ainda se manifestar como se prosseguisse respirando na vida intrafísica.",
+      "trimmed": false
+    },
+    {
+      "id": "T61",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 3106,
+      "title": "Megaparacerebrologia",
+      "page": "953",
+      "number": "3065",
+      "text": "**Autevoluciologia.** A consciência não se reduz a pó, o corpo humano sim. *Estamos conscins,* ou seres humanos, *somos consciexes,* ou consciências extrafísicas*. Consciex: megaevidência invisível.* A consciex é uma sombra: não se molha na água e nem se queima no fogo. No universo da Conscienciologia a neoideia ainda mais obscura, no departamento da Mateologia, é a da existência da Consciex Livre (CL). Ao que tudo indica, o único Sol que a pessoa pode olhar fixamente é a CL.",
+      "trimmed": false
+    },
+    {
+      "id": "T62",
+      "source": "Léxico de Ortopensatas",
+      "indexId": "lo",
+      "row": 5978,
+      "title": "Consciex",
+      "page": "499",
+      "number": "5978",
+      "text": "**Consciex**. A **consciex** é a brasa viva que subsiste às cinzas do cadáver cremado da conscin.",
+      "trimmed": false
+    },
+    {
+      "id": "T63",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 437,
+      "title": "Antimordomiologia",
+      "page": "167",
+      "number": "396",
+      "text": "**Lucidologia.** A consciex-lanterna é o amparador extrafísico que abre caminho para a pessoa. Não é guia cego. O amparador extrafísico não é bisbilhoteiro, consciex interessada em contar as intimidades da vida dos outros. Você conta o milagre e não diz quem é o santo. Se for falar quem é o santo, fale *en passant.* De que modo a consciex amparadora vem para ajudar você? O amparador é igualzinho a você, contudo é consciex e trabalha a partir do psicossoma, isso gera enorme abismo entre as suas condições de manifestações e as dele. O amparando e o amparador são consciências afins, mas em dimensões diferentes. Veja quem está amparando você. Ocorre a gemelidade de lucidez.",
+      "trimmed": false
+    },
+    {
+      "id": "T64",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 4022,
+      "title": "Parescoltologia",
+      "page": "1225",
+      "number": "3981",
+      "text": "**Parelencologia.** Eis, por exemplo, na ordem alfanumérica dos temas, 10 aspectos da Caracterologia ou Perfilologia das consciexes atuantes, na condição de amparadoras de função, no universo teático das equipexes da Parescoltologia, a fim de os interessados desenvolverem pesquisas a respeito de tal assunto original e de alta significação evolutiva nos intercâmbios megafraternais entre todas as consciências: | 1. **Baratrosferologia.** Consciexes parescoltadoras de equipexes das assistências, intermissivas, à Baratrosfera, integrantes da *Comunidade Conscienciológica Cosmoética Extrafísica* (CCCE). Assistem às consciências atualmente ressomadas, estas, na verdade, ex-escoltadoras coabitantes, agora, da *Comunidade Conscienciológica Cosmoética Internacional* (CCCI), embaixada intrafísica da extrafisicalidade avançada no holopensene do *Conviviarium Interdimensional*. 02. **Energossomatologia.** Consciexes especializadas em manifestações com as *energias conscienciais* (ECs) e determinados parafenômenos em parexcursões e paravisitações de intercâmbio socorrista à Crosta Terrestre. | 3. **Evoluciologia.** Consciexes da equipex do paravoluntariado do evoluciólogo extrafísico do grupocarma mais empático. | 4. **Extraterrestriologia.** Consciexes extraterrestres interassistenciais em paravisita a este Planeta Terra. | 5. **Grupocarmologia.** Consciexes em dupla, trio e equipes de 5, 8 ou mais elementos, dedicados às mesmas tarefas interassistenciais, na condição de minipeças lúcidas do *Maximecanismo Multidimensional Interassistencial*. | 6. **Intermissiologia.** Consciexes paradocentes dos *Cursos Intermissivos* (CIs), pré-ressomáticos, trazendo junto consigo estudantes e cursistas intermissivistas da atualidade, na condição de grupos de trabalho e pesquisas na Crosta Terrestre. | 7. **Multigenealogia.** Consciexes lúcidas de multiparaprocedências e raízes poliétnicas, que já viveram no mesmo universo genealógico das conscins atualmente assistidas, ou seja, da mesma paraparentela ancestral, secular e, em certos casos, milenar. | 8. **Parapreceptoriologia.** Consciexes, paratarefeiras das *Centrais Extrafísicas* e das *Parapsicotecas (Paracâmaras de Autorreflexão),* e",
+      "trimmed": true
+    },
+    {
+      "id": "T65",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 1186,
+      "title": "Autoparamegavincologia",
+      "page": "381",
+      "number": "1145",
+      "text": "**Definologia.** A *Autoparamegavincologia* é a Ciência aplicada aos estudos específicos, sistemáticos, teáticos ou pesquisas e vivências do paravinco intermissivo, ideia ou constructo mais marcante criado pela autopensenidade da consciência, quando ainda consciex, estudante do *Curso Intermissivo* (CI), no período da intermissão pré-ressomática, objetivando a autoprogramação existencial (Autoproexologia) na vida humana próxima, ou imediata, já entrevista e sobre a qual cogitava intensamente, como prioridade evolutiva. A consciex cursista do CI sempre cogita vivenciar o *crescendo destinação cega-autoprogramação existencial. Existem automemórias multiexistenciais. Retrocognição: autopsia intraconsciencial.*",
+      "trimmed": false
+    },
+    {
+      "id": "T69",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 3623,
+      "title": "Omnimorfologia",
+      "page": "1101",
+      "number": "3582",
+      "text": "**Holossomatologia.** O *holossoma* é o conjunto dos veículos de manifestação da consciência, sendo composto por 4 elementos -, soma, energossoma, psicossoma e mentalsoma -, pela *conscin,* e, os 2 últimos, pela *consciex.* Contudo, em ambos os estados, o mais relevante sempre é o mentalsoma, o paracorpo do autodiscernimento, em função do paracérebro (Paracerebrologia).",
+      "trimmed": false
+    },
+    {
+      "id": "T79",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 212,
+      "title": "Alternanciologia",
+      "page": "107",
+      "number": "171",
+      "text": "**Definologia.** A *Alternanciologia* é a Ciência aplicada aos estudos específicos, sistemáticos, teáticos ou pesquisas e vivências da alternância existencial interdimensional, parafisiológica e fisiológica, da consciência perante o holossoma, primeiro, na condição de consciex lúcida, com 2 veículos de manifestações conscienciais e, em seguida, na condição de conscin lúcida, com 4 veículos de manifestações conscienciais, nesta dimensão respiratória humana, gerando, assim, a consciência semiconsciex ou *semiconscin,* no contexto da Autossemiconsciexologia. *Consciência: realidade multidimensional.*",
+      "trimmed": false
+    },
+    {
+      "id": "T88",
+      "source": "Dicionário de Argumentos da Conscienciologia",
+      "indexId": "dac",
+      "row": 1656,
+      "title": "Conscininologia",
+      "page": "523",
+      "number": "1615",
+      "text": "**Taxologia.** A consciência, em geral, pode ser classificada em 3 categorias quanto aos veículos e às dimensões existenciais, aqui listadas na ordem funcional: | **1. Consciex:** ou consciência extrafísica; através do psicossoma. | **2. Conscin:** ou consciência intrafísica; através do soma; ginossoma ou androssoma; inclusive projetada lucidamente. | **3. Conscinin:** ou consciência intrauterina, fetal, no útero do ginossoma; estado contínuo de obnubilação consciencial. A conscinin é a consciência mais antipódica à consciência quando vivenciando o parafenômeno avançado da cosmoconsciência.",
+      "trimmed": false
+    },
+    {
+      "id": "T89",
+      "source": "Enciclopédia da Conscienciologia",
+      "indexId": "ec",
+      "row": 895,
+      "title": "Escala da Consciência Contínua",
+      "page": "",
+      "number": "895",
+      "text": "**Definologia**. A *escala da consciência contínua* é o esquema do estado da consciência contínua, ou hiperlucidez intraconsciencial, condição rara da conscin ou da consciex capaz de vivenciar a continuidade da lucidez ininterrupta, sem nenhum hiato no transcurso da vida consciencial, seja qual for o contingenciamento experiencial, momento evolutivo ou dimensão na qual se manifeste.",
+      "trimmed": false
+    }
+  ],
+  "decisoes": {
+    "3a62536df258bb454663fa501da2c58e34a4349635300b47335cef1b2c539397": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.84
+        },
+        {
+          "value": "parcial",
+          "probability": 0.09
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.07
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 0.79
+    },
+    "710c8c398621f67ed76f62ff9591c6fe3e4fad2ba6709a126377b98f2279952f": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.45
+        },
+        {
+          "value": "parcial",
+          "probability": 0.29
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.24
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.02
+        }
+      ],
+      "confidence": 0.27
+    },
+    "276b4243345aba0b0ee79b261765ae82e91f2f41f054a25b8e8b0a99fc8802f4": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.95
+        },
+        {
+          "value": "parcial",
+          "probability": 0.02
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.02
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.93
+    },
+    "aa6f6ae5d7b588287df405eeef511cab50b54cccbd31261f72db289680a129b6": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.94
+        },
+        {
+          "value": "parcial",
+          "probability": 0.04
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.02
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 0.92
+    },
+    "409aaf9ae348bd946c0d1db0658d1a3e245d7303c5ff61d89fee4d46899ee381": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.65
+        },
+        {
+          "value": "parcial",
+          "probability": 0.23
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.11
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.53
+    },
+    "caf299bde27a73d0ee955a22567b42fa0d5b1b6aa7ec044e549537e16ae4252d": {
+      "type": "choice",
+      "choice": "contradicao",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.27
+        },
+        {
+          "value": "parcial",
+          "probability": 0.23
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.3
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.2
+        }
+      ],
+      "confidence": 0.07
+    },
+    "7368a4af4f4e05a83a1bce55ffccbdfd1555e09216e123bc161b80c97a803719": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.88
+        },
+        {
+          "value": "parcial",
+          "probability": 0.08
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.04
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 0.84
+    },
+    "44cddc3732897f260911092deacd6ca3c0a93059ff1a3b42a03b121b3b4b20b8": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.82
+        },
+        {
+          "value": "parcial",
+          "probability": 0.08
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.09
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.76
+    },
+    "26c526304283ea402ddf6e1a8518f72b33f54f6bd97fdccecaadf6f2a7c14234": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.62
+        },
+        {
+          "value": "parcial",
+          "probability": 0.23
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.13
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.02
+        }
+      ],
+      "confidence": 0.49
+    },
+    "93d0f0c31209c914d5e38387ecdf8538c6bb4572e19da7bc2b803ee63e8b1351": {
+      "type": "choice",
+      "choice": "parcial",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.05
+        },
+        {
+          "value": "parcial",
+          "probability": 0.75
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.09
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.11
+        }
+      ],
+      "confidence": 0.67
+    },
+    "b010cfa24a390ff6c7a200eda91f2a5c6737e28830668515afea6610103b4c39": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.55
+        },
+        {
+          "value": "parcial",
+          "probability": 0.35
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.08
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.02
+        }
+      ],
+      "confidence": 0.4
+    },
+    "a112ef0a055970dc8fb5591359db92e5ac6b9d60c56105c3c98f0398e68eb590": {
+      "type": "choice",
+      "choice": "parcial",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.38
+        },
+        {
+          "value": "parcial",
+          "probability": 0.5
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.02
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.1
+        }
+      ],
+      "confidence": 0.33
+    },
+    "af80aa42ebd0fec4b071b42fde849caeab5236753b6a00dec1c472036e9973a2": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.95
+        },
+        {
+          "value": "parcial",
+          "probability": 0.03
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.93
+    },
+    "39d2484dc2610e151ca7cc99bc81b4ce48ef87ba2c3c05570c17399cdea5cdda": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.78
+        },
+        {
+          "value": "parcial",
+          "probability": 0.19
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.02
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.71
+    },
+    "18efad12615e9cc8c52b491deee88346f350c785414752ce4c0ca124c5a4d1c3": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.86
+        },
+        {
+          "value": "parcial",
+          "probability": 0.11
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.02
+        }
+      ],
+      "confidence": 0.81
+    },
+    "28160dc23762877ef1beaa43ad777bf247dfab8b7d3b65b139d809d675a63ba7": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.97
+        },
+        {
+          "value": "parcial",
+          "probability": 0.02
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 0.96
+    },
+    "244d0e2eff2f7f6f229fd1465860d43610939d2e38a2e453a57d5fe0a3ebbd32": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.97
+        },
+        {
+          "value": "parcial",
+          "probability": 0.02
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 0.96
+    },
+    "ff63d7c6422a5c63f40cf5ce3d67a9853a82284334e0f6996f5aade03250173b": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.73
+        },
+        {
+          "value": "parcial",
+          "probability": 0.2
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.03
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.04
+        }
+      ],
+      "confidence": 0.64
+    },
+    "2a65ed4de70ffe0d7480817c247c9cab78d6c9c99f1788b9a9573d078feefe41": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.9
+        },
+        {
+          "value": "parcial",
+          "probability": 0.05
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.04
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.87
+    },
+    "cd5faaa64bb240c02e9d4f4ad58e5fc8e14611c4d663151fe4d107a36338d68b": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.84
+        },
+        {
+          "value": "parcial",
+          "probability": 0.09
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.03
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.04
+        }
+      ],
+      "confidence": 0.79
+    },
+    "7e7b6941c12a6f6260a2542810874686ae90d1f77dd6e84d364e060f76aa20a6": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.93
+        },
+        {
+          "value": "parcial",
+          "probability": 0.03
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.03
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.91
+    },
+    "23ccd556e11bdc81dd4d5e5b678672ce177255c506125a8b51ecd44a306ce6f5": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.56
+        },
+        {
+          "value": "parcial",
+          "probability": 0.38
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.05
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.41
+    },
+    "82a12c4217c8965ae1c0adb31a619efc5bc35d6777490632b923304eaa5f59c1": {
+      "type": "predicate",
+      "probability": 0.09
+    },
+    "3aa5f9950b92d16766fc17a1fc337351243423441fd2ec5d5ecff4f04c6ea32f": {
+      "type": "predicate",
+      "probability": 0.94
+    },
+    "4d1a870f63c7ae2be4e7dfc98087089a07b1062f48e55dc6be74d9669cdc0045": {
+      "type": "predicate",
+      "probability": 0.64
+    },
+    "9503aa94ad809375da34ea8aedfc1b56055f79f14593e31c241e99021fc5dbad": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.9
+        },
+        {
+          "value": "parcial",
+          "probability": 0.07
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.02
+        }
+      ],
+      "confidence": 0.87
+    },
+    "f2bf669f65fda89ce918f77396aa8dab7f9b9fd2148eba6095c4d3328bfd562c": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.82
+        },
+        {
+          "value": "parcial",
+          "probability": 0.12
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.02
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.04
+        }
+      ],
+      "confidence": 0.76
+    },
+    "7c62a76594e7d32e9620543201573193419f1e4b12af0b97c2350bce012f6e1a": {
+      "type": "choice",
+      "choice": "parcial",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.35
+        },
+        {
+          "value": "parcial",
+          "probability": 0.63
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.01
+        }
+      ],
+      "confidence": 0.51
+    },
+    "552d8f315f2af027bd9b5ae04cb60ebfcde57ae085c77c3eb92cb1b4b57c771a": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.89
+        },
+        {
+          "value": "parcial",
+          "probability": 0.04
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.03
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.04
+        }
+      ],
+      "confidence": 0.85
+    },
+    "9d038c9b8741d796235629c021ca7d7f3721abe1d5222c73ce483a91d0947575": {
+      "type": "predicate",
+      "probability": 1.0
+    },
+    "2d97fe26534ab08e9e86979f4e30e52b70746f88008a7f38fd593fcdac64ede3": {
+      "type": "predicate",
+      "probability": 0.95
+    }
+  },
+  "notas_por_trecho": {
+    "T15": {
+      "p1": 6.9
+    },
+    "T16": {
+      "p1": 6.0,
+      "p3": 4.6
+    },
+    "T17": {
+      "p1": 4.4,
+      "p3": 4.8
+    },
+    "T18": {
+      "p1": 6.7,
+      "p2": 6.6,
+      "p3": 6.7
+    },
+    "T19": {
+      "p1": 5.2,
+      "p3": 3.4
+    },
+    "T20": {
+      "p1": 5.1,
+      "p3": 3.7
+    },
+    "T21": {
+      "p1": 5.6,
+      "p3": 4.6
+    },
+    "T22": {
+      "p1": 5.1,
+      "p3": 4.5
+    },
+    "T23": {
+      "p1": 4.4,
+      "p3": 4.1
+    },
+    "T24": {
+      "p1": 4.8,
+      "p3": 3.8
+    },
+    "T25": {
+      "p1": 2.8,
+      "p3": 2.6
+    },
+    "T26": {
+      "p1": 6.1,
+      "p2": 5.2,
+      "p3": 4.4
+    },
+    "T27": {
+      "p1": 4.2
+    },
+    "T28": {
+      "p1": 5.2
+    },
+    "T29": {
+      "p1": 5.2
+    },
+    "T30": {
+      "p1": 6.9
+    },
+    "T31": {
+      "p1": 5.6
+    },
+    "T32": {
+      "p1": 4.5
+    },
+    "T33": {
+      "p1": 4.6
+    },
+    "T34": {
+      "p1": 5.5,
+      "p2": 5.1,
+      "p3": 5.3
+    },
+    "T35": {
+      "p1": 6.4,
+      "p3": 4.5
+    },
+    "T36": {
+      "p1": 5.5
+    },
+    "T37": {
+      "p1": 5.6,
+      "p2": 5.7,
+      "p3": 4.9
+    },
+    "T38": {
+      "p1": 4.9
+    },
+    "T39": {
+      "p1": 4.5
+    },
+    "T40": {
+      "p1": 4.8
+    },
+    "T41": {
+      "p1": 5.0
+    },
+    "T42": {
+      "p1": 5.8,
+      "p2": 4.8,
+      "p3": 5.4
+    },
+    "T43": {
+      "p1": 4.8
+    },
+    "T44": {
+      "p1": 4.2
+    },
+    "T45": {
+      "p1": 4.3
+    },
+    "T46": {
+      "p2": 5.8,
+      "p3": 6.2
+    },
+    "T47": {
+      "p1": 4.2,
+      "p2": 4.8,
+      "p3": 4.5
+    },
+    "T48": {
+      "p1": 3.0,
+      "p2": 3.8,
+      "p3": 4.0
+    },
+    "T49": {
+      "p2": 4.4,
+      "p3": 4.7
+    },
+    "T50": {
+      "p2": 6.1,
+      "p3": 6.4
+    },
+    "T51": {
+      "p2": 6.1,
+      "p3": 6.5
+    },
+    "T52": {
+      "p1": 5.0,
+      "p2": 3.8,
+      "p3": 3.7
+    },
+    "T53": {
+      "p2": 5.7,
+      "p3": 5.4
+    },
+    "T54": {
+      "p2": 5.7,
+      "p3": 5.1
+    },
+    "T55": {
+      "p1": 5.6,
+      "p2": 5.2,
+      "p3": 5.2
+    },
+    "T56": {
+      "p2": 8.0,
+      "p3": 7.3
+    },
+    "T57": {
+      "p1": 4.7,
+      "p2": 5.0,
+      "p3": 5.0
+    },
+    "T58": {
+      "p2": 4.9,
+      "p3": 5.5
+    },
+    "T59": {
+      "p1": 4.9,
+      "p2": 5.2,
+      "p3": 5.9
+    },
+    "T60": {
+      "p2": 5.4,
+      "p3": 5.2
+    },
+    "T61": {
+      "p1": 5.2,
+      "p2": 5.9,
+      "p3": 6.5
+    },
+    "T62": {
+      "p2": 5.2,
+      "p3": 5.2
+    },
+    "T63": {
+      "p1": 4.2,
+      "p2": 5.9,
+      "p3": 6.0
+    },
+    "T64": {
+      "p2": 5.2,
+      "p3": 5.2
+    },
+    "T65": {
+      "p1": 3.1,
+      "p2": 5.1,
+      "p3": 5.3
+    },
+    "T69": {
+      "p1": 5.8
+    },
+    "T79": {
+      "p2": 7.8,
+      "p3": 8.1
+    },
+    "T88": {
+      "p3": 8.4
+    },
+    "T89": {
+      "p3": 6.4
+    }
+  }
+}

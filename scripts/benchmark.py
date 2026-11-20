@@ -10,7 +10,7 @@ tudo de novo) e as pesquisas são apagadas do histórico depois de copiadas (use
     python scripts/benchmark.py run p-todos --only Proéxis Cosmoética Holomemória --porteira todos
     python scripts/benchmark.py run p-triagem --only Proéxis Cosmoética Holomemória --porteira triagem
 
-Precisa do backend (8020) e do MainServer no ar. Cada termo custa uma pesquisa real (~25 s, ~45 mil tokens).
+O comando run usa o backend e o MainServer. O comando replay mede arquivos existentes, sem executar IA.
 """
 from __future__ import annotations
 
@@ -29,18 +29,19 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "benchmarks"
 API = os.environ.get("DEEPRESEARCH_BENCH_API", "http://127.0.0.1:8020/api")  # outra instância do backend, se preciso
-# cards sobre o conceito que citam a base (bases temáticas, docs/BASES_TEMATICAS.md)
-CONCEPT_CARDS = ("sinonimia", "desambiguacao", "especialidades", "analogias_campos", "analogias_parafatos",
-                 "analogias_atributos", "analogias_antagonicos")
-
 # (termo, ajustes próprios): termos simples, uma expressão composta e uma consulta de dois conceitos
 TERMS: list[tuple[str, dict[str, Any]]] = [
     ("Paradireito", {}),
+    ("Paracérebro", {}),
     ("Proéxis", {}),
     ("Tenepes", {}),
     ("Cosmoética", {}),
     ("Autopesquisa", {}),
     ("Holomemória", {}),
+    ("Consciência", {"acepcao": "o ser, a individualidade consciente", "acepcaoOutras": ["lucidez"]}),
+    ("Encapsulamento energético", {}),
+    ("Personalidade antigargalo", {"asPhrase": True}),
+    ("Recin e Reurbex", {"multiMode": "each"}),
     ("Comunex de Paraprocedência", {}),
     ("Paradireito e Cosmoética", {"multiMode": "each"}),
 ]
@@ -73,7 +74,7 @@ def porteira(term: str, mode: str, sources: list[str], dest: Path) -> dict[str, 
 
 
 def run_one(term: str, extra: dict[str, Any], dest: Path, keep: bool, overrides: dict[str, Any],
-            gate: str = "", sources: list[str] | None = None) -> dict[str, Any]:
+            gate: str = "", sources: list[str] | None = None, reference: dict[str, Any] | None = None) -> dict[str, Any]:
     chosen = porteira(term, gate, sources or [], dest) if gate else {}
     job = requests.post(f"{API}/research", json={"term": term, **BASE_SETTINGS, **overrides, **chosen, **extra},
                         timeout=30)
@@ -91,70 +92,63 @@ def run_one(term: str, extra: dict[str, Any], dest: Path, keep: bool, overrides:
     if not keep:
         requests.delete(f"{API}/research/{jid}", timeout=30)
     print(f"  {term}: {data.get('status')}", flush=True)
-    row = metrics(data)
+    row = metrics(data, reference)
     if gate:
-        row.update(gate=gate, fieldForms=len(chosen.get("fieldForms") or []), fieldOff=chosen.get("fieldOff") or [])
+        row.update(gate=gate, fieldForms=sorted(set(chosen.get("fieldForms") or [])), fieldOff=chosen.get("fieldOff") or [])
     return row
 
 
-def _first_para(md: str, heading: str) -> str:
-    m = re.search(rf"###\s*{heading}\s*\n+(.+?)(?:\n\s*\n|\n###|$)", md or "", re.S)
-    return re.sub(r"\s*\[T[\d,\sT]+\]", "", m.group(1)).strip() if m else ""
+def metrics(data: dict[str, Any], reference: dict[str, Any] | None = None) -> dict[str, Any]:
+    from datetime import datetime
 
+    result = data.get("result") or {}
+    concepts = result.get("parts") or [result]
+    canons = [c["canon"] for c in concepts if c.get("canon")]
+    if relation := (result.get("relation") or {}).get("canon"):
+        canons.append(relation)
+    canon_items = [item for canon in canons for item in canon.get("items") or []]
+    canon_keys = {(item.get("indexId"), str(item["row"])) for item in canon_items if item.get("row") is not None}
+    candidates = [item for canon in canons for item in canon.get("rated") or []]
+    decisions = {}
+    for item in candidates:
+        key = (item.get("indexId"), str(item["row"])) if item.get("row") is not None else None
+        if key and key[0]:
+            decisions["/".join(key)] = item.get("status")
+    decisions.update({f"{source}/{row}": "base" for source, row in canon_keys if source})
 
-def metrics(data: dict[str, Any]) -> dict[str, Any]:
-    r = data.get("result") or {}
-    mods = dict(r.get("modules") or {})
-    for part in r.get("parts") or []:  # vários conceitos: as seções de cada um
-        mods.update({f"{part['term']}/{k}": v for k, v in (part.get("modules") or {}).items()})
-    cites = r.get("citations") or []
-    llm = r.get("llm") or {}
-    reading = r.get("reading") or {}
-    dossie = r.get("dossie") or " ".join(p.get("dossie") or "" for p in r.get("parts") or [])
-    # repetição e cobertura entre os cards sobre o conceito: quantos trechos cada um cita, e em quantos cards
-    by_card = {k: set(m.get("citations") or []) for k, m in mods.items() if k.split("/")[-1] in CONCEPT_CARDS}
-    seen: dict[str, int] = {}
-    for got in by_card.values():
-        for c in got:
-            seen[c] = seen.get(c, 0) + 1
-    items = sum(len(re.findall(r"^\s*(?:-|\*\*\d+\.\*\*|\d+\.)\s", m.get("content") or "", re.M))
-                for k, m in mods.items() if k.split("/")[-1] in CONCEPT_CARDS)
+    stores = list((result.get("blocos") or {}).values())
+    blocks = [b for store in stores for b in store.values() if b.get("tipo") not in ("apoio", "lingua")]
+    items = [it for b in blocks for it in b.get("itens") or [] if it.get("origem") == "novo"]
+    support_rows = [check for rec in (result.get("conferencia") or {}).values()
+                    for check in (rec.get("sustentacao") or {}, rec.get("novaSustentacao") or {})]
+    from collections import Counter
+
+    claims: Counter[str] = Counter()
+    for check in support_rows:
+        if check.get("versao") == 2:
+            claims.update(check.get("afirmacoes") or {})
+    cites = result.get("citations") or []
+    llm = result.get("llm") or {}
     t0, t1 = data.get("createdAt"), data.get("finishedAt")
-    secs = None
-    if t0 and t1:
-        from datetime import datetime
-        secs = (datetime.fromisoformat(t1) - datetime.fromisoformat(t0)).total_seconds()
+    expected = {(x["indexId"], str(x["row"])) for x in (reference or {}).get("excerpts") or []}
     return {
-        "term": data.get("term"),
-        "status": data.get("status"),
-        "seconds": secs,
-        "lexicalFound": (r.get("lexical") or {}).get("totalFound"),
-        "candidates": reading.get("candidates") or sum((p.get("reading") or {}).get("candidates", 0) for p in r.get("parts") or []),
-        "rated": reading.get("rated") or sum((p.get("reading") or {}).get("rated", 0) for p in r.get("parts") or []),
-        "dossieRead": reading.get("dossie") or sum((p.get("reading") or {}).get("dossie", 0) for p in r.get("parts") or []),
-        "thesaurusExtra": reading.get("thesaurusExtra") or 0,
-        "thesaurusExtraRead": reading.get("thesaurusExtraRead") or 0,
-        "beyondTopRead": reading.get("beyondTopRead") or 0,
-        "citedPassages": len(cites),
-        "citedSources": sorted({c.get("source") for c in cites if c.get("source")}),
-        # toda a pesquisa (dossiê incluído) quando houver o registro; antes dele, só as seções
-        "citationsRemoved": (r.get("citationStats") or {}).get("removed",
-                                                               sum(int(m.get("citationsRemoved") or 0) for m in mods.values())),
-        "citationsWeak": (r.get("citationStats") or {}).get("weak",
-                                                            sum(int(m.get("citationsWeak") or 0) for m in mods.values())),
-        "cardCited": len(seen),
-        "cardOverlap": sum(1 for n in seen.values() if n > 1),
-        "cardItems": items,
-        "cardEmpty": sorted(k for k, m in mods.items() if k.split("/")[-1] in CONCEPT_CARDS and not m.get("content")),
-        "moduleErrors": [k for k, m in mods.items() if m.get("error")],
-        "llmCalls": llm.get("calls"),
-        "inputTokens": llm.get("inputTokens"),
-        "outputTokens": llm.get("outputTokens"),
-        "efforts": llm.get("efforts"),
-        "warnings": r.get("warnings") or [],
-        "dossieChars": len(dossie),
-        "dossieNote": r.get("dossieNote") or "",
-        "definicaoNuclear": _first_para(dossie, "Definição nuclear"),
+        "term": data.get("term"), "status": data.get("status"),
+        "seconds": (datetime.fromisoformat(t1) - datetime.fromisoformat(t0)).total_seconds() if t0 and t1 else None,
+        "firstUsefulMs": result.get("firstUsefulMs"),
+        "candidates": len(candidates), "candidateDecisions": decisions, "canonicalPassages": len(canon_items),
+        "referenceCoverage": len(canon_keys & expected) / len(expected) if expected else None,
+        "citedPassages": len(cites), "citedSources": sorted({c["source"] for c in cites if c.get("source")}),
+        "blockItems": len(items), "supportClaims": dict(claims),
+        "confirmedShare": claims["integral"] / sum(claims.values()) if claims else None,
+        "supportQuestions": sum(rec.get("perguntas", 0) for rec in support_rows),
+        "unsupportedCitations": sum(rec.get("citacoesRemovidas", 0) for rec in support_rows),
+        "removedItems": sum(rec.get("itensSemApoio", 0) for rec in support_rows),
+        "nuclearDefinitions": {term: d for term, store in (result.get("blocos") or {}).items()
+                               if (d := (store.get("definologia") or {}).get("sintese"))},
+        "llmCalls": llm.get("calls"), "inputTokens": llm.get("inputTokens"), "outputTokens": llm.get("outputTokens"),
+        "costUsd": llm.get("cost"), "costByStage": {k: v.get("cost") for k, v in (llm.get("byStep") or {}).items()},
+        "decisionsByStage": (result.get("decisions") or {}).get("byStage") or {},
+        "warnings": result.get("warnings") or [],
     }
 
 
@@ -170,7 +164,8 @@ def parse_overrides(pairs: list[str] | None) -> dict[str, Any]:
     return out
 
 
-def cmd_run(label: str, keep: bool, only: list[str] | None, overrides: dict[str, Any], gate: str = "") -> None:
+def cmd_run(label: str, keep: bool, only: list[str] | None, overrides: dict[str, Any], gate: str = "",
+            references: dict[str, Any] | None = None) -> None:
     dest = OUT / label
     dest.mkdir(parents=True, exist_ok=True)
     try:
@@ -186,52 +181,87 @@ def cmd_run(label: str, keep: bool, only: list[str] | None, overrides: dict[str,
     terms = [t for t in TERMS if not only or t[0] in only]
     print(f"Rodada «{label}»: {len(terms)} termos" + (f" · ajustes {overrides}" if overrides else ""), flush=True)
     with ThreadPoolExecutor(PARALLEL) as ex:
-        rows = list(ex.map(lambda t: run_one(t[0], t[1], dest, keep, overrides, gate, sources), terms))
+        rows = list(ex.map(lambda t: run_one(t[0], t[1], dest, keep, overrides, gate, sources, (references or {}).get(t[0])), terms))
     (dest / "summary.json").write_text(json.dumps({"label": label, "when": time.strftime("%Y-%m-%d %H:%M"),
                                                    "overrides": overrides, "gate": gate, "rows": rows},
                                                   ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Gravado em {dest}")
 
 
-def _num(v: Any) -> str:
-    if v is None:
+def _num(value: Any) -> str:
+    if value is None:
         return "—"
-    if isinstance(v, float):
-        return f"{v:.0f}"
-    return str(v)
+    return f"{value:.4g}" if isinstance(value, float) else str(value)
 
 
 def cmd_compare(a: str, b: str) -> None:
-    A = {r["term"]: r for r in json.loads((OUT / a / "summary.json").read_text(encoding="utf-8"))["rows"]}
-    B = {r["term"]: r for r in json.loads((OUT / b / "summary.json").read_text(encoding="utf-8"))["rows"]}
-    cols = [("seconds", "tempo (s)"), ("candidates", "candidatos"), ("dossieRead", "lidos"),
-            ("thesaurusExtraRead", "lidos via tesauro"), ("beyondTopRead", "lidos além do top"),
-            ("citedPassages", "trechos citados"), ("citationsRemoved", "citações retiradas"),
-            ("citationsWeak", "citações fracas"), ("cardCited", "trechos citados nos cards"),
-            ("cardOverlap", "citados em 2+ cards"), ("cardItems", "itens nos cards"), ("llmCalls", "chamadas"), ("inputTokens", "tokens entrada"),
-            ("outputTokens", "tokens saída"), ("dossieChars", "dossiê (car.)")]
-    lines = [f"# Comparação: {a} → {b}", "", f"Cada célula: {a} → {b}.", ""]
-    lines.append("| termo | " + " | ".join(c[1] for c in cols) + " | obras citadas |")
-    lines.append("|" + "---|" * (len(cols) + 2))
-    for term in [t for t, _ in TERMS if t in A or t in B]:
-        ra, rb = A.get(term, {}), B.get(term, {})
-        cells = [f"{_num(ra.get(k))} → {_num(rb.get(k))}" for k, _ in cols]
-        srcs = f"{len(ra.get('citedSources') or [])} → {len(rb.get('citedSources') or [])}"
-        lines.append(f"| {term} | " + " | ".join(cells) + f" | {srcs} |")
-    lines += ["", "## Definição nuclear", ""]
-    for term in [t for t, _ in TERMS if t in A or t in B]:
-        ra, rb = A.get(term, {}), B.get(term, {})
-        lines += [f"### {term}", "", f"**{a}:** {ra.get('definicaoNuclear') or ra.get('dossieNote') or '—'}", "",
-                  f"**{b}:** {rb.get('definicaoNuclear') or rb.get('dossieNote') or '—'}", ""]
-        for side, r in ((a, ra), (b, rb)):
-            if r.get("moduleErrors") or r.get("warnings"):
-                lines.append(f"- {side}: erros {r.get('moduleErrors') or '—'} · avisos {len(r.get('warnings') or [])}")
-            if r.get("cardEmpty"):
-                lines.append(f"- {side}: cards vazios {', '.join(r['cardEmpty'])}")
-        lines.append("")
+    def read(label):
+        return {r["term"]: r for r in json.loads((OUT / label / "summary.json").read_text(encoding="utf-8"))["rows"]}
+
+    before, after = read(a), read(b)
+    cols = [("seconds", "tempo total (s)"), ("firstUsefulMs", "primeira resposta útil (ms)"),
+            ("candidates", "candidatos"), ("canonicalPassages", "canônica"), ("referenceCoverage", "cobertura"),
+            ("confirmedShare", "afirmações com apoio integral"), ("removedItems", "itens retirados"), ("costUsd", "custo (US$)")]
+    lines = [f"# Comparação · {a} → {b}", "", "| Termo | " + " | ".join(label for _, label in cols) + " |",
+             "|" + "---|" * (len(cols) + 1)]
+    notes = []
+    for term in dict.fromkeys([*before, *after]):
+        left, right = before.get(term, {}), after.get(term, {})
+        lines.append(f"| {term} | " + " | ".join(f"{_num(left.get(k))} → {_num(right.get(k))}" for k, _ in cols) + " |")
+        if (left.get("gate") != right.get("gate") and isinstance(left.get("fieldForms"), list)
+                and left.get("fieldForms") == right.get("fieldForms") and not right.get("fieldOff")):
+            notes.append(f"- **{term}** usou as mesmas formas nos dois braços. A rodada não mede o efeito da triagem.")
+        old, new = left.get("candidateDecisions") or {}, right.get("candidateDecisions") or {}
+        if old and new:
+            notes.append(f"- **{term}** · candidatos adicionados {len(new.keys() - old.keys())}, "
+                         f"retirados {len(old.keys() - new.keys())}, com destino alterado "
+                         f"{sum(old[k] != new[k] for k in old.keys() & new.keys())}.")
+        for label, row in ((a, left), (b, right)):
+            if costs := row.get("costByStage"):
+                notes.append(f"- **{term} / {label}** · " + ", ".join(f"{stage} US$ {_num(cost)}" for stage, cost in costs.items()))
+            if stages := row.get("decisionsByStage"):
+                notes.append(f"- **{term} / {label} — Decisions** · " + ", ".join(
+                    f"{stage} US$ {_num(stats.get('cost'))} ({stats.get('attempts', 0)} tentativas)"
+                    for stage, stats in stages.items()))
     out = OUT / f"comparacao_{a}__{b}.md"
-    out.write_text("\n".join(lines), encoding="utf-8")
+    out.write_text("\n".join([*lines, "", *notes, ""]), encoding="utf-8")
     print(out)
+
+
+def cmd_replay(label: str, files: list[Path], references: dict[str, Any]) -> None:
+    rows = []
+    for path in files:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rows.append(metrics(data, references.get(data.get("term"))))
+    dest = OUT / label
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "summary.json").write_text(json.dumps({"label": label, "rows": rows}, ensure_ascii=False, indent=1),
+                                      encoding="utf-8")
+
+
+def cmd_calibrate(file: Path, minimum: float, margin: float) -> None:
+    """Avalia rótulos humanos e distribuições já gravadas. Não exige servidor."""
+    sys.path.insert(0, str(ROOT / "backend"))
+    from app.evidence import classify_support
+
+    samples = json.loads(file.read_text(encoding="utf-8"))
+    labels = {"integral", "parcial", "contradicao", "sem_evidencia"}
+    if not isinstance(samples, list) or not samples or any(
+        not isinstance(r, dict) or r.get("expected") not in labels or not isinstance(r.get("probabilities"), dict)
+        for r in samples
+    ):
+        raise SystemExit("Informe uma lista de exemplos com expected e probabilities.")
+    positives = sum(r["expected"] == "integral" for r in samples)
+    print("mínimo\tmargem\tprecisão\trecall\taceites indevidos\tabstenções")
+    for threshold in sorted({minimum, .55, .65, .75, .85, .95}):
+        for gap in sorted({margin, .05, .15}):
+            out = [classify_support(r["probabilities"], threshold, gap) for r in samples]
+            tp = sum(p == "integral" and r["expected"] == "integral" for p, r in zip(out, samples))
+            fp = out.count("integral") - tp
+            precision = f"{tp / (tp + fp):.3f}" if tp + fp else "—"
+            recall = f"{tp / positives:.3f}" if positives else "—"
+            abstain = sum(x in ("incerto", "indisponivel") for x in out)
+            print(f"{threshold:.2f}\t{gap:.2f}\t{precision}\t{recall}\t{fp}\t{abstain}")
 
 
 def main() -> None:
@@ -244,12 +274,27 @@ def main() -> None:
     r.add_argument("--porteira", choices=("todos", "triagem"), default="",
                    help="passa pela porteira antes (ADR 0003): todos os sinônimos, ou sem as formas «fora» da triagem")
     r.add_argument("--set", nargs="*", dest="overrides", metavar="CHAVE=VALOR", help="ajustes desta rodada")
+    r.add_argument("--references", type=Path, help="JSON de trechos de referência por termo")
+    replay = sub.add_parser("replay")
+    replay.add_argument("label")
+    replay.add_argument("files", nargs="+", type=Path)
+    replay.add_argument("--references", type=Path)
     c = sub.add_parser("compare")
     c.add_argument("a")
     c.add_argument("b")
+    calibration = sub.add_parser("calibrate", help="mede precisão e recall de apoio integral em amostras anotadas")
+    calibration.add_argument("file", type=Path)
+    calibration.add_argument("--minimum", type=float, default=.70)
+    calibration.add_argument("--margin", type=float, default=.10)
     args = p.parse_args()
+    reference_file = getattr(args, "references", None)
+    references = json.loads(reference_file.read_text(encoding="utf-8")) if reference_file else {}
     if args.cmd == "run":
-        cmd_run(args.label, args.keep, args.only, parse_overrides(args.overrides), args.porteira)
+        cmd_run(args.label, args.keep, args.only, parse_overrides(args.overrides), args.porteira, references)
+    elif args.cmd == "replay":
+        cmd_replay(args.label, args.files, references)
+    elif args.cmd == "calibrate":
+        cmd_calibrate(args.file, args.minimum, args.margin)
     else:
         cmd_compare(args.a, args.b)
 

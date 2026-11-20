@@ -23,7 +23,8 @@ MESMO, VIZINHO, FORA, INCERTO = "mesmo", "vizinho", "fora", "incerto"
 # 1.5.032: o candidato que contém o termo (ou uma forma do núcleo) em palavras inteiras («sua programação existencial»,
 # «consecução da programação existencial»): a busca do termo já traz os parágrafos dele; não se pergunta nem se mostra
 CONTIDO = "contido"
-MESMO_MIN = 0.6  # probabilidade de «mesmo» para a forma ir ao núcleo (abaixo, «vizinho»)
+MESMO_MIN = 0.70
+VIZINHO_MIN = 0.60
 FORA_MIN = 0.5  # probabilidade de «fora» para a forma sair da busca
 NOISE_RATIO, NOISE_MIN = 5, 300  # corte de ruído por frequência (o mesmo da tela: FieldOrbit.isNoisy)
 MAX_CANDIDATES = 60  # o campo da porteira raramente passa de 40; o teto só segura o custo
@@ -42,8 +43,8 @@ RADICAL_SENSE = {"same": VIZINHO, "other": FORA, "unknown": INCERTO}
 EXPECTED = {"nucleo": MESMO, "vizinhanca": MESMO, "sinonimo": MESMO, "familia": VIZINHO, "radical": VIZINHO}
 
 QUESTION = ("No corpus da Conscienciologia, como «{cand}» se relaciona com o termo pesquisado «{term}», no sentido "
-            "de referência dado acima? Decida pelo uso nos trechos; se um trecho usa «{cand}» noutro sentido e outro no "
-            "sentido do termo, vale o do termo. Trechos do corpus com «{cand}»:\n{snippets}")
+            "de referência dado acima? Decida pelo uso nos trechos. Se houver usos incompatíveis ou contexto escasso, "
+            "marque incerto. Reserve mesmo para equivalência clara no sentido estudado. Trechos do corpus com «{cand}»:\n{snippets}")
 CHOICES = [
     {"value": MESMO, "description": "o MESMO conceito do termo pesquisado: outra grafia, flexão, sigla, abreviação, "
                                     "sinônimo ou nome equivalente"},
@@ -51,6 +52,7 @@ CHOICES = [
                                       "especialidade, causa, efeito, meio, agente, atributo ou contraponto"},
     {"value": FORA, "description": "sem relação com o termo NESTE sentido: outro assunto, homônimo (mesma grafia, "
                                    "outro significado), palavra comum da língua ou fragmento solto"},
+    {"value": INCERTO, "description": "evidência insuficiente ou usos conflitantes impedem classificar com segurança"},
 ]
 
 
@@ -78,8 +80,8 @@ def _snippets(form: str, term: str, sources: list[str]) -> list[str]:
 def verdict(answer: Any) -> tuple[str, dict[str, float]]:
     """A classe pela probabilidade de cada opção, não pela escolha seca (1.5.034: entre «mesmo» e «vizinho» perto de
     meio a meio, a escolha virava de uma rodada para outra). Conservadora: «fora», a única que tira a forma da busca,
-    só com FORA_MIN; «mesmo» só com MESMO_MIN; o resto é «vizinho» (fica na busca, como apoio). Sem as
-    probabilidades, vale a escolha; sem nada, «incerto»."""
+    só com FORA_MIN; «mesmo» e «vizinho» exigem evidência positiva. Nos demais casos, «incerto».
+    Sem probabilidades, uma escolha isolada não promove automaticamente forma ao núcleo."""
     if not isinstance(answer, dict):
         return INCERTO, {}
     p = {str(x.get("value")): float(x["probability"]) for x in answer.get("probabilities") or []
@@ -87,9 +89,11 @@ def verdict(answer: Any) -> tuple[str, dict[str, float]]:
     if p:
         if p.get(FORA, 0.0) >= FORA_MIN:
             return FORA, p
-        return (MESMO if p.get(MESMO, 0.0) >= MESMO_MIN else VIZINHO), p
-    choice = answer.get("choice")
-    return (choice if choice in (MESMO, VIZINHO, FORA) else INCERTO), {}
+        if p.get(MESMO, 0.0) >= MESMO_MIN:
+            return MESMO, p
+        if p.get(VIZINHO, 0.0) >= VIZINHO_MIN:
+            return VIZINHO, p
+    return INCERTO, p
 
 
 def _common(words: list[str]) -> set[str]:
@@ -108,6 +112,7 @@ def noisy(docs: Any, term_docs: Any) -> bool:
     return docs >= max(NOISE_MIN, NOISE_RATIO * max(term_docs, 1))
 
 
+@ms.decision_stage("porteira.triagem")
 def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, sense: str = "",
            term_docs: int | None = None) -> dict[str, Any]:
     """`candidates`: [{form, layer, snippet?, sense?, docs?}] (o primeiro de cada forma vale). `term_docs`: os documentos

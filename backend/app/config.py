@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 BACKEND_DIR = ROOT_DIR / "backend"
+MAX_QUERY_LENGTH = 300  # limite da consulta digitada na API e na leitura da porteira
 
 MAINSERVER_URL = os.getenv("MAINSERVER_URL", "http://127.0.0.1:8000").rstrip("/")
 
@@ -108,6 +109,8 @@ USD_BRL = float(os.getenv("DEEPRESEARCH_USD_BRL", "5.40"))
 TABS_PADRAO = ("mapa", "caderno")  # Ajuste «Abas»: o padrão, além das essenciais (a Compreensão sai sempre, 1.6.000)
 
 DEFAULTS = {
+    "earlyCore": True,
+    "adaptiveDecisions": True,
     "lexicalPerSource": 10,
     "semanticMinScore": 0.45,
     "model": "gpt-6-luna",
@@ -169,6 +172,7 @@ AI_ROLES: dict[str, tuple[str, str]] = {
 PAPEIS: dict[str, tuple[str, str | None]] = {
     "secoes": ("rapido", None),
     "leitura": ("rapido", None),  # porteira: a leitura da consulta (interpret.py)
+    "leitura_pergunta": ("raciocinio", "low"),  # pedidos compostos, com subperguntas e condições
     "conferencia": ("rapido", None),  # porteira: o termo ausente das obras, a IA com busca nos arquivos
     "corretor": ("rapido", "none"),  # porteira: a grafia e os sinônimos do corpus (speller.py)
     "ponte": ("rapido", None),  # a ponte da Terminologia para neologismo e sigla (bridge.py)

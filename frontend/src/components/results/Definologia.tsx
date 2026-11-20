@@ -41,9 +41,14 @@ export function RelationDefinitionCard({ def, waiting, citations }: {
               : <>Definição composta: nenhum verbete trata do par; o texto parte do sentido de cada conceito e dos parágrafos em que aparecem juntos.</>}
           </p>
         </>
+      ) : def?.resumo ? (
+        <p className="text-[13.5px] leading-relaxed text-ink-soft">
+          <span className="mr-1.5 font-semibold">Relação documentada</span>
+          <InlineCorpus text={def.resumo} />
+        </p>
       ) : waiting ? <Skeleton lines={3} /> : null}
       {!!def?.literal.length && (
-        <div className={cx("space-y-4", def.text || waiting ? "mt-5 border-t border-line/60 pt-4" : "")}>
+        <div className={cx("space-y-4", def.text || def.resumo || waiting ? "mt-5 border-t border-line/60 pt-4" : "")}>
           <div className="text-[11px] font-semibold tracking-wide text-[var(--tone)] uppercase">
             Cada conceito
             <span className="ml-2 font-normal tracking-normal text-muted normal-case">a definição literal no corpus</span>

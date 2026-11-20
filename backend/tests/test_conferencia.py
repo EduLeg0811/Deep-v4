@@ -26,8 +26,9 @@ def _decide(inp, qs, **k):
     out = []
     for q in qs:
         ins = q["instructions"]
-        if q["type"] == "predicate" and q["name"].startswith("s"):  # sustentação: o T3 não sustenta
-            out.append({"name": q["name"], "probability": 0.05 if "trecho três" in ins else 0.9})
+        if q["name"].startswith("s"):
+            top = "sem_evidencia" if "trecho três" in ins else "integral"
+            out.append({"name": q["name"], "probabilities": [{"value": top, "probability": .95}]})
         elif q["type"] == "predicate":  # repetição
             out.append({"name": q["name"], "probability": 0.95})
         elif q["type"] == "choice":
@@ -56,7 +57,8 @@ def test_as_quatro_etapas(monkeypatch):
 
 def test_bloco_de_lote_reprovado_e_refeito_uma_vez(monkeypatch):
     monkeypatch.setattr(ms, "decide", lambda inp, qs, **k: [
-        {"name": q["name"], "score": 0} if q["type"] == "score" else {"name": q["name"], "probability": 0.9}
+        {"name": q["name"], "score": 0} if q["type"] == "score" else
+        {"name": q["name"], "probabilities": [{"value": "integral", "probability": .95}]}
         for q in qs])
     monkeypatch.setattr(ms, "embed", lambda ts: [np.array([i, 1], dtype=np.float32) for i, _ in enumerate(ts)])
     systems = []
@@ -76,10 +78,48 @@ def test_bloco_de_lote_reprovado_e_refeito_uma_vez(monkeypatch):
     assert store["efeitologia"]["meta"]["refeito"] == "portão"
 
 
-def test_sem_decisions_nada_muda(monkeypatch):
+def test_sem_decisions_preserva_conteudo_e_marca_apoio_indisponivel(monkeypatch):
     monkeypatch.setattr(ms, "decide", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("fora")))
     monkeypatch.setattr(ms, "embed", lambda ts: (_ for _ in ()).throw(RuntimeError("fora")))
     store = _store()
-    before = json.dumps(store, sort_keys=True)
-    cf.conferir("t", "", store, {"T1": "a"}, {}, refazer=False)
-    assert json.dumps(store, sort_keys=True) == before
+    before = [[it["texto"] for it in b["itens"]] for b in store.values()]
+    reg = cf.conferir("t", "", store, {"T1": "a"}, {}, refazer=False)
+    assert [[it["texto"] for it in b["itens"]] for b in store.values()] == before
+    assert reg["sustentacao"]["avaliadas"] == 0
+    assert all(b["meta"]["sustentacao"] == "indisponivel" for b in store.values())
+    assert reg["repeticao"]["indisponivel"]
+    assert all(set(b["meta"]["conferenciaIncompleta"]) == {"sustentação", "repetição", "fronteira", "nota do bloco"}
+               for b in store.values())
+
+
+def test_removes_unsupported_items_from_second_draft(monkeypatch):
+    from app import bloco
+
+    def decide(inp, questions):
+        return [{"name": q["name"], "score": 0} if q["type"] == "score" else
+                {"name": q["name"], "probabilities": [{"value": "sem_evidencia" if "nova" in q["instructions"].lower()
+                                                         else "integral", "probability": .95}]}
+                for q in questions]
+
+    monkeypatch.setattr(ms, "decide", decide)
+    new = {"bloco": "definologia", "itens": [_it("Novo", "nova definição [T1]", ["T1"])], "sintese": "Nova [T1]"}
+    monkeypatch.setattr(bloco, "produce_new", lambda *a, **kw: {"blocos": {"definologia": new}, "stats": {}})
+    store = {"definologia": {"bloco": "definologia", "origens": ["novo"], "itens": [_it("Antes", "antes [T1]", ["T1"])]}}
+    reg = cf.conferir("t", "", store, {"T1": "texto"}, {}, rows=[{"T": "T1"}])
+    assert reg["novaSustentacao"]["itensSemApoio"] == 1
+    assert store["definologia"]["itens"] == []
+    assert "sintese" not in store["definologia"]
+
+def test_afirmacao_parcial_nao_conta_como_apoio_integral(monkeypatch):
+    from app.evidence import check_texts
+
+    def decide(inp, qs):
+        return [{"name": q["name"], "probabilities": [
+            {"value": "parcial" if "também" in q["instructions"].lower() else "integral", "probability": .92}
+        ]} for q in qs]
+
+    monkeypatch.setattr(ms, "decide", decide)
+    checked = check_texts([("O conceito tem A. [T1] Também produz B. [T1]", ["T1"])],
+                          {"T1": "O conceito tem A."})[0]
+    assert checked["text"] == "O conceito tem A. [T1]"
+    assert checked["claims"] == {"integral": 1, "parcial": 1}
