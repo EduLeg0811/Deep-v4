@@ -8,12 +8,14 @@ Pesquisa profunda de um termo no Corpus da Conscienciologia, com relatório fina
 Dê duplo clique em **`Iniciar DeepResearch.bat`** (ou rode `.\DeepResearch.ps1`).
 O inicializador:
 
-1. encerra serviços que o inicializador registrou em `.run/` e informa conflitos nas portas 8000, 8020 e 5190;
-2. instala dependências na primeira execução (pip / npm);
-3. sobe o **MainServer** (8000), o **backend DeepResearch** (8020) e o **frontend** (5190);
-4. espera cada um responder e abre `http://localhost:5190`.
+1. reabre a instância ativa, se ela já estiver registrada em `.run/`;
+2. instala as dependências na primeira execução (pip / npm);
+3. reaproveita um **MainServer** saudável na porta 8000 ou inicia um novo quando a porta está livre;
+4. inicia o **backend DeepResearch** e o **frontend** nas portas 8020 e 5190, ou nas próximas livres se as padrão estiverem ocupadas;
+5. espera os serviços responderem e abre o endereço informado no terminal.
 
-Para encerrar: **`Parar DeepResearch.bat`** (ou `.\DeepResearch.ps1 -Stop`). Logs em `logs/`.
+Para encerrar os serviços iniciados por este projeto, use **`Parar DeepResearch.bat`** ou `.\DeepResearch.ps1 -Stop`.
+Um MainServer reaproveitado continua rodando. Os logs ficam em `logs/`.
 
 ## Arquitetura
 

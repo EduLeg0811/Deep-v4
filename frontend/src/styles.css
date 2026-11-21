@@ -154,20 +154,6 @@
 .blue {
   --tone-fontes-bg: var(--tone-amber-bg); --tone-fontes-bd: var(--tone-amber-bd); --tone-fontes-fg: var(--tone-amber-fg);
 }
-/* Pill da obra marcada no card Fontes: o mesmo tom, mais cheio e com tinta mais escura (contraste ≥ 5:1). */
-:root {
-  --fontes-pill-bg: #c9ddf3; --fontes-pill-bd: #8fb4e0; --fontes-pill-fg: #1f5592;
-}
-.dark {
-  --fontes-pill-bg: #2b4a6f; --fontes-pill-bd: #4a74a3; --fontes-pill-fg: #b9d6f5;
-}
-.blue {
-  --fontes-pill-bg: #f6e2b5; --fontes-pill-bd: #ddb866; --fontes-pill-fg: #6e4a08;
-}
-.dark.blue {
-  --fontes-pill-bg: #4d3f22; --fontes-pill-bd: #7a6232; --fontes-pill-fg: #f3d699;
-}
-
 html,
 body,
 #root {

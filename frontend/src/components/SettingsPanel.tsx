@@ -1,15 +1,19 @@
-import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Cpu, Database, DoorOpen, LayoutGrid, Library, List, Minus, PenLine, Plus, RotateCcw, Search } from "lucide-react";
+import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Cpu, Database, DoorOpen, Info, LayoutGrid, Library, List, Minus, PenLine, Plus, RotateCcw, Search } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { EncMode, GlossaryMode, Options, ResearchMode, Settings, ShowcaseMode } from "../lib/types";
 import { toneVars, type Tone } from "../lib/tones";
 import { ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../lib/config";
-import { AI_ROLES, allRoles, effortsFor, fitToOptions, PERFIS, resetRoles } from "../lib/settings";
+import { AI_ROLES, allRoles, effortsFor, fitToOptions, PERFIS, resetRoles, useStoredState } from "../lib/settings";
 import { VIEW_MODES } from "../lib/viewMode";
 import { ALL_TABS, BLOCO_CARDS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type ChoiceTab } from "../lib/tabs";
 import { cx, InfoTip, Segmented } from "./ui";
 
 type CardId = "sources" | "porteira" | "search" | "list" | "comp" | "tabs" | "base" | "writing" | "extra" | "models";
+const PROFILE_KEYS: readonly (keyof Settings)[] = [
+  ...AI_ROLES.flatMap(({ model, effort }) => [model, effort]),
+  "interdisciplinar", "interWebSearch", "blocosConferencia", "cardsBlocos", "tabs", "aiCanon",
+];
 
 /** Ajustes de cada card (com o nome curto): o ponto no título acende quando algum difere do padrão. Os cards seguem
  * a ordem da pesquisa: fontes, porteira (antes da busca), busca, lista exibida, base canônica (o que a IA lê), redação
@@ -356,6 +360,8 @@ export function SettingsPanel({
     [...new Set(CARD_KEYS[id].filter(([k]) => !same(settings[k] ?? defaults[k], defaults[k])).map(([, name]) => name))];
   const gp = (id: CardId) => ({ open: !!open[id], changed: changed(id), onToggle: () => setOpen((o) => ({ ...o, [id]: !o[id] })) });
   const corpus = settings.researchMode === "corpus";
+  const [profileInfo, setProfileInfo] = useState(false);
+  const [personalized, setPersonalized] = useStoredState<Partial<Settings> | null>("dr.personalizedProfile", null);
   const [feedback, setFeedback] = useState<{ message: string; previous: Settings; applied: Settings; restore: boolean } | null>(null);
   const apply = (next: Settings, message: string, restore = false) => {
     setSettings(next);
@@ -375,6 +381,17 @@ export function SettingsPanel({
     const next = pf.aplicar(settings, options);
     return (Object.keys(next) as (keyof Settings)[]).every((key) => same(next[key], settings[key]));
   });
+  const chooseProfile = (pf: (typeof PERFIS)[number]) => {
+    if (!profile) setPersonalized(Object.fromEntries(PROFILE_KEYS.map((key) => [key, settings[key]])));
+    setFeedback(null);
+    setSettings(pf.aplicar(settings, options));
+  };
+  const choosePersonalized = () => {
+    if (!profile || !personalized) return;
+    const next = { ...settings, ...personalized };
+    setFeedback(null);
+    setSettings(options ? fitToOptions(next, options) : next);
+  };
   const groupIds: CardId[] = corpus ? ["sources", "porteira", "search", "list", "tabs", "extra", "models"]
     : advanced ? ["sources", "porteira", "search", "list", "comp", "tabs", "base", "writing", "extra", "models"]
       : ["sources", "porteira", "search", "list", "comp", "tabs"];
@@ -439,55 +456,54 @@ export function SettingsPanel({
 
   return (
     <div className="space-y-2 px-3 pb-4 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-1 [&_:focus-visible]:outline-clay">
-      <div className="flex flex-wrap items-center gap-1">
-        <div className="flex gap-0.5 text-[11.5px]" role="group" aria-label="Detalhamento dos ajustes">
-          {([[false, "Básico"], [true, "Avançado"]] as const).map(([adv, label]) => (
-            <button key={label} type="button" aria-pressed={advanced === adv} onClick={() => onAdvanced(adv)}
-              className={cx("min-h-7 rounded-md px-1.5 transition-colors",
-                advanced === adv ? "bg-line/70 font-medium text-ink" : "text-muted hover:text-ink")}>
-              {label}
-            </button>
-          ))}
+      <div className="flex items-center gap-1">
+        <div className="min-w-0 flex-1" role="group" aria-label="Modo da pesquisa">
+          <Segmented<ResearchMode> full value={corpus ? "corpus" : "deep"} onChange={onResearchMode}
+            options={[{ value: "corpus", label: "Busca Corpus" }, { value: "deep", label: "Deep Research" }]} />
         </div>
         <button
           type="button"
           onClick={toggleAll}
-          title={allOpen ? "Retrair todos" : "Expandir todos"}
-          aria-label={allOpen ? "Retrair todos os cards" : "Expandir todos os cards"}
-          className="order-last grid size-7 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
+          title={allOpen ? "Recolher todos" : "Expandir todos"}
+          aria-label={allOpen ? "Recolher todos os cards" : "Expandir todos os cards"}
+          className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
         >
           {allOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
         </button>
-        <label className="ml-auto flex items-center gap-1 text-[11px] text-muted">
-          Modo
-          <MiniSelect label="Modo da pesquisa" value={corpus ? "corpus" : "deep"} onChange={onResearchMode}
-            options={[{ value: "deep", label: "Deep Research" }, { value: "corpus", label: "Busca Corpus" }]} />
-        </label>
       </div>
 
       {!corpus && (
         <div className="space-y-1">
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label="Perfis de pesquisa">
+          <div className="flex items-center gap-0.5" role="group" aria-label="Perfis de pesquisa">
             {PERFIS.map((pf) => (
-              <button key={pf.id} type="button" aria-pressed={profile?.id === pf.id} aria-describedby={`perfil-${pf.id}`}
-                onClick={() => apply(pf.aplicar(settings, options), `Perfil ${pf.nome} aplicado`)}
-                className={cx("min-h-7 rounded-lg border border-line px-1 text-[11px] hover:bg-line/50 hover:text-ink",
+              <button key={pf.id} type="button" aria-pressed={profile?.id === pf.id}
+                onClick={() => chooseProfile(pf)}
+                className={cx("min-h-7 flex-1 rounded-lg border border-line px-0.5 text-[10px] hover:bg-line/50 hover:text-ink",
                   profile?.id === pf.id ? "bg-line/60 font-semibold text-ink" : "text-muted")}>
                 {pf.nome}
               </button>
             ))}
+            <button type="button" aria-pressed={!profile} disabled={!!profile && !personalized}
+              aria-label={hiddenChanges ? "Personalizado. Ajustes do Avançado fora do padrão estão ativos." : undefined}
+              title={hiddenChanges ? "Ajustes do Avançado fora do padrão estão ativos" : undefined}
+              onClick={choosePersonalized}
+              className={cx("relative min-h-7 flex-1 rounded-lg border border-line px-0.5 text-[10px] enabled:hover:bg-line/50 enabled:hover:text-ink disabled:text-muted/70",
+                !profile ? "bg-line/60 font-semibold text-ink" : "text-muted")}>
+              Personalizado
+              {hiddenChanges && <span aria-hidden className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-clay" />}
+            </button>
+            <button type="button" aria-label="Sobre os perfis" aria-expanded={profileInfo} aria-controls="research-profiles-info"
+              onClick={() => setProfileInfo(!profileInfo)}
+              className="grid size-5 shrink-0 place-items-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
+              <Info size={13} aria-hidden />
+            </button>
           </div>
-          <p className="text-[11px] leading-snug text-muted">{profile ? profile.info : "Perfil personalizado"}</p>
-          {profile?.id !== "profundo" && <p className="text-[11px] leading-snug text-muted">Profundo ativa a pesquisa na web e todas as abas opcionais.</p>}
-          <details className="text-[11px] leading-snug text-muted">
-            <summary className="cursor-pointer">O que cada perfil altera</summary>
-            <ul className="mt-1 space-y-1">
-              {PERFIS.map((pf) => <li key={pf.id} id={`perfil-${pf.id}`}><b>{pf.nome}.</b> {pf.info}</li>)}
-            </ul>
-          </details>
+          <ul id="research-profiles-info" hidden={!profileInfo} className="space-y-1 rounded-lg bg-surface px-2 py-1.5 text-[11px] leading-snug text-muted">
+            {PERFIS.map((pf) => <li key={pf.id}><b>{pf.nome}.</b> {pf.info}</li>)}
+            <li><b>Personalizado.</b> Aparece quando você altera um ajuste do perfil. Se escolher outro perfil, use este botão para voltar aos seus ajustes personalizados.</li>
+          </ul>
         </div>
       )}
-      {hiddenChanges && <p className="text-[11px] text-muted">Ajustes personalizados no Avançado estão ativos.</p>}
       {!feedback?.restore && feedbackNotice}
 
       <Group tone="fontes" icon={<Library size={11} />} title={`Fontes · ${visibleSelected}/${visibleSources.length || "–"} obras`} {...gp("sources")}>
@@ -503,11 +519,11 @@ export function SettingsPanel({
                 title={`${s.label} · ${s.records} registros`}
                 className={cx(
                   "inline-flex min-h-6 max-w-full items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[11px] transition-colors",
-                  on ? "border-[var(--fontes-pill-bd)] bg-[var(--fontes-pill-bg)] font-medium text-[var(--fontes-pill-fg)]"
+                  on ? "border-line-strong bg-sidebar font-medium text-ink"
                     : "border-line text-muted hover:border-line-strong hover:text-ink",
                 )}
               >
-                {on && <Check size={10} className="shrink-0" />}
+                {on && <Check size={10} className="shrink-0 text-ink-soft" aria-hidden />}
                 <span className="truncate">{shortSourceLabel(s.label)}</span>
               </button>
             );
@@ -791,7 +807,19 @@ export function SettingsPanel({
         </Group>
       )}
 
-      <div className="space-y-1 pt-1">
+      <div className="flex justify-end">
+        <div className="flex gap-0.5 text-[11px]" role="group" aria-label="Detalhamento dos ajustes">
+          {([[false, "Básico"], [true, "Avançado"]] as const).map(([adv, label]) => (
+            <button key={label} type="button" aria-pressed={advanced === adv} onClick={() => onAdvanced(adv)}
+              className={cx("min-h-7 rounded-md px-2 transition-colors",
+                advanced === adv ? "bg-line/70 font-medium text-ink" : "text-muted hover:text-ink")}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-1 border-t border-line pt-1">
+        {feedback?.restore && feedbackNotice}
         <button
           type="button"
           onClick={() => { apply({ ...defaults }, "Ajustes do modo restaurados", true); onRestore?.(); }}
@@ -800,7 +828,6 @@ export function SettingsPanel({
         >
           <RotateCcw size={13} /> Restaurar padrões deste modo
         </button>
-        {feedback?.restore && feedbackNotice}
       </div>
     </div>
   );

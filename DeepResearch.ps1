@@ -1,8 +1,7 @@
 ﻿# DeepResearch.ps1 — inicializador automático.
 #
-#   .\DeepResearch.ps1            encerra instâncias antigas, sobe MainServer (8000),
-#                                 backend DeepResearch (8020) e frontend (5190), abre o navegador
-#   .\DeepResearch.ps1 -Stop      apenas encerra tudo
+#   .\DeepResearch.ps1            reabre a instância ativa ou inicia os serviços locais
+#   .\DeepResearch.ps1 -Stop      encerra só os serviços registrados por este projeto
 #   .\DeepResearch.ps1 -NoBrowser não abre o navegador
 #   .\DeepResearch.ps1 -MainServerPath D:\outro\MainServer
 param(
@@ -39,20 +38,33 @@ function Save-Services($services) {
     }
 }
 
-function Stop-OwnedServices {
+function Get-RegisteredServices {
     if (-not (Test-Path -LiteralPath $pidFile)) { return }
-    try { $services = Get-Content -LiteralPath $pidFile -Raw | ConvertFrom-Json }
+    try { Get-Content -LiteralPath $pidFile -Raw | ConvertFrom-Json }
     catch { throw "O registro de serviços está ilegível. Confira $pidFile." }
+}
+
+function Get-OwnedProcess($service) {
+    $process = Get-Process -Id $service.pid -ErrorAction SilentlyContinue
+    try {
+        if ($process -and $process.StartTime.ToUniversalTime().Ticks.ToString() -eq $service.started -and
+            $process.Path -eq $service.executable) { return $process }
+    } catch {
+        if (-not $process.HasExited) { throw }
+    }
+}
+
+function Stop-OwnedServices {
+    $services = Get-RegisteredServices
+    if (-not $services) { return }
     if ($services.version -ne 2) {
         Say "Registro antigo sem identidade dos serviços. Nenhum processo deste registro foi encerrado." Yellow
         return
     }
     foreach ($service in $services.services) {
-        $process = Get-Process -Id $service.pid -ErrorAction SilentlyContinue
+        $process = Get-OwnedProcess $service
         if (-not $process) { continue }
         try {
-            if ($process.StartTime.ToUniversalTime().Ticks.ToString() -ne $service.started -or
-                $process.Path -ne $service.executable) { continue }
             Say "Encerrando $($service.name) (PID $($service.pid))" Yellow
             $process.Kill()
             if (-not $process.WaitForExit(5000)) { throw "O processo não encerrou a tempo." }
@@ -63,10 +75,35 @@ function Stop-OwnedServices {
     Remove-Item -LiteralPath $pidFile
 }
 
-function Assert-FreePort([int]$Port, [string]$Name) {
-    $owners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
-        Select-Object -ExpandProperty OwningProcess -Unique)
-    if ($owners.Count) { throw "Porta $Port de $Name ocupada pelos PIDs $($owners -join ', '). Libere a porta ou escolha outra." }
+function Get-PortOwners([int]$Port) {
+    Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty OwningProcess -Unique
+}
+
+function Find-AppPort([int]$Port, [string]$Name, [bool]$Explicit, [int[]]$Reserved) {
+    $owners = @(Get-PortOwners $Port)
+    if (-not $owners.Count) { return $Port }
+    if ($Explicit) { throw "Porta $Port de $Name ocupada pelos PIDs $($owners -join ', '). Escolha outra porta." }
+    for ($candidate = $Port + 1; $candidate -le [Math]::Min($Port + 20, 65535); $candidate++) {
+        if ($candidate -notin $Reserved -and -not (Get-PortOwners $candidate)) {
+            Say "Porta $Port de $Name ocupada. Usando $candidate." Yellow
+            return $candidate
+        }
+    }
+    throw "Nenhuma porta livre encontrada para $Name perto de $Port. Informe outra porta."
+}
+
+function Test-MainServer([string]$Url) {
+    try {
+        $response = Invoke-WebRequest -Uri "$Url/" -UseBasicParsing -TimeoutSec 3
+        $health = Invoke-RestMethod -Uri "$Url/api/health" -TimeoutSec 3
+        return $response.Content.Trim() -eq "Main-Server OK" -and $health.ok -eq $true
+    } catch { return $false }
+}
+
+function Get-FrontendUrl([int]$Port) {
+    if ($Port -eq 5190) { return "http://localhost:$Port/" }
+    return "http://127.0.0.1:$Port/"
 }
 
 function Register-Service($process, [string]$Name, [int]$Port) {
@@ -112,24 +149,52 @@ Write-Host ""
 Write-Host "  Cosmovisão · Corpus Conscienciologicus" -ForegroundColor DarkYellow
 Write-Host ""
 
-Stop-OwnedServices
-if ($Stop) { Say "Serviços registrados do Cosmovisão encerrados." Green; exit 0 }
+if ($Stop) { Stop-OwnedServices; Say "Serviços registrados do Cosmovisão encerrados." Green; exit 0 }
 if (@($MainServerPort, $BackendPort, $FrontendPort | Select-Object -Unique).Count -ne 3) {
     throw "Informe portas distintas para os três serviços."
 }
-Assert-FreePort $MainServerPort "MainServer"
-Assert-FreePort $BackendPort "backend"
-Assert-FreePort $FrontendPort "frontend"
+
+$registered = Get-RegisteredServices
+if ($registered.version -eq 2 -and -not $MainServerPath) {
+    $oldFrontend = $registered.services | Where-Object name -eq 'frontend'
+    $oldBackend = $registered.services | Where-Object name -eq 'backend'
+    if ($oldFrontend -and $oldBackend -and (Get-OwnedProcess $oldFrontend) -and (Get-OwnedProcess $oldBackend) -and
+        (-not $PSBoundParameters.ContainsKey('FrontendPort') -or $FrontendPort -eq $oldFrontend.port) -and
+        (-not $PSBoundParameters.ContainsKey('BackendPort') -or $BackendPort -eq $oldBackend.port)) {
+        $url = Get-FrontendUrl $oldFrontend.port
+        $health = $null
+        try { $health = Invoke-RestMethod -Uri "${url}api/health" -TimeoutSec 3 } catch {}
+        if ($health.mainServer.ok -and $health.mainServer.url -eq "http://127.0.0.1:$MainServerPort") {
+            Say "Cosmovisão já está rodando em $url" Green
+            if (-not $NoBrowser) { Start-Process $url }
+            exit 0
+        }
+    }
+}
+
+Stop-OwnedServices
+$mainServerUrl = "http://127.0.0.1:$MainServerPort"
+$reuseMainServer = $false
+$mainOwners = @(Get-PortOwners $MainServerPort)
+if ($mainOwners.Count) {
+    if ($MainServerPath -or -not (Test-MainServer $mainServerUrl)) {
+        throw "Porta $MainServerPort ocupada pelos PIDs $($mainOwners -join ', '). Use -MainServerPort para iniciar um MainServer em outra porta."
+    }
+    $reuseMainServer = $true
+    Say "Reaproveitando o MainServer em $mainServerUrl" Green
+}
+$BackendPort = Find-AppPort $BackendPort "backend" ($PSBoundParameters.ContainsKey('BackendPort')) @($MainServerPort, $FrontendPort)
+$FrontendPort = Find-AppPort $FrontendPort "frontend" ($PSBoundParameters.ContainsKey('FrontendPort')) @($MainServerPort, $BackendPort)
 
 # --- MainServer ---------------------------------------------------------------
-if (-not $MainServerPath) {
+if (-not $reuseMainServer -and -not $MainServerPath) {
     foreach ($cand in @((Join-Path (Split-Path $root -Parent) "MainServer"),
                         (Join-Path (Split-Path $root -Parent) "Main-Server"),
                         (Join-Path (Split-Path $root -Parent) "_SERVER\Main-Server"))) {
         if (Test-Path (Join-Path $cand "app\main.py")) { $MainServerPath = (Resolve-Path $cand).Path; break }
     }
 }
-if (-not $MainServerPath -or -not (Test-Path (Join-Path $MainServerPath "app\main.py"))) {
+if (-not $reuseMainServer -and (-not $MainServerPath -or -not (Test-Path (Join-Path $MainServerPath "app\main.py")))) {
     Say "MainServer não encontrado. Use -MainServerPath." Red
     exit 1
 }
@@ -154,6 +219,7 @@ if (-not (Test-Path (Join-Path $root "frontend\node_modules"))) {
 $services = @{version = 2; services = @()}
 try {
 
+if (-not $reuseMainServer) {
 Say "Iniciando MainServer ($MainServerPath)…" Cyan
 # O padrão do MainServer (1) serializa busca semântica, léxica e glossário no servidor inteiro, por causa
 # do limite de memória do Render. Aqui há memória de sobra: até 6 consultas pesadas ao mesmo tempo, para
@@ -163,9 +229,10 @@ $p = Start-Process $python -ArgumentList "-m", "uvicorn", "app.main:app", "--hos
     -WorkingDirectory $MainServerPath -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $logDir "mainserver.log") -RedirectStandardError (Join-Path $logDir "mainserver.err.log")
 Register-Service $p "MainServer" $MainServerPort
+}
 
 Say "Iniciando backend do Cosmovisão…" Cyan
-$env:MAINSERVER_URL = "http://127.0.0.1:$MainServerPort"
+$env:MAINSERVER_URL = $mainServerUrl
 $p = Start-Process $python -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", $BackendPort `
     -WorkingDirectory (Join-Path $root "backend") -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $logDir "backend.log") -RedirectStandardError (Join-Path $logDir "backend.err.log")
@@ -174,7 +241,7 @@ Register-Service $p "backend" $BackendPort
 Say "Iniciando frontend…" Cyan
 $env:DEEPRESEARCH_API = "http://127.0.0.1:$BackendPort"
 $node = (Get-Command node -ErrorAction Stop).Source
-$p = Start-Process $node -ArgumentList "node_modules/vite/bin/vite.js", "--port", $FrontendPort, "--strictPort" `
+$p = Start-Process $node -ArgumentList "node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", $FrontendPort, "--strictPort" `
     -WorkingDirectory (Join-Path $root "frontend") -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $logDir "frontend.log") -RedirectStandardError (Join-Path $logDir "frontend.err.log")
 Register-Service $p "frontend" $FrontendPort
@@ -184,11 +251,11 @@ Register-Service $p "frontend" $FrontendPort
     throw
 }
 
-$ok = (Wait-Http "http://127.0.0.1:$MainServerPort/api/health" "MainServer") -and
+$url = Get-FrontendUrl $FrontendPort
+$ok = ($reuseMainServer -or (Wait-Http "$mainServerUrl/api/health" "MainServer")) -and
       (Wait-Http "http://127.0.0.1:$BackendPort/api/health" "Backend") -and
-      (Wait-Http "http://localhost:$FrontendPort/" "Frontend")
+      (Wait-Http $url "Frontend")
 
-$url = "http://localhost:$FrontendPort/"
 if ($ok -and -not $NoBrowser) { Start-Process $url }
 Write-Host ""
 if ($ok) {
