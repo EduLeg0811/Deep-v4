@@ -1,7 +1,8 @@
 import { BookMarked } from "lucide-react";
+import { CITE_TEST } from "../../lib/citations";
 import { InlineCorpus } from "../../lib/text";
-import type { Citation, RelationDefinition } from "../../lib/types";
-import { cx, MetaLine, ToneCard } from "../ui";
+import type { Citation, GlossaryInfo, RelationDefinition } from "../../lib/types";
+import { cx, MetaLine, Pill, ToneCard } from "../ui";
 import { Skeleton } from "./shared";
 
 /** A definição sem o rótulo da seção que abre o parágrafo no corpus («**Definição.**», «**Definologia**.»): o card
@@ -15,6 +16,22 @@ export function LiteralPill({ text, citations }: { text?: string; citations?: Ci
   const k = text ? key(text) : "";
   const id = k ? citations?.find((c) => { const ck = key(c.text); return !!ck && (ck.startsWith(k) || k.startsWith(ck)); })?.id : undefined;
   return id ? <> <InlineCorpus text={`[${id}]`} /></> : null;
+}
+
+export function GlossaryDefinitionCard({ definition, citations, usedInSearch }: {
+  definition: NonNullable<GlossaryInfo["primary"]>; citations?: Citation[]; usedInSearch?: boolean;
+}) {
+  const text = unlabeled(definition.text);
+  if (!text.trim()) return null;
+  return (
+    <ToneCard tone="olive" title="Definição do glossário" icon={<BookMarked size={14} />}>
+      <blockquote className="font-serif text-[1.15rem] leading-relaxed text-ink">
+        «<InlineCorpus text={text} />»{!CITE_TEST.test(text) && <LiteralPill text={text} citations={citations} />}
+      </blockquote>
+      <MetaLine parts={[definition.citation || definition.source]} />
+      {usedInSearch && <div className="mt-2"><Pill tone="sage">Usada na busca vetorial</Pill></div>}
+    </ToneCard>
+  );
 }
 
 /** Na relação, o card Definologia: a definição da relação inteira (a IA, dos verbetes do par ou do sentido de cada

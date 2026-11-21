@@ -1,7 +1,7 @@
 import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Cpu, Database, DoorOpen, Info, LayoutGrid, Library, List, Minus, PenLine, Plus, RotateCcw, Search } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
-import type { EncMode, GlossaryMode, Options, ResearchMode, Settings, ShowcaseMode } from "../lib/types";
+import type { EncMode, GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
 import { toneVars, type Tone } from "../lib/tones";
 import { ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../lib/config";
 import { AI_ROLES, allRoles, effortsFor, fitToOptions, PERFIS, resetRoles, useStoredState } from "../lib/settings";
@@ -23,7 +23,7 @@ const CARD_KEYS: Record<CardId, [keyof Settings, string][]> = {
   porteira: [["porteiraMode", "conferência do termo"], ["termScope", "o que estudar"], ["familyMax", "formas da família"]],
   search: [
     ["searchType", "tipo"], ["lexicalMatch", "correspondência"], ["lexicalStem", "prefixo"],
-    ["semanticMinScore", "similaridade"],
+    ["semanticMinScore", "similaridade"], ["semanticGlossaryContext", "sentido do glossário"],
   ],
   comp: [
     ["cardsBlocos", "cards"], ["interdisciplinar", "Relações Interdisciplinares"], ["blocosConferencia", "conferência"],
@@ -340,7 +340,6 @@ export function SettingsPanel({
   defaults,
   advanced,
   onAdvanced,
-  onResearchMode,
   onRestore,
 }: {
   options: Options | null;
@@ -350,7 +349,6 @@ export function SettingsPanel({
   /** Modo Avançado (o estado fica no App: a caixa de pesquisa também o usa). */
   advanced: boolean;
   onAdvanced: (advanced: boolean) => void;
-  onResearchMode: (mode: ResearchMode) => void;
   /** Chamado depois de "Restaurar padrões". */
   onRestore?: () => void;
 }) {
@@ -456,11 +454,7 @@ export function SettingsPanel({
 
   return (
     <div className="space-y-2 px-3 pb-4 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-1 [&_:focus-visible]:outline-clay">
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 flex-1" role="group" aria-label="Modo da pesquisa">
-          <Segmented<ResearchMode> full value={corpus ? "corpus" : "deep"} onChange={onResearchMode}
-            options={[{ value: "corpus", label: "Busca Corpus" }, { value: "deep", label: "Deep Research" }]} />
-        </div>
+      <div className="flex justify-end">
         <button
           type="button"
           onClick={toggleAll}
@@ -629,6 +623,11 @@ export function SettingsPanel({
 
         {(advanced || corpus) && type !== "lexical" && <>
           <SubHead title="Semântica" />
+          {corpus && (
+            <Switch label="Usar o sentido do glossário"
+              info="Quando há uma definição canônica verificada para o termo, combina 70% do vetor da consulta com 30% do vetor da definição. Se a definição estiver indisponível, a consulta segue pelo termo."
+              checked={settings.semanticGlossaryContext ?? false} onChange={(v) => set("semanticGlossaryContext", v)} />
+          )}
           <Range label="Similaridade mínima" info={corpus ? "Similaridade mínima para o trecho entrar na lista." : "Similaridade para entrar como candidato. Depois, vale o mesmo corte da nota da Base canônica (escala de 1 a 10, piso efetivo de 1,5)."} value={settings.semanticMinScore}
             min={0.3} max={0.8} step={0.05} shown={settings.semanticMinScore.toFixed(2)} onChange={(v) => set("semanticMinScore", v)} />
         </>}

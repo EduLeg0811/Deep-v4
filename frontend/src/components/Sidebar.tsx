@@ -2,9 +2,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { BookMarked, BookOpenText, History, Layers, Loader2, Moon, Palette, PanelLeftClose, Plus, RotateCcw, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { summarizeTelemetry } from "../lib/telemetry";
-import type { HistoryItem, RuntimeMetrics } from "../lib/types";
+import type { HistoryItem, ResearchMode, RuntimeMetrics } from "../lib/types";
 import { titleCase } from "../lib/text";
-import { cx } from "./ui";
+import { cx, Segmented } from "./ui";
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -64,6 +64,8 @@ function ClearHistory({ onClear }: { onClear: () => Promise<ClearResult> }) {
 export function Sidebar({
   tab,
   onTab,
+  researchMode,
+  onResearchMode,
   settingsPanel,
   items,
   activeId,
@@ -81,6 +83,8 @@ export function Sidebar({
 }: {
   tab: SidebarTab;
   onTab: (t: SidebarTab) => void;
+  researchMode: ResearchMode;
+  onResearchMode: (mode: ResearchMode) => void;
   settingsPanel: ReactNode;
   items: HistoryItem[];
   activeId: string | null;
@@ -171,6 +175,10 @@ export function Sidebar({
               </div>
             ) : (
             <nav className="px-2 pb-3">
+              <div className="mx-1 mb-2" role="group" aria-label="Modo da pesquisa">
+                <Segmented<ResearchMode> full value={researchMode} onChange={onResearchMode}
+                  options={[{ value: "corpus", label: "Busca Corpus" }, { value: "deep", label: "Deep Research" }]} />
+              </div>
               <AnimatePresence initial={false}>
                 {items.map((it) => (
                   <motion.div

@@ -36,7 +36,7 @@ import { SearchTerms } from "./results/SearchTerms";
 import { FocusCard } from "./results/FocusCard";
 import { commonTerms, PairLinks } from "./results/PairLinks";
 import { semCitations, SemanticList } from "./results/semantic";
-import { LiteralPill, RelationDefinitionCard, unlabeled } from "./results/Definologia";
+import { GlossaryDefinitionCard, LiteralPill, RelationDefinitionCard, unlabeled } from "./results/Definologia";
 import { InlineCorpus } from "../lib/text";
 import { ResultsHeader } from "./results/Header";
 import { TAB_OFF_MSG, TabBar, tabOff, type TabSpec } from "./results/TabBar";
@@ -116,8 +116,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     setCite(null);
     setNeoHitsAt((cur) => (cur?.rid === research.id && cur.spec.id === spec.id ? null : { rid: research.id, spec }));
   }, [research.id]);
-  const openCite = useCallback((id: string | null) => { setNeoHitsAt(null); setCiteOpen(id); }, [setCiteOpen]);
-  const citeTab = CITE_TABS.includes(tab);
+  const corpusSemantic = corpus && tab === "semantica";
+  const citeTab = CITE_TABS.includes(tab) || corpusSemantic;
   // o item das listas (Busca léxica, Busca semântica, Verbetes, Pensatas) aberto no painel lateral, cada aba com o seu
   // (outra pesquisa os fecha)
   const [reading, setReading] = useState<{ rid: string; open: Partial<Record<Tab, string>> }>({ rid: research.id, open: {} });
@@ -125,6 +125,11 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const setReadOpen = useCallback((key: string | null) => setReading((r) => ({
     rid: research.id, open: { ...(r.rid === research.id ? r.open : {}), [tab]: key ?? undefined },
   })), [research.id, tab]);
+  const openCite = useCallback((id: string | null) => {
+    setNeoHitsAt(null);
+    if (corpusSemantic) setReadOpen(null);
+    setCiteOpen(id);
+  }, [corpusSemantic, setCiteOpen, setReadOpen]);
   const base = research.result ?? EMPTY_RESULT;
   const r0 = base;
   registerFormDisplay(r0.formDisplay);  // a grafia exibida das formas coladas pelo vocabulário (lib/forms.ts)
@@ -653,12 +658,6 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
             </>
           )}
 
-          {corpus && glossaryItem && (tab === "lexica" || tab === "semantica") && (
-            <details className="rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink-soft">
-              <summary className="cursor-pointer font-semibold text-ink">Definição do glossário</summary>
-              <p className="mt-2">{glossaryItem}</p>
-            </details>
-          )}
           {tab === "lexica" && (
             <>
               {selector}
@@ -836,6 +835,16 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
 
           {tab === "semantica" && (
             <>
+              {corpusSemantic && glossaryDef && (
+                <GlossaryDefinitionCard definition={glossaryDef} citations={rAll.citations}
+                  usedInSearch={r.semantic?.glossaryContext === "used"} />
+              )}
+              {corpusSemantic && r.semantic?.glossaryContext === "unavailable" && (
+                <p className="text-sm text-muted">Sem definição canônica verificada para esta consulta. A busca vetorial usou o termo.</p>
+              )}
+              {corpusSemantic && r.semantic?.glossaryContext === "fallback" && (
+                <p className="text-sm text-muted">O contexto do glossário ficou indisponível. A busca vetorial usou o termo.</p>
+              )}
               {multi && research.settings.searchType !== "lexical" && (
                 <div
                   style={toneVars("teal")}
@@ -848,7 +857,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                   </span>
                 </div>
               )}
-              {semItems.length ? <SemanticList items={semItems} more={r.semantic?.more} re={re} sourceIndex={sourceIndex} active={readOpen} onRead={setReadOpen} /> :
+              {semItems.length ? <SemanticList items={semItems} more={r.semantic?.more} re={re} sourceIndex={sourceIndex} active={readOpen}
+                onRead={(id) => { if (corpusSemantic) setCiteOpen(null); setReadOpen(id); }} /> :
                 running ? <Skeleton lines={6} /> :
                   <p className="text-sm text-muted">{r.semantic?.skipped ? "Busca semântica não executada: o tipo de pesquisa era «léxica»." : r.semantic?.error ?? "Nenhum trecho semântico inédito acima do limiar."}</p>}
             </>

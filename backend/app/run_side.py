@@ -5,6 +5,8 @@ import time
 from concurrent.futures import Future
 from typing import Any
 
+import numpy as np
+
 from . import bases, blocos_run, cards as cards_mod, durations
 from . import mainserver as ms
 from .associations import associated_terms
@@ -14,8 +16,8 @@ from .run_common import (_Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, 
                          SEM_POOL_MAX, SEMANTIC_TYPICAL_MS, SHOWCASE_TYPICAL_MS, log)
 from .showcase import selected_thoughts, semantic_entries, suggested_entries
 from .encyclopedia import EC, EC_AUTHORS, EC_WV, ec_index, mode_index
-from .steps import _cache_mode, _semantic_items, _with_rag
-from .textutil import norm
+from .steps import Cancelled, _cache_mode, _semantic_items, _with_rag
+from .textutil import norm, plain
 
 SHOWN_WAIT = 20  # s: o máximo que os Termos Associados esperam a lista da Neologia (derivados, locuções, formas)
 _GRAPH_POOL = ms.ContextPool(max_workers=4, thread_name_prefix="dr-graph")
@@ -41,8 +43,7 @@ class SideSteps:
 
         def semantic_raw() -> dict[str, Any]:
             if self.corpus_only:
-                return ms.semantic_overview(self.term, max(10, self.sem_want), float(st["semanticMinScore"]),
-                                            use_rag=False, source_ids=self.works(), exclude_lexical=self.dedupe)
+                return self.corpus_semantic_query(max(10, self.sem_want))
             # candidatos além do N: a nota de relevância da IA descarta os que só tangenciam o tema
             # com a leitura da consulta, a busca procura pelo objetivo, não só pelo termo
             query = self.tab("semantica").get("consulta") or self.term  # a frase que o orquestrador deu
@@ -63,6 +64,33 @@ class SideSteps:
         else:
             self.job.step("semantica", "skipped", "Tipo de pesquisa: léxica")
 
+    def corpus_semantic_query(self, limit: int) -> dict[str, Any]:
+        args = (self.term, limit, float(self.st["semanticMinScore"]))
+        scope = {"use_rag": False, "source_ids": self.works(), "exclude_lexical": self.dedupe}
+        if not self.st["semanticGlossaryContext"]:
+            return ms.semantic_overview(*args, **scope)
+
+        definition = plain(self.ctx_future.result()).strip()[:2000]
+        self.job.check()
+        if not definition:
+            return {**ms.semantic_overview(*args, **scope), "glossaryContext": "unavailable"}
+        try:
+            vectors = np.stack(ms.embed([self.term, definition]))
+            lengths = np.linalg.norm(vectors, axis=1)
+            if not np.all(np.isfinite(lengths) & (lengths > 0)):
+                raise ValueError("Vetor vazio ou inválido na consulta com glossário.")
+            term_vector, definition_vector = vectors / lengths[:, None]
+            vector = 0.7 * term_vector + 0.3 * definition_vector
+            vector /= np.linalg.norm(vector)
+            self.job.check()
+            return {**ms.semantic_overview(*args, vector=vector, **scope), "glossaryContext": "used"}
+        except Cancelled:
+            raise
+        except Exception:  # noqa: BLE001 — se o contexto falhar, a busca pelo termo continua
+            log.warning("Busca semântica com glossário indisponível", exc_info=True)
+            self.job.check()
+            return {**ms.semantic_overview(*args, **scope), "glossaryContext": "fallback"}
+
 
     def start_semantic_finish(self) -> None:
         """A etapa final da semântica (as notas da IA); a relação a espera pela entrega «semantica»."""
@@ -76,12 +104,15 @@ class SideSteps:
             # corte unificado com a base canônica (aiCanonCut / 10), com fallback para semanticMinRelevance legado
             min_rel = float(st["semanticMinRelevance"]) if "semanticMinRelevance" in st else (bases.floor(st) / 10.0)
             # só semântica: trechos com o termo literal também valem (na híbrida, a léxica já os trouxe)
-            return sem, _semantic_items(sem, self.lex_sources if self.dedupe else [], self.pats if self.drop_literal else [],
-                                        self.m_total, self.label_by_index,
-                                        "" if self.corpus_only else self.focused(self.sense_ready()), self.term,
-                                        warn=self.warnings.add,
-                                        min_relevance=min_rel,
-                                        cand_factor=self.cand_factor, pool_max=self.sem_want)
+            items = _semantic_items(sem, self.lex_sources if self.dedupe else [], self.pats if self.drop_literal else [],
+                                    self.m_total, self.label_by_index,
+                                    "" if self.corpus_only else self.focused(self.sense_ready()), self.term,
+                                    warn=self.warnings.add,
+                                    min_relevance=min_rel,
+                                    cand_factor=self.cand_factor, pool_max=self.sem_want)
+            if context := sem.get("glossaryContext"):
+                items["glossaryContext"] = context
+            return sem, items
 
         self.sem_future = self.pool.submit(semantic_finish)
         self.handoffs.put("semantica", "", self.sem_future)

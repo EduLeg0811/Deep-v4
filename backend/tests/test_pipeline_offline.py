@@ -219,6 +219,58 @@ def test_busca_corpus_gera_so_a_vitrine_marcada(tmp_path, monkeypatch):
     assert any(step["id"] == "vitrines" and step["status"] == "done" for step in job.steps)
 
 
+@pytest.mark.parametrize("scenario", ["verified", "disabled", "editorial", "other_entry", "embedding_error"])
+def test_busca_corpus_contextualiza_apenas_definicao_verificada(tmp_path, monkeypatch, scenario):
+    import numpy as np
+
+    text = "A proéxis é a programação existencial."
+    embeds = []
+    queries = []
+
+    class GlossaryMS(FakeMS):
+        def install(self, mp):
+            super().install(mp)
+            mp.setattr(pipeline.ms, "semantic_overview", self.semantic)
+            mp.setattr(pipeline.ms, "embed", self.embed)
+
+        def term_context(self, t, **kwargs):
+            return {
+                "has_cons_meaning": True, "context": text,
+                "matched_term": "Maxiproéxis" if scenario == "other_entry" else t,
+                "kind": "ia" if scenario == "editorial" else "canonica",
+                "verification": "exact",
+                "definitions": [{
+                    "id": "glossario-proexis", "text": text, "citation": "Waldo Vieira, p. 18",
+                    "source": {"work_title": "Enciclopédia", "source_id": "ec", "record_index": 18},
+                }],
+            }
+
+        def embed(self, texts):
+            embeds.append(texts)
+            if scenario == "embedding_error":
+                raise ConnectionError("embeddings indisponíveis")
+            return [np.array([2.0, 0.0]), np.array([0.0, 3.0])]
+
+        def semantic(self, term, limit, threshold, *, use_rag, source_ids, exclude_lexical, vector=None):
+            queries.append((term, use_rag, exclude_lexical, vector))
+            return {"groups": []}
+
+    job = _run(tmp_path, monkeypatch, GlossaryMS(), researchMode="corpus", searchType="hybrid",
+               glossaryMode="full", semanticGlossaryContext=scenario != "disabled")
+    assert job.status == "done", job.error
+    assert len(queries) == 1
+    term, use_rag, exclude_lexical, vector = queries[0]
+    assert term == "Proéxis" and not use_rag and exclude_lexical
+    assert embeds == ([["Proéxis", text]] if scenario in ("verified", "embedding_error") else [])
+    if scenario == "verified":
+        expected = np.array([0.7, 0.3])
+        assert np.allclose(vector, expected / np.linalg.norm(expected))
+    else:
+        assert vector is None
+    expected_status = {"verified": "used", "disabled": None, "embedding_error": "fallback"}
+    assert job.result["semantic"].get("glossaryContext") == expected_status.get(scenario, "unavailable")
+
+
 def test_obra_fora_do_ar_vira_aviso(tmp_path, monkeypatch):
     job = _run(tmp_path, monkeypatch, FakeMS(down={"dac"}))
     assert job.status == "done", job.error

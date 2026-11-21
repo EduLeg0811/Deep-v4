@@ -189,6 +189,7 @@ class ResearchRequest(_AIRoleFields):
     lexicalQuery: str | None = Field(default=None, max_length=250)
     lexicalPerSource: int = Field(default=DEFAULTS["lexicalPerSource"], ge=1, le=200)
     semanticMinScore: float = Field(default=DEFAULTS["semanticMinScore"], ge=0.0, le=1.0)
+    semanticGlossaryContext: bool = DEFAULTS["semanticGlossaryContext"]
     asPhrase: bool = False  # porteira: a frase escolhida como um termo só (a pesquisa a lê como locução)
     searchType: Literal["lexical", "semantic", "hybrid"] = DEFAULTS["searchType"]
     lexicalMatch: Literal["auto", "all", "any", "phrase"] = DEFAULTS["lexicalMatch"]

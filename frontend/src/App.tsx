@@ -342,11 +342,12 @@ export default function App() {
             <Sidebar
               tab={sideTab}
               onTab={setSideTab}
+              researchMode={researchMode}
+              onResearchMode={(mode) => { clearForOpen(); setResearchMode(mode); setSourcesTouched(false); }}
               settingsPanel={
                 <ErrorBoundary label="os Ajustes">
                   <SettingsPanel key={researchMode} options={options} settings={settings} setSettings={setSettings}
                     defaults={researchMode === "corpus" ? CORPUS_SETTINGS : DEFAULT_SETTINGS}
-                    onResearchMode={(mode) => { clearForOpen(); setResearchMode(mode); setSourcesTouched(false); }}
                     advanced={advancedMode} onAdvanced={chooseMode}
                     onRestore={() => setSourcesTouched(false)} />
                 </ErrorBoundary>

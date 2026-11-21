@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export const CORPUS_SETTINGS: Settings = {
   ...DEFAULT_SETTINGS,
   researchMode: "corpus",
+  semanticGlossaryContext: false,
   porteiraMode: "grafia",
   termScope: "literal",
   ordering: "bm25",

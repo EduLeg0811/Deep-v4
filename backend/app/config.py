@@ -114,6 +114,7 @@ DEFAULTS = {
     "adaptiveDecisions": True,
     "lexicalPerSource": 10,
     "semanticMinScore": 0.45,
+    "semanticGlossaryContext": False,
     "model": "gpt-6-luna",
     "effort": "low",
     "dossieEffort": "medium",  # esforço dos cards de raciocínio (dossiê, relação, tabelas, foco)

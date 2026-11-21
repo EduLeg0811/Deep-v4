@@ -104,10 +104,14 @@ class ContextSteps:
         }
 
         if self.corpus_only:
-            def corpus_context() -> None:
-                r["glossary"] = self.glossary_slot(self.safe_context(term), term)
-                r["glossary"].pop("_other", None)
+            def corpus_context() -> str:
+                slot = self.glossary_slot(self.safe_context(term), term)
+                other = slot.pop("_other", False)
+                r["glossary"] = slot
                 job.step("contexto", "done", f"{len(catalog)} obras selecionadas")
+                if slot["found"] and slot["literalVerified"] and not other:
+                    return (slot["primary"] or {}).get("text", "")
+                return ""
 
             self.ctx_future = self.pool.submit(corpus_context)
             return

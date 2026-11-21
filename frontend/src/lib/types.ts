@@ -719,6 +719,7 @@ export interface ResearchResult {
     more?: SemanticItem[];
     candidates?: number;
     excludedLexical?: number;
+    glossaryContext?: "used" | "unavailable" | "fallback";
     error?: string;
     skipped?: boolean;
     ragContext?: { disambiguatedQuery?: string; relatedTerms?: string[] };
@@ -916,6 +917,7 @@ export interface Settings {
   earlyCore?: boolean;
   lexicalPerSource: number;
   semanticMinScore: number;
+  semanticGlossaryContext?: boolean;
   model: string;
   effort: string;
   dossieEffort: string;
