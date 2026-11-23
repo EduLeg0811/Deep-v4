@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Path
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
+from .. import acepcao
 from ..config import DEFAULTS, MODELS, active_template, effort_ok, role_model
 from . import editorial
 from .benchmark import append_log, clear_logs, log_path, log_stats, read_logs, runner as benchmark_runner
@@ -170,7 +171,9 @@ def get_session(chat_id: ChatId) -> dict[str, Any]:
         if isinstance(rec, dict) and rec.get("id"):
             by_id.setdefault(str(rec["id"]), rec)
     used = {cid for m in session.get("messages") or [] for cid in (m.get("citations") or [])}
-    allowed = ({s.strip().lower() for s in (session.get("sources") or DEFAULTS["sources"])}
+    session_sources = session.get("sources") or []
+    scope_st = {"sources": session_sources} if session_sources else {}
+    allowed = (set(acepcao.resolve_scope(scope_st, default_sources=list(DEFAULTS["sources"]))["sources"])
                if session.get("mode") == "open" else None)
     exported = [by_id[cid] for cid in sorted(used, key=lambda x: int(x[1:]) if x[1:].isdigit() else 9999)
                 if cid in by_id and (allowed is None or in_scope(by_id[cid], allowed))]

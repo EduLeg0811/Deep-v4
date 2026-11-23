@@ -193,3 +193,61 @@ def test_reconstrucao_interrompida_preserva_a_base_ativa_e_os_originais(tmp_path
     assert ontology.stats(db_path=db) == before
     assert ontology.stats(db_path=db.with_suffix(".sqlite3.previous")) == before
     assert (reports / job_id / "result.json").read_bytes() == original and docx.read_bytes() == b"original"
+
+
+def test_ontologia_composta_preserva_acepcao_revisao_e_complementares(tmp_path: Path):
+    db = tmp_path / "ontology_multi.sqlite3"
+    data = {
+        "id": "20261123-193000-abcdef",
+        "term": "Consciência e Energossoma",
+        "query": "Consciência e Energossoma",
+        "status": "done",
+        "settings": {
+            "concepts": [
+                {"termo": "Consciência", "acepcao": "o ser"},
+                {"termo": "Energossoma", "acepcao": "veículo energético"},
+            ],
+        },
+        "result": {
+            "provenance": {
+                "sources": [
+                    {"indexId": "ec", "sourceRevision": "ec-rev-2"},
+                    {"indexId": "lo", "sourceRevision": "lo-rev-1"},
+                ],
+            },
+            "citations": [
+                {"id": "T1", "indexId": "ec", "source": "EC", "row": 10, "text": "Consciência é o ser."},
+                {"id": "T2", "indexId": "ec", "source": "EC", "row": 11, "text": "Percepção cosmoética."},
+                {"id": "T3", "indexId": "lo", "source": "LO", "row": 20, "text": "Energossoma é o veículo energético."},
+            ],
+            "blocos": {
+                "Consciência": {
+                    "definologia": {
+                        "itens": [
+                            {"titulo": "O ser", "texto": "é o ser [T1]", "citacoes": ["T1"], "sustentacao": "conferida"},
+                            {"titulo": "Percepção Cosmoética", "texto": "aplica senso [T2]", "citacoes": ["T2"],
+                             "sustentacao": "conferida", "enquadramento": "complementar"},
+                        ],
+                    },
+                },
+                "Energossoma": {
+                    "definologia": {
+                        "itens": [
+                            {"titulo": "Veículo", "texto": "é o veículo energético [T3]", "citacoes": ["T3"], "sustentacao": "conferida"},
+                        ],
+                    },
+                },
+            },
+        },
+    }
+    counts = ontology.ingest_research(data["id"], data, db_path=db)
+    assert counts["concepts"] == 2
+    assert counts["exclusions"].get("enquadramento_complementar") == 1
+
+    got_e = ontology.query_ontology(["Energossoma"], acepcao="veículo energético", db_path=db)
+    assert len(got_e["assertions"]) == 1
+    assert got_e["assertions"][0]["acepcao"] == "veículo energético"
+    assert "ec=ec-rev-2" in (got_e["excerpts"][0]["corpusRevision"] or "")
+
+    got_c = ontology.query_ontology(["Consciência"], acepcao="o ser", db_path=db)
+    assert [a["text"] for a in got_c["assertions"]] == ["é o ser"]

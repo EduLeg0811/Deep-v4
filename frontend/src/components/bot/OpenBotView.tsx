@@ -90,6 +90,8 @@ export function OpenBotView({
     if (onBotSettings) onBotSettings({ ...botSettings, style: next });
     else setLocalStyle(next);
   }, [onBotSettings, botSettings]);
+  const setStyleRef = useRef(setStyle);
+  useEffect(() => { setStyleRef.current = setStyle; }, [setStyle]);
 
   const compareOpen = onBotSettings ? botSettings.compareEnabled : localCompareOpen;
   const setCompareOpen = useCallback((next: boolean) => {
@@ -120,7 +122,7 @@ export function OpenBotView({
       .then((loaded) => {
         if (!live) return;
         setSession(loaded.session);
-        setStyle(loaded.session.style);
+        setStyleRef.current(loaded.session.style);
         setAttachedIds(loaded.session.researchIds ?? []);
         setCitations(loaded.citations);
         setCiteOpen(null);

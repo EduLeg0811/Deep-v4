@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-from .. import config, pipeline, schema
+from .. import acepcao, config, corpus_integrity, pipeline, schema
 from ..citations import CITE_RE, ids_in
 from ..textutil import norm, plain
 
@@ -142,9 +142,10 @@ def ingest_research(job_id: str, data: dict[str, Any], *, db_path: Path | None =
     blocks = res.get("blocos")
     if not isinstance(blocks, dict):
         return counts
-    main_term = norm(data.get("term") or "")
-    sense = str((data.get("settings") or {}).get("acepcao") or "").strip()
-    revision = str(res.get("corpusRevision") or (res.get("provenance") or {}).get("corpusRevision") or "").strip() or None
+    main_term = data.get("term") or ""
+    settings = data.get("settings") or {}
+    rev_info = corpus_integrity.revision_details(res)
+    revision = rev_info["revision"] or (rev_info["label"] if rev_info["distinct"] else None)
     canon_parts = [res, *(res.get("parts") or []), res.get("relation") or {}]
     cits = {
         str(item["id"]): item
@@ -164,7 +165,7 @@ def ingest_research(job_id: str, data: dict[str, Any], *, db_path: Path | None =
             for term, by_block in blocks.items():
                 if not isinstance(by_block, dict) or not (term_key := norm(term)):
                     continue
-                selected = sense if term_key == main_term else ""
+                selected = acepcao.resolved_sense(term, settings, main_term=main_term, result=res) or ""
                 sense_key = norm(selected)
                 items = [(bid, item) for bid, block in by_block.items()
                          if isinstance(block, dict) and "markdown" not in block
@@ -198,6 +199,8 @@ def ingest_research(job_id: str, data: dict[str, Any], *, db_path: Path | None =
                         errors.add("sem_referencia")
                     if state != "conferida":
                         errors.add(f"sustentacao_{state}")
+                    if bid == "definologia" and (item.get("enquadramento") == "complementar" or item.get("fronteira")):
+                        errors.add("enquadramento_complementar")
                     aid = con.execute(
                         "INSERT INTO assertions (job_id, term_key, sense_key, block_id, title, text, state, method, exclusion) "
                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",

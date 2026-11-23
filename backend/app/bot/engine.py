@@ -9,7 +9,7 @@ from datetime import datetime
 from hashlib import sha256
 from typing import Any
 
-from .. import citations as cit_mod, evidence, mainserver as ms
+from .. import acepcao, citations as cit_mod, evidence, mainserver as ms
 from ..config import DEFAULTS, effort_for, role_model, usage_cost
 from .context import SessionContext, build_session_context, excerpt_text, format_excerpts, retrieve_excerpts
 from .editorial import passage_key
@@ -145,7 +145,8 @@ def _run_turn(
     continuity_expanded = 0
     sources_used: list[str] = list(session.get("sources") or [])
     is_open = mode == "open" or not research_ids
-    allowed = ({s.strip().lower() for s in (sources_used or DEFAULTS["sources"])} - {"__none__"})
+    scope_st = {"sources": sources_used} if sources_used else {}
+    allowed = set(acepcao.resolve_scope(scope_st, default_sources=list(DEFAULTS["sources"]))["sources"])
     live_citations: list[dict[str, Any]] = list(session.get("liveCitations") or [])
 
     if research_ids:

@@ -55,4 +55,31 @@ describe("Inventário no Caderno", () => {
     expect(html).toContain("Incluir funções TEC");
     expect(html).toContain("Abrir Caderno");
   });
+
+  it("exibe estados tec/2 (conferida, incerta e indisponível) e limita categorias extensas", () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({
+      funcao: "processo",
+      excerto: `Etapa numerada ${i + 1}`,
+      incerto: i === 1,
+      estado: (i === 0 ? "indisponivel" : i === 1 ? "incerta" : "conferida") as "conferida" | "incerta" | "indisponivel",
+    }));
+    const inv: TechniqueInventory = {
+      term: "Consciência", acepcao: "a lucidez", sources: ["ec"], state: "concluido", tecVersion: "tec/2",
+      limit: "", examined: 5, pending: 0, batchCount: 1, batches: [{ number: 1 }], attempts: [{ state: "concluido" }],
+      itens: [{
+        id: "t1", nome: "Técnica da Vigília", vinculo: "mantém lucidez", procedimento: "",
+        evidencias: [{ citation: "T1", excerto: "Excerto", source: "EC", indexId: "ec", row: 10, tec: many }],
+      }],
+    };
+    const html = renderToStaticMarkup(
+      <CitationsProvider items={[{ id: "T1", source: "EC", title: "", text: "Excerto" }]}>
+        <TecView inventories={{ Consciência: inv }} status="done" openNotebook={() => undefined} />
+      </CitationsProvider>,
+    );
+    expect(html).toContain("tec/2");
+    expect(html).toContain("Verificação indisponível");
+    expect(html).toContain("Classificação incerta");
+    expect(html).toContain("Mostrar todas (14)");
+    expect(html).not.toContain("Etapa numerada 14");
+  });
 });
