@@ -359,6 +359,12 @@ export function OpenBotView({
                   <p className="whitespace-pre-wrap">{m.content}</p>
                 ) : (
                   <>
+                    {m.lowCoverage && (
+                      <div className="mb-2.5 rounded-lg border border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)] px-3 py-1.5 text-[11.5px] text-[var(--tone-amber-fg)]">
+                        Escopo com poucos elementos ({m.retrievedCount ?? 0} trecho(s) relevantes nas obras selecionadas).
+                        Se quiser ampliar a busca, ajuste o filtro de obras na barra lateral.
+                      </div>
+                    )}
                     <div className="prose-sm max-w-none">
                       <Markdown>{m.content}</Markdown>
                     </div>

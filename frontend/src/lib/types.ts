@@ -1035,6 +1035,8 @@ export interface BotMessage {
   removedCitations?: number;
   retrievedCount?: number;
   retrievedIds?: string[];
+  lowCoverage?: boolean;
+  sourcesUsed?: string[];
   ms?: number;
   costUsd?: number;
 }

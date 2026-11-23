@@ -1,23 +1,106 @@
-"""Testes da Fase 2 do Modo BOT: roteamento adaptativo, Mini-Funil ao vivo e modo aberto."""
+"""Testes da Fase 2 do Modo BOT: roteamento adaptativo, Mini-Funil v2 (IA-first + continuidade + escopo estrito)."""
 from __future__ import annotations
 
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app import config, main, mainserver as ms
-from app.bot.mini_funnel import classify_turn
+from app import clusters, config, interpret, main, mainserver as ms
+from app.bot.context import format_excerpts
+from app.bot.mini_funnel import classify_turn, run_mini_funnel
 
 
-def test_classify_turn_roteamento_adaptativo():
-    assert classify_turn("O que é pen?", has_history=False) == "simples"
-    assert classify_turn("Defina recin", has_history=False) == "simples"
-    assert classify_turn("Resuma em tabela os pontos principais", has_history=True) == "followup"
-    assert classify_turn("Resuma em tabela os pontos principais", has_history=False) == "analitica"
+def test_classify_turn_roteamento_adaptativo_e_decisions(monkeypatch):
+    # Fallback determinístico (use_ai=False)
+    assert classify_turn("O que é pen?", has_history=False, use_ai=False) == "simples"
+    assert classify_turn("Defina recin", has_history=False, use_ai=False) == "simples"
+    assert classify_turn("Resuma em tabela os pontos principais", has_history=True, use_ai=False) == "followup"
+    assert classify_turn("Resuma em tabela os pontos principais", has_history=False, use_ai=False) == "analitica"
     assert classify_turn(
         "Como diferenciar acoplamento energético áurico de assédio interconsciencial durante a tenepes?",
         has_history=False,
+        use_ai=False,
     ) == "analitica"
+
+    # Roteamento via Decisions API (IA-first)
+    monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: [{"name": "route", "value": "followup"}])
+    assert classify_turn("Pode organizar isso por etapas?", has_history=True, use_ai=True) == "followup"
+    # Sem histórico, followup nunca é aceito
+    assert classify_turn("Pode organizar isso por etapas?", has_history=False, use_ai=True) == "analitica"
+
+
+def test_mini_funnel_v2_ia_continuidade_filtro_e_escopo_estrito(monkeypatch):
+    """Testa: leitura via interpret.read, escopo estrito, expansão de continuidade e filtro Decisions."""
+    seen_lex_sources: list[list[str]] = []
+    seen_sem_sources: list[list[str]] = []
+
+    monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: (
+        [{"name": "route", "value": "analitica"}]
+        if qs and qs[0].get("name") == "route"
+        else [
+            {"name": "r0", "score": 3},  # DAC #2306 (relevante)
+            {"name": "r1", "score": 0},  # LO ruído sobre "cadeira democrática" → deve ser filtrado!
+        ]
+    ))
+    monkeypatch.setattr(interpret, "read", lambda q: {
+        "tipo": "pergunta",
+        "conceitos": [{"termo": "Técnica das 3 Cadeiras", "papel": "alvo"}],
+        "moldura": "",
+        "sentido": "",
+        "recorte": "",
+        "intencao": "Explicar a técnica das 3 cadeiras.",
+        "perguntas": [{"texto": q, "alvos": ["Técnica das 3 Cadeiras"]}],
+        "termos_foco": ["cadeira", "etapas"],
+    })
+    monkeypatch.setattr(ms, "term_context", lambda term: {})
+
+    def fake_occ(term, sources, limit, order):
+        seen_lex_sources.append(list(sources))
+        return {"results": [
+            {"indexId": "dac", "source": "DAC", "row": 2306, "title": "Neoverbete",
+             "text": "Sento na primeira cadeira e relaxo física e mentalmente."},
+            {"indexId": "lo", "source": "LO", "row": 4350, "title": "Cadeiras",
+             "text": "Na liderança é melhor sentar numa cadeira democrática."},
+        ]}
+
+    def fake_sem(query, limit, min_score, **kw):
+        seen_sem_sources.append(list(kw.get("source_ids") or []))
+        return {"groups": []}
+
+    def fake_enrich(source_id, items, **kw):
+        for it in items:
+            if source_id == "dac" and it.get("row") == 2306:
+                it["contextRows"] = [2306, 2307, 2308, 2309]
+                it["contextText"] = (
+                    "Sento na primeira cadeira e relaxo.\n\n"
+                    "Na segunda cadeira faço o rascunho.\n\n"
+                    "Na terceira cadeira reviso o texto."
+                )
+        return items
+
+    monkeypatch.setattr(ms, "occurrences_multi", fake_occ)
+    monkeypatch.setattr(ms, "semantic_overview", fake_sem)
+    monkeypatch.setattr(clusters, "enrich_items", fake_enrich)
+
+    res = run_mini_funnel("Explique a técnica das 3 cadeiras", sources=["dac", "lo"], has_history=False)
+    assert res["route"] == "analitica"
+    assert res["concepts"] == ["Técnica das 3 Cadeiras"]
+    # Escopo estritamente preservado (nunca ampliado!)
+    assert seen_lex_sources == [["dac", "lo"]]
+    assert seen_sem_sources == [["dac", "lo"]]
+    assert res["sourcesUsed"] == ["dac", "lo"]
+    # Ruído filtrado pela Decisions API, sobrou apenas o trecho expandido do DAC
+    assert len(res["excerpts"]) == 1
+    assert res["excerpts"][0]["indexId"] == "dac"
+    assert res["excerpts"][0]["contextRows"] == [2306, 2307, 2308, 2309]
+    assert res["continuityExpanded"] == 1
+    # Menos de 3 trechos aprovados → sinaliza baixa cobertura sem ampliar obras
+    assert res["lowCoverage"] is True
+
+    # format_excerpts entrega o bloco expandido completo ao LLM
+    formatted = format_excerpts([{**res["excerpts"][0], "id": "T1"}])
+    assert "§2306–2309" in formatted
+    assert "segunda cadeira" in formatted and "terceira cadeira" in formatted
 
 
 def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, monkeypatch):
@@ -26,7 +109,29 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
     lex_calls: list[str] = []
     sem_calls: list[str] = []
 
+    def fake_decide(inp, qs, **kw):
+        if qs and qs[0].get("name") == "route":
+            # Turno 1 tem pergunta longa; Turno 2 pede resumo
+            return [{"name": "route", "value": "followup" if "Resuma" in qs[0]["instructions"] else "analitica"}]
+        return [{"name": q["name"], "score": 3} for q in qs]
+
+    monkeypatch.setattr(ms, "decide", fake_decide)
+    monkeypatch.setattr(interpret, "read", lambda q: {
+        "tipo": "contraponto",
+        "conceitos": [
+            {"termo": "Acoplamento Energético", "papel": "alvo"},
+            {"termo": "Assédio Interconsciencial", "papel": "alvo"},
+            {"termo": "Tenepes", "papel": "alvo"},
+        ],
+        "moldura": "diferenciar",
+        "sentido": "distinção",
+        "recorte": "tenepes",
+        "intencao": "Diferenciar acoplamento energético áurico de assédio durante a tenepes.",
+        "perguntas": [{"texto": q, "alvos": ["Acoplamento Energético", "Assédio Interconsciencial", "Tenepes"]}],
+        "termos_foco": [],
+    })
     monkeypatch.setattr(ms, "term_context", lambda term: {"definition": f"Definição rápida de {term}."})
+    monkeypatch.setattr(clusters, "enrich_items", lambda src, items, **kw: items)
 
     def fake_occ(term, sources, limit, order):
         lex_calls.append(term)
@@ -60,7 +165,7 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
     assert created.status_code == 200
     chat_id = created.json()["session"]["id"]
 
-    # Turno 1: pergunta complexa → rota analitica (Mini-Funil ao vivo)
+    # Turno 1: pergunta complexa → rota analitica (Mini-Funil v2 ao vivo)
     t1 = client.post(f"/api/bot/sessions/{chat_id}/messages", json={
         "question": "Como diferenciar acoplamento energético áurico de assédio durante a tenepes?",
         "stream": False,
@@ -70,6 +175,8 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
     assert body1["message"]["route"] == "analitica"
     assert body1["message"]["removedCitations"] == 1  # [T77] removido
     assert set(body1["message"]["citations"]) == {"T1", "T2"}
+    assert body1["message"]["lowCoverage"] is True  # apenas 2 trechos retornados
+    assert body1["message"]["sourcesUsed"] == ["ec_wv", "dac"]
     assert len(body1["citations"]) == 2
     assert len(lex_calls) >= 1 and len(sem_calls) == 1
 

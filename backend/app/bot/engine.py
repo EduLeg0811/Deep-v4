@@ -56,7 +56,14 @@ def _merge_live_citations(
         row = item.get("row")
         loc = (idx, str(row)) if idx and row is not None else None
         if loc and loc in by_loc:
-            turn_excerpts.append(by_id[by_loc[loc]])
+            existing_rec = by_id[by_loc[loc]]
+            if item.get("contextText") and not existing_rec.get("contextText"):
+                existing_rec["contextText"] = item["contextText"]
+                if item.get("contextRows"):
+                    existing_rec["contextRows"] = item["contextRows"]
+                if item.get("leadRow") is not None:
+                    existing_rec["leadRow"] = item["leadRow"]
+            turn_excerpts.append(existing_rec)
             continue
         max_num += 1
         cid = f"T{max_num}"
@@ -120,6 +127,8 @@ def run_turn(
     glossary_notes: list[str] = []
     route = "pesquisa"
     concepts: list[str] = []
+    low_coverage = False
+    sources_used: list[str] = list(session.get("sources") or [])
     live_citations: list[dict[str, Any]] = list(session.get("liveCitations") or [])
 
     if research_ids:
@@ -139,17 +148,20 @@ def run_turn(
 
     if mode == "open" or not research_ids:
         if on_status:
-            on_status("Consultando a Ontologia Viva e o corpus ao vivo…")
+            on_status("Lendo consulta, expandindo continuidade e filtrando relevância…")
         mf = run_mini_funnel(q, session.get("sources") or None, has_history=bool(prior_messages))
         route = mf["route"]
         concepts = mf["concepts"]
         glossary_notes = mf["glossary"]
+        low_coverage = bool(mf.get("lowCoverage"))
+        sources_used = list(mf.get("sourcesUsed") or sources_used)
         onto = query_ontology(concepts) if route != "followup" and concepts else {"summary": "", "excerpts": []}
         if onto["summary"]:
             static_text = (static_text + "\n\n---\nONTOLOGIA VIVA (PESQUISAS ANTERIORES AUDITADAS):\n" + onto["summary"]).strip()
         live_citations, live_turn = _merge_live_citations(live_citations, by_id, [*onto["excerpts"], *mf["excerpts"]])
         if route != "followup":
             excerpts = [*excerpts, *live_turn]
+            low_coverage = low_coverage and len(excerpts) < 3
         elif not excerpts and live_citations:
             excerpts = live_citations[-12:]
         if concepts and not terms:
@@ -161,8 +173,17 @@ def run_turn(
     system = build_system(active_style, static_text, mode=mode)
     prior = _history_block(prior_messages)
     gloss_block = ("GLOSSÁRIO DO CORPUS:\n" + "\n".join(glossary_notes) + "\n\n") if glossary_notes else ""
+    coverage_block = ""
+    if low_coverage:
+        obras_txt = ", ".join(s.upper() for s in sources_used) if sources_used else "selecionadas"
+        coverage_block = (
+            f"AVISO DE COBERTURA DO ESCOPO: a busca estrita nas obras selecionadas ({obras_txt}) retornou "
+            f"apenas {len(excerpts)} trecho(s) diretamente relevante(s). NÃO invente conteúdo fora dos trechos; "
+            "explique claramente o que os trechos disponíveis mostram e sinalize ao usuário que o escopo atual "
+            "trouxe poucos elementos.\n\n"
+        )
     user_prompt = (
-        f"{prior}{gloss_block}TRECHOS DA BASE CANÔNICA SELECIONADOS PARA ESTA PERGUNTA:\n"
+        f"{prior}{gloss_block}{coverage_block}TRECHOS DA BASE CANÔNICA SELECIONADOS PARA ESTA PERGUNTA:\n"
         f"{format_excerpts(excerpts) or '(nenhum trecho adicional)'}\n\n"
         f"PERGUNTA DO USUÁRIO:\n{q}"
     )
@@ -206,6 +227,8 @@ def run_turn(
         "removedCitations": removed_count,
         "retrievedCount": len(excerpts),
         "retrievedIds": [e["id"] for e in excerpts],
+        "lowCoverage": low_coverage,
+        "sourcesUsed": sources_used,
         "ms": ms_elapsed,
         "costUsd": cost,
         "tokens": tok,

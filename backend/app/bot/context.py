@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 
-from .. import mainserver as ms, pipeline
+from .. import clusters, mainserver as ms, pipeline
 from ..catalogo import POR_ID
 from ..citations import CITE_RE
 from ..textutil import norm, plain
@@ -23,6 +23,7 @@ MAX_RESEARCHES = 5
 MAX_STATIC_CHARS = 28_000
 MAX_RETRIEVED_EXCERPTS = 18
 MAX_EXCERPT_CHARS = 1_100
+MAX_EXPANDED_EXCERPT_CHARS = 2_200
 _STOPWORDS = frozenset({
     "a", "ao", "aos", "as", "com", "como", "da", "das", "de", "do", "dos", "e", "em", "entre", "essa", "esse",
     "esta", "este", "foi", "ha", "isso", "isto", "mais", "mas", "na", "nas", "no", "nos", "o", "os", "ou",
@@ -215,7 +216,11 @@ def format_excerpts(excerpts: list[dict[str, Any]]) -> str:
         cid = item["id"]
         src = item.get("source") or item.get("indexId") or ""
         title = item.get("title") or ""
-        meta = " · ".join(x for x in (src, title) if x)
-        text = plain(str(item.get("text") or "")).strip()[:MAX_EXCERPT_CHARS]
+        crows = item.get("contextRows")
+        span = f"§{crows[0]}–{crows[-1]}" if isinstance(crows, list) and len(crows) > 1 else ""
+        meta = " · ".join(x for x in (src, title, span) if x)
+        raw_body = clusters.item_text(item)
+        limit = MAX_EXPANDED_EXCERPT_CHARS if item.get("contextText") else MAX_EXCERPT_CHARS
+        text = plain(raw_body).strip()[:limit]
         lines.append(f"[{cid}]" + (f" ({meta})" if meta else "") + f": {text}")
     return "\n\n".join(lines)
