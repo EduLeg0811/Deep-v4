@@ -13,6 +13,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from ..config import MODELS, active_template, effort_ok, role_model
+from .benchmark import append_log, clear_logs, log_path, log_stats, read_logs, runner as benchmark_runner
 from .compare import VectorStoreMode, run_compare, run_judge
 from .context import MAX_RESEARCHES, build_session_context
 from .engine import run_turn
@@ -63,6 +64,28 @@ class JudgeRequest(BaseModel):
     standardMeta: dict[str, Any] = Field(default_factory=dict)
     model: str | None = None
     effort: str | None = None
+
+
+class BenchmarkLogRequest(BaseModel):
+    origin: Literal["manual", "batch"] = "manual"
+    question: str = Field(min_length=1, max_length=2000)
+    style: BotStyle = "analitico"
+    sources: list[str] = Field(default_factory=list, max_length=40)
+    bot: dict[str, Any] = Field(default_factory=dict)
+    standard: dict[str, Any] = Field(default_factory=dict)
+    judge: dict[str, Any] | None = None
+
+
+class BenchmarkStartRequest(BaseModel):
+    count: int = Field(default=5, ge=1, le=20)
+    sources: list[str] = Field(default_factory=list, max_length=40)
+    styles: list[BotStyle] = Field(default_factory=lambda: ["analitico", "enciclopedico", "autopesquisa"])
+    vectorStores: list[VectorStoreMode] = Field(default_factory=lambda: ["default"])
+    botModel: str | None = None
+    botEffort: str | None = None
+    compareModel: str | None = None
+    compareEffort: str | None = None
+    runJudge: bool = True
 
 
 def _validate_model(model: str | None, effort: str | None) -> tuple[str, str]:
@@ -237,6 +260,61 @@ async def post_judge(payload: JudgeRequest) -> dict[str, Any]:
         raise HTTPException(400, str(exc)) from None
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(502, f"Falha ao avaliar respostas: {exc}") from exc
+
+
+@router.get("/benchmark/status")
+def get_benchmark_status() -> dict[str, Any]:
+    return benchmark_runner.status()
+
+
+@router.get("/benchmark/logs")
+def get_benchmark_logs(limit: int = 30) -> dict[str, Any]:
+    return {"stats": log_stats(), "items": read_logs(limit=max(1, min(200, limit)))}
+
+
+@router.get("/benchmark/logs/download")
+def download_benchmark_logs() -> Response:
+    target = log_path()
+    content = target.read_text(encoding="utf-8") if target.is_file() else ""
+    return Response(
+        content,
+        media_type="application/x-ndjson; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="bot_benchmark_log.jsonl"'},
+    )
+
+
+@router.post("/benchmark/log")
+def post_benchmark_log(payload: BenchmarkLogRequest) -> dict[str, Any]:
+    saved = append_log(payload.model_dump())
+    return {"ok": True, "entry": saved, "stats": log_stats()}
+
+
+@router.delete("/benchmark/logs")
+def delete_benchmark_logs() -> dict[str, Any]:
+    removed = clear_logs()
+    return {"ok": True, "removed": removed, "stats": log_stats()}
+
+
+@router.post("/benchmark/start")
+def post_benchmark_start(payload: BenchmarkStartRequest) -> dict[str, Any]:
+    b_model, b_effort = _validate_model(payload.botModel, payload.botEffort)
+    c_model, c_effort = _validate_model(payload.compareModel or b_model, payload.compareEffort or b_effort)
+    return benchmark_runner.start(
+        count=payload.count,
+        sources=payload.sources or None,
+        styles=payload.styles,
+        vector_stores=payload.vectorStores,
+        bot_model=b_model,
+        bot_effort=b_effort,
+        compare_model=c_model,
+        compare_effort=c_effort,
+        run_judge_flag=payload.runJudge,
+    )
+
+
+@router.post("/benchmark/cancel")
+def post_benchmark_cancel() -> dict[str, Any]:
+    return {"ok": True, "job": benchmark_runner.cancel()}
 
 
 @router.post("/sessions/{chat_id}/messages")

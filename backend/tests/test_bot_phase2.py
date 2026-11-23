@@ -274,3 +274,37 @@ def test_mini_funnel_expande_capitulo_ancora_no_escopo(monkeypatch):
     rows = [e["row"] for e in res["excerpts"]]
     assert 500 in rows and 501 in rows
     assert 502 not in rows
+
+
+def test_bot_benchmark_log_e_rotas(tmp_path: Path, monkeypatch):
+    log_file = tmp_path / "bot_benchmark_log.jsonl"
+    monkeypatch.setattr(config, "BOT_BENCHMARK_LOG", log_file)
+    client = TestClient(main.app)
+
+    # 1. Grava log manual
+    posted = client.post("/api/bot/benchmark/log", json={
+        "origin": "manual",
+        "question": "O que é inacabamento a maior?",
+        "style": "analitico",
+        "sources": ["dac", "lo"],
+        "bot": {"answer": "Resposta BOT [T1].", "route": "analitica"},
+        "standard": {"answer": "Resposta padrão.", "vectorStore": "CONS_LIBRARY"},
+        "judge": {"content": "### 1. Veredito\nEmpate técnico."},
+    })
+    assert posted.status_code == 200
+    assert posted.json()["stats"]["count"] == 1
+    assert posted.json()["stats"]["withJudge"] == 1
+
+    # 2. Lê logs e baixa JSONL
+    got = client.get("/api/bot/benchmark/logs")
+    assert got.status_code == 200
+    assert len(got.json()["items"]) == 1
+    dl = client.get("/api/bot/benchmark/logs/download")
+    assert dl.status_code == 200
+    assert "inacabamento a maior" in dl.text
+
+    # 3. Limpa logs
+    cleared = client.delete("/api/bot/benchmark/logs")
+    assert cleared.status_code == 200
+    assert cleared.json()["removed"] == 1
+    assert cleared.json()["stats"]["count"] == 0

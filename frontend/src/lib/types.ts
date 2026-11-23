@@ -1030,6 +1030,32 @@ export interface BotSettings {
   compareModel: string;
   compareEffort: string;
   compareVectorStore: "default" | "none";
+  logEnabled?: boolean;
+}
+
+export interface BotBenchmarkStatus {
+  job: {
+    running: boolean;
+    done: number;
+    total: number;
+    currentQuestion: string;
+    currentStyle: string;
+    currentVectorStore: string;
+    totalCostUsd: number;
+    errors: number;
+    lastError: string;
+    startedAt: string | null;
+    finishedAt: string | null;
+  };
+  log: {
+    count: number;
+    manualCount: number;
+    batchCount: number;
+    withJudge: number;
+    path: string;
+    lastAt: string | null;
+  };
+  suiteSize: number;
 }
 
 export interface BotMessage {

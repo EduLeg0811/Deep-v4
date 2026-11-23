@@ -1,9 +1,11 @@
-import { Check, Columns2, GitBranch, Library, MessageSquareText, RotateCcw } from "lucide-react";
-import type { ReactNode } from "react";
+import { Check, Columns2, Download, FlaskConical, GitBranch, Library, MessageSquareText, RotateCcw } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { api } from "../../lib/api";
 import { ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../../lib/config";
 import { toneVars, type Tone } from "../../lib/tones";
 import type { BotSettings, BotStyle, EncMode, Options, Settings } from "../../lib/types";
 import { cx, Segmented } from "../ui";
+import { BotBenchmarkModal } from "./BotBenchmarkModal";
 
 export const DEFAULT_BOT_SETTINGS: BotSettings = {
   style: "analitico",
@@ -13,6 +15,7 @@ export const DEFAULT_BOT_SETTINGS: BotSettings = {
   compareModel: "gpt-6.1-sol",
   compareEffort: "low",
   compareVectorStore: "default",
+  logEnabled: false,
 };
 
 const EFFORT_LABELS: Record<string, string> = {
@@ -53,6 +56,16 @@ export function BotSettingsPanel({
 }) {
   const models = options?.models?.length ? options.models : [botSettings.model];
   const effortsFor = (m: string) => options?.modelEfforts?.[m] ?? options?.efforts ?? ["none", "low", "medium", "high"];
+  const [benchOpen, setBenchOpen] = useState(false);
+  const [logCount, setLogCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    api.botBenchmarkStatus()
+      .then((s) => { if (alive) setLogCount(s.log.count); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [benchOpen]);
 
   const allSources = options?.sources ?? [];
   const enc: EncMode = settings.encMode ?? "wv";
@@ -285,6 +298,27 @@ export function BotSettingsPanel({
                 ]}
               />
             </div>
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <span className="text-[11.5px] leading-tight text-ink-soft">Gravar LOG das comparações</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(botSettings.logEnabled)}
+                aria-label="Gravar LOG das comparações A/B"
+                onClick={() => patchBot({ logEnabled: !botSettings.logEnabled })}
+                className={cx("relative block h-5 w-9 shrink-0 rounded-full transition-colors", botSettings.logEnabled ? "bg-[var(--tone)]" : "bg-line-strong")}
+              >
+                <span className={cx("absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform", botSettings.logEnabled && "translate-x-4")} />
+              </button>
+            </div>
+            {logCount != null && logCount > 0 && (
+              <div className="flex items-center justify-between text-[11px] text-muted">
+                <span>{logCount} {logCount === 1 ? "comparação gravada" : "comparações gravadas"}</span>
+                <a href={api.botBenchmarkDownloadUrl()} className="inline-flex items-center gap-1 text-[var(--tone)] hover:underline">
+                  <Download size={11} /> JSONL
+                </a>
+              </div>
+            )}
             <p className="text-[11px] leading-snug text-muted">
               Ao enviar na tela principal ou no BOT, as duas respostas disparam em paralelo automaticamente.
             </p>
@@ -292,15 +326,32 @@ export function BotSettingsPanel({
         )}
       </Card>
 
-      <div className="border-t border-line pt-1">
+      <div className="flex items-center gap-1.5 border-t border-line pt-1.5">
         <button
           type="button"
           onClick={restoreBot}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs text-muted hover:bg-line/50 hover:text-ink"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs text-muted hover:bg-line/50 hover:text-ink"
         >
-          <RotateCcw size={13} /> Restaurar padrões do BOT
+          <RotateCcw size={13} /> Restaurar padrões
+        </button>
+        <button
+          type="button"
+          onClick={() => setBenchOpen(true)}
+          title="Testes programados (Benchmark A/B) e LOG de comparações"
+          aria-label="Testes programados do BOT"
+          className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-clay shadow-xs transition hover:border-clay/40 hover:bg-clay-soft/50"
+        >
+          <FlaskConical size={13} />
+          <span>Testes</span>
         </button>
       </div>
+
+      <BotBenchmarkModal
+        open={benchOpen}
+        onClose={() => setBenchOpen(false)}
+        sources={selected}
+        botSettings={botSettings}
+      />
     </div>
   );
 }

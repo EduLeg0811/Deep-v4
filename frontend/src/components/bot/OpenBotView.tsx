@@ -98,6 +98,7 @@ export function OpenBotView({
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const sentInitialRef = useRef<string | null>(null);
+  const loggedKeysRef = useRef<Set<string>>(new Set());
 
   const doneHistory = useMemo(
     () => history.filter((h) => h.status === "done" && !h.archived).slice(0, 12),
@@ -268,6 +269,53 @@ export function OpenBotView({
   const lastCompareTurn = [...compareTurns].reverse().find((t) => Boolean(t.result)) ?? null;
   const canCompareLast = Boolean(lastUserMsg?.content) && !compareBusy;
   const canJudge = Boolean(lastUserMsg?.content && lastAssistant?.content && lastCompareTurn?.result) && !busy && !compareBusy;
+
+  // Grava automaticamente no LOG JSONL quando o switch de LOG estiver ativo nos Ajustes do BOT
+  useEffect(() => {
+    if (!botSettings.logEnabled || !canJudge || !lastUserMsg?.content || !lastAssistant?.content || !lastCompareTurn?.result) return;
+    const key = `${lastUserMsg.content}|${lastAssistant.at}|${lastCompareTurn.result.ms}|${judgeResult ? judgeResult.ms : "nojudge"}`;
+    if (loggedKeysRef.current.has(key)) return;
+    loggedKeysRef.current.add(key);
+    void api.botBenchmarkLog({
+      origin: "manual",
+      question: lastUserMsg.content,
+      style,
+      sources,
+      bot: {
+        answer: lastAssistant.content,
+        route: lastAssistant.route,
+        concepts: lastAssistant.concepts ?? [],
+        retrievedCount: lastAssistant.retrievedCount ?? 0,
+        candidatesBeforeFilter: lastAssistant.candidatesBeforeFilter ?? 0,
+        continuityExpanded: lastAssistant.continuityExpanded ?? 0,
+        citationsCount: lastAssistant.citations?.length ?? 0,
+        removedCitations: lastAssistant.removedCitations ?? 0,
+        lowCoverage: Boolean(lastAssistant.lowCoverage),
+        model: lastAssistant.model,
+        effort: lastAssistant.effort,
+        ms: lastAssistant.ms ?? 0,
+        costUsd: lastAssistant.costUsd ?? 0,
+      },
+      standard: {
+        answer: lastCompareTurn.result.content,
+        model: lastCompareTurn.result.model,
+        effort: lastCompareTurn.result.effort,
+        vectorStore: lastCompareTurn.result.vectorStore,
+        fileSearches: lastCompareTurn.result.fileSearches,
+        ms: lastCompareTurn.result.ms,
+        costUsd: lastCompareTurn.result.costUsd,
+      },
+      judge: judgeResult
+        ? {
+            content: judgeResult.content,
+            model: judgeResult.model,
+            effort: judgeResult.effort,
+            ms: judgeResult.ms,
+            costUsd: judgeResult.costUsd,
+          }
+        : null,
+    }).catch(() => undefined);
+  }, [botSettings.logEnabled, canJudge, lastUserMsg, lastAssistant, lastCompareTurn, judgeResult, style, sources]);
 
   const runJudge = async () => {
     if (!lastUserMsg?.content || !lastAssistant?.content || !lastCompareTurn?.result || judgeBusy) return;

@@ -30,6 +30,7 @@ const DEFAULT_BOT_SETTINGS: BotSettings = {
   compareModel: "gpt-6.1-sol",
   compareEffort: "low",
   compareVectorStore: "default",
+  logEnabled: false,
 };
 
 /** Larguras da coluna dos resultados, da central até a total. */

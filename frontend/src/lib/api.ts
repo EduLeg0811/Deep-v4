@@ -1,4 +1,4 @@
-import type { Arranjos, Bloco, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
+import type { Arranjos, Bloco, BotBenchmarkStatus, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
 import { registerFormDisplay } from "./forms";
 import type { Triage } from "../components/porteira/concept";
@@ -257,6 +257,43 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }).then((r) => json<BotJudgeResult>(r)),
+  botBenchmarkStatus: () =>
+    fetch("/api/bot/benchmark/status").then((r) => json<BotBenchmarkStatus>(r)),
+  botBenchmarkLog: (payload: {
+    origin?: "manual" | "batch";
+    question: string;
+    style: BotStyle;
+    sources: string[];
+    bot: Record<string, unknown>;
+    standard: Record<string, unknown>;
+    judge?: Record<string, unknown> | null;
+  }) =>
+    fetch("/api/bot/benchmark/log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then((r) => json<{ ok: boolean; stats: BotBenchmarkStatus["log"] }>(r)),
+  botBenchmarkStart: (payload: {
+    count: number;
+    sources: string[];
+    styles: BotStyle[];
+    vectorStores: ("default" | "none")[];
+    botModel?: string;
+    botEffort?: string;
+    compareModel?: string;
+    compareEffort?: string;
+    runJudge?: boolean;
+  }) =>
+    fetch("/api/bot/benchmark/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then((r) => json<BotBenchmarkStatus>(r)),
+  botBenchmarkCancel: () =>
+    fetch("/api/bot/benchmark/cancel", { method: "POST" }).then((r) => json<{ ok: boolean }>(r)),
+  botBenchmarkClear: () =>
+    fetch("/api/bot/benchmark/logs", { method: "DELETE" }).then((r) => json<{ ok: boolean; removed: number; stats: BotBenchmarkStatus["log"] }>(r)),
+  botBenchmarkDownloadUrl: () => "/api/bot/benchmark/logs/download",
   botSendMessage: async (
     chatId: string,
     question: string,

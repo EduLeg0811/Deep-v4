@@ -228,3 +228,4 @@ HTTP_TIMEOUT = 120
 BOT_ENABLED = os.getenv("DEEPRESEARCH_BOT_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
 BOT_CHATS_DIR = Path(os.getenv("DEEPRESEARCH_BOT_CHATS", ROOT_DIR / "data" / "chats"))
 BOT_ONTOLOGY_DB = Path(os.getenv("DEEPRESEARCH_BOT_ONTOLOGY", ROOT_DIR / "data" / "ontology.sqlite3"))
+BOT_BENCHMARK_LOG = Path(os.getenv("DEEPRESEARCH_BOT_BENCHMARK_LOG", ROOT_DIR / "data" / "bot_benchmark_log.jsonl"))
