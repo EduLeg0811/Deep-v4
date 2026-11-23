@@ -24,13 +24,13 @@ const OpenBotView = lazy(() => import("./components/bot/OpenBotView").then((m) =
 
 const DEFAULT_BOT_SETTINGS: BotSettings = {
   style: "analitico",
-  model: "gpt-6.1-sol",
+  model: "gpt-6.1-terra",
   effort: "low",
-  compareEnabled: false,
-  compareModel: "gpt-6.1-sol",
+  compareEnabled: true,
+  compareModel: "gpt-6.1-terra",
   compareEffort: "low",
   compareVectorStore: "default",
-  logEnabled: false,
+  logEnabled: true,
 };
 
 /** Larguras da coluna dos resultados, da central até a total. */
@@ -48,7 +48,7 @@ export default function App() {
   const [options, setOptions] = useState<Options | null>(null);
   const [deepSettings, setSettingsState] = useState<Settings>(loadSettings);
   const [storedCorpusSettings, setCorpusSettings] = useStoredState<Partial<Settings>>("dr.corpusSettings", {});
-  const [researchMode, setResearchMode] = useStoredState<ResearchMode>("dr.researchMode", "deep");
+  const [researchMode, setResearchMode] = useStoredState<ResearchMode>("dr.researchMode", "corpus");
   const [corpusQuery, setCorpusQuery] = useState("");
   const corpusSettings = useMemo(() => ({
     ...CORPUS_SETTINGS, ...storedCorpusSettings, researchMode: "corpus" as const, lexicalQuery: corpusQuery,

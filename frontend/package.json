@@ -1,7 +1,7 @@
 {
   "name": "deepresearch-frontend",
   "private": true,
-  "version": "1.7.028",
+  "version": "1.7.029",
   "type": "module",
   "scripts": {
     "dev": "vite",

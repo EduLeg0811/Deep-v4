@@ -9,13 +9,13 @@ import { BotBenchmarkModal } from "./BotBenchmarkModal";
 
 export const DEFAULT_BOT_SETTINGS: BotSettings = {
   style: "analitico",
-  model: "gpt-6.1-sol",
+  model: "gpt-6.1-terra",
   effort: "low",
-  compareEnabled: false,
-  compareModel: "gpt-6.1-sol",
+  compareEnabled: true,
+  compareModel: "gpt-6.1-terra",
   compareEffort: "low",
   compareVectorStore: "default",
-  logEnabled: false,
+  logEnabled: true,
 };
 
 const EFFORT_LABELS: Record<string, string> = {
@@ -105,15 +105,15 @@ export function BotSettingsPanel({
   };
 
   const restoreBot = () => {
-    const defaultModel = options?.defaults?.reasoningModel || options?.models?.[0] || DEFAULT_BOT_SETTINGS.model;
-    const defaultEffort = options?.defaults?.effort || DEFAULT_BOT_SETTINGS.effort;
-    const effs = effortsFor(defaultModel);
-    const safeEffort = effs.includes(defaultEffort) ? defaultEffort : effs[0];
+    const preferred = models.includes("gpt-6.1-terra") ? "gpt-6.1-terra" : (models[0] || DEFAULT_BOT_SETTINGS.model);
+    const effs = effortsFor(preferred);
+    const safeEffort = effs.includes("low") ? "low" : effs[0];
+    setSettings({ ...settings, sources: [] });
     setBotSettings({
       ...DEFAULT_BOT_SETTINGS,
-      model: defaultModel,
+      model: preferred,
       effort: safeEffort,
-      compareModel: defaultModel,
+      compareModel: preferred,
       compareEffort: safeEffort,
     });
   };
