@@ -2,16 +2,17 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import queue
 import threading
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Path
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from ..config import MODELS, effort_ok, role_model
+from ..config import MODELS, active_template, effort_ok, role_model
 from .context import MAX_RESEARCHES, build_session_context
 from .engine import run_turn
 from .ontology import rebuild_all as rebuild_ontology, stats as ontology_stats
@@ -115,6 +116,55 @@ def get_session(chat_id: ChatId) -> dict[str, Any]:
 @router.delete("/sessions/{chat_id}")
 def delete_session(chat_id: ChatId) -> dict[str, Any]:
     return {"ok": chat_store().delete(chat_id)}
+
+
+@router.get("/sessions/{chat_id}/docx")
+def export_session_docx(chat_id: ChatId) -> Response:
+    """Exporta a conversa do BOT e os trechos citados `[T#]` para um documento Word (.docx)."""
+    import docx
+
+    payload = get_session(chat_id)
+    session = payload["session"]
+    citations = payload["citations"]
+    tpl = active_template("caderno")
+    doc = docx.Document(str(tpl)) if tpl.is_file() else docx.Document()
+    # Limpa corpo do template preservando estilos, cabeçalho e rodapé
+    for p in list(doc.paragraphs):
+        p._element.getparent().remove(p._element)
+    doc.add_heading(str(session.get("title") or "Conversa BOT Ontológico"), level=1)
+    terms = session.get("terms") or []
+    meta_bits = [
+        f"Estilo: {session.get('style') or 'analitico'}",
+        *(["Conceitos: " + ", ".join(terms)] if terms else []),
+        f"Atualizado em: {session.get('updatedAt') or ''}",
+    ]
+    doc.add_paragraph(" · ".join(b for b in meta_bits if b))
+
+    for msg in session.get("messages") or []:
+        role = "Pergunta" if msg.get("role") == "user" else "Resposta"
+        doc.add_heading(role, level=2)
+        for para in str(msg.get("content") or "").split("\n\n"):
+            if para.strip():
+                doc.add_paragraph(para.strip())
+
+    if citations:
+        doc.add_heading("Trechos citados do corpus", level=2)
+        for cit in citations:
+            header = f"[{cit.get('id')}] " + " · ".join(
+                str(x) for x in (cit.get("source"), cit.get("title")) if x
+            )
+            p = doc.add_paragraph()
+            p.add_run(header).bold = True
+            doc.add_paragraph(str(cit.get("text") or ""))
+
+    buf = io.BytesIO()
+    doc.save(buf)
+    filename = f"conversa-bot-{chat_id}.docx"
+    return Response(
+        buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/ontology/stats")

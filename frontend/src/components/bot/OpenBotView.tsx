@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, Check, Copy, Database, Loader2, MessageSquareText, Plus, RefreshCw, Send, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Copy, Database, Download, Loader2, MessageSquareText, Plus, RefreshCw, Send, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
@@ -223,6 +223,15 @@ export function OpenBotView({
               >
                 <Plus size={14} /> Nova
               </button>
+              {session && messages.length > 0 && (
+                <a
+                  href={api.botDocxUrl(session.id)}
+                  title="Exportar conversa para Word (.docx)"
+                  className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-soft hover:text-ink"
+                >
+                  <Download size={13} /> .docx
+                </a>
+              )}
               {session && (
                 <button
                   type="button"

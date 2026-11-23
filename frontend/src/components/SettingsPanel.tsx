@@ -628,7 +628,7 @@ export function SettingsPanel({
               info="Quando há uma definição canônica verificada para o termo, combina 70% do vetor da consulta com 30% do vetor da definição. Se a definição estiver indisponível, a consulta segue pelo termo."
               checked={settings.semanticGlossaryContext ?? false} onChange={(v) => set("semanticGlossaryContext", v)} />
           )}
-          <Range label="Similaridade mínima" info={corpus ? "Similaridade mínima para o trecho entrar na lista." : "Similaridade para entrar como candidato. Depois, vale o mesmo corte da nota da Base canônica (escala de 1 a 10, piso efetivo de 1,5)."} value={settings.semanticMinScore}
+          <Range label="Similaridade mínima" info={corpus ? "Piso pedido à busca vetorial. O MainServer aplica também a calibração empírica por obra (~0,60 a 0,85), valendo o maior dos dois." : "Piso de entrada na busca vetorial (respeitando a calibração empírica por obra no MainServer). Depois, vale o corte da Base canônica (1–10, piso 1,5)."} value={settings.semanticMinScore}
             min={0.3} max={0.8} step={0.05} shown={settings.semanticMinScore.toFixed(2)} onChange={(v) => set("semanticMinScore", v)} />
         </>}
       </Group>

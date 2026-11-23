@@ -117,15 +117,15 @@ Nenhuma fase entra em produção sem passar por:
 
 ## 5. Checklist de Execução
 
-- [ ] **Fase 1 (Deep-v3 — rápida, zero risco ao recall):**
-  - [ ] Integrar `ms.vectors()` em `ficha.py:vetores()` com *fallback* para `ms.embed()`.
-  - [ ] Substituir `use_rag=True` em `run_side.py:semantic_raw()` pelo vetor composto `termo + sentido/acepção`.
-  - [ ] Alinhar exibição/comportamento de `semanticMinScore` nos Ajustes com `recommended_min_score`.
-  - [ ] Validar com `benchmark.py compare`.
+- [x] **Fase 1 (Deep-v3 — rápida, zero risco ao recall):**
+  - [x] Integrar `ms.vectors()` em `ficha.py:vetores()` com *fallback* para `ms.embed()`.
+  - [x] Substituir `use_rag=True` em `run_side.py:semantic_raw()` pelo vetor composto `termo + sentido/acepção`.
+  - [x] Alinhar exibição/comportamento de `semanticMinScore` nos Ajustes com `recommended_min_score`.
+  - [ ] Validar com `benchmark.py compare` em rodada ao vivo.
 - [ ] **Fase 2 (MainServer + Deep-v3 — recall e fronteiras):**
   - [ ] Expor `score-chunks` (ou *max-pooling* por chunk) no `MainServer` e conectar em `ficha.py`.
   - [ ] Implementar resgate semântico aditivo para blocos `fraca=True` (entrando via Base Canônica + `CitationBank`).
-  - [ ] Adicionar deduplicação de quase-cópias (`cos >= 0.96`) e MMR suave na borda da cota `aiCanon`.
+  - [x] Adicionar MMR vetorial via `/api/semantic/vectors` na borda da cota `aiCanon` (sem descarte abaixo do teto).
   - [ ] Medir impacto em `fronteira`, blocos vazios e custo da Decisions API.
 - [ ] **Fase 3 (MainServer — evolução do índice):**
   - [ ] Rodar piloto A/B `text-embedding-3-small` vs `text-embedding-3-large` (1536d) em `ec` e `dac`.

@@ -105,6 +105,23 @@ def _connect(path: Path | None = None) -> sqlite3.Connection:
     return con
 
 
+def clear_all(*, db_path: Path | None = None) -> None:
+    """Remove todos os registros da Ontologia Viva (usado ao limpar o histórico)."""
+    db = _db_path(db_path)
+    if not db.is_file():
+        return
+    with _WRITE_LOCK:
+        con = _connect(db_path)
+        try:
+            with con:
+                con.execute("DELETE FROM evidence_refs")
+                con.execute("DELETE FROM edges")
+                con.execute("DELETE FROM assertions")
+                con.execute("DELETE FROM concepts")
+        finally:
+            con.close()
+
+
 def remove_research(job_id: str, *, db_path: Path | None = None) -> None:
     """Remove registros pertencentes a `job_id` (idempotente)."""
     with _WRITE_LOCK:

@@ -100,7 +100,13 @@ def test_ontologia_ingestao_consulta_remocao_e_api(tmp_path: Path, monkeypatch):
     assert "ONTOLOGIA VIVA" in seen_system[0]
     assert turn.json()["message"]["citations"] == ["T1"]
 
-    # 4. Remoção limpa
-    ontology.remove_research(jid, db_path=db)
+    # 4. Exportação da conversa para .docx
+    docx_resp = client.get(f"/api/bot/sessions/{cid}/docx")
+    assert docx_resp.status_code == 200
+    assert docx_resp.content.startswith(b"PK")  # zip/docx válido
+
+    # 5. Exclusão da pesquisa pela API remove da Ontologia Viva automaticamente
+    del_resp = client.delete(f"/api/research/{jid}")
+    assert del_resp.status_code == 200 and del_resp.json()["ok"] is True
     st = client.get("/api/bot/ontology/stats").json()
     assert st["assertions"] == 0 and st["edges"] == 0 and st["concepts"] == 0

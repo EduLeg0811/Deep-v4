@@ -630,7 +630,15 @@ def prompts_get(job_id: JobId, step: str, part: str = "") -> dict[str, Any]:
 @app.delete("/api/history")
 def clear_history() -> dict[str, Any]:
     """Apaga todas as pesquisas salvas (as em andamento ficam)."""
-    return pipeline.delete_all_saved()
+    out = pipeline.delete_all_saved()
+    if BOT_ENABLED and out.get("deleted"):
+        try:
+            from .bot import ontology
+
+            ontology.clear_all()
+        except Exception:  # noqa: BLE001
+            log.warning("Ontologia Viva: falha ao limpar após apagar histórico", exc_info=True)
+    return out
 
 
 @app.delete("/api/research/{job_id}")
@@ -640,7 +648,15 @@ def delete(job_id: JobId) -> dict[str, Any]:
         job.cancelled = True
         return {"ok": True, "cancelled": True}
     with _lock(job_id):
-        return {"ok": pipeline.delete_saved(job_id)}
+        ok = pipeline.delete_saved(job_id)
+    if ok and BOT_ENABLED:
+        try:
+            from .bot import ontology
+
+            ontology.remove_research(job_id)
+        except Exception:  # noqa: BLE001
+            log.warning("Ontologia Viva: falha ao remover %s", job_id, exc_info=True)
+    return {"ok": ok}
 
 
 @app.post("/api/research/{job_id}/cancel")

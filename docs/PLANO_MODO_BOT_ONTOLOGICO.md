@@ -251,17 +251,18 @@ Antes de considerar cada fase pronta, manter o padrão rigoroso do projeto:
 
 ## 8. Checklist de Execução (Quando Decidir Implementar)
 
-- [ ] **Pré-requisito:** confirmar se o `MainServer` suporta streaming em `/api/llm` (ou iniciar Fase 1 com SSE de progresso + resposta completa) e adicionar a *feature flag* `DEEPRESEARCH_BOT_ENABLED` em `config.py` + `/api/options`.
-- [ ] **Fase 1 (MVP — NotebookLM sobre pesquisas salvas):**
-  - [ ] Criar `backend/app/bot/{store,context,prompts,engine,routes}.py`.
-  - [ ] Implementar seleção de trechos da `canon` salva por relevância à pergunta + *prompt caching*.
-  - [ ] Adicionar painel/aba **"Conversar"** no frontend (`Results.tsx`) com `CitationPane` integrado e `React.lazy`.
-  - [ ] Cobrir com testes offline (backend + frontend).
-- [ ] **Fase 2 (Modo BOT Aberto):**
-  - [ ] Implementar `mini_funnel.py` (Porteira leve + busca híbrida focada em 30–50 trechos).
-  - [ ] Adicionar 3º modo `BOT` na barra inicial + seleção de pesquisas do histórico como contexto opcional.
-  - [ ] Implementar botão **"Aprofundar em Deep Research"** e exportação da conversa para `.docx`.
-- [ ] **Fase 3 (Ontologia Viva):**
-  - [ ] Criar `backend/app/bot/ontology.py` (`data/ontology.sqlite3`) e registrar *hook* em `pipeline.AFTER_DONE`.
-  - [ ] Integrar consulta ontológica multi-salto no `context.py` do BOT.
-  - [ ] Adicionar indicador discreto da Ontologia nos Ajustes (estatísticas + botão *"Reindexar pesquisas"*).
+- [x] **Pré-requisito:** confirmar se o `MainServer` suporta streaming em `/api/llm` (suporta `stream: true`; Fase 1 iniciada com SSE de progresso + resposta completa) e adicionar a *feature flag* `DEEPRESEARCH_BOT_ENABLED` em `config.py` + `/api/options`.
+- [x] **Fase 1 (MVP — NotebookLM sobre pesquisas salvas):**
+  - [x] Criar `backend/app/bot/{store,context,prompts,engine,routes}.py`.
+  - [x] Implementar seleção de trechos da `canon` salva por relevância à pergunta + *prompt caching*.
+  - [x] Adicionar painel/aba **"Conversar"** no frontend (`Results.tsx`) com `CitationPane` integrado e `React.lazy`.
+  - [x] Cobrir com testes offline (backend + frontend).
+- [x] **Fase 2 (Modo BOT Aberto):**
+  - [x] Implementar `mini_funnel.py` (Porteira leve + busca híbrida focada em 30–50 trechos).
+  - [x] Adicionar 3º modo `BOT` na barra inicial + seleção de pesquisas do histórico como contexto opcional.
+  - [x] Implementar botão **"Aprofundar em Deep Research"** e exportação da conversa para `.docx`.
+- [x] **Fase 3 (Ontologia Viva):**
+  - [x] Criar `backend/app/bot/ontology.py` (`data/ontology.sqlite3`) e registrar *hook* em `pipeline.AFTER_DONE` + limpeza em `DELETE`.
+  - [x] Integrar consulta ontológica multi-salto no `context.py`/`engine.py` do BOT.
+  - [x] Adicionar indicador discreto da Ontologia na interface (estatísticas + botão *"Reindexar pesquisas"*).
+- [ ] **Opcional futuro:** evoluir SSE de etapas para *token streaming* palavra por palavra via `/api/llm` (`stream: true`).

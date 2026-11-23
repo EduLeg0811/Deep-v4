@@ -1,4 +1,4 @@
-import { Check, Copy, Loader2, MessageSquareText, Plus, Send, Trash2, X } from "lucide-react";
+import { Check, Copy, Download, Loader2, MessageSquareText, Plus, Send, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import type { BotSession, BotSessionSummary, BotStyle, Citation } from "../../lib/types";
@@ -190,6 +190,15 @@ export function ResearchBotPane({
           >
             <Plus size={13} /> Nova
           </button>
+          {session && messages.length > 0 && (
+            <a
+              href={api.botDocxUrl(session.id)}
+              title="Exportar conversa para Word (.docx)"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-paper px-2 py-1 text-xs text-ink-soft hover:text-ink"
+            >
+              <Download size={12} /> .docx
+            </a>
+          )}
           {session && (
             <button
               type="button"
