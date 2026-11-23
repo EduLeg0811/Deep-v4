@@ -384,21 +384,32 @@ class LexicalSteps:
             for it in deep:
                 it["beyondTop"] = True
             items = items[:self.fetch_n] + deep
-        clusters.enrich_items(src["indexId"], items, st=self.st)
+        # Capítulo/verbete-âncora (ex.: DAC · Inacabamentologia): traz parágrafos faltantes do mesmo capítulo para a Base Canônica
+        anchor_raw = clusters.expand_anchor_chapters(
+            src["indexId"], items, [label], st=self.st, max_chapters=2, max_extra=12, require_title_match=True,
+        )
+        anchor_items: list[dict[str, Any]] = []
+        for k, arow in enumerate(anchor_raw, start=1):
+            ait = _lexical_item(arow, EXTRA_RANK + 700 + k, q_pats)
+            ait.update(form=label, via="capitulo_ancora", beyondTop=True, anchorChapter=True)
+            anchor_items.append(ait)
+        all_items = [*items, *anchor_items]
+        clusters.enrich_items(src["indexId"], all_items, st=self.st)
         # a base da Compreensão pelo objetivo da consulta (orquestrador); com vários conceitos, cada lista é do seu
         rate_base = self.sense_ready() if self.parts else self.focused(self.sense_ready())
         # 1.4.196: na relação, a base de entrada é a da relação (relation_job): a lista da aba fica na ordem da busca,
         # sem pagar a Decisions por notas que ninguém lê
-        rate = bool(items) and not (self.parts and self.multi_mode == "relation")
+        rate = bool(all_items) and not (self.parts and self.multi_mode == "relation")
         if rate:
-            items = self.rate_source_candidates(items, rate_base, label, take)
-        shown = items
+            all_items = self.rate_source_candidates(all_items, rate_base, label, take)
+        # A aba «Busca léxica» mantém apenas os trechos literais; os parágrafos do capítulo-âncora seguem na Base Canônica (4º retorno)
+        shown = [it for it in all_items if not it.get("anchorChapter")]
         if self.explain and rate:
             # nota da IA primeiro; empate (ou recusa) resolvido pela posição no BM25
-            shown = sorted(items, key=lambda it: (-(it.get("relevance") or 0), it["rank"]))
+            shown = sorted(shown, key=lambda it: (-(it.get("relevance") or 0), it["rank"]))
             for rank, it in enumerate(shown, start=1):
                 it["rank"] = rank
-        return data, shown[:take], shown[take:take * 3], items
+        return data, shown[:take], shown[take:take * 3], all_items
 
 
     @ms.decision_stage("busca.relevancia", budget=12)

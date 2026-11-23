@@ -87,6 +87,112 @@ _LEAD_COLON = re.compile(r":\s*(?:\*+)?\s*$")
 _LEAD_EIS = re.compile(r"\b(?:eis|a saber|seguintes|destacam-se|enumera[m-]?se|tipos?\s+principais)\b", re.I)
 _SKIP_LIST_TITLE = re.compile(r"^\W*(?:sinon[íi]mia|anton[ií]mia|bib[il]iograf[íi]a)\b", re.I)
 _BIBLIO = re.compile(r"^\W*(?:bib[il]iograf[íi]a|refer[êe]ncias)\b", re.I)
+_ANCHOR_STOPWORDS = frozenset({
+    "a", "ao", "aos", "as", "com", "como", "da", "das", "de", "do", "dos", "e", "em", "entre", "na", "nas",
+    "no", "nos", "o", "os", "ou", "para", "pela", "pelo", "por", "qual", "quais", "que", "se", "sem", "ser",
+    "sobre", "um", "uma", "maior", "menor", "tecnica", "tecnicas", "criterios", "conceito", "conceitos",
+})
+
+
+def title_matches_concepts(title: str, concepts: list[str]) -> bool:
+    """Verifica se o título do capítulo/verbete corresponde diretamente a algum conceito pesquisado
+    (ex.: «Inacabamentologia» ↔ «Inacabamento a maior», «Tenepes» ↔ «Tenepes»)."""
+    tnorm = norm(title)
+    if not tnorm or tnorm == "no chapter":
+        return False
+    t_words = [w for w in re.findall(r"[a-z0-9]{4,}", tnorm) if w not in _ANCHOR_STOPWORDS]
+    if not t_words:
+        return False
+    for c in concepts:
+        cnorm = norm(c)
+        if not cnorm:
+            continue
+        if cnorm in tnorm or tnorm in cnorm:
+            return True
+        c_words = [w for w in re.findall(r"[a-z0-9]{4,}", cnorm) if w not in _ANCHOR_STOPWORDS]
+        for cw in c_words:
+            stem = cw[: min(7, len(cw))]
+            if len(stem) >= 5 and any(tw.startswith(stem) or cw.startswith(tw[: min(7, len(tw))]) for tw in t_words):
+                return True
+    return False
+
+
+def expand_anchor_chapters(
+    source_id: str,
+    items: list[dict[str, Any]],
+    concepts: list[str],
+    *,
+    st: dict[str, Any] | None = None,
+    max_chapters: int = 2,
+    max_extra: int = 12,
+    require_title_match: bool = True,
+    fetcher: Callable[[str, list[int]], dict[int, dict[str, Any]]] | None = None,
+    path: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Para obras sequenciais (DAC, tratados e manuais), quando a busca acerta um capítulo/verbete-âncora
+    cujo título corresponde ao conceito pesquisado (ex.: DAC · Inacabamentologia), devolve os parágrafos
+    restantes daquele mesmo capítulo (até `max_extra` por capítulo) para visão de conjunto antes do funil."""
+    cfg = normalize_config({**get_config(path), **(st.get("clusters") if isinstance(st, dict) and isinstance(st.get("clusters"), dict) else {})})
+    if not items or not cfg["enabled"] or source_id not in SOURCE_SET or source_id not in cfg["sources"]:
+        return []
+
+    seen_rows = {int(it["row"]) for it in items if isinstance(it.get("row"), int) and int(it["row"]) > 0}
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for it in items:
+        title = str(it.get("title") or "").strip()
+        row = it.get("row")
+        if title and isinstance(row, int) and row > 0:
+            groups.setdefault(norm(title), []).append(it)
+
+    ranked: list[tuple[int, int, list[dict[str, Any]]]] = []
+    for grp in groups.values():
+        title = str(grp[0].get("title") or "")
+        title_hit = 1 if title_matches_concepts(title, concepts) else 0
+        if title_hit or (not require_title_match and len(grp) >= 2):
+            ranked.append((title_hit, len(grp), grp))
+    if not ranked:
+        return []
+
+    ranked.sort(key=lambda x: (-x[0], -x[1]))
+    read = fetcher or cc.fetch_paragraphs
+    added: list[dict[str, Any]] = []
+
+    for _thit, _cnt, grp in ranked[:max_chapters]:
+        rows = sorted({int(it["row"]) for it in grp if isinstance(it.get("row"), int)})
+        if not rows:
+            continue
+        anchor = grp[0]
+        lo = max(1, rows[0] - 4)
+        hi = rows[-1] + 8
+        wanted = [r for r in range(lo, hi + 1) if r not in seen_rows]
+        if not wanted:
+            continue
+        try:
+            fetched = read(source_id, wanted)
+        except Exception:  # noqa: BLE001 — offline ou sem parágrafos: segue sem expandir
+            log.debug("Clusters: expansão de capítulo-âncora indisponível para %s", source_id, exc_info=True)
+            continue
+        count = 0
+        for rnum in sorted(fetched):
+            rec = fetched[rnum]
+            if not same_chapter(rec, anchor):
+                continue
+            rtxt = plain(str(rec.get("text") or "")).strip()
+            if not rtxt or is_noise_para(rtxt) or is_epigraph(rtxt) or rnum in seen_rows:
+                continue
+            seen_rows.add(rnum)
+            added.append({
+                "row": rnum,
+                "title": str(rec.get("title") or anchor.get("title") or ""),
+                "page": str(rec.get("page") or ""),
+                "text": rtxt,
+                "via": "capitulo_ancora",
+                "anchorChapter": True,
+            })
+            count += 1
+            if count >= max_extra:
+                break
+    return added
 
 _store_lock = threading.Lock()
 _store_cache: dict[str, Any] | None = None
