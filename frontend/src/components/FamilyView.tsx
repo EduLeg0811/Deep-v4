@@ -1,7 +1,6 @@
 import { motion } from "motion/react";
 import { ArrowRight, BookOpen, Crown, Dna, GitFork, Grid3x3, Library, ListTree, LocateFixed, Quote, Search, Sprout, Table2, TreeDeciduous, ZoomIn, ZoomOut } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { api } from "../lib/api";
 import { BAR_W, buildBranches, FOLD_AT, groupOf, HUB_D, layoutFunnel, LEAF_D, leafTier, RAD_W, ROW, SECTION_TITLE, SIDE_TONE, type Branch, type Group, type Leaf, type Placed } from "../lib/familyLayout";
 import { partOf } from "../lib/conceito";
 import { foldWords, fmt } from "../lib/text";
@@ -11,6 +10,8 @@ import { cx, ToneCard } from "./ui";
 import { Skeleton } from "./results/shared";
 import { ReadingPane, type ReadSpec } from "./ConceptPanel";
 import { SidePanelLayout } from "./SidePanel";
+
+export { familyCount, useFamily } from "../lib/useFamily";
 
 /** Clique num termo ou num bloco: os parágrafos dessas formas no painel lateral (`title` dá nome à leitura). */
 const ReadCtx = createContext<(forms: string[], title: string) => void>(() => undefined);
@@ -22,33 +23,6 @@ const SUF_TONES: Tone[] = ["sage", "teal", "sky", "indigo", "plum"];
 const AFFIX_ROWS = 8; // linhas dos cards Prefixos e Sufixos antes de «mostrar todos»
 
 // ---------- dados ----------
-
-const cache = new Map<string, Promise<FamilyResult>>();
-
-/** A família do termo nas obras dadas (uma consulta por termo e obras, guardada enquanto a página vive). */
-export function useFamily(term: string | null, sources: string[], enabled = true) {
-  const key = term ? `${foldWords(term)}|${[...sources].sort().join(",")}` : "";
-  const [state, setState] = useState<{ key: string; data?: FamilyResult; error?: string }>({ key: "" });
-  useEffect(() => {
-    if (!term || !enabled) return;
-    let alive = true;
-    let p = cache.get(key);
-    if (!p) {
-      p = api.family(term, sources);
-      cache.set(key, p);
-      p.catch(() => cache.delete(key));
-    }
-    p.then((data) => alive && setState({ key, data }), (e: Error) => alive && setState({ key, error: e.message }));
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` já resume termo e obras
-  }, [key, enabled]);
-  return state.key === key ? state : { key };
-}
-
-/** Quantos membros a família tem (o número da aba). */
-export function familyCount(f?: FamilyResult): number | undefined {
-  return f?.found ? (f.members?.length ?? 0) + (f.phrases?.length ?? 0) || undefined : undefined;
-}
 
 const plain = (md: string) => md.replace(/\*\*|__/g, "").replace(/\*([^*]+)\*/g, "$1").replace(/\s+/g, " ").trim();
 

@@ -10,7 +10,7 @@ import json
 import logging
 import re
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
+from concurrent.futures import TimeoutError as FuturesTimeout
 from typing import Any
 
 from . import mainserver as ms
@@ -185,7 +185,7 @@ def corpus_synonyms(term: str, version: str = "active", st: dict[str, Any] | Non
             picked.append(c)
     if not picked:
         return []
-    with ThreadPoolExecutor(max_workers=len(picked)) as ex:
+    with ms.ContextPool(max_workers=len(picked)) as ex:
         ok = list(ex.map(lambda c: _in_corpus(c, version), picked))
     return [c for c, good in zip(picked, ok) if good][:MAX_SYNONYMS]
 
@@ -306,7 +306,7 @@ def multi_concepts(term: str, version: str = "active") -> list[str] | None:
     if len(parts) < 2:
         return None
     try:
-        with ThreadPoolExecutor(max_workers=len(parts) + 1) as ex:
+        with ms.ContextPool(max_workers=len(parts) + 1) as ex:
             whole = ex.submit(_is_concept, term, version)
             known = list(ex.map(lambda p: _is_concept(p, version), parts))
             if whole.result():
@@ -616,5 +616,5 @@ def corpus_spellings(forms: list[str], sources: list[str]) -> dict[str, str]:
     forms = list(dict.fromkeys(f for f in forms if f and " " not in f))
     if not forms:
         return {}
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ms.ContextPool(max_workers=8) as ex:
         return {f: w for f, w in ex.map(one, forms) if w != f}

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 import re
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from . import mainserver as ms
@@ -184,7 +183,7 @@ def suggested_entries(found: list[dict[str, Any]], n: int, index: str | None = N
                       min_rate: float = RATE_MIN) -> list[dict[str, Any]]:
     """Os `n` verbetes da Enciclopédia (da divisão `index`, se dada) mais bem avaliados entre os encontrados."""
     slots = from_found(found, EC, index, min_rate=min_rate)[:n]
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ms.ContextPool(max_workers=6) as ex:
         return list(ex.map(_entry, slots))
 
 

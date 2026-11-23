@@ -47,22 +47,59 @@ class SideSteps:
             # candidatos além do N: a nota de relevância da IA descarta os que só tangenciam o tema
             # com a leitura da consulta, a busca procura pelo objetivo, não só pelo termo
             query = self.tab("semantica").get("consulta") or self.term  # a frase que o orquestrador deu
-            return ms.semantic_overview(query, max(10, self.sem_want), float(st["semanticMinScore"]),
-                                        True,  # a IA expande a consulta (conceito, termos relacionados)
-                                        st["model"], st.get("effort") or "low",
-                                        source_ids=self.works(),  # as mesmas obras da busca léxica (A18)
-                                        exclude_lexical=self.dedupe)
+            return self.deep_semantic_query(query, max(10, self.sem_want))
 
         self.sem_raw_future: Future | None = None
         if self.do_sem:
             self.job.step("semantica", "running", "Calculando similaridade nas obras selecionadas…")
             # uma chamada ao MainServer, sem andamento por dentro: estimada pela duração aprendida nestes Ajustes
-            self.sem_key = f"semantica:rag:{st['model']}:{st.get('effort') or 'low'}"
+            self.sem_key = f"semantica:vec:{st['model']}:{st.get('effort') or 'low'}"
             self.sem_t0 = time.perf_counter()
             self.job.estimate("semantica", 0.0, durations.typical(self.sem_key, SEMANTIC_TYPICAL_MS))
             self.sem_raw_future = self.pool.submit(semantic_raw)
         else:
             self.job.step("semantica", "skipped", "Tipo de pesquisa: léxica")
+
+    @staticmethod
+    def _compose_query_vector(query: str, context: str) -> np.ndarray:
+        """Combina o vetor da consulta (70%) com o do sentido/acepção local (30%), sem chamada remota de RAG."""
+        vectors = np.stack(ms.embed([query, context[:2000]]))
+        lengths = np.linalg.norm(vectors, axis=1)
+        if not np.all(np.isfinite(lengths) & (lengths > 0)):
+            raise ValueError("Vetor vazio ou inválido na consulta com contexto.")
+        q_vec, c_vec = vectors / lengths[:, None]
+        vector = 0.7 * q_vec + 0.3 * c_vec
+        return vector / np.linalg.norm(vector)
+
+    def deep_semantic_query(self, query: str, limit: int) -> dict[str, Any]:
+        """Busca semântica do Deep Research usando o sentido local (acepção da Porteira + glossário) via vetor
+        composto, sem disparar LLM + file_search remoto (`use_rag=True`) no MainServer."""
+        st = self.st
+        acep = str(st.get("acepcao") or "").strip()
+        glossary = ""
+        if getattr(self, "ctx_future", None) is not None:
+            try:
+                glossary = plain(self.ctx_future.result()).strip()
+            except Cancelled:
+                raise
+            except Exception:  # noqa: BLE001
+                glossary = ""
+        context = " — ".join(part for part in (acep, glossary) if part)
+        vector = None
+        if context:
+            try:
+                vector = self._compose_query_vector(query, context)
+                self.job.check()
+            except Cancelled:
+                raise
+            except Exception:  # noqa: BLE001 — fallback limpo: busca semântica direta pelo texto
+                log.warning("Vetor composto da busca semântica indisponível; usando consulta direta", exc_info=True)
+        return ms.semantic_overview(
+            query, limit, float(st["semanticMinScore"]),
+            False, st["model"], st.get("effort") or "low",
+            source_ids=self.works(), exclude_lexical=self.dedupe,
+            **({"vector": vector} if vector is not None else {}),
+        )
 
     def corpus_semantic_query(self, limit: int) -> dict[str, Any]:
         args = (self.term, limit, float(self.st["semanticMinScore"]))
@@ -75,13 +112,7 @@ class SideSteps:
         if not definition:
             return {**ms.semantic_overview(*args, **scope), "glossaryContext": "unavailable"}
         try:
-            vectors = np.stack(ms.embed([self.term, definition]))
-            lengths = np.linalg.norm(vectors, axis=1)
-            if not np.all(np.isfinite(lengths) & (lengths > 0)):
-                raise ValueError("Vetor vazio ou inválido na consulta com glossário.")
-            term_vector, definition_vector = vectors / lengths[:, None]
-            vector = 0.7 * term_vector + 0.3 * definition_vector
-            vector /= np.linalg.norm(vector)
+            vector = self._compose_query_vector(self.term, definition)
             self.job.check()
             return {**ms.semantic_overview(*args, vector=vector, **scope), "glossaryContext": "used"}
         except Cancelled:

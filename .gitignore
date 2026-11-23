@@ -27,3 +27,6 @@ data/thesaurus_spelling.json
 
 # handoffs de sessão do Claude Code (notas locais, não vão ao git)
 .claude/handoffs/
+
+# conversas locais do Modo BOT (dados do usuário, não código)
+data/chats/

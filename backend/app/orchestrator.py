@@ -172,8 +172,7 @@ def wanted(plan: dict[str, Any] | None) -> bool:
 def neighbors(concepts: list[str]) -> dict[str, list[str]]:
     """Os vizinhos de cada conceito no corpus (mapa de relações do Thesaurus, 1–2 s por conceito, em paralelo): os
     mais fortes, com ligação de pelo menos MIN_LIFT. Vazio se o Thesaurus faltar."""
-    from concurrent.futures import ThreadPoolExecutor
-
+    from . import mainserver as ms
     from .thesaurus import service
     from .thesaurus.text import normalize_for_match
 
@@ -192,7 +191,7 @@ def neighbors(concepts: list[str]) -> dict[str, list[str]]:
             return []
         return [r["display"] for r in rows if r.get("lift", 0) >= MIN_LIFT][:MAX_NEIGHBORS]
 
-    with ThreadPoolExecutor(max_workers=len(concepts)) as ex:
+    with ms.ContextPool(max_workers=len(concepts)) as ex:
         return dict(zip(concepts, ex.map(one, concepts)))
 
 

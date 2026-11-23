@@ -343,14 +343,12 @@ TOGETHER_FEW = 5  # na relação, abaixo de tantos parágrafos com os conceitos 
 def together(concepts: list[str], sources: list[str]) -> int | None:
     """Parágrafos com todos os conceitos (com variações) nas obras dadas (vazio = todas): a base da relação, mostrada
     na porteira. None se a contagem falhar."""
-    from concurrent.futures import ThreadPoolExecutor
-
     from . import compound
 
     try:
         q = " & ".join(compound._piece(c, prefix=True) for c in concepts)
         ids = list(sources) or compound._all_ids()
-        with ThreadPoolExecutor(max_workers=16) as ex:
+        with ms.ContextPool(max_workers=16) as ex:
             return sum(ex.map(lambda sid: compound.count(q, sid), ids))
     except Exception:  # noqa: BLE001
         log.warning("Contagem da relação %r indisponível", concepts, exc_info=True)

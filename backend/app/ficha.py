@@ -141,9 +141,26 @@ def prototipos(termo: str, sentido: str) -> tuple[np.ndarray, np.ndarray]:
     return _unit(vecs[0]), np.stack([_unit(v) for v in vecs[1:]])
 
 
-def vetores(textos: list[str], termo: str = "") -> np.ndarray:
-    """O vetor de cada trecho (o recorte que a Decisions lê)."""
-    return np.stack([_unit(v) for v in ms.embed([_excerpt(t, termo)[:EMBED_CHARS] or "." for t in textos])])
+def vetores(textos: list[str], termo: str = "", refs: list[tuple[str, int] | None] | None = None) -> np.ndarray:
+    """O vetor de cada trecho: reaproveita `/api/semantic/vectors` (custo zero) quando `refs` traz `(indexId, row)`,
+    com fallback em `ms.embed` apenas para os trechos sem vetor pré-computado."""
+    out: list[np.ndarray | None] = [None] * len(textos)
+    if refs:
+        valid = [(i, r) for i, r in enumerate(refs[:len(textos)]) if r and r[0] and r[1] is not None]
+        if valid:
+            try:
+                got = ms.vectors([r for _, r in valid], row_base="lexical")
+                for (i, _), vec in zip(valid, got):
+                    if vec is not None:
+                        out[i] = _unit(vec)
+            except Exception:  # noqa: BLE001 — fallback transparente para embed
+                pass
+    missing = [i for i, v in enumerate(out) if v is None]
+    if missing:
+        embedded = ms.embed([_excerpt(textos[i], termo)[:EMBED_CHARS] or "." for i in missing])
+        for i, v in zip(missing, embedded):
+            out[i] = _unit(v)
+    return np.stack([v for v in out if v is not None])
 
 
 def _perguntas(n: int, blocos: list[str] | None, relac: list[str] | tuple[str, ...] = (), termo: str = "",
@@ -209,7 +226,9 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
     if blocos:
         centro, protos = prototipos(termo, sentido)
         if vecs is None:
-            vecs = vetores([str(t.get("text") or "") for t in trechos], termo)
+            refs = [(str(t["indexId"]), int(t["row"]))
+                    if t.get("indexId") and isinstance(t.get("row"), int) else None for t in trechos]
+            vecs = vetores([str(t.get("text") or "") for t in trechos], termo, refs=refs)
         sims = vecs @ protos.T  # trecho × bloco
         sim_sent = vecs @ centro
         for i, t in enumerate(trechos):
