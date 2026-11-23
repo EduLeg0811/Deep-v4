@@ -15,6 +15,8 @@ import logging
 import re
 from typing import Any
 
+import numpy as np
+
 from . import mainserver as ms
 from .clusters import item_text, same_chapter
 from .rerank import CONTRIB_LEVELS, LEVELS, PASSAGE_CHARS, _excerpt, input_term
@@ -292,27 +294,62 @@ def _head(ordered: list[Entry], k: int, min_per_source: int = 3) -> list[Entry]:
 
 
 MMR_LAMBDA = 0.5  # quanto a semelhança de ideias com os já escolhidos desconta da nota (0–1)
+MMR_VEC_FLOOR = 0.60  # piso de anisotropia do corpus homogêneo: abaixo disso não há penalidade vetorial
+
+
+def _entry_vectors(entries: list[Entry]) -> dict[int, np.ndarray]:
+    """Vetores pré-computados via `/api/semantic/vectors` (custo zero); vazio se indisponível."""
+    refs: list[tuple[int, tuple[str, int]]] = []
+    for e in entries:
+        idx = str(e.get("indexId") or "").strip()
+        row = (e.get("item") or {}).get("row")
+        if idx and isinstance(row, int):
+            refs.append((id(e), (idx, row)))
+    if not refs:
+        return {}
+    try:
+        got = ms.vectors([r for _, r in refs], row_base="lexical")
+    except Exception:  # noqa: BLE001 — fallback silencioso para MMR lexical puro
+        return {}
+    out: dict[int, np.ndarray] = {}
+    if not isinstance(got, dict):
+        return out
+    for eid, (src, row) in refs:
+        vec = got.get((src.lower(), row))
+        if vec is None:
+            continue
+        norm_v = float(np.linalg.norm(vec))
+        if norm_v > 0:
+            out[eid] = vec / norm_v
+    return out
 
 
 def _mmr(cands: list[Entry], k: int, seed: list[Entry] | tuple[Entry, ...] = (), term: str = "",
          lam: float = MMR_LAMBDA) -> list[Entry]:
-    """Até `k` de `cands` (já na ordem de preferência), um a um: a nota menos `lam` × a maior semelhança de ideias
-    (radicais das palavras de conteúdo em comum) com os já escolhidos, `seed` incluídos. Assim o trecho que diz algo
-    novo passa à frente da paráfrase de um que já entrou, mesmo com nota um pouco menor. Sem notas (Decisions API
-    fora) ou com `lam` 0, fica a ordem."""
+    """Até `k` de `cands` (já na ordem de preferência), um a um: combina radicais das palavras de conteúdo com
+    vetores pré-computados do MainServer (quando disponíveis, acima do piso de anisotropia), favorecendo trechos
+    que acrescentam ideias novas sobre paráfrases de trechos já selecionados. Abaixo de `k`, nada é descartado."""
     if k <= 0 or not cands:
         return []
     if len(cands) <= k or lam <= 0 or not any(isinstance(e["item"].get("relevance"), (int, float)) for e in cands):
         return list(cands[:k])
     skip = _term_words(term)
     words: dict[int, set[str]] = {}
-    for e in list(seed) + list(cands):
+    all_entries = list(seed) + list(cands)
+    for e in all_entries:
         w = _idea_words(item_text(e["item"]), skip)
         words[id(e)] = w if len(w) >= IDEA_MIN_WORDS else set()  # pouco texto: sem comparação (falso positivo)
+    vecs = _entry_vectors(all_entries)
 
     def sim(a: Entry, b: Entry) -> float:
         wa, wb = words[id(a)], words[id(b)]
-        return len(wa & wb) / len(wa | wb) if wa and wb else 0.0
+        lex_s = len(wa & wb) / len(wa | wb) if wa and wb else 0.0
+        va, vb = vecs.get(id(a)), vecs.get(id(b))
+        if va is not None and vb is not None:
+            cos = float(np.dot(va, vb))
+            sem_s = max(0.0, (cos - MMR_VEC_FLOOR) / (1.0 - MMR_VEC_FLOOR))
+            return max(lex_s, sem_s)
+        return lex_s
 
     near = [max((sim(e, s) for s in seed), default=0.0) for e in cands]
     left = list(range(len(cands)))

@@ -150,7 +150,8 @@ def vetores(textos: list[str], termo: str = "", refs: list[tuple[str, int] | Non
         if valid:
             try:
                 got = ms.vectors([r for _, r in valid], row_base="lexical")
-                for (i, _), vec in zip(valid, got):
+                for i, (src, row) in valid:
+                    vec = got.get((str(src).lower(), int(row))) if isinstance(got, dict) else None
                     if vec is not None:
                         out[i] = _unit(vec)
             except Exception:  # noqa: BLE001 — fallback transparente para embed

@@ -15,7 +15,7 @@ def test_ficha_vetores_reaproveita_vectors_e_fallback_embed(monkeypatch):
     def fake_vectors(items, row_base="lexical"):
         assert row_base == "lexical"
         assert items == [("ec", 10), ("dac", 20)]
-        return [np.array([3.0, 4.0], dtype=np.float32), None]
+        return {("ec", 10): np.array([3.0, 4.0], dtype=np.float32), ("dac", 20): None}
 
     def fake_embed(texts):
         embed_calls.append(list(texts))
@@ -37,7 +37,10 @@ def test_ficha_vetores_reaproveita_vectors_e_fallback_embed(monkeypatch):
 
 
 def test_ficha_vetores_zero_embed_quando_todos_estao_no_indice(monkeypatch):
-    monkeypatch.setattr(ms, "vectors", lambda items, row_base="lexical": [np.array([1.0, 0.0], dtype=np.float32) for _ in items])
+    monkeypatch.setattr(
+        ms, "vectors",
+        lambda items, row_base="lexical": {(s.lower(), int(r)): np.array([1.0, 0.0], dtype=np.float32) for s, r in items},
+    )
     monkeypatch.setattr(ms, "embed", lambda _texts: (_ for _ in ()).throw(AssertionError("não deveria chamar embed")))
 
     mat = ficha.vetores(["texto 1", "texto 2"], "proéxis", refs=[("ec", 1), ("lo", 2)])
