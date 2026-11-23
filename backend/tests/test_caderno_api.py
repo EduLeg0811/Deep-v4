@@ -3,6 +3,7 @@ import io
 import json
 
 import docx
+import pytest
 from fastapi.testclient import TestClient
 
 from app import config, main, pipeline
@@ -43,6 +44,28 @@ def test_template_upload_and_reset(tmp_path, monkeypatch):
     ok = c.post("/api/template", files={"file": ("meu.docx", buf.getvalue(), "application/octet-stream")}).json()
     assert ok["custom"] is True and ok["name"] == "meu.docx" and config.active_template() == custom
     assert c.delete("/api/template").json()["custom"] is False and not custom.exists()
+
+
+def test_template_mantem_nome_anterior_se_a_troca_falhar(tmp_path, monkeypatch):
+    custom = tmp_path / "t.docx"
+    monkeypatch.setattr(config, "CUSTOM_TEMPLATE", custom)
+    document = docx.Document(str(config.TEMPLATE_DOCX))
+    old = io.BytesIO()
+    document.save(old)
+    assert main._publish_template("caderno", old.getvalue(), "anterior.docx")["name"] == "anterior.docx"
+    document.add_paragraph("Conteúdo novo")
+    new = io.BytesIO()
+    document.save(new)
+
+    def blocked(tmp, path):
+        raise PermissionError("template em uso")
+
+    monkeypatch.setattr(main, "replace_atomic", blocked)
+    with pytest.raises(PermissionError):
+        main._publish_template("caderno", new.getvalue(), "novo.docx")
+    assert custom.read_bytes() == old.getvalue()
+    assert main._template_info()["name"] == "anterior.docx"
+    assert not list(tmp_path.glob(".*.tmp"))
 
 
 def test_caderno_inclui_lexexp_e_verbetes_do_par(tmp_path, monkeypatch):

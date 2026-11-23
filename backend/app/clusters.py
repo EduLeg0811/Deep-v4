@@ -18,7 +18,6 @@ import os
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
@@ -395,7 +394,7 @@ def analyze_source(
             return res
 
         workers = 1 if decide_fn is not None else min(4, max(1, len(batches)))
-        with ThreadPoolExecutor(max_workers=workers) as ex:
+        with ms.ContextPool(max_workers=workers) as ex:
             for chunk_res in ex.map(run_batch, batches):
                 if cancel_check:
                     cancel_check()

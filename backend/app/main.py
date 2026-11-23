@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import re
@@ -14,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Path, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import AfterValidator, BaseModel, Field, create_model
+from starlette.concurrency import run_in_threadpool
 
 from . import __version__, mainserver as ms
 from . import cards as cards_mod, pipeline, schema, speller
@@ -22,7 +24,7 @@ from .config import (AI_ROLES, DEFAULTS, PAPEIS, TABS_PADRAO, EFFORTS, MAINSERVE
                      REPORTS_DIR, USD_BRL, effort_ok, role_model)
 from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
 from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
-from .storage import write_json_atomic
+from .storage import replace_atomic, temp_beside, write_json_atomic
 
 # o termo de cada pedido: todo em maiúsculas, a sigla fica e o resto vai para minúsculas (casing.py)
 Term = Annotated[str, AfterValidator(normalize_term)]
@@ -651,16 +653,16 @@ async def events(job_id: JobId) -> StreamingResponse:
         version = -1
         result_version = -1
         while True:
-            if job.version != version or job.status != "running":
-                rv = job.result_version
-                need_full = rv != result_version or job.status != "running"
-                version = job.version
+            current, rv, status = job.event_state()
+            if current != version or status != "running":
+                need_full = rv != result_version or status != "running"
+                version = current
                 if need_full:
                     result_version = rv
                     yield f"data: {job.snapshot_json(full=True)}\n\n"
                 else:
                     yield f"event: steps\ndata: {job.snapshot_json(full=False)}\n\n"
-                if job.status != "running":
+                if status != "running":
                     break
             else:
                 yield ": ping\n\n"
@@ -790,6 +792,7 @@ TEMPLATE_STYLES = ("Heading 1", "Heading 2")
 
 
 TemplateKind = Literal["caderno", "megacons"]
+_template_lock = threading.RLock()
 
 
 def _custom_template(kind: str) -> Any:  # pathlib.Path (o `Path` daqui é o do FastAPI)
@@ -798,16 +801,30 @@ def _custom_template(kind: str) -> Any:  # pathlib.Path (o `Path` daqui é o do 
     return CUSTOM_MEGACONS_TEMPLATE if kind == "megacons" else CUSTOM_TEMPLATE
 
 
+def _template_name(custom, digest: str) -> str | None:
+    try:
+        meta = json.loads(custom.with_suffix(".json").read_text(encoding="utf-8"))
+        if isinstance(meta, dict):
+            names = meta.get("names")
+            name = names.get(digest) if isinstance(names, dict) else meta.get("name")
+            return name if isinstance(name, str) else None
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError):
+        log.warning("Metadados do template indisponíveis: %s", custom.name, exc_info=True)
+    return None
+
+
 def _template_info(kind: str = "caderno") -> dict[str, Any]:
     import datetime as dt
 
     from .config import active_template
 
-    custom = _custom_template(kind)
-    path = active_template(kind)
-    st = path.stat()
-    meta = custom.with_suffix(".json")
-    name = json.loads(meta.read_text(encoding="utf-8")).get("name") if path == custom and meta.is_file() else None
+    with _template_lock:
+        custom = _custom_template(kind)
+        path = active_template(kind)
+        st = path.stat()
+        name = _template_name(custom, hashlib.sha256(path.read_bytes()).hexdigest()) if path == custom else None
     return {"kind": kind, "custom": path == custom, "name": name or path.name, "size": st.st_size,
             "updatedAt": dt.datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")}
 
@@ -821,14 +838,17 @@ def template_get(kind: TemplateKind = "caderno") -> dict[str, Any]:
 async def template_upload(file: UploadFile, kind: TemplateKind = "caderno") -> dict[str, Any]:
     """Troca o template do caderno (ou o do MEGACONS). Do arquivo valem os estilos, a página, o cabeçalho e o rodapé;
     o conteúdo dele não entra. O padrão do projeto não é tocado: o enviado fica em templates/custom."""
+    raw = await file.read(TEMPLATE_MAX + 1)
+    if len(raw) > TEMPLATE_MAX:
+        raise HTTPException(413, "Template grande demais (máx. 15 MB).")
+    return await run_in_threadpool(_publish_template, kind, raw, file.filename)
+
+
+def _publish_template(kind: str, raw: bytes, filename: str | None) -> dict[str, Any]:
     import io
 
     import docx
 
-    CUSTOM_TEMPLATE = _custom_template(kind)
-    raw = await file.read(TEMPLATE_MAX + 1)
-    if len(raw) > TEMPLATE_MAX:
-        raise HTTPException(413, "Template grande demais (máx. 15 MB).")
     try:
         doc = docx.Document(io.BytesIO(raw))
     except Exception as exc:  # noqa: BLE001
@@ -838,21 +858,33 @@ async def template_upload(file: UploadFile, kind: TemplateKind = "caderno") -> d
     if missing:
         raise HTTPException(400, "O template precisa dos estilos de título " + ", ".join(missing)
                             + " (Título 1 e 2 no Word em português).")
-    CUSTOM_TEMPLATE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = CUSTOM_TEMPLATE.with_suffix(".tmp")
-    tmp.write_bytes(raw)
-    tmp.replace(CUSTOM_TEMPLATE)
-    CUSTOM_TEMPLATE.with_suffix(".json").write_text(json.dumps({"name": file.filename}), encoding="utf-8")
-    return _template_info(kind)
+    with _template_lock:
+        custom = _custom_template(kind)
+        custom.parent.mkdir(parents=True, exist_ok=True)
+        digest = hashlib.sha256(raw).hexdigest()
+        old = hashlib.sha256(custom.read_bytes()).hexdigest() if custom.is_file() else None
+        names = {old: _template_name(custom, old) or custom.name} if old else {}
+        names[digest] = filename or custom.name
+        tmp = temp_beside(custom)
+        try:
+            tmp.write_bytes(raw)
+            # As duas versões identificam o arquivo ativo mesmo se a última troca falhar.
+            write_json_atomic(custom.with_suffix(".json"), {"names": names})
+            if old != digest:
+                replace_atomic(tmp, custom)
+        finally:
+            tmp.unlink(missing_ok=True)
+        return _template_info(kind)
 
 
 @app.delete("/api/template")
 def template_reset(kind: TemplateKind = "caderno") -> dict[str, Any]:
     """Volta ao template padrão do projeto."""
-    custom = _custom_template(kind)
-    custom.unlink(missing_ok=True)
-    custom.with_suffix(".json").unlink(missing_ok=True)
-    return _template_info(kind)
+    with _template_lock:
+        custom = _custom_template(kind)
+        custom.unlink(missing_ok=True)
+        custom.with_suffix(".json").unlink(missing_ok=True)
+        return _template_info(kind)
 
 
 @app.post("/api/research/{job_id}/open")
@@ -897,7 +929,7 @@ def graph_get(job_id: JobId) -> dict[str, Any]:
     from . import graph as graph_mod
 
     # uma (re)construção em andamento tem prioridade sobre o grafo salvo, que ainda é o antigo
-    state = graph_mod.GRAPH_JOBS.get(job_id)
+    state = graph_mod.graph_job_status(job_id)
     if state and state["status"] in ("running", "error"):
         return state
     path = _graph_file(job_id)

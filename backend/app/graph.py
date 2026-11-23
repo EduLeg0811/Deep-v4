@@ -508,37 +508,69 @@ def expand_node(label: str, existing: list[str], sources: list[str] | None = Non
 # ---------------------------------------------------------------------------
 GRAPH_JOBS: dict[str, dict[str, Any]] = {}
 _lock = threading.Lock()
+GRAPH_ERROR_TTL = 15 * 60
+
+
+def _prune_graph_errors() -> None:
+    now = time.monotonic()
+    expired = [job_id for job_id, state in GRAPH_JOBS.items() if state.get("_expires", float("inf")) <= now]
+    for job_id in expired:
+        del GRAPH_JOBS[job_id]
+
+
+def graph_job_status(job_id: str) -> dict[str, Any] | None:
+    with _lock:
+        _prune_graph_errors()
+        state = GRAPH_JOBS.get(job_id)
+        return {k: v for k, v in state.items() if not k.startswith("_")} if state else None
+
+
+def _finish_graph_job(job_id: str, state: dict[str, Any], error: Exception | None = None) -> None:
+    with _lock:
+        if error is None:
+            state.update(status="done", message="Concluído")
+            if GRAPH_JOBS.get(job_id) is state:
+                del GRAPH_JOBS[job_id]  # o grafo já foi gravado por on_done
+        else:
+            state.update(status="error", error=str(error)[:300], _expires=time.monotonic() + GRAPH_ERROR_TTL)
 
 
 def start_graph_job(job_id: str, snapshot: dict[str, Any], on_done, wide: bool = False) -> dict[str, Any]:
     with _lock:
+        _prune_graph_errors()
         cur = GRAPH_JOBS.get(job_id)
         if cur and cur["status"] == "running":
-            return cur
+            return dict(cur)
         state = {"status": "running", "message": "Iniciando…", "error": None}
         GRAPH_JOBS[job_id] = state
 
     def run() -> None:
+        def progress(message: str) -> None:
+            with _lock:
+                state["message"] = message
+
         try:
-            graph = build_graph(snapshot, progress=lambda m: state.update(message=m), wide=wide)
+            graph = build_graph(snapshot, progress=progress, wide=wide)
             on_done(graph)
-            state.update(status="done", message="Concluído")
+            _finish_graph_job(job_id, state)
         except Exception as exc:  # noqa: BLE001
             log.error("Grafo %s falhou", job_id, exc_info=True)
-            state.update(status="error", error=str(exc)[:300])
+            _finish_graph_job(job_id, state, exc)
 
     context = contextvars.copy_context()
+    initial = dict(state)
     threading.Thread(target=context.run, args=(run,), daemon=True, name=f"graph-{job_id}").start()
-    return state
+    return initial
 
 
 def adopt_graph_job(job_id: str, future, on_done, fallback) -> dict[str, Any]:
     """Recolhe o grafo que o pipeline começou a construir durante a pesquisa: mostra "construindo"
     até ele ficar pronto e então o grava. Se a construção antecipada falhou, `fallback()` refaz."""
     with _lock:
+        _prune_graph_errors()
         cur = GRAPH_JOBS.get(job_id)
         if cur and cur["status"] == "running":
-            return cur
+            return dict(cur)
         state = {"status": "running", "message": "Construindo o grafo…", "error": None}
         GRAPH_JOBS[job_id] = state
 
@@ -553,11 +585,12 @@ def adopt_graph_job(job_id: str, future, on_done, fallback) -> dict[str, Any]:
             return
         try:
             on_done(graph)
-            state.update(status="done", message="Concluído")
+            _finish_graph_job(job_id, state)
         except Exception as exc:  # noqa: BLE001
             log.error("Grafo %s: falha ao gravar", job_id, exc_info=True)
-            state.update(status="error", error=str(exc)[:300])
+            _finish_graph_job(job_id, state, exc)
 
     context = contextvars.copy_context()
+    initial = dict(state)
     threading.Thread(target=context.run, args=(run,), daemon=True, name=f"graph-adopt-{job_id}").start()
-    return state
+    return initial

@@ -151,8 +151,10 @@ class Job:
             _persist_result(self)
 
     def step(self, sid: str, status: str, detail: str = "") -> None:
-        for s in self.steps:
-            if s["id"] == sid:
+        with self.cond:
+            for s in self.steps:
+                if s["id"] != sid:
+                    continue
                 if status == "skipped" and s["status"] == "skipped":
                     break  # já pulada desde o início: fica o motivo dado lá
                 if status == "running":
@@ -170,15 +172,12 @@ class Job:
                 s["status"] = status
                 if detail or status == "running":
                     s["detail"] = detail
-        if status in ("done", "error"):
-            with self.cond:
+                break
+            if status in ("done", "error"):
                 self.result_version += 1
-                self.version += 1
-                self.cond.notify_all()
-            if status == "done" and sid in ("canonica", "modulos", "blocos") and self.status == "running":
-                self.checkpoint()
-        else:
             self._touch()
+        if status == "done" and sid in ("canonica", "modulos", "blocos") and self.status == "running":
+            self.checkpoint()
 
     @staticmethod
     def _shown(s: dict[str, Any]) -> float:
@@ -195,42 +194,47 @@ class Job:
     def progress(self, sid: str, frac: float) -> None:
         """Andamento real da etapa em curso (0–1), onde dá para medir: o Painel enche o pill como uma barra.
         Substitui a estimativa pelo tempo que estiver valendo (`estimate`), sem recuar de onde ela já levou o pill."""
-        for s in self.steps:
-            if s["id"] == sid and s["status"] == "running":
-                s["progress"] = round(max(self._shown(s), min(1.0, frac)), 3)
-                s.pop("estimate", None)
-        self._touch()
+        with self.cond:
+            for s in self.steps:
+                if s["id"] == sid and s["status"] == "running":
+                    s["progress"] = round(max(self._shown(s), min(1.0, frac)), 3)
+                    s.pop("estimate", None)
+            self._touch()
 
     def estimate(self, sid: str, frm: float, typical_ms: float, to: float = 0.95) -> None:
         """Trecho da etapa sem medida por dentro: o Painel enche o pill pelo tempo, de `frm` rumo a `to`, com a
         duração típica dada (até lá, o pill não para; passando dela, aproxima-se de `to` sem chegar). Parte de onde
         o pill já está, se adiante de `frm`."""
-        for s in self.steps:
-            if s["id"] == sid and s["status"] == "running":
-                s["progress"] = round(max(self._shown(s), frm), 3)
-                s["estimate"] = {"from": s["progress"], "to": max(to, s["progress"]), "at": round(time.time() * 1000),
-                                 "typicalMs": max(1, round(typical_ms))}
-        self._touch()
+        with self.cond:
+            for s in self.steps:
+                if s["id"] == sid and s["status"] == "running":
+                    s["progress"] = round(max(self._shown(s), frm), 3)
+                    s["estimate"] = {"from": s["progress"], "to": max(to, s["progress"]), "at": round(time.time() * 1000),
+                                     "typicalMs": max(1, round(typical_ms))}
+            self._touch()
 
     def ended(self, sid: str) -> None:
         """Marca o fim do trabalho da etapa (o `done` pode vir depois, quando o resultado é recolhido)."""
         now = time.perf_counter()
-        for s in self.steps:
-            if s["id"] == sid and "_t0" in s:
-                s["_t1"] = max(s.get("_t1", now), now)
+        with self.cond:
+            for s in self.steps:
+                if s["id"] == sid and "_t0" in s:
+                    s["_t1"] = max(s.get("_t1", now), now)
 
     def detail(self, sid: str, detail: str) -> None:
-        for s in self.steps:
-            if s["id"] == sid:
-                s["detail"] = detail
-        self._touch()
+        with self.cond:
+            for s in self.steps:
+                if s["id"] == sid:
+                    s["detail"] = detail
+            self._touch()
 
     def check(self) -> None:
         if self.cancelled:
             raise Cancelled()
 
-    def snapshot(self, full: bool = True, *, reconcile: bool = True) -> dict[str, Any]:
-        snap = {
+    def _snapshot_header(self) -> dict[str, Any]:
+        """Lido com self.cond adquirido."""
+        return {
             "id": self.id,
             "term": self.term,
             "query": self.query,
@@ -241,27 +245,42 @@ class Job:
             "finishedAt": self.finished_at,
             "settings": self.settings,
             "version": self.version,
-            "steps": [{k: v for k, v in s.items() if not k.startswith("_")} for s in self.steps],
+            "steps": [copy.deepcopy({k: v for k, v in s.items() if not k.startswith("_")}) for s in self.steps],
         }
+
+    def _add_snapshot_result(self, snap: dict[str, Any], reconcile: bool) -> None:
+        snap["result"] = self._copy_result()
+        if reconcile:
+            _reconcile_usage(self.id, snap)
+        if self.bank is not None:
+            # 1.6.013: também os [T#] que os blocos e as sínteses citam (conferidos fora do banco)
+            snap["result"]["citations"] = self.bank.export(self.bank.cited | ids_in(snap["result"]))
+
+    def snapshot(self, full: bool = True, *, reconcile: bool = True) -> dict[str, Any]:
+        with self.cond:
+            snap = self._snapshot_header()
         if full:
-            snap["result"] = self._copy_result()
-            if reconcile:
-                _reconcile_usage(self.id, snap)
-            if self.bank is not None:
-                # 1.6.013: também os [T#] que os blocos e as sínteses citam (conferidos fora do banco)
-                snap["result"]["citations"] = self.bank.export(self.bank.cited | ids_in(snap["result"]))
+            self._add_snapshot_result(snap, reconcile)
         return snap
+
+    def event_state(self) -> tuple[int, int, str]:
+        with self.cond:
+            return self.version, self.result_version, self.status
 
     def snapshot_json(self, full: bool = True) -> str:
         """O snapshot serializado para o SSE, reaproveitado enquanto a versão não muda (1.5.034: cada cliente — várias
         abas, a reconexão — copiava e serializava o resultado inteiro, de centenas de KB, a cada mudança)."""
         # o status entra na chave: o fim da pesquisa muda o status antes de subir a versão (_run)
-        sig = (self.version, self.result_version, self.status, self.queued)
-        with self._json_lock:
-            hit = self._json_memo.get(full)
-            if hit and hit[0] == sig:
-                return hit[1]
-        text = json.dumps(self.snapshot(full=full), ensure_ascii=False)
+        with self.cond:
+            sig = (self.version, self.result_version, self.status, self.queued)
+            with self._json_lock:
+                hit = self._json_memo.get(full)
+                if hit and hit[0] == sig:
+                    return hit[1]
+            snap = self._snapshot_header()
+        if full:
+            self._add_snapshot_result(snap, reconcile=True)
+        text = json.dumps(snap, ensure_ascii=False)
         with self._json_lock:
             self._json_memo[full] = (sig, text)
         return text

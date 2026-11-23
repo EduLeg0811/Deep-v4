@@ -59,3 +59,19 @@ def test_saver_rebuilds_report_from_fresh_data(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "_refresh_outputs", lambda jid, data, graph, **k: seen.update(k))
     save({"nodes": []})
     assert seen == {"reload": True}
+
+
+def test_graph_job_libera_concluidos_e_retencao_de_erro_expira(monkeypatch):
+    from app import graph
+
+    monkeypatch.setattr(graph, "GRAPH_JOBS", {})
+    state = {"status": "running"}
+    graph.GRAPH_JOBS["ok"] = state
+    graph._finish_graph_job("ok", state)
+    assert graph.graph_job_status("ok") is None
+
+    graph.GRAPH_JOBS["falha"] = state = {"status": "running"}
+    graph._finish_graph_job("falha", state, ValueError("sem dados"))
+    assert graph.graph_job_status("falha") == {"status": "error", "error": "sem dados"}
+    state["_expires"] = graph.time.monotonic() - 1
+    assert graph.graph_job_status("falha") is None

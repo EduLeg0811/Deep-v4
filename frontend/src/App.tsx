@@ -1,15 +1,13 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Loader2, PanelLeftOpen, RotateCcw, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Composer } from "./components/Composer";
-import { CorpusClustersView } from "./components/CorpusClustersView";
 import { TermChoice } from "./components/TermChoice";
 import { FieldChoice, FieldModels } from "./components/FieldChoice";
 import { TermMatch } from "./components/TermMatch";
 import { DRAWER_LINGER_MS, Drawer, DrawerTrigger, drawerStatus } from "./components/Drawer";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Results } from "./components/Results";
-import { SettingsPanel } from "./components/SettingsPanel";
 import { Sidebar, type SidebarTab } from "./components/Sidebar";
 import { cx, Markdown } from "./components/ui";
 import { DEFAULT_TYPO, sanitizeTypo, ViewToolbar, type Typography } from "./components/ViewToolbar";
@@ -18,6 +16,9 @@ import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
 import { CORPUS_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadSettings, roleValues, useStoredState } from "./lib/settings";
 import { usePorteira } from "./lib/usePorteira";
 import type { GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
+
+const CorpusClustersView = lazy(() => import("./components/CorpusClustersView").then((m) => ({ default: m.CorpusClustersView })));
+const SettingsPanel = lazy(() => import("./components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
 
 /** Larguras da coluna dos resultados, da central até a total. */
 const WIDTH_CLASSES = ["max-w-5xl", "max-w-6xl", "max-w-7xl", "max-w-[100rem]", "max-w-[120rem]", "max-w-none 2xl:px-14"];
@@ -347,10 +348,12 @@ export default function App() {
               onResearchMode={(mode) => { clearForOpen(); setResearchMode(mode); setSourcesTouched(false); }}
               settingsPanel={
                 <ErrorBoundary label="os Ajustes">
-                  <SettingsPanel key={researchMode} options={options} settings={settings} setSettings={setSettings}
-                    defaults={researchMode === "corpus" ? CORPUS_SETTINGS : DEFAULT_SETTINGS}
-                    advanced={advancedMode} onAdvanced={chooseMode}
-                    onRestore={() => setSourcesTouched(false)} />
+                  <Suspense fallback={<p role="status" className="px-4 py-3 text-xs text-muted">Carregando ajustes…</p>}>
+                    <SettingsPanel key={researchMode} options={options} settings={settings} setSettings={setSettings}
+                      defaults={researchMode === "corpus" ? CORPUS_SETTINGS : DEFAULT_SETTINGS}
+                      advanced={advancedMode} onAdvanced={chooseMode}
+                      onRestore={() => setSourcesTouched(false)} />
+                  </Suspense>
                 </ErrorBoundary>
               }
               items={history}
@@ -402,7 +405,9 @@ export default function App() {
         <AnimatePresence mode="wait">
           {sideTab === "corpus" ? (
             <ErrorBoundary label="o Mapa do Corpus">
-              <CorpusClustersView key="corpus-clusters" sources={options?.sources ?? []} onBack={() => setSideTab("pesquisas")} />
+              <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando mapa do corpus…</p>}>
+                <CorpusClustersView key="corpus-clusters" sources={options?.sources ?? []} onBack={() => setSideTab("pesquisas")} />
+              </Suspense>
             </ErrorBoundary>
           ) : field ? (
             <FieldChoice key={`field-${field.seq}`} term={field.term} sources={field.sources} cache={settings.llmCache !== false}

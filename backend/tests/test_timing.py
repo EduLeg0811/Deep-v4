@@ -1,5 +1,7 @@
 """Tempos do Painel e da Decisions API, e o ajuste próprio da compreensão."""
+import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from app import mainserver as ms
 from app import pipeline
@@ -67,3 +69,33 @@ def test_andamento_so_na_etapa_em_curso_e_some_ao_terminar():
     job.step("modulos", "done")
     s = next(s for s in job.snapshot()["steps"] if s["id"] == "modulos")
     assert "progress" not in s and "startedAt" not in s
+
+
+def test_snapshot_sse_durante_atualizacoes_de_etapas():
+    job = pipeline.Job("Proéxis", {})
+
+    def update():
+        for _ in range(100):
+            job.step("modulos", "running")
+            job.estimate("modulos", 0.2, 1000)
+            job.progress("modulos", 0.6)
+            job.detail("modulos", "em andamento")
+            job.ended("modulos")
+            job.step("modulos", "done")
+
+    def read():
+        previous = -1
+        for _ in range(100):
+            snap = json.loads(job.snapshot_json(full=False))
+            step = next(s for s in snap["steps"] if s["id"] == "modulos")
+            assert snap["version"] >= previous
+            previous = snap["version"]
+            if step["status"] == "running":
+                assert "startedAt" in step
+            else:
+                assert {"estimate", "progress", "startedAt"}.isdisjoint(step)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        tasks = [pool.submit(work) for work in (update, read, read)]
+        for task in tasks:
+            task.result()

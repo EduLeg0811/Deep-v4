@@ -1,5 +1,7 @@
 """Ciclo de vida de uma pesquisa (sem rede): concluída sai da memória e fica no disco (B2);
 cancelada descarta as tarefas que ainda não começaram (B3)."""
+import asyncio
+import json
 import threading
 import time
 
@@ -60,8 +62,8 @@ def test_snapshot_serializado_e_reaproveitado_ate_mudar():
 
     job = pipeline.Job("proéxis", {})
     calls = []
-    real = job.snapshot
-    job.snapshot = lambda full=True: calls.append(full) or real(full)
+    real = job._add_snapshot_result
+    job._add_snapshot_result = lambda snap, reconcile: calls.append(reconcile) or real(snap, reconcile)
     a = job.snapshot_json(True)
     assert job.snapshot_json(True) is a and calls == [True]
     job.status = "done"  # o fim muda o status antes de subir a versão
@@ -69,6 +71,35 @@ def test_snapshot_serializado_e_reaproveitado_ate_mudar():
     job.touch_result()
     job.snapshot_json(True)
     assert len(calls) == 3
+
+
+def test_sse_entrega_resultado_se_pesquisa_terminar_durante_evento_de_etapas(monkeypatch):
+    from app.main import events
+
+    job = pipeline.Job("Proéxis", {})
+    monkeypatch.setitem(pipeline.JOBS, job.id, job)
+    original = job.snapshot_json
+
+    def snapshot(full=True):
+        if not full:
+            with job.cond:
+                job.result["ready"] = True
+                job.status = "done"
+                job.touch_result()
+        return original(full)
+
+    monkeypatch.setattr(job, "snapshot_json", snapshot)
+
+    async def consume():
+        stream = (await events(job.id)).body_iterator
+        assert (await anext(stream)).startswith("data: ")
+        job.detail("modulos", "processando")
+        assert (await anext(stream)).startswith("event: steps\n")
+        terminal = json.loads((await anext(stream)).removeprefix("data: "))
+        assert terminal["status"] == "done" and terminal["result"]["ready"]
+        assert [event async for event in stream] == []
+
+    asyncio.run(consume())
 
 
 def test_pesquisa_nao_gravada_sai_da_memoria_depois_de_uma_hora():

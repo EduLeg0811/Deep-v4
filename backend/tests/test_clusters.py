@@ -110,6 +110,26 @@ def test_capitulo_inteiro_nao_vira_megabloco_e_pula_divisor_e_biblio(tmp_path, m
     assert "contextRows" not in items[1]
 
 
+def test_clusters_propaga_contexto_para_decisions(monkeypatch):
+    from contextvars import ContextVar
+
+    marker = ContextVar("cluster_context", default=None)
+    marker.set("pesquisa")
+    rows = [
+        {"paragraph": 1, "title": "01. CAP", "text": "**Premissa.** Texto A completo."},
+        {"paragraph": 2, "title": "01. CAP", "text": "**Desdobramento.** Texto B continua o raciocínio."},
+    ]
+    values = []
+
+    def decide(inp, questions, **kwargs):
+        values.append(marker.get())
+        return [{"name": q["name"], "probability": 0.8} for q in questions]
+
+    monkeypatch.setattr(clusters.ms, "decide", decide)
+    clusters.analyze_source("hsp", rows, {**clusters.DEFAULT_CONFIG, "useAi": True, "aiMode": "all"})
+    assert values == ["pesquisa"]
+
+
 def test_decisions_api_build_citacao_e_rotas_api(tmp_path, monkeypatch):
     monkeypatch.setenv("DEEPRESEARCH_CLUSTERS_PATH", str(tmp_path / "links.json"))
     clusters.invalidate_cache()
