@@ -7,10 +7,10 @@ import os
 from concurrent.futures import Future
 from typing import Any
 
-from . import __version__, corpus_sense, glossary, orchestrator
+from . import __version__, acepcao, corpus_integrity, corpus_sense, glossary, orchestrator
 from . import mainserver as ms
 from .rerank import sense_input
-from .run_common import bank_entries, definologia_entry, glossary_primary, log, one_encyclopedia
+from .run_common import bank_entries, definologia_entry, glossary_primary, log
 from .encyclopedia import ec_index
 from .steps import _find_definologia
 from .textutil import norm, plain
@@ -82,7 +82,12 @@ class ContextSteps:
 
     def works(self) -> list[str]:
         """O escopo de obras da pesquisa, o mesmo em todas as etapas (A18): as escolhidas, com uma Enciclopédia só
-        (`selected`); vazio quando o usuário não escolheu (todas)."""
+        (`selected`); vazio quando o usuário não escolheu (todas) ou quando a seleção explícita é vazia."""
+        scope = getattr(self, "scope_info", None)
+        if scope is not None:
+            if scope.get("explicitEmpty"):
+                return []
+            return list(self.selected) if scope.get("origin") == "settings" else []
         return list(self.selected) if self.st.get("sources") else []
 
 
@@ -92,16 +97,46 @@ class ContextSteps:
         health = ms.health()
         self.sources = sources = ms.lexical_sources()
         self.label_by_index = {s["indexId"]: s["label"] for s in sources}
-        self.selected = one_encyclopedia(self.st.get("sources") or [s["indexId"] for s in sources])
-        catalog = [{k: s[k] for k in ("indexId", "fileStem", "recordCount") if k in s}
-                   for s in sorted(sources, key=lambda s: s["indexId"]) if s["indexId"] in self.selected]
-        r["provenance"] = {
+        self.scope_info = acepcao.resolve_scope(self.st, available=[s["indexId"] for s in sources])
+        self.selected = list(self.scope_info["sources"])
+        try:
+            sem_all = ms.semantic_indexes()
+        except Exception:  # noqa: BLE001 — índice semântico pode estar ausente ou desligado
+            sem_all = []
+        selected_set = set(self.selected)
+        catalog = [
+            {k: s[k] for k in ("indexId", "fileStem", "recordCount", "sourceRevision", "revision",
+                               "manifestRevision", "edition") if k in s and s[k] is not None}
+            for s in sorted(sources, key=lambda s: s["indexId"]) if s["indexId"] in selected_set
+        ]
+        sem_catalog = [
+            {k: s[k] for k in ("indexId", "sourceRevision", "revision", "manifestRevision",
+                               "fingerprint", "sourceRows") if k in s and s[k] is not None}
+            for s in sorted(sem_all, key=lambda s: str(s.get("indexId") or ""))
+            if str(s.get("indexId") or "").strip().lower() in selected_set
+        ]
+        top_rev = (health or {}).get("corpusRevision") or os.getenv("DEEPRESEARCH_CORPUS_REVISION") or None
+        prov: dict[str, Any] = {
             "version": __version__,
             "mainServerVersion": (health or {}).get("version"),
-            "corpusRevision": (health or {}).get("corpusRevision") or os.getenv("DEEPRESEARCH_CORPUS_REVISION"),
-            "catalogFingerprint": hashlib.sha256(json.dumps(catalog, sort_keys=True).encode()).hexdigest(),
+            "corpusRevision": top_rev,
+            "catalogFingerprint": hashlib.sha256(json.dumps(
+                [{k: c[k] for k in ("indexId", "fileStem", "recordCount") if k in c} for c in catalog],
+                sort_keys=True,
+            ).encode()).hexdigest(),
             "sources": catalog,
         }
+        if sem_catalog:
+            prov["semanticIndexes"] = sem_catalog
+        rev_info = corpus_integrity.revision_details(prov)
+        if rev_info["distinct"]:
+            if len(rev_info["distinct"]) == 1 and not prov.get("corpusRevision"):
+                prov["corpusRevision"] = rev_info["distinct"][0]
+            elif len(rev_info["distinct"]) > 1:
+                prov["corpusRevisions"] = rev_info["distinct"]
+        r["provenance"] = prov
+        r["scope"] = {"sources": list(self.selected), "explicitEmpty": bool(self.scope_info["explicitEmpty"])}
+        r["acepcoes"] = acepcao.concept_senses(list(self.parts or [term]), self.st, main_term=term)
 
         if self.corpus_only:
             def corpus_context() -> str:

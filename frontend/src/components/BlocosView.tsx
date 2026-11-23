@@ -48,6 +48,9 @@ function ItemRow({ it, onResearch }: { it: BlocoItem; onResearch?: (t: string) =
         {it.fronteira && (  // fase 7: a conferência de fronteira o vê como de outro bloco
           <span className="ml-1.5 text-[10.5px] text-muted italic" title={`A conferência o vê como do bloco «${it.fronteira}».`}>fronteira?</span>
         )}
+        {it.sustentacao === "indisponivel" && (
+          <span className="ml-1.5 text-[10.5px] text-muted italic" title="A verificação de sustentação deste item ficou indisponível.">apoio indisponível</span>
+        )}
         {": "}
         <InlineCorpus text={it.texto} onResearch={onResearch} />
       </span>
@@ -67,7 +70,14 @@ export function BlocoSection({ bloco, nome, withSintese, onResearch, bare }: {
   /** 1.6.009: o bloco é o próprio card (o nome já está no título): sem o cabeçalho, só as marcas. */
   bare?: boolean;
 }) {
-  const groups = groupItems(bloco.itens);
+  const isDefinologia = bloco.bloco === "definologia";
+  const nucleares = isDefinologia
+    ? bloco.itens.filter((it) => it.enquadramento !== "complementar" && !it.fronteira)
+    : bloco.itens;
+  const complementares = isDefinologia
+    ? bloco.itens.filter((it) => it.enquadramento === "complementar" || !!it.fronteira)
+    : [];
+  const groups = groupItems(nucleares);
   const faltam = bloco.meta?.conferenciaIncompleta;
   if (bloco.markdown?.trim()) {  // fase 6d: língua e apoio (sem itens nem citações), o texto do card de hoje
     return (
@@ -97,6 +107,14 @@ export function BlocoSection({ bloco, nome, withSintese, onResearch, bare }: {
             </ul>
           </div>
         ))}
+        {complementares.length > 0 && (
+          <div className="pt-1">
+            <p className="mb-1 text-[11.5px] font-medium text-ink-soft">Aspectos complementares</p>
+            <ul className="space-y-1.5">
+              {complementares.map((it, i) => <ItemRow key={`comp-${i}`} it={it} onResearch={onResearch} />)}
+            </ul>
+          </div>
+        )}
       </div>
     </section>
   );

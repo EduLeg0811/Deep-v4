@@ -465,11 +465,24 @@ def _cover(rep: Report, snapshot: dict[str, Any], term: str) -> None:
     sources = [s["label"] for s in lexical.get("sources") or []]
     llm = res.get("llm") or {}
     multi = res.get("multi") or {}
+    from . import acepcao, corpus_integrity
+
+    main_term = snapshot.get("term") or term
+    concept_names = list(multi.get("parts") or [main_term])
+    sense_rows = []
+    for c_name in concept_names:
+        chosen = acepcao.resolved_sense(c_name, st, main_term=main_term, result=res)
+        if chosen:
+            sense_rows.append(f"{c_name}: {chosen}" if len(concept_names) > 1 else chosen)
+    sense_label = "; ".join(sense_rows)
+    corpus_rev = corpus_integrity.format_revision(res)
     rows = [
-        ("Termo de entrada", snapshot.get("term") or term),
+        ("Termo de entrada", main_term),
         ("Consulta léxica", lexical.get("query") or snapshot.get("query") or ""),
+        ("Acepção estudada", sense_label) if sense_label else None,
         ("Conceitos", " e ".join(multi["parts"]) + (" (cada um e a relação)" if multi.get("mode") == "each" else " (só a relação)"))
         if multi.get("parts") else None,
+        ("Revisão do corpus", corpus_rev),
         ("Pesquisa feita em", created),
         ("Caderno gerado em", datetime.now().strftime("%d/%m/%Y, %H:%M")),
         ("Tipo de pesquisa", SEARCH_PT.get(st.get("searchType") or "", st.get("searchType") or "")),

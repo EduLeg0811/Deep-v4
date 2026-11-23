@@ -41,6 +41,7 @@ import { GlossaryDefinitionCard, LiteralPill, RelationDefinitionCard, unlabeled 
 import { InlineCorpus } from "../lib/text";
 import { ResultsHeader } from "./results/Header";
 import { TAB_OFF_MSG, TabBar, tabOff, type TabSpec } from "./results/TabBar";
+import { REGISTRY_OWN_TONE, REGISTRY_STEPS, tabAllowedInMode, tabUsesCitePane } from "./results/tabsRegistry";
 import { partOf } from "../lib/conceito";
 import { ALL_TABS, BLOCO_CARDS, OLD_TAB_IDS, tabOn } from "../lib/tabs";
 import { api } from "../lib/api";
@@ -63,12 +64,8 @@ const ResearchBotPane = lazy(() => import("./bot/ResearchBotPane").then((m) => (
 const EMPTY_RESULT: ResearchResult = { modules: {} };
 // abas cujos cards têm regra própria de cores (cada obra, cada verbete, cada pensata)
 // 1.5.004: a etapa de que cada aba depende (a aba vazia por erro da etapa diz que ela falhou)
-const TAB_STEPS: Partial<Record<Tab, string>> = { lexica: "lexica", semantica: "semantica", neo: "neologia",
-  ...Object.fromEntries(BLOCO_TABS.map((t) => [t, "blocos"])), dimensoes: "blocos", verbetes: "vitrines", pensatas: "vitrines", grafo: "grafo", base: "canonica" };
-const OWN_TONE_TABS: Tab[] = ["lexica", "expandida", "semantica", "verbetes", "pensatas", "formas"];
-// abas cujo texto cita o corpus [T#]: o trecho clicado abre no painel de citações (nas outras, numa janela junto à marca);
-// a Terminologia é análise linguística, sem citações
-const CITE_TABS: Tab[] = ["tec", "mapa", ...BLOCO_TABS, "dimensoes", "interrelacoes", "neo"];
+const TAB_STEPS = REGISTRY_STEPS;
+const OWN_TONE_TABS: Tab[] = REGISTRY_OWN_TONE;
 // 1.6.009: o ícone de cada aba de card dos blocos
 const BLOCO_ICONS: Record<BlocoTab, typeof Brain> = { sintese: Brain, tipos_limites: Split, funcionamento: Cog, manifestacao: Eye,
   consciencia: UserRound, pratica: Hammer, valores: Scale, campos_blocos: LayoutGrid };
@@ -122,8 +119,9 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     setCite(null);
     setNeoHitsAt((cur) => (cur?.rid === research.id && cur.spec.id === spec.id ? null : { rid: research.id, spec }));
   }, [research.id]);
+  const navMode = corpus ? "corpus" : "deep";
   const corpusSemantic = corpus && tab === "semantica";
-  const citeTab = CITE_TABS.includes(tab) || corpusSemantic || tab === "caderno";
+  const citeTab = tabUsesCitePane(tab, navMode);
   // o item das listas (Busca léxica, Busca semântica, Verbetes, Pensatas) aberto no painel lateral, cada aba com o seu
   // (outra pesquisa os fecha)
   const [reading, setReading] = useState<{ rid: string; open: Partial<Record<Tab, string>> }>({ rid: research.id, open: {} });
@@ -275,11 +273,13 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     : !isBlocoTab(id) || id === "sintese" ? undefined
     : cardsOn.length && !cardsOn.includes(id) ? "Card desligado nesta pesquisa (Ajustes › Blocos)"
       : sel === REL ? REL_ONLY_SYNTH : undefined;
-  const visibleTabs = corpus ? tabsAll.filter(({ id }) => (
-    id === "caderno" || id === "relatorio" || id === "semantica"
-    || (id === "lexica" && research.settings.searchType !== "semantic")
-    || ((id === "verbetes" || id === "pensatas") && tabOn(id, research.settings))
-  )) : tabsAll;
+  const visibleTabs = tabsAll.filter(({ id }) => {
+    if (!tabAllowedInMode(id, navMode)) return false;
+    if (!corpus) return true;
+    if (id === "lexica") return research.settings.searchType !== "semantic";
+    if (id === "verbetes" || id === "pensatas") return tabOn(id, research.settings);
+    return true;
+  });
   const tabs: TabSpec[] = visibleTabs.map((t) => ({ ...t, off: blocoOff(t.id) ?? tabOff(t, {
     running,
     disabled,

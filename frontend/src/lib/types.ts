@@ -641,7 +641,7 @@ export interface SenseInfo {
 
 /** ADR 0004, fase 4: um item de bloco (citações já conferidas). */
 /** `fronteira` (fase 7): o bloco a que a conferência diz que o item pertence, quando não é o dele. */
-export interface BlocoItem { titulo: string; texto: string; tipo: "definicao" | "descricao" | "orientacao" | "interpretacao"; citacoes: string[]; rotulo?: string; origem: string; fronteira?: string }
+export interface BlocoItem { titulo: string; texto: string; tipo: "definicao" | "descricao" | "orientacao" | "interpretacao"; citacoes: string[]; rotulo?: string; origem: string; fronteira?: string; enquadramento?: "nuclear" | "complementar"; sustentacao?: "conferida" | "parcial" | "indisponivel" }
 /** Um bloco de conteúdo de um conceito (`result.blocos[conceito][bloco]`). */
 /** `tipo` «lingua»/«apoio» (fase 6d): o texto vem em `markdown`, sem itens nem citações. */
 export interface Bloco { bloco: string; nome: string; itens: BlocoItem[]; sintese?: string; base: string[]; fraca: boolean; origens: string[]; tipo?: "conteudo" | "lingua" | "apoio"; markdown?: string; meta?: { vazio?: string; pertinencia?: number; portao?: number; refeito?: string; reprovado?: boolean; conferenciaIncompleta?: string[]; [k: string]: unknown } }
@@ -658,9 +658,12 @@ export interface Arranjos {
 export interface TechniqueInventory {
   term: string;
   acepcao: string;
+  acepcaoInformada?: boolean;
   sources: string[];
   state: "parcial" | "concluido";
   tecVersion: string | null;
+  corpusRevision?: string | null;
+  corpusRevisionLabel?: string;
   limit: string;
   examined: number;
   pending: number;
@@ -675,7 +678,7 @@ export interface TechniqueInventory {
     procedimento: string;
     evidencias: {
       citation: string; excerto: string; source: string; indexId: string; row: number;
-      tec: { funcao: string; excerto: string; incerto: boolean }[];
+      tec: { funcao: string; excerto: string; incerto: boolean; estado?: "conferida" | "incerta" | "indisponivel" }[];
       nomesEquivalentes?: { nome: string; excerto: string }[];
     }[];
   }[];
@@ -703,8 +706,20 @@ export interface ResearchComparisonItem {
 }
 
 export interface ResearchResult {
+  provenance?: {
+    version?: string;
+    mainServerVersion?: string | null;
+    corpusRevision?: string | null;
+    corpusRevisions?: string[];
+    catalogFingerprint?: string;
+    sources?: { indexId: string; fileStem?: string; recordCount?: number; sourceRevision?: string; edition?: string }[];
+    semanticIndexes?: { indexId: string; sourceRevision?: string; fingerprint?: string; sourceRows?: number }[];
+  };
+  scope?: { sources: string[]; explicitEmpty?: boolean };
+  acepcoes?: Record<string, { acepcao: string | null; outras?: string[] }>;
   inventarios?: Record<string, TechniqueInventory>;
-  definitionsPreview?: Record<string, { text: string; origin: "corpus" | "bloco" }>;
+  inventariosHistorico?: Record<string, TechniqueInventory[]>;
+  definitionsPreview?: Record<string, { text: string; origin: "corpus" | "bloco"; provisional?: boolean }>;
   /** ADR 0004, fases 4 e 5: os blocos de cada conceito e as sínteses dos cards. */
   blocos?: Record<string, Record<string, Bloco>>;
   /** A ficha do trecho de cada conceito (até a 1.5.052, `sombra`; o servidor migra na leitura, backend schema.py); a

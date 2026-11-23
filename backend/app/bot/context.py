@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 
-from .. import clusters, mainserver as ms, pipeline
+from .. import acepcao, clusters, mainserver as ms, pipeline, schema
 from ..catalogo import POR_ID
 from ..citations import CITE_RE
 from ..textutil import norm, plain
@@ -123,8 +123,14 @@ def build_session_context(research_ids: list[str]) -> SessionContext:
 
         # Prefixo estático estruturado da pesquisa (síntese + blocos conferidos + relação/foco)
         lines: list[str] = [f"## Pesquisa: {term}"]
-        if st.get("acepcao"):
-            lines.append(f"Acepção estudada: {st['acepcao']}")
+        concept_names = [c_term for c_term, _ in schema.conceitos(res, term)]
+        senses_lines = []
+        for c_term in concept_names:
+            chosen = acepcao.resolved_sense(c_term, st, main_term=term, result=res)
+            if chosen:
+                senses_lines.append(f"{c_term}: {chosen}" if len(concept_names) > 1 else chosen)
+        if senses_lines:
+            lines.append("Acepção estudada: " + "; ".join(senses_lines))
         sinteses = res.get("sinteses") or {}
         for concept, smap in sinteses.items():
             if not isinstance(smap, dict):

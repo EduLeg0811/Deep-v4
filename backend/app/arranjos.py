@@ -344,9 +344,24 @@ def markdown(card: CardReceita, blocos: dict[str, Any], sint: dict[str, Any] | N
             continue
         if blk.get("sintese") and not (sint and sint.get("texto")):
             out.append(blk["sintese"])
-        for it in its:
+
+        def _fmt_item(it: dict[str, Any]) -> str:
             rot = f" ({it['rotulo']})" if it.get("rotulo") and it["rotulo"].lower() != it["titulo"].lower() else ""
-            out.append(f"- **{it['titulo']}**{rot}: {it['texto']}")
+            unavail = " *(apoio indisponível)*" if it.get("sustentacao") == "indisponivel" else ""
+            return f"- **{it['titulo']}**{rot}: {it['texto']}{unavail}"
+
+        if b == "definologia":
+            nucleares = [it for it in its if it.get("enquadramento") != "complementar" and not it.get("fronteira")]
+            complementares = [it for it in its if it not in nucleares]
+            for it in nucleares:
+                out.append(_fmt_item(it))
+            if complementares:
+                out.append("#### Aspectos complementares")
+                for it in complementares:
+                    out.append(_fmt_item(it))
+        else:
+            for it in its:
+                out.append(_fmt_item(it))
     return "\n\n".join(out).strip()
 
 
@@ -450,7 +465,7 @@ def _gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
     store = res.setdefault("blocos", {}).setdefault(term, {})
     lente = str((store.get("definologia") or {}).get("sintese") or "")
     out = bloco.produce_new(term, sense, rows, texts, st, ids=ids, pertinente=False, lente=lente,
-                            lentes=lenses, principal=principal)
+                            lentes=lenses, principal=principal, main_term=data.get("term"))
     for bid, b in out["blocos"].items():
         merge_bloco(store, bid, b)
     from . import conferencia  # fase 7: os blocos gerados agora passam pela mesma conferência

@@ -6,7 +6,8 @@ import type { ViewMode } from "../../lib/viewMode";
 import type { GraphWatchState } from "../../lib/types";
 import { cx } from "../ui";
 import { ViewModeSelect } from "../ViewMode";
-import { BLOCO_TABS, type Tab } from "./shared";
+import { type Tab } from "./shared";
+import { REGISTRY_COUNTED, REGISTRY_GROUPS } from "./tabsRegistry";
 
 export interface TabSpec {
   id: Tab;
@@ -18,20 +19,12 @@ export interface TabSpec {
   off?: string;
 }
 
-// as abas cujo número diz se há material (as outras, como a Visão geral e o Relatório, sempre têm o que mostrar)
-const COUNTED: Tab[] = [...BLOCO_TABS, "dimensoes", "terminologia", "neo", "interrelacoes", "lexica", "expandida", "semantica", "verbetes",
-  "pensatas", "base"];
+// as abas cujo número diz se há material (derivado do registro único em tabsRegistry.ts)
+const COUNTED: Tab[] = REGISTRY_COUNTED;
 
 /** 1.6.008: os grupos da barra, na ordem do pipeline (das bases ao que se entrega). A 1ª linha mostra os grupos; a 2ª, as
  *  abas do grupo escolhido. Aba fora de todo grupo não aparece: toda aba nova entra num deles. */
-export const TAB_GROUPS: { id: string; label: string; tabs: Tab[] }[] = [
-  { id: "bases", label: "Bases", tabs: ["geral", "lexica", "expandida", "semantica", "base"] },
-  { id: "termo", label: "Termo", tabs: ["formas", "terminologia", "grafo"] },
-  { id: "verpon", label: "Verpon", tabs: ["neo"] },
-  { id: "vitrines", label: "Vitrines", tabs: ["verbetes", "pensatas"] },
-  { id: "blocos", label: "Blocos", tabs: [...BLOCO_TABS, "dimensoes", "interrelacoes"] },
-  { id: "saida", label: "Saída", tabs: ["mapa", "tec", "relatorio", "caderno"] },
-];
+export const TAB_GROUPS: { id: string; label: string; tabs: Tab[] }[] = REGISTRY_GROUPS;
 
 /** O grupo de uma aba. */
 export function groupOf(tab: Tab): string | undefined {

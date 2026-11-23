@@ -163,11 +163,11 @@ export const api = {
     fetch(`/api/bot/sessions/${id}/editorial`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
     }).then((r) => json<{ status: string; reviews?: { note: string }[] }>(r)),
-  advanceTechniqueInventory: (id: string, term: string, tec: boolean) =>
+  advanceTechniqueInventory: (id: string, term: string, tec: boolean, restart = false) =>
     fetch(`/api/research/${id}/inventario/tecnicas`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ term, tec }),
+      body: JSON.stringify({ term, tec, restart }),
     }).then((r) => json<{ inventory: TechniqueInventory; citations: Citation[] }>(r)),
   /** ADR 0004, fase 6c: os blocos de um conceito redigidos sob demanda (e as sínteses refeitas). */
   gerarBlocos: (id: string, term: string, blocos: string[]) =>

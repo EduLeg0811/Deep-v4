@@ -20,21 +20,27 @@ export function TechniqueInventoryView({ research, onInventory }: {
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [conflict, setConflict] = useState(false);
   const addCitations = useAddCitations();
   const inv = inventories[term];
   const more = !inv || inv.batches.length < inv.batchCount;
   const pages = Math.ceil((inv?.itens.length ?? 0) / PAGE_SIZE);
 
-  async function advance() {
+  async function advance(restart = false) {
     setBusy(true);
     setError("");
+    setConflict(false);
     try {
-      const response = await api.advanceTechniqueInventory(research.id, term, inv ? !!inv.tecVersion : tec);
+      const response = await api.advanceTechniqueInventory(research.id, term, inv && !restart ? !!inv.tecVersion : tec, restart);
       addCitations?.(response.citations);
       setInventories((current) => ({ ...current, [term]: response.inventory }));
       onInventory(response.inventory);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes("inventory_identity_conflict") || msg.includes("identidade diferente")) {
+        setConflict(true);
+      }
+      setError(msg);
     } finally {
       setBusy(false);
     }
@@ -62,7 +68,16 @@ export function TechniqueInventoryView({ research, onInventory }: {
           {busy ? "Lendo lote…" : inv ? "Ler próximo lote" : "Começar levantamento"}
         </button>}
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-[var(--tone-rose-fg)]">{error}</p>}
+      {error && (
+        <div role="alert" className="mt-2 space-y-2 text-sm text-[var(--tone-rose-fg)]">
+          <p>{error}</p>
+          {conflict && (
+            <button type="button" className={action} disabled={busy} onClick={() => void advance(true)}>
+              Iniciar nova versão (preservando a anterior)
+            </button>
+          )}
+        </div>
+      )}
       {inv && (
         <>
           <div role="status" className="mt-3 space-y-1 text-sm text-muted">
@@ -88,7 +103,11 @@ export function TechniqueInventoryView({ research, onInventory }: {
                     {ref.nomesEquivalentes?.map((alias, i) => <p key={i}>Nome equivalente: {alias.nome} · {alias.excerto}</p>)}
                     {ref.tec.length > 0 && (
                       <ul className="mt-1 text-xs">
-                        {ref.tec.map((label, i) => <li key={i}>{label.funcao}{label.incerto ? " (incerta)" : ""} · {label.excerto}</li>)}
+                        {ref.tec.map((label, i) => {
+                          const state = label.estado ?? (label.incerto ? "incerta" : "conferida");
+                          const suffix = state === "indisponivel" ? " (verificação indisponível)" : state === "incerta" ? " (incerta)" : "";
+                          return <li key={i}>{label.funcao}{suffix} · {label.excerto}</li>;
+                        })}
                       </ul>
                     )}
                   </div>

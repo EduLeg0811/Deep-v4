@@ -285,9 +285,12 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
         definition = deepcopy(blocks.get("definologia") or {})
         if definition.get("itens"):
             sustentacao({"definologia": definition}, ["definologia"], texts)
-            items = [it for it in definition["itens"] if it.get("sustentacao") == "conferida"]
+            items = [it for it in definition["itens"]
+                     if it.get("sustentacao") == "conferida"
+                     and it.get("enquadramento") != "complementar"
+                     and not it.get("fronteira")]
             if items and not (run.r.get("definitionsPreview") or {}).get(term):
-                run.job.publish_definition(term, items[0]["texto"], "bloco")
+                run.job.publish_definition(term, items[0]["texto"], "bloco", provisional=True)
 
     def job() -> dict[str, Any]:
         from .steps import _cache_mode
@@ -298,7 +301,7 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
             try:
                 out["blocosProducao"] = bloco.produce_new(term, sense, out["trechos"], texts, st,
                                                           lentes=lenses, principal=term == run.term,
-                                                          on_nucleo=publish_core)
+                                                          main_term=run.term, on_nucleo=publish_core)
             except Exception as exc:  # noqa: BLE001
                 log.warning("Blocos de %s indisponíveis", term, exc_info=True)
                 out["blocosProducao"] = {"erro": str(exc)[:300]}

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { groupOf, groupTabs, TAB_GROUPS, TabBar, type TabSpec } from "./TabBar";
+import { TAB_REGISTRY, tabAllowedInMode, tabUsesCitePane } from "./tabsRegistry";
 import type { Tab } from "./shared";
 
 // todas as abas de `Tab` (results/shared.tsx): uma aba fora dos grupos sumiria da barra
@@ -41,5 +42,20 @@ describe("barra em dois níveis", () => {
     expect(html).toContain(">Formas<");
     expect(html).toContain(">Terminologia<");
     expect(html).not.toContain(">Léxica<"); // de outro grupo: só na 2ª linha dele
+  });
+});
+
+describe("registro tipado de abas (tabsRegistry)", () => {
+  it("declara modos, introdução e política de citações, mantendo TEC apenas no modo profundo", () => {
+    expect(tabAllowedInMode("tec", "deep")).toBe(true);
+    expect(tabAllowedInMode("tec", "corpus")).toBe(false);
+    expect(tabUsesCitePane("tec", "deep")).toBe(true);
+    expect(tabUsesCitePane("terminologia", "deep")).toBe(false);
+    expect(tabUsesCitePane("semantica", "corpus")).toBe(true);
+    expect(tabUsesCitePane("semantica", "deep")).toBe(false);
+    for (const id of Object.keys(ALL) as Tab[]) {
+      expect(TAB_REGISTRY[id].intro.title.length).toBeGreaterThan(0);
+      expect(TAB_REGISTRY[id].intro.text.length).toBeGreaterThan(0);
+    }
   });
 });

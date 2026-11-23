@@ -9,7 +9,7 @@ import time
 from collections import Counter
 from typing import Any
 
-from . import evidence, mainserver as ms, schema
+from . import acepcao, corpus_integrity, evidence, mainserver as ms, schema
 from .config import DEFAULTS, INVENTORY_MAX_SECONDS, INVENTORY_MAX_USD, LLM_TIMEOUT, role_model, usage_cost
 from .prompts_common import _obj
 from .textutil import norm, plain
@@ -17,7 +17,47 @@ from .textutil import norm, plain
 log = logging.getLogger("deepresearch.inventario")
 
 VERSION = "tecnicas/1"
-TEC_VERSION = "tec/1"
+IDENTITY_VERSION = 2
+TEC_VERSION = "tec/2"
+TEC_STATE_LABELS = {
+    "conferida": "",
+    "incerta": " (incerta)",
+    "indisponivel": " (verificação indisponível)",
+}
+TEC_CRITERIA = (
+    " Critérios operacionais para funções TEC (classificação múltipla é permitida quando cada função tiver excerto "
+    "literal próprio; marque incerto=true em fronteira ambígua; a função não é requisito para registrar o item):\n"
+    "- definição: enuncia o que a técnica É (fórmula definitória ou gênero+diferença), não seus atributos ou efeitos.\n"
+    "- caracterização: descreve atributos, propriedades, vantagens, requisitos ou condições da técnica "
+    "(ex.: 'é prática simples e diária' = caracterização; 'é o procedimento de...' = definição).\n"
+    "- classificação: divide a técnica em tipos, modalidades ou categorias.\n"
+    "- composição: enumera partes, etapas constitutivas ou elementos que formam a técnica "
+    "(ex.: 'compreende 3 fases' = composição; 'divide-se em modalidades A e B' = classificação).\n"
+    "- relação: associa, compara ou vincula a técnica a outro conceito/fenômeno sem nexo causal explícito.\n"
+    "- causalidade: declara nexo causal explícito (causa, produz, gera, resulta em, decorre de); mera associação "
+    "ou coocorrência sem causa textual é relação, nunca causalidade.\n"
+    "- processo: descreve sequência operacional, mecanismo ou modo de execução.\n"
+    "- exemplificação: ilustra com caso particular ou situação concreta "
+    "(ex.: 'na prática, ao acordar o praticante faz X' = exemplificação; 'consiste em executar A e depois B' = processo)."
+)
+TEC_FUNCTION_DESC = {
+    "definição": "define o que a técnica é",
+    "caracterização": "descreve características, atributos ou condições da técnica",
+    "classificação": "classifica a técnica em tipos, categorias ou modalidades",
+    "composição": "descreve partes, elementos ou componentes constitutivos da técnica",
+    "relação": "estabelece relação ou associação da técnica com outro conceito sem afirmar causalidade",
+    "processo": "descreve etapas, mecanismo ou sequência operacional da técnica",
+    "causalidade": "afirma relação causal explícita (causa ou efeito) ligada à técnica",
+    "exemplificação": "apresenta um exemplo ou caso concreto de aplicação da técnica",
+}
+
+
+class InventoryIdentityConflict(ValueError):
+    """Divergência na identidade de retomada de um inventário já iniciado."""
+
+    def __init__(self, message: str, details: dict[str, Any]) -> None:
+        super().__init__(message)
+        self.details = details
 FUNCTIONS = ("definição", "caracterização", "classificação", "composição", "relação", "processo", "causalidade",
              "exemplificação")
 BATCH_BYTES = 12000  # limite conservador de entrada, com margem para instruções e saída
@@ -56,9 +96,9 @@ def _parts(result: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _sources(data: dict[str, Any]) -> list[str]:
-    saved = (data["result"].get("provenance") or {}).get("sources") or []
-    selected = [r["indexId"] for r in saved if r.get("indexId")] or (data.get("settings") or {}).get("sources")
-    return list(dict.fromkeys(s.strip().lower() for s in (selected or DEFAULTS["sources"]) if s and s != "__none__"))
+    return acepcao.resolve_scope(
+        data.get("settings"), result=data.get("result"), default_sources=list(DEFAULTS["sources"])
+    )["sources"]
 
 
 def candidates(data: dict[str, Any], term: str, *, budget: int = BATCH_BYTES) -> tuple[list[list[dict]], Counter]:
@@ -138,12 +178,9 @@ def _response_schema(tec: bool) -> dict[str, Any]:
 
 
 def _extract(batch: list[dict], *, term: str, sense: str, tec: bool, settings: dict,
-             trace: list[dict], remaining: float) -> tuple[dict[str, list[dict]], Counter]:
+             trace: list[dict], remaining: float) -> tuple[dict[str, list[dict]], Counter, list[dict[str, Any]]]:
     model, effort = role_model(settings, "secoes")
-    prompt = SYSTEM + (
-        " Registre zero ou mais funções TEC, cada uma com excerto próprio literal e indicação de incerteza. "
-        "A função não é um requisito para registrar o item." if tec else ""
-    )
+    prompt = SYSTEM + (TEC_CRITERIA if tec else "")
     base = "\n\n".join(f"<trecho id=\"{rec['id']}\">\n{rec['text']}\n</trecho>" for rec in batch)
     raw = ms.llm(prompt, f"Entrada: {term}\nAcepção: {sense}\n\n{base}", model=model, effort=effort,
                  response_schema=_response_schema(tec), max_output_tokens=OUTPUT_TOKENS, verbosity="low",
@@ -155,6 +192,7 @@ def _extract(batch: list[dict], *, term: str, sense: str, tec: bool, settings: d
         raise ValueError("Lote incompleto")
     proposal = []
     reasons: Counter[str] = Counter()
+    rejected_tec: list[dict[str, Any]] = []
     for rec in batch:
         for it in by_id[rec["id"]]:
             name, link, excerpt = (it[k].strip() for k in ("nome", "vinculo", "excerto"))
@@ -198,25 +236,92 @@ def _extract(batch: list[dict], *, term: str, sense: str, tec: bool, settings: d
                 it.setdefault("nomesEquivalentes", []).append(alias)
             else:
                 reasons["equivalencia_nao_conferida"] += 1
-    return by_id, reasons
+    if tec:
+        tec_occ = [(cid, it, label) for cid, items in by_id.items() for it in items for label in it.pop("tec", [])]
+        for items in by_id.values():
+            for it in items:
+                it["tec"] = []
+        if tec_occ:
+            tec_texts = {f"T{i}": label["excerto"] for i, (_cid, _it, label) in enumerate(tec_occ, 1)}
+            tec_inputs = [
+                (f"No excerto sobre a técnica {it['nome']}, o texto {TEC_FUNCTION_DESC[label['funcao']]} "
+                 f"(função TEC: {label['funcao']}), preservando a modalidade da fonte.", [ref])
+                for (_cid, it, label), ref in zip(tec_occ, tec_texts)
+            ]
+            tec_checks = evidence.check_texts(tec_inputs, tec_texts, implicit=True, whole=True, stage="inventario.tec")
+            for (cid, it, label), check in zip(tec_occ, tec_checks):
+                verdicts = set(check["claims"])
+                if check["text"]:
+                    state = "incerta" if label.get("incerto") or verdicts != {"integral"} else "conferida"
+                    it["tec"].append({**label, "incerto": state == "incerta", "estado": state})
+                elif verdicts & {"indisponivel", "recusado"} and not (verdicts & {"contradicao", "sem_evidencia"}):
+                    it["tec"].append({**label, "estado": "indisponivel"})
+                    reasons["tec_verificacao_indisponivel"] += 1
+                elif "incerto" in verdicts and not (verdicts & {"contradicao", "sem_evidencia"}):
+                    it["tec"].append({**label, "incerto": True, "estado": "incerta"})
+                else:
+                    reasons["tec_funcao_rejeitada"] += 1
+                    rejected_tec.append({"paragraphId": cid, "tecnica": it["nome"], "funcao": label["funcao"],
+                                         "excerto": label["excerto"], "vereditos": sorted(verdicts)})
+    return by_id, reasons, rejected_tec
 
 
-def advance(data: dict[str, Any], term: str, *, tec: bool) -> tuple[dict[str, Any], list[dict]]:
-    """Avança um lote persistível. Uma nova tentativa retoma o primeiro lote pendente."""
+def advance(data: dict[str, Any], term: str, *, tec: bool, restart: bool = False) -> tuple[dict[str, Any], list[dict]]:
+    """Avança um lote persistível. Uma nova tentativa retoma o primeiro lote pendente.
+
+    Se um levantamento já existe para `term` com identidade incompatível (acepção, escopo, revisão ou versão TEC),
+    preserva o levantamento anterior e exige `restart=True` para arquivá-lo e iniciar uma nova versão.
+    """
     res, settings = data["result"], data.get("settings") or {}
     batches, excluded = candidates(data, term)
-    provenance = res.get("provenance") or {}
-    revision = res.get("corpusRevision") or provenance.get("corpusRevision")
-    sense = (settings.get("acepcao") if norm(term) == norm(data["term"]) else None) or "acepção não informada"
+    rev_info = corpus_integrity.revision_details(res)
+    revision = rev_info["revision"]
+    revision_label = rev_info["label"]
+    resolved_sense = acepcao.resolved_sense(term, settings, main_term=data.get("term"), result=res)
+    sense = resolved_sense or "acepção não informada"
+    scope_sources = _sources(data)
+    tec_ver = TEC_VERSION if tec else None
     identities = [[(r["indexId"], r["row"], r["hash"], r["origens"]) for r in batch] for batch in batches]
-    fingerprint = _digest(json.dumps([VERSION, tec, revision, sense, identities, sorted(excluded.items())], ensure_ascii=False))
+    fingerprint = _digest(json.dumps(
+        [IDENTITY_VERSION, VERSION, tec_ver, tec, revision_label, resolved_sense, scope_sources,
+         identities, sorted(excluded.items())],
+        ensure_ascii=False,
+    ))
     inventarios = res.setdefault("inventarios", {})
     inv = inventarios.get(term)
-    if not inv or inv["fingerprint"] != fingerprint:
+    if inv and inv.get("fingerprint") != fingerprint:
+        if not restart:
+            raise InventoryIdentityConflict(
+                f"O inventário existente de «{term}» tem identidade diferente (acepção, escopo, revisão ou versão TEC). "
+                "Confirme explicitamente para iniciar uma nova versão preservando a anterior.",
+                {
+                    "code": "inventory_identity_conflict",
+                    "term": term,
+                    "existing": {
+                        "fingerprint": inv.get("fingerprint"),
+                        "acepcao": inv.get("acepcao"),
+                        "sources": inv.get("sources"),
+                        "tecVersion": inv.get("tecVersion"),
+                        "corpusRevision": inv.get("corpusRevisionLabel") or inv.get("corpusRevision"),
+                        "examined": inv.get("examined", 0),
+                    },
+                    "requested": {
+                        "fingerprint": fingerprint,
+                        "acepcao": sense,
+                        "sources": scope_sources,
+                        "tecVersion": tec_ver,
+                        "corpusRevision": revision_label,
+                    },
+                },
+            )
+        res.setdefault("inventariosHistorico", {}).setdefault(term, []).append(inv)
+        inv = None
+    if not inv:
         inv = inventarios[term] = {
-            "term": term, "acepcao": sense, "sources": _sources(data),
-            "version": VERSION, "tecVersion": TEC_VERSION if tec else None, "fingerprint": fingerprint,
-            "corpusRevision": revision, "limit": LIMIT_NOTE, "itens": [],
+            "term": term, "acepcao": sense, "acepcaoInformada": bool(resolved_sense), "sources": scope_sources,
+            "version": VERSION, "identityVersion": IDENTITY_VERSION, "tecVersion": tec_ver,
+            "fingerprint": fingerprint, "corpusRevision": revision, "corpusRevisionLabel": revision_label,
+            "limit": LIMIT_NOTE, "itens": [],
             "examined": 0, "pending": sum(map(len, batches)) + excluded["paragrafo_acima_do_orcamento"],
             "excluded": dict(excluded), "batchCount": len(batches), "batches": [], "attempts": [], "state": "parcial",
         }
@@ -238,20 +343,34 @@ def advance(data: dict[str, Any], term: str, *, tec: bool) -> tuple[dict[str, An
     inv.pop("paused", None)
     trace = ms.LocalTrace("inventario.extracao")
     attempts: list[dict[str, Any]] = []
+    decisions: list[dict[str, Any]] = []
+    rejected_tec: list[dict[str, Any]] = []
     t0 = time.perf_counter()
-    trial = {"batch": number + 1, "state": "concluido", "llm": trace}
+    trial: dict[str, Any] = {"batch": number + 1, "state": "concluido", "llm": trace}
+    prev_decisions = ms._decisions_log.get()
+    ms.track_decisions(decisions)
     try:
         with ms.capture_attempts(attempts), ms.decision_stage("inventario", budget=remaining):
-            read, reasons = _extract(batch, term=term, sense=sense, tec=tec, settings=settings, trace=trace,
-                                     remaining=remaining)
+            read, reasons, rejected_tec = _extract(batch, term=term, sense=sense, tec=tec, settings=settings,
+                                                   trace=trace, remaining=remaining)
     except Exception:  # noqa: BLE001 — um lote incompleto mantém as evidências anteriores publicadas
         log.warning("Lote %s do inventário indisponível em %s", number + 1, data.get("id"), exc_info=True)
         trial["state"] = "indisponivel"
         inv["state"] = "parcial"
-    trial.update(ms=round((time.perf_counter() - t0) * 1000),
-                 costUsd=sum(usage_cost(row["model"], row) for row in attempts
-                             if row["status"] == "paid" and row.get("model")),
-                 calls=sum(row["status"] == "started" for row in attempts))
+    finally:
+        ms._decisions_log.set(prev_decisions)
+    dec_usage = ms.decisions_usage(decisions)
+    dec_cost = usage_cost(ms.DECISIONS_MODEL, dec_usage) if dec_usage.get("calls") else 0.0
+    llm_cost = sum(usage_cost(row["model"], row) for row in attempts
+                   if row["status"] == "paid" and row.get("model"))
+    trial.update(
+        ms=round((time.perf_counter() - t0) * 1000),
+        costUsd=round(llm_cost + dec_cost, 6),
+        calls=sum(row["status"] == "started" for row in attempts) + dec_usage.get("calls", 0),
+        decisionsCalls=dec_usage.get("calls", 0),
+        decisionsCostUsd=round(dec_cost, 6),
+        **({"tecRejeitadas": rejected_tec} if rejected_tec else {}),
+    )
     inv["attempts"].append(trial)
     if trial["state"] == "indisponivel":
         return inv, []

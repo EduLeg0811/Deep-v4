@@ -205,6 +205,25 @@ def _vecs(texts: list[str]) -> np.ndarray | None:
     return m / np.where(n == 0, 1, n)
 
 
+def enquadrar_definologia(store: dict[str, Any]) -> int:
+    """Separa sustentação de enquadramento na Definologia: itens que permaneceram com marcação de `fronteira`
+    (destino indisponível, lotado ou sem confirmação editorial) ficam preservados com sua evidência como
+    `enquadramento = "complementar"`, sem perder o texto, a citação nem o estado de sustentação."""
+    defin = store.get("definologia")
+    if not isinstance(defin, dict):
+        return 0
+    complementares = 0
+    for it in defin.get("itens") or []:
+        if not isinstance(it, dict):
+            continue
+        if it.get("fronteira"):
+            it["enquadramento"] = "complementar"
+            complementares += 1
+        else:
+            it.pop("enquadramento", None)
+    return complementares
+
+
 @ms.decision_stage("conferencia.repeticao")
 def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, Any]:
     flat = [(b, it) for b in sorted(ids, key=lambda x: ORDEM.get(x, 99)) for it in store[b]["itens"]]
@@ -275,6 +294,7 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
     eligible: list[tuple[str, str, dict[str, Any]]] = []
     reg["fronteira"] = fronteira(term, store, alvo, inp, eligible=eligible)
     reg["movidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)
+    reg["definologiaComplementares"] = enquadrar_definologia(store)
     alvo = _conteudo(store, ids)
     reg["repeticao"] = repeticao(store, alvo, inp)
     alvo = _conteudo(store, alvo)
@@ -311,6 +331,7 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
             eligible = []
             reg["novaFronteira"] = fronteira(term, store, _conteudo(store, refeitos), inp, eligible=eligible)
             reg["novosMovidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)
+            reg["definologiaComplementares"] = enquadrar_definologia(store)
             todos = _conteudo(store, ids)
             reg["novaRepeticao"] = repeticao(store, todos, inp)
             revisados = _conteudo(store, refeitos)

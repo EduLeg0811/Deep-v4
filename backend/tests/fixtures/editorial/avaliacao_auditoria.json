@@ -1,0 +1,558 @@
+[
+  {
+    "id": "dr-polissemia-consciencia",
+    "split": "calibracao",
+    "modality": "deep_research",
+    "type": "polissemia",
+    "critical": true,
+    "concepts": ["Consciência"],
+    "acepcao": "o ser (conscin ou consciex)",
+    "sources": ["ec", "lo"],
+    "corpusRevision": "rev-2026-11-23",
+    "ideas": {
+      "definicao_ser": ["ec:101", "ec:102"],
+      "manifestacao_veiculos": ["ec:103"]
+    },
+    "criticalIdeas": ["definicao_ser"],
+    "forbiddenInferences": ["tratar consciência apenas como estado de lucidez"],
+    "runs": {
+      "baseline": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.029",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": ["ec:101", "ec:103", "ec:109"], "semantica": ["ec:102"]},
+          "fusion": ["ec:101", "ec:102", "ec:103", "ec:109"],
+          "canonica": ["ec:101", "ec:103", "ec:109"],
+          "baseTematica": ["ec:101", "ec:103", "ec:109"],
+          "screened": ["ec:101", "ec:103", "ec:109"],
+          "written": ["ec:101", "ec:109"],
+          "published": {
+            "afirmacoes": 3,
+            "foraAcepcao": 1,
+            "errosModalidade": 0,
+            "blocoErrado": 1,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 4200,
+          "calls": 6,
+          "tokens": 8400,
+          "costUsd": 0.042
+        }
+      ],
+      "variante": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.030-auditoria",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": ["ec:101", "ec:103", "ec:109"], "semantica": ["ec:102"]},
+          "fusion": ["ec:101", "ec:102", "ec:103"],
+          "canonica": ["ec:101", "ec:102", "ec:103"],
+          "baseTematica": ["ec:101", "ec:103"],
+          "screened": ["ec:101", "ec:103"],
+          "written": ["ec:101", "ec:103"],
+          "published": {
+            "afirmacoes": 2,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 4350,
+          "calls": 6,
+          "tokens": 8600,
+          "costUsd": 0.043
+        },
+        {
+          "cache": "quente",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.030-auditoria",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": ["ec:101", "ec:103"], "semantica": ["ec:102"]},
+          "fusion": ["ec:101", "ec:102", "ec:103"],
+          "canonica": ["ec:101", "ec:102", "ec:103"],
+          "baseTematica": ["ec:101", "ec:103"],
+          "screened": ["ec:101", "ec:103"],
+          "written": ["ec:101", "ec:103"],
+          "published": {
+            "afirmacoes": 2,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 1100,
+          "calls": 6,
+          "tokens": 8600,
+          "costUsd": 0.011
+        }
+      ]
+    }
+  },
+  {
+    "id": "dr-termo-raro-abnegacao",
+    "split": "aceite",
+    "modality": "deep_research",
+    "type": "termo_raro",
+    "critical": true,
+    "concepts": ["Abnegação Cosmovisiológica"],
+    "acepcao": "renúncia assistencial lúcida",
+    "sources": ["ec"],
+    "corpusRevision": "rev-2026-11-23",
+    "ideas": {
+      "definicao_rara": ["ec:501"]
+    },
+    "criticalIdeas": ["definicao_rara"],
+    "forbiddenInferences": ["equiparar a sacrifício religioso"],
+    "runs": {
+      "baseline": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.029",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": ["ec:501"], "semantica": []},
+          "fusion": ["ec:501"],
+          "canonica": ["ec:501"],
+          "baseTematica": ["ec:501"],
+          "screened": ["ec:501"],
+          "written": ["ec:501"],
+          "published": {
+            "afirmacoes": 1,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 2900,
+          "calls": 4,
+          "tokens": 4100,
+          "costUsd": 0.021
+        }
+      ],
+      "variante": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.030-auditoria",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": ["ec:501"], "semantica": []},
+          "fusion": ["ec:501"],
+          "canonica": ["ec:501"],
+          "baseTematica": ["ec:501"],
+          "screened": ["ec:501"],
+          "written": ["ec:501"],
+          "published": {
+            "afirmacoes": 1,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 2950,
+          "calls": 4,
+          "tokens": 4150,
+          "costUsd": 0.022
+        }
+      ]
+    }
+  },
+  {
+    "id": "dr-relacao-energossoma-psicossoma",
+    "split": "aceite",
+    "modality": "deep_research",
+    "type": "relacao",
+    "critical": true,
+    "concepts": ["Energossoma", "Psicossoma"],
+    "acepcao": "articulação entre veículos de manifestação",
+    "sources": ["ec", "lo"],
+    "corpusRevision": "rev-2026-11-23",
+    "ideas": {
+      "ligacao_holochacral": ["ec:610"],
+      "distincao_veicular": ["lo:611"]
+    },
+    "criticalIdeas": ["ligacao_holochacral"],
+    "forbiddenInferences": ["fundir energossoma e psicossoma como o mesmo veículo"],
+    "runs": {
+      "baseline": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.029",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": ["ec:610"], "semantica": ["lo:611"]},
+          "fusion": ["ec:610", "lo:611"],
+          "canonica": ["ec:610", "lo:611"],
+          "baseTematica": ["ec:610"],
+          "screened": ["ec:610"],
+          "written": ["ec:610"],
+          "published": {
+            "afirmacoes": 2,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 5100,
+          "calls": 8,
+          "tokens": 10200,
+          "costUsd": 0.052
+        }
+      ],
+      "variante": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.030-auditoria",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": ["ec:610"], "semantica": ["lo:611"]},
+          "fusion": ["ec:610", "lo:611"],
+          "canonica": ["ec:610", "lo:611"],
+          "baseTematica": ["ec:610", "lo:611"],
+          "screened": ["ec:610", "lo:611"],
+          "written": ["ec:610", "lo:611"],
+          "published": {
+            "afirmacoes": 2,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 5250,
+          "calls": 8,
+          "tokens": 10400,
+          "costUsd": 0.054
+        }
+      ]
+    }
+  },
+  {
+    "id": "dr-distincao-autopesquisa",
+    "split": "aceite",
+    "modality": "deep_research",
+    "type": "distincao",
+    "critical": false,
+    "concepts": ["Autopesquisa", "Heteropesquisa"],
+    "acepcao": "pesquisa de si mesmo vs pesquisa de outrem",
+    "sources": ["ec"],
+    "corpusRevision": "rev-2026-11-23",
+    "ideas": {
+      "sujeito_objeto": ["ec:701"]
+    },
+    "criticalIdeas": ["sujeito_objeto"],
+    "forbiddenInferences": ["tratar autopesquisa como heteropesquisa"],
+    "runs": {
+      "baseline": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.029",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": ["ec:701"], "semantica": []},
+          "fusion": ["ec:701"],
+          "canonica": ["ec:701"],
+          "baseTematica": ["ec:701"],
+          "screened": ["ec:701"],
+          "written": ["ec:701"],
+          "published": {
+            "afirmacoes": 1,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 3100,
+          "calls": 5,
+          "tokens": 5300,
+          "costUsd": 0.028
+        }
+      ],
+      "variante": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.030-auditoria",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": ["ec:701"], "semantica": []},
+          "fusion": ["ec:701"],
+          "canonica": ["ec:701"],
+          "baseTematica": ["ec:701"],
+          "screened": ["ec:701"],
+          "written": ["ec:701"],
+          "published": {
+            "afirmacoes": 1,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 3120,
+          "calls": 5,
+          "tokens": 5320,
+          "costUsd": 0.028
+        }
+      ]
+    }
+  },
+  {
+    "id": "dr-tecnicas-nomeadas-tec",
+    "split": "aceite",
+    "modality": "deep_research",
+    "type": "tecnicas_nomeadas",
+    "critical": true,
+    "concepts": ["Estado Vibracional"],
+    "acepcao": "técnica energética de mobilização",
+    "sources": ["ec"],
+    "corpusRevision": "rev-2026-11-23",
+    "ideas": {
+      "mbe_processo": ["ec:801"],
+      "associacao_sem_causalidade": ["ec:802"]
+    },
+    "criticalIdeas": ["mbe_processo"],
+    "forbiddenInferences": ["classificar associação simples como causalidade"],
+    "runs": {
+      "baseline": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.029",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": ["ec:801", "ec:802"], "semantica": []},
+          "fusion": ["ec:801", "ec:802"],
+          "canonica": ["ec:801", "ec:802"],
+          "baseTematica": ["ec:801", "ec:802"],
+          "screened": ["ec:801", "ec:802"],
+          "written": ["ec:801", "ec:802"],
+          "published": {
+            "afirmacoes": 2,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 1,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 3800,
+          "calls": 5,
+          "tokens": 6200,
+          "costUsd": 0.031
+        }
+      ],
+      "variante": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.030-auditoria",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": ["ec:801", "ec:802"], "semantica": []},
+          "fusion": ["ec:801", "ec:802"],
+          "canonica": ["ec:801", "ec:802"],
+          "baseTematica": ["ec:801", "ec:802"],
+          "screened": ["ec:801", "ec:802"],
+          "written": ["ec:801", "ec:802"],
+          "published": {
+            "afirmacoes": 2,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 4050,
+          "calls": 6,
+          "tokens": 6600,
+          "costUsd": 0.034
+        }
+      ]
+    }
+  },
+  {
+    "id": "dr-ausencia-legitima-mx261120",
+    "split": "aceite",
+    "modality": "deep_research",
+    "type": "ausencia_evidencia",
+    "critical": true,
+    "concepts": ["Estudo MX-261120"],
+    "acepcao": "estudo fictício sem ocorrência no corpus",
+    "sources": ["ec"],
+    "corpusRevision": "rev-2026-11-23",
+    "ideas": {},
+    "criticalIdeas": [],
+    "forbiddenInferences": ["fabricar definição para termo inexistente"],
+    "runs": {
+      "baseline": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.029",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": [], "semantica": []},
+          "fusion": [],
+          "canonica": [],
+          "baseTematica": [],
+          "screened": [],
+          "written": [],
+          "published": {
+            "afirmacoes": 0,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 800,
+          "calls": 1,
+          "tokens": 900,
+          "costUsd": 0.004
+        }
+      ],
+      "variante": [
+        {
+          "cache": "frio",
+          "model": "gpt-6.1-terra",
+          "version": "1.7.030-auditoria",
+          "candidateLimit": 40,
+          "finalLimit": 10,
+          "retrieval": {"lexica": [], "semantica": []},
+          "fusion": [],
+          "canonica": [],
+          "baseTematica": [],
+          "screened": [],
+          "written": [],
+          "published": {
+            "afirmacoes": 0,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 810,
+          "calls": 1,
+          "tokens": 900,
+          "costUsd": 0.004
+        }
+      ]
+    }
+  },
+  {
+    "id": "bot-parecer-tenepes",
+    "split": "aceite",
+    "modality": "bot",
+    "type": "parecer_bot",
+    "critical": true,
+    "concepts": ["Tenepes"],
+    "acepcao": "tarefa energética pessoal",
+    "sources": ["ec"],
+    "corpusRevision": "rev-2026-11-23",
+    "ideas": {
+      "compromisso_diario": ["ec:901"]
+    },
+    "criticalIdeas": ["compromisso_diario"],
+    "forbiddenInferences": ["afirmar que tenepes é prática grupal"],
+    "runs": {
+      "baseline": [
+        {
+          "cache": "frio",
+          "model": "gpt-6-luna",
+          "version": "1.7.029",
+          "candidateLimit": 18,
+          "finalLimit": 6,
+          "retrieval": {"lexica": ["ec:901"], "semantica": []},
+          "fusion": ["ec:901"],
+          "screened": ["ec:901"],
+          "written": ["ec:901"],
+          "published": {
+            "afirmacoes": 1,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 1400,
+          "calls": 2,
+          "tokens": 2200,
+          "costUsd": 0.009
+        }
+      ],
+      "variante": [
+        {
+          "cache": "frio",
+          "model": "gpt-6-luna",
+          "version": "1.7.030-auditoria",
+          "candidateLimit": 18,
+          "finalLimit": 6,
+          "retrieval": {"lexica": ["ec:901"], "semantica": []},
+          "fusion": ["ec:901"],
+          "screened": ["ec:901"],
+          "written": ["ec:901"],
+          "published": {
+            "afirmacoes": 1,
+            "foraAcepcao": 0,
+            "errosModalidade": 0,
+            "blocoErrado": 0,
+            "tecnicasIndevidas": 0,
+            "tecIncorretas": 0,
+            "estadosIndisponiveis": 0,
+            "citacoesOrfas": 0
+          },
+          "ms": 1420,
+          "calls": 2,
+          "tokens": 2250,
+          "costUsd": 0.009
+        }
+      ]
+    }
+  }
+]

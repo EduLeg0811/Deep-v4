@@ -796,91 +796,16 @@ def blocos_gerar(job_id: JobId, payload: BlocosRequest) -> dict[str, Any]:
             "llm": res.get("llm")}
 
 
-class CadernoRequest(BaseModel):
-    sections: list[str] = Field(max_length=400)
-    # quantidade por seção no .docx («all» = todos); ausente = o padrão da seção
-    counts: dict[str, Annotated[int, Field(ge=1, le=10000)] | Literal["all"]] = Field(default_factory=dict, max_length=400)
-    # botão Megacons: o .docx sai no template MEGACONS, com as quantidades dele (megacons.py)
-    megacons: bool = False
+from .routes_caderno import CadernoRequest, InventarioRequest, build_router as _build_caderno_router  # noqa: E402, F401
 
-
-class InventarioRequest(BaseModel):
-    term: str = Field(min_length=1, max_length=200)
-    tec: bool = False
-
-
-@app.post("/api/research/{job_id}/inventario/tecnicas")
-def avancar_inventario(job_id: JobId, payload: InventarioRequest) -> dict[str, Any]:
-    from .inventario import advance
-
-    with generation_lock(job_id):
-        with _lock(job_id):
-            data = _saved_for_update(job_id)
-            revision = int(data.get("revision") or 0)
-        terms = {term for term, _ in schema.conceitos(data["result"], data["term"])}
-        if payload.term not in terms:
-            raise HTTPException(400, "Conceito ausente desta pesquisa.")
-        st = data.get("settings") or {}
-        _decisions_cache(st.get("llmCache", True))
-        first = payload.term not in (data["result"].get("inventarios") or {})
-        with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
-            inventory, citations = advance(data, payload.term, tec=payload.tec)
-        sections = (data.get("caderno") or {}).get("sections")
-        if first and isinstance(sections, list) and not (data.get("caderno") or {}).get("megacons"):
-            sections.append(f"inventario:tecnicas@{payload.term}")
-        with _lock(job_id):
-            _save_revision(job_id, data, expected=revision)
-            if data["result"].get("docx"):
-                (REPORTS_DIR / job_id / DOCX_STALE).touch()
-    return {"inventory": inventory, "citations": citations}
-
-
-@app.get("/api/research/{job_id}/comparar/{other_id}")
-def comparar_pesquisas(job_id: JobId, other_id: JobId) -> dict[str, Any]:
-    from .research_compare import compare
-
-    before, after = pipeline.load_saved(job_id), pipeline.load_saved(other_id)
-    if not before or not after or before.get("status") != "done" or after.get("status") != "done":
-        raise HTTPException(404, "Duas pesquisas concluídas são necessárias.")
-    try:
-        return compare(before, after)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from None
-
-
-@app.get("/api/research/{job_id}/caderno")
-def caderno_get(job_id: JobId) -> dict[str, Any]:
-    """Aba Caderno: as seções que esta pesquisa tem (na ordem padrão) e a escolha salva (ou o padrão)."""
-    from .report_docx import caderno_megacons, catalog, initial_plan
-
-    data = pipeline.load_saved(job_id)
-    if not data or data.get("status") != "done":
-        raise HTTPException(404, "Pesquisa concluída não encontrada.")
-    items = catalog(data, REPORTS_DIR / job_id)
-    saved = (data.get("caderno") or {}).get("sections")
-    defaults = initial_plan(data, items)
-    return {"catalog": items, "sections": saved if saved is not None else defaults, "defaultSections": defaults, "saved": saved is not None,
-            "counts": (data.get("caderno") or {}).get("counts") or {},
-            "megacons": caderno_megacons(data)}
-
-
-@app.put("/api/research/{job_id}/caderno")
-def caderno_put(job_id: JobId, payload: CadernoRequest) -> dict[str, Any]:
-    """Grava a escolha e a ordem das seções e regera o .docx com elas."""
-    data = pipeline.load_saved(job_id)
-    if not data or data.get("status") != "done" or job_id in pipeline.JOBS:
-        raise HTTPException(404, "Pesquisa concluída não encontrada.")
-    with _lock(job_id):
-        data = _saved_for_update(job_id)
-        data["caderno"] = {"sections": list(dict.fromkeys(payload.sections)), "counts": payload.counts,
-                           **({"megacons": True} if payload.megacons else {})}
-        # aba Caderno desligada nos Ajustes: o .docx não saiu no fim da pesquisa e nasce aqui, sob demanda
-        res = data.setdefault("result", {})
-        if not res.get("docx"):
-            res["docx"] = pipeline.docx_name(str(data.get("term") or job_id))
-        _save_revision(job_id, data)
-    fresh = _refresh_outputs(job_id, data, reload=True)
-    return {"ok": True, "docxStale": not fresh}
+app.include_router(_build_caderno_router(
+    generation_lock=generation_lock,
+    file_lock=_lock,
+    saved_for_update=_saved_for_update,
+    save_revision=_save_revision,
+    refresh_outputs=_refresh_outputs,
+    docx_stale_name=DOCX_STALE,
+))
 
 
 # -- template do Word -----------------------------------------------------------------------------------

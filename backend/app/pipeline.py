@@ -138,11 +138,13 @@ class Job:
             self.version += 1
             self.cond.notify_all()
 
-    def publish_definition(self, term: str, text: str, origin: str) -> None:
+    def publish_definition(self, term: str, text: str, origin: str, *, provisional: bool = False) -> None:
         with self.cond:
             self.result.setdefault("firstUsefulMs", round(1000 * (time.perf_counter() - self.started_clock)))
-            self.result["definitionsPreview"] = {**self.result.get("definitionsPreview", {}),
-                                                 term: {"text": text, "origin": origin}}
+            entry: dict[str, Any] = {"text": text, "origin": origin}
+            if provisional:
+                entry["provisional"] = True
+            self.result["definitionsPreview"] = {**self.result.get("definitionsPreview", {}), term: entry}
             self.touch_result()
 
     def checkpoint(self) -> None:

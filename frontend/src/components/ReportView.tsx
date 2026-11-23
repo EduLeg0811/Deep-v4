@@ -298,7 +298,10 @@ export function ReportView({ research, result, prices }: { research: Research; r
             ...AI_ROLES.filter((r) => !OWN_ROWS.includes(r.id) && st[r.model]).map((r) => [r.name, `${st[r.model]} · ${eff[st[r.effort] ?? ""] ?? st[r.effort]}`]),
             ...(st.aiCanon ? [["Base canônica", `até ${st.aiCanon} trechos · corte da nota ${st.aiCanonCut ?? 2}/10`]] : []),
             ["Tipo de pesquisa", st.searchType],
-            ["Obras", st.sources?.length ? `${st.sources.length} selecionadas` : "corpus inteiro"],
+            ["Obras", result.scope?.explicitEmpty ? "nenhuma selecionada" : st.sources?.length ? `${st.sources.length} selecionadas` : "corpus inteiro"],
+            ["Revisão do corpus", result.provenance?.corpusRevisions?.length
+              ? `múltiplas revisões (${result.provenance.corpusRevisions.join(", ")})`
+              : result.provenance?.corpusRevision || "revisão desconhecida"],
             ...(st.porteiraMode ? [["Porteira", ({ grafia: "grafia", variantes: "variantes", auto: "auto" } as Record<string, string>)[st.porteiraMode]]] : []),
             ...(st.searchTerms?.length ? [["Termos escolhidos na porteira", st.searchTerms.join(", ")]] : []),
             ["Glossário", ({ off: "desligado", canonical: "só canônicas", full: "completo" } as Record<string, string>)[st.glossaryMode ?? "full"] ?? "completo"],

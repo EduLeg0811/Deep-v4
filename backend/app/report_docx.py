@@ -90,9 +90,12 @@ from .report_docx_sections import (
 
 
 def _render_inventory(rep: Report, inventory: dict[str, Any], section: str) -> None:
+    from .corpus_integrity import UNKNOWN_REVISION
+
     state = "Levantamento parcial" if inventory["state"] == "parcial" else "Levantamento concluído"
+    rev = inventory.get("corpusRevisionLabel") or inventory.get("corpusRevision") or UNKNOWN_REVISION
     rep.par().add_run(f"{state} · {inventory['term']} · {inventory['acepcao']}")
-    rep.par().add_run("Obras: " + ", ".join(inventory["sources"]))
+    rep.par().add_run("Obras: " + (", ".join(inventory["sources"]) or "nenhuma") + f" · Revisão do corpus: {rev}")
     rep.par().add_run(f"{inventory['examined']} parágrafos examinados, {inventory['pending']} pendentes, "
                       f"{len(inventory['itens'])} técnicas sustentadas.")
     rep.par().add_run(inventory["limit"])
@@ -123,8 +126,10 @@ def _render_inventory(rep: Report, inventory: dict[str, Any], section: str) -> N
             for alias in support.get("nomesEquivalentes") or []:
                 rep.par().add_run(f"{alias['nome']} · {alias['excerto']}")
             for label in support.get("tec") or []:
-                uncertainty = " (incerta)" if label["incerto"] else ""
-                rep.par().add_run(f"{label['funcao']}{uncertainty} · {label['excerto']}")
+                tec_state = label.get("estado") or ("incerta" if label.get("incerto") else "conferida")
+                suffix = (" (verificação indisponível)" if tec_state == "indisponivel"
+                          else " (incerta)" if tec_state == "incerta" else "")
+                rep.par().add_run(f"{label['funcao']}{suffix} · {label['excerto']}")
 
 
 def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], sub: Any = None) -> None:

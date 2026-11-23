@@ -39,8 +39,13 @@ class ProducaoBlocos(TypedDict):
     stats: dict[str, Any]
 
 
-def sentido_da_redacao(sense: str, st: dict[str, Any], *, principal: bool) -> str:
-    recorte = acepcao.line(st).strip() if principal else ""
+def sentido_da_redacao(sense: str, st: dict[str, Any], *, principal: bool,
+                       term: str | None = None, main_term: str | None = None) -> str:
+    if term is not None:
+        effective_main = term if (principal and main_term is None) else (main_term if main_term is not None else "")
+        recorte = acepcao.line(st, term=term, main_term=effective_main).strip()
+    else:
+        recorte = acepcao.line(st).strip() if principal else ""
     return "\n\n".join(x for x in (recorte, sense) if x)
 
 
@@ -192,7 +197,11 @@ Regras:
   Descreva ações narradas em primeira pessoa com «a pessoa», sem atribuir gênero ou autoria que o trecho não explicita.
 - Diga qual é o vínculo do conceito estudado com a entidade, e em que direção ele se dá. Distinga identidade,
   finalidade, parte ou etapa, instrumento e condição. A presença no mesmo trecho não demonstra relação.
-- "sintese": só na definologia, a definição nuclear do conceito em um parágrafo (com [T#]); nos outros blocos, vazio."""
+- No bloco `definologia`, responda explicitamente à pergunta «o que é o conceito nesta acepção?». Inclua apenas
+  afirmações que definam o conceito; características, atributos, efeitos ou aplicações vão para os blocos próprios.
+  Se a base não trouxer definição direta do conceito, devolva lista e "sintese" vazias.
+- "sintese": só na definologia, a definição nuclear do conceito em um parágrafo (com [T#]), restrita a afirmações
+  que ajudem a definir o conceito, preservando modalidade, atribuição e referências; nos outros blocos, vazio."""
 
 
 ROTULOS_FECHADOS = {
@@ -344,7 +353,8 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
                 *, ids: list[str] | None = None, pertinente: bool = True, lente: str = "", nota: str = "",
                 workers: int = 4, bases_extra: dict[str, list[str]] | None = None,
                 on_nucleo: Callable[[dict[str, Any]], None] | None = None,
-                lentes: dict[str, str] | None = None, principal: bool = True) -> ProducaoBlocos:
+                lentes: dict[str, str] | None = None, principal: bool = True,
+                main_term: str | None = None) -> ProducaoBlocos:
     """4b e fase 6: redige os blocos do plano (`ids`; sem eles, os blocos de lote que o planejador pede) com a base que
     a ficha deu a cada um. O núcleo vai antes e a definição nuclear dele é a lente dos outros lotes (ou `lente`, sob
     demanda). Com `pertinente`, a Decisions reprova antes os blocos que não cabem ao conceito. Devolve
@@ -359,7 +369,8 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
     ids = [b for b in dict.fromkeys(ids) if b in POR_ID]
     named = {b: _estruturas_nomeadas(b, term, rows, texts) for b in ids if b in _NOMEADOS}
     extra_bases = bases_relacionais(rows) if bases_extra is None else bases_extra
-    recorte = acepcao.line(st).strip() if principal else ""
+    effective_main = term if (principal and main_term is None) else (main_term if main_term is not None else "")
+    recorte = acepcao.line(st, term=term, main_term=effective_main).strip()
     recorte_rejeitou = 0
     if recorte:
         candidates = {r["T"] for r in rows if r.get("T") and (r.get("rel") or 0) >= REL_COMPLETA
@@ -382,7 +393,7 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
     model, effort = card_model("blocos", st)  # o papel das Seções
     if effort == DEFAULTS["effort"]:
         effort = effort_for(model, "medium")
-    redacao = sentido_da_redacao(sense, st, principal=principal)
+    redacao = sentido_da_redacao(sense, st, principal=principal, term=term, main_term=main_term)
     limit = comp_items(st)
     system0 = (SYSTEM.replace("{termo}", term).replace("{itens}", str(limit))
                .replace("{sentido}", (redacao or "(não informado)").strip()[:2500]))

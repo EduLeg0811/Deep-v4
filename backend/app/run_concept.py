@@ -241,7 +241,7 @@ class ConceptSteps:
         `assoc`. `put(key, payload)` recebe cada card assim que fica pronto. Devolve quantos trechos foram apontados a
         cada card. `specialty` (a do verbete) vai a Especialidades."""
         st, bank = self.st, self.bank
-        acep = acepcao_mod.line(st) if term == self.term else ""
+        acep = acepcao_mod.line(st, term=term, main_term=self.term)
         focus_n: dict[str, int] = {}
         main = main_specialty(term)
         spec = specialty_line(specialty, main)

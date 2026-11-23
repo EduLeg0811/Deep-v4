@@ -78,3 +78,28 @@ def test_piloto_preserva_modalidade_e_revisao():
     result = proposition_pilot.rank(capture)
     assert result["eligible"] == 1 and len(result["excluded"]) == 2
     assert result["queries"][0]["newIdeas"] == ["condição"]
+
+
+def test_avaliacao_auditoria_offline_separa_modalidades_cache_e_portoes():
+    import json
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(root / "scripts"))
+    import evolucao  # noqa: E402
+
+    capture = json.loads((root / "backend/tests/fixtures/editorial/avaliacao_auditoria.json").read_text(encoding="utf-8"))
+    report = evolucao.compare_variants(capture)
+    assert report["validacaoTecnicaOffline"] == "aprovada"
+    assert report["avaliacaoEditorialIndependente"] == "pendente"
+    assert all(report["criteriosMinimos"].values())
+    by_case = {row["caso"]: row for row in report["porPergunta"]}
+    assert "manifestacao_veiculos" in by_case["dr-polissemia-consciencia"]["ideiasGanhas"]
+    assert by_case["dr-polissemia-consciencia"]["editorialBaseline"]["foraAcepcao"] == 1
+    assert by_case["dr-polissemia-consciencia"]["editorialVariante"]["foraAcepcao"] == 0
+    assert by_case["dr-relacao-energossoma-psicossoma"]["ideiasGanhas"] == ["distincao_veicular"]
+    assert by_case["dr-tecnicas-nomeadas-tec"]["editorialVariante"]["tecIncorretas"] == 0
+    assert by_case["bot-parecer-tenepes"]["modalidade"] == "bot"
+    caches = {g["cache"] for g in report["agregados"]}
+    assert {"frio", "quente"} <= caches

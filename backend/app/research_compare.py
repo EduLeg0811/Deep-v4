@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
+from . import acepcao, corpus_integrity
 from .bot.editorial import passage_key
 from .citations import CITE_RE, ids_in
 from .textutil import norm
@@ -39,9 +40,11 @@ def _items(snapshot: dict) -> dict[tuple[str, str, str], list[dict]]:
 def compare(before: dict, after: dict) -> dict[str, Any]:
     a, b = _items(before), _items(after)
     a_settings, b_settings = before.get("settings") or {}, after.get("settings") or {}
+    a_sense = acepcao.resolved_sense(before["term"], a_settings, main_term=before["term"], result=before.get("result"))
+    b_sense = acepcao.resolved_sense(after["term"], b_settings, main_term=after["term"], result=after.get("result"))
     same_question = norm(before.get("query") or before["term"]) == norm(after.get("query") or after["term"])
-    same_sense = (norm(before["term"]) == norm(after["term"]) and bool(norm(a_settings.get("acepcao") or ""))
-                  and norm(a_settings.get("acepcao") or "") == norm(b_settings.get("acepcao") or ""))
+    same_sense = (norm(before["term"]) == norm(after["term"]) and bool(norm(a_sense or ""))
+                  and norm(a_sense or "") == norm(b_sense or ""))
     if not (same_question or same_sense):
         raise ValueError("Escolha pesquisas com a mesma pergunta ou acepção.")
     events = []
@@ -70,7 +73,10 @@ def compare(before: dict, after: dict) -> dict[str, Any]:
             deltas = ["retirado" if old else "acrescentado"] if old or new else []
         if deltas:
             events.append({"changes": deltas, "before": old, "after": new})
-    scope_a, scope_b = set(a_settings.get("sources") or []), set(b_settings.get("sources") or [])
+    scope_a = set(acepcao.resolve_scope(a_settings, result=before.get("result"))["sources"])
+    scope_b = set(acepcao.resolve_scope(b_settings, result=after.get("result"))["sources"])
     return {"beforeId": before["id"], "afterId": after["id"], "events": events,
             "sourcesAdded": sorted(scope_b - scope_a), "sourcesRemoved": sorted(scope_a - scope_b),
-            "beforeSense": a_settings.get("acepcao"), "afterSense": b_settings.get("acepcao")}
+            "beforeSense": a_sense, "afterSense": b_sense,
+            "beforeRevision": corpus_integrity.format_revision(before.get("result")),
+            "afterRevision": corpus_integrity.format_revision(after.get("result"))}
