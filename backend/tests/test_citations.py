@@ -268,3 +268,11 @@ def test_word_reconstroi_links_bibliograficos_de_pesquisa_salva(tmp_path):
     }}}
     word = Document(build_report(snap, tmp_path / "caderno.docx"))
     assert {rel.target_ref for rel in word.part.rels.values() if rel.is_external} == {author, book, claim}
+def test_pontuacao_das_citacoes_conserva_sentencas_e_referencias():
+    from app.citations import normalize_cite_punctuation
+
+    raw = "O método é aplicado. [T1, T2] Isso vale aqui; [T3]. Outra afirmação [T4]."
+    expected = "O método é aplicado [T1, T2]. Isso vale aqui [T3]. Outra afirmação [T4]."
+    assert normalize_cite_punctuation(raw) == expected
+    assert normalize_cite_punctuation(expected) == expected
+    assert normalize_cite_punctuation("Inclui livros, artigos etc. [T1].") == "Inclui livros, artigos etc. [T1]."

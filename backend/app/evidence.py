@@ -39,6 +39,10 @@ def publication_state(checks: list[dict[str, Any]], *, failed: bool = False) -> 
 _BREAK = re.compile(r"(?<=[.!?;])\s+(?!\[T\d)|(?<=\])\s+(?=[A-ZÀ-Ü])|\n+")
 
 
+def split_claims(text: str) -> list[str]:
+    return _BREAK.split(text.strip())
+
+
 def classify_support(probabilities: dict[str, float], minimum: float = SUPPORT_MIN, margin: float = SUPPORT_MARGIN) -> str:
     scores = sorted(((score, name) for name, score in probabilities.items()), reverse=True)
     if not scores:
@@ -71,7 +75,7 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
     for index, (text, citations) in enumerate(inputs):
         prompt = prompts[index] if prompts else ""
         parts = []
-        for fragment in ([text.strip()] if whole else _BREAK.split(text.strip())):
+        for fragment in ([text.strip()] if whole else split_claims(text)):
             _, explicit, _ = verify(fragment, set(citations))
             claim = re.sub(r"\s+([.,;:!?])", r"\1", CITE_RE.sub("", fragment)).strip()
             if not claim:

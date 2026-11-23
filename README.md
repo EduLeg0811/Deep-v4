@@ -95,6 +95,12 @@ Uma pesquisa com `DEEPRESEARCH_DECISION_AUDIT=1` guarda a distribuição e o tre
 `result.conferencia[conceito].sustentacao.amostra`, para anotação independente. Os limiares de 0,70 e margem de
 0,10 são valores iniciais à espera de avaliação com um conjunto anotado.
 
+Para validar um par escolhido na calibração, reserve exemplos de outras pesquisas antes de ajustar os limiares.
+Inclua um `id` único por exemplo nos dois arquivos. O comando
+`python scripts/benchmark.py calibrate treino.json --minimum 0.65 --margin 0.10 --validation validacao.json`
+compara apenas o par escolhido e o padrão atual na amostra reservada. Use os falsos aceites observados na validação
+para decidir se a mudança de limiares é aceitável.
+
 ## Configuração
 
 Variáveis de ambiente opcionais (backend): `MAINSERVER_URL`, `DEEPRESEARCH_TEMPLATE`,

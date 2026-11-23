@@ -7,7 +7,7 @@ import pytest
 from docx import Document
 
 from app import funnel, interpret, mainserver as ms, pipeline, report_docx
-from app.citations import CITE_RE, ids_in
+from app.citations import CITE_RE, ids_in, normalize_cite_punctuation
 from app.main import ResearchRequest
 from app.prompts import FOCO_SCHEMA
 from app.prompts_multi import TABELAS_SCHEMA
@@ -113,6 +113,10 @@ def word_text(text):
     return " ".join(plain(CITE_RE.sub(lambda m: m.group(1).replace("T", "").replace(", ", ","), text)).split())
 
 
+def expected_with_current_punctuation(items):
+    return [{**item, "texto": normalize_cite_punctuation(item["texto"])} for item in items]
+
+
 def assert_word_answers(document, expected):
     paragraphs = [word_text(p.text) for p in document.paragraphs]
     for item in expected:
@@ -138,7 +142,7 @@ def test_cinco_alvos_e_fontes_por_subpergunta(monkeypatch, tmp_path):
 
     relation = replay.verify_relation(plan)
     answers = relation["blocos"]["perguntas"]["itens"]
-    assert answers == replay.data["esperado"]
+    assert answers == expected_with_current_punctuation(replay.data["esperado"])
     assert len(answers) == 3 and {row["estado"] for row in answers} == {"respondida"}
     assert "veículos e as dimensões existenciais" in answers[2]["texto"]
     assert {"Conscininologia"} <= {row["title"] for row in replay.export(set(answers[2]["citacoes"]))}
@@ -206,10 +210,14 @@ def test_comparacao_explicita_e_tabelas_no_word(monkeypatch, tmp_path):
     assert not interpret.scoped_only(plan)
     relation = replay.verify_relation(plan)
     assert relation["estado"] == "documentada"
-    assert relation["blocos"]["perguntas"]["itens"] == replay.data["esperado"]
+    assert relation["blocos"]["perguntas"]["itens"] == expected_with_current_punctuation(replay.data["esperado"])
     excerpts = "\n".join(f"[{cid}] {replay.texts[cid]}" for cid in replay.data["escopo_tabelas"])
     relation.update(_comparison_tables(parts, {"relation": relation}, excerpts, settings, [], replay))
-    expected = replay.data["tabelas_esperadas"]
+    expected = [
+        {**table, "linhas": [{**row, "celulas": [normalize_cite_punctuation(cell) for cell in row["celulas"]]}
+                             for row in table["linhas"]]}
+        for table in replay.data["tabelas_esperadas"]
+    ]
     assert relation["tabelas"] == expected and len(expected) == 2
     document = replay.build_word(tmp_path / "comparacao.docx", settings, "relacao", relation=relation, multi={"parts": parts})
     actual = [[[word_text(cell.text) for cell in row.cells] for row in table.rows] for table in document.tables]
@@ -224,7 +232,7 @@ def test_estudo_ficticio_preserva_a_resposta_e_a_lacuna(monkeypatch, tmp_path):
     focus = render_focus(settings["term"], data["sentido"], settings["queryPlan"], settings,
                          data["blocos"], [], replay.texts, canon=data["canon"])
     answers = focus["respostas"]
-    assert answers == data["esperado"]
+    assert answers == expected_with_current_punctuation(data["esperado"])
     assert [row["estado"] for row in answers] == ["respondida", "insuficiente"]
     assert "bem da coletividade" in answers[0]["texto"] and "tarefa do esclarecimento" in answers[0]["texto"]
     assert "MX-261120" in answers[1]["pergunta"] and not ids_in(answers[1]["texto"])

@@ -210,3 +210,12 @@ def is_inflection(term: str, form: str) -> bool:
     stem = t[:-1] if t[-1:] in "aeo" else t
     base = f[:-1] if f.endswith("s") else f
     return base.startswith(stem) and base[len(stem):] in _DEGREE
+
+
+NAMED_TECHNIQUE = re.compile(r"\*{1,2}((?:técnica|método|protocolo)\s+[^*\n]{3,110})\*{1,2}", re.IGNORECASE)
+
+
+def name_mentions(name: str, term: str) -> bool:
+    """O nome contém o termo inteiro ou uma de suas flexões."""
+    key, label = norm(term), norm(name)
+    return bool(key and (f" {key} " in f" {label} " or any(is_inflection(key, word) for word in label.split())))

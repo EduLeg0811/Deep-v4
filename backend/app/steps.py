@@ -9,7 +9,7 @@ import time
 from typing import Any
 
 from . import evidence, mainserver as ms
-from .citations import CitationBank, ids_in, prompt_ids, verify
+from .citations import CitationBank, ids_in, normalize_cite_punctuation, prompt_ids, verify
 from .citations import head as cite_head
 from .config import DEFAULTS, effort_for, role_model
 from .usage import (  # noqa: F401
@@ -473,7 +473,7 @@ def _comparison_tables(parts: list[str], r: dict[str, Any], excerpts: str, st: d
         cells = [by_part.get(norm(part), "") for part in parts]
         # Essas frases já passaram pela conferência da Relação. Reutilize o cotejo por inteiro.
         if all(refs and refs <= valid for refs in map(ids_in, cells)):
-            published_rows.append({"criterio": criterion, "celulas": cells})
+            published_rows.append({"criterio": criterion, "celulas": [normalize_cite_punctuation(cell) for cell in cells]})
     if lado:
         complete = {row["criterio"] for row in published_rows}
         lado["linhas"] = [row for row in lado["linhas"] if row["criterio"] not in complete]
@@ -531,7 +531,7 @@ def _comparison_tables(parts: list[str], r: dict[str, Any], excerpts: str, st: d
         for title, candidates, origin in table_rows:
             rows = list(published_rows) if origin == "blocos" else []
             for criterion, span in candidates:
-                cells = [item["text"] or "—" for item in checked[span]]
+                cells = [normalize_cite_punctuation(item["text"]) or "—" for item in checked[span]]
                 filled = sum(cell != "—" for cell in cells)
                 if filled and (origin == "blocos" or filled == len(cells)):
                     rows.append({"criterio": criterion, "celulas": cells})

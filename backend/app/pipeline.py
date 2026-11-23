@@ -245,7 +245,8 @@ class Job:
             "finishedAt": self.finished_at,
             "settings": self.settings,
             "version": self.version,
-            "steps": [copy.deepcopy({k: v for k, v in s.items() if not k.startswith("_")}) for s in self.steps],
+            "steps": [{k: dict(v) if isinstance(v, dict) else v
+                       for k, v in s.items() if not k.startswith("_")} for s in self.steps],
         }
 
     def _add_snapshot_result(self, snap: dict[str, Any], reconcile: bool) -> None:

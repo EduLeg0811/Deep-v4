@@ -25,10 +25,10 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from . import acepcao, mainserver as ms, schema
 from .catalogo import POR_ID
-from .citations import verify
+from .citations import normalize_cite_punctuation, verify
 from .rerank import _excerpt
 from .config import DEFAULTS, effort_for, usage_cost
-from .textutil import is_inflection, norm
+from .textutil import NAMED_TECHNIQUE, name_mentions, norm
 
 if TYPE_CHECKING:
     from .research import ResearchRun
@@ -50,12 +50,11 @@ TIPOS_ITEM = ("definicao", "descricao", "orientacao", "interpretacao")
 INTERPRETACAO_MAX = 2
 _CITE = re.compile(r"\[(T\d+)\]")
 TECNICAS = "tecnicas_conscienciologia"
-_TIPO_NOMEADO = {
-    TECNICAS: r"técnica|método|protocolo",
-    "taxologia": r"classificação|tipologia|taxonomia|escala",
+_NOMEADOS = {
+    TECNICAS: NAMED_TECHNIQUE,
+    "taxologia": re.compile(r"\*{1,2}((?:classificação|tipologia|taxonomia|escala)\s+[^*\n]{3,110})\*{1,2}",
+                           re.IGNORECASE),
 }
-_NOMEADOS = {bid: re.compile(rf"\*{{1,2}}((?:{terms})\s+[^*\n]{{3,110}})\*{{1,2}}", re.IGNORECASE)
-             for bid, terms in _TIPO_NOMEADO.items()}
 
 
 def on(st: dict[str, Any]) -> bool:  # noqa: ARG001 — mantido para quem pergunta
@@ -77,7 +76,7 @@ def item(titulo: Any, texto: Any, tipo: str, origem: str, valid: set[str] | None
         cited = _CITE.findall(text)
     if not text or not cited:
         return None
-    out = {"titulo": _cap(titulo), "texto": text, "tipo": tipo if tipo in TIPOS_ITEM else "descricao",
+    out = {"titulo": _cap(titulo), "texto": normalize_cite_punctuation(text), "tipo": tipo if tipo in TIPOS_ITEM else "descricao",
            "citacoes": list(dict.fromkeys(cited)), "origem": origem}
     if str(rotulo or "").strip():
         out["rotulo"] = str(rotulo).strip()
@@ -301,16 +300,15 @@ def _trechos_da_acepcao(term: str, recorte: str, candidates: set[str], texts: di
 def _estruturas_nomeadas(bid: str, term: str, rows: list[dict[str, Any]], texts: dict[str, str]) -> dict[str, list[str]]:
     """Preserva nomes explícitos mesmo quando a ficha marcou o trecho apenas como procedimento ou exemplo."""
     found = {}
-    key = norm(term)
     for row in rows:
         cid = row.get("T")
-        if not cid or (row.get("rel") or 0) < REL_COMPLETA:
+        rel = row.get("rel")
+        sem_notas = bid == TECNICAS and rel is None and row.get("nota") is None
+        if not cid or ((rel or 0) < REL_COMPLETA and not sem_notas):
             continue
         names = []
         for name in _NOMEADOS[bid].findall(texts.get(cid, "")):
-            label = norm(name)
-            direct = f" {key} " in f" {label} " or any(is_inflection(key, word) for word in label.split())
-            if direct or bid in (row.get("blocos") or []):
+            if name_mentions(name, term) or (not sem_notas and bid in (row.get("blocos") or [])):
                 names.append(name.strip(" ,.;:"))
         if names:
             found[cid] = list(dict.fromkeys(names))
@@ -452,7 +450,7 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
                     "origens": ["novo"], "meta": meta}
             sint, refs, _ = verify(str(got.get("sintese") or "").strip(), valid) if b == "definologia" else ("", [], 0)
             if sint and refs:
-                slot["sintese"] = sint
+                slot["sintese"] = normalize_cite_punctuation(sint)
             blocos[b] = slot
 
     plan = planejador.lotes(ids)

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-VERSAO = "2026-11-22.2"
+VERSAO = "2026-11-22.3"
 
 
 @dataclass(frozen=True)
@@ -106,7 +106,9 @@ BLOCOS: tuple[Bloco, ...] = (
           "O trecho dá uma pergunta, indicador ou critério para a pessoa avaliar a si mesma quanto ao conceito?",
           "como avaliar a própria vivência de {termo}"),
     Bloco("terapeuticologia", "Terapeuticologia", "Que desvios e que remédio?",
-          "patologias, desvios e assédios ligados ao conceito; profilaxia e autoterapia.",
+          "patologias, desvios e assédios documentados, bem como profilaxia ou autoterapia dirigida a um desvio "
+          "identificado. Benefício ou prejuízo geral do conceito → efeitologia. Procedimento sem finalidade "
+          "preventiva ou terapêutica demonstrada → paratecnologia. Técnica nomeada como método → técnicas da Conscienciologia.",
           "O trecho trata de um desvio ou patologia ligada ao conceito, ou da prevenção e terapia dele?",
           "patologias, profilaxia e terapia de {termo}"),
     Bloco("cosmoeticologia", "Cosmoeticologia", "Que valores e limites?",

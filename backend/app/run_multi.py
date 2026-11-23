@@ -9,7 +9,7 @@ from typing import Any, Callable
 
 from . import bases, bloco, blocos_run, tematica, bridge, cards as cards_mod, clusters, durations, evidence, funnel, orchestrator, rare as rare_mod
 from . import interpret, mainserver as ms
-from .citations import CITE_RE, ids_in, prompt_ids, verify
+from .citations import CITE_RE, ids_in, normalize_cite_punctuation, prompt_ids, verify
 from .config import DEFAULTS
 from .prompts import (FOCO_SCHEMA, RELACAO_SCHEMA, RELACAO_SYSTEM, blocos_markdown, canon_system, plan_focus,
                       relacao_blocos, relacao_definition, relacao_user, with_citations)
@@ -112,7 +112,7 @@ def _relation_answers(raw: list[dict[str, Any]], questions: dict[str, str], scop
             body += " *A cobertura integral desta pergunta não pôde ser confirmada.*"
         if missing:
             body += " Alvos fora do limite desta pergunta: " + ", ".join(missing) + "."
-        items.append({"titulo": question, "texto": body, "tipo": "descricao", "origem": "relacao", "citacoes": refs,
+        items.append({"titulo": question, "texto": normalize_cite_punctuation(body), "tipo": "descricao", "origem": "relacao", "citacoes": refs,
                       "estado": status})
     return {"bloco": "perguntas", "nome": "Respostas às perguntas da pesquisa", "itens": items,
             "base": sorted(scope), "fraca": False, "origens": ["relacao"], "meta": {}}
@@ -178,7 +178,7 @@ def _relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: s
             inputs = [verify(text, scope)[:2] for _, _, text, scope in queue]
             for (target, key, _, _), result in zip(queue, evidence.check_texts(
                     inputs, texts, inference=is_inference, stage="relacao.sustentacao")):
-                target[key] = result["text"]
+                target[key] = normalize_cite_punctuation(result["text"])
                 if (target is vetted["definologia"] and key == "relacao") or any(
                         target is row for bid in ("natureza", "contatos") for row in vetted[bid]):
                     checked_relation.append(result)

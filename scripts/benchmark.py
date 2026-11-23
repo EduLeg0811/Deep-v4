@@ -239,22 +239,27 @@ def cmd_replay(label: str, files: list[Path], references: dict[str, Any]) -> Non
                                       encoding="utf-8")
 
 
-def cmd_calibrate(file: Path, minimum: float, margin: float) -> None:
+def cmd_calibrate(file: Path, minimum: float, margin: float, validation: Path | None = None) -> None:
     """Avalia rótulos humanos e distribuições já gravadas. Não exige servidor."""
     sys.path.insert(0, str(ROOT / "backend"))
     from app.evidence import classify_support
 
-    samples = json.loads(file.read_text(encoding="utf-8"))
     labels = {"integral", "parcial", "contradicao", "sem_evidencia"}
-    if not isinstance(samples, list) or not samples or any(
-        not isinstance(r, dict) or r.get("expected") not in labels or not isinstance(r.get("probabilities"), dict)
-        for r in samples
-    ):
-        raise SystemExit("Informe uma lista de exemplos com expected e probabilities.")
-    positives = sum(r["expected"] == "integral" for r in samples)
-    print("mínimo\tmargem\tprecisão\trecall\taceites indevidos\tabstenções")
-    for threshold in sorted({minimum, .55, .65, .75, .85, .95}):
-        for gap in sorted({margin, .05, .15}):
+
+    def load(path: Path) -> list[dict]:
+        samples = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(samples, list) or not samples or any(
+            not isinstance(r, dict) or r.get("expected") not in labels or not isinstance(r.get("probabilities"), dict)
+            for r in samples
+        ):
+            raise SystemExit(f"{path}: informe exemplos com expected e probabilities.")
+        return samples
+
+    def report(title: str, samples: list[dict], pairs: list[tuple[float, float]]) -> None:
+        positives = sum(r["expected"] == "integral" for r in samples)
+        print(f"{title} ({len(samples)} exemplos)")
+        print("mínimo\tmargem\tprecisão\trecall\taceites indevidos\tabstenções")
+        for threshold, gap in pairs:
             out = [classify_support(r["probabilities"], threshold, gap) for r in samples]
             tp = sum(p == "integral" and r["expected"] == "integral" for p, r in zip(out, samples))
             fp = out.count("integral") - tp
@@ -262,6 +267,23 @@ def cmd_calibrate(file: Path, minimum: float, margin: float) -> None:
             recall = f"{tp / positives:.3f}" if positives else "—"
             abstain = sum(x in ("incerto", "indisponivel") for x in out)
             print(f"{threshold:.2f}\t{gap:.2f}\t{precision}\t{recall}\t{fp}\t{abstain}")
+
+    samples = load(file)
+    holdout = None
+    if validation:
+        if file.resolve() == validation.resolve():
+            raise SystemExit("Separe as amostras de calibração das de validação.")
+        holdout = load(validation)
+        sample_ids = [{row.get("id") for row in data if isinstance(row.get("id"), str) and row["id"].strip()}
+                      for data in (samples, holdout)]
+        if any(len(keys) != len(data) for keys, data in zip(sample_ids, (samples, holdout))):
+            raise SystemExit("Para validar, informe um id único por exemplo nos dois arquivos.")
+        if sample_ids[0] & sample_ids[1]:
+            raise SystemExit("Há exemplos compartilhados entre calibração e validação.")
+    report("Calibração", samples, [(threshold, gap) for threshold in sorted({minimum, .55, .65, .70, .75, .85, .95})
+                                  for gap in sorted({margin, .05, .10, .15})])
+    if holdout is not None:
+        report("Validação independente", holdout, list(dict.fromkeys([(.70, .10), (minimum, margin)])))
 
 
 def main() -> None:
@@ -286,6 +308,7 @@ def main() -> None:
     calibration.add_argument("file", type=Path)
     calibration.add_argument("--minimum", type=float, default=.70)
     calibration.add_argument("--margin", type=float, default=.10)
+    calibration.add_argument("--validation", type=Path, help="amostra humana reservada, com ids distintos da calibração")
     args = p.parse_args()
     reference_file = getattr(args, "references", None)
     references = json.loads(reference_file.read_text(encoding="utf-8")) if reference_file else {}
@@ -294,7 +317,7 @@ def main() -> None:
     elif args.cmd == "replay":
         cmd_replay(args.label, args.files, references)
     elif args.cmd == "calibrate":
-        cmd_calibrate(args.file, args.minimum, args.margin)
+        cmd_calibrate(args.file, args.minimum, args.margin, args.validation)
     else:
         cmd_compare(args.a, args.b)
 

@@ -18,7 +18,7 @@ from typing import Any
 from . import mainserver as ms
 from .clusters import item_text
 from .rerank import CONTRIB_LEVELS, LEVELS, _excerpt, input_term
-from .textutil import norm, plain
+from .textutil import NAMED_TECHNIQUE, name_mentions, norm, plain
 
 log = logging.getLogger("deepresearch.funnel")
 
@@ -402,6 +402,7 @@ def level(e: Entry) -> int | None:
 
 FORMULA_MAX = 10     # fórmulas «Termo: …» com vaga reservada na base
 FORMULA_CHARS = 300  # acima disso é parágrafo, não fórmula
+NAMED_TECHNIQUE_MAX = 6
 
 
 def is_formula(text: str, term: str) -> bool:
@@ -422,6 +423,22 @@ def score10(e: Entry) -> float | None:
     """Nota contínua da IA de 0 a 10 (o valor esperado da escala de 5 níveis), ou None sem nota."""
     r = e["item"].get("relevance")
     return float(r) * 10 if isinstance(r, (int, float)) else None
+
+
+def unscored_techniques(entries: list[Entry], term: str) -> list[Entry]:
+    """Reserva para nomes documentados no trecho de entrada cuja nota não chegou."""
+    found: list[Entry] = []
+    seen: set[str] = set()
+    for entry in _order([e for e in entries if e["item"].get("ratingStatus") == "indisponivel"
+                         and score10(e) is None]):
+        names = {norm(name) for name in NAMED_TECHNIQUE.findall(entry["item"].get("text") or "")
+                 if name_mentions(name, term)}
+        if names - seen:
+            found.append(entry)
+            seen.update(names)
+            if len(found) == NAMED_TECHNIQUE_MAX:
+                break
+    return found
 
 
 def build_canon(entries: list[Entry], k: int, cut: float = 3, pinned: list[Entry] | None = None,
@@ -452,21 +469,28 @@ def build_canon(entries: list[Entry], k: int, cut: float = 3, pinned: list[Entry
         keep = [e for e in keep if id(e) not in over]
     head = _head(_order(keep), k)
     twins: dict[int, Entry] = {}
-    pool = dedupe(pinned + forms + head, twins=twins, same=same)
+    named = unscored_techniques(entries, term) if term else []
+    named_ids = {id(e) for e in named}
+    regular = {id(e) for e in forms + head}
+    candidates = pinned + forms + head + [e for e in named if id(e) not in regular]
+    pool = dedupe(candidates, twins=twins, same=same)
     fixed = [e for e in pool if any(e is p for p in pinned)]
     form = [e for e in pool if id(e) in is_form and not any(e is p for p in pinned)][:FORMULA_MAX]
-    taken = {id(e) for e in fixed + form}
     # as fórmulas além da reserva disputam a vaga como os demais (com a nota mínima)
-    rest = [e for e in pool if id(e) not in taken and (id(e) not in is_form or (score10(e) if score10(e) is not None else cut) >= cut)]
     form = form[:max(0, k - len(fixed))]
-    chosen = fixed + form + pick_balanced(rest, max(0, k - len(fixed) - len(form)), term, fixed + form, lam)
+    taken = {id(e) for e in fixed + form}
+    reserve = [e for e in pool if id(e) in named_ids and id(e) not in taken][:max(0, k - len(taken))]
+    taken.update(map(id, reserve))
+    rest = [e for e in pool if id(e) not in taken and (id(e) not in is_form or (score10(e) if score10(e) is not None else cut) >= cut)]
+    seed = fixed + form + reserve
+    chosen = seed + pick_balanced(rest, max(0, k - len(seed)), term, seed, lam)
     if fate is not None:
         inside = {id(e) for e in chosen}
         for e in entries:
             fate[id(e)] = (("base", None) if id(e) in inside else ("abaixo", None) if id(e) in low
                            else ("repetido", twins[id(e)]) if id(e) in twins else ("fora", None))
     return chosen, {"candidates": len(entries), "rated": len(rated), "belowMin": len(below),
-                    "duplicates": len(pinned) + len(forms) + len(head) - len(pool), "canon": len(chosen),
+                    "duplicates": len(candidates) - len(pool), "canon": len(chosen),
                     "pinned": len(fixed), "formulas": len(form)}
 
 

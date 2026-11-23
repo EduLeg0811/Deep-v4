@@ -52,6 +52,134 @@ def test_sintese_sem_itens_nao_chama_o_llm(monkeypatch):
     assert arranjos.sintese("t", {}, arranjos.POR_CARD["sintese"], {}) is None
 
 
+def test_sintese_prioriza_tecnica_sem_definicao_e_revisa_fragmentos(monkeypatch):
+    from app import evidence
+
+    calls = []
+    checks = []
+
+    def llm(system, user, **kw):
+        calls.append(user)
+        if len(calls) == 1:
+            return "É universal [T2]. também orienta a escrita [T1]."
+        assert "universal" not in user
+        return "A técnica das cadeiras orienta a escrita. [T1]"
+
+    def check(inputs, texts, **kwargs):
+        checks.append(kwargs)
+        raw, refs = inputs[0]
+        if kwargs.get("whole"):
+            assert texts == {"T1": "também orienta a escrita [T1]."}
+        if "universal" in raw:
+            return [{"text": "também orienta a escrita [T1].", "citations": ["T1"],
+                     "claims": {"integral": 1, "sem_evidencia": 1}}]
+        return [{"text": raw, "citations": refs, "claims": {"integral": 1}}]
+
+    monkeypatch.setattr(ms, "llm", llm)
+    monkeypatch.setattr(evidence, "check_texts", check)
+    blocks = {
+        "tecnicas_conscienciologia": {"itens": [{**_it("Técnica das cadeiras", "orienta a escrita [T1]", ["T1"]),
+                                                 "sustentacao": "conferida"}]},
+        "relacoes": {"itens": [{**_it("Desenho", "serve de exemplo incidental [T2]", ["T2"]),
+                                "sustentacao": "conferida"}]},
+    }
+    out = arranjos.sintese("cadeira", blocks, arranjos.POR_CARD["sintese"], {}, texts={"T1": "técnica", "T2": "desenho"})
+    assert calls[0].index("Técnicas da Conscienciologia") < calls[0].index("Relações")
+    assert checks == [{"joint": True}, {"joint": True}, {"joint": True, "whole": True}]
+    assert out["texto"] == "A técnica das cadeiras orienta a escrita [T1]."
+    assert out["citacoes"] == ["T1"] and out["reescrita"]
+    assert arranjos.citacoes_do_card(blocks, arranjos.POR_CARD["sintese"]) == {"T1", "T2"}
+
+
+def test_sintese_preserva_so_frases_autonomas_quando_reescrita_falha(monkeypatch):
+    from app import evidence
+
+    fragments = "A autopesquisa investiga a própria consciência [T1]. também é experimental [T1]."
+    replies = iter([fragments + " É universal [T2].", "Afirmação com referência inválida [T9]."])
+    monkeypatch.setattr(ms, "llm", lambda *args, **kwargs: next(replies))
+
+    def check(inputs, texts, **kwargs):
+        if kwargs.get("whole"):
+            assert inputs == [("A autopesquisa investiga a própria consciência [T1].", ["T1"])]
+            return [{"text": inputs[0][0], "citations": ["T1"], "claims": {"integral": 1}}]
+        return [{"text": fragments, "citations": ["T1"], "claims": {"integral": 2, "sem_evidencia": 1}}]
+
+    monkeypatch.setattr(evidence, "check_texts", check)
+    blocks = {"definologia": {"itens": [{**_it("Definição", fragments, ["T1", "T2"]), "sustentacao": "conferida"}]}}
+    out = arranjos.sintese("autopesquisa", blocks, arranjos.POR_CARD["sintese"], {}, texts={"T1": "texto", "T2": "outro"})
+    assert out["texto"] == "A autopesquisa investiga a própria consciência [T1]."
+    assert out["citacoes"] == ["T1"] and out["fallbackFrasesAprovadas"]
+
+
+def test_sintese_de_pergunta_preserva_afirmacao_direta_que_a_reescrita_omitiu(monkeypatch):
+    from app import evidence
+
+    definition = "A consciência é a pessoa [T1]."
+    singular = "Cada consciência tem uma singularidade em relação ao Cosmos [T2]."
+    approved = f"{definition} {singular}"
+    question = "Como o corpus caracteriza a singularidade da consciência?"
+    calls = []
+
+    def llm(system, user, **kw):
+        calls.append(user)
+        if len(calls) == 1:
+            assert question in user
+            assert "Cubra cada parte sustentada da consulta" in system
+            return f"{approved} Outra afirmação [T2]."
+        return definition
+
+    def check(inputs, texts, **kwargs):
+        if kwargs.get("implicit"):
+            assert len(inputs) == 2 and "singularidade" in inputs[1][0]
+            return [{"claims": {"integral": 1}}, {"claims": {"sem_evidencia": 1}}]
+        if "Outra afirmação" in inputs[0][0]:
+            return [{"text": approved, "citations": ["T1", "T2"], "claims": {"integral": 2, "sem_evidencia": 1}}]
+        return [{"text": text, "citations": refs, "claims": {"integral": 1}} for text, refs in inputs]
+
+    monkeypatch.setattr(ms, "llm", llm)
+    monkeypatch.setattr(evidence, "check_texts", check)
+    blocks = {"caracterologia": {"itens": [
+        {**_it("Singularidade", singular, ["T2"]), "sustentacao": "conferida"},
+        {**_it("Natureza", definition, ["T1"]), "sustentacao": "conferida"},
+    ]}}
+    out = arranjos.sintese("consciência", blocks, arranjos.POR_CARD["sintese"],
+                           {"queryPlan": {"perguntas": [question]}}, texts={"T1": definition, "T2": singular})
+    assert out["texto"] == approved
+    assert out["citacoes"] == ["T1", "T2"] and out["fallbackFrasesAprovadas"]
+
+
+def test_sintese_completa_foco_documentado_ausente_do_primeiro_texto(monkeypatch):
+    from app import evidence
+
+    definition = "A consciência é a pessoa [T1]."
+    singular = "Cada consciência tem singularidade [T2]."
+    question = "O que caracteriza a singularidade da consciência?"
+
+    def llm(system, user, **kw):
+        assert singular in user
+        return definition
+
+    def check(inputs, texts, **kwargs):
+        if kwargs.get("implicit"):
+            assert texts == {"T1": "A consciência é a pessoa ."}
+            return [{"claims": {"sem_evidencia": 1}}]
+        if kwargs.get("prompts"):
+            assert kwargs["prompts"] == [question] and inputs == [(singular, ["T2"])]
+        return [{"text": text, "citations": refs, "claims": {"integral": 1}} for text, refs in inputs]
+
+    monkeypatch.setattr(ms, "llm", llm)
+    monkeypatch.setattr(evidence, "check_texts", check)
+    blocks = {"caracterologia": {"itens": [
+        {**_it("Singularidade consciencial", singular, ["T2"]), "sustentacao": "conferida"},
+        {**_it("Natureza", definition, ["T1"]), "sustentacao": "conferida"},
+    ]}}
+    out = arranjos.sintese("consciência", blocks, arranjos.POR_CARD["sintese"],
+                          {"queryPlan": {"perguntas": [question], "termos_foco": ["singularidade"]}},
+                          texts={"T1": definition, "T2": singular})
+    assert out["texto"] == f"{definition} {singular}"
+    assert out["citacoes"] == ["T1", "T2"] and out["afirmacoesDeFocoRecuperadas"] == 1
+
+
 def test_sintetizar_grava_por_conceito(monkeypatch):
     monkeypatch.setattr(ms, "llm", lambda *a, **k: "Síntese [T1].")
 

@@ -17,8 +17,9 @@ from typing import TYPE_CHECKING, Any
 from . import bloco, schema
 from . import mainserver as ms
 from .catalogo import POR_ID
-from .citations import verify
+from .citations import CITE_RE, normalize_cite_punctuation, verify
 from .config import usage_cost
+from .textutil import norm
 
 if TYPE_CHECKING:
     from .research import ResearchRun
@@ -88,28 +89,122 @@ SINTESE_SYSTEM = """Você escreve a síntese de um card sobre o CONCEITO «{term
 os itens dos blocos abaixo (cada um já com as citações [T#] do corpus) e os junta num texto corrido.
 
 Regras:
-- Um parágrafo (até {max} palavras), em português, começando pelo que o conceito é.
-- Uma afirmação verificável por frase.
+- Um parágrafo de três a cinco frases completas (menos se a evidência for escassa), até {max} palavras.
+- Abra pela definição nuclear se estiver documentada. Senão, delimite aos usos encontrados nas fontes consultadas
+  e comece pelo achado mais importante para a consulta. Priorize técnicas e funções documentadas sobre exemplos
+  incidentais. Não afirme que o corpus inteiro carece de definição.
+- Construa uma progressão de ideias. Una fontes quando elas sustentarem juntas uma relação ou comparação.
+  Evite inventariar atributos. Dê sujeito identificável a cada frase, de modo que possa ser conferida isoladamente.
 - Só diga o que os itens dizem; cada frase termina com as citações [T#] dos itens em que se apoia. Não use [T#] que
   não esteja nos itens.
 - Sem título, sem lista, sem repetir o nome dos blocos."""
 SINTESE_MAX_PALAVRAS = 160
+SINTESE_USOS = ("tecnicas_conscienciologia", "paratecnologia")
 
 
 def _itens_do_card(blocos: dict[str, Any], card: CardReceita) -> list[tuple[str, dict[str, Any]]]:
     return [(b, it) for b in card.blocos for it in (blocos.get(b) or {}).get("itens") or []]
 
 
+def _blocos_da_sintese(blocos: dict[str, Any], card: CardReceita) -> tuple[str, ...]:
+    if card.id == "sintese" and not any((blocos.get(b) or {}).get("sintese") or (blocos.get(b) or {}).get("itens")
+                                       for b in ("definologia", "caracterologia")):
+        return (*SINTESE_USOS, *card.blocos)
+    return card.blocos
+
+
 def citacoes_do_card(blocos: dict[str, Any], card: CardReceita) -> set[str]:
-    """Os [T#] que a síntese pode citar: os dos itens e as sínteses dos blocos do card."""
-    out = {t for _, it in _itens_do_card(blocos, card) for t in it.get("citacoes") or []}
-    for b in card.blocos:
-        out |= set(bloco._CITE.findall(str((blocos.get(b) or {}).get("sintese") or "")))
+    """Citações permitidas para os blocos que entram na síntese."""
+    out = set()
+    for b in _blocos_da_sintese(blocos, card):
+        slot = blocos.get(b) or {}
+        out.update(t for it in slot.get("itens") or [] for t in it.get("citacoes") or [])
+        out.update(bloco._CITE.findall(str(slot.get("sintese") or "")))
     return out
 
 
+def _texto_comparavel(text: str, refs: list[str]) -> str:
+    text, _, _ = verify(text, set(refs))
+    return " ".join(normalize_cite_punctuation(text).split())
+
+
+def _frases_autonomas(approved: str, refs: list[str], texts: dict[str, str]) -> tuple[str, list[str]]:
+    from . import evidence
+
+    # A conferência anterior pode ter deixado uma oração que dependia de uma frase removida.
+    inputs = []
+    for fragment in evidence.split_claims(approved):
+        fragment = fragment.strip()
+        first = fragment.lstrip('*_ "“«')[:1]
+        _, cited, _ = verify(fragment, set(refs))
+        if cited and (first.isupper() or first.isdigit()):
+            inputs.append((fragment, cited))
+    checks = evidence.check_texts(inputs, texts, joint=True, whole=True) if inputs else []
+    kept = [check for check in checks if check["text"] and set(check["claims"]) == {"integral"}]
+    return " ".join(check["text"] for check in kept), list(dict.fromkeys(cid for check in kept for cid in check["citations"]))
+
+
+def _preserva_afirmacoes(approved: str, rewritten: str) -> bool:
+    """Confere no outro sentido: cada afirmação aprovada continua presente na reescrita."""
+    from .evidence import check_texts, split_claims
+
+    claims = [(CITE_RE.sub("", fragment).strip(), ["T1"]) for fragment in split_claims(approved)]
+    checks = check_texts(claims, {"T1": CITE_RE.sub("", rewritten)}, implicit=True, joint=True, whole=True)
+    return bool(checks) and all(set(check["claims"]) == {"integral"} for check in checks)
+
+
+def _itens_do_foco(blocos: dict[str, Any], ids: tuple[str, ...], plan: dict[str, Any]) -> list[tuple[str, list[str]]]:
+    """Seleciona itens conferidos que tratam nominalmente de aspectos pedidos na consulta."""
+    tags = {norm(tag) for tag in plan.get("termos_foco") or []} - {""}
+    found = []
+    for bid in ids:
+        for it in (blocos.get(bid) or {}).get("itens") or []:
+            title = f" {norm(it['titulo'])} "
+            hits = {tag for tag in tags if f" {tag} " in title}
+            if hits and it.get("sustentacao") == "conferida" and it.get("citacoes"):
+                sentence = it["texto"].strip()
+                if sentence:
+                    sentence = sentence[:1].upper() + sentence[1:]
+                    found.append((sentence, it["citacoes"]))
+                    tags -= hits
+                    if len(found) == 3:
+                        return found
+    return found
+
+
+def _completa_foco(text: str, cited: list[str], items: list[tuple[str, list[str]]], texts: dict[str, str],
+                   questions: list[str]) -> tuple[str, list[str], int]:
+    """Acrescenta somente respostas verificadas à consulta, quando ela ainda não está coberta."""
+    from .evidence import check_texts
+
+    text = text if cited else ""
+    source = {"T1": CITE_RE.sub("", text)}
+    claims = [(CITE_RE.sub("", sentence).strip(), ["T1"]) for sentence, _ in items]
+    existing = check_texts(claims, source, implicit=True, whole=True) if cited else []
+    missing = [it for i, it in enumerate(items) if not cited
+               or bool({"sem_evidencia", "parcial"} & existing[i]["claims"].keys())]
+    if not missing:
+        return text, cited, 0
+    query = " / ".join(questions)
+    checked = check_texts(missing, texts, joint=True, whole=True, prompts=[query] * len(missing),
+                          stage="sintese.foco")
+    added = 0
+    for check in checked:
+        if not check["text"] or set(check["claims"]) != {"integral"}:
+            continue
+        extra = check["text"].strip()
+        if extra[-1] not in ".!?":
+            extra += "."
+        combined = f"{text} {extra}".strip()
+        if len(CITE_RE.sub("", combined).split()) <= SINTESE_MAX_PALAVRAS:
+            text = combined
+            cited = list(dict.fromkeys([*cited, *check["citations"]]))
+            added += 1
+    return text, cited, added
+
+
 def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, Any], *,
-            texts: dict[str, str] | None = None) -> dict[str, Any] | None:
+            texts: dict[str, str] | None = None, principal: bool = True) -> dict[str, Any] | None:
     """A síntese de um card (None se os blocos dele não têm item). Só cita [T#] dos itens do card."""
     from .steps import _cache_mode
 
@@ -117,12 +212,10 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
         blocos = {b: {**value, "itens": [it for it in value.get("itens") or []
                                          if it.get("sustentacao") in ("conferida", "parcial")]}
                   for b, value in blocos.items()}
-    rows = _itens_do_card(blocos, card)
-    if not rows:
-        return None
-    valid = citacoes_do_card(blocos, card)
+    ids = _blocos_da_sintese(blocos, card)
     parts = []
-    for b in card.blocos:
+    valid = citacoes_do_card(blocos, card)
+    for b in ids:
         blk = blocos.get(b) or {}
         its = blk.get("itens") or []
         if not its and not blk.get("sintese"):
@@ -131,9 +224,23 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
         lines = [f"Definição nuclear: {blk['sintese']}"] if blk.get("sintese") else []
         lines += [f"- {it['titulo']}: {it['texto']}" for it in its]
         parts.append(f"## {nome}\n" + "\n".join(lines))
+    if not parts:
+        return None
     t0 = time.perf_counter()
     trace: list[dict[str, Any]] = ms.LocalTrace("sintese")
     system = SINTESE_SYSTEM.replace("{termo}", term).replace("{max}", str(SINTESE_MAX_PALAVRAS))
+    plan = (st.get("queryPlan") or {}) if principal and card.id == "sintese" else {}
+    questions = plan.get("perguntas") or []
+    intent = plan.get("intencao") or ""
+    if questions or intent:
+        system += ("\n- Priorize as respostas diretas às perguntas da consulta que os itens sustentam. "
+                   "Cubra cada parte sustentada da consulta, inclusive seus atributos específicos. "
+                   "Use a definição como ponto de partida; reserve exemplos e generalidades para quando "
+                   "não tomarem o espaço de uma resposta documentada.")
+        parts.insert(0, "\n".join(["## Foco da consulta", intent, *(f"- {q}" for q in questions)]))
+    focus_items = _itens_do_foco(blocos, ids, plan) if questions and texts is not None else []
+    if focus_items:
+        parts.insert(1, "## Evidência a priorizar se responder à consulta\n" + "\n".join(text for text, _ in focus_items))
     raw = ms.llm(system, "\n\n".join(parts), model=SINTESE_MODEL, effort="low", verbosity="medium", rag=False,
                  trace=trace, cache=_cache_mode(st))
     text, cited, removed = verify(str(raw or "").strip(), valid)
@@ -141,16 +248,51 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
     if cited and texts is not None:
         from .evidence import check_texts
 
-        checked = check_texts([(text, cited)], texts)[0]
+        original = text
+        checked = check_texts([(text, cited)], texts, joint=True)[0]
         removed += len(set(cited) - set(checked["citations"]))
         text, cited = checked["text"], checked["citations"]
-        support = {"sustentacao": checked["claims"], "sustentacaoVersao": 2}
+        support = {"sustentacao": checked["claims"], "sustentacaoVersao": 3}
+        if cited and (_texto_comparavel(text, cited) != _texto_comparavel(original, cited) or removed
+                      or set(checked["claims"]) != {"integral"}):
+            support["reescrita"] = True
+            approved = text
+            try:
+                raw = ms.llm(system + "\nReescreva somente as afirmações aprovadas abaixo em frases completas, "
+                             "restaurando os sujeitos e a fluidez. Preserve cada afirmação aprovada. "
+                             "Não acrescente fatos e não recupere afirmações ausentes.",
+                             approved, model=SINTESE_MODEL, effort="low", verbosity="medium", rag=False,
+                             trace=trace, cache=_cache_mode(st))
+            except Exception:  # noqa: BLE001 — uma revisão editorial indisponível omite só a síntese
+                ms.check_cancelled()
+                log.warning("Reescrita da síntese de %s indisponível", term, exc_info=True)
+                raw = ""
+            repaired, refs, invalid = verify(str(raw or "").strip(), set(cited))
+            repaired_ok = False
+            if refs and not invalid:
+                checked = check_texts([(repaired, refs)], texts, joint=True)[0]
+                if (_texto_comparavel(checked["text"], refs) == _texto_comparavel(repaired, refs)
+                    and set(checked["claims"]) == {"integral"}):
+                    ref = refs[0]
+                    whole = check_texts([(repaired, [ref])], {ref: approved}, joint=True, whole=True)[0]
+                    if (whole["text"] and set(whole["claims"]) == {"integral"}
+                            and (not questions or _preserva_afirmacoes(approved, repaired))):
+                        text, cited = repaired, refs
+                        support["sustentacao"] = checked["claims"]
+                        repaired_ok = True
+            if not repaired_ok:
+                text, cited = _frases_autonomas(approved, cited, texts)
+                support["fallbackFrasesAprovadas"] = bool(cited)
+    if focus_items and texts is not None:
+        text, cited, added = _completa_foco(text, cited, focus_items, texts, questions)
+        if added:
+            support["afirmacoesDeFocoRecuperadas"] = added
     if not cited:
         return {"texto": "", "citacoes": [], "removidas": removed, **support,
                 "nota": "a síntese ficou sem uma afirmação com apoio verificável"}
     tok = {k: sum(int(t.get(k) or 0) for t in trace)
            for k in ("inputTokens", "cachedTokens", "cacheWriteTokens", "outputTokens")}
-    return {"texto": text, "citacoes": cited, "removidas": removed, "modelo": SINTESE_MODEL, **support,
+    return {"texto": normalize_cite_punctuation(text), "citacoes": cited, "removidas": removed, "modelo": SINTESE_MODEL, **support,
             "ms": round((time.perf_counter() - t0) * 1000), "custoUsd": round(usage_cost(SINTESE_MODEL, tok), 5)}
 
 
@@ -169,7 +311,8 @@ def sintetizar(run: "ResearchRun") -> None:
     def one(job: tuple[str, CardReceita]) -> tuple[str, str, dict[str, Any] | None]:
         term, c = job
         try:
-            return term, c.id, sintese(term, todos[term], c, run.st, texts=texts) if texts is not None else sintese(term, todos[term], c, run.st)
+            principal = term == getattr(run, "term", term) and not getattr(run, "parts", [])
+            return term, c.id, sintese(term, todos[term], c, run.st, texts=texts, principal=principal)
         except Exception as exc:  # noqa: BLE001 — a síntese nunca derruba a pesquisa
             log.warning("Síntese de %s (%s) indisponível", c.id, term, exc_info=True)
             return term, c.id, {"texto": "", "citacoes": [], "erro": str(exc)[:300]}
@@ -224,7 +367,8 @@ def merge_bloco(store: dict[str, Any], bid: str, novo: dict[str, Any]) -> None:
     if cur is None:
         store[bid] = novo
         return
-    cur["itens"] = [*(x for x in cur.get("itens") or [] if x.get("origem") != "novo"), *novo.get("itens", [])]
+    retained = [x for x in cur.get("itens") or [] if x.get("origem") != "novo" or x.get("movidoDe")]
+    cur["itens"] = [*retained, *novo.get("itens", [])]
     cur["origens"] = list(dict.fromkeys([*cur.get("origens", []), "novo"]))
     cur["base"] = list(dict.fromkeys([*cur.get("base", []), *novo.get("base", [])]))
     cur["fraca"] = novo.get("fraca", False)
@@ -311,14 +455,16 @@ def _gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
         merge_bloco(store, bid, b)
     from . import conferencia  # fase 7: os blocos gerados agora passam pela mesma conferência
 
-    conf = conferencia.conferir(term, sense, store, texts, st, rows=rows, ids=ids, lentes=lenses, principal=principal)
+    conf = conferencia.conferir(term, sense, store, texts, st, rows=rows, ids=ids, lentes=lenses, principal=principal,
+                                canon_ids={c["id"] for c in canon if c.get("id")})
     if conf:
         res.setdefault("conferencia", {}).setdefault(term, {}).setdefault("sobDemanda", []).append(conf)
     sints = res.setdefault("sinteses", {}).setdefault(term, {})
     refeitas = []
     for c in CARDS:
-        if c.sintese and set(c.blocos) & set(ids):
-            got = sintese(term, store, c, st, texts=texts if st.get("blocosConferencia", True) else None)
+        if c.sintese and set((*c.blocos, *SINTESE_USOS) if c.id == "sintese" else c.blocos) & set(ids):
+            got = sintese(term, store, c, st, texts=texts if st.get("blocosConferencia", True) else None,
+                         principal=principal)
             if got is not None:
                 sints[c.id] = got
                 refeitas.append(c.id)

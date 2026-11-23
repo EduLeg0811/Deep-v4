@@ -3,6 +3,8 @@ novos em lotes (4b), sem rede."""
 import json
 import threading
 
+import pytest
+
 from app import bloco
 from app import mainserver as ms
 from app.catalogo import POR_ID
@@ -57,7 +59,8 @@ def test_bloco_que_volta_vazio_e_pedido_de_novo_sozinho(monkeypatch):
     assert e["itens"] and e["meta"]["deNovo"] is True and e["meta"]["lote"] == "de novo:efeitologia"
 
 
-def test_tecnica_nomeada_entra_mesmo_se_ficha_marcou_procedimento(monkeypatch):
+@pytest.mark.parametrize("row", [{"rel": 2.87, "blocos": ["paratecnologia"]}, {"rel": None, "nota": None}])
+def test_tecnica_nomeada_entra_mesmo_sem_classificacao_do_bloco(monkeypatch, row):
     from app import planejador
 
     seen = []
@@ -75,7 +78,7 @@ def test_tecnica_nomeada_entra_mesmo_se_ficha_marcou_procedimento(monkeypatch):
         return json.dumps({bloco.TECNICAS: {"itens": [{**it, "rotulo": "instrumento"} for it in output], "sintese": ""}})
 
     monkeypatch.setattr(ms, "llm", llm)
-    rows = [{"T": "T1", "rel": 2.87, "blocos": ["paratecnologia"]}]
+    rows = [{"T": "T1", **row}]
     texts = {"T1": "Emprego a *técnica das 3 cadeiras*. Na primeira cadeira reflito; na segunda escrevo. "
                    "A técnica da redação usa a cadeira."}
     result = bloco.produce_new("cadeira", "", rows, texts, {}, ids=[bloco.TECNICAS], pertinente=False)

@@ -25,7 +25,7 @@ from urllib.parse import quote, urlsplit
 from lxml import html
 
 from . import evidence, mainserver as ms
-from .citations import CITE_RE, CitationBank, ids_in, prompt_ids, verify
+from .citations import CITE_RE, CitationBank, ids_in, normalize_cite_punctuation, prompt_ids, verify
 from .config import DEFAULTS, role_model
 from .prompts_common import _TEXT, _items, focus_line
 from .steps import NO_EVIDENCE_NOTE, _cache_mode
@@ -338,6 +338,7 @@ def _ground_area(raw: dict[str, Any], documents: dict[str, list[str]],
             continue
         accepted += 1
         body, refs, _ = verify(checked["text"], set(corpus))
+        body = normalize_cite_punctuation(body)
         urls = [sources[cid] for cid in checked["citations"] if cid in sources]
         links = " ".join(_source_link(url) for url in dict.fromkeys(urls))
         rendered[field].append(f"{body} {links}".strip())

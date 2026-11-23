@@ -11,7 +11,7 @@ from typing import Any
 from . import bloco, cards as cards_mod, evidence
 from . import mainserver as ms
 from .catalogo import POR_ID
-from .citations import CITE_RE, ids_in
+from .citations import CITE_RE, ids_in, normalize_cite_punctuation
 from .prompts import FOCO_SCHEMA, FOCO_SYSTEM, foco_user, plan_focus, with_citations
 from .run_common import FOCUS_KINDS, log
 from .steps import _cache_mode, Cancelled, card_model
@@ -343,12 +343,12 @@ def render_focus(term: str, sense: str, plan: dict[str, Any], st: dict[str, Any]
     if perguntas and valid and not out.get("error"):
         drafts = {cid: [row for row in reviewed.get(cid, grounded[groups[cid]]) if row["text"]] for cid in perguntas}
         additions, out["cobertura"] = _coverage(perguntas, drafts, blocks, texts, recovered)
-    summary = " ".join(row["text"] for row in grounded[groups[""]] if row["text"])
+    summary = normalize_cite_punctuation(" ".join(row["text"] for row in grounded[groups[""]] if row["text"]))
     sections = [f"### Síntese\n{summary}"] if summary else []
     out["respostas"] = []
     for cid, pergunta in perguntas.items():
         checked = [*reviewed.get(cid, grounded[groups[cid]]), *additions.get(cid, [])]
-        body = " ".join(row["text"][:1].upper() + row["text"][1:] for row in checked if row["text"])
+        body = normalize_cite_punctuation(" ".join(row["text"][:1].upper() + row["text"][1:] for row in checked if row["text"]))
         estado = evidence.publication_state(checked, failed=bool(out.get("error")))
         display = body or ("A resposta a esta pergunta não pôde ser confirmada."
                            if estado == "indisponivel" else "Os trechos não respondem a esta pergunta.")

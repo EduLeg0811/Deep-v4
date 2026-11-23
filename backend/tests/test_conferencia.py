@@ -55,6 +55,41 @@ def test_as_quatro_etapas(monkeypatch):
     assert reg["refeitos"] == []  # veio de card: só marcado
 
 
+def test_fronteira_move_apenas_com_base_vaga_e_confirmacao(monkeypatch):
+    accepted = {**_it("Efeito", "produz resultado [T1]", ["T1"]), "fronteira": "efeitologia",
+                "sustentacao": "conferida", "rotulo": "instrumento"}
+    outside = {**_it("Outro", "produz algo [T2]", ["T2"]), "fronteira": "efeitologia", "sustentacao": "conferida"}
+    absent = {**_it("Sem destino", "tem efeito [T1]", ["T1"]), "sustentacao": "conferida"}
+    source = {"itens": [accepted, outside, absent]}
+    dest = {"itens": [], "base": ["T1"]}
+    store = {"terapeuticologia": source, "efeitologia": dest}
+    answers = []
+
+    def decide(inp, qs):
+        answers.extend(qs)
+        return [{"name": q["name"], "probability": .9} for q in qs]
+
+    monkeypatch.setattr(ms, "decide", decide)
+    choices = [("terapeuticologia", "efeitologia", accepted), ("terapeuticologia", "efeitologia", outside),
+               ("terapeuticologia", "criteriologia", absent)]
+    assert cf.mover_fronteiras("t", store, choices, {"T1": "efeito", "T2": "outro"}, None, 1) == 1
+    assert len(answers) == 1 and source["itens"] == [outside, absent]
+    assert dest["itens"] == [accepted] and accepted["movidoDe"] == "terapeuticologia"
+    assert "fronteira" not in accepted and "rotulo" not in accepted
+
+
+def test_fronteira_admite_apenas_novas_citacoes_da_canônica_do_conceito(monkeypatch):
+    a = {**_it("Efeito", "produz efeito [T2]", ["T2"]), "sustentacao": "conferida"}
+    b = {**_it("Outro conceito", "produz algo [T9]", ["T9"]), "sustentacao": "conferida"}
+    store = {"terapeuticologia": {"itens": [a, b]}, "efeitologia": {"itens": [], "base": ["T1"]}}
+    monkeypatch.setattr(ms, "decide", lambda inp, qs: [{"name": q["name"], "probability": .95} for q in qs])
+    choices = [("terapeuticologia", "efeitologia", item) for item in (a, b)]
+    assert cf.mover_fronteiras("t", store, choices, {"T2": "efeito", "T9": "outro"}, None, 10, canon_ids={"T1", "T2"}) == 1
+    assert store["efeitologia"]["base"] == ["T1", "T2"]
+    assert store["efeitologia"]["meta"]["referenciasAdmitidas"] == ["T2"]
+    assert store["terapeuticologia"]["itens"] == [b]
+
+
 def test_bloco_de_lote_reprovado_e_refeito_uma_vez(monkeypatch):
     monkeypatch.setattr(ms, "decide", lambda inp, qs, **k: [
         {"name": q["name"], "score": 0} if q["type"] == "score" else

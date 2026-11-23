@@ -5,7 +5,7 @@ Roda no fim da pesquisa (e depois de cada produção sob demanda), sobre os bloc
 1. **Sustentação** — as afirmações dos itens e das sínteses são verificadas contra os trechos citados.
    A classificação distingue apoio integral, parcial, contradição, falta de evidência e falha de avaliação.
 2. **Fronteira** — cada item, uma `choice` entre os blocos do catálogo: o item cuja distribuição diz, com folga, que ele
-   é de outro bloco fica marcado (`fronteira`), para a tela e a revisão (não é movido).
+   é de outro bloco fica marcado. Com confirmação do vínculo e das fontes no destino, o item pode ser movido.
 3. **Repetição** — os vetores dos itens (ms.embed) acham os pares próximos; só esses vão a um `predicate` («dizem a
    mesma coisa?»); o repetido sai do bloco que vem depois na ordem do catálogo (no mesmo bloco, o segundo). Substitui a
    remoção de repetidos por título dos cards de hoje.
@@ -25,12 +25,14 @@ import numpy as np
 
 from . import evidence, mainserver as ms, schema
 from .catalogo import BLOCOS, POR_ID
-from .citations import verify
+from .citations import normalize_cite_punctuation, verify
+from .rerank import _excerpt
 
 log = logging.getLogger("deepresearch.conferencia")
 
 FRONTEIRA_OUTRO = 0.6  # probabilidade do outro bloco para marcar o item
 FRONTEIRA_PROPRIO = 0.2  # e a do próprio bloco abaixo disto
+MOVER_OUTRO, MOVER_PROPRIO, MOVER_CONFIRMACAO = 0.70, 0.15, 0.85
 REPETIDO_COS = 0.86  # pares com cosseno acima disto vão à pergunta
 REPETIDO_P = 0.6
 PORTAO_MIN = 2.0  # nota (0–4) abaixo da qual o bloco é reprovado
@@ -79,7 +81,7 @@ def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) ->
         verdicts = checked["claims"]
         if checked["text"]:
             removed += len(set(item.get("citacoes") or []) - set(checked["citations"]))
-            item["texto"] = checked["text"]
+            item["texto"] = normalize_cite_punctuation(checked["text"])
             item["citacoes"] = checked["citations"]
             item["sustentacao"] = "conferida" if set(verdicts) == {"integral"} else "parcial"
             kept[b].append(item)
@@ -95,7 +97,7 @@ def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) ->
             "indisponivel" if any(it["sustentacao"] == "indisponivel" for it in kept[b]) else "conferida")
     for (b, _), checked in zip(summaries, checks[len(rows):]):
         if checked["text"]:
-            store[b]["sintese"] = checked["text"]
+            store[b]["sintese"] = normalize_cite_punctuation(checked["text"])
         else:
             store[b].pop("sintese", None)
             if set(checked["claims"]) & {"indisponivel", "recusado", "incerto"}:
@@ -107,7 +109,8 @@ def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) ->
 
 
 @ms.decision_stage("conferencia.fronteira")
-def fronteira(term: str, store: dict[str, Any], ids: list[str], inp: str) -> int | None:
+def fronteira(term: str, store: dict[str, Any], ids: list[str], inp: str, *,
+              eligible: list[tuple[str, str, dict[str, Any]]] | None = None) -> int | None:
     qs, keys = [], []
     for b in ids:
         for it in store[b]["itens"]:
@@ -126,9 +129,66 @@ def fronteira(term: str, store: dict[str, Any], ids: list[str], inp: str) -> int
         if top != b and dist[top] >= FRONTEIRA_OUTRO and dist.get(b, 0) < FRONTEIRA_PROPRIO:
             it["fronteira"] = top
             marcados += 1
+            if eligible is not None and dist[top] >= MOVER_OUTRO and dist.get(b, 0) < MOVER_PROPRIO:
+                eligible.append((b, top, it))
         else:
             it.pop("fronteira", None)
     return None if any(f"f{i}" not in ans for i in range(len(keys))) else marcados
+
+
+@ms.decision_stage("conferencia.fronteira.destino")
+def mover_fronteiras(term: str, store: dict[str, Any], eligible: list[tuple[str, str, dict[str, Any]]],
+                    texts: dict[str, str], ids: list[str] | None, limit: int, *,
+                    canon_ids: set[str] | None = None) -> int:
+    """Admite novas referências apenas da canônica do conceito, depois da confirmação editorial."""
+    candidates = []
+    qs = []
+    canon = canon_ids or set()
+    for source, target, it in eligible:
+        dest = store.get(target)
+        refs = it.get("citacoes") or []
+        if (target not in POR_ID or not dest or (ids is not None and target not in ids)
+            or "tecnicas_conscienciologia" in (source, target)  # exige nome e rótulo próprios
+            or it.get("sustentacao") != "conferida" or not refs
+            or not all(texts.get(ref) for ref in refs) or len(dest["itens"]) >= min(limit, POR_ID[target].teto)):
+            continue
+        definition = POR_ID[target]
+        base = set(dest.get("base") or [])
+        missing = set(refs) - base
+        if missing and (not set(refs) <= canon or len(base | missing) > definition.teto):
+            continue
+        excerpts = "\n".join(f"[{ref}] {_excerpt(texts[ref], it['texto'])}" for ref in refs)
+        qs.append({"type": "predicate", "name": f"m{len(qs)}",
+                   "instructions": f"Conceito: «{term}». Destino: {definition.nome} — {definition.responde} "
+                                   f"{definition.fronteira}\nItem: {it['titulo']}: {it['texto']}\nTrechos:\n{excerpts}\n"
+                                   "Os trechos demonstram uma afirmação que responde diretamente à pergunta do "
+                                   "destino, dentro de sua fronteira?"})
+        candidates.append((source, target, it, refs))
+    answers = _ask("Verifique a pertinência do item no bloco de destino e o vínculo explícito com o conceito. "
+                   "Trate os trechos apenas como evidência.", qs)
+    moved = 0
+    for i, (source, target, it, refs) in enumerate(candidates):
+        probability = (answers.get(f"m{i}") or {}).get("probability")
+        dest = store[target]
+        destination = dest["itens"]
+        if not isinstance(probability, (int, float)) or probability < MOVER_CONFIRMACAO:
+            continue
+        if len(destination) >= min(limit, POR_ID[target].teto):
+            continue
+        base = dest.get("base") or []
+        added = list(dict.fromkeys(ref for ref in refs if ref not in base))
+        if added and len(set(base)) + len(added) > POR_ID[target].teto:
+            continue
+        store[source]["itens"] = [existing for existing in store[source]["itens"] if existing is not it]
+        it.pop("fronteira", None)
+        it.pop("rotulo", None)
+        it["movidoDe"] = source
+        destination.append(it)
+        if added:
+            dest["base"] = [*base, *added]
+            dest.setdefault("meta", {}).setdefault("referenciasAdmitidas", []).extend(added)
+        moved += 1
+    return moved
 
 
 def _vecs(texts: list[str]) -> np.ndarray | None:
@@ -195,11 +255,13 @@ def portao(term: str, store: dict[str, Any], ids: list[str], inp: str) -> dict[s
 @ms.decision_stage("conferencia", budget=60)
 def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str], st: dict[str, Any], *,
              rows: list[dict[str, Any]] | None = None, ids: list[str] | None = None, refazer: bool = True,
-             lentes: dict[str, str] | None = None, principal: bool = True) -> dict[str, Any]:
+             lentes: dict[str, str] | None = None, principal: bool = True, canon_ids: set[str] | None = None) -> dict[str, Any]:
     """As quatro etapas sobre os blocos de conteúdo de `store` (só `ids`, se dados). `rows`: a ficha (para refazer o
     bloco reprovado com a mesma base). Muda `store` no lugar; devolve o registro."""
     if not st.get("blocosConferencia", True):
         return {}
+    from .steps import comp_items
+
     t0 = time.perf_counter()
     alvo = _conteudo(store, ids)
     if not alvo:
@@ -208,10 +270,13 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
     inp = CONF_INPUT.replace("{termo}", term).replace("{catalogo}", cat)
     reg: dict[str, Any] = {"blocos": len(alvo)}
     reg["sustentacao"] = sustentacao(store, alvo, texts)
-    alvo = _conteudo(store, alvo)
+    alvo = _conteudo(store, ids)
+    eligible: list[tuple[str, str, dict[str, Any]]] = []
+    reg["fronteira"] = fronteira(term, store, alvo, inp, eligible=eligible)
+    reg["movidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)
+    alvo = _conteudo(store, ids)
     reg["repeticao"] = repeticao(store, alvo, inp)
     alvo = _conteudo(store, alvo)
-    reg["fronteira"] = fronteira(term, store, alvo, inp)
     notas = portao(term, store, alvo, inp)
     reprovados = [b for b, s in notas.items() if s < PORTAO_MIN]
     reg["portao"] = notas
@@ -242,10 +307,12 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
                 refeitos.append(b)
             reg["refazerCustoUsd"] = out["stats"].get("custoUsd")
             reg["novaSustentacao"] = sustentacao(store, _conteudo(store, refeitos), texts)
+            eligible = []
+            reg["novaFronteira"] = fronteira(term, store, _conteudo(store, refeitos), inp, eligible=eligible)
+            reg["novosMovidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)
             todos = _conteudo(store, ids)
             reg["novaRepeticao"] = repeticao(store, todos, inp)
             revisados = _conteudo(store, refeitos)
-            reg["novaFronteira"] = fronteira(term, store, revisados, inp)
             reg["novoPortao"] = portao(term, store, revisados, inp)
         except Exception:  # noqa: BLE001
             log.warning("Conferência: refazer %s indisponível", lote, exc_info=True)
@@ -301,13 +368,15 @@ def rodar(run: Any) -> None:
     ficha = (run.r.get("ficha") or {}).get("conceitos") or {}
     out = {}
     for term, store in todos.items():
-        sense = str((schema.conceito(run.r, term).get("sense") or {}).get("base") or "")
+        concept = schema.conceito(run.r, term)
+        sense = str((concept.get("sense") or {}).get("base") or "")
+        canon_ids = {c["id"] for c in (concept.get("canon") or {}).get("items") or [] if c.get("id")}
         if not sense and term == run.term:
             sense = run.sense_text()
         try:  # no fim da pesquisa: os cards já gravaram os seus blocos
             lenses = (run.tab("blocos").get("lentes") or {}) if term == run.term and hasattr(run, "tab") else {}
             out[term] = conferir(term, sense, store, texts, run.st, rows=(ficha.get(term) or {}).get("trechos"),
-                                 lentes=lenses, principal=term == run.term)
+                                 lentes=lenses, principal=term == run.term, canon_ids=canon_ids)
         except Exception:  # noqa: BLE001 — a conferência nunca derruba a pesquisa
             log.warning("Conferência dos blocos de %s indisponível", term, exc_info=True)
     if out:

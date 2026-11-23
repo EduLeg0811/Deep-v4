@@ -99,3 +99,13 @@ def test_snapshot_sse_durante_atualizacoes_de_etapas():
         tasks = [pool.submit(work) for work in (update, read, read)]
         for task in tasks:
             task.result()
+
+
+def test_snapshot_leve_isola_estimativa():
+    job = pipeline.Job("Proéxis", {})
+    job.step("modulos", "running")
+    job.estimate("modulos", 0.2, 1000)
+    emitted = next(s for s in job.snapshot(full=False)["steps"] if s["id"] == "modulos")
+    emitted["estimate"]["to"] = 0.5
+    current = next(s for s in job.snapshot(full=False)["steps"] if s["id"] == "modulos")
+    assert current["estimate"]["to"] == 0.95

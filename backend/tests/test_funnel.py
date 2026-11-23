@@ -22,6 +22,24 @@ def test_duplicatas_saem():
     assert funnel.dedupe([a, b, c]) == [a, c]
 
 
+def test_reserva_so_tecnica_nomeada_diretamente_com_nota_indisponivel():
+    method = _e("dac", 3, "O texto apresenta a *técnica das 3 cadeiras* usada na redação.")
+    incidental = _e("dac", 4, "A pesquisa sobre cadeiras descreve o *método das perguntas*.")
+    refused = _e("dac", 5, "Detalhes do *protocolo de uso da cadeira*.")
+    below = _e("dac", 6, "O texto menciona a *técnica da cadeira imóvel*.", 0.1)
+    other = _e("lo", 1, "Cadeiras giratórias são usadas como instrumentos em projeções.", 0.9)
+    for entry in (method, incidental):
+        entry["item"]["ratingStatus"] = "indisponivel"
+    refused["item"]["ratingStatus"] = "recusado"
+    fate = {}
+    chosen, _ = funnel.build_canon([method, incidental, refused, below, other], 2, term="cadeira", fate=fate)
+    assert chosen == [method, other]
+    assert funnel.score10(method) is None
+    assert fate[id(method)] == ("base", None)
+    assert fate[id(below)] == ("abaixo", None)
+    assert fate[id(incidental)] == fate[id(refused)] == ("fora", None)
+
+
 def test_top_com_minimo_por_obra_e_intercalado():
     lo = [_e("lo", i, f"lo texto número {i} sobre o assunto x{i}", rel=0.9 - i / 100) for i in range(1, 11)]
     dac = [_e("dac", i, f"dac texto número {i} sobre outra coisa y{i}", rel=0.2) for i in range(1, 5)]

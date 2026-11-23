@@ -179,7 +179,7 @@ def test_foco_recupera_distincao_em_trecho_canonico_do_recorte(monkeypatch):
     texts = {"T1": "O regulamento é público.", "T2": "Devoluções podem ser feitas por correio.", "T3": "Empréstimos."}
     out = render_focus("Regulamento", "", plan, {}, blocks, [], texts, canon=[{"id": "T2"}, {"id": "T3"}])
     assert out["respostas"][0]["estado"] == "respondida"
-    assert "correio. [T2]" in out["content"]
+    assert "correio [T2]." in out["content"]
 
 
 def test_foco_reserva_definicao_literal_e_trecho_para_cada_pergunta():
@@ -234,7 +234,7 @@ def test_foco_revisa_apenas_resposta_com_verificacao_falha(monkeypatch):
     out = render_focus("Empréstimo", "", plan, {}, {}, [], texts, canon=[{"id": "T1", "pinned": True}])
     assert len(review_calls) == 1 and "Qual o valor da multa?" not in review_calls[0]
     assert out["revisao"] == {"perguntas": ["q1"], "confirmadas": ["q1"]}
-    assert out["respostas"][0]["texto"] == "O empréstimo dura sete dias. [T1]"
+    assert out["respostas"][0]["texto"] == "O empréstimo dura sete dias [T1]."
     assert [row["estado"] for row in out["respostas"]] == ["respondida", "insuficiente"]
 
 
@@ -264,7 +264,7 @@ def test_foco_publica_unidades_confirmadas_de_resposta_parcial(monkeypatch):
     result = render_focus("Recin", "", PLAN, {}, {"definologia": {"itens": [{"texto": "Base [T1, T2]"}]}}, [],
                           {"T1": "A recin envolve reeducação.", "T2": "A recin envolve reflexão."})
     assert [row["estado"] for row in result["respostas"]] == ["parcial", "insuficiente"]
-    assert "reeducação. [T1]" in result["content"]
+    assert "reeducação [T1]." in result["content"]
     assert "sem confirmação" in result["content"] and "isolamento" not in result["content"]
 
 

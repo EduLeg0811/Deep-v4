@@ -17,6 +17,9 @@ log = logging.getLogger("deepresearch.citations")
 
 # [T3] · [T3, T7] · [T3; T7] · [T3, 7] · [T3][T7]
 CITE_RE = re.compile(r"\[\s*(T\d+(?:\s*[,;]\s*T?\d+)*)\s*\]")
+_PUNCT_CITES = re.compile(rf"[ \t]*([.!?;])[ \t]*((?:{CITE_RE.pattern}[ \t]*)+)([.!?;])?")
+_ABBR_BEFORE_CITE = re.compile(r"\b(?:etc|págs?|pp?|vols?|eds?|arts?|dr(?:a)?|sr(?:a)?|prof(?:a)?|figs?)$",
+                              re.IGNORECASE)
 _ID_RE = re.compile(r"T?(\d+)")
 TEXT_MAX = 2200  # texto guardado de cada trecho (alinhado com `_entries_text`, inclusive para clusters unidos)
 
@@ -29,6 +32,18 @@ WEAK_MAX = 0.2  # probabilidade de apoio abaixo da qual o número sai
 CLAIM_MAX = 400
 _SENT_END = re.compile(r"(?<=[.!?:])\s+")
 _ATTRIBUTION = re.compile(r"(?:\s*\*[^*\n]+\*[.;,]?)+\s*$")  # obras em itálico no fim da frase
+
+
+def normalize_cite_punctuation(text: str) -> str:
+    """Coloca a pontuação depois das citações que encerram o segmento, sem alterar referências."""
+    def replace(match: re.Match[str]) -> str:
+        before, citations, after = match.group(1, 2, 4)
+        if before == "." and _ABBR_BEFORE_CITE.search(text, max(0, match.start() - 8), match.start()):
+            return match.group()
+        trailing = citations[len(citations.rstrip(" \t")):] if after is None else ""
+        return f" {citations.rstrip()}{after or before}{trailing}"
+
+    return _PUNCT_CITES.sub(replace, text)
 
 
 def _claim(text: str, at: int, floor: int) -> str:
