@@ -1,5 +1,5 @@
 import { BookOpen, ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { citeNum, useCitation } from "../lib/citations";
 import { CorpusText, plain } from "../lib/text";
@@ -112,6 +112,28 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
   const cited = useCitation(item ? null : id);
   const c = item ?? cited;
   const [n, setN] = useState(loadN);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const originRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== closeRef.current) {
+      originRef.current = document.activeElement;
+    }
+    closeRef.current?.focus({ preventScroll: true });
+  }, []);
+  const close = useCallback(() => {
+    onClose();
+    originRef.current?.focus({ preventScroll: true });
+  }, [onClose]);
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && closeRef.current?.closest("section")?.contains(document.activeElement)) {
+        event.preventDefault();
+        close();
+      }
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [close]);
   useEffect(() => {
     try { localStorage.setItem(N_KEY, String(n)); } catch { /* armazenamento indisponível */ }
   }, [n]);
@@ -147,7 +169,11 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
   const found = paras.findIndex((p) => p.cited);
   // um pedaço do começo, sem as primeiras letras (o corte de um pedaço de parágrafo longo pode partir uma marcação)
   const head = c ? fold(c.text.replace(/\[…\]/g, " ")).slice(8, 48) : "";
-  const mismatch = !!verify && found >= 0 && !!head && !fold(paras[found].text).includes(head);
+  const saved = !!(c?.researchId || c?.excerptHash || c?.corpusRevision);
+  const preserved = c ? fold(c.text) : "";
+  const current = found >= 0 ? fold(paras[found].text) : "";
+  const mismatch = found >= 0 && (saved ? !!preserved && !current.includes(preserved)
+    : !!verify && !!head && !current.includes(head));
   const k = mismatch ? -1 : found;
   const shown = selectContextParagraphs(paras, k, n, c?.contextRows, c?.leadRow);
   const loc = c ? [c.page && `Pág. ${c.page}`, c.number && `Nº ${c.number}`].filter(Boolean).join(" · ") : "";
@@ -169,7 +195,7 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
             title={attr === "item" ? "Parágrafo anterior da lista" : "Citação anterior no texto"}><ChevronLeft size={14} /></button>
           <button type="button" className={iconBtn} onClick={() => go(1)} disabled={at < 0 || at >= ids.length - 1}
             aria-label="Próximo trecho" title={attr === "item" ? "Próximo parágrafo da lista" : "Próxima citação no texto"}><ChevronRight size={14} /></button>
-          <button type="button" className={iconBtn} onClick={onClose} aria-label="Fechar o painel"><X size={14} /></button>
+          <button ref={closeRef} type="button" className={iconBtn} onClick={close} aria-label="Fechar o painel"><X size={14} /></button>
         </span>
       }>
       {!c ? <p className="text-sm text-muted">{attr === "item" ? "Parágrafo" : `Trecho ${citeNum(id)}`} não encontrado nesta pesquisa.</p> : (
@@ -186,7 +212,7 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
           {error && <p className="mb-2 text-xs text-muted">Entorno indisponível: {error}</p>}
           {!ctx && !error && <p className="mb-2 text-xs text-muted">Buscando os parágrafos vizinhos…</p>}
           {ctx && !ctx.available && <p className="mb-2 text-xs text-muted">Entorno indisponível para este trecho ({ctx.reason}).</p>}
-          {mismatch && <p className="mb-2 text-xs text-muted">Entorno indisponível para este trecho (a posição na obra não conferiu com o texto).</p>}
+          {mismatch && <p className="mb-2 text-xs text-muted">A posição atual na obra diverge do trecho salvo. A evidência da pesquisa aparece abaixo.</p>}
 
           {shown.length ? (
             // rolagem própria: a barra do painel (entorno, setas) fica sempre à vista

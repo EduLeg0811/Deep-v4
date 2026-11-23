@@ -39,6 +39,11 @@ def _first_id(source: str) -> int | None:
     return first
 
 
+def integrity_sample(source: str, after_id: int, limit: int) -> list[dict[str, Any]]:
+    """Lê uma página para conferir localizadores e texto, para o diagnóstico editorial da obra."""
+    return ms.paragraphs(source, after_id, limit)
+
+
 def fetch_paragraphs(source: str, wanted: list[int]) -> dict[int, dict[str, Any]]:
     """Busca em lote os parágrafos pedidos de uma obra (agrupa faixas próximas numa só chamada)."""
     nums = sorted({int(p) for p in wanted if isinstance(p, int) and p > 0})

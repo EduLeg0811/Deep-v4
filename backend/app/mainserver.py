@@ -326,6 +326,11 @@ def health() -> dict[str, Any]:
     return _check(_session.get(_url("/api/health"), timeout=5), "health")
 
 
+def semantic_indexes() -> list[dict[str, Any]]:
+    data = _check(_session.get(_url("/api/semantic/indexes"), timeout=HTTP_TIMEOUT), "índices semânticos")
+    return list(data.get("indexes") or [])
+
+
 def lexical_sources() -> list[dict[str, Any]]:
     data = _check(_session.get(_url("/api/lexical/sources"), timeout=HTTP_TIMEOUT), "fontes léxicas")
     sources = list(data.get("sources") or [])
@@ -632,6 +637,19 @@ def attempt_scope(sink: Callable[[dict[str, Any]], None]):
         yield
     finally:
         _attempt_sink.reset(token)
+
+
+@contextmanager
+def capture_attempts(rows: list[dict[str, Any]]):
+    inherited = _attempt_sink.get()
+
+    def record(row: dict[str, Any]) -> None:
+        rows.append(row)
+        if inherited is not None:
+            inherited(row)
+
+    with attempt_scope(record):
+        yield
 
 
 def _record_attempt(row: dict[str, Any]) -> None:
@@ -1130,6 +1148,7 @@ def llm(
     trace: list[dict[str, Any]] | None = None,
     hedge_after: float | None = HEDGE_LLM_AFTER,
     cache: CacheMode = "use",
+    timeout: int = LLM_TIMEOUT,
 ) -> str:
     """Chama o LLM do MainServer. Se `trace` for dado, anexa o modelo/esforço que o servidor
     efetivamente usou (pode diferir do pedido se houver política ou rebaixamento de cota), os tokens
@@ -1147,7 +1166,7 @@ def llm(
         "reasoningEffort": effort,
         "verbosity": verbosity,
         "app": "deepresearch",
-        "timeout": LLM_TIMEOUT,
+        "timeout": timeout,
     }
     if rag or vector_store:  # `vector_store`: um id (vs_…) ou rótulo explícito no lugar do padrão
         payload["vectorStores"] = [vector_store or VECTOR_STORE_LABEL]
@@ -1191,7 +1210,7 @@ def llm(
             try:
                 _record_attempt({**attempt, "status": "started"})
                 data = _check(
-                    _session.post(_url("/api/llm"), json=payload, headers=_APP_HEADERS, timeout=LLM_TIMEOUT + 30),
+                    _session.post(_url("/api/llm"), json=payload, headers=_APP_HEADERS, timeout=timeout + 30),
                     f"LLM ({model})",
                 )
             except Exception:

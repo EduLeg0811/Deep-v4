@@ -70,6 +70,19 @@ export const REGISTRO: CardRegistro[] = [
     "resumo": ""
   },
   {
+    "key": "funcoes_tec",
+    "aba": "tec",
+    "titulo": "Funções TEC por categoria",
+    "categoria": "visualizacao",
+    "le": "dados",
+    "selecao": "nenhuma",
+    "por_conceito": false,
+    "ajuste": null,
+    "tom": null,
+    "icone": null,
+    "resumo": ""
+  },
+  {
     "key": "orquestracao",
     "aba": "relatorio",
     "titulo": "Orquestração",

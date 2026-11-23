@@ -6,7 +6,9 @@ import { motion } from "motion/react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { toneVars, type Tone } from "../lib/tones";
-import type { CadernoCount, CadernoItem, CadernoQty, Research, TemplateInfo } from "../lib/types";
+import type { CadernoCount, CadernoItem, CadernoQty, Research, TechniqueInventory, TemplateInfo } from "../lib/types";
+import { TechniqueInventoryView } from "./TechniqueInventoryView";
+import { ResearchComparisonView } from "./ResearchComparisonView";
 import { cx, ToneCard } from "./ui";
 
 // as cores e os ícones das abas do app
@@ -75,7 +77,9 @@ const megaconsRow = (r: CadernoItem, corpus: boolean) =>
 
 /** Aba Caderno: quais seções entram no .docx e em que ordem, e o template do Word. `megacons`: cliques no botão
  *  Megacons do título da aba (cada um marca as seções do MEGACONS e liga o modo). */
-export function CadernoView({ research, megacons = 0 }: { research: Research; megacons?: number }) {
+export function CadernoView({ research, megacons = 0, onSaved }: {
+  research: Research; megacons?: number; onSaved?: (id: string) => Promise<void>;
+}) {
   const corpus = research.settings.researchMode === "corpus";
   const [rows, setRows] = useState<CadernoRow[] | null>(null);
   const [mega, setMega] = useState(corpus);
@@ -194,9 +198,22 @@ export function CadernoView({ research, megacons = 0 }: { research: Research; me
   if (error && !rows) return <p className="text-sm text-[var(--tone-rose-fg)]">Não foi possível ler as seções: {error}</p>;
   if (!rows) return <p className="text-sm text-muted">Lendo as seções desta pesquisa…</p>;
   const count = rows.filter((r) => r.on).length;
+  const updateInventory = (inventory: TechniqueInventory) => {
+    const id = `inventario:tecnicas@${inventory.term}`;
+    const hint = `${inventory.itens.length} itens sustentados · ${inventory.pending} parágrafos pendentes`;
+    setRows((current) => current?.some((r) => r.id === id)
+      ? current.map((r) => r.id === id ? { ...r, hint } : r)
+      : [...(current ?? []), { id, tab: "blocos", tabLabel: "Blocos", label: `Inventário de Técnicas · ${inventory.term}`,
+        hint, on: !mega }]);
+    setDefaults((current) => current.includes(id) ? current : [...current, id]);
+    void onSaved?.(research.id).catch(() => undefined);
+  };
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      {!corpus && <div className="lg:col-span-2">
+        <TechniqueInventoryView key={research.id} research={research} onInventory={updateInventory} />
+      </div>}
       <ToneCard tone="clay" title="Seções do caderno" icon={<FileText size={14} />}
         aside={<span className="text-xs text-muted tabular-nums">{count} de {rows.length} marcadas</span>}>
         <p className="mb-3 text-[13px] text-muted">
@@ -338,6 +355,9 @@ export function CadernoView({ research, megacons = 0 }: { research: Research; me
           {tplError && <p className="mt-2 text-[12.5px] text-[var(--tone-rose-fg)]">{tplError}</p>}
         </ToneCard>
       </div>
+      {!corpus && <div className="lg:col-span-2">
+        <ResearchComparisonView key={research.id} research={research} />
+      </div>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { Arranjos, Bloco, BotBenchmarkStatus, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
+import type { CorpusIntegrity, ResearchComparison, TechniqueInventory } from "./types";
 import { registerFormDisplay } from "./forms";
 import type { Triage } from "../components/porteira/concept";
 
@@ -153,6 +154,21 @@ export const api = {
   docxUrl: (id: string) => `/api/research/${id}/docx`,
   /** Aba Caderno: seções disponíveis desta pesquisa e a escolha salva (ou a padrão). */
   caderno: (id: string) => fetch(`/api/research/${id}/caderno`).then((r) => json<CadernoState>(r)),
+  corpusIntegrity: (source: string, afterId = 0) =>
+    fetch(`/api/corpus/integridade?${new URLSearchParams({ source, afterId: String(afterId) })}`)
+      .then((r) => json<CorpusIntegrity>(r)),
+  compareResearch: (id: string, other: string) =>
+    fetch(`/api/research/${id}/comparar/${other}`).then((r) => json<ResearchComparison>(r)),
+  reportBotIssue: (id: string, payload: { messageIndex: number; claimId: string | null; reason: string; alternative: string }) =>
+    fetch(`/api/bot/sessions/${id}/editorial`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    }).then((r) => json<{ status: string; reviews?: { note: string }[] }>(r)),
+  advanceTechniqueInventory: (id: string, term: string, tec: boolean) =>
+    fetch(`/api/research/${id}/inventario/tecnicas`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ term, tec }),
+    }).then((r) => json<{ inventory: TechniqueInventory; citations: Citation[] }>(r)),
   /** ADR 0004, fase 6c: os blocos de um conceito redigidos sob demanda (e as sínteses refeitas). */
   gerarBlocos: (id: string, term: string, blocos: string[]) =>
     fetch(`/api/research/${id}/blocos`, {
@@ -227,9 +243,9 @@ export const api = {
     fetch(`/api/bot/sessions/${encodeURIComponent(chatId)}`, { method: "DELETE" }).then((r) => json<{ ok: boolean }>(r)),
   botDocxUrl: (chatId: string) => `/api/bot/sessions/${encodeURIComponent(chatId)}/docx`,
   botOntologyStats: () =>
-    fetch("/api/bot/ontology/stats").then((r) => json<{ concepts: number; assertions: number; edges: number; evidences: number; updatedAt: number | null }>(r)),
+    fetch("/api/bot/ontology/stats").then((r) => json<{ concepts: number; assertions: number; edges: number; eligible: number; evidences: number; updatedAt: number | null }>(r)),
   botOntologyRebuild: () =>
-    fetch("/api/bot/ontology/rebuild", { method: "POST" }).then((r) => json<{ ok: boolean; stats: { concepts: number; assertions: number; edges: number; evidences: number } }>(r)),
+    fetch("/api/bot/ontology/rebuild", { method: "POST" }).then((r) => json<{ ok: boolean; stats: { concepts: number; assertions: number; edges: number; eligible: number; evidences: number } }>(r)),
   botCompare: (payload: {
     question: string;
     history?: { role: "user" | "assistant"; content: string }[];

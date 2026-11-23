@@ -78,6 +78,7 @@ def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) ->
     removed = empty = 0
     kept: dict[str, list[dict[str, Any]]] = {b: [] for b in ids}
     for (b, item), checked in zip(rows, checks):
+        item["sustentacaoMetodo"] = "decisions-por-afirmacao/2"
         verdicts = checked["claims"]
         if checked["text"]:
             removed += len(set(item.get("citacoes") or []) - set(checked["citations"]))

@@ -2,6 +2,7 @@ import { ArrowLeft, CheckCircle2, Layers, Loader2, Play, RefreshCw, Shield, Slid
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import type { ClusterConfig, ClusterStatus, SourceOption } from "../lib/types";
+import { CorpusIntegrityView } from "./CorpusIntegrityView";
 import { ToneCard } from "./ui";
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -225,6 +226,8 @@ export function CorpusClustersView({ sources, onBack }: { sources: SourceOption[
           )}
         </div>
       </div>
+
+      <div className="mb-5"><CorpusIntegrityView sources={sources} /></div>
 
       {err && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-[var(--tone-rose-bd)] bg-[var(--tone-rose-bg)] px-4 py-2.5 text-xs text-[var(--tone-rose-fg)]">

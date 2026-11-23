@@ -56,6 +56,9 @@ def test_bot_sessao_turno_verifica_citacoes_e_sse(tmp_path: Path, monkeypatch):
     )
 
     monkeypatch.setattr(ms, "embed", lambda _t: (_ for _ in ()).throw(RuntimeError("offline")))
+    monkeypatch.setattr(ms, "decide", lambda _p, qs: [
+        {"name": q["name"], "probabilities": [{"value": "integral", "probability": 1}]} for q in qs
+    ])
     monkeypatch.setattr(
         ms, "llm",
         lambda system, user, **kw: (

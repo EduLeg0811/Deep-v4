@@ -113,7 +113,8 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
         if qs and qs[0].get("name") == "route":
             # Turno 1 tem pergunta longa; Turno 2 pede resumo
             return [{"name": "route", "value": "followup" if "Resuma" in qs[0]["instructions"] else "analitica"}]
-        return [{"name": q["name"], "score": 3} for q in qs]
+        return [{"name": q["name"], "score": 3,
+                 "probabilities": [{"value": "integral", "probability": 1}]} for q in qs]
 
     monkeypatch.setattr(ms, "decide", fake_decide)
     monkeypatch.setattr(interpret, "read", lambda q: {
@@ -136,7 +137,7 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
     def fake_occ(term, sources, limit, order):
         lex_calls.append(term)
         return {"results": [
-            {"indexId": "ec", "source": "EC", "row": 100, "title": "Tenepes",
+            {"indexId": "ec_wv", "source": "EC", "row": 100, "title": "Tenepes",
              "text": "A tenepes exige horário fixo, local reservado e intencionalidade cosmoética."},
         ]}
 
@@ -155,7 +156,7 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
     monkeypatch.setattr(ms, "semantic_overview", fake_sem)
     monkeypatch.setattr(
         ms, "llm",
-        lambda system, user, **kw: "A tenepes exige horário fixo [T1] e o acoplamento preserva discernimento [T2]. [T77]",
+        lambda system, user, **kw: "A tenepes exige horário fixo [T1]. O acoplamento preserva discernimento [T2]. [T77]",
     )
 
     client = TestClient(main.app)

@@ -41,7 +41,9 @@ REGRAS DE REDAÇÃO E RIGOR EPISTEMOLÓGICO:
 5. **Transparência sobre lacunas (sem burocracia):** só mencione lacunas — de forma breve e natural — quando parte
    efetiva da pergunta do usuário não estiver coberta pelos trechos disponíveis. Nunca invente uma seção de lacunas
    por mera formalidade se a pergunta já foi bem respondida.
-6. Preserve o sujeito, a direção da relação, as condições e a acepção estudada. Sem preâmbulos vazios.
+6. Preserve o sujeito, a direção da relação, a possibilidade ou hipótese atribuída e as condições. Diferencie as
+   acepções explicitamente. Quando aparecer mais de uma para o mesmo termo, atribua cada afirmação à sua própria
+   acepção e use a que a pergunta delimitar. Cite as afirmações uma a uma.
 
 {style_guide}"""
 

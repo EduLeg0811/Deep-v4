@@ -11,7 +11,7 @@ import threading
 from collections.abc import Iterable
 from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException, Path, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Path, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import AfterValidator, BaseModel, Field, create_model
@@ -453,6 +453,34 @@ def corpus_context(source: str, row: str, n: int = 5, extra: str = "") -> dict[s
         raise HTTPException(502, str(e)) from e
 
 
+@app.get("/api/corpus/integridade")
+def corpus_integridade(
+    source: str, afterId: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200, researchId: str | None = None,
+) -> dict[str, Any]:
+    from . import corpus_context as cc
+    from . import corpus_integrity
+    from .config import SOURCE_EDITIONS
+
+    try:
+        lexical = next((r for r in ms.lexical_sources() if r.get("indexId") == source), None)
+        if lexical is None:
+            raise HTTPException(404, "Obra não encontrada no catálogo léxico.")
+        vector = next((r for r in ms.semantic_indexes() if r.get("id") == source), None)
+        rows = cc.integrity_sample(source, afterId, limit)
+    except ms.MainServerError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    snapshot = pipeline.load_saved(researchId) if researchId else None
+    if researchId and not snapshot:
+        raise HTTPException(404, "Pesquisa salva não encontrada.")
+    saved = [c for c in ((snapshot or {}).get("result") or {}).get("citations") or [] if c.get("indexId") == source]
+    edition = SOURCE_EDITIONS.get(source)
+    return {
+        **corpus_integrity.diagnosis({**lexical, "edition": edition[2] if edition else None}, vector, rows, saved),
+        "nextAfterId": rows[-1].get("id") if len(rows) == limit else None,
+    }
+
+
 class ClusterConfigRequest(BaseModel):
     enabled: bool | None = None
     sources: list[str] | None = None
@@ -774,6 +802,50 @@ class CadernoRequest(BaseModel):
     counts: dict[str, Annotated[int, Field(ge=1, le=10000)] | Literal["all"]] = Field(default_factory=dict, max_length=400)
     # botão Megacons: o .docx sai no template MEGACONS, com as quantidades dele (megacons.py)
     megacons: bool = False
+
+
+class InventarioRequest(BaseModel):
+    term: str = Field(min_length=1, max_length=200)
+    tec: bool = False
+
+
+@app.post("/api/research/{job_id}/inventario/tecnicas")
+def avancar_inventario(job_id: JobId, payload: InventarioRequest) -> dict[str, Any]:
+    from .inventario import advance
+
+    with generation_lock(job_id):
+        with _lock(job_id):
+            data = _saved_for_update(job_id)
+            revision = int(data.get("revision") or 0)
+        terms = {term for term, _ in schema.conceitos(data["result"], data["term"])}
+        if payload.term not in terms:
+            raise HTTPException(400, "Conceito ausente desta pesquisa.")
+        st = data.get("settings") or {}
+        _decisions_cache(st.get("llmCache", True))
+        first = payload.term not in (data["result"].get("inventarios") or {})
+        with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
+            inventory, citations = advance(data, payload.term, tec=payload.tec)
+        sections = (data.get("caderno") or {}).get("sections")
+        if first and isinstance(sections, list) and not (data.get("caderno") or {}).get("megacons"):
+            sections.append(f"inventario:tecnicas@{payload.term}")
+        with _lock(job_id):
+            _save_revision(job_id, data, expected=revision)
+            if data["result"].get("docx"):
+                (REPORTS_DIR / job_id / DOCX_STALE).touch()
+    return {"inventory": inventory, "citations": citations}
+
+
+@app.get("/api/research/{job_id}/comparar/{other_id}")
+def comparar_pesquisas(job_id: JobId, other_id: JobId) -> dict[str, Any]:
+    from .research_compare import compare
+
+    before, after = pipeline.load_saved(job_id), pipeline.load_saved(other_id)
+    if not before or not after or before.get("status") != "done" or after.get("status") != "done":
+        raise HTTPException(404, "Duas pesquisas concluídas são necessárias.")
+    try:
+        return compare(before, after)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 @app.get("/api/research/{job_id}/caderno")

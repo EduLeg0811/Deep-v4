@@ -12,9 +12,12 @@ antes. O cabeçalho do template repete o Heading 1 corrente e o número da pági
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import Pt
 
 from .report_docx_base import (
@@ -86,6 +89,44 @@ from .report_docx_sections import (
 )
 
 
+def _render_inventory(rep: Report, inventory: dict[str, Any], section: str) -> None:
+    state = "Levantamento parcial" if inventory["state"] == "parcial" else "Levantamento concluído"
+    rep.par().add_run(f"{state} · {inventory['term']} · {inventory['acepcao']}")
+    rep.par().add_run("Obras: " + ", ".join(inventory["sources"]))
+    rep.par().add_run(f"{inventory['examined']} parágrafos examinados, {inventory['pending']} pendentes, "
+                      f"{len(inventory['itens'])} técnicas sustentadas.")
+    rep.par().add_run(inventory["limit"])
+    prefix = sha256(section.encode()).hexdigest()[:12]
+    for item_number, item in enumerate(inventory["itens"], 1):
+        rep.heading(item["nome"], 3)
+        p = rep.par()
+        p.add_run(item["vinculo"] + " ")
+        for evidence_number, support in enumerate(item["evidencias"], 1):
+            anchor = f"tec{prefix}{item_number}_{evidence_number}"
+            link = OxmlElement("w:hyperlink")
+            link.set(qn("w:anchor"), anchor)
+            link.append(rep.run(p, f"[{support['citation']}] ", color=BLUE)._r)
+            p._p.append(link)
+        if item["procedimento"]:
+            rep.par().add_run(item["procedimento"])
+        for evidence_number, support in enumerate(item["evidencias"], 1):
+            p = rep.par()
+            bookmark_id = str(len(rep.doc.paragraphs))
+            start, end = OxmlElement("w:bookmarkStart"), OxmlElement("w:bookmarkEnd")
+            start.set(qn("w:id"), bookmark_id)
+            start.set(qn("w:name"), f"tec{prefix}{item_number}_{evidence_number}")
+            end.set(qn("w:id"), bookmark_id)
+            p._p.append(start)
+            p.add_run(f"[{support['citation']}] {support['source']} · §{support['row']}").bold = True
+            p._p.append(end)
+            rep.par().add_run(support["excerto"])
+            for alias in support.get("nomesEquivalentes") or []:
+                rep.par().add_run(f"{alias['nome']} · {alias['excerto']}")
+            for label in support.get("tec") or []:
+                uncertainty = " (incerta)" if label["incerto"] else ""
+                rep.par().add_run(f"{label['funcao']}{uncertainty} · {label['excerto']}")
+
+
 def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], sub: Any = None) -> None:
     """O conteúdo de uma seção do caderno (sem o título do bloco). `c`: o contexto da montagem (snapshot, res, term,
     folder, sources, lex_items, modules, counts); `sub(rótulo)`: o subtítulo da seção (Heading 2 no caderno)."""
@@ -133,6 +174,8 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
         cid, _, bterm = sid[3:].partition("@")
         rep.markdown_block(markdown(POR_CARD[cid], (res.get("blocos") or {}).get(bterm) or {},
                                     ((res.get("sinteses") or {}).get(bterm) or {}).get(cid)), size=None)
+    elif sid.startswith("inventario:tecnicas@"):
+        _render_inventory(rep, res["inventarios"][sid.split("@", 1)[1]], sid)
     elif sid.startswith("mod:"):
         _render_module(rep, modules.get(sid[4:]) or {})
     elif sid == "panorama":

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import type { BotSession, BotSessionSummary, BotStyle, Citation } from "../../lib/types";
 import { cx, Markdown } from "../ui";
+import { EditorialReport } from "./EditorialReport";
 
 const STYLES: { id: BotStyle; label: string; hint: string }[] = [
   { id: "analitico", label: "Analítico", hint: "Articula trechos [T#] e separa análise das citações literais" },
@@ -301,6 +302,7 @@ export function ResearchBotPane({
                     {copiedIdx === i ? <><Check size={12} /> Copiado</> : <><Copy size={12} /> Copiar</>}
                   </button>
                 </div>
+                {session && <EditorialReport chatId={session.id} index={i} message={m} />}
               </>
             )}
           </div>

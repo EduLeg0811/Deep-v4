@@ -107,7 +107,7 @@ export function BotDrawer({
   sources: string[];
   allSources: SourceOption[];
   citations: Citation[];
-  ontoStats: { concepts: number; assertions: number; edges: number } | null;
+  ontoStats: { concepts: number; assertions: number; edges: number; eligible?: number } | null;
   rebuildingOnto: boolean;
   onRebuildOnto: () => void;
   onPickCitation: (id: string) => void;
@@ -202,8 +202,8 @@ export function BotDrawer({
             <Database size={13} className="shrink-0 text-clay/80" />
             {ontoStats ? (
               <span>
-                <strong>{ontoStats.concepts}</strong> conceitos · <strong>{ontoStats.assertions}</strong> afirmações ·{" "}
-                <strong>{ontoStats.edges}</strong> relações
+                <strong>{ontoStats.concepts}</strong> acepções indexadas · <strong>{ontoStats.eligible ?? 0}</strong> afirmações elegíveis ·{" "}
+                <strong>{ontoStats.edges}</strong> relações candidatas
               </span>
             ) : (
               <span className="text-muted">Carregando estatísticas…</span>

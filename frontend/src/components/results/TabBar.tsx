@@ -30,7 +30,7 @@ export const TAB_GROUPS: { id: string; label: string; tabs: Tab[] }[] = [
   { id: "verpon", label: "Verpon", tabs: ["neo"] },
   { id: "vitrines", label: "Vitrines", tabs: ["verbetes", "pensatas"] },
   { id: "blocos", label: "Blocos", tabs: [...BLOCO_TABS, "dimensoes", "interrelacoes"] },
-  { id: "saida", label: "Saída", tabs: ["mapa", "relatorio", "caderno"] },
+  { id: "saida", label: "Saída", tabs: ["mapa", "tec", "relatorio", "caderno"] },
 ];
 
 /** O grupo de uma aba. */

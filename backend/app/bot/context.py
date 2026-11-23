@@ -210,6 +210,11 @@ def retrieve_excerpts(ctx: SessionContext, question: str, *, limit: int = MAX_RE
     return [pool[i] for i in ranked[:limit]]
 
 
+def excerpt_text(item: dict[str, Any]) -> str:
+    limit = MAX_EXPANDED_EXCERPT_CHARS if item.get("contextText") else MAX_EXCERPT_CHARS
+    return plain(clusters.item_text(item)).strip()[:limit]
+
+
 def format_excerpts(excerpts: list[dict[str, Any]]) -> str:
     lines: list[str] = []
     for item in excerpts:
@@ -219,8 +224,5 @@ def format_excerpts(excerpts: list[dict[str, Any]]) -> str:
         crows = item.get("contextRows")
         span = f"§{crows[0]}–{crows[-1]}" if isinstance(crows, list) and len(crows) > 1 else ""
         meta = " · ".join(x for x in (src, title, span) if x)
-        raw_body = clusters.item_text(item)
-        limit = MAX_EXPANDED_EXCERPT_CHARS if item.get("contextText") else MAX_EXCERPT_CHARS
-        text = plain(raw_body).strip()[:limit]
-        lines.append(f"[{cid}]" + (f" ({meta})" if meta else "") + f": {text}")
+        lines.append(f"[{cid}]" + (f" ({meta})" if meta else "") + f": {excerpt_text(item)}")
     return "\n\n".join(lines)

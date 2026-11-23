@@ -10,6 +10,7 @@ import { DEFAULT_TYPO, type Typography } from "../ViewToolbar";
 import { BotComparePane, type CompareTurn } from "./BotComparePane";
 import { BotDrawer, BotDrawerTrigger } from "./BotDrawer";
 import { DEFAULT_BOT_SETTINGS } from "./BotSettingsPanel";
+import { EditorialReport } from "./EditorialReport";
 
 const STYLES: { id: BotStyle; label: string; hint: string }[] = [
   { id: "analitico", label: "Analítico", hint: "Articula trechos [T#] e separa análise das citações literais" },
@@ -73,7 +74,7 @@ export function OpenBotView({
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
-  const [ontoStats, setOntoStats] = useState<{ concepts: number; assertions: number; edges: number } | null>(null);
+  const [ontoStats, setOntoStats] = useState<{ concepts: number; assertions: number; edges: number; eligible?: number } | null>(null);
   const [rebuildingOnto, setRebuildingOnto] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPinned, setDrawerPinned] = useState(false);
@@ -501,6 +502,7 @@ export function OpenBotView({
                     <div className="prose-sm max-w-none">
                       <Markdown>{m.content}</Markdown>
                     </div>
+                    {!!m.acepcoes?.length && <p className="mt-2 text-xs text-muted">Acepções na memória consultada: {m.acepcoes.join(" · ")}</p>}
                     <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line/60 pt-2.5 text-[11px] text-muted">
                       {m.route && (
                         <span className="rounded-full bg-clay-soft/70 px-2 py-0.5 font-medium text-clay">
@@ -528,6 +530,7 @@ export function OpenBotView({
                         {copiedIdx === i ? <><Check size={12} /> Copiado</> : <><Copy size={12} /> Copiar</>}
                       </button>
                     </div>
+                    {session && <EditorialReport chatId={session.id} index={i} message={m} />}
                   </article>
                 )}
               </div>

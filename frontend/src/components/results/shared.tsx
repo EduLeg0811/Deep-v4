@@ -6,7 +6,7 @@ export const BLOCO_TABS = ["sintese", "tipos_limites", "funcionamento", "manifes
 export type BlocoTab = (typeof BLOCO_TABS)[number];
 export const isBlocoTab = (t: string): t is BlocoTab => (BLOCO_TABS as readonly string[]).includes(t);
 
-export type Tab = BlocoTab | "dimensoes" | "geral" | "mapa" | "interrelacoes" | "terminologia" | "neo" | "lexica" | "expandida" | "semantica" | "base" | "formas" | "verbetes" | "pensatas" | "grafo" | "relatorio" | "caderno";
+export type Tab = BlocoTab | "dimensoes" | "geral" | "mapa" | "interrelacoes" | "terminologia" | "neo" | "lexica" | "expandida" | "semantica" | "base" | "formas" | "verbetes" | "pensatas" | "grafo" | "relatorio" | "tec" | "caderno";
 
 export function metaParts(meta: { key: string; label: string; value: string }[], skip: string[] = []) {
   return meta

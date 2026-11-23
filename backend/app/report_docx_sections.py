@@ -382,6 +382,10 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
             n = len(_assoc_lines(assoc))
             add("mod:termos_associados", "Termos Associados", "neo", "", (20, n, n))
     blocos_sections(res, add, optional=False)  # 1.6.000: a Compreensão é a dos blocos
+    for term, inventory in (res.get("inventarios") or {}).items():
+        n = len(inventory["itens"])
+        add(f"inventario:tecnicas@{term}", f"Inventário de Técnicas · {term}", "blocos",
+            f"{n} itens sustentados · {inventory['pending']} parágrafos pendentes")
     for s in lexical.get("sources") or []:
         shown, stored = len(s.get("items") or []), len(s.get("items") or []) + len(s.get("more") or [])
         add(f"lex:{s['indexId']}", s["label"], "lexica", f"{s.get('total', shown)} parágrafos na obra",

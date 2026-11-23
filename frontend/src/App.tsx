@@ -465,7 +465,7 @@ export default function App() {
               <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando BOT Ontológico…</p>}>
                 <OpenBotView
                   key="open-bot"
-                  sources={settings.sources.filter((id) => id !== NO_SOURCES)}
+                  sources={settings.sources}
                   allSources={options?.sources ?? []}
                   botSettings={botSettings}
                   onBotSettings={setBotSettings}

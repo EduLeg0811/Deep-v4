@@ -168,13 +168,33 @@ def _dedupe_key(item: dict[str, Any]) -> tuple[str, Any] | str:
     return norm(plain(str(item.get("text") or "")))[:140]
 
 
+def fuse_candidates(
+    rankings: dict[str, list[dict[str, Any]]], limit: int, *, reciprocal: bool = False,
+) -> list[dict[str, Any]]:
+    """O piloto mantém todas as origens e suas posições, inclusive para trechos repetidos."""
+    merged: dict[Any, dict[str, Any]] = {}
+    for origin, items in rankings.items():
+        for rank, item in enumerate(items, 1):
+            key = _dedupe_key(item)
+            entry = merged.setdefault(key, {"best": item, "ranks": {}})
+            entry["ranks"].setdefault(origin, rank)
+            if reciprocal and len(item["text"]) > len(entry["best"]["text"]):
+                entry["best"] = item
+    entries = list(merged.values())
+    if reciprocal:
+        entries.sort(key=lambda row: -sum(1 / (60 + rank) for rank in row["ranks"].values()))
+    return [{**row["best"], "retrievalRanks": row["ranks"]} for row in entries[:limit]]
+
+
 def _normalize_row(raw: dict[str, Any], *, via: str) -> dict[str, Any] | None:
     text = plain(str(raw.get("text") or raw.get("excerpt") or "")).strip()
     if not text:
         return None
     md = raw.get("metadata") if isinstance(raw.get("metadata"), dict) else {}
     idx = str(raw.get("indexId") or raw.get("sourceId") or raw.get("index_id") or "").lower()
-    row = raw.get("lexicalRow") if raw.get("lexicalRow") is not None else raw.get("row")
+    row = raw.get("lexicalRow", raw.get("lexical_row"))
+    if row is None:
+        row = raw.get("row")
     try:
         row_val: Any = int(row) if row is not None and str(row).isdigit() else row
     except (TypeError, ValueError):
@@ -321,9 +341,16 @@ def run_mini_funnel(
     sources: list[str] | None = None,
     *,
     has_history: bool = False,
+    retrieval: str = "atual",
+    acepcao: str | None = None,
+    audit: dict[str, Any] | None = None,
+    candidate_budget: int | None = None,
+    result_limit: int | None = None,
 ) -> dict[str, Any]:
     """Executa o Mini-Funil v2 ao vivo respeitando estritamente as `sources` selecionadas."""
     works = list(sources) if sources else list(DEFAULTS["sources"])
+    works = list(dict.fromkeys(s.strip().lower() for s in works if s.strip() and s != "__none__"))
+    allowed = set(works)
     route = classify_turn(question, has_history=has_history)
     if route == "followup":
         return {
@@ -344,8 +371,10 @@ def run_mini_funnel(
 
     lex_limit = 8 if route == "simples" else 18
     sem_limit = 10 if route == "simples" else 24
-    max_candidates = 18 if route == "simples" else 36
-    max_final = 12 if route == "simples" else 24
+    max_candidates = candidate_budget if candidate_budget is not None else (18 if route == "simples" else 36)
+    max_final = result_limit if result_limit is not None else (12 if route == "simples" else 24)
+    if min(max_candidates, max_final) < 1 or max_final > max_candidates:
+        raise ValueError("Orçamento de recuperação inválido.")
 
     glossary_notes: list[str] = []
 
@@ -373,11 +402,10 @@ def run_mini_funnel(
             log.debug("Mini-Funil léxica indisponível para %r", term, exc_info=True)
             return []
 
-    def fetch_semantic() -> list[dict[str, Any]]:
+    def fetch_semantic(query: str) -> list[dict[str, Any]]:
         try:
-            sem_query = question.strip()[:400]
             sem = ms.semantic_overview(
-                sem_query,
+                query.strip()[:400],
                 sem_limit,
                 float(DEFAULTS["semanticMinScore"]),
                 use_rag=False,
@@ -398,42 +426,46 @@ def run_mini_funnel(
             log.debug("Mini-Funil semântica indisponível", exc_info=True)
             return []
 
+    if not works:
+        return {"route": route, "concepts": concepts, "focusTerms": focus_terms, "glossary": [],
+                "excerpts": [], "lowCoverage": True, "sourcesUsed": [], "candidatesBeforeFilter": 0,
+                "continuityExpanded": 0}
     search_terms = concepts[: (2 if route == "simples" else 3)] or [question.strip()[:80]]
+    aspect_query = " ".join([*concepts[:2], acepcao or "", *focus_terms[:3]]).strip() if focus_terms else ""
     with ms.ContextPool(max_workers=min(8, 2 + len(search_terms) * 2), thread_name_prefix="bot-mf") as pool:
         gl_futs = [pool.submit(fetch_glossary, t) for t in search_terms[:2]]
-        lex_futs = [pool.submit(fetch_lexical, t) for t in search_terms]
-        sem_fut = pool.submit(fetch_semantic)
+        lex_futs = [pool.submit(fetch_lexical, t) for t in search_terms] if retrieval != "semantica" else []
+        sem_fut = pool.submit(fetch_semantic, question) if retrieval != "lexica" else None
+        aspect_fut = pool.submit(fetch_semantic, aspect_query) if retrieval == "aspecto" and aspect_query else None
 
         for gf in gl_futs:
             note = gf.result()
             if note:
                 glossary_notes.append(note)
-        lex_rows = [r for lf in lex_futs for r in lf.result()]
-        sem_rows = sem_fut.result()
-
-    # Deduplica preservando ordem (léxica dos conceitos intactos primeiro, depois semântica)
-    seen: set[Any] = set()
-    candidates: list[dict[str, Any]] = []
-    for bucket in (lex_rows, sem_rows):
-        for item in bucket:
-            key = _dedupe_key(item)
-            if key in seen:
-                continue
-            seen.add(key)
-            candidates.append(item)
-            if len(candidates) >= max_candidates:
-                break
-        if len(candidates) >= max_candidates:
-            break
+        rankings = {f"lexica:{term}": future.result() for term, future in zip(search_terms, lex_futs)}
+        if sem_fut:
+            rankings["semantica"] = sem_fut.result()
+        if aspect_fut:
+            rankings[f"aspecto:{aspect_query}"] = aspect_fut.result()
+    rankings = {origin: [item for item in items if item["indexId"] in allowed] for origin, items in rankings.items()}
+    candidates = fuse_candidates(rankings, max_candidates, reciprocal=retrieval in ("fusao", "aspecto"))
+    seen = {_dedupe_key(item) for item in candidates}
+    if audit is not None:
+        audit.update(retrieval=rankings, fusion=list(candidates), candidateLimit=max_candidates, finalLimit=max_final)
 
     # Expansão de capítulo/verbete-âncora (mesma obra do escopo selecionado, ex.: DAC · Inacabamentologia inteiro)
     candidates, anchor_added = _expand_anchor_chapters(candidates, concepts, seen)
 
     # Expansão de continuidade (Mapa de Continuidade do Corpus) + consolidação de sobreposições
     expanded, continuity_count = _expand_continuity(candidates)
+    expanded = [item for item in expanded if item["indexId"] in allowed]
+    if candidate_budget is not None:
+        expanded = expanded[:candidate_budget]
 
     # Filtro semântico de relevância via Decisions API (Mini Base Canônica)
     final_excerpts = _filter_by_relevance(question, expanded, max_final=max_final)
+    if audit is not None:
+        audit.update(screened=final_excerpts)
     low_coverage = len(final_excerpts) < LOW_COVERAGE_THRESHOLD
 
     return {

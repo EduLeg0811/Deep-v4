@@ -12,11 +12,12 @@ from fastapi import APIRouter, HTTPException, Path
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from ..config import MODELS, active_template, effort_ok, role_model
+from ..config import DEFAULTS, MODELS, active_template, effort_ok, role_model
+from . import editorial
 from .benchmark import append_log, clear_logs, log_path, log_stats, read_logs, runner as benchmark_runner
 from .compare import VectorStoreMode, run_compare, run_judge
 from .context import MAX_RESEARCHES, build_session_context
-from .engine import run_turn
+from .engine import in_scope, run_turn
 from .ontology import rebuild_all as rebuild_ontology, stats as ontology_stats
 from .prompts import BotStyle
 from .store import CHAT_ID_PATTERN, store as chat_store
@@ -29,6 +30,7 @@ class CreateSessionRequest(BaseModel):
     mode: Literal["research", "open"] = "research"
     researchIds: list[str] = Field(default_factory=list, max_length=MAX_RESEARCHES)
     sources: list[str] = Field(default_factory=list, max_length=40)
+    acepcao: str | None = Field(default=None, max_length=320)
     style: BotStyle = "analitico"
     model: str | None = None
     effort: str | None = None
@@ -41,6 +43,18 @@ class SendMessageRequest(BaseModel):
     model: str | None = None
     effort: str | None = None
     stream: bool = True
+
+
+class EditorialReportRequest(BaseModel):
+    messageIndex: int = Field(ge=0)
+    claimId: str | None = Field(default=None, max_length=64)
+    reason: Literal["fonte_inadequada", "sentido_trocado", "item_omitido"]
+    alternative: str = Field(default="", max_length=4000)
+
+
+class EditorialReviewRequest(BaseModel):
+    status: Literal["aprovado", "recusado"]
+    note: str = Field(min_length=1, max_length=4000)
 
 
 class CompareHistoryItem(BaseModel):
@@ -123,6 +137,7 @@ def create_session(payload: CreateSessionRequest) -> dict[str, Any]:
         "mode": mode,
         "researchIds": research_ids,
         "sources": list(dict.fromkeys(s.strip() for s in payload.sources if s and s.strip())),
+        "acepcao": payload.acepcao.strip() if payload.acepcao is not None else None,
         "terms": terms,
         "style": payload.style,
         "model": model,
@@ -155,14 +170,42 @@ def get_session(chat_id: ChatId) -> dict[str, Any]:
         if isinstance(rec, dict) and rec.get("id"):
             by_id.setdefault(str(rec["id"]), rec)
     used = {cid for m in session.get("messages") or [] for cid in (m.get("citations") or [])}
+    allowed = ({s.strip().lower() for s in (session.get("sources") or DEFAULTS["sources"])}
+               if session.get("mode") == "open" else None)
     exported = [by_id[cid] for cid in sorted(used, key=lambda x: int(x[1:]) if x[1:].isdigit() else 9999)
-                if cid in by_id]
+                if cid in by_id and (allowed is None or in_scope(by_id[cid], allowed))]
     return {"session": session, "citations": exported}
 
 
 @router.delete("/sessions/{chat_id}")
 def delete_session(chat_id: ChatId) -> dict[str, Any]:
     return {"ok": chat_store().delete(chat_id)}
+
+
+@router.post("/sessions/{chat_id}/editorial")
+def post_editorial(chat_id: ChatId, payload: EditorialReportRequest) -> dict[str, Any]:
+    chat = get_session(chat_id)
+    try:
+        return editorial.submit(chat["session"], chat["citations"], payload.messageIndex,
+                                payload.claimId, payload.reason, payload.alternative.strip())
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from None
+
+
+@router.get("/editorial")
+def get_editorial(chatId: str | None = None) -> dict[str, Any]:
+    return {"items": editorial.list_reports(chatId)}
+
+
+@router.patch("/editorial/{report_id}")
+def patch_editorial(report_id: Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")],
+                    payload: EditorialReviewRequest) -> dict[str, Any]:
+    if not payload.note.strip():
+        raise HTTPException(400, "Informe o parecer.")
+    try:
+        return editorial.review(report_id, payload.status, payload.note.strip())
+    except KeyError:
+        raise HTTPException(404, "Relato editorial ausente.") from None
 
 
 @router.get("/sessions/{chat_id}/docx")
@@ -183,6 +226,7 @@ def export_session_docx(chat_id: ChatId) -> Response:
     meta_bits = [
         f"Estilo: {session.get('style') or 'analitico'}",
         *(["Conceitos: " + ", ".join(terms)] if terms else []),
+        *(["Obras: " + ", ".join(session["sources"])] if session.get("sources") else []),
         f"Atualizado em: {session.get('updatedAt') or ''}",
     ]
     doc.add_paragraph(" · ".join(b for b in meta_bits if b))

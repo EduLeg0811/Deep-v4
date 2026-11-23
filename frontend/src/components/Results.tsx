@@ -20,6 +20,7 @@ import { thesaurusCardCount, ThesaurusView } from "./ThesaurusView";
 import { familyCount, useFamily } from "../lib/useFamily";
 import { ComparisonTables } from "./ComparisonTables";
 import { ReportView } from "./ReportView";
+import { TecView } from "./results/TecView";
 import { CadernoView } from "./CadernoView";
 import { blocosOf, BlocosView, cardCount, DimensoesView, RelacaoView, relacaoCitadas, relacaoCount } from "./BlocosView";
 import { CanonView } from "./CanonView";
@@ -67,7 +68,7 @@ const TAB_STEPS: Partial<Record<Tab, string>> = { lexica: "lexica", semantica: "
 const OWN_TONE_TABS: Tab[] = ["lexica", "expandida", "semantica", "verbetes", "pensatas", "formas"];
 // abas cujo texto cita o corpus [T#]: o trecho clicado abre no painel de citações (nas outras, numa janela junto à marca);
 // a Terminologia é análise linguística, sem citações
-const CITE_TABS: Tab[] = ["mapa", ...BLOCO_TABS, "dimensoes", "interrelacoes", "neo"];
+const CITE_TABS: Tab[] = ["tec", "mapa", ...BLOCO_TABS, "dimensoes", "interrelacoes", "neo"];
 // 1.6.009: o ícone de cada aba de card dos blocos
 const BLOCO_ICONS: Record<BlocoTab, typeof Brain> = { sintese: Brain, tipos_limites: Split, funcionamento: Cog, manifestacao: Eye,
   consciencia: UserRound, pratica: Hammer, valores: Scale, campos_blocos: LayoutGrid };
@@ -122,7 +123,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     setNeoHitsAt((cur) => (cur?.rid === research.id && cur.spec.id === spec.id ? null : { rid: research.id, spec }));
   }, [research.id]);
   const corpusSemantic = corpus && tab === "semantica";
-  const citeTab = CITE_TABS.includes(tab) || corpusSemantic;
+  const citeTab = CITE_TABS.includes(tab) || corpusSemantic || tab === "caderno";
   // o item das listas (Busca léxica, Busca semântica, Verbetes, Pensatas) aberto no painel lateral, cada aba com o seu
   // (outra pesquisa os fecha)
   const [reading, setReading] = useState<{ rid: string; open: Partial<Record<Tab, string>> }>({ rid: research.id, open: {} });
@@ -258,6 +259,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     // os trechos que a síntese e as seções sobre o conceito leram (pesquisas antigas não a têm)
     ...(canon || running ? [{ id: "base", label: "Canônica", icon: <Layers size={14} />, tone: "olive", count: canon?.items.length } as TabSpec] : []),
     { id: "relatorio", label: "Relatório", icon: <PieChart size={14} />, tone: "teal" },
+    { id: "tec", label: "TEC", icon: <Layers size={14} />, tone: "lav" },
     { id: "caderno", label: "Caderno", icon: <NotebookPen size={14} />, tone: "clay" },
   ];
   // 1.5.004: a aba sem material (desligada nos Ajustes ou vazia) fica esmaecida na barra, com o motivo; continua
@@ -414,11 +416,11 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
 
   const canBot = botEnabled && research.status === "done" && !research.id.startsWith("pending-");
   const mergedCitations = useMemo(() => {
-    const base = rAll.citations ?? [];
+    const base = (rAll.citations ?? []).map((citation) => ({ ...citation, researchId: research.id }));
     if (!botCitations.length) return base;
     const seen = new Set(base.map((c) => c.id));
     return [...base, ...botCitations.filter((c) => !seen.has(c.id))];
-  }, [rAll.citations, botCitations]);
+  }, [rAll.citations, botCitations, research.id]);
 
   return (
     <div className="space-y-6">
@@ -805,8 +807,9 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
               : <p className="text-sm text-muted">O relatório fica disponível quando a pesquisa terminar.</p>
           )}
 
+          {tab === "tec" && !corpus && <TecView inventories={rAll.inventarios} status={research.status} openNotebook={() => setTab("caderno")} />}
           {tab === "caderno" && (
-            research.status === "done" ? <CadernoView research={research} megacons={megacons} />
+            research.status === "done" ? <CadernoView research={research} megacons={megacons} onSaved={onSaved} />
               : <p className="text-sm text-muted">O caderno pode ser montado quando a pesquisa terminar.</p>
           )}
 

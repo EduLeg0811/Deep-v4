@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app import config, main, mainserver as ms, pipeline
@@ -24,7 +25,7 @@ def _write_research(root: Path, job_id: str, term: str) -> None:
             "schema": 4,
             "corpusRevision": "2026-11",
             "canon": {"items": [
-                {"id": "T1", "indexId": "ec", "source": "EC", "row": 55, "title": term,
+                {"id": "T1", "indexId": "ec_wv", "source": "EC", "row": 55, "title": term,
                  "text": f"{term} exige intenção cosmoética e promove desassédio energético."},
             ]},
             "citations": [],
@@ -72,17 +73,23 @@ def test_ontologia_ingestao_consulta_remocao_e_api(tmp_path: Path, monkeypatch):
     assert reb.status_code == 200
     assert reb.json()["indexed"]["researches"] == 1
     assert reb.json()["stats"]["concepts"] == 1
-    assert reb.json()["stats"]["assertions"] == 2  # item "indisponivel" não entra
-    assert reb.json()["stats"]["edges"] == 1
+    assert reb.json()["stats"]["assertions"] == 3
+    assert reb.json()["stats"]["eligible"] == 2
+    assert reb.json()["stats"]["edges"] == 2  # incl. a candidata de um item indisponível
 
-    # 2. Consulta ontológica traz definição + aresta + evidência real
+    # 2. Consulta traz itens conferidos e o trecho, sem promover a aresta candidata.
     got = ontology.query_ontology(["Tenepes"], db_path=db)
     assert "Tenepes" in got["summary"]
     assert "exige" in got["summary"]
+    assert "Relação ontológica" not in got["summary"]
     assert len(got["excerpts"]) == 1 and got["excerpts"][0]["row"] == 55
 
     # 3. BOT aberto usa a Ontologia Viva mesmo se busca ao vivo não trouxer nada
-    monkeypatch.setattr(ms, "decide", lambda *a, **k: [])
+    def decide(_prompt, questions):
+        return [{"name": q["name"], "probabilities": [{"value": "integral", "probability": 1}]}
+                for q in questions if q["name"].startswith("s")]
+
+    monkeypatch.setattr(ms, "decide", decide)
     monkeypatch.setattr(ms, "term_context", lambda _t: {})
     monkeypatch.setattr(ms, "occurrences_multi", lambda *a, **k: {"results": []})
     monkeypatch.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
@@ -100,6 +107,20 @@ def test_ontologia_ingestao_consulta_remocao_e_api(tmp_path: Path, monkeypatch):
     assert turn.status_code == 200
     assert any("ONTOLOGIA VIVA" in s for s in seen_system)
     assert turn.json()["message"]["citations"] == ["T1"]
+    assert turn.json()["message"]["evidenceState"] == "respondida"
+
+    monkeypatch.setattr(ms, "llm", lambda *args, **kw: "A tenepes prescinde de intenção cosmoética [T1].")
+
+    def contradict(_prompt, questions):
+        return [{"name": q["name"], "probabilities": [{"value": "contradicao", "probability": 1}]}
+                for q in questions if q["name"].startswith("s")]
+
+    monkeypatch.setattr(ms, "decide", contradict)
+    rejected = client.post(f"/api/bot/sessions/{cid}/messages", json={
+        "question": "A tenepes prescinde de intenção cosmoética?", "stream": False,
+    }).json()["message"]
+    assert rejected["evidenceState"] == "insuficiente" and not rejected["citations"]
+    assert "prescinde" not in rejected["content"]
 
     # 4. Exportação da conversa para .docx
     docx_resp = client.get(f"/api/bot/sessions/{cid}/docx")
@@ -111,3 +132,64 @@ def test_ontologia_ingestao_consulta_remocao_e_api(tmp_path: Path, monkeypatch):
     assert del_resp.status_code == 200 and del_resp.json()["ok"] is True
     st = client.get("/api/bot/ontology/stats").json()
     assert st["assertions"] == 0 and st["edges"] == 0 and st["concepts"] == 0
+
+
+def test_ontologia_escopo_acepcao_e_estados(tmp_path: Path):
+    db = tmp_path / "ontology.sqlite3"
+    _write_research(tmp_path, "a", "Consciência")
+    data = json.loads((tmp_path / "a" / "result.json").read_text(encoding="utf-8"))
+    data["settings"]["acepcao"] = "Lucidez"
+    result = data["result"]
+    blocks = result["blocos"]["Consciência"]
+    item = blocks["definologia"]["itens"][0]
+    result["canon"]["items"].extend([
+        {"id": "T2", "indexId": "dac", "row": 1, "text": "Evidência exclusiva do DAC"},
+        {"id": "T3", "indexId": "ec_wv", "row": 2, "text": ""},
+    ])
+    blocks["definologia"]["itens"] = [
+        item,
+        {**item, "texto": "Síntese mista [T1, T2]", "citacoes": ["T1", "T2"]},
+        {**item, "texto": "Sem registro [T1]", "sustentacao": None},
+        {**item, "texto": "Parcial [T1]", "sustentacao": "parcial"},
+        {**item, "texto": "Referência vazia [T3]", "citacoes": ["T3"]},
+        {**item, "texto": "Referência ausente [T4]", "citacoes": ["T4"]},
+    ]
+    before = ontology.ingest_research("a", data, db_path=db)
+    assert before == ontology.ingest_research("a", data, db_path=db)
+    assert before["states"] == {"conferida": 5, "desconhecida": 1, "parcial": 1, "indisponivel": 1}
+    assert before["exclusions"]["trecho_vazio"] == before["exclusions"]["referencia_inexistente"] == 1
+    data["settings"]["acepcao"] = "O ser"
+    ontology.ingest_research("b", data, db_path=db)
+    got = ontology.query_ontology(["Consciência"], sources=["ec_wv"], acepcao="lucidez", db_path=db)
+    assert got["assertions"] and {a["researchId"] for a in got["assertions"]} == {"a"}
+    assert {e["indexId"] for e in got["excerpts"]} == {"ec_wv"}
+    assert "Síntese mista" not in got["summary"] and "Sem registro" not in got["summary"]
+    ontology.remove_research("b", db_path=db)
+    assert ontology.stats(db_path=db)["concepts"] == 1
+
+
+def test_reconstrucao_interrompida_preserva_a_base_ativa_e_os_originais(tmp_path: Path, monkeypatch):
+    reports = tmp_path / "reports"
+    db = tmp_path / "active.sqlite3"
+    job_id = "20261123-100000-112233"
+    _write_research(reports, job_id, "Tenepes")
+    original = (reports / job_id / "result.json").read_bytes()
+    docx = reports / job_id / "original.docx"
+    docx.write_bytes(b"original")
+    ontology.rebuild_all(reports_dir=reports, db_path=db)
+    before = ontology.stats(db_path=db)
+    replace = Path.replace
+
+    def fail_before_publication(self, target):
+        if self.name == "candidate.sqlite3":
+            assert ontology_without_publication == before["eligible"]
+            raise OSError("troca interrompida")
+        return replace(self, target)
+
+    ontology_without_publication = len(ontology.query_ontology(["Tenepes"], db_path=db)["assertions"])
+    monkeypatch.setattr(Path, "replace", fail_before_publication)
+    with pytest.raises(OSError, match="troca interrompida"):
+        ontology.rebuild_all(reports_dir=reports, db_path=db)
+    assert ontology.stats(db_path=db) == before
+    assert ontology.stats(db_path=db.with_suffix(".sqlite3.previous")) == before
+    assert (reports / job_id / "result.json").read_bytes() == original and docx.read_bytes() == b"original"

@@ -191,6 +191,9 @@ export interface Citation {
   id: string;
   source: string;
   indexId?: string;
+  corpusRevision?: string | null;
+  excerptHash?: string;
+  researchId?: string;
   /** Número do parágrafo na obra; nos livros, «402:0-398» (o parágrafo e o pedaço citado). */
   row?: number | string | null;
   title: string;
@@ -208,6 +211,18 @@ export interface CorpusContext {
   reason?: string;
   paragraphs?: { paragraph: number; title: string; text: string; cited: boolean }[];
   span?: [number, number];
+}
+
+export interface CorpusIntegrity {
+  edition?: string | null;
+  registered?: number | null;
+  inspected: number;
+  readable: number;
+  pageUnknown: number;
+  vector: string;
+  vectorFingerprint?: string | null;
+  nextAfterId?: number | null;
+  issues: { type: string; row: string }[];
 }
 
 export interface ClusterConfig {
@@ -640,7 +655,55 @@ export interface Arranjos {
   blocos: Record<string, { nome: string; responde: string }>;
 }
 
+export interface TechniqueInventory {
+  term: string;
+  acepcao: string;
+  sources: string[];
+  state: "parcial" | "concluido";
+  tecVersion: string | null;
+  limit: string;
+  examined: number;
+  pending: number;
+  batchCount: number;
+  paused?: "limite_de_tempo" | "limite_estimado_de_gasto";
+  batches: { number: number }[];
+  attempts: { state: "concluido" | "indisponivel" }[];
+  itens: {
+    id: string;
+    nome: string;
+    vinculo: string;
+    procedimento: string;
+    evidencias: {
+      citation: string; excerto: string; source: string; indexId: string; row: number;
+      tec: { funcao: string; excerto: string; incerto: boolean }[];
+      nomesEquivalentes?: { nome: string; excerto: string }[];
+    }[];
+  }[];
+}
+
+export interface ResearchComparison {
+  beforeId: string;
+  afterId: string;
+  beforeSense: string | null;
+  afterSense: string | null;
+  sourcesAdded: string[];
+  sourcesRemoved: string[];
+  events: {
+    changes: string[];
+    before: ResearchComparisonItem[];
+    after: ResearchComparisonItem[];
+  }[];
+}
+
+export interface ResearchComparisonItem {
+  title: string;
+  text: string;
+  state: string;
+  evidence: [string, string, string, string][];
+}
+
 export interface ResearchResult {
+  inventarios?: Record<string, TechniqueInventory>;
   definitionsPreview?: Record<string, { text: string; origin: "corpus" | "bloco" }>;
   /** ADR 0004, fases 4 e 5: os blocos de cada conceito e as sínteses dos cards. */
   blocos?: Record<string, Record<string, Bloco>>;
@@ -1059,6 +1122,9 @@ export interface BotBenchmarkStatus {
 }
 
 export interface BotMessage {
+  evidenceState?: "respondida" | "parcial" | "insuficiente" | "indisponivel";
+  acepcoes?: string[];
+  publishedClaims?: { id: string; text: string; citations: string[] }[];
   role: "user" | "assistant";
   content: string;
   at: string;

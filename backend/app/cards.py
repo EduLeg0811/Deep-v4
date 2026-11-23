@@ -78,6 +78,7 @@ _LIST: list[Card] = [
          conferencias=("citacoes",)),
     Card("panoramas", "geral", "Panoramas", "visualizacao", "contagens", "tela"),
     Card("mapa", "mapa", "Mapa didático", "visualizacao", "dados", "tela", por_conceito=False),
+    Card("funcoes_tec", "tec", "Funções TEC por categoria", "visualizacao", "dados", "tela", por_conceito=False),
     Card("orquestracao", "relatorio", "Orquestração", "visualizacao", "dados", "tela", por_conceito=False),
     # Compreensão (1.6.000, ADR 0005): o conteúdo sai dos blocos (bloco.py, arranjos.py), não de cards daqui; o antigo
     # Dossiê, as Analogias, Casuística, Autopesquisa, Desambiguação, Descritores e a Sistematização saíram do registro

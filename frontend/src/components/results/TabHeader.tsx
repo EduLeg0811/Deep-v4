@@ -67,6 +67,7 @@ const TAB_INTRO: Partial<Record<Tab, { title: string; text: string }>> = {
     title: "Bastidores da pesquisa",
     text: "Como a pesquisa foi feita: etapas, tempos, chamadas à IA, custos e avisos.",
   },
+  tec: { title: "Funções TEC", text: "Cada categoria reúne os excertos classificados no Inventário de Técnicas da pesquisa." },
   caderno: {
     title: "Caderno de estudos",
     text: "Monte o documento Word: escolha as seções, a ordem e quantos itens de cada uma entram.",
