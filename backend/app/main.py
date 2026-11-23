@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import hashlib
 import json
 import logging
 import re
@@ -11,20 +10,18 @@ import threading
 from collections.abc import Iterable
 from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException, Path, Query, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Path, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import AfterValidator, BaseModel, Field, create_model
-from starlette.concurrency import run_in_threadpool
 
 from . import __version__, mainserver as ms
-from . import cards as cards_mod, pipeline, schema, speller
+from . import pipeline, schema, speller
 from .casing import normalize_term
 from .config import (AI_ROLES, BOT_ENABLED, DEFAULTS, PAPEIS, TABS_PADRAO, EFFORTS, MAINSERVER_URL, MAX_QUERY_LENGTH,
                      MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED, REPORTS_DIR, USD_BRL, effort_ok, role_model)
 from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
 from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
-from .storage import replace_atomic, temp_beside, write_json_atomic
 
 # o termo de cada pedido: todo em maiúsculas, a sigla fica e o resto vai para minúsculas (casing.py)
 Term = Annotated[str, AfterValidator(normalize_term)]
@@ -302,76 +299,16 @@ def options() -> dict[str, Any]:
             "settingsKeys": sorted(ResearchRequest.model_fields)}  # o que a pesquisa aceita (scripts/benchmark.py)
 
 
-def _form_display(data: Any) -> dict[str, str]:
-    """{forma: grafia exibida} das formas que o vocabulário do MainServer colou (thesaurus/hyphen.py)."""
-    from .thesaurus import hyphen
+from .routes_corpus import (  # noqa: E402, F401
+    ClusterBuildRequest,
+    ClusterConfigRequest,
+    ThesaurusParagraphs,
+    _form_display,
+    _spelled,
+    build_router as _build_corpus_router,
+)
 
-    try:
-        return hyphen.display_map(data)
-    except Exception:  # noqa: BLE001  (sem a tabela, as formas aparecem como vieram)
-        log.warning("Grafias de exibição indisponíveis", exc_info=True)
-        return {}
-
-
-def _spelled(data: Any) -> Any:
-    if isinstance(data, dict):  # as grafias que a resposta já trouxe (a porteira: os acentos) ficam, somadas às da tabela
-        data["formDisplay"] = {**(data.get("formDisplay") or {}), **_form_display(data)}
-    return data
-
-
-@app.get("/api/thesaurus")
-def thesaurus_lookup(term: str, sources: str = "") -> dict[str, Any]:
-    """Formas do tesauro para um termo (agrupadas por tipo), geradas por scripts/build_thesaurus.py.
-    `sources`: obras (indexId separados por vírgula); só valem as formas que ocorrem nelas."""
-    from .thesaurus import service
-
-    try:
-        return _spelled(service.lookup(term[:300], [s for s in sources.split(",")[:40] if s.strip()]))
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=502, detail=f"Contagem por obra indisponível: {exc}") from exc
-
-
-@app.get("/api/family")
-def lexical_family(term: str, sources: str = "") -> dict[str, Any]:
-    """Família léxica do termo (aba Família Léxica): radical, prefixos, sufixos, linhagem, locuções e o mapa por obra."""
-    from . import family
-
-    try:
-        return family.build(term[:300], [s for s in sources.split(",")[:40] if s.strip()])
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=502, detail=f"Família léxica indisponível: {exc}") from exc
-
-
-class ThesaurusParagraphs(BaseModel):
-    forms: list[str] = Field(min_length=1, max_length=80)
-    withForms: list[str] = Field(default_factory=list, max_length=80)
-    alsoForms: list[str] = Field(default_factory=list, max_length=80)  # e também alguma destas (o par de uma relação)
-    limit: int = Field(default=30, ge=1, le=100)
-    sourceIds: list[str] = Field(default_factory=list, max_length=40)  # vazio = corpus inteiro
-
-
-@app.post("/api/thesaurus/paragraphs")
-def thesaurus_paragraphs(payload: ThesaurusParagraphs) -> dict[str, Any]:
-    """Parágrafos do corpus com as formas escolhidas (e, opcionalmente, também com as formas de outro termo)."""
-    from .thesaurus import service
-
-    try:
-        return service.paragraphs([f[:100] for f in payload.forms], [f[:100] for f in payload.withForms], payload.limit,
-                                   [s[:40] for s in payload.sourceIds], [f[:100] for f in payload.alsoForms])
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=502, detail=f"Busca indisponível: {exc}") from exc
-
-
-@app.get("/api/thesaurus/expand")
-def thesaurus_expand(q: str, related: bool = False, sources: str = "", limit: int = DEFAULTS["thesaurusRelated"]) -> dict[str, Any]:
-    """Expansão de uma consulta: conceitos, tipo e formas por camada (com peso); `related` calcula o mapa de relações."""
-    from .thesaurus import service
-
-    try:
-        return _spelled(service.expand(q[:300], related, [s for s in sources.split(",")[:40] if s.strip()],
-                                       max(10, min(limit, 200))))
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=502, detail=f"Mapa de relações indisponível: {exc}") from exc
+app.include_router(_build_corpus_router())
 
 
 class CheckTermRequest(BaseModel):
@@ -441,115 +378,7 @@ def corpus_match(payload: CorpusMatchRequest) -> dict[str, Any]:
                                 role_model(st, "conferencia2"))
 
 
-@app.get("/api/corpus-context")
-def corpus_context(source: str, row: str, n: int = 5, extra: str = "") -> dict[str, Any]:
-    """Painel de citações: o parágrafo citado e os vizinhos dele na obra (até 5 de cada lado, mais `extra` unidos)."""
-    from . import corpus_context as cc
-
-    extra_rows = [int(x) for x in extra.split(",") if x.strip().isdigit()] if extra else None
-    try:
-        return cc.context(source, row, n, extra=extra_rows)
-    except ms.MainServerError as e:
-        raise HTTPException(502, str(e)) from e
-
-
-@app.get("/api/corpus/integridade")
-def corpus_integridade(
-    source: str, afterId: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=500)] = 200, researchId: str | None = None,
-) -> dict[str, Any]:
-    from . import corpus_context as cc
-    from . import corpus_integrity
-    from .config import SOURCE_EDITIONS
-
-    try:
-        lexical = next((r for r in ms.lexical_sources() if r.get("indexId") == source), None)
-        if lexical is None:
-            raise HTTPException(404, "Obra não encontrada no catálogo léxico.")
-        vector = next((r for r in ms.semantic_indexes() if r.get("id") == source), None)
-        rows = cc.integrity_sample(source, afterId, limit)
-    except ms.MainServerError as exc:
-        raise HTTPException(502, str(exc)) from exc
-    snapshot = pipeline.load_saved(researchId) if researchId else None
-    if researchId and not snapshot:
-        raise HTTPException(404, "Pesquisa salva não encontrada.")
-    saved = [c for c in ((snapshot or {}).get("result") or {}).get("citations") or [] if c.get("indexId") == source]
-    edition = SOURCE_EDITIONS.get(source)
-    return {
-        **corpus_integrity.diagnosis({**lexical, "edition": edition[2] if edition else None}, vector, rows, saved),
-        "nextAfterId": rows[-1].get("id") if len(rows) == limit else None,
-    }
-
-
-class ClusterConfigRequest(BaseModel):
-    enabled: bool | None = None
-    sources: list[str] | None = None
-    useAi: bool | None = None
-    aiMode: Literal["all", "hybrid", "heuristic"] | None = None
-    prevMin: float | None = Field(default=None, ge=0.30, le=0.95)
-    nextMin: float | None = Field(default=None, ge=0.30, le=0.95)
-    maxPrevSteps: int | None = Field(default=None, ge=0, le=4)
-    maxNextSteps: int | None = Field(default=None, ge=0, le=4)
-    maxMergedChars: int | None = Field(default=None, ge=600, le=4000)
-    listMaxItems: int | None = Field(default=None, ge=1, le=10)
-    consolidateOverlaps: bool | None = None
-    heuristicFallback: bool | None = None
-
-
-class ClusterBuildRequest(BaseModel):
-    sources: list[str] = Field(default_factory=list, max_length=30)
-    rebuild: bool = True
-
-
-@app.get("/api/clusters/status")
-def clusters_status() -> dict[str, Any]:
-    """Estado do mapa de continuidade entre parágrafos (aba Corpus)."""
-    from . import clusters
-
-    return clusters.builder.status()
-
-
-@app.put("/api/clusters/config")
-def clusters_config(payload: ClusterConfigRequest) -> dict[str, Any]:
-    """Salva parâmetros e limites do construtor e da expansão de continuidade."""
-    from . import clusters
-
-    patch = {k: v for k, v in payload.model_dump().items() if v is not None}
-    cfg = clusters.update_config(patch)
-    return {"config": cfg}
-
-
-@app.post("/api/clusters/build")
-def clusters_build(payload: ClusterBuildRequest | None = None) -> dict[str, Any]:
-    """Inicia em segundo plano a construção/reconstrução do mapa de continuidade a partir do MainServer."""
-    from . import clusters
-
-    req = payload or ClusterBuildRequest()
-    return clusters.builder.start(req.sources or None, rebuild=req.rebuild)
-
-
-@app.post("/api/clusters/cancel")
-def clusters_cancel() -> dict[str, Any]:
-    """Solicita cancelamento da construção do mapa em andamento (preserva obras já concluídas)."""
-    from . import clusters
-
-    return clusters.builder.cancel()
-
-
-@app.get("/api/glossary/review")
-def glossary_review() -> dict[str, Any]:
-    """Definições do glossário que o corpus não sustentou nas pesquisas (para a curadoria)."""
-    from . import glossary
-
-    return {"items": glossary.review_list()}
-
-
-@app.get("/api/glossary/review.csv")
-def glossary_review_csv() -> Response:
-    from . import glossary
-
-    return Response(glossary.review_csv(), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": 'attachment; filename="revisao_glossario.csv"'})
+# Rotas de corpus/clusters/glossário montadas via `routes_corpus.py`.
 
 
 class PreviewRequest(BaseModel):
@@ -808,331 +637,35 @@ app.include_router(_build_caderno_router(
 ))
 
 
-# -- template do Word -----------------------------------------------------------------------------------
-TEMPLATE_MAX = 15 * 1024 * 1024
-TEMPLATE_STYLES = ("Heading 1", "Heading 2")
+from .routes_template import (  # noqa: E402, F401
+    TEMPLATE_MAX,
+    TEMPLATE_STYLES,
+    TemplateKind,
+    _custom_template,
+    _publish_template,
+    _template_info,
+    _template_lock,
+    _template_name,
+    build_router as _build_template_router,
+)
 
+app.include_router(_build_template_router(docx_ready=_docx_ready))
 
-TemplateKind = Literal["caderno", "megacons"]
-_template_lock = threading.RLock()
+from .routes_graph import (  # noqa: E402, F401
+    ExpandRequest,
+    GraphSaveRequest,
+    _NODE_KEYS,
+    _graph_file,
+    build_router as _build_graph_router,
+)
 
-
-def _custom_template(kind: str) -> Any:  # pathlib.Path (o `Path` daqui é o do FastAPI)
-    from .config import CUSTOM_MEGACONS_TEMPLATE, CUSTOM_TEMPLATE
-
-    return CUSTOM_MEGACONS_TEMPLATE if kind == "megacons" else CUSTOM_TEMPLATE
-
-
-def _template_name(custom, digest: str) -> str | None:
-    try:
-        meta = json.loads(custom.with_suffix(".json").read_text(encoding="utf-8"))
-        if isinstance(meta, dict):
-            names = meta.get("names")
-            name = names.get(digest) if isinstance(names, dict) else meta.get("name")
-            return name if isinstance(name, str) else None
-    except FileNotFoundError:
-        pass
-    except (OSError, ValueError):
-        log.warning("Metadados do template indisponíveis: %s", custom.name, exc_info=True)
-    return None
-
-
-def _template_info(kind: str = "caderno") -> dict[str, Any]:
-    import datetime as dt
-
-    from .config import active_template
-
-    with _template_lock:
-        custom = _custom_template(kind)
-        path = active_template(kind)
-        st = path.stat()
-        name = _template_name(custom, hashlib.sha256(path.read_bytes()).hexdigest()) if path == custom else None
-    return {"kind": kind, "custom": path == custom, "name": name or path.name, "size": st.st_size,
-            "updatedAt": dt.datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")}
-
-
-@app.get("/api/template")
-def template_get(kind: TemplateKind = "caderno") -> dict[str, Any]:
-    return _template_info(kind)
-
-
-@app.post("/api/template")
-async def template_upload(file: UploadFile, kind: TemplateKind = "caderno") -> dict[str, Any]:
-    """Troca o template do caderno (ou o do MEGACONS). Do arquivo valem os estilos, a página, o cabeçalho e o rodapé;
-    o conteúdo dele não entra. O padrão do projeto não é tocado: o enviado fica em templates/custom."""
-    raw = await file.read(TEMPLATE_MAX + 1)
-    if len(raw) > TEMPLATE_MAX:
-        raise HTTPException(413, "Template grande demais (máx. 15 MB).")
-    return await run_in_threadpool(_publish_template, kind, raw, file.filename)
-
-
-def _publish_template(kind: str, raw: bytes, filename: str | None) -> dict[str, Any]:
-    import io
-
-    import docx
-
-    try:
-        doc = docx.Document(io.BytesIO(raw))
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(400, "O arquivo não é um .docx válido.") from exc
-    names = {s.name for s in doc.styles}
-    missing = [s for s in TEMPLATE_STYLES if s not in names]
-    if missing:
-        raise HTTPException(400, "O template precisa dos estilos de título " + ", ".join(missing)
-                            + " (Título 1 e 2 no Word em português).")
-    with _template_lock:
-        custom = _custom_template(kind)
-        custom.parent.mkdir(parents=True, exist_ok=True)
-        digest = hashlib.sha256(raw).hexdigest()
-        old = hashlib.sha256(custom.read_bytes()).hexdigest() if custom.is_file() else None
-        names = {old: _template_name(custom, old) or custom.name} if old else {}
-        names[digest] = filename or custom.name
-        tmp = temp_beside(custom)
-        try:
-            tmp.write_bytes(raw)
-            # As duas versões identificam o arquivo ativo mesmo se a última troca falhar.
-            write_json_atomic(custom.with_suffix(".json"), {"names": names})
-            if old != digest:
-                replace_atomic(tmp, custom)
-        finally:
-            tmp.unlink(missing_ok=True)
-        return _template_info(kind)
-
-
-@app.delete("/api/template")
-def template_reset(kind: TemplateKind = "caderno") -> dict[str, Any]:
-    """Volta ao template padrão do projeto."""
-    with _template_lock:
-        custom = _custom_template(kind)
-        custom.unlink(missing_ok=True)
-        custom.with_suffix(".json").unlink(missing_ok=True)
-        return _template_info(kind)
-
-
-@app.post("/api/research/{job_id}/open")
-def open_local(job_id: JobId) -> dict[str, Any]:
-    """Abre o .docx no Word local (servidor roda na máquina do usuário)."""
-    import os
-
-    path = pipeline.docx_path(job_id)
-    if not path:
-        raise HTTPException(404, "Relatório ainda não gerado.")
-    fresh = _docx_ready(job_id)
-    os.startfile(str(path))  # type: ignore[attr-defined]
-    return {"ok": True, "docxStale": not fresh}
-
-
-# ---------------------------------------------------------------------------
-# Grafos
-# ---------------------------------------------------------------------------
-class ExpandRequest(BaseModel):
-    label: str = Field(min_length=1, max_length=120)
-    existing: list[str] = []
-    existingLabels: dict[str, str] = {}  # id → rótulo, para detectar sinônimos dos termos já no grafo
-    researchId: str | None = None  # para usar o modelo/esforço escolhidos na pesquisa
-    sources: list[str] | None = None  # obras do grafo (meta.sourceIds); vazio ou ausente = corpus inteiro
-
-
-class GraphSaveRequest(BaseModel):
-    """Grafo editado na interface (ex.: após expansões) para gravar junto com a pesquisa."""
-    term: str
-    nodes: list[dict[str, Any]]
-    links: list[dict[str, Any]]
-    clusters: list[dict[str, Any]] = []
-    meta: dict[str, Any] = {}
-
-
-def _graph_file(job_id: str):
-    return REPORTS_DIR / job_id / "graph.json"
-
-
-@app.get("/api/research/{job_id}/graph")
-def graph_get(job_id: JobId) -> dict[str, Any]:
-    from . import graph as graph_mod
-
-    # uma (re)construção em andamento tem prioridade sobre o grafo salvo, que ainda é o antigo
-    state = graph_mod.graph_job_status(job_id)
-    if state and state["status"] in ("running", "error"):
-        return state
-    path = _graph_file(job_id)
-    if path.is_file():
-        return {"status": "done", "graph": json.loads(path.read_text(encoding="utf-8")),
-                "docxStale": (path.parent / DOCX_STALE).exists()}
-    return state if state else {"status": "none"}
-
-
-@app.post("/api/research/{job_id}/graph")
-def graph_build(job_id: JobId, rebuild: bool = False, wide: bool = False) -> dict[str, Any]:
-    """O grafo da pesquisa, a partir da base canônica gravada. `wide` é ignorado (1.4.198: sem o «corpus inteiro»;
-    o parâmetro fica para a interface antiga)."""
-    wide = False
-    from . import graph as graph_mod
-
-    data = pipeline.load_saved(job_id)
-    if not data or data.get("status") != "done":
-        raise HTTPException(404, "Pesquisa concluída não encontrada.")
-    path = _graph_file(job_id)
-    if path.is_file() and not rebuild:
-        return {"status": "done", "graph": json.loads(path.read_text(encoding="utf-8"))}
-
-    with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
-        return graph_mod.start_graph_job(job_id, data, _graph_saver(job_id, data), wide)
-
-
-def _mark_graph_step(result_file, n_nodes: int, usage: dict[str, Any] | None = None) -> None:
-    """A pesquisa pode ter terminado com o grafo ainda em construção: ao gravá-lo, a etapa fecha e o que ele gastou
-    entra no custo da pesquisa (Relatório)."""
-    try:
-        data = json.loads(result_file.read_text(encoding="utf-8"))
-        changed = False
-        for s in data.get("steps") or []:
-            if s.get("id") == "grafo" and s.get("status") != "done":
-                s.update(status="done", detail=f"{n_nodes} termos")
-                changed = True
-        llm = (data.get("result") or {}).get("llm")
-        if usage and isinstance(llm, dict) and "cost" in llm:  # pesquisas anteriores ao custo completo ficam como estão
-            pipeline.add_graph_usage(llm, usage)
-            changed = True
-        if changed:
-            _save_revision(result_file.parent.name, data)
-    except Exception:  # noqa: BLE001  (só o rótulo da etapa; o grafo já está salvo)
-        log.warning("Não foi possível atualizar a etapa do grafo", exc_info=True)
-
-
-def _graph_saver(job_id: str, data: dict[str, Any]):
-    path = _graph_file(job_id)
-
-    def stamp() -> tuple[int, int] | None:
-        try:
-            info = path.stat()
-            return info.st_mtime_ns, info.st_size
-        except FileNotFoundError:
-            return None
-
-    expected = stamp()
-
-    def save(graph: dict[str, Any]) -> None:
-        """Salva o grafo, renova a imagem e regera o .docx para incluí-lo. Word aberto não é
-        erro do grafo: a atualização do .docx fica pendente (ver _refresh_outputs)."""
-        with _lock(job_id):
-            if stamp() != expected or not (path.parent / "result.json").is_file():
-                return  # a pesquisa foi apagada durante a construção: não recria a pasta
-            write_json_atomic(path, graph)
-            _mark_graph_step(path.parent / "result.json", len(graph.get("nodes") or []), graph.get("usage"))
-        try:  # o grafo já está salvo: falha no Word/imagem não pode marcá-lo como erro
-            _refresh_outputs(job_id, data, graph, reload=True)
-        except Exception:  # noqa: BLE001
-            log.warning("Falha ao atualizar imagem/relatório do grafo %s", job_id, exc_info=True)
-            with _lock(job_id):
-                if (path.parent / "result.json").is_file():
-                    (path.parent / DOCX_STALE).touch()
-
-    return save
-
-
-def _prefetch_graph(job_id: str) -> None:
-    """Ao terminar a pesquisa, constrói o grafo em segundo plano: quando o usuário abrir a aba, já está pronto."""
-    from . import graph as graph_mod
-
-    early = pipeline.EARLY_GRAPHS.pop(job_id, None)
-    data = pipeline.load_saved(job_id)
-    if not data or data.get("status") != "done" or _graph_file(job_id).is_file():
-        return
-    if not (data.get("settings") or {}).get("graphPrefetch", DEFAULTS["graphPrefetch"]) or not cards_mod.tab_on("grafo", data.get("settings") or {}):
-        return
-    with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
-        if early is not None:  # já em construção desde a pesquisa: só recolher e gravar
-            graph_mod.adopt_graph_job(job_id, early, _graph_saver(job_id, data),
-                                      lambda: graph_mod.start_graph_job(job_id, data, _graph_saver(job_id, data)))
-            return
-        graph_mod.start_graph_job(job_id, data, _graph_saver(job_id, data))
-
-
+_graph_router, _prefetch_graph = _build_graph_router(
+    file_lock=_lock,
+    saved_for_update=_saved_for_update,
+    save_revision=_save_revision,
+    refresh_outputs=_refresh_outputs,
+    decisions_cache=_decisions_cache,
+    docx_stale_name=DOCX_STALE,
+)
+app.include_router(_graph_router)
 pipeline.AFTER_DONE.append(_prefetch_graph)
-
-
-@app.post("/api/graph/expand")
-def graph_expand(payload: ExpandRequest) -> dict[str, Any]:
-    from .graph import canon_paras, expand_node
-
-    saved = pipeline.load_saved(payload.researchId) if payload.researchId else None
-    st = (saved or {}).get("settings") or {}
-    model, effort = role_model(st, "grafo")
-    _decisions_cache(st.get("llmCache", True))
-    # 1.4.198 (ADR 0001): a expansão lê a base canônica gravada da pesquisa (sem ela, nada)
-    action = (ms.attempt_scope(lambda row: pipeline.record_attempt(payload.researchId, row))
-              if saved and payload.researchId else contextlib.nullcontext())
-    with action:
-        return expand_node(payload.label.strip(), payload.existing, payload.sources,
-                           model=model, effort=effort, existing_labels=payload.existingLabels,
-                           canon=canon_paras(saved) if saved else [])
-
-
-_NODE_KEYS = ("id", "label", "level", "kind", "cluster", "corpusTotal", "cooccurrences", "degree",
-              "snippet", "ref", "description", "parent", "expandedFrom", "poolCount", "aliases")
-
-
-@app.post("/api/research/{job_id}/associated")
-def associated_rescope(job_id: JobId) -> dict[str, Any]:
-    """Refaz Termos Associados sobre a base canônica gravada, grava na pesquisa e regera o .docx (1.4.198: sem o
-    «corpus inteiro», ADR 0001)."""
-    import time
-
-    from .associations import associated_terms
-    from .rerank import Warnings
-
-    data = pipeline.load_saved(job_id)
-    if not data or data.get("status") != "done" or job_id in pipeline.JOBS:
-        raise HTTPException(404, "Pesquisa concluída não encontrada.")
-    st = data.get("settings") or {}
-    all_ids = [s["indexId"] for s in ms.lexical_sources()]
-    warnings = Warnings()
-    t0 = time.perf_counter()
-    model, effort = role_model(st, "secoes")
-    _decisions_cache(st.get("llmCache", True))
-    result = data.get("result") or {}
-    canon = [(x["id"], str(x.get("text") or "")) for x in (result.get("canon") or {}).get("items") or [] if x.get("id")]
-    with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
-        res = associated_terms(data["term"], st.get("sources") or all_ids, all_ids, model=model, effort=effort,
-                               warn=warnings.add, found=canon or None)
-    old = ((data.get("result") or {}).get("modules") or {}).get("termos_associados") or {}
-    module = {"label": old.get("label") or "Termos Associados",
-              "error": None, "ms": round((time.perf_counter() - t0) * 1000), **res}
-    # 1.5.030: relê a pesquisa dentro do lock e troca só este card; gravar o `data` lido antes da chamada à IA apagava
-    # o que outra rota gravou nesse intervalo (o grafo em segundo plano: etapa e custo; a escolha do Caderno)
-    with _lock(job_id):
-        data = _saved_for_update(job_id)
-        data.setdefault("result", {}).setdefault("modules", {})["termos_associados"] = module
-        _save_revision(job_id, data)
-    try:
-        fresh = _refresh_outputs(job_id, data, reload=True)
-    except Exception:  # noqa: BLE001 — a seção já está salva; só o relatório falhou
-        log.warning("Falha ao regerar o relatório após Termos Associados", exc_info=True)
-        fresh = False
-    return {"module": module, "warnings": warnings.list(), "docxStale": not fresh}
-
-
-@app.put("/api/research/{job_id}/graph")
-def graph_save(job_id: JobId, payload: GraphSaveRequest) -> dict[str, Any]:
-    """Grava o grafo editado e regera imagem e .docx (uma gravação por vez em cada pesquisa)."""
-    data = pipeline.load_saved(job_id)
-    if not data or data.get("status") != "done":
-        raise HTTPException(404, "Pesquisa concluída não encontrada.")
-    nodes = [{k: n.get(k) for k in _NODE_KEYS if k in n} for n in payload.nodes if n.get("id")]
-    ids = {n["id"] for n in nodes}
-    links = [
-        {"source": str(l.get("source")), "target": str(l.get("target")),
-         "weight": float(l.get("weight") or 0.5), "type": l.get("type") or "árvore"}
-        for l in payload.links if str(l.get("source")) in ids and str(l.get("target")) in ids
-    ]
-    path = _graph_file(job_id)
-    graph = {"term": payload.term, "nodes": nodes, "links": links, "clusters": payload.clusters, "meta": payload.meta}
-    with _lock(job_id):
-        _saved_for_update(job_id)
-        write_json_atomic(path, graph)
-    try:
-        fresh = _refresh_outputs(job_id, data, graph, reload=True)  # 1.5.030: o Caderno atual, não o lido antes
-    except Exception:  # noqa: BLE001 — o grafo já está salvo; só a imagem/relatório falharam
-        log.warning("Falha ao atualizar imagem/relatório do grafo", exc_info=True)
-        fresh = False
-    return {"ok": True, "nodes": len(nodes), "links": len(links), "docxStale": not fresh}

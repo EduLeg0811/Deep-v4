@@ -19,11 +19,7 @@ import { EntriesShowcase, EntryPane, ThoughtsShowcase } from "./Showcase";
 import { thesaurusCardCount, ThesaurusView } from "./ThesaurusView";
 import { familyCount, useFamily } from "../lib/useFamily";
 import { ComparisonTables } from "./ComparisonTables";
-import { ReportView } from "./ReportView";
-import { TecView } from "./results/TecView";
-import { CadernoView } from "./CadernoView";
 import { blocosOf, BlocosView, cardCount, DimensoesView, RelacaoView, relacaoCitadas, relacaoCount } from "./BlocosView";
-import { CanonView } from "./CanonView";
 import { SenseCard } from "./SenseCard";
 import { CitationPane } from "./CitationPane";
 import { InterdisciplinarAreaCards, InterdisciplinarSummary, visibleInterAreas } from "./results/InterdisciplinarView";
@@ -57,10 +53,14 @@ import { AuditContext, type AuditEnv } from "../lib/audit";
 
 const REL = RELATION_TAB;
 const nParas = (n: number) => `${n.toLocaleString("pt-BR")} parágrafo${n === 1 ? "" : "s"}`;
-// o grafo (force-graph + d3), a família léxica e o painel BOT só são baixados quando abertos
+// abas pesadas ou secundárias só são baixadas sob demanda
 const GraphView = lazy(() => import("./GraphView").then((m) => ({ default: m.GraphView })));
 const FamilyView = lazy(() => import("./FamilyView").then((m) => ({ default: m.FamilyView })));
 const ResearchBotPane = lazy(() => import("./bot/ResearchBotPane").then((m) => ({ default: m.ResearchBotPane })));
+const CanonView = lazy(() => import("./CanonView").then((m) => ({ default: m.CanonView })));
+const ReportView = lazy(() => import("./ReportView").then((m) => ({ default: m.ReportView })));
+const CadernoView = lazy(() => import("./CadernoView").then((m) => ({ default: m.CadernoView })));
+const TecView = lazy(() => import("./results/TecView").then((m) => ({ default: m.TecView })));
 const EMPTY_RESULT: ResearchResult = { modules: {} };
 // abas cujos cards têm regra própria de cores (cada obra, cada verbete, cada pensata)
 // 1.5.004: a etapa de que cada aba depende (a aba vazia por erro da etapa diz que ela falhou)
@@ -787,7 +787,9 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                 // pesquisas anteriores à 1.4.113 não guardam a base da relação
                 <p className="text-sm text-muted">A relação lê os parágrafos em que os conceitos aparecem juntos (aba Busca léxica). Esta pesquisa é anterior à base da relação na aba Canônica: refaça a pesquisa para vê-la.</p>
               ) : !canon && running ? <Skeleton lines={6} /> : (
-                <CanonView canon={canon} modules={r.modules} relacao={sel === REL ? relacaoCitadas(rAll.relation?.blocos) : undefined} llm={rAll.llm} running={running} re={lexRe} />
+                <Suspense fallback={<Skeleton lines={6} />}>
+                  <CanonView canon={canon} modules={r.modules} relacao={sel === REL ? relacaoCitadas(rAll.relation?.blocos) : undefined} llm={rAll.llm} running={running} re={lexRe} />
+                </Suspense>
               )}
             </div>
           )}
@@ -803,14 +805,24 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
           )}
 
           {tab === "relatorio" && (
-            research.status === "done" ? <ReportView research={research} result={rAll} prices={prices} />
-              : <p className="text-sm text-muted">O relatório fica disponível quando a pesquisa terminar.</p>
+            research.status === "done" ? (
+              <Suspense fallback={<Skeleton lines={6} />}>
+                <ReportView research={research} result={rAll} prices={prices} />
+              </Suspense>
+            ) : <p className="text-sm text-muted">O relatório fica disponível quando a pesquisa terminar.</p>
           )}
 
-          {tab === "tec" && !corpus && <TecView inventories={rAll.inventarios} status={research.status} openNotebook={() => setTab("caderno")} />}
+          {tab === "tec" && !corpus && (
+            <Suspense fallback={<Skeleton lines={6} />}>
+              <TecView inventories={rAll.inventarios} status={research.status} openNotebook={() => setTab("caderno")} />
+            </Suspense>
+          )}
           {tab === "caderno" && (
-            research.status === "done" ? <CadernoView research={research} megacons={megacons} onSaved={onSaved} />
-              : <p className="text-sm text-muted">O caderno pode ser montado quando a pesquisa terminar.</p>
+            research.status === "done" ? (
+              <Suspense fallback={<Skeleton lines={6} />}>
+                <CadernoView research={research} megacons={megacons} onSaved={onSaved} />
+              </Suspense>
+            ) : <p className="text-sm text-muted">O caderno pode ser montado quando a pesquisa terminar.</p>
           )}
 
           {tab === "verbetes" && (

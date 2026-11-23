@@ -1,0 +1,119 @@
+import type { Citation } from "../types";
+
+export type BotStyle = "analitico" | "enciclopedico" | "autopesquisa";
+
+export interface BotSettings {
+  style: BotStyle;
+  model: string;
+  effort: string;
+  compareEnabled: boolean;
+  compareModel: string;
+  compareEffort: string;
+  compareVectorStore: "default" | "none";
+  logEnabled?: boolean;
+}
+
+export interface BotBenchmarkStatus {
+  job: {
+    running: boolean;
+    done: number;
+    total: number;
+    currentQuestion: string;
+    currentStyle: string;
+    currentVectorStore: string;
+    totalCostUsd: number;
+    errors: number;
+    lastError: string;
+    startedAt: string | null;
+    finishedAt: string | null;
+  };
+  log: {
+    count: number;
+    manualCount: number;
+    batchCount: number;
+    withJudge: number;
+    path: string;
+    lastAt: string | null;
+  };
+  suiteSize: number;
+}
+
+export interface BotMessage {
+  evidenceState?: "respondida" | "parcial" | "insuficiente" | "indisponivel";
+  acepcoes?: string[];
+  publishedClaims?: { id: string; text: string; citations: string[] }[];
+  role: "user" | "assistant";
+  content: string;
+  at: string;
+  style?: BotStyle;
+  route?: "followup" | "simples" | "analitica" | "pesquisa";
+  concepts?: string[];
+  model?: string;
+  effort?: string;
+  citations?: string[];
+  removedCitations?: number;
+  retrievedCount?: number;
+  retrievedIds?: string[];
+  lowCoverage?: boolean;
+  sourcesUsed?: string[];
+  candidatesBeforeFilter?: number;
+  continuityExpanded?: number;
+  ms?: number;
+  costUsd?: number;
+}
+
+export interface BotSession {
+  id: string;
+  title: string;
+  mode?: "research" | "open";
+  researchIds: string[];
+  sources?: string[];
+  terms: string[];
+  style: BotStyle;
+  model: string;
+  effort: string;
+  messages: BotMessage[];
+  totalCost: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BotSessionSummary {
+  id: string;
+  title: string;
+  mode?: "research" | "open";
+  researchIds: string[];
+  sources?: string[];
+  terms: string[];
+  style: BotStyle;
+  model: string;
+  effort: string;
+  messageCount: number;
+  totalCost: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BotTurnResponse {
+  session: BotSession;
+  message: BotMessage;
+  citations: Citation[];
+}
+
+export interface BotCompareResult {
+  content: string;
+  model: string;
+  effort: string;
+  vectorStore: string;
+  fileSearches: number;
+  ms: number;
+  costUsd: number;
+}
+
+export interface BotJudgeResult {
+  content: string;
+  model: string;
+  effort: string;
+  ms: number;
+  costUsd: number;
+}

@@ -655,55 +655,8 @@ export interface Arranjos {
   blocos: Record<string, { nome: string; responde: string }>;
 }
 
-export interface TechniqueInventory {
-  term: string;
-  acepcao: string;
-  acepcaoInformada?: boolean;
-  sources: string[];
-  state: "parcial" | "concluido";
-  tecVersion: string | null;
-  corpusRevision?: string | null;
-  corpusRevisionLabel?: string;
-  limit: string;
-  examined: number;
-  pending: number;
-  batchCount: number;
-  paused?: "limite_de_tempo" | "limite_estimado_de_gasto";
-  batches: { number: number }[];
-  attempts: { state: "concluido" | "indisponivel" }[];
-  itens: {
-    id: string;
-    nome: string;
-    vinculo: string;
-    procedimento: string;
-    evidencias: {
-      citation: string; excerto: string; source: string; indexId: string; row: number;
-      tec: { funcao: string; excerto: string; incerto: boolean; estado?: "conferida" | "incerta" | "indisponivel" }[];
-      nomesEquivalentes?: { nome: string; excerto: string }[];
-    }[];
-  }[];
-}
-
-export interface ResearchComparison {
-  beforeId: string;
-  afterId: string;
-  beforeSense: string | null;
-  afterSense: string | null;
-  sourcesAdded: string[];
-  sourcesRemoved: string[];
-  events: {
-    changes: string[];
-    before: ResearchComparisonItem[];
-    after: ResearchComparisonItem[];
-  }[];
-}
-
-export interface ResearchComparisonItem {
-  title: string;
-  text: string;
-  state: string;
-  evidence: [string, string, string, string][];
-}
+export type { ResearchComparison, ResearchComparisonItem, TechniqueInventory } from "./types/inventory";
+import type { TechniqueInventory } from "./types/inventory";
 
 export interface ResearchResult {
   provenance?: {
@@ -1098,213 +1051,25 @@ export interface Options {
   features?: { bot?: boolean };
 }
 
-export type BotStyle = "analitico" | "enciclopedico" | "autopesquisa";
-
-export interface BotSettings {
-  style: BotStyle;
-  model: string;
-  effort: string;
-  compareEnabled: boolean;
-  compareModel: string;
-  compareEffort: string;
-  compareVectorStore: "default" | "none";
-  logEnabled?: boolean;
-}
-
-export interface BotBenchmarkStatus {
-  job: {
-    running: boolean;
-    done: number;
-    total: number;
-    currentQuestion: string;
-    currentStyle: string;
-    currentVectorStore: string;
-    totalCostUsd: number;
-    errors: number;
-    lastError: string;
-    startedAt: string | null;
-    finishedAt: string | null;
-  };
-  log: {
-    count: number;
-    manualCount: number;
-    batchCount: number;
-    withJudge: number;
-    path: string;
-    lastAt: string | null;
-  };
-  suiteSize: number;
-}
-
-export interface BotMessage {
-  evidenceState?: "respondida" | "parcial" | "insuficiente" | "indisponivel";
-  acepcoes?: string[];
-  publishedClaims?: { id: string; text: string; citations: string[] }[];
-  role: "user" | "assistant";
-  content: string;
-  at: string;
-  style?: BotStyle;
-  route?: "followup" | "simples" | "analitica" | "pesquisa";
-  concepts?: string[];
-  model?: string;
-  effort?: string;
-  citations?: string[];
-  removedCitations?: number;
-  retrievedCount?: number;
-  retrievedIds?: string[];
-  lowCoverage?: boolean;
-  sourcesUsed?: string[];
-  candidatesBeforeFilter?: number;
-  continuityExpanded?: number;
-  ms?: number;
-  costUsd?: number;
-}
-
-export interface BotSession {
-  id: string;
-  title: string;
-  mode?: "research" | "open";
-  researchIds: string[];
-  sources?: string[];
-  terms: string[];
-  style: BotStyle;
-  model: string;
-  effort: string;
-  messages: BotMessage[];
-  totalCost: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface BotSessionSummary {
-  id: string;
-  title: string;
-  mode?: "research" | "open";
-  researchIds: string[];
-  sources?: string[];
-  terms: string[];
-  style: BotStyle;
-  model: string;
-  effort: string;
-  messageCount: number;
-  totalCost: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface BotTurnResponse {
-  session: BotSession;
-  message: BotMessage;
-  citations: Citation[];
-}
-
-export interface BotCompareResult {
-  content: string;
-  model: string;
-  effort: string;
-  vectorStore: string;
-  fileSearches: number;
-  ms: number;
-  costUsd: number;
-}
-
-export interface BotJudgeResult {
-  content: string;
-  model: string;
-  effort: string;
-  ms: number;
-  costUsd: number;
-}
-
-export interface GraphNode {
-  id: string;
-  label: string;
-  level: number;
-  kind?: string;
-  cluster?: number;
-  corpusTotal?: number | null;
-  cooccurrences?: number | null;
-  degree?: number;
-  snippet?: string;
-  /** De onde veio o trecho: obra, título e página. */
-  ref?: { sourceId?: string; source?: string; title?: string; page?: string } | null;
-  description?: string;
-  parent?: string;
-  expandedFrom?: string;
-  aliases?: string[];
-  /** Termo de ponte: aparece junto dos conceitos nos parágrafos conjuntos (consulta com vários conceitos). */
-  bridge?: boolean;
-  origins?: string[];
-  /** Título do verbete da Enciclopédia que tem este nome (nó de verbete, ou conceito que também é verbete). */
-  verbete?: string;
-}
-
-export interface GraphLink {
-  source: string;
-  target: string;
-  weight: number;
-  type: "árvore" | "cruzada" | "semântico" | "relação";
-  /** Tipo de relação, lido como «destino é <relação> origem» (espécie, parte, causa…). */
-  relation?: string;
-  /** Trecho do corpus em que os dois termos aparecem juntos e que justifica o tipo. */
-  evidence?: { text: string; ref?: GraphNode["ref"] };
-}
-
-export interface GraphData {
-  term: string;
-  nodes: GraphNode[];
-  links: GraphLink[];
-  clusters: { id: number; name: string; description: string; relation?: boolean }[];
-  meta: {
-    paragraphs: number;
-    seconds: number;
-    scope: string;
-    expansions?: string[];
-    warnings?: string[];
-    sourceIds?: string[]; // obras usadas (vazio = corpus inteiro)
-    wide?: boolean; // ampliado para o corpus inteiro a pedido
-    few?: boolean; // poucas ocorrências nas obras selecionadas: vale oferecer ampliar
-    roots?: string[];
-    /** Núcleo relacional (consulta com vários conceitos). */
-    relationNodes?: number;
-    relationParagraphs?: number;
-    relationWide?: boolean; // poucos parágrafos conjuntos nas obras escolhidas: usou o corpus inteiro
-  };
-}
-
-export interface GraphState {
-  status: "none" | "running" | "done" | "error";
-  message?: string;
-  error?: string | null;
-  graph?: GraphData;
-  /** O Word estava com o .docx aberto: o relatório será atualizado no próximo download/abertura. */
-  docxStale?: boolean;
-}
-
-export interface EndpointTelemetry {
-  calls: number;
-  cacheHits: number;
-  cacheMisses?: number;
-  hedges: number;
-  inFlight: number;
-  maxConcurrent: number;
-  p50Ms: number;
-  p95Ms: number;
-}
-
-export interface RuntimeMetrics {
-  pipeline: {
-    activeJobs: number;
-    runningJobs: number;
-    queuedJobs: number;
-    maxConcurrentJobs: number;
-    savedHistoryCached: number;
-  };
-  mainserver: {
-    decisions: EndpointTelemetry;
-    llm: EndpointTelemetry;
-  };
-}
+export type {
+  BotBenchmarkStatus,
+  BotCompareResult,
+  BotJudgeResult,
+  BotMessage,
+  BotSession,
+  BotSessionSummary,
+  BotSettings,
+  BotStyle,
+  BotTurnResponse,
+} from "./types/bot";
+export type {
+  EndpointTelemetry,
+  GraphData,
+  GraphLink,
+  GraphNode,
+  GraphState,
+  RuntimeMetrics,
+} from "./types/graph";
 
 /** Um conceito como a porteira o confirmou (ADR 0003): a acepção, os termos de apoio e os deixados de fora. */
 export interface ConceptAnswer { termo: string; acepcao?: string; apoio: string[]; fora: string[] }
