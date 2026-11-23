@@ -52,6 +52,7 @@ export function OpenBotView({
   const [style, setStyle] = useState<BotStyle>("analitico");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
@@ -69,10 +70,7 @@ export function OpenBotView({
   useEffect(() => {
     let live = true;
     api.botOntologyStats().then((s) => { if (live) setOntoStats(s); }).catch(() => undefined);
-    return () => {
-      live = false;
-      abortRef.current?.abort();
-    };
+    return () => { live = false; };
   }, []);
 
   // Carrega a conversa selecionada pela barra lateral
@@ -115,6 +113,7 @@ export function OpenBotView({
     if (!q || busy) return;
     setError(null);
     setBusy(true);
+    setPendingQuestion(q);
     setStatus("Consultando o corpus…");
     if (!rawQuestion) setInput("");
     const ctrl = new AbortController();
@@ -129,18 +128,23 @@ export function OpenBotView({
       if ((e as Error).name !== "AbortError") setError((e as Error).message);
     } finally {
       setBusy(false);
+      setPendingQuestion(null);
       setStatus("");
       abortRef.current = null;
     }
   }, [input, busy, ensureSession, style, onSessionChange]);
 
-  // Se o usuário digitou direto no Composer da Home em modo BOT, envia automaticamente ao abrir
+  // Se o usuário digitou direto no Composer da Home em modo BOT, envia automaticamente ao abrir (seguro com StrictMode)
   useEffect(() => {
     const q = initialQuestion?.trim();
     if (!q || sentInitialRef.current === q) return;
-    sentInitialRef.current = q;
-    onInitialQuestionConsumed?.();
-    void send(q);
+    const timer = window.setTimeout(() => {
+      if (sentInitialRef.current === q) return;
+      sentInitialRef.current = q;
+      onInitialQuestionConsumed?.();
+      void send(q);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [initialQuestion, onInitialQuestionConsumed, send]);
 
   const startNew = () => {
@@ -352,6 +356,12 @@ export function OpenBotView({
                 )}
               </div>
             ))}
+
+            {busy && pendingQuestion && (
+              <div className="ml-auto max-w-[82%] rounded-2xl border border-line/80 bg-sidebar px-4 py-3 text-[15px] text-ink">
+                <p className="whitespace-pre-wrap font-serif">{pendingQuestion}</p>
+              </div>
+            )}
 
             {busy && (
               <div role="status" className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface/80 px-4 py-3 text-xs text-muted">
