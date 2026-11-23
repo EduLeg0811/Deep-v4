@@ -128,6 +128,8 @@ def run_turn(
     route = "pesquisa"
     concepts: list[str] = []
     low_coverage = False
+    candidates_before = 0
+    continuity_expanded = 0
     sources_used: list[str] = list(session.get("sources") or [])
     live_citations: list[dict[str, Any]] = list(session.get("liveCitations") or [])
 
@@ -154,6 +156,8 @@ def run_turn(
         concepts = mf["concepts"]
         glossary_notes = mf["glossary"]
         low_coverage = bool(mf.get("lowCoverage"))
+        candidates_before = int(mf.get("candidatesBeforeFilter") or 0)
+        continuity_expanded = int(mf.get("continuityExpanded") or 0)
         sources_used = list(mf.get("sourcesUsed") or sources_used)
         onto = query_ontology(concepts) if route != "followup" and concepts else {"summary": "", "excerpts": []}
         if onto["summary"]:
@@ -229,6 +233,8 @@ def run_turn(
         "retrievedIds": [e["id"] for e in excerpts],
         "lowCoverage": low_coverage,
         "sourcesUsed": sources_used,
+        "candidatesBeforeFilter": candidates_before,
+        "continuityExpanded": continuity_expanded,
         "ms": ms_elapsed,
         "costUsd": cost,
         "tokens": tok,

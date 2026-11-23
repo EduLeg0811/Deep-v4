@@ -1,11 +1,13 @@
-import { ArrowUp, BookOpen, Check, Copy, Database, Download, Loader2, MessageSquareText, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUp, BookOpen, Check, Copy, Download, Loader2, MessageSquareText, Plus, Sparkles, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
 import { titleCase } from "../../lib/text";
-import type { BotSession, BotStyle, Citation, HistoryItem } from "../../lib/types";
+import type { BotSession, BotStyle, Citation, HistoryItem, SourceOption } from "../../lib/types";
 import { CitationPane } from "../CitationPane";
 import { cx, Markdown } from "../ui";
+import { DEFAULT_TYPO, type Typography } from "../ViewToolbar";
+import { BotDrawer, BotDrawerTrigger } from "./BotDrawer";
 
 const STYLES: { id: BotStyle; label: string; hint: string }[] = [
   { id: "analitico", label: "Analítico", hint: "Articula trechos [T#] e separa análise das citações literais" },
@@ -28,7 +30,11 @@ const STARTERS = [
 
 export function OpenBotView({
   sources,
+  allSources = [],
   history,
+  typo = DEFAULT_TYPO,
+  widthClass = "max-w-5xl",
+  canPin = false,
   sessionId,
   initialQuestion,
   onInitialQuestionConsumed,
@@ -37,7 +43,11 @@ export function OpenBotView({
   onBack,
 }: {
   sources: string[];
+  allSources?: SourceOption[];
   history: HistoryItem[];
+  typo?: Typography;
+  widthClass?: string;
+  canPin?: boolean;
   sessionId?: string | null;
   initialQuestion?: string | null;
   onInitialQuestionConsumed?: () => void;
@@ -58,6 +68,8 @@ export function OpenBotView({
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [ontoStats, setOntoStats] = useState<{ concepts: number; assertions: number; edges: number } | null>(null);
   const [rebuildingOnto, setRebuildingOnto] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerPinned, setDrawerPinned] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const sentInitialRef = useRef<string | null>(null);
@@ -179,80 +191,72 @@ export function OpenBotView({
 
   const activeCite = useMemo(() => citations.find((c) => c.id === citeOpen) ?? null, [citations, citeOpen]);
   const messages = session?.messages ?? [];
+  const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant") ?? null;
+  const rebuildOnto = async () => {
+    setRebuildingOnto(true);
+    try {
+      const r = await api.botOntologyRebuild();
+      setOntoStats(r.stats);
+    } finally {
+      setRebuildingOnto(false);
+    }
+  };
+  const typoStyle = {
+    zoom: typo.fontScale,
+    ["--prose-lh" as string]: typo.lineHeight,
+    ["--prose-pgap" as string]: typo.paraSpacing,
+  } as CSSProperties;
 
   return (
     <CitationsProvider items={citations} onOpen={setCiteOpen} active={citeOpen}>
-      <div className="mx-auto flex h-full max-w-6xl gap-6 px-5 py-6 sm:px-10">
-        <div className="mx-auto flex min-w-0 max-w-3xl flex-1 flex-col">
-          {/* Cabeçalho editorial no padrão do ResultsHeader */}
-          <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line/80 pb-4">
-            <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-clay uppercase">
-                <MessageSquareText size={13} />
-                <span>BOT Ontológico</span>
+      <div className="flex h-full w-full">
+        <div className={cx("mx-auto flex h-full w-full gap-6 px-6 pt-14 pb-6 transition-[max-width] duration-300 lg:px-10", widthClass)}>
+          <div className="flex min-w-0 flex-1 flex-col">
+            {/* Cabeçalho editorial no padrão do ResultsHeader */}
+            <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line/80 pb-4">
+              <div className="min-w-0 flex-1">
+                <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-clay uppercase">
+                  <MessageSquareText size={13} />
+                  <span>BOT Ontológico</span>
+                </div>
+                <h1 className="truncate font-serif text-3xl font-semibold tracking-tight text-ink">
+                  {session?.title && session.title !== "Conversa aberta" ? session.title : "Conversa com o Corpus"}
+                </h1>
               </div>
-              <h1 className="truncate font-serif text-3xl font-semibold tracking-tight text-ink">
-                {session?.title && session.title !== "Conversa aberta" ? session.title : "Conversa com o Corpus"}
-              </h1>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span
-                title="Base ontológica indexada das pesquisas concluídas"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] text-muted"
-              >
-                <Database size={12} className="text-clay/80" />
-                {ontoStats ? `${ontoStats.concepts} conc. · ${ontoStats.assertions} afirm.` : "Ontologia"}
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  disabled={rebuildingOnto}
-                  title="Reindexar pesquisas concluídas na Ontologia Viva"
-                  onClick={async () => {
-                    setRebuildingOnto(true);
-                    try {
-                      const r = await api.botOntologyRebuild();
-                      setOntoStats(r.stats);
-                    } finally {
-                      setRebuildingOnto(false);
-                    }
-                  }}
-                  className="rounded p-0.5 text-ink-soft hover:bg-paper hover:text-ink disabled:opacity-50"
-                >
-                  <RefreshCw size={11} className={rebuildingOnto ? "animate-spin" : ""} />
-                </button>
-              </span>
-              <button
-                type="button"
-                onClick={startNew}
-                disabled={busy}
-                className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-soft transition-colors hover:border-clay/40 hover:text-clay disabled:opacity-50"
-              >
-                <Plus size={13} /> Nova
-              </button>
-              {session && messages.length > 0 && (
-                <a
-                  href={api.botDocxUrl(session.id)}
-                  title="Exportar conversa para Word (.docx)"
-                  className="inline-flex items-center gap-1 rounded-xl bg-clay px-3 py-1.5 text-xs font-medium text-white shadow-xs transition hover:brightness-105"
-                >
-                  <Download size={12} /> .docx
-                </a>
-              )}
-              {session && (
-                <button
-                  type="button"
-                  onClick={() => void removeChat(session.id)}
+                  onClick={startNew}
                   disabled={busy}
-                  title="Apagar conversa"
-                  className="rounded-xl border border-line bg-surface p-1.5 text-muted hover:text-[var(--tone-rose-fg)] disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-soft transition-colors hover:border-clay/40 hover:text-clay disabled:opacity-50"
                 >
-                  <Trash2 size={14} />
+                  <Plus size={13} /> Nova
                 </button>
-              )}
-            </div>
-          </header>
+                {session && messages.length > 0 && (
+                  <a
+                    href={api.botDocxUrl(session.id)}
+                    title="Exportar conversa para Word (.docx)"
+                    className="inline-flex items-center gap-1 rounded-xl bg-clay px-3 py-1.5 text-xs font-medium text-white shadow-xs transition hover:brightness-105"
+                  >
+                    <Download size={12} /> .docx
+                  </a>
+                )}
+                {session && (
+                  <button
+                    type="button"
+                    onClick={() => void removeChat(session.id)}
+                    disabled={busy}
+                    title="Apagar conversa"
+                    className="rounded-xl border border-line bg-surface p-1.5 text-muted hover:text-[var(--tone-rose-fg)] disabled:opacity-50"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </div>
+            </header>
 
-          {/* Fluxo aberto da conversa direto sobre o papel (--paper) */}
-          <div className="flex-1 space-y-6 overflow-y-auto pr-1 pb-6">
+            {/* Fluxo aberto da conversa direto sobre o papel (--paper), respeitando a tipografia da ViewToolbar */}
+            <div style={typoStyle} className="flex-1 space-y-6 overflow-y-auto pr-1 pb-6">
             {messages.length === 0 && !busy && (
               <div className="space-y-5 py-6">
                 <p className="max-w-xl text-sm leading-relaxed text-muted">
@@ -436,12 +440,43 @@ export function OpenBotView({
           </div>
         </div>
 
-        {/* Painel lateral de citação clicável [T#] */}
-        {activeCite && (
-          <div className="hidden w-[360px] shrink-0 lg:block">
-            <CitationPane id={activeCite.id} item={activeCite} onPick={setCiteOpen} onClose={() => setCiteOpen(null)} />
-          </div>
+          {/* Painel lateral de citação clicável [T#] */}
+          {activeCite && (
+            <div className="hidden w-[360px] shrink-0 lg:block">
+              <CitationPane id={activeCite.id} item={activeCite} onPick={setCiteOpen} onClose={() => setCiteOpen(null)} />
+            </div>
+          )}
+        </div>
+
+        {!drawerOpen && (
+          <BotDrawerTrigger
+            busy={busy}
+            status={status}
+            lowCoverage={Boolean(lastAssistant?.lowCoverage)}
+            onClick={() => setDrawerOpen(true)}
+          />
         )}
+        <BotDrawer
+          open={drawerOpen}
+          pinned={drawerPinned}
+          canPin={canPin}
+          onClose={() => { setDrawerOpen(false); if (drawerPinned) setDrawerPinned(false); }}
+          onTogglePin={() => setDrawerPinned((p) => !p)}
+          busy={busy}
+          status={status}
+          session={session}
+          style={style}
+          sources={sources}
+          allSources={allSources}
+          citations={citations}
+          ontoStats={ontoStats}
+          rebuildingOnto={rebuildingOnto}
+          onRebuildOnto={() => void rebuildOnto()}
+          onPickCitation={(id) => {
+            setCiteOpen(id);
+            if (!drawerPinned) setDrawerOpen(false);
+          }}
+        />
       </div>
     </CitationsProvider>
   );

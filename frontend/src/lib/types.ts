@@ -1037,6 +1037,8 @@ export interface BotMessage {
   retrievedIds?: string[];
   lowCoverage?: boolean;
   sourcesUsed?: string[];
+  candidatesBeforeFilter?: number;
+  continuityExpanded?: number;
   ms?: number;
   costUsd?: number;
 }

@@ -422,7 +422,7 @@ export default function App() {
           </button>
         )}
 
-        {current && sideTab !== "corpus" && !botView && (
+        {(current || (botView && options?.features?.bot)) && sideTab !== "corpus" && (
           <ViewToolbar widthLevel={widthLevel} maxLevel={WIDTH_CLASSES.length - 1}
             onCycleWidth={() => setWidth((widthLevel + 1) % WIDTH_CLASSES.length)} typo={typo} onTypo={setTypo} />
         )}
@@ -441,7 +441,11 @@ export default function App() {
                 <OpenBotView
                   key="open-bot"
                   sources={settings.sources.filter((id) => id !== NO_SOURCES)}
+                  allSources={options?.sources ?? []}
                   history={history}
+                  typo={typo}
+                  widthClass={WIDTH_CLASSES[widthLevel]}
+                  canPin={wide}
                   sessionId={activeBotId}
                   initialQuestion={pendingBotQuestion}
                   onInitialQuestionConsumed={() => setPendingBotQuestion(null)}
