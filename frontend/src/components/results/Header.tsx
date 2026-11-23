@@ -1,15 +1,17 @@
-import { ChevronDown, Download, ExternalLink, TriangleAlert } from "lucide-react";
+import { ChevronDown, Download, ExternalLink, MessageSquareText, TriangleAlert } from "lucide-react";
 import { api } from "../../lib/api";
 import { titleCase } from "../../lib/text";
 import type { Research, ResearchResult } from "../../lib/types";
-import { Pill } from "../ui";
+import { cx, Pill } from "../ui";
 
 /** Cabeçalho do Caderno: termo, data, marcas da pesquisa, avisos e botões do Word. */
-export function ResultsHeader({ research, result, displayTerm }: {
+export function ResultsHeader({ research, result, displayTerm, botOpen, onToggleBot }: {
   research: Research;
   /** Resultado da consulta inteira (com vários conceitos, não o do conceito escolhido). */
   result: ResearchResult;
   displayTerm: string;
+  botOpen?: boolean;
+  onToggleBot?: () => void;
 }) {
   const r = result;
   const multi = r.multi;
@@ -50,20 +52,39 @@ export function ResultsHeader({ research, result, displayTerm }: {
           </details>
         )}
       </div>
-      {r.docx && (
-        <div className="flex gap-2">
-          <button
-            onClick={() => api.openWord(research.id).catch(() => undefined)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-soft hover:bg-paper"
-          >
-            <ExternalLink size={15} /> Abrir no Word
-          </button>
-          <a
-            href={api.docxUrl(research.id)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-clay px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:brightness-105"
-          >
-            <Download size={15} /> Baixar .docx
-          </a>
+      {(r.docx || onToggleBot) && (
+        <div className="flex flex-wrap gap-2">
+          {onToggleBot && (
+            <button
+              type="button"
+              onClick={onToggleBot}
+              aria-pressed={botOpen}
+              className={cx(
+                "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition",
+                botOpen
+                  ? "border-ink bg-ink text-paper"
+                  : "border-line bg-surface text-ink-soft hover:bg-paper hover:text-ink",
+              )}
+            >
+              <MessageSquareText size={15} /> Conversar
+            </button>
+          )}
+          {r.docx && (
+            <>
+              <button
+                onClick={() => api.openWord(research.id).catch(() => undefined)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-soft hover:bg-paper"
+              >
+                <ExternalLink size={15} /> Abrir no Word
+              </button>
+              <a
+                href={api.docxUrl(research.id)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-clay px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:brightness-105"
+              >
+                <Download size={15} /> Baixar .docx
+              </a>
+            </>
+          )}
         </div>
       )}
     </div>

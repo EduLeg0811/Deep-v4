@@ -20,8 +20,8 @@ from starlette.concurrency import run_in_threadpool
 from . import __version__, mainserver as ms
 from . import cards as cards_mod, pipeline, schema, speller
 from .casing import normalize_term
-from .config import (AI_ROLES, DEFAULTS, PAPEIS, TABS_PADRAO, EFFORTS, MAINSERVER_URL, MAX_QUERY_LENGTH, MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED,
-                     REPORTS_DIR, USD_BRL, effort_ok, role_model)
+from .config import (AI_ROLES, BOT_ENABLED, DEFAULTS, PAPEIS, TABS_PADRAO, EFFORTS, MAINSERVER_URL, MAX_QUERY_LENGTH,
+                     MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED, REPORTS_DIR, USD_BRL, effort_ok, role_model)
 from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
 from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
 from .storage import replace_atomic, temp_beside, write_json_atomic
@@ -82,6 +82,12 @@ async def local_only(request: Request, call_next):
     if not re.fullmatch(_LOCAL_HOST, request.headers.get("host", ""), re.I):
         return JSONResponse({"detail": "Host não permitido."}, status_code=403)
     return await call_next(request)
+
+
+if BOT_ENABLED:
+    from .bot.routes import router as _bot_router
+
+    app.include_router(_bot_router)
 
 
 # Id de pesquisa validado na rota: nada de "..\" chegando a caminhos de arquivo.
@@ -290,6 +296,7 @@ def options() -> dict[str, Any]:
         sources = []
     return {"defaults": DEFAULTS, "models": MODELS, "efforts": EFFORTS, "modelEfforts": MODEL_EFFORTS, "sources": sources,
             "prices": {"models": PRICES, "checked": PRICES_CHECKED, "usdBrl": USD_BRL},
+            "features": {"bot": BOT_ENABLED},
             "settingsKeys": sorted(ResearchRequest.model_fields)}  # o que a pesquisa aceita (scripts/benchmark.py)
 
 

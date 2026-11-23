@@ -1,4 +1,4 @@
-import type { Arranjos, Bloco, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
+import type { Arranjos, Bloco, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
 import { registerFormDisplay } from "./forms";
 import type { Triage } from "../components/porteira/concept";
@@ -199,6 +199,66 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(graph),
     }).then((r) => json<{ ok: boolean; docxStale?: boolean }>(r)),
+  botSessions: (researchId?: string) =>
+    fetch(researchId ? `/api/bot/sessions?researchId=${encodeURIComponent(researchId)}` : "/api/bot/sessions")
+      .then((r) => json<{ items: BotSessionSummary[] }>(r)),
+  botCreateSession: (researchIds: string[], style: BotStyle = "analitico", model?: string, effort?: string) =>
+    fetch("/api/bot/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ researchIds, style, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }),
+    }).then((r) => json<{ session: BotSession; citations: Citation[] }>(r)),
+  botGetSession: (chatId: string) =>
+    fetch(`/api/bot/sessions/${encodeURIComponent(chatId)}`).then((r) => json<{ session: BotSession; citations: Citation[] }>(r)),
+  botDeleteSession: (chatId: string) =>
+    fetch(`/api/bot/sessions/${encodeURIComponent(chatId)}`, { method: "DELETE" }).then((r) => json<{ ok: boolean }>(r)),
+  botSendMessage: async (
+    chatId: string,
+    question: string,
+    opts: { style?: BotStyle; model?: string; effort?: string; onStatus?: (msg: string) => void; signal?: AbortSignal } = {},
+  ): Promise<BotTurnResponse> => {
+    const res = await fetch(`/api/bot/sessions/${encodeURIComponent(chatId)}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question,
+        ...(opts.style ? { style: opts.style } : {}),
+        ...(opts.model ? { model: opts.model } : {}),
+        ...(opts.effort ? { effort: opts.effort } : {}),
+        stream: true,
+      }),
+      signal: opts.signal,
+    });
+    if (!res.ok) return json<BotTurnResponse>(res);
+    const ctype = res.headers.get("content-type") || "";
+    if (!ctype.includes("text/event-stream") || !res.body) return json<BotTurnResponse>(res);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let result: BotTurnResponse | null = null;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() ?? "";
+      for (const block of blocks) {
+        let ev = "message";
+        const dataLines: string[] = [];
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event:")) ev = line.slice(6).trim();
+          else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+        }
+        if (!dataLines.length) continue;
+        const parsed = JSON.parse(dataLines.join("\n"));
+        if (ev === "status" && typeof parsed?.message === "string") opts.onStatus?.(parsed.message);
+        else if (ev === "error") throw new Error(String(parsed?.detail || "Falha ao responder."));
+        else if (ev === "done") result = parsed as BotTurnResponse;
+      }
+    }
+    if (!result) throw new Error("Resposta interrompida antes da conclusão.");
+    return result;
+  },
 };
 
 export type ResearchStepsPatch = Pick<Research, "id" | "status" | "queued" | "error" | "finishedAt" | "version" | "steps">;

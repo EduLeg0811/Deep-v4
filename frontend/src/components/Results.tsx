@@ -17,7 +17,7 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { DidacticMapView, didacticMapCount } from "./DidacticMapView";
 import { EntriesShowcase, EntryPane, ThoughtsShowcase } from "./Showcase";
 import { thesaurusCardCount, ThesaurusView } from "./ThesaurusView";
-import { familyCount, FamilyView, useFamily } from "./FamilyView";
+import { familyCount, useFamily } from "../lib/useFamily";
 import { ComparisonTables } from "./ComparisonTables";
 import { ReportView } from "./ReportView";
 import { CadernoView } from "./CadernoView";
@@ -55,8 +55,10 @@ import { AuditContext, type AuditEnv } from "../lib/audit";
 
 const REL = RELATION_TAB;
 const nParas = (n: number) => `${n.toLocaleString("pt-BR")} parágrafo${n === 1 ? "" : "s"}`;
-// o grafo (force-graph + d3) só é baixado quando a aba Grafos é aberta
+// o grafo (force-graph + d3), a família léxica e o painel BOT só são baixados quando abertos
 const GraphView = lazy(() => import("./GraphView").then((m) => ({ default: m.GraphView })));
+const FamilyView = lazy(() => import("./FamilyView").then((m) => ({ default: m.FamilyView })));
+const ResearchBotPane = lazy(() => import("./bot/ResearchBotPane").then((m) => ({ default: m.ResearchBotPane })));
 const EMPTY_RESULT: ResearchResult = { modules: {} };
 // abas cujos cards têm regra própria de cores (cada obra, cada verbete, cada pensata)
 // 1.5.004: a etapa de que cada aba depende (a aba vazia por erro da etapa diz que ela falhou)
@@ -71,7 +73,7 @@ const BLOCO_ICONS: Record<BlocoTab, typeof Brain> = { sintese: Brain, tipos_limi
   consciencia: UserRound, pratica: Hammer, valores: Scale, campos_blocos: LayoutGrid };
 const REL_ONLY_SYNTH = "Na relação «A e B», os blocos da relação estão na aba Síntese; os outros cards são de cada conceito";
 
-export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, allSources = [], graphState = null, prices, onSaved }: {
+export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, allSources = [], graphState = null, prices, onSaved, botEnabled = false }: {
   research: Research;
   /** Tabela de preços da OpenAI (Relatório). */
   prices?: Prices;
@@ -85,10 +87,13 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   /** A mesma pesquisa em todas as obras (termo raro nas marcadas). */
   onResearchAll?: (term: string) => void;
   onSaved?: (id: string) => Promise<void>;
-  /** «Gerar mesmo assim»: refaz a pesquisa com o card pulado pelo Orquestrador (o resto vem do cache). */
+  /** Feature flag do backend (`options.features.bot`): oculta o BOT completamente quando desligada. */
+  botEnabled?: boolean;
 }) {
   const corpus = research.settings.researchMode === "corpus";
   const [tab, setTab] = useState<Tab>(corpus ? research.settings.searchType === "semantic" ? "semantica" : "lexica" : "geral");
+  const [botOpen, setBotOpen] = useState(false);
+  const [botCitations, setBotCitations] = useState<Citation[]>([]);
   const { data: arranjos } = useFetch<Arranjos>(corpus ? null : "arranjos", api.arranjos);
   // exibição própria de cada aba (vence a global até "seguir o ajuste global"); lembrada no navegador
   const [tabViews, setTabViews] = useState<Partial<Record<Tab, ViewMode>>>(() => {
@@ -407,16 +412,41 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                 );
   };
 
+  const canBot = botEnabled && research.status === "done" && !research.id.startsWith("pending-");
+  const mergedCitations = useMemo(() => {
+    const base = rAll.citations ?? [];
+    if (!botCitations.length) return base;
+    const seen = new Set(base.map((c) => c.id));
+    return [...base, ...botCitations.filter((c) => !seen.has(c.id))];
+  }, [rAll.citations, botCitations]);
+
   return (
     <div className="space-y-6">
-      <ResultsHeader research={research} result={rAll} displayTerm={displayTerm} />
+      <ResultsHeader
+        research={research}
+        result={rAll}
+        displayTerm={displayTerm}
+        botOpen={botOpen}
+        onToggleBot={canBot ? () => setBotOpen((v) => !v) : undefined}
+      />
 
       <TabBar tabs={tabs} tab={tab} onTab={setTab} graphState={graphState} mode={mode}
         onMode={(v) => setTabView(tab, v)} onResetMode={tabViews[tab] ? () => setTabView(tab, null) : undefined} />
 
       <ViewModeContext.Provider value={mode}>
       <AuditContext.Provider value={auditEnv}>
-      <CitationsProvider items={rAll.citations} onOpen={citeTab ? openCite : undefined} active={citeTab ? citeOpen : null}>
+      <CitationsProvider items={mergedCitations} onOpen={citeTab || botOpen ? openCite : undefined} active={citeTab || botOpen ? citeOpen : null}>
+      {canBot && botOpen && (
+        <Suspense fallback={<Skeleton lines={4} />}>
+          <ResearchBotPane
+            key={research.id}
+            researchId={research.id}
+            term={displayTerm}
+            onCitations={setBotCitations}
+            onClose={() => setBotOpen(false)}
+          />
+        </Suspense>
+      )}
       <AnimatePresence mode="wait">
         <motion.div
           key={tab}
@@ -825,8 +855,10 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
             />
             {/* a família léxica: as formas criadas a partir do radical (antes, aba própria e os derivados da Neologia) */}
             {famTerm && sel !== REL ? (
-              <FamilyView research={research} term={famTerm} family={family} modules={r.modules} allSources={allSources}
-                onResearch={onResearch} />
+              <Suspense fallback={<Skeleton lines={6} />}>
+                <FamilyView research={research} term={famTerm} family={family} modules={r.modules} allSources={allSources}
+                  onResearch={onResearch} />
+              </Suspense>
             ) : multi ? (
               <p className="text-sm text-muted">Cada conceito tem a sua família léxica: escolha um deles acima.</p>
             ) : null}

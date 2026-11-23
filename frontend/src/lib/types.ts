@@ -1017,6 +1017,58 @@ export interface Options {
   modelEfforts?: Record<string, string[]>;
   sources: SourceOption[];
   prices?: Prices;
+  features?: { bot?: boolean };
+}
+
+export type BotStyle = "analitico" | "enciclopedico" | "autopesquisa";
+
+export interface BotMessage {
+  role: "user" | "assistant";
+  content: string;
+  at: string;
+  style?: BotStyle;
+  model?: string;
+  effort?: string;
+  citations?: string[];
+  removedCitations?: number;
+  retrievedCount?: number;
+  retrievedIds?: string[];
+  ms?: number;
+  costUsd?: number;
+}
+
+export interface BotSession {
+  id: string;
+  title: string;
+  researchIds: string[];
+  terms: string[];
+  style: BotStyle;
+  model: string;
+  effort: string;
+  messages: BotMessage[];
+  totalCost: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BotSessionSummary {
+  id: string;
+  title: string;
+  researchIds: string[];
+  terms: string[];
+  style: BotStyle;
+  model: string;
+  effort: string;
+  messageCount: number;
+  totalCost: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BotTurnResponse {
+  session: BotSession;
+  message: BotMessage;
+  citations: Citation[];
 }
 
 export interface GraphNode {

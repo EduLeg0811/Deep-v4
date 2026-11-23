@@ -537,6 +537,7 @@ export default function App() {
                 ) : (
                   <Results research={current} typo={typo} viewMode={settings.viewMode} onResearch={start} onResearchAll={startAll}
                     allSources={options?.sources ?? []} graphState={graphState} prices={options?.prices}
+                    botEnabled={Boolean(options?.features?.bot)}
                     onSaved={(id) => api.get(id).then((r) => setCurrent((c) => c?.id === id ? r : c))} />
                 )}
               </ErrorBoundary>
