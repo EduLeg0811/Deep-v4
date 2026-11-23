@@ -1,4 +1,4 @@
-import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Cpu, Database, DoorOpen, Info, LayoutGrid, Library, List, Minus, PenLine, Plus, RotateCcw, Search } from "lucide-react";
+import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Cpu, Database, DoorOpen, GitBranch, Info, LayoutGrid, Library, List, Minus, PenLine, Plus, RotateCcw, Search } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { EncMode, GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
@@ -145,8 +145,8 @@ function same(a: unknown, b: unknown): boolean {
   return k(a) === k(b);
 }
 
-function Group({ tone, icon, title, changed, open, onToggle, children }: {
-  tone: Tone; icon: ReactNode; title: string; changed: string[]; open: boolean; onToggle: () => void; children: ReactNode;
+function Group({ tone, icon, title, summary, changed, open, onToggle, children }: {
+  tone: Tone; icon: ReactNode; title: string; summary?: string; changed: string[]; open: boolean; onToggle: () => void; children: ReactNode;
 }) {
   return (
     <section style={toneVars(tone)} className="rounded-xl border border-line bg-surface/70 px-2.5 py-2">
@@ -156,7 +156,7 @@ function Group({ tone, icon, title, changed, open, onToggle, children }: {
         aria-expanded={open}
         className={cx("flex w-full items-center gap-1.5 text-left text-[11px] font-semibold tracking-wide text-[var(--tone)] uppercase", open && "mb-2")}
       >
-        <span className="grid size-5 place-items-center rounded-md bg-[var(--tone-bg)]">{icon}</span>
+        <span className="grid size-5 shrink-0 place-items-center rounded-md bg-[var(--tone-bg)]">{icon}</span>
         <span className="truncate">{title}</span>
         {changed.length > 0 && (
           <span
@@ -165,7 +165,12 @@ function Group({ tone, icon, title, changed, open, onToggle, children }: {
             className="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"
           />
         )}
-        <ChevronDown size={13} className={cx("ml-auto shrink-0 opacity-60 transition-transform", !open && "-rotate-90")} />
+        {!open && summary && (
+          <span className="ml-auto truncate text-[10.5px] font-normal tracking-normal text-muted normal-case">
+            {summary}
+          </span>
+        )}
+        <ChevronDown size={13} className={cx("shrink-0 opacity-60 transition-transform", !open && !summary && "ml-auto", !open && "-rotate-90")} />
       </button>
       {open && <div className="space-y-2">{children}</div>}
     </section>
@@ -341,6 +346,7 @@ export function SettingsPanel({
   advanced,
   onAdvanced,
   onRestore,
+  onOpenCorpus,
 }: {
   options: Options | null;
   settings: Settings;
@@ -351,6 +357,8 @@ export function SettingsPanel({
   onAdvanced: (advanced: boolean) => void;
   /** Chamado depois de "Restaurar padrões". */
   onRestore?: () => void;
+  /** Abre o Mapa de Continuidade do Corpus no painel principal. */
+  onOpenCorpus?: () => void;
 }) {
   // cards dos ajustes: todos recolhidos ao abrir (não persiste)
   const [open, setOpen] = useState<Partial<Record<CardId, boolean>>>({ sources: true }); // só Obras abre já expandido
@@ -454,16 +462,36 @@ export function SettingsPanel({
 
   return (
     <div className="space-y-2 px-3 pb-4 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-1 [&_:focus-visible]:outline-clay">
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={toggleAll}
-          title={allOpen ? "Recolher todos" : "Expandir todos"}
-          aria-label={allOpen ? "Recolher todos os cards" : "Expandir todos os cards"}
-          className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
-        >
-          {allOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
-        </button>
+      <div className="sticky top-0 z-10 -mx-3 flex items-center justify-between gap-1.5 border-b border-line/70 bg-sidebar/95 px-3 py-1.5 backdrop-blur-xs">
+        <div className="flex gap-0.5 rounded-lg bg-paper/80 p-0.5 text-[11px]" role="group" aria-label="Detalhamento dos ajustes">
+          {([[false, "Básico"], [true, "Avançado"]] as const).map(([adv, label]) => (
+            <button key={label} type="button" aria-pressed={advanced === adv} onClick={() => onAdvanced(adv)}
+              className={cx("rounded-md px-2 py-0.5 transition-colors",
+                advanced === adv ? "bg-surface font-medium text-ink shadow-xs" : "text-muted hover:text-ink")}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => { apply({ ...defaults }, "Ajustes do modo restaurados", true); onRestore?.(); }}
+            title="Restaurar os ajustes padrão deste modo"
+            aria-label="Restaurar padrões"
+            className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
+          >
+            <RotateCcw size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={toggleAll}
+            title={allOpen ? "Recolher todos" : "Expandir todos"}
+            aria-label={allOpen ? "Recolher todos os cards" : "Expandir todos os cards"}
+            className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
+          >
+            {allOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
+          </button>
+        </div>
       </div>
 
       {!corpus && (
@@ -542,6 +570,15 @@ export function SettingsPanel({
           <SubHead title="Glossário" />
           <GlossaryFields mode={settings.glossaryMode ?? "canonical"} onMode={(v) => set("glossaryMode", v)} />
         </>}
+        {onOpenCorpus && (
+          <button
+            type="button"
+            onClick={onOpenCorpus}
+            className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[11.5px] font-medium text-ink-soft transition-colors hover:border-clay/40 hover:text-clay"
+          >
+            <GitBranch size={12} /> Mapa de Continuidade do Corpus
+          </button>
+        )}
       </Group>
 
       {(
@@ -589,7 +626,13 @@ export function SettingsPanel({
         </Group>
       )}
 
-      <Group tone="teal" icon={<Search size={11} />} title="Busca nas obras" {...gp("search")}>
+      <Group
+        tone="teal"
+        icon={<Search size={11} />}
+        title="Busca nas obras"
+        summary={type === "hybrid" ? "híbrida" : type === "semantic" ? "semântica" : "léxica"}
+        {...gp("search")}
+      >
         <Block label="Tipo" info={<>
           <b>Léxica:</b> os parágrafos com o termo, ordenados por BM25.<br />
           <b>Semântica:</b> trechos pelo significado do conceito, mesmo sem o termo literal.<br />
@@ -778,7 +821,13 @@ export function SettingsPanel({
       )}
 
       {(advanced || corpus) && (
-        <Group tone="indigo" icon={<Cpu size={11} />} title={corpus ? "Modelo da grafia" : "Modelos e esforços"} {...gp("models")}>
+        <Group
+          tone="indigo"
+          icon={<Cpu size={11} />}
+          title={corpus ? "Modelo da grafia" : "Modelos e esforços"}
+          summary={settings.reasoningModel || settings.model}
+          {...gp("models")}
+        >
           {corpus ? <>
             {modelFields(ROLE_BY_ID.rapido, "Correção de grafia")}
             <p className="text-[11px] leading-snug text-muted">
@@ -806,17 +855,6 @@ export function SettingsPanel({
         </Group>
       )}
 
-      <div className="flex justify-end">
-        <div className="flex gap-0.5 text-[11px]" role="group" aria-label="Detalhamento dos ajustes">
-          {([[false, "Básico"], [true, "Avançado"]] as const).map(([adv, label]) => (
-            <button key={label} type="button" aria-pressed={advanced === adv} onClick={() => onAdvanced(adv)}
-              className={cx("min-h-7 rounded-md px-2 transition-colors",
-                advanced === adv ? "bg-line/70 font-medium text-ink" : "text-muted hover:text-ink")}>
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
       <div className="space-y-1 border-t border-line pt-1">
         {feedback?.restore && feedbackNotice}
         <button

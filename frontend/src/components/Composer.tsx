@@ -1,10 +1,31 @@
-import { ArrowUp, Braces, Library, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { ArrowUp, BookOpen, Braces, Library, MessageSquareText, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Settings } from "../lib/types";
 import { menuSources, NO_SOURCES, SHOW_HOME_EXTRAS } from "../lib/config";
 import { sourceTone, toneVars } from "../lib/tones";
+import { cx } from "./ui";
+
+export type EntryMode = "deep" | "corpus" | "bot";
 
 const SUGGESTIONS = ["Evoluciólogo", "Tenepes", "Holopensene", "Cosmoética", "Proéxis", "Amparador"];
+
+const MODE_META: Record<EntryMode, { label: string; placeholder: string; hint: string }> = {
+  deep: {
+    label: "Deep Research",
+    placeholder: "Digite um termo ou pergunta da Conscienciologia…",
+    hint: "Caderno completo com síntese, blocos e grafo",
+  },
+  corpus: {
+    label: "Busca Corpus",
+    placeholder: "Buscar ocorrências diretas nas obras do corpus…",
+    hint: "Busca direta nos livros, sem redação por IA",
+  },
+  bot: {
+    label: "BOT Ontológico",
+    placeholder: "Pergunte ao BOT Ontológico sobre o corpus…",
+    hint: "Conversa ao vivo com citações [T#] verificadas",
+  },
+};
 
 export function Composer({
   settings,
@@ -15,6 +36,9 @@ export function Composer({
   advanced = false,
   showSourcesHint = true,
   onLexicalQuery,
+  entryMode,
+  onEntryMode,
+  botEnabled = false,
 }: {
   settings: Settings;
   onSubmit: (term: string) => void;
@@ -28,7 +52,13 @@ export function Composer({
   showSourcesHint?: boolean;
   /** Expressão léxica (modo Avançado, busca léxica ou híbrida): substitui a consulta pelo termo na próxima pesquisa. */
   onLexicalQuery?: (q: string) => void;
+  /** Modo unificado de entrada na tela inicial (Deep Research | Busca Corpus | BOT Ontológico). */
+  entryMode?: EntryMode;
+  onEntryMode?: (mode: EntryMode) => void;
+  botEnabled?: boolean;
 }) {
+  const mode: EntryMode = entryMode ?? (settings.researchMode === "corpus" ? "corpus" : "deep");
+  const meta = MODE_META[mode];
   // settings.sources vazio = todas as obras
   const used = settings.sources.length ? sources.filter((s) => settings.sources.includes(s.indexId)) : sources;
   // ALL = todas as obras que o menu de Ajustes mostra no modo atual estão marcadas
@@ -38,26 +68,70 @@ export function Composer({
   const [term, setTerm] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const lexQuery = settings.lexicalQuery ?? "";
-  const canLex = advanced && !!onLexicalQuery && settings.searchType !== "semantic";
+  const canLex = mode !== "bot" && advanced && !!onLexicalQuery && settings.searchType !== "semantic";
   const [lexOpen, setLexOpen] = useState(!!lexQuery.trim());
-  useEffect(() => inputRef.current?.focus(), []);
+  useEffect(() => inputRef.current?.focus(), [mode]);
 
   const submit = () => {
     const t = term.trim();
-    if (t && !busy && !noneSelected) onSubmit(t);
+    if (t && !busy && !noneSelected) {
+      onSubmit(t);
+      if (mode === "bot") setTerm("");
+    }
   };
+
+  const modes: { id: EntryMode; icon: typeof Sparkles }[] = [
+    { id: "deep", icon: Sparkles },
+    { id: "corpus", icon: BookOpen },
+    ...(botEnabled ? [{ id: "bot" as const, icon: MessageSquareText }] : []),
+  ];
+
+  const LeadIcon = mode === "bot" ? MessageSquareText : mode === "corpus" ? BookOpen : Sparkles;
 
   return (
     <div className="w-full">
-      <div className="flex items-center gap-3 rounded-[22px] border border-line-strong/70 bg-surface py-3 pr-3 pl-5 shadow-[0_2px_6px_rgba(30,25,15,0.04),0_12px_40px_-20px_rgba(30,25,15,0.25)] transition-shadow focus-within:shadow-[0_2px_6px_rgba(30,25,15,0.05),0_16px_48px_-18px_rgba(217,119,87,0.35)]">
-        <Sparkles size={18} className="shrink-0 text-clay" />
+      {onEntryMode && (
+        <div className="mb-3.5 flex justify-center">
+          <div
+            role="tablist"
+            aria-label="Modo de trabalho"
+            className="inline-flex items-center gap-1 rounded-2xl border border-line bg-sidebar/80 p-1 shadow-xs"
+          >
+            {modes.map(({ id, icon: Icon }) => {
+              const active = mode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  title={MODE_META[id].hint}
+                  onClick={() => onEntryMode(id)}
+                  className={cx(
+                    "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[12.5px] font-medium transition-all",
+                    active
+                      ? "bg-surface text-ink shadow-xs ring-1 ring-line/80"
+                      : "text-muted hover:text-ink",
+                  )}
+                >
+                  <Icon size={14} className={active ? "text-clay" : "opacity-75"} />
+                  <span>{MODE_META[id].label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-center gap-3 rounded-[22px] border border-line-strong/70 bg-surface py-3 pr-3 pl-5 shadow-[0_2px_6px_rgba(30,25,15,0.04),0_12px_40px_-20px_rgba(30,25,15,0.25)] transition-shadow focus-within:border-clay/40 focus-within:shadow-[0_2px_6px_rgba(30,25,15,0.05),0_16px_48px_-18px_rgba(217,119,87,0.35)]">
+        <LeadIcon size={18} className="shrink-0 text-clay" />
         <input
           ref={inputRef}
           value={term}
           onChange={(e) => setTerm(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}
-          aria-label={settings.researchMode === "corpus" ? "Busca Corpus" : "Termo da pesquisa"}
-          placeholder={settings.researchMode === "corpus" ? "Buscar nas obras do corpus…" : "Digite um termo da Conscienciologia…"}
+          aria-label={meta.label}
+          placeholder={meta.placeholder}
           className="w-full bg-transparent py-1.5 font-serif text-[19px] text-ink outline-none placeholder:text-muted/70"
         />
         <button
@@ -65,7 +139,7 @@ export function Composer({
           onClick={submit}
           disabled={!term.trim() || busy || noneSelected}
           className="grid size-10 shrink-0 place-items-center rounded-xl bg-clay text-white shadow-sm transition-all hover:brightness-105 active:scale-95 disabled:opacity-40"
-          title={noneSelected ? "Selecione ao menos uma obra" : "Pesquisar"}
+          title={noneSelected ? "Selecione ao menos uma obra" : mode === "bot" ? "Perguntar ao BOT" : "Pesquisar"}
         >
           <ArrowUp size={18} />
         </button>
@@ -103,13 +177,20 @@ export function Composer({
         </button>
       )}
       {used.length > 0 && (
-        <div className="mx-auto mt-4 flex max-w-xl items-start justify-center gap-2 text-[11.5px] leading-snug text-muted/80">
-          <Library size={15} strokeWidth={1.6} className="mt-px shrink-0 text-clay/80" />
-          <span className="text-center" title={used.length > 3 ? used.map((s) => s.label).join(" · ") : undefined}>
-            {allUsed
-              ? <span className="font-medium tracking-wide">ALL</span>
-              : used.length > 3 ? `${used.length} obras do corpus` : used.map((s) => s.label).join(" · ")}
-          </span>
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            title={used.length > 3 ? `Escopo: ${used.map((s) => s.label).join(" · ")} (clique para ajustar)` : "Clique para ajustar as obras do escopo"}
+            className="inline-flex max-w-xl items-center gap-2 rounded-full border border-line/80 bg-surface/70 px-3 py-1 text-[11.5px] leading-snug text-muted transition-colors hover:border-line-strong hover:bg-surface hover:text-ink"
+          >
+            <Library size={13} strokeWidth={1.7} className="shrink-0 text-clay/85" />
+            <span className="truncate">
+              {allUsed
+                ? <span className="font-medium tracking-wide text-ink-soft">Todas as obras (ALL)</span>
+                : used.length > 3 ? `${used.length} obras selecionadas` : used.map((s) => s.label).join(" · ")}
+            </span>
+          </button>
         </div>
       )}
 

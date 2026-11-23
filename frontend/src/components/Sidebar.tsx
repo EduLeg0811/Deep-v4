@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from "motion/react";
-import { BookMarked, BookOpenText, History, Layers, Loader2, MessageSquareText, Moon, Palette, PanelLeftClose, Plus, RotateCcw, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { BookMarked, BookOpenText, GitBranch, History, Layers, Loader2, MessageSquareText, Moon, Palette, PanelLeftClose, Plus, RotateCcw, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
 import { summarizeTelemetry } from "../lib/telemetry";
-import type { HistoryItem, ResearchMode, RuntimeMetrics } from "../lib/types";
+import type { BotSessionSummary, HistoryItem, RuntimeMetrics } from "../lib/types";
 import { titleCase } from "../lib/text";
-import { cx, Segmented } from "./ui";
+import { cx } from "./ui";
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -13,6 +13,7 @@ function when(iso: string) {
 }
 
 export type SidebarTab = "pesquisas" | "ajustes" | "corpus";
+type HistoryFilter = "all" | "research" | "bot";
 
 type ClearResult = { deleted: number; failed: number; running: number };
 
@@ -35,7 +36,7 @@ function ClearHistory({ onClear }: { onClear: () => Promise<ClearResult> }) {
     }
   };
   return (
-    <div className="space-y-1 px-3 py-2">
+    <div className="space-y-1 px-3 py-1.5">
       {confirming ? (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-[var(--tone-rose-bd)] bg-[var(--tone-rose-bg)] px-2 py-1.5 text-xs">
           <span className="text-[var(--tone-rose-fg)]">Apagar todas as pesquisas?</span>
@@ -51,7 +52,7 @@ function ClearHistory({ onClear }: { onClear: () => Promise<ClearResult> }) {
         <button
           onClick={() => { setMsg(null); setConfirming(true); }}
           title="Apagar todas as pesquisas salvas"
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs whitespace-nowrap text-[var(--tone-rose-fg)] hover:bg-[var(--tone-rose-bg)]"
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs whitespace-nowrap text-muted transition-colors hover:bg-[var(--tone-rose-bg)] hover:text-[var(--tone-rose-fg)]"
         >
           <Trash2 size={13} /> Limpar histórico
         </button>
@@ -64,8 +65,6 @@ function ClearHistory({ onClear }: { onClear: () => Promise<ClearResult> }) {
 export function Sidebar({
   tab,
   onTab,
-  researchMode,
-  onResearchMode,
   settingsPanel,
   items,
   activeId,
@@ -81,13 +80,13 @@ export function Sidebar({
   serverOk,
   runtime,
   botEnabled,
-  botOpen,
-  onOpenBot,
+  botSessions = [],
+  activeBotId,
+  onSelectBot,
+  onDeleteBot,
 }: {
   tab: SidebarTab;
   onTab: (t: SidebarTab) => void;
-  researchMode: ResearchMode;
-  onResearchMode: (mode: ResearchMode) => void;
   settingsPanel: ReactNode;
   items: HistoryItem[];
   activeId: string | null;
@@ -103,18 +102,44 @@ export function Sidebar({
   serverOk: boolean | null;
   runtime?: RuntimeMetrics | null;
   botEnabled?: boolean;
-  botOpen?: boolean;
-  onOpenBot?: () => void;
+  botSessions?: BotSessionSummary[];
+  activeBotId?: string | null;
+  onSelectBot?: (id: string) => void;
+  onDeleteBot?: (id: string) => void;
 }) {
   const telemetry = summarizeTelemetry(runtime);
+  const [filter, setFilter] = useState<HistoryFilter>("all");
+  const openBots = useMemo(
+    () => (botEnabled ? botSessions.filter((s) => s.mode === "open" || !s.researchIds.length) : []),
+    [botEnabled, botSessions],
+  );
+  const unified = useMemo(() => {
+    const resEntries = items.map((it) => ({
+      kind: "research" as const,
+      id: it.id,
+      sortAt: it.createdAt,
+      research: it,
+    }));
+    const botEntries = openBots.map((s) => ({
+      kind: "bot" as const,
+      id: s.id,
+      sortAt: s.updatedAt || s.createdAt,
+      bot: s,
+    }));
+    const merged = filter === "research" ? resEntries : filter === "bot" ? botEntries : [...resEntries, ...botEntries];
+    return merged.sort((a, b) => b.sortAt.localeCompare(a.sortAt));
+  }, [items, openBots, filter]);
+
+  const activePrimaryTab = tab === "ajustes" ? "ajustes" : "pesquisas";
+
   return (
     <aside className="flex h-full w-full shrink-0 flex-col border-r border-line bg-sidebar">
-      <div className="flex items-center gap-2.5 px-4 pt-4 pb-6">
+      <div className="flex items-center gap-2.5 px-4 pt-4 pb-5">
         <div className="grid size-9 place-items-center rounded-xl bg-clay text-white shadow-sm">
           <BookOpenText size={19} />
         </div>
         <div className="leading-tight">
-          <div className="font-serif text-[25.6px] leading-none font-semibold tracking-tight">Cosmovisão</div>
+          <div className="font-serif text-[24px] leading-none font-semibold tracking-tight">Cosmovisão</div>
           <div className="mt-0.5 text-[11px] text-muted italic">Corpus Conscienciologicus</div>
         </div>
         <button onClick={onCollapse} className="ml-auto rounded-lg p-1.5 text-muted hover:bg-line/60 hover:text-ink" title="Recolher">
@@ -125,30 +150,29 @@ export function Sidebar({
       <div className="px-3">
         <button
           onClick={onNew}
-          className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-clay transition-colors hover:bg-clay-soft"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-medium text-ink shadow-xs transition-all hover:border-clay/40 hover:bg-clay-soft/40 hover:text-clay"
         >
-          <span className="grid size-6 place-items-center rounded-full bg-clay text-white">
-            <Plus size={14} />
+          <span className="grid size-5 place-items-center rounded-full bg-clay text-white">
+            <Plus size={13} />
           </span>
-          Nova pesquisa
+          Nova consulta
         </button>
       </div>
 
-      <div className="mx-3 mt-6 flex rounded-xl border border-line bg-paper/70 p-0.5">
+      <div className="mx-3 mt-4 flex rounded-xl border border-line bg-paper/70 p-0.5">
         {([
-          { id: "pesquisas", label: "Pesquisas", icon: <History size={13} /> },
+          { id: "pesquisas", label: "Histórico", icon: <History size={13} /> },
           { id: "ajustes", label: "Ajustes", icon: <SlidersHorizontal size={13} /> },
-          { id: "corpus", label: "Corpus", icon: <Layers size={13} /> },
         ] as const).map((t) => (
           <button
             key={t.id}
             onClick={() => onTab(t.id)}
             className={cx(
               "relative flex flex-1 items-center justify-center gap-1.5 rounded-[10px] py-1.5 text-[12.5px] font-medium transition-colors",
-              tab === t.id ? "text-ink" : "text-muted hover:text-ink",
+              activePrimaryTab === t.id ? "text-ink" : "text-muted hover:text-ink",
             )}
           >
-            {tab === t.id && (
+            {activePrimaryTab === t.id && (
               <motion.span layoutId="side-tab" className="absolute inset-0 rounded-[10px] bg-surface shadow-sm"
                 transition={{ type: "spring", bounce: 0.15, duration: 0.35 }} />
             )}
@@ -176,76 +200,113 @@ export function Sidebar({
                   onClick={() => onTab("pesquisas")}
                   className="mt-2.5 w-full rounded-xl border border-line bg-paper px-2.5 py-1.5 font-medium text-ink hover:bg-line/50"
                 >
-                  Voltar às pesquisas
+                  Voltar ao histórico
                 </button>
               </div>
             ) : (
             <nav className="px-2 pb-3">
-              <div className="mx-1 mb-2" role="group" aria-label="Modo da pesquisa">
-                <Segmented<ResearchMode> full value={researchMode} onChange={onResearchMode}
-                  options={[{ value: "corpus", label: "Busca Corpus" }, { value: "deep", label: "Deep Research" }]} />
-              </div>
-              {botEnabled && onOpenBot && (
-                <button
-                  type="button"
-                  onClick={onOpenBot}
-                  aria-pressed={botOpen}
-                  className={cx(
-                    "mx-1 mb-2.5 flex w-[calc(100%-0.5rem)] items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition",
-                    botOpen
-                      ? "border-ink bg-ink text-paper shadow-sm"
-                      : "border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink",
-                  )}
-                >
-                  <MessageSquareText size={14} /> BOT Ontológico
-                </button>
+              {botEnabled && openBots.length > 0 && (
+                <div className="mx-1 mb-2 flex items-center gap-1 rounded-lg bg-paper/70 p-0.5 text-[11px]" role="group" aria-label="Filtrar histórico">
+                  {([
+                    { id: "all", label: "Tudo" },
+                    { id: "research", label: "Pesquisas" },
+                    { id: "bot", label: `BOT (${openBots.length})` },
+                  ] as const).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setFilter(f.id)}
+                      className={cx(
+                        "flex-1 rounded-md py-1 font-medium transition-colors",
+                        filter === f.id ? "bg-surface text-ink shadow-xs" : "text-muted hover:text-ink",
+                      )}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
               )}
               <AnimatePresence initial={false}>
-                {items.map((it) => (
-                  <motion.div
-                    key={it.id}
-                    layout
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className={cx(
-                      "group flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 transition-colors",
-                      activeId === it.id ? "bg-surface shadow-sm" : "hover:bg-line/50",
-                    )}
-                    onClick={() => onSelect(it.id)}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        {it.status === "running" && <Loader2 size={12} className="shrink-0 animate-spin text-clay" />}
-                        {it.status === "error" && it.interrupted && (
-                          <span title="Interrompida com checkpoint salvo — clique para retomar" className="shrink-0 text-[var(--tone-amber-fg)]">
-                            <RotateCcw size={12} />
-                          </span>
-                        )}
-                        {it.status === "error" && !it.interrupted && <TriangleAlert size={12} className="shrink-0 text-[var(--tone-rose-fg)]" />}
-                        <span className="truncate text-[13.5px] font-medium">{titleCase(it.term)}</span>
-                      </div>
-                      <div className="truncate text-[11px] text-muted">
-                        {when(it.createdAt)}
-                        {it.archived && " · arquivo"}
-                        {it.totalFound != null && ` · ${it.totalFound} achados`}
-                        {it.interrupted && " · checkpoint"}
-                      </div>
-                    </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDelete(it.id);
-                      }}
-                      className="rounded-md p-1 text-muted opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--tone-rose-fg)]"
-                      title={it.status === "running" ? "Cancelar" : "Excluir"}
+                {unified.map((entry) =>
+                  entry.kind === "bot" ? (
+                    <motion.div
+                      key={`bot-${entry.id}`}
+                      layout
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className={cx(
+                        "group flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 transition-colors",
+                        activeBotId === entry.id ? "bg-surface shadow-sm" : "hover:bg-line/50",
+                      )}
+                      onClick={() => onSelectBot?.(entry.id)}
                     >
-                      <Trash2 size={14} />
-                    </button>
-                  </motion.div>
-                ))}
+                      <MessageSquareText size={13} className={cx("shrink-0", activeBotId === entry.id ? "text-clay" : "text-muted")} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-medium">{entry.bot.title}</div>
+                        <div className="truncate text-[11px] text-muted">
+                          {when(entry.sortAt)} · {entry.bot.messageCount} {entry.bot.messageCount === 1 ? "msg" : "msgs"}
+                        </div>
+                      </div>
+                      {onDeleteBot && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteBot(entry.id);
+                          }}
+                          className="rounded-md p-1 text-muted opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--tone-rose-fg)]"
+                          title="Apagar conversa do BOT"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key={entry.id}
+                      layout
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className={cx(
+                        "group flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 transition-colors",
+                        activeId === entry.id ? "bg-surface shadow-sm" : "hover:bg-line/50",
+                      )}
+                      onClick={() => onSelect(entry.id)}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          {entry.research.status === "running" && <Loader2 size={12} className="shrink-0 animate-spin text-clay" />}
+                          {entry.research.status === "error" && entry.research.interrupted && (
+                            <span title="Interrompida com checkpoint salvo — clique para retomar" className="shrink-0 text-[var(--tone-amber-fg)]">
+                              <RotateCcw size={12} />
+                            </span>
+                          )}
+                          {entry.research.status === "error" && !entry.research.interrupted && <TriangleAlert size={12} className="shrink-0 text-[var(--tone-rose-fg)]" />}
+                          <span className="truncate text-[13px] font-medium">{titleCase(entry.research.term)}</span>
+                        </div>
+                        <div className="truncate text-[11px] text-muted">
+                          {when(entry.research.createdAt)}
+                          {entry.research.archived && " · arquivo"}
+                          {entry.research.totalFound != null && ` · ${entry.research.totalFound} achados`}
+                          {entry.research.interrupted && " · checkpoint"}
+                        </div>
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDelete(entry.id);
+                        }}
+                        className="rounded-md p-1 text-muted opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--tone-rose-fg)]"
+                        title={entry.research.status === "running" ? "Cancelar" : "Excluir"}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </motion.div>
+                  ),
+                )}
               </AnimatePresence>
-              {!items.length && <p className="px-3 py-2 text-xs text-muted">Nenhuma pesquisa ainda.</p>}
+              {!unified.length && <p className="px-3 py-2 text-xs text-muted">Nenhuma consulta ainda.</p>}
             </nav>
             )}
           </motion.div>
@@ -254,60 +315,82 @@ export function Sidebar({
 
       {tab === "pesquisas" && onClearHistory && !!items.length && <ClearHistory onClear={onClearHistory} />}
 
-      <div className="border-t border-line px-4 pt-3 pb-2 text-[11.5px] text-muted">
-      <div className="flex items-center gap-2">
-        <span
-          className={cx(
-            "size-2 rounded-full",
-            serverOk == null ? "bg-line-strong" : serverOk ? "bg-[var(--tone-sage-fg)]" : "bg-[var(--tone-rose-fg)]",
-          )}
-        />
-        {serverOk == null ? "Verificando servidor…" : serverOk ? "MainServer conectado" : "MainServer indisponível"}
-        {/* app à parte (frontend/public/anatomia): o caminho do termo até o Thesaurus, em camadas */}
-        <a
-          href="/anatomia/index.html"
-          target="_blank"
-          rel="noopener"
-          className="ml-auto rounded-lg p-1.5 hover:bg-line/60 hover:text-ink"
-          title="Anatomia da pesquisa: as etapas por dentro"
-          aria-label="Anatomia da pesquisa"
+      <div className="border-t border-line px-3.5 pt-2.5 pb-2.5 text-[11.5px] text-muted">
+        <div
+          className="flex items-center gap-2"
+          title={telemetry?.tooltip}
         >
-          <Layers size={15} />
-        </a>
-        <a
-          href="http://127.0.0.1:8030/#/overview"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded-lg p-1.5 hover:bg-line/60 hover:text-ink"
-          title="Abrir Glossário (nova aba)"
-          aria-label="Abrir Glossário (nova aba)"
-        >
-          <BookMarked size={15} aria-hidden="true" />
-        </a>
-        <button
-          onClick={onToggleStyle}
-          className={`rounded-lg p-1.5 hover:bg-line/60 hover:text-ink ${blue ? "text-clay" : ""}`}
-          title={blue ? "Style: azul (clique para o padrão)" : "Style: padrão (clique para o azul)"}
-          aria-label="Style"
-          aria-pressed={blue}
-        >
-          <Palette size={15} />
-        </button>
-        <button onClick={onToggleDark} className="rounded-lg p-1.5 hover:bg-line/60 hover:text-ink" title="Tema">
-          {dark ? <Sun size={15} /> : <Moon size={15} />}
-        </button>
-      </div>
-      <div className="flex items-center justify-between gap-2 text-[10px] text-muted/70 tabular-nums">
-        <span title="Versão do código">v{__APP_VERSION__}</span>
-        {telemetry && (
           <span
-            title={telemetry.tooltip}
-            className={cx("truncate", telemetry.busy && "font-medium text-clay")}
-          >
-            {telemetry.line}
+            className={cx(
+              "size-2 shrink-0 rounded-full",
+              serverOk == null ? "bg-line-strong" : serverOk ? "bg-[var(--tone-sage-fg)]" : "bg-[var(--tone-rose-fg)]",
+            )}
+          />
+          <span className="truncate">
+            {serverOk == null ? "Verificando servidor…" : serverOk ? "MainServer conectado" : "MainServer indisponível"}
           </span>
-        )}
-      </div>
+          {telemetry?.busy && (
+            <span className="ml-auto shrink-0 rounded-full bg-clay-soft px-1.5 py-0.5 text-[10px] font-medium text-clay tabular-nums">
+              {telemetry.line}
+            </span>
+          )}
+        </div>
+        <div className="mt-2 flex items-center justify-between border-t border-line/60 pt-1.5">
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => onTab(tab === "corpus" ? "pesquisas" : "corpus")}
+              aria-pressed={tab === "corpus"}
+              className={cx(
+                "rounded-lg p-1.5 transition-colors hover:bg-line/60 hover:text-ink",
+                tab === "corpus" && "bg-clay-soft text-clay",
+              )}
+              title="Mapa de Continuidade do Corpus"
+              aria-label="Mapa de Continuidade do Corpus"
+            >
+              <GitBranch size={14} />
+            </button>
+            <a
+              href="/anatomia/index.html"
+              target="_blank"
+              rel="noopener"
+              className="rounded-lg p-1.5 transition-colors hover:bg-line/60 hover:text-ink"
+              title="Anatomia da pesquisa: as etapas por dentro"
+              aria-label="Anatomia da pesquisa"
+            >
+              <Layers size={14} />
+            </a>
+            <a
+              href="http://127.0.0.1:8030/#/overview"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-lg p-1.5 transition-colors hover:bg-line/60 hover:text-ink"
+              title="Abrir Glossário (nova aba)"
+              aria-label="Abrir Glossário (nova aba)"
+            >
+              <BookMarked size={14} aria-hidden="true" />
+            </a>
+          </div>
+          <div className="flex items-center gap-0.5">
+            <button
+              onClick={onToggleStyle}
+              className={cx("rounded-lg p-1.5 transition-colors hover:bg-line/60 hover:text-ink", blue && "text-clay")}
+              title={blue ? "Style: azul (clique para o padrão)" : "Style: padrão (clique para o azul)"}
+              aria-label="Style"
+              aria-pressed={blue}
+            >
+              <Palette size={14} />
+            </button>
+            <button
+              onClick={onToggleDark}
+              className="rounded-lg p-1.5 transition-colors hover:bg-line/60 hover:text-ink"
+              title={dark ? "Alternar para tema claro" : "Alternar para tema escuro"}
+              aria-label="Tema"
+            >
+              {dark ? <Sun size={14} /> : <Moon size={14} />}
+            </button>
+          </div>
+        </div>
       </div>
     </aside>
   );

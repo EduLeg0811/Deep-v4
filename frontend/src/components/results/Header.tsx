@@ -62,7 +62,7 @@ export function ResultsHeader({ research, result, displayTerm, botOpen, onToggle
               className={cx(
                 "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition",
                 botOpen
-                  ? "border-ink bg-ink text-paper"
+                  ? "border-clay/40 bg-clay-soft text-clay"
                   : "border-line bg-surface text-ink-soft hover:bg-paper hover:text-ink",
               )}
             >

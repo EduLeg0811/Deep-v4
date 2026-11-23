@@ -158,11 +158,11 @@ export function ResearchBotPane({
     <section aria-label="Conversar com a pesquisa" className="rounded-2xl border border-line bg-surface shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
         <div className="flex items-center gap-2">
-          <MessageSquareText size={16} className="text-[var(--tone-teal-fg)]" />
+          <MessageSquareText size={16} className="text-clay" />
           <h2 className="font-serif text-[1.05rem] font-semibold text-ink">
             Conversar com esta pesquisa
           </h2>
-          <span className="rounded-full bg-paper px-2 py-0.5 text-[11px] text-muted">
+          <span className="rounded-full bg-clay-soft/70 px-2 py-0.5 text-[11px] font-medium text-clay">
             Base Canônica verificada
           </span>
         </div>
@@ -233,7 +233,7 @@ export function ResearchBotPane({
             className={cx(
               "rounded-full border px-2.5 py-0.5 transition-colors",
               style === s.id
-                ? "border-ink bg-ink font-medium text-paper"
+                ? "border-clay/40 bg-clay-soft font-medium text-clay"
                 : "border-line bg-surface text-ink-soft hover:border-line-strong",
             )}
           >
@@ -277,7 +277,7 @@ export function ResearchBotPane({
             className={cx(
               "rounded-xl px-3.5 py-2.5 text-sm",
               m.role === "user"
-                ? "ml-auto max-w-[85%] bg-ink text-paper"
+                ? "ml-auto max-w-[85%] border border-line/80 bg-sidebar text-ink"
                 : "border border-line bg-paper/60 text-ink",
             )}
           >
@@ -343,7 +343,7 @@ export function ResearchBotPane({
         <button
           type="submit"
           disabled={busy || !input.trim()}
-          className="inline-flex h-[38px] items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-medium text-paper transition hover:opacity-90 disabled:opacity-40"
+          className="inline-flex h-[38px] items-center gap-1.5 rounded-xl bg-clay px-4 text-sm font-medium text-white shadow-xs transition hover:brightness-105 disabled:opacity-40"
         >
           <Send size={14} /> Enviar
         </button>

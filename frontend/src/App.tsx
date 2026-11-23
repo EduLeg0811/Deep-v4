@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Loader2, PanelLeftOpen, RotateCcw, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Composer } from "./components/Composer";
+import { Composer, type EntryMode } from "./components/Composer";
 import { TermChoice } from "./components/TermChoice";
 import { FieldChoice, FieldModels } from "./components/FieldChoice";
 import { TermMatch } from "./components/TermMatch";
@@ -15,7 +15,7 @@ import { api, follow } from "./lib/api";
 import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
 import { CORPUS_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadSettings, roleValues, useStoredState } from "./lib/settings";
 import { usePorteira } from "./lib/usePorteira";
-import type { GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
+import type { BotSessionSummary, GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
 
 const CorpusClustersView = lazy(() => import("./components/CorpusClustersView").then((m) => ({ default: m.CorpusClustersView })));
 const SettingsPanel = lazy(() => import("./components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
@@ -85,6 +85,13 @@ export default function App() {
   };
   const [sideTab, setSideTab] = useState<SidebarTab>("pesquisas");
   const [botView, setBotView] = useState(false);
+  const [homeMode, setHomeMode] = useState<EntryMode>(() => (researchMode === "corpus" ? "corpus" : "deep"));
+  const [botSessions, setBotSessions] = useState<BotSessionSummary[]>([]);
+  const [activeBotId, setActiveBotId] = useState<string | null>(null);
+  const [pendingBotQuestion, setPendingBotQuestion] = useState<string | null>(null);
+  const refreshBotSessions = useCallback(() => {
+    api.botSessions().then((d) => setBotSessions(d.items)).catch(() => undefined);
+  }, []);
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem("dr.dark") === "1";
@@ -155,6 +162,7 @@ export default function App() {
         setOptions(o);
         // Descarta escolhas salvas que não estão mais disponíveis.
         setSettingsState((s) => fitToOptions(s, o));
+        if (o.features?.bot) refreshBotSessions();
       })
       .catch(() => undefined);
     refreshHistory();
@@ -169,7 +177,7 @@ export default function App() {
     ping();
     const t = setInterval(ping, 20000);
     return () => clearInterval(t);
-  }, [refreshHistory]);
+  }, [refreshHistory, refreshBotSessions]);
 
   const watch = useCallback(
     (id: string) => {
@@ -346,23 +354,24 @@ export default function App() {
             <Sidebar
               tab={sideTab}
               onTab={(t) => { setSideTab(t); if (t === "corpus") setBotView(false); }}
-              researchMode={researchMode}
-              onResearchMode={(mode) => { clearForOpen(); setBotView(false); setResearchMode(mode); setSourcesTouched(false); }}
               settingsPanel={
                 <ErrorBoundary label="os Ajustes">
                   <Suspense fallback={<p role="status" className="px-4 py-3 text-xs text-muted">Carregando ajustes…</p>}>
                     <SettingsPanel key={researchMode} options={options} settings={settings} setSettings={setSettings}
                       defaults={researchMode === "corpus" ? CORPUS_SETTINGS : DEFAULT_SETTINGS}
                       advanced={advancedMode} onAdvanced={chooseMode}
-                      onRestore={() => setSourcesTouched(false)} />
+                      onRestore={() => setSourcesTouched(false)}
+                      onOpenCorpus={() => { setBotView(false); setSideTab("corpus"); }} />
                   </Suspense>
                 </ErrorBoundary>
               }
               items={history}
               activeId={botView ? null : (current?.id ?? null)}
-              onSelect={(id) => { setBotView(false); void open(id); }}
+              onSelect={(id) => { setBotView(false); setActiveBotId(null); void open(id); }}
               onNew={() => {
                 setBotView(false);
+                setActiveBotId(null);
+                setPendingBotQuestion(null);
                 stopRef.current?.();
                 setCurrent(null);
               }}
@@ -376,8 +385,19 @@ export default function App() {
               serverOk={serverOk}
               runtime={runtime}
               botEnabled={Boolean(options?.features?.bot)}
-              botOpen={botView}
-              onOpenBot={() => { setSideTab("pesquisas"); setBotView(true); }}
+              botSessions={botSessions}
+              activeBotId={botView ? activeBotId : null}
+              onSelectBot={(id) => {
+                setSideTab("pesquisas");
+                setPendingBotQuestion(null);
+                setActiveBotId(id);
+                setBotView(true);
+              }}
+              onDeleteBot={async (id) => {
+                await api.botDeleteSession(id).catch(() => undefined);
+                if (activeBotId === id) { setActiveBotId(null); setBotView(false); }
+                refreshBotSessions();
+              }}
             />
             <div
               role="separator"
@@ -422,12 +442,17 @@ export default function App() {
                   key="open-bot"
                   sources={settings.sources.filter((id) => id !== NO_SOURCES)}
                   history={history}
+                  sessionId={activeBotId}
+                  initialQuestion={pendingBotQuestion}
+                  onInitialQuestionConsumed={() => setPendingBotQuestion(null)}
+                  onSessionChange={(id) => { setActiveBotId(id); refreshBotSessions(); }}
                   onDeepResearch={(term) => {
                     setBotView(false);
+                    setHomeMode("deep");
                     setResearchMode("deep");
                     void start(term);
                   }}
-                  onBack={() => setBotView(false)}
+                  onBack={() => { setBotView(false); setActiveBotId(null); }}
                 />
               </Suspense>
             </ErrorBoundary>
@@ -467,7 +492,11 @@ export default function App() {
                   {greeting()}, pesquisador.
                 </h1>
                 <p className="mt-2 text-[15px] text-muted">
-                  Qual tema da Conscienciologia vamos investigar a fundo hoje?
+                  {homeMode === "bot"
+                    ? "Converse ao vivo com o corpus da Conscienciologia, com citações [T#] verificadas."
+                    : homeMode === "corpus"
+                      ? "Busque ocorrências literais ou semânticas diretamente nas obras selecionadas."
+                      : "Qual tema da Conscienciologia vamos investigar a fundo hoje?"}
                 </p>
               </div>
               <Composer
@@ -475,7 +504,25 @@ export default function App() {
                 sources={options?.sources ?? []}
                 advanced={advancedMode}
                 showSourcesHint={!sourcesTouched}
-                onSubmit={start}
+                entryMode={homeMode}
+                botEnabled={Boolean(options?.features?.bot)}
+                onEntryMode={(m) => {
+                  setHomeMode(m);
+                  if (m === "corpus" || m === "deep") {
+                    clearForOpen();
+                    setResearchMode(m);
+                    setSourcesTouched(false);
+                  }
+                }}
+                onSubmit={(term) => {
+                  if (homeMode === "bot" && options?.features?.bot) {
+                    setActiveBotId(null);
+                    setPendingBotQuestion(term);
+                    setBotView(true);
+                    return;
+                  }
+                  void start(term);
+                }}
                 onLexicalQuery={(q) => setSettings({ ...settings, lexicalQuery: q })}
                 busy={checking}
                 onOpenSettings={() => {

@@ -1,9 +1,9 @@
-import { ArrowLeft, BookOpen, Check, Copy, Database, Download, Loader2, MessageSquareText, Plus, RefreshCw, Send, Sparkles, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUp, BookOpen, Check, Copy, Database, Download, Loader2, MessageSquareText, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
 import { titleCase } from "../../lib/text";
-import type { BotSession, BotSessionSummary, BotStyle, Citation, HistoryItem } from "../../lib/types";
+import type { BotSession, BotStyle, Citation, HistoryItem } from "../../lib/types";
 import { CitationPane } from "../CitationPane";
 import { cx, Markdown } from "../ui";
 
@@ -29,15 +29,22 @@ const STARTERS = [
 export function OpenBotView({
   sources,
   history,
+  sessionId,
+  initialQuestion,
+  onInitialQuestionConsumed,
+  onSessionChange,
   onDeepResearch,
   onBack,
 }: {
   sources: string[];
   history: HistoryItem[];
+  sessionId?: string | null;
+  initialQuestion?: string | null;
+  onInitialQuestionConsumed?: () => void;
+  onSessionChange?: (id: string | null) => void;
   onDeepResearch: (term: string) => void;
   onBack: () => void;
 }) {
-  const [sessions, setSessions] = useState<BotSessionSummary[]>([]);
   const [session, setSession] = useState<BotSession | null>(null);
   const [citations, setCitations] = useState<Citation[]>([]);
   const [citeOpen, setCiteOpen] = useState<string | null>(null);
@@ -52,6 +59,7 @@ export function OpenBotView({
   const [rebuildingOnto, setRebuildingOnto] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const sentInitialRef = useRef<string | null>(null);
 
   const doneHistory = useMemo(
     () => history.filter((h) => h.status === "done" && !h.archived).slice(0, 12),
@@ -61,26 +69,29 @@ export function OpenBotView({
   useEffect(() => {
     let live = true;
     api.botOntologyStats().then((s) => { if (live) setOntoStats(s); }).catch(() => undefined);
-    api.botSessions()
-      .then(async ({ items }) => {
-        if (!live) return;
-        const openItems = items.filter((s) => s.mode === "open" || !s.researchIds.length);
-        setSessions(openItems);
-        if (openItems.length) {
-          const loaded = await api.botGetSession(openItems[0].id);
-          if (!live) return;
-          setSession(loaded.session);
-          setStyle(loaded.session.style);
-          setAttachedIds(loaded.session.researchIds ?? []);
-          setCitations(loaded.citations);
-        }
-      })
-      .catch((e: Error) => { if (live) setError(e.message); });
     return () => {
       live = false;
       abortRef.current?.abort();
     };
   }, []);
+
+  // Carrega a conversa selecionada pela barra lateral
+  useEffect(() => {
+    if (!sessionId || session?.id === sessionId) return;
+    let live = true;
+    api.botGetSession(sessionId)
+      .then((loaded) => {
+        if (!live) return;
+        setSession(loaded.session);
+        setStyle(loaded.session.style);
+        setAttachedIds(loaded.session.researchIds ?? []);
+        setCitations(loaded.citations);
+        setCiteOpen(null);
+        setError(null);
+      })
+      .catch((e: Error) => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [sessionId, session?.id]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -91,20 +102,15 @@ export function OpenBotView({
     setAttachedIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < 5 ? [...cur, id] : cur));
   };
 
-  const refreshSessions = async () => {
-    const { items } = await api.botSessions();
-    setSessions(items.filter((s) => s.mode === "open" || !s.researchIds.length));
-  };
-
-  const ensureSession = async (): Promise<BotSession> => {
+  const ensureSession = useCallback(async (): Promise<BotSession> => {
     if (session) return session;
     const created = await api.botCreateSession(attachedIds, style, undefined, undefined, { mode: "open", sources });
     setSession(created.session);
-    await refreshSessions();
+    onSessionChange?.(created.session.id);
     return created.session;
-  };
+  }, [session, attachedIds, style, sources, onSessionChange]);
 
-  const send = async (rawQuestion?: string) => {
+  const send = useCallback(async (rawQuestion?: string) => {
     const q = (rawQuestion ?? input).trim();
     if (!q || busy) return;
     setError(null);
@@ -118,7 +124,7 @@ export function OpenBotView({
       const res = await api.botSendMessage(active.id, q, { style, onStatus: setStatus, signal: ctrl.signal });
       setSession(res.session);
       setCitations(res.citations);
-      await refreshSessions();
+      onSessionChange?.(res.session.id);
     } catch (e) {
       if ((e as Error).name !== "AbortError") setError((e as Error).message);
     } finally {
@@ -126,41 +132,36 @@ export function OpenBotView({
       setStatus("");
       abortRef.current = null;
     }
-  };
+  }, [input, busy, ensureSession, style, onSessionChange]);
+
+  // Se o usuário digitou direto no Composer da Home em modo BOT, envia automaticamente ao abrir
+  useEffect(() => {
+    const q = initialQuestion?.trim();
+    if (!q || sentInitialRef.current === q) return;
+    sentInitialRef.current = q;
+    onInitialQuestionConsumed?.();
+    void send(q);
+  }, [initialQuestion, onInitialQuestionConsumed, send]);
 
   const startNew = () => {
     if (busy) return;
+    sentInitialRef.current = null;
     setSession(null);
     setCitations([]);
     setCiteOpen(null);
     setError(null);
-  };
-
-  const openChat = async (id: string) => {
-    if (busy || session?.id === id) return;
-    setError(null);
-    setCiteOpen(null);
-    try {
-      const loaded = await api.botGetSession(id);
-      setSession(loaded.session);
-      setStyle(loaded.session.style);
-      setAttachedIds(loaded.session.researchIds ?? []);
-      setCitations(loaded.citations);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    onSessionChange?.(null);
   };
 
   const removeChat = async (id: string) => {
     if (busy) return;
     try {
       await api.botDeleteSession(id);
-      await refreshSessions();
-      if (session?.id === id) {
-        setSession(null);
-        setCitations([]);
-        setCiteOpen(null);
-      }
+      setSession(null);
+      setCitations([]);
+      setCiteOpen(null);
+      onSessionChange?.(null);
+      onBack();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -177,103 +178,26 @@ export function OpenBotView({
 
   return (
     <CitationsProvider items={citations} onOpen={setCiteOpen} active={citeOpen}>
-      <div className="mx-auto flex h-full max-w-6xl gap-5 px-4 py-6 sm:px-8">
-        <div className="flex min-w-0 flex-1 flex-col">
-          {/* Cabeçalho */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={onBack}
-                className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs text-ink-soft hover:text-ink"
-              >
-                <ArrowLeft size={14} /> Pesquisas
-              </button>
-              <div>
-                <div className="flex items-center gap-2">
-                  <MessageSquareText size={18} className="text-[var(--tone-teal-fg)]" />
-                  <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink">BOT Ontológico</h1>
-                </div>
-                <p className="text-xs text-muted">
-                  Perguntas simples ou análises profundas ao vivo sobre o corpus, com citações [T#] verificadas.
-                </p>
+      <div className="mx-auto flex h-full max-w-6xl gap-6 px-5 py-6 sm:px-10">
+        <div className="mx-auto flex min-w-0 max-w-3xl flex-1 flex-col">
+          {/* Cabeçalho editorial no padrão do ResultsHeader */}
+          <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line/80 pb-4">
+            <div className="min-w-0 flex-1">
+              <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-clay uppercase">
+                <MessageSquareText size={13} />
+                <span>BOT Ontológico</span>
               </div>
+              <h1 className="truncate font-serif text-3xl font-semibold tracking-tight text-ink">
+                {session?.title && session.title !== "Conversa aberta" ? session.title : "Conversa com o Corpus"}
+              </h1>
             </div>
-            <div className="flex items-center gap-2">
-              {sessions.length > 0 && (
-                <select
-                  aria-label="Conversas do BOT"
-                  value={session?.id ?? ""}
-                  onChange={(e) => e.target.value && void openChat(e.target.value)}
-                  className="max-w-[220px] rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs text-ink-soft"
-                >
-                  <option value="">Nova conversa</option>
-                  {sessions.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.title} ({s.messageCount})
-                    </option>
-                  ))}
-                </select>
-              )}
-              <button
-                type="button"
-                onClick={startNew}
-                disabled={busy}
-                className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-soft hover:text-ink disabled:opacity-50"
+            <div className="flex items-center gap-1.5">
+              <span
+                title="Base ontológica indexada das pesquisas concluídas"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] text-muted"
               >
-                <Plus size={14} /> Nova
-              </button>
-              {session && messages.length > 0 && (
-                <a
-                  href={api.botDocxUrl(session.id)}
-                  title="Exportar conversa para Word (.docx)"
-                  className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-soft hover:text-ink"
-                >
-                  <Download size={13} /> .docx
-                </a>
-              )}
-              {session && (
-                <button
-                  type="button"
-                  onClick={() => void removeChat(session.id)}
-                  disabled={busy}
-                  title="Apagar conversa"
-                  className="rounded-xl border border-line bg-surface p-1.5 text-muted hover:text-[var(--tone-rose-fg)] disabled:opacity-50"
-                >
-                  <Trash2 size={14} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Barra de estilo + pesquisas anexadas */}
-          <div className="mb-4 space-y-2 rounded-2xl border border-line bg-surface px-4 py-3 text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-muted">Estilo:</span>
-              {STYLES.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  title={s.hint}
-                  onClick={() => setStyle(s.id)}
-                  className={cx(
-                    "rounded-full border px-2.5 py-0.5 transition-colors",
-                    style === s.id
-                      ? "border-ink bg-ink font-medium text-paper"
-                      : "border-line bg-paper text-ink-soft hover:border-line-strong",
-                  )}
-                >
-                  {s.label}
-                </button>
-              ))}
-              {session && session.totalCost > 0 && (
-                <span className="ml-auto text-[11px] text-muted tabular-nums">
-                  Sessão: US$ {session.totalCost.toFixed(4)}
-                </span>
-              )}
-              <span className={cx("inline-flex items-center gap-1.5 text-[11px] text-muted", !(session && session.totalCost > 0) && "ml-auto")}>
-                <Database size={12} />
-                Ontologia: {ontoStats ? `${ontoStats.concepts} conc. · ${ontoStats.assertions} afirm.` : "—"}
+                <Database size={12} className="text-clay/80" />
+                {ontoStats ? `${ontoStats.concepts} conc. · ${ontoStats.assertions} afirm.` : "Ontologia"}
                 <button
                   type="button"
                   disabled={rebuildingOnto}
@@ -292,51 +216,81 @@ export function OpenBotView({
                   <RefreshCw size={11} className={rebuildingOnto ? "animate-spin" : ""} />
                 </button>
               </span>
+              <button
+                type="button"
+                onClick={startNew}
+                disabled={busy}
+                className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-soft transition-colors hover:border-clay/40 hover:text-clay disabled:opacity-50"
+              >
+                <Plus size={13} /> Nova
+              </button>
+              {session && messages.length > 0 && (
+                <a
+                  href={api.botDocxUrl(session.id)}
+                  title="Exportar conversa para Word (.docx)"
+                  className="inline-flex items-center gap-1 rounded-xl bg-clay px-3 py-1.5 text-xs font-medium text-white shadow-xs transition hover:brightness-105"
+                >
+                  <Download size={12} /> .docx
+                </a>
+              )}
+              {session && (
+                <button
+                  type="button"
+                  onClick={() => void removeChat(session.id)}
+                  disabled={busy}
+                  title="Apagar conversa"
+                  className="rounded-xl border border-line bg-surface p-1.5 text-muted hover:text-[var(--tone-rose-fg)] disabled:opacity-50"
+                >
+                  <Trash2 size={14} />
+                </button>
+              )}
             </div>
-            {doneHistory.length > 0 && (!session || session.messages.length === 0) && (
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2">
-                <span className="inline-flex items-center gap-1 text-muted">
-                  <BookOpen size={12} /> Anexar pesquisas salvas (opcional):
-                </span>
-                {doneHistory.slice(0, 6).map((h) => {
-                  const on = attachedIds.includes(h.id);
-                  return (
-                    <button
-                      key={h.id}
-                      type="button"
-                      onClick={() => toggleAttach(h.id)}
-                      className={cx(
-                        "rounded-full border px-2.5 py-0.5 text-[11.5px] transition",
-                        on
-                          ? "border-[var(--tone-teal-bd)] bg-[var(--tone-teal-bg)] font-medium text-[var(--tone-teal-fg)]"
-                          : "border-line bg-paper text-muted hover:text-ink",
-                      )}
-                    >
-                      {on ? "✓ " : "+ "}{titleCase(h.term)}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          </header>
 
-          {/* Área de mensagens */}
-          <div className="flex-1 space-y-4 overflow-y-auto rounded-2xl border border-line bg-surface p-4">
+          {/* Fluxo aberto da conversa direto sobre o papel (--paper) */}
+          <div className="flex-1 space-y-6 overflow-y-auto pr-1 pb-6">
             {messages.length === 0 && !busy && (
-              <div className="space-y-3 py-6 text-center">
-                <p className="mx-auto max-w-xl text-sm text-muted">
-                  Pergunte qualquer tema da Conscienciologia — o BOT detecta automaticamente se basta uma{" "}
-                  <strong className="font-medium text-ink">via rápida</strong> ou um{" "}
-                  <strong className="font-medium text-ink">Mini-Funil ao vivo</strong>, sempre com citações{" "}
-                  <code className="text-xs">[T#]</code> verificadas.
+              <div className="space-y-5 py-6">
+                <p className="max-w-xl text-sm leading-relaxed text-muted">
+                  Pergunte qualquer tema da Conscienciologia — o BOT alterna automaticamente entre{" "}
+                  <strong className="font-medium text-ink">via rápida</strong> e{" "}
+                  <strong className="font-medium text-ink">Mini-Funil ao vivo</strong>, respeitando estritamente as obras
+                  selecionadas e verificando todas as citações <code className="text-xs">[T#]</code>.
                 </p>
-                <div className="flex flex-wrap justify-center gap-2">
+
+                {doneHistory.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="inline-flex items-center gap-1 text-muted">
+                      <BookOpen size={12} className="text-clay/80" /> Anexar pesquisas salvas:
+                    </span>
+                    {doneHistory.slice(0, 6).map((h) => {
+                      const on = attachedIds.includes(h.id);
+                      return (
+                        <button
+                          key={h.id}
+                          type="button"
+                          onClick={() => toggleAttach(h.id)}
+                          className={cx(
+                            "rounded-full border px-2.5 py-0.5 text-[11.5px] transition",
+                            on
+                              ? "border-clay/40 bg-clay-soft font-medium text-clay"
+                              : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink",
+                          )}
+                        >
+                          {on ? "✓ " : "+ "}{titleCase(h.term)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="grid gap-2 sm:grid-cols-3">
                   {STARTERS.map((q) => (
                     <button
                       key={q}
                       type="button"
                       onClick={() => void send(q)}
-                      className="rounded-xl border border-line bg-paper px-3 py-2 text-left text-xs text-ink-soft transition hover:border-line-strong hover:text-ink"
+                      className="rounded-2xl border border-line bg-surface/80 p-3.5 text-left text-xs leading-relaxed text-ink-soft shadow-xs transition hover:-translate-y-0.5 hover:border-clay/40 hover:text-ink"
                     >
                       {q}
                     </button>
@@ -349,28 +303,27 @@ export function OpenBotView({
               <div
                 key={`${m.at}-${i}`}
                 className={cx(
-                  "rounded-xl px-4 py-3 text-sm",
                   m.role === "user"
-                    ? "ml-auto max-w-[82%] bg-ink text-paper"
-                    : "border border-line bg-paper/60 text-ink",
+                    ? "ml-auto max-w-[82%] rounded-2xl border border-line/80 bg-sidebar px-4 py-3 text-[15px] text-ink"
+                    : "space-y-2 text-[15px] leading-relaxed text-ink",
                 )}
               >
                 {m.role === "user" ? (
-                  <p className="whitespace-pre-wrap">{m.content}</p>
+                  <p className="whitespace-pre-wrap font-serif">{m.content}</p>
                 ) : (
-                  <>
+                  <article className="rounded-2xl border border-line/70 bg-surface/85 px-5 py-4 shadow-xs">
                     {m.lowCoverage && (
-                      <div className="mb-2.5 rounded-lg border border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)] px-3 py-1.5 text-[11.5px] text-[var(--tone-amber-fg)]">
+                      <div className="mb-3 rounded-xl border border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)] px-3 py-2 text-xs text-[var(--tone-amber-fg)]">
                         Escopo com poucos elementos ({m.retrievedCount ?? 0} trecho(s) relevantes nas obras selecionadas).
-                        Se quiser ampliar a busca, ajuste o filtro de obras na barra lateral.
+                        Se quiser ampliar a busca, ajuste o filtro de obras em Ajustes.
                       </div>
                     )}
                     <div className="prose-sm max-w-none">
                       <Markdown>{m.content}</Markdown>
                     </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line/60 pt-2 text-[11px] text-muted">
+                    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line/60 pt-2.5 text-[11px] text-muted">
                       {m.route && (
-                        <span className="rounded-full bg-surface px-2 py-0.5 font-medium text-ink-soft">
+                        <span className="rounded-full bg-clay-soft/70 px-2 py-0.5 font-medium text-clay">
                           {ROUTE_LABEL[m.route] ?? m.route}
                         </span>
                       )}
@@ -382,7 +335,7 @@ export function OpenBotView({
                         <button
                           type="button"
                           onClick={() => onDeepResearch(m.concepts!.slice(0, 2).join(" e "))}
-                          className="inline-flex items-center gap-1 rounded-full border border-[var(--tone-teal-bd)] bg-[var(--tone-teal-bg)] px-2.5 py-0.5 font-medium text-[var(--tone-teal-fg)] hover:brightness-95"
+                          className="inline-flex items-center gap-1 rounded-full border border-clay/30 bg-clay-soft px-2.5 py-0.5 font-medium text-clay hover:brightness-95"
                         >
                           <Sparkles size={11} /> Aprofundar em Deep Research
                         </button>
@@ -395,14 +348,14 @@ export function OpenBotView({
                         {copiedIdx === i ? <><Check size={12} /> Copiado</> : <><Copy size={12} /> Copiar</>}
                       </button>
                     </div>
-                  </>
+                  </article>
                 )}
               </div>
             ))}
 
             {busy && (
-              <div role="status" className="flex items-center gap-2 rounded-xl border border-line bg-paper/60 px-4 py-3 text-xs text-muted">
-                <Loader2 size={14} className="animate-spin" />
+              <div role="status" className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface/80 px-4 py-3 text-xs text-muted">
+                <Loader2 size={14} className="animate-spin text-clay" />
                 <span>{status || "Consultando o corpus…"}</span>
               </div>
             )}
@@ -415,33 +368,62 @@ export function OpenBotView({
             <div ref={endRef} />
           </div>
 
-          {/* Composer */}
-          <form
-            onSubmit={(e) => { e.preventDefault(); void send(); }}
-            className="mt-3 flex items-end gap-2 rounded-2xl border border-line bg-surface p-3"
-          >
-            <textarea
-              rows={2}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void send();
-                }
-              }}
-              placeholder="Faça uma pergunta simples ou peça uma análise profunda sobre o corpus…"
-              disabled={busy}
-              className="max-h-40 min-h-[44px] flex-1 resize-y rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-line-strong focus:outline-none disabled:opacity-60"
-            />
-            <button
-              type="submit"
-              disabled={busy || !input.trim()}
-              className="inline-flex h-[44px] items-center gap-1.5 rounded-xl bg-ink px-5 text-sm font-medium text-paper transition hover:opacity-90 disabled:opacity-40"
+          {/* Composer editorial unificado no rodapé (mesma estética da Home) */}
+          <div className="pt-2">
+            <form
+              onSubmit={(e) => { e.preventDefault(); void send(); }}
+              className="rounded-[22px] border border-line-strong/70 bg-surface p-2.5 pl-4 shadow-[0_2px_6px_rgba(30,25,15,0.04),0_12px_36px_-18px_rgba(30,25,15,0.22)] transition-shadow focus-within:border-clay/40 focus-within:shadow-[0_2px_6px_rgba(30,25,15,0.05),0_16px_44px_-18px_rgba(217,119,87,0.32)]"
             >
-              <Send size={14} /> Enviar
-            </button>
-          </form>
+              <div className="flex items-end gap-2">
+                <textarea
+                  rows={1}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void send();
+                    }
+                  }}
+                  placeholder="Pergunte ou aprofunde um tema sobre o corpus…"
+                  disabled={busy}
+                  className="max-h-36 min-h-[38px] flex-1 resize-none bg-transparent py-1.5 font-serif text-[16.5px] text-ink outline-none placeholder:text-muted/70 disabled:opacity-60"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !input.trim()}
+                  title="Enviar pergunta"
+                  className="grid size-9 shrink-0 place-items-center rounded-xl bg-clay text-white shadow-sm transition-all hover:brightness-105 active:scale-95 disabled:opacity-40"
+                >
+                  <ArrowUp size={17} />
+                </button>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2 text-[11px]">
+                <span className="text-muted">Estilo:</span>
+                {STYLES.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    title={s.hint}
+                    onClick={() => setStyle(s.id)}
+                    className={cx(
+                      "rounded-full border px-2.5 py-0.5 transition-colors",
+                      style === s.id
+                        ? "border-clay/40 bg-clay-soft font-medium text-clay"
+                        : "border-transparent text-muted hover:bg-paper hover:text-ink",
+                    )}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+                {session && session.totalCost > 0 && (
+                  <span className="ml-auto text-muted tabular-nums">
+                    US$ {session.totalCost.toFixed(4)}
+                  </span>
+                )}
+              </div>
+            </form>
+          </div>
         </div>
 
         {/* Painel lateral de citação clicável [T#] */}
