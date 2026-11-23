@@ -10,6 +10,7 @@ from typing import Any
 from .. import citations as cit_mod, mainserver as ms
 from ..config import DEFAULTS, effort_for, role_model, usage_cost
 from .context import SessionContext, build_session_context, format_excerpts, retrieve_excerpts
+from .mini_funnel import run_mini_funnel
 from .prompts import BotStyle, build_system
 from .store import store as chat_store
 
@@ -18,11 +19,53 @@ log = logging.getLogger("deepresearch.bot.engine")
 HISTORY_WINDOW = 8  # últimos N turnos (user+assistant) enviados no prompt
 
 
-def _resolve_model(session: dict[str, Any]) -> tuple[str, str]:
-    default_model, default_effort = role_model({}, "raciocinio")
-    model = str(session.get("model") or default_model or DEFAULTS["reasoningModel"])
-    effort = effort_for(model, str(session.get("effort") or default_effort or "low"))
+def _resolve_model(session: dict[str, Any], *, route: str = "analitica", explicit_model: str | None = None) -> tuple[str, str]:
+    if explicit_model:
+        model = explicit_model
+    elif route == "simples" and not session.get("model"):
+        model, _ = role_model({}, "rapido")
+    else:
+        default_model, _ = role_model({}, "raciocinio")
+        model = str(session.get("model") or default_model or DEFAULTS["reasoningModel"])
+    default_effort = "low" if route == "simples" else (role_model({}, "raciocinio")[1] or "low")
+    effort = effort_for(model, str(session.get("effort") or default_effort))
     return model, effort
+
+
+def _merge_live_citations(
+    existing: list[dict[str, Any]],
+    by_id: dict[str, dict[str, Any]],
+    incoming: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Incorpora trechos ao vivo do Mini-Funil na tabela de citações da sessão com IDs [T#] estáveis."""
+    by_loc: dict[tuple[str, str], str] = {}
+    max_num = 0
+    for cid, rec in by_id.items():
+        if cid.startswith("T") and cid[1:].isdigit():
+            max_num = max(max_num, int(cid[1:]))
+        idx = str(rec.get("indexId") or "").lower()
+        row = rec.get("row")
+        if idx and row is not None:
+            by_loc[(idx, str(row))] = cid
+
+    updated_live = list(existing)
+    turn_excerpts: list[dict[str, Any]] = []
+    for item in incoming:
+        idx = str(item.get("indexId") or "").lower()
+        row = item.get("row")
+        loc = (idx, str(row)) if idx and row is not None else None
+        if loc and loc in by_loc:
+            turn_excerpts.append(by_id[by_loc[loc]])
+            continue
+        max_num += 1
+        cid = f"T{max_num}"
+        rec = {**item, "id": cid}
+        by_id[cid] = rec
+        if loc:
+            by_loc[loc] = cid
+        updated_live.append(rec)
+        turn_excerpts.append(rec)
+    return updated_live, turn_excerpts
 
 
 def _history_block(messages: list[dict[str, Any]]) -> str:
@@ -64,22 +107,58 @@ def run_turn(
         session["effort"] = effort
 
     active_style: BotStyle = session.get("style") or "analitico"
-    use_model, use_effort = _resolve_model(session)
+    research_ids = session.get("researchIds") or []
+    mode = session.get("mode") or ("research" if research_ids else "open")
+    prior_messages = session.get("messages") or []
 
     t0 = time.perf_counter()
-    if on_status:
-        on_status("Carregando base canônica das pesquisas anexadas…")
-    ctx: SessionContext = build_session_context(session.get("researchIds") or [])
+    by_id: dict[str, dict[str, Any]] = {}
+    static_text = ""
+    terms = list(session.get("terms") or [])
+    excerpts: list[dict[str, Any]] = []
+    glossary_notes: list[str] = []
+    route = "pesquisa"
+    concepts: list[str] = []
+    live_citations: list[dict[str, Any]] = list(session.get("liveCitations") or [])
 
-    if on_status:
-        on_status("Selecionando os trechos mais pertinentes da Base Canônica…")
-    excerpts = retrieve_excerpts(ctx, q)
-    valid_ids = set(ctx.by_id.keys())
+    if research_ids:
+        if on_status:
+            on_status("Carregando base canônica das pesquisas anexadas…")
+        ctx: SessionContext = build_session_context(research_ids)
+        by_id.update(ctx.by_id)
+        static_text = ctx.static_text
+        terms = ctx.terms
+        if on_status:
+            on_status("Selecionando os trechos mais pertinentes da Base Canônica…")
+        excerpts = retrieve_excerpts(ctx, q)
 
-    system = build_system(active_style, ctx.static_text)
-    prior = _history_block(session.get("messages") or [])
+    for rec in live_citations:
+        if isinstance(rec, dict) and rec.get("id"):
+            by_id.setdefault(str(rec["id"]), rec)
+
+    if mode == "open" or not research_ids:
+        if on_status:
+            on_status("Consultando o corpus ao vivo (Mini-Funil)…")
+        mf = run_mini_funnel(q, session.get("sources") or None, has_history=bool(prior_messages))
+        route = mf["route"]
+        concepts = mf["concepts"]
+        glossary_notes = mf["glossary"]
+        live_citations, live_turn = _merge_live_citations(live_citations, by_id, mf["excerpts"])
+        if route != "followup":
+            excerpts = [*excerpts, *live_turn]
+        elif not excerpts and live_citations:
+            excerpts = live_citations[-12:]
+        if concepts and not terms:
+            terms = concepts[:3]
+
+    use_model, use_effort = _resolve_model(session, route=route, explicit_model=model)
+    valid_ids = set(by_id.keys())
+
+    system = build_system(active_style, static_text, mode=mode)
+    prior = _history_block(prior_messages)
+    gloss_block = ("GLOSSÁRIO DO CORPUS:\n" + "\n".join(glossary_notes) + "\n\n") if glossary_notes else ""
     user_prompt = (
-        f"{prior}TRECHOS DA BASE CANÔNICA SELECIONADOS PARA ESTA PERGUNTA:\n"
+        f"{prior}{gloss_block}TRECHOS DA BASE CANÔNICA SELECIONADOS PARA ESTA PERGUNTA:\n"
         f"{format_excerpts(excerpts) or '(nenhum trecho adicional)'}\n\n"
         f"PERGUNTA DO USUÁRIO:\n{q}"
     )
@@ -115,6 +194,8 @@ def run_turn(
         "content": final_text,
         "at": now,
         "style": active_style,
+        "route": route,
+        "concepts": concepts,
         "model": use_model,
         "effort": use_effort,
         "citations": cited_ids,
@@ -126,18 +207,20 @@ def run_turn(
         "tokens": tok,
     }
 
-    messages = [*(session.get("messages") or []), user_msg, assistant_msg]
-    if session.get("title") in (None, "", "Nova conversa"):
+    messages = [*prior_messages, user_msg, assistant_msg]
+    if session.get("title") in (None, "", "Nova conversa", "Conversa aberta"):
         session["title"] = q[:72] + ("…" if len(q) > 72 else "")
+    session["mode"] = mode
     session["messages"] = messages
-    session["terms"] = ctx.terms
+    session["terms"] = terms
+    if live_citations:
+        session["liveCitations"] = live_citations[-120:]
     session["totalCost"] = round(float(session.get("totalCost") or 0.0) + cost, 6)
     saved = st_store.save(chat_id, session)
 
-    # Devolve só as citações usadas (ou recuperadas) na sessão para o CitationPane
     used_ids = set(cited_ids) | {cid for m in messages for cid in (m.get("citations") or [])}
-    exported_cits = [ctx.by_id[cid] for cid in sorted(used_ids, key=lambda x: int(x[1:]) if x[1:].isdigit() else 9999)
-                     if cid in ctx.by_id]
+    exported_cits = [by_id[cid] for cid in sorted(used_ids, key=lambda x: int(x[1:]) if x[1:].isdigit() else 9999)
+                     if cid in by_id]
 
     return {
         "session": saved,

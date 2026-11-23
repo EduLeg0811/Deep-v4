@@ -25,6 +25,7 @@ CATEGORIES: dict[str, dict[str, set[str]]] = {
         "rare.py": {"occurrences_multi", "semantic_overview"},
         "steps.py": {"occurrences", "boolean_search"},  # o verbete pelo título e os verbetes do par: fixos
         "run_context.py": {"term_context"},  # o glossário: fixo
+        "bot/mini_funnel.py": {"occurrences_multi", "semantic_overview", "term_context"},  # Mini-Funil do Modo BOT Aberto
     },
     # 2. leitura da língua: formas, contagens e sinônimos (devolve formas, números, posições e decisões)
     "língua": {

@@ -92,7 +92,9 @@ class ChatStore:
             items.append({
                 "id": data.get("id") or p.stem,
                 "title": data.get("title") or "Nova conversa",
+                "mode": data.get("mode") or ("research" if rids else "open"),
                 "researchIds": rids,
+                "sources": data.get("sources") or [],
                 "terms": data.get("terms") or [],
                 "style": data.get("style") or "analitico",
                 "model": data.get("model") or "",

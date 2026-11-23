@@ -19,6 +19,7 @@ import type { GraphWatchState, HistoryItem, Options, Research, ResearchMode, Run
 
 const CorpusClustersView = lazy(() => import("./components/CorpusClustersView").then((m) => ({ default: m.CorpusClustersView })));
 const SettingsPanel = lazy(() => import("./components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
+const OpenBotView = lazy(() => import("./components/bot/OpenBotView").then((m) => ({ default: m.OpenBotView })));
 
 /** Larguras da coluna dos resultados, da central até a total. */
 const WIDTH_CLASSES = ["max-w-5xl", "max-w-6xl", "max-w-7xl", "max-w-[100rem]", "max-w-[120rem]", "max-w-none 2xl:px-14"];
@@ -83,6 +84,7 @@ export default function App() {
     window.addEventListener("pointerup", up);
   };
   const [sideTab, setSideTab] = useState<SidebarTab>("pesquisas");
+  const [botView, setBotView] = useState(false);
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem("dr.dark") === "1";
@@ -343,9 +345,9 @@ export default function App() {
           >
             <Sidebar
               tab={sideTab}
-              onTab={setSideTab}
+              onTab={(t) => { setSideTab(t); if (t === "corpus") setBotView(false); }}
               researchMode={researchMode}
-              onResearchMode={(mode) => { clearForOpen(); setResearchMode(mode); setSourcesTouched(false); }}
+              onResearchMode={(mode) => { clearForOpen(); setBotView(false); setResearchMode(mode); setSourcesTouched(false); }}
               settingsPanel={
                 <ErrorBoundary label="os Ajustes">
                   <Suspense fallback={<p role="status" className="px-4 py-3 text-xs text-muted">Carregando ajustes…</p>}>
@@ -357,9 +359,10 @@ export default function App() {
                 </ErrorBoundary>
               }
               items={history}
-              activeId={current?.id ?? null}
-              onSelect={open}
+              activeId={botView ? null : (current?.id ?? null)}
+              onSelect={(id) => { setBotView(false); void open(id); }}
               onNew={() => {
+                setBotView(false);
                 stopRef.current?.();
                 setCurrent(null);
               }}
@@ -372,6 +375,9 @@ export default function App() {
               onToggleStyle={() => setStyle((s) => (s === "blue" ? "default" : "blue"))}
               serverOk={serverOk}
               runtime={runtime}
+              botEnabled={Boolean(options?.features?.bot)}
+              botOpen={botView}
+              onOpenBot={() => { setSideTab("pesquisas"); setBotView(true); }}
             />
             <div
               role="separator"
@@ -396,7 +402,7 @@ export default function App() {
           </button>
         )}
 
-        {current && sideTab !== "corpus" && (
+        {current && sideTab !== "corpus" && !botView && (
           <ViewToolbar widthLevel={widthLevel} maxLevel={WIDTH_CLASSES.length - 1}
             onCycleWidth={() => setWidth((widthLevel + 1) % WIDTH_CLASSES.length)} typo={typo} onTypo={setTypo} />
         )}
@@ -407,6 +413,22 @@ export default function App() {
             <ErrorBoundary label="o Mapa do Corpus">
               <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando mapa do corpus…</p>}>
                 <CorpusClustersView key="corpus-clusters" sources={options?.sources ?? []} onBack={() => setSideTab("pesquisas")} />
+              </Suspense>
+            </ErrorBoundary>
+          ) : botView && options?.features?.bot ? (
+            <ErrorBoundary label="o BOT Ontológico">
+              <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando BOT Ontológico…</p>}>
+                <OpenBotView
+                  key="open-bot"
+                  sources={settings.sources.filter((id) => id !== NO_SOURCES)}
+                  history={history}
+                  onDeepResearch={(term) => {
+                    setBotView(false);
+                    setResearchMode("deep");
+                    void start(term);
+                  }}
+                  onBack={() => setBotView(false)}
+                />
               </Suspense>
             </ErrorBoundary>
           ) : field ? (

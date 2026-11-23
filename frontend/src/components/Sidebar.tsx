@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { BookMarked, BookOpenText, History, Layers, Loader2, Moon, Palette, PanelLeftClose, Plus, RotateCcw, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
+import { BookMarked, BookOpenText, History, Layers, Loader2, MessageSquareText, Moon, Palette, PanelLeftClose, Plus, RotateCcw, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { summarizeTelemetry } from "../lib/telemetry";
 import type { HistoryItem, ResearchMode, RuntimeMetrics } from "../lib/types";
@@ -80,6 +80,9 @@ export function Sidebar({
   onToggleStyle,
   serverOk,
   runtime,
+  botEnabled,
+  botOpen,
+  onOpenBot,
 }: {
   tab: SidebarTab;
   onTab: (t: SidebarTab) => void;
@@ -99,6 +102,9 @@ export function Sidebar({
   onToggleStyle: () => void;
   serverOk: boolean | null;
   runtime?: RuntimeMetrics | null;
+  botEnabled?: boolean;
+  botOpen?: boolean;
+  onOpenBot?: () => void;
 }) {
   const telemetry = summarizeTelemetry(runtime);
   return (
@@ -179,6 +185,21 @@ export function Sidebar({
                 <Segmented<ResearchMode> full value={researchMode} onChange={onResearchMode}
                   options={[{ value: "corpus", label: "Busca Corpus" }, { value: "deep", label: "Deep Research" }]} />
               </div>
+              {botEnabled && onOpenBot && (
+                <button
+                  type="button"
+                  onClick={onOpenBot}
+                  aria-pressed={botOpen}
+                  className={cx(
+                    "mx-1 mb-2.5 flex w-[calc(100%-0.5rem)] items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition",
+                    botOpen
+                      ? "border-ink bg-ink text-paper shadow-sm"
+                      : "border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink",
+                  )}
+                >
+                  <MessageSquareText size={14} /> BOT Ontológico
+                </button>
+              )}
               <AnimatePresence initial={false}>
                 {items.map((it) => (
                   <motion.div

@@ -202,11 +202,24 @@ export const api = {
   botSessions: (researchId?: string) =>
     fetch(researchId ? `/api/bot/sessions?researchId=${encodeURIComponent(researchId)}` : "/api/bot/sessions")
       .then((r) => json<{ items: BotSessionSummary[] }>(r)),
-  botCreateSession: (researchIds: string[], style: BotStyle = "analitico", model?: string, effort?: string) =>
+  botCreateSession: (
+    researchIds: string[],
+    style: BotStyle = "analitico",
+    model?: string,
+    effort?: string,
+    opts?: { mode?: "research" | "open"; sources?: string[] },
+  ) =>
     fetch("/api/bot/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ researchIds, style, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }),
+      body: JSON.stringify({
+        mode: opts?.mode ?? (researchIds.length ? "research" : "open"),
+        researchIds,
+        ...(opts?.sources?.length ? { sources: opts.sources } : {}),
+        style,
+        ...(model ? { model } : {}),
+        ...(effort ? { effort } : {}),
+      }),
     }).then((r) => json<{ session: BotSession; citations: Citation[] }>(r)),
   botGetSession: (chatId: string) =>
     fetch(`/api/bot/sessions/${encodeURIComponent(chatId)}`).then((r) => json<{ session: BotSession; citations: Citation[] }>(r)),

@@ -1027,6 +1027,8 @@ export interface BotMessage {
   content: string;
   at: string;
   style?: BotStyle;
+  route?: "followup" | "simples" | "analitica" | "pesquisa";
+  concepts?: string[];
   model?: string;
   effort?: string;
   citations?: string[];
@@ -1040,7 +1042,9 @@ export interface BotMessage {
 export interface BotSession {
   id: string;
   title: string;
+  mode?: "research" | "open";
   researchIds: string[];
+  sources?: string[];
   terms: string[];
   style: BotStyle;
   model: string;
@@ -1054,7 +1058,9 @@ export interface BotSession {
 export interface BotSessionSummary {
   id: string;
   title: string;
+  mode?: "research" | "open";
   researchIds: string[];
+  sources?: string[];
   terms: string[];
   style: BotStyle;
   model: string;

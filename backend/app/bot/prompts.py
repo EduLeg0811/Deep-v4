@@ -42,7 +42,12 @@ REGRAS EPISTEMOLÓGICAS INEGOCIÁVEIS:
 {style_guide}"""
 
 
-def build_system(style: BotStyle, static_context: str) -> str:
+def build_system(style: BotStyle, static_context: str, *, mode: str = "research") -> str:
     guide = STYLE_GUIDANCE.get(style) or STYLE_GUIDANCE["analitico"]
     header = BASE_SYSTEM.replace("{style_guide}", guide)
+    if mode == "open" and not static_context.strip():
+        return (
+            f"{header}\n\n---\nMODO BOT ABERTO: os trechos [T#] recuperados ao vivo do corpus para esta consulta "
+            "estão listados na mensagem do usuário. Baseie-se exclusivamente neles e no histórico da conversa."
+        )
     return f"{header}\n\n---\nBASE ESTRUTURADA DAS PESQUISAS ANEXADAS:\n{static_context}"
