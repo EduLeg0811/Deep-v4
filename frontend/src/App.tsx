@@ -497,7 +497,7 @@ export default function App() {
                 </h1>
                 <p className="mt-2 text-[15px] text-muted">
                   {homeMode === "bot"
-                    ? "Converse ao vivo com o corpus da Conscienciologia, com citações [T#] verificadas."
+                    ? "Converse ao vivo com o corpus da Conscienciologia, com citações verificadas."
                     : homeMode === "corpus"
                       ? "Busque ocorrências literais ou semânticas diretamente nas obras selecionadas."
                       : "Qual tema da Conscienciologia vamos investigar a fundo hoje?"}

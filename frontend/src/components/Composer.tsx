@@ -34,7 +34,6 @@ export function Composer({
   busy,
   sources = [],
   advanced = false,
-  showSourcesHint = true,
   onLexicalQuery,
   entryMode,
   onEntryMode,
@@ -81,8 +80,8 @@ export function Composer({
   };
 
   const modes: { id: EntryMode; icon: typeof Sparkles }[] = [
-    { id: "deep", icon: Sparkles },
     { id: "corpus", icon: BookOpen },
+    { id: "deep", icon: Sparkles },
     ...(botEnabled ? [{ id: "bot" as const, icon: MessageSquareText }] : []),
   ];
 
@@ -137,11 +136,28 @@ export function Composer({
         <button
           type="button"
           onClick={submit}
-          disabled={!term.trim() || busy || noneSelected}
-          className="grid size-10 shrink-0 place-items-center rounded-xl bg-clay text-white shadow-sm transition-all hover:brightness-105 active:scale-95 disabled:opacity-40"
-          title={noneSelected ? "Selecione ao menos uma obra" : mode === "bot" ? "Perguntar ao BOT" : "Pesquisar"}
+          disabled={!busy && (!term.trim() || noneSelected)}
+          aria-busy={busy}
+          className={cx(
+            "relative grid size-10 shrink-0 place-items-center rounded-xl bg-clay text-white shadow-sm transition-all",
+            busy
+              ? "cursor-wait ring-4 ring-clay/25"
+              : "hover:brightness-105 active:scale-95 disabled:opacity-40",
+          )}
+          title={busy ? "Processando…" : noneSelected ? "Selecione ao menos uma obra" : mode === "bot" ? "Perguntar ao BOT" : "Pesquisar"}
         >
-          <ArrowUp size={18} />
+          {busy ? (
+            <>
+              <span className="absolute inset-0 animate-ping rounded-xl bg-clay/35" />
+              <span className="relative flex items-center gap-0.5">
+                <span className="size-1.5 animate-bounce rounded-full bg-white [animation-delay:-0.25s]" />
+                <span className="size-1.5 animate-bounce rounded-full bg-white [animation-delay:-0.12s]" />
+                <span className="size-1.5 animate-bounce rounded-full bg-white" />
+              </span>
+            </>
+          ) : (
+            <ArrowUp size={18} />
+          )}
         </button>
       </div>
 
@@ -181,24 +197,17 @@ export function Composer({
           <button
             type="button"
             onClick={onOpenSettings}
-            title={used.length > 3 ? `Escopo: ${used.map((s) => s.label).join(" · ")} (clique para ajustar)` : "Clique para ajustar as obras do escopo"}
-            className="inline-flex max-w-xl items-center gap-2 rounded-full border border-line/80 bg-surface/70 px-3 py-1 text-[11.5px] leading-snug text-muted transition-colors hover:border-line-strong hover:bg-surface hover:text-ink"
+            title="Clique para ajustar as fontes no menu Ajustes"
+            className="group inline-flex max-w-2xl items-start justify-center gap-2 text-center text-[12px] leading-relaxed text-muted transition-colors hover:text-ink"
           >
-            <Library size={13} strokeWidth={1.7} className="shrink-0 text-clay/85" />
-            <span className="truncate">
+            <Library size={14} strokeWidth={1.7} className="mt-[3px] shrink-0 text-clay/85 transition-transform group-hover:scale-105" />
+            <span>
               {allUsed
-                ? <span className="font-medium tracking-wide text-ink-soft">Todas as obras (ALL)</span>
-                : used.length > 3 ? `${used.length} obras selecionadas` : used.map((s) => s.label).join(" · ")}
+                ? <span className="font-medium text-ink-soft">Todas {used.length} fontes</span>
+                : used.map((s) => s.label).join(" · ")}
             </span>
           </button>
         </div>
-      )}
-
-      {!noneSelected && showSourcesHint && (
-        <button type="button" onClick={onOpenSettings}
-          className="mx-auto mt-2 flex items-center justify-center font-serif text-[12.5px] text-[var(--tone-lav-fg)] opacity-85 transition-opacity hover:opacity-100">
-          <span>Selecione os livros para pesquisar no menu <b className="font-semibold underline decoration-dotted underline-offset-2">Ajustes</b></span>
-        </button>
       )}
 
       {SHOW_HOME_EXTRAS && (<>

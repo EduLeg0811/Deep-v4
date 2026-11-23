@@ -405,11 +405,28 @@ export function OpenBotView({
                 />
                 <button
                   type="submit"
-                  disabled={busy || !input.trim()}
-                  title="Enviar pergunta"
-                  className="grid size-9 shrink-0 place-items-center rounded-xl bg-clay text-white shadow-sm transition-all hover:brightness-105 active:scale-95 disabled:opacity-40"
+                  disabled={!busy && !input.trim()}
+                  aria-busy={busy}
+                  title={busy ? "Processando…" : "Enviar pergunta"}
+                  className={cx(
+                    "relative grid size-9 shrink-0 place-items-center rounded-xl bg-clay text-white shadow-sm transition-all",
+                    busy
+                      ? "cursor-wait ring-4 ring-clay/25"
+                      : "hover:brightness-105 active:scale-95 disabled:opacity-40",
+                  )}
                 >
-                  <ArrowUp size={17} />
+                  {busy ? (
+                    <>
+                      <span className="absolute inset-0 animate-ping rounded-xl bg-clay/35" />
+                      <span className="relative flex items-center gap-0.5">
+                        <span className="size-1.5 animate-bounce rounded-full bg-white [animation-delay:-0.25s]" />
+                        <span className="size-1.5 animate-bounce rounded-full bg-white [animation-delay:-0.12s]" />
+                        <span className="size-1.5 animate-bounce rounded-full bg-white" />
+                      </span>
+                    </>
+                  ) : (
+                    <ArrowUp size={17} />
+                  )}
                 </button>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2 text-[11px]">

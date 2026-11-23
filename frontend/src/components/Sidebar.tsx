@@ -329,12 +329,15 @@ export function Sidebar({
           <span className="truncate">
             {serverOk == null ? "Verificando servidor…" : serverOk ? "MainServer conectado" : "MainServer indisponível"}
           </span>
-          {telemetry?.busy && (
-            <span className="ml-auto shrink-0 rounded-full bg-clay-soft px-1.5 py-0.5 text-[10px] font-medium text-clay tabular-nums">
-              {telemetry.line}
-            </span>
-          )}
+          <span title="Versão do código" className="ml-auto shrink-0 text-[10.5px] text-muted/80 tabular-nums">
+            v{__APP_VERSION__}
+          </span>
         </div>
+        {telemetry?.busy && (
+          <div className="mt-1 truncate text-[10px] font-medium text-clay tabular-nums" title={telemetry.tooltip}>
+            {telemetry.line}
+          </div>
+        )}
         <div className="mt-2 flex items-center justify-between border-t border-line/60 pt-1.5">
           <div className="flex items-center gap-0.5">
             <button
