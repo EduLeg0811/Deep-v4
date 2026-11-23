@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("deepresearch.arranjos")
 
-VERSAO = "2026-11-17.1"
+VERSAO = "2026-11-22.1"
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,7 @@ CARDS: tuple[CardReceita, ...] = (
     CardReceita("funcionamento", "Como funciona", ("criteriologia", "efeitologia")),
     CardReceita("manifestacao", "Manifestação", ("holossomatologia", "parafatologia")),
     CardReceita("consciencia", "A consciência", ("atributologia",)),
-    CardReceita("pratica", "Prática", ("paratecnologia", "exemplologia", "autopesquisa")),
+    CardReceita("pratica", "Prática", ("tecnicas_conscienciologia", "paratecnologia", "exemplologia", "autopesquisa")),
     CardReceita("valores", "Valores", ("terapeuticologia", "cosmoeticologia", "interassistenciologia")),
     CardReceita("campos_blocos", "Campos", ("campos",), extras=("areas_externas",)),
     # fase 6d: língua e apoio (o texto dos cards de hoje)

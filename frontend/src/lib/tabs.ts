@@ -32,7 +32,7 @@ export const BLOCO_CARDS: { id: string; label: string; hint: string; fixed?: boo
   { id: "funcionamento", label: "Como funciona", hint: "Criteriologia, Efeitologia" },
   { id: "manifestacao", label: "Manifestação", hint: "Holossomatologia, Parafatologia" },
   { id: "consciencia", label: "A consciência", hint: "Atributologia" },
-  { id: "pratica", label: "Prática", hint: "Paratecnologia, Exemplologia, Autopesquisa" },
+  { id: "pratica", label: "Prática", hint: "Técnicas da Conscienciologia, Paratecnologia, Exemplologia e Autopesquisa" },
   { id: "valores", label: "Valores", hint: "Terapeuticologia, Cosmoeticologia, Interassistenciologia" },
   { id: "campos_blocos", label: "Campos", hint: "os campos do conceito; as áreas externas vêm da aba Interrelações" },
 ];

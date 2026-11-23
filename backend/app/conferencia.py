@@ -267,6 +267,11 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
             meta["conferenciaIncompleta"] = faltam
         else:
             meta.pop("conferenciaIncompleta", None)
+    from .bloco import cobertura_nomeada
+
+    for bid in ids if ids is not None else store:
+        if bid in store:
+            cobertura_nomeada(store[bid], texts)
     reg["refeitos"] = refeitos
     reg["ms"] = round((time.perf_counter() - t0) * 1000)
     return reg

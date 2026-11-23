@@ -30,7 +30,7 @@ async function json<T>(res: Response): Promise<T> {
     isHead?: boolean }[];
   /** 1.5.000: o radical da família (decant-), na chamada com a IA. */
   radical?: { root: string; rootDisplay: string };
-  synonyms: { form: string; docs: number; reason?: string }[];
+  synonyms: { form: string; docs: number; reason?: string; origin?: "lexical" }[];
   /** 1.4.211: o termo tem mais de uma acepção no corpus; `estudada`, a que a IA propõe. */
   acepcoes?: { lista: { rotulo: string; descricao: string }[]; estudada: number };
   /** 1.5.025: aviso discreto quando a ampliação por IA falhou parcialmente. */
@@ -114,10 +114,11 @@ export const api = {
   clustersCancel: () => fetch("/api/clusters/cancel", { method: "POST" }).then((r) => json(r)),
   /** O que a busca usaria para cada termo: consulta léxica e formas do Thesaurus (léxica e funil). */
   /** Porteira, «a ideia»: o campo semântico do termo (o Thesaurus e, com `ai`, os sinônimos sugeridos pela IA). */
-  termField: (term: string, sources: string[], llmCache: boolean, ai: boolean, models: Record<string, string> = {}) => {
+  termField: (term: string, sources: string[], llmCache: boolean, ai: boolean, models: Record<string, string> = {},
+    senseOptions?: { chooseSense: true; sense?: string }) => {
     // 1.4.219: o mesmo pedido em andamento é compartilhado (o efeito montado duas vezes pedia tudo em dobro, inclusive
     // a chamada à IA dos sinônimos)
-    const body = JSON.stringify({ term, sources, llmCache, ai, ...models });
+    const body = JSON.stringify({ term, sources, llmCache, ai, ...models, ...senseOptions });
     const going = fieldInFlight.get(body);
     if (going) return going;
     const p = fetch("/api/term-field", {

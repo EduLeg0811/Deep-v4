@@ -19,7 +19,7 @@ const TAB_INTRO: Partial<Record<Tab, { title: string; text: string }>> = {
   funcionamento: { title: "Como funciona", text: "Os critérios (Criteriologia) e os efeitos (Efeitologia) do conceito." },
   manifestacao: { title: "Manifestação", text: "Como o conceito aparece no soma e nos veículos (Holossomatologia) e nos parafatos (Parafatologia)." },
   consciencia: { title: "A consciência", text: "O que o conceito exige, mobiliza, desenvolve e compromete na consciência (Atributologia)." },
-  pratica: { title: "Prática", text: "As técnicas (Paratecnologia), os exemplos (Exemplologia) e as perguntas de autopesquisa." },
+  pratica: { title: "Prática", text: "Técnicas nomeadas da Conscienciologia, procedimentos, exemplos e perguntas de autopesquisa." },
   valores: { title: "Valores", text: "A terapêutica (Terapeuticologia), a ética (Cosmoeticologia) e a assistência (Interassistenciologia)." },
   campos_blocos: { title: "Campos", text: "As especialidades da Conscienciologia que tratam o conceito; as áreas externas vêm da aba Interrelações." },
   dimensoes: { title: "Dimensões do conceito", text: "Os itens dos blocos reunidos pelo rótulo, entre blocos: o que o conceito exige, mobiliza, favorece, desenvolve, impede ou compromete; os benefícios, prejuízos e efeitos neutros; e os veículos da consciência (soma, energossoma, psicossoma, mentalsoma, paracérebro). À direita, o bloco de onde cada item veio." },

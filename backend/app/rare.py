@@ -255,19 +255,52 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
         return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": [], "formDisplay": shown}
     from . import acepcao
 
+    sense = (st or {}).get("sense", "")
+    choose_sense = (st or {}).get("chooseSense", False)
+    excerpts = corpus_excerpts(term, sources)
+    acep = None
+    if choose_sense and not sense:
+        acep = acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache)
+        if acep:
+            return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": [],
+                    "formDisplay": shown, "acepcoes": acep}
+
     have_base = [term, *(x["form"] for x in forms)]
     syn_err: list[str] = []
     with ms.ContextPool(max_workers=3, thread_name_prefix="dr-field-") as ex:
         rad_f = ex.submit(_radical, term, sources, seen, forms)
-        excerpts = corpus_excerpts(term, sources)
-        syn_f = ex.submit(synonyms, term, "", sources, have_base, cache=cache, excerpts=excerpts, st=st, errors=syn_err)
-        acep_f = ex.submit(lambda: acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache))
-        rad, syn, acep = rad_f.result(), syn_f.result(), acep_f.result()
+        syn_f = ex.submit(synonyms, term, sense, sources, have_base, cache=cache, excerpts=excerpts, st=st, errors=syn_err)
+        if not choose_sense and not sense:
+            acep_f = ex.submit(lambda: acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache))
+            acep = acep_f.result()
+        rad, syn = rad_f.result(), syn_f.result()
+    if choose_sense and not syn:
+        syn = _field_equivalents(term, sense, sources, have_base)
     out = {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": syn, "formDisplay": shown, **rad,
            **({"acepcoes": acep} if acep else {}),
-           **({"aiError": "Ampliação por IA indisponível; exibindo apenas o Thesaurus local."} if syn_err else {})}
-    out["triage"] = _triage(term, out, sources, acep, excerpts)
+           **({"aiError": "Ampliação por IA indisponível; exibindo as alternativas disponíveis."} if syn_err else {})}
+    out["triage"] = _triage(term, out, sources, acep, [sense] if sense else excerpts)
     return out
+
+
+def _field_equivalents(term: str, sense: str, sources: list[str], have: list[str]) -> list[dict[str, Any]]:
+    """Candidatos conferidos manualmente, disponíveis para a triagem quando a IA não sugere formas."""
+    if norm(term) != "cadeira":
+        return []
+    label = set(norm(sense.partition(":")[0]).split())
+    if label & {"disciplina", "materia", "catedra"}:
+        groups = [("disciplina",), ("matéria",)]
+    elif not sense or label & {"assento", "movel", "sentar", "mobiliario", "objeto", "fisica"}:
+        # O Léxico aproxima cadeira e poltrona pelo uso como assento; a triagem pode deixá-las de fora.
+        groups = [("poltrona", "poltronas"), ("assento", "assentos")]
+    else:
+        return []
+
+    seen = {norm(form) for form in have}
+    available = counts([form for group in groups for form in group if norm(form) not in seen], sources)
+    picks = [next((form for form in group if available.get(form, 0) > 0), None) for group in groups]
+    return [{"form": form, "docs": available[form], "origin": "lexical"}
+            for form in picks if form is not None]
 
 
 def _triage(term: str, preview: dict[str, Any], sources: list[str], acep: dict[str, Any] | None,

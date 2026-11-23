@@ -544,6 +544,8 @@ class FieldRequest(BaseModel):
     sources: list[str] = Field(default_factory=list, max_length=200)
     llmCache: bool = True
     ai: bool = True  # False: só o Thesaurus (rápido); a porteira pede os sinônimos da IA à parte
+    chooseSense: bool = False
+    sense: str = Field(default="", max_length=300)
     model: str = DEFAULTS["model"]  # o nível «rápido» (os sinônimos do conceito)
     effort: str = DEFAULTS["effort"]
 

@@ -314,6 +314,8 @@ Para cada trecho:
 1. "blocos" (0 a 3, do mais ao menos forte): em que bloco você poria o trecho, porque ele diz algo específico daquele
    aspecto SOBRE O CONCEITO. Lista vazia se não serve a nenhum. Catálogo (id: fronteira):
 {catalogo}
+   Se o trecho nomeia uma estrutura (técnica, protocolo ou classificação), priorize o bloco que explica o todo
+   e sua ligação com o conceito. Uma etapa, instrumento ou tipo é evidência da estrutura que a fonte lhe atribui.
 2. "tipo": o item que o trecho sustenta no bloco principal: "definicao" (diz o que é), "descricao" (como é, como
    funciona), "orientacao" (o que fazer, como aplicar), "interpretacao" (exige inferência além do que o trecho diz) ou
    "nenhum".

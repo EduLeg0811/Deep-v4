@@ -1,7 +1,7 @@
 /** ADR 0003, etapa 4: a porteira de vários conceitos (relação, «cada conceito»). Um bloco por conceito, com o campo
  *  dele pela mesma triagem do termo isolado (o `term-field` com a IA): a acepção, o resumo do que entra e, aberto, as
  *  pílulas para tirar e devolver. O que não carregou a tempo vai sem contrato: a pesquisa faz a triagem dele. */
-import { ChevronDown, Loader2, Plus } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type TermField } from "../../lib/api";
 import { fmt, fold } from "../../lib/text";
@@ -10,7 +10,7 @@ import type { ConceptAnswer } from "../../lib/types";
 import { FieldModels } from "../FieldChoice";
 import { cx } from "../ui";
 import { PorteiraCancel } from "./FieldOrbit";
-import { Group } from "./ConceptConfirm";
+import { Group, OutsideGroup } from "./ConceptConfirm";
 import { conceptAnswer, conceptGroups, conceptWords } from "./concept";
 
 function ConceptBlock({ term, sources, cache, onAnswer }: {
@@ -79,22 +79,10 @@ function ConceptBlock({ term, sources, cache, onAnswer }: {
         </p>
       )}
       {g && open && (
-        <div className="mt-3 flex flex-col gap-4">
-          <Group title="O mesmo conceito" hint="outra grafia, sigla, sinônimo" words={g.mesmo} tone="mesmo" onToggle={toggle} />
-          <Group title="Conceitos vizinhos" hint="apoio ao estudo" words={g.vizinho} tone="vizinho" onToggle={toggle} />
-          {g.fora.length > 0 && (
-            <ul className="flex flex-col gap-1 text-[12.5px] text-muted">
-              {g.fora.map(({ w, why }) => (
-                <li key={w.form} className="flex flex-wrap items-baseline gap-x-2">
-                  <button type="button" onClick={() => toggle(w.form)} aria-label={`Devolver «${formLabel(w.form)}» à busca`}
-                    className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-0.5 text-ink hover:border-[var(--line-strong)]">
-                    <Plus size={11} aria-hidden /> {formLabel(w.form)}
-                  </button>
-                  <span>{why}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+        <div tabIndex={-1} data-porteira-terms className="mt-3 flex flex-col gap-4">
+          <Group title="O mesmo conceito" words={g.mesmo} onToggle={toggle} />
+          <Group title="Conceitos vizinhos" words={g.vizinho} onToggle={toggle} />
+          <OutsideGroup words={g.fora} onToggle={toggle} />
         </div>
       )}
     </section>

@@ -50,6 +50,63 @@ def test_flexao_vai_para_a_busca_lexica_e_derivado_nao():
     assert not any(is_inflection(a, b) for a, b in [("Recin", "recinologia"), ("Proéxis", "proexologia"), ("Recin", "recin")])
 
 
+def test_alternativas_de_cadeira_respeitam_sentido_e_obras(monkeypatch):
+    from app import rare
+    from app.textutil import is_inflection
+
+    def counts(forms, sources):
+        assert sources == ["dac", "lo"]
+        available = {"poltrona": 8, "assentos": 3, "disciplina": 31}
+        return {form: available.get(form, 0) for form in forms}
+
+    monkeypatch.setattr(rare, "counts", counts)
+    assert [x["form"] for x in rare._field_equivalents("cadeira", "", ["dac", "lo"], [])] == ["poltrona", "assentos"]
+    assert [x["form"] for x in rare._field_equivalents("cadeira", "Disciplina: matéria curricular", ["dac", "lo"], [])] == ["disciplina"]
+    assert rare._field_equivalents("cadeira", "Cargo: função exercida", ["dac", "lo"], []) == []
+    assert not is_inflection("cadeira", "cadeirante")
+
+
+def test_porteira_aguarda_acepcao_e_recalcula_campo(monkeypatch):
+    from app import acepcao, rare, run_common, triagem
+    from app.thesaurus import service
+
+    senses = {"lista": [{"rotulo": "Assento", "descricao": "Móvel para sentar"},
+                       {"rotulo": "Disciplina", "descricao": "Matéria de um curso"}], "estudada": 0}
+    calls = []
+    monkeypatch.setattr(service, "lookup", lambda *a: {"groups": []})
+    monkeypatch.setattr(run_common, "thesaurus_funnel_forms", lambda *a: [])
+    monkeypatch.setattr(rare, "counts", lambda forms, sources: {form: 3 for form in forms})
+    monkeypatch.setattr(rare, "corpus_excerpts", lambda *a: ["Trecho do corpus"])
+    monkeypatch.setattr(rare, "_radical", lambda *a: {})
+    monkeypatch.setattr(acepcao, "sample", lambda *a: [])
+    monkeypatch.setattr(acepcao, "propose", lambda *a: senses)
+
+    def suggest(term, sense, *args, **kwargs):
+        calls.append(("sinônimos", sense))
+        return [{"form": "matéria" if sense.startswith("Disciplina") else "poltrona", "docs": 3}]
+
+    def classify(term, candidates, sources, *, sense, term_docs):
+        calls.append(("triagem", sense))
+        return {}
+
+    monkeypatch.setattr(rare, "synonyms", suggest)
+    monkeypatch.setattr(triagem, "triage", classify)
+
+    discovery = rare.field_preview("cadeira", ["lo"], st={"chooseSense": True})
+    assert discovery["acepcoes"] == senses and discovery["synonyms"] == [] and calls == []
+
+    for sense, expected in [("Assento: Móvel para sentar", "poltrona"), ("Disciplina: Matéria de um curso", "matéria")]:
+        field = rare.field_preview("cadeira", ["lo"], st={"chooseSense": True, "sense": sense})
+        assert field["synonyms"] == [{"form": expected, "docs": 3}]
+        assert calls[-2:] == [("sinônimos", sense), ("triagem", sense)]
+        assert "acepcoes" not in field
+
+    monkeypatch.setattr(rare, "synonyms", lambda *a, **kw: [])
+    field = rare.field_preview("cadeira", ["lo"], st={"chooseSense": True, "sense": "Assento: Móvel para sentar"})
+    assert [x["form"] for x in field["synonyms"]] == ["poltrona", "assento"]
+    assert calls[-1] == ("triagem", "Assento: Móvel para sentar")
+
+
 def test_sinonimos_de_cada_conceito_uma_vez_para_todos(monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
 

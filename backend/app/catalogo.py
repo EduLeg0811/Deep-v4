@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-VERSAO = "2026-11-17.1"
+VERSAO = "2026-11-22.2"
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,9 @@ BLOCOS: tuple[Bloco, ...] = (
           "O trecho atribui ao conceito uma propriedade, qualificador ou função que lhe é própria?",
           "características, propriedades e funções de {termo}"),
     Bloco("taxologia", "Taxologia", "Que tipos ele tem?",
-          "tipos, variantes, modalidades, graus e classificações do conceito. Conceitos vizinhos não são tipos → "
+          "tipos, variantes, modalidades, graus e classificações do conceito. Quando a fonte nomeia uma classificação "
+          "ou escala, use o nome como título e reúna no mesmo item o critério e os tipos documentados; "
+          "separe classificações diferentes. Conceitos vizinhos não são tipos → "
           "desambiguacao ou relacoes.",
           "O trecho distingue tipos, variantes, graus ou modalidades do conceito?",
           "tipos, modalidades e classificação de {termo}"),
@@ -82,10 +84,19 @@ BLOCOS: tuple[Bloco, ...] = (
           "O trecho liga o conceito a uma faculdade ou traço da consciência, dizendo se o conceito o exige, mobiliza, "
           "desenvolve ou compromete?",
           "faculdades e traços da consciência envolvidos em {termo}"),
-    Bloco("paratecnologia", "Paratecnologia", "Com que técnicas?",
-          "técnicas, procedimentos, exercícios e modos de aplicar o conceito.",
-          "O trecho descreve uma técnica ou procedimento ligado ao conceito?",
-          "técnicas e procedimentos para {termo}"),
+    Bloco("tecnicas_conscienciologia", "Técnicas da Conscienciologia", "Que técnicas nomeadas se ligam ao conceito?",
+          "técnicas, métodos e protocolos explicitamente nomeados no corpus conscienciológico e ligados ao conceito. Um item por "
+          "método, com o nome da fonte no título, o propósito, a relação com o conceito e, se documentadas, as etapas "
+          "ou os componentes no texto. Priorize a técnica em que o conceito dá nome, compõe ou executa o método. "
+          "Mera menção, instrumento genérico, característica, etapa avulsa ou modo de fazer sem nome não é uma técnica.",
+          "O trecho nomeia uma técnica da Conscienciologia e mostra como o conceito se liga a ela?",
+          "técnicas nomeadas da Conscienciologia que usam, ensinam ou incluem {termo}"),
+    Bloco("paratecnologia", "Paratecnologia", "Como se aplica na prática?",
+          "procedimentos, exercícios e modos de aplicar o conceito descritos no corpus. Uma técnica nomeada e as "
+          "etapas, componentes e instrumentos descritos como parte dela pertencem ao card Técnicas da Conscienciologia. "
+          "Características, condições e exemplos sem ação própria não viram procedimentos.",
+          "O trecho descreve um procedimento ou exercício aplicado ao conceito, independente de técnica nomeada?",
+          "procedimentos e exercícios para aplicar {termo}"),
     Bloco("exemplologia", "Exemplologia", "Em que casos aparece?",
           "casos, fatos, episódios, personalidades e situações concretas do conceito.",
           "O trecho traz um caso, fato ou situação concreta do conceito?",
@@ -130,6 +141,9 @@ _LIMITES: dict[str, tuple[int, int, str]] = {
     "parafatologia": (0, 30, ""),
     "atributologia": (0, 30, "relação: «exige», «mobiliza», «desenvolve» ou «compromete»"),
     "paratecnologia": (0, 20, ""),
+    "tecnicas_conscienciologia": (0, 20, "o papel do conceito em relação à técnica: «é a técnica», «finalidade», "
+                                 "«etapa ou componente», «instrumento» ou «condição de aplicação». "
+                                 "Use o papel principal e explique-o no texto"),
     "exemplologia": (0, 20, ""),
     "autopesquisa": (0, 15, ""),
     "terapeuticologia": (0, 20, ""),

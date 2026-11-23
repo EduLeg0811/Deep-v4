@@ -28,6 +28,7 @@ from .catalogo import POR_ID
 from .citations import verify
 from .rerank import _excerpt
 from .config import DEFAULTS, effort_for, usage_cost
+from .textutil import is_inflection, norm
 
 if TYPE_CHECKING:
     from .research import ResearchRun
@@ -48,6 +49,13 @@ log = logging.getLogger("deepresearch.bloco")
 TIPOS_ITEM = ("definicao", "descricao", "orientacao", "interpretacao")
 INTERPRETACAO_MAX = 2
 _CITE = re.compile(r"\[(T\d+)\]")
+TECNICAS = "tecnicas_conscienciologia"
+_TIPO_NOMEADO = {
+    TECNICAS: r"técnica|método|protocolo",
+    "taxologia": r"classificação|tipologia|taxonomia|escala",
+}
+_NOMEADOS = {bid: re.compile(rf"\*{{1,2}}((?:{terms})\s+[^*\n]{{3,110}})\*{{1,2}}", re.IGNORECASE)
+             for bid, terms in _TIPO_NOMEADO.items()}
 
 
 def on(st: dict[str, Any]) -> bool:  # noqa: ARG001 — mantido para quem pergunta
@@ -145,7 +153,7 @@ LOTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("dinamica", ("criteriologia", "efeitologia")),
     ("manifestacao", ("holossomatologia", "parafatologia")),
     ("consciencia", ("atributologia",)),
-    ("pratica", ("paratecnologia",)),
+    ("pratica", (TECNICAS, "paratecnologia")),
     ("casos", ("exemplologia", "autopesquisa")),
     ("valores", ("terapeuticologia", "cosmoeticologia", "interassistenciologia")),
     ("limites", ("taxologia", "desambiguacao", "antonimologia")),
@@ -174,10 +182,16 @@ Regras:
 - Até {itens} itens por bloco, do mais ao menos importante: o teto é limite, não meta. Vazio é melhor que fraco: sem
   nada próprio do bloco na base, devolva a lista vazia.
 - Um item não se repete em dois blocos.
+- Quando a fonte nomeia um todo (técnica, protocolo, classificação ou outra estrutura), identifique o todo
+  primeiro. Agrupe sob ele apenas as partes, etapas ou tipos que a fonte de fato lhe atribui. Preserve a ordem
+  da fonte quando ela for explícita. Não junte estruturas distintas só porque compartilham elementos.
+- Diga qual é o vínculo do conceito estudado com a entidade, e em que direção ele se dá. Distinga identidade,
+  finalidade, parte ou etapa, instrumento e condição. A presença no mesmo trecho não demonstra relação.
 - "sintese": só na definologia, a definição nuclear do conceito em um parágrafo (com [T#]); nos outros blocos, vazio."""
 
 
 ROTULOS_FECHADOS = {
+    TECNICAS: ("é a técnica", "finalidade", "etapa ou componente", "instrumento", "condição de aplicação"),
     "caracterologia": ("qualificador", "função"),
     "criteriologia": ("favorece", "exige", "impede"),
     "efeitologia": ("benefício", "prejuízo", "neutro"),
@@ -195,7 +209,7 @@ def _schema(ids: list[str], limit: int) -> dict[str, Any]:
         labels = ROTULOS_FECHADOS.get(bid)
         label = {"type": "string"}
         if labels or not POR_ID[bid].rotulo:
-            label["enum"] = ["", *(labels or ())]
+            label["enum"] = list(labels or ()) if bid == TECNICAS else ["", *(labels or ())]
         fields = {**it["properties"], "rotulo": label}
         summary = {"type": "string"} if bid == "definologia" else {"type": "string", "enum": [""]}
         blocks[bid] = {"type": "object", "additionalProperties": False, "required": ["itens", "sintese"],
@@ -284,6 +298,44 @@ def _trechos_da_acepcao(term: str, recorte: str, candidates: set[str], texts: di
             and a["probability"] >= 0.70}
 
 
+def _estruturas_nomeadas(bid: str, term: str, rows: list[dict[str, Any]], texts: dict[str, str]) -> dict[str, list[str]]:
+    """Preserva nomes explícitos mesmo quando a ficha marcou o trecho apenas como procedimento ou exemplo."""
+    found = {}
+    key = norm(term)
+    for row in rows:
+        cid = row.get("T")
+        if not cid or (row.get("rel") or 0) < REL_COMPLETA:
+            continue
+        names = []
+        for name in _NOMEADOS[bid].findall(texts.get(cid, "")):
+            label = norm(name)
+            direct = f" {key} " in f" {label} " or any(is_inflection(key, word) for word in label.split())
+            if direct or bid in (row.get("blocos") or []):
+                names.append(name.strip(" ,.;:"))
+        if names:
+            found[cid] = list(dict.fromkeys(names))
+    return found
+
+
+def _titulo_da_tecnica(it: dict[str, Any], texts: dict[str, str]) -> bool:
+    """A referência precisa conter o nome, e o título deve nomear um método, não uma etapa avulsa."""
+    name = norm(it["titulo"])
+    return name.startswith(("tecnica ", "metodo ", "protocolo ")) and _titulo_citado(it, texts)
+
+
+def _titulo_citado(it: dict[str, Any], texts: dict[str, str]) -> bool:
+    name = norm(it["titulo"])
+    return bool(name and any(f" {name} " in f" {norm(texts.get(cid, ''))} " for cid in it["citacoes"]))
+
+
+def cobertura_nomeada(slot: dict[str, Any], texts: dict[str, str]) -> None:
+    """Reconta os nomes cobertos pelos itens e citações que ainda permanecem no bloco."""
+    coverage = slot.get("meta", {}).get("coberturaNomeada")
+    if coverage is not None:
+        covered = {norm(it["titulo"]) for it in slot["itens"] if _titulo_citado(it, texts)}
+        coverage["pendentes"] = [name for name in coverage["esperadas"] if norm(name) not in covered]
+
+
 def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[str, str], st: dict[str, Any],
                 *, ids: list[str] | None = None, pertinente: bool = True, lente: str = "", nota: str = "",
                 workers: int = 4, bases_extra: dict[str, list[str]] | None = None,
@@ -301,6 +353,7 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
     if ids is None:
         ids = [b for b in planejador.plano(st)["blocos"] if b in LOTE_IDS]
     ids = [b for b in dict.fromkeys(ids) if b in POR_ID]
+    named = {b: _estruturas_nomeadas(b, term, rows, texts) for b in ids if b in _NOMEADOS}
     extra_bases = bases_relacionais(rows) if bases_extra is None else bases_extra
     recorte = acepcao.line(st).strip() if principal else ""
     recorte_rejeitou = 0
@@ -308,7 +361,9 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
         candidates = {r["T"] for r in rows if r.get("T") and (r.get("rel") or 0) >= REL_COMPLETA
                       and any(b in ids for b in r.get("blocos") or [])}
         candidates.update(cid for b, cids in extra_bases.items() if b in ids for cid in cids)
+        candidates.update(cid for entries in named.values() for cid in entries)
         allowed = _trechos_da_acepcao(term, recorte, candidates, texts)
+        named = {b: {cid: names for cid, names in entries.items() if cid in allowed} for b, entries in named.items()}
         recorte_rejeitou = len(candidates - allowed)
         rows = [r for r in rows if r.get("T") in allowed]
         extra_bases = {b: [cid for cid in cids if cid in allowed] for b, cids in extra_bases.items()}
@@ -316,6 +371,9 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
     for b, v in extra_bases.items():
         if b in ids and v:
             bases[b] = list(v)
+    for b, entries in named.items():
+        if entries:
+            bases[b] = list(dict.fromkeys([*entries, *bases.get(b, [])]))[:POR_ID[b].teto]
     pert = planejador.pertinencia(term, sense, bases, texts) if pertinente else {}
     model, effort = card_model("blocos", st)  # o papel das Seções
     if effort == DEFAULTS["effort"]:
@@ -338,7 +396,7 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
             if not bases.get(b):
                 motivo = "sem trechos confirmados na acepção estudada" if recorte else "sem base"
                 blocos[b] = {**_slot({}, b), "origens": ["novo"], "meta": {"lote": nome, "vazio": motivo}}
-            elif p is not None and p < planejador.PERT_MIN:
+            elif p is not None and p < planejador.PERT_MIN and not named.get(b):
                 blocos[b] = {**_slot({}, b), "base": bases[b], "origens": ["novo"],
                              "meta": {"lote": nome, "vazio": "não pertinente", "pertinencia": p}}
             else:
@@ -350,6 +408,10 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
             bl = POR_ID[b]
             lines = "\n".join(f"[{t}] {texts.get(t, '')}" for t in bases[b])
             foco = ((lentes or {}).get(b) or "").strip()  # a lente do Orquestrador para este bloco (1.6.003)
+            if b in named:
+                nomes = "; ".join(f"{name} [{cid}]" for cid in bases[b] for name in named[b].get(cid, []))
+                if nomes:
+                    foco += f" Estruturas explicitamente nomeadas a examinar primeiro: {nomes}."
             parts.append(f"BLOCO {b} — {bl.responde} Fronteira: {bl.fronteira}"
                          + (f" Rótulo: {bl.rotulo}." if bl.rotulo else "")
                          + (f" Nesta pesquisa: {foco}" if foco else "") + f"\nBASE DO BLOCO:\n{lines}")
@@ -367,6 +429,7 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
             valid = set(bases[b])
             labels = ROTULOS_FECHADOS.get(b)
             its = []
+            seen_titles = set()
             for raw_item in got.get("itens") or []:
                 label = str(raw_item.get("rotulo") or "").strip()
                 if not POR_ID[b].rotulo or (labels and label not in labels):
@@ -374,6 +437,11 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
                 parsed = item(raw_item.get("titulo"), raw_item.get("texto"), str(raw_item.get("tipo")),
                               "novo", valid, label)
                 if parsed:
+                    if b == TECNICAS:
+                        title = norm(parsed["titulo"])
+                        if not label or title in seen_titles or not _titulo_da_tecnica(parsed, texts):
+                            continue
+                        seen_titles.add(title)
                     its.append(parsed)
             interp = [x for x in its if x["tipo"] == "interpretacao"][INTERPRETACAO_MAX:]
             its = [x for x in its if x not in interp][:limit]
@@ -403,11 +471,34 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
         with ms.ContextPool(max(1, workers)) as pool:
             list(pool.map(lambda kv: lote(*kv), rest))
     vazios = [b for b, v in blocos.items() if not v.get("itens") and not v.get("meta", {}).get("vazio")
-              and len(bases.get(b) or []) >= REFAZ_VAZIO]
+              and len(bases.get(b) or []) >= REFAZ_VAZIO and not named.get(b)]
     for b in vazios:  # uma segunda chance, sozinho: a base tem trechos que a ficha marcou para ele
         lote(f"de novo:{b}", (b,), f"\n\nATENÇÃO: a base deste bloco tem {len(bases[b])} trechos que um avaliador "
                                    "marcou como próprios dele; liste o que eles dizem deste aspecto sobre o conceito.")
         blocos[b].setdefault("meta", {})["deNovo"] = True
+    for b, entries in named.items():
+        saved = blocos.get(b)
+        if not entries or (saved and saved["meta"].get("vazio")):
+            continue
+        original = (saved or {}).get("itens") or []
+        expected = {norm(name): name for cid in bases[b] for name in entries.get(cid, [])}
+        present = {norm(it["titulo"]) for it in original if _titulo_citado(it, texts)}
+        missing = {key: name for key, name in expected.items() if key not in present}
+        if missing:
+            lote(f"de novo:{b}", (b,),
+                 "\n\nATENÇÃO: examine só estes nomes ainda não redigidos e cite a relação com o conceito quando "
+                 f"estiver documentada: {'; '.join(missing.values())}. Use o nome da fonte como título e inclua "
+                 "as partes documentadas no mesmo item.")
+            recovered = {norm(it["titulo"]): it for it in (blocos.get(b) or {}).get("itens", [])
+                         if norm(it["titulo"]) in missing and _titulo_citado(it, texts)}
+            saved = saved or blocos.get(b)
+            if saved:
+                saved["itens"] = [*recovered.values(), *(it for it in original if norm(it["titulo"]) not in recovered)][:limit]
+                saved["meta"]["deNovo"] = True
+                blocos[b] = saved
+        if saved:
+            saved["meta"]["coberturaNomeada"] = {"esperadas": list(expected.values())}
+            cobertura_nomeada(saved, texts)
     tok = {k: sum(int(t.get(k) or 0) for t in trace)
            for k in ("inputTokens", "cachedTokens", "cacheWriteTokens", "outputTokens")}
     return {"blocos": blocos, "stats": {"lotes": sum(1 for _ in trace), "falhas": falhas, "modelo": model,

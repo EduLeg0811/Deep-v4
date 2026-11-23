@@ -4,12 +4,13 @@
  *  o realce ligado; as listas completas (porteira/FieldOrbit) abrem no canto dela: três anéis em volta do termo-cabeça — as flexões e variantes (o núcleo, somado por OU), a Família Léxica
  *  (prefixados, sufixados e compostos; apoio no funil) e o Campo Semântico (sinônimos de outros radicais; apoio). Cada
  *  palavra, ou o anel inteiro, entra ou sai da busca. 1.5.038: sem a porteira em Auto e sem os três passos. */
-import { motion } from "motion/react";
+import { Search } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { api, type TermField } from "../lib/api";
 import { fold } from "../lib/text";
 import type { ConceptAnswer } from "../lib/types";
-import { FieldOrbit, fieldTotals, isNoisy, OrbitFigure, PorteiraCancel, type Layer, type OrbWord, type Step } from "./porteira/FieldOrbit";
+import { fieldTotals, isNoisy, OrbitFigure, PorteiraCancel, type Layer, type OrbWord, type Step } from "./porteira/FieldOrbit";
 import { ConceptConfirm } from "./porteira/ConceptConfirm";
 import { conceptGroups, triageOff, type Triage } from "./porteira/concept";
 
@@ -107,6 +108,7 @@ interface OrbitSnapshot {
   rad: { forms: TermField["forms"]; root: string } | null;
   aiError: string | null;
   offSet: Set<string>;
+  overrides: Map<string, boolean>;
   autoCut: Set<string>;
   tri: Triage | null;
 }
@@ -127,29 +129,39 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   const [aiTry, setAiTry] = useState(0);
   // fora da busca: o que foi tirado (1.4.161: os sinônimos começam dentro, mas só o passo «campo ampliado» os lê)
   const [offSet, setOffSet] = useState<Set<string>>(() => initSnap?.offSet ?? new Set());
+  const [overrides, setOverrides] = useState<Map<string, boolean>>(() => initSnap?.overrides ?? new Map());
   // as formas que o corte automático do ruído já tirou da busca (uma vez cada: a pessoa pode devolvê-las)
   const [autoCut, setAutoCut] = useState<Set<string>>(() => (initSnap?.autoCut ? new Set(initSnap.autoCut) : new Set()));
   // 1.5.035 (ADR 0003): a triagem dos candidatos, que vem com a chamada da IA
   const [tri, setTri] = useState<Triage | null>(() => initSnap?.tri ?? null);
 
   useEffect(() => {
-    store?.current.set(cacheKey, { thes, syn, acep, acepPick, rad, aiError, offSet, autoCut, tri });
-  }, [store, cacheKey, thes, syn, acep, acepPick, rad, aiError, offSet, autoCut, tri]);
+    store?.current.set(cacheKey, { thes, syn, acep, acepPick, rad, aiError, offSet, overrides, autoCut, tri });
+  }, [store, cacheKey, thes, syn, acep, acepPick, rad, aiError, offSet, overrides, autoCut, tri]);
 
   useEffect(() => {
-    if (thes && (syn || aiError)) return;
+    if (thes) return;
     let live = true;
     const ids = key ? key.split(",") : [];
-    if (!thes) {
-      api.termField(term, ids, cache, false)
-        .then((r) => live && setThes(r))
-        .catch(() => live && setThes({ term, docs: 0, forms: [], synonyms: [] }));
-    }
-    if (!syn && !aiError) {
-      api.termField(term, ids, cache, true, models).then((r) => {
+    api.termField(term, ids, cache, false)
+      .then((r) => live && setThes(r))
+      .catch(() => live && setThes({ term, docs: 0, forms: [], synonyms: [] }));
+    return () => { live = false; };
+  }, [term, key, cache, thes]);
+
+  const selected = acepPick == null ? undefined : acep?.lista[acepPick];
+  const sense = selected ? `${selected.rotulo}: ${selected.descricao}` : undefined;
+  useEffect(() => {
+    if (syn || aiError || (acep && !sense)) return;
+    let live = true;
+    const ids = key ? key.split(",") : [];
+    api.termField(term, ids, cache, true, models, { chooseSense: true, sense }).then((r) => {
         if (!live) return;
+        if (r.acepcoes) {
+          setAcep(r.acepcoes);
+          return;
+        }
         setSyn(r.synonyms);
-        setAcep(r.acepcoes ?? null);
         setAiError(r.aiError ?? null);
         const forms = r.forms.filter((x) => x.layer === "radical");
         setRad({ forms, root: r.radical?.rootDisplay ?? "" });
@@ -158,18 +170,27 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
         // o trecho); sem ela, o de outro sentido ou não conferido, como antes
         const outside = r.triage ? triageOff(r.triage)
           : forms.filter((x) => x.sense !== "same").map((x) => fold(x.form));
-        if (outside.length) setOffSet((s) => new Set([...s, ...outside]));
+        if (outside.length) setOffSet((s) => new Set([...s, ...outside.filter((k) => !overrides.has(k))]));
       }).catch(() => {
         if (!live) return;
         setSyn([]);
         setRad((prev) => prev ?? { forms: [], root: "" });
         setAiError("Ampliação por IA indisponível; exibindo apenas o Thesaurus local.");
       });
-    }
     return () => { live = false; };
-  }, [term, key, cache, models, aiTry, thes, syn, aiError]);
+  }, [term, key, cache, models, aiTry, syn, aiError, acep, sense, overrides]);
 
   const retryAi = () => { setAiError(null); setSyn(null); setAiTry((n) => n + 1); };
+  const pickSense = (i: number) => {
+    if (i === acepPick) return;
+    setAcepPick(i);
+    setSyn(null);
+    setAiError(null);
+    setRad(null);
+    setTri(null);
+    setAutoCut(new Set());
+    setOffSet(new Set([...overrides].filter(([, isOff]) => isOff).map(([k]) => k)));
+  };
 
   // cada forma num anel só (o de dentro vence) e nunca o próprio termo
   const seen = new Set([fold(term)]);
@@ -200,11 +221,11 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   }));
   ring("infl", [...forms.filter((x) => x.layer === "nucleo")]);
   ring("fam", [...forms.filter((x) => x.layer === "familia"), ...extras.map((x) => ({ form: x, docs: null, origin: "glossary" })), ...radFam]);
-  ring("syn", [...forms.filter((x) => x.layer === "vizinhanca"), ...(syn ?? []).map((x) => ({ ...x, origin: "ia" }))]);
+  ring("syn", [...forms.filter((x) => x.layer === "vizinhanca"), ...(syn ?? []).map((x) => ({ ...x, origin: x.origin ?? "ia" }))]);
 
   // Formas detectadas como possível ruído já iniciam cortadas da busca (uma vez por forma; o usuário pode habilitar)
   const noisyPending = thes
-    ? words.filter((w) => w.layer !== "infl" && !autoCut.has(fold(w.form)) && isNoisy(w.docs, thes.docs))
+    ? words.filter((w) => w.layer !== "infl" && !autoCut.has(fold(w.form)) && !overrides.has(fold(w.form)) && isNoisy(w.docs, thes.docs))
         .map((w) => fold(w.form))
     : [];
   if (noisyPending.length) {
@@ -214,18 +235,26 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   }
 
   const off = offSet;
-  const toggle = (f: string) => setOffSet((s) => { const n = new Set(s); const k = fold(f); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const setExcluded = (keys: string[], isOff: boolean) => {
+    setOverrides((s) => new Map([...s, ...keys.map((k) => [k, isOff] as const)]));
+    setOffSet((s) => {
+      const next = new Set(s);
+      keys.forEach((k) => isOff ? next.add(k) : next.delete(k));
+      return next;
+    });
+  };
+  const toggle = (f: string) => setExcluded([fold(f)], !off.has(fold(f)));
   // o anel inteiro: todo na busca → sai todo; senão, entra todo
   const toggleRing = (l: Layer) => {
     const ks = words.filter((w) => w.layer === l).map((w) => fold(w.form));
     const allOn = ks.every((k) => !off.has(k));
-    setOffSet((s) => { const n = new Set(s); ks.forEach((k) => (allOn ? n.add(k) : n.delete(k))); return n; });
+    setExcluded(ks, allOn);
   };
   const isOn = (w: OrbWord) => !off.has(fold(w.form));
   const famOn = words.filter((w) => w.layer === "fam" && isOn(w));
   // a acepção: a proposta da IA até a pessoa escolher outra
   const acepIdx = acepPick ?? acep?.estudada ?? 0;
-  const acepAnswer = acep ? { acepcao: `${acep.lista[acepIdx].rotulo}: ${acep.lista[acepIdx].descricao}`,
+  const acepAnswer = acep && sense ? { acepcao: sense,
     acepcaoOutras: acep.lista.filter((_, i) => i !== acepIdx).map((x) => x.rotulo) } : {};
   const answer = (step: Step): FieldAnswer => ({ ...answerOf(step), ...acepAnswer });
   const answerOf = (step: Step): FieldAnswer => {
@@ -240,7 +269,7 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   };
   // as formas do núcleo que são só flexões do termo (a tela da ideia não as mostra)
   const inflections = new Set(forms.filter((x) => x.layer === "nucleo" && x.inflection).map((x) => fold(x.form)));
-  return { thes, syn, aiError, retryAi, words, off, toggle, toggleRing, answer, famOn: famOn.length, acep, acepIdx, setAcepPick,
+  return { thes, syn, aiError, retryAi, words, off, toggle, toggleRing, answer, acep, acepIdx, acepPick, pickSense,
     root: rad?.root ?? "", tri, inflections, autoCut };
 }
 
@@ -279,46 +308,96 @@ function Orbit({ term, sources, cache, extras, store, step, onStep, onFocusHead,
   step: Step; onStep: (s: Step) => void; onFocusHead?: (f: string) => void; familyMax?: number; onAnswer: (a: FieldAnswer) => void; above?: ReactNode;
 }) {
   const f = useOrbit(term, sources, cache, extras, store, familyMax);
-  const [view, setView] = useState<"resumo" | "campo">("resumo");
+  const cancel = useContext(PorteiraCancel);
+  const reduceMotion = useReducedMotion();
   const [hover, setHover] = useState<string | null>(null);
-  // o termo com mais de uma acepção no corpus: a que a pesquisa estuda (a da IA, até a pessoa escolher outra)
-  const acepRow = f.acep && step !== "literal" && (
-    <div className="mb-5 flex flex-wrap items-center justify-center gap-1.5 text-[13px]">
-      <span className="mr-1 text-muted">Acepção estudada:</span>
-      {f.acep.lista.map((x, i) => (
-        <button key={x.rotulo} type="button" title={x.descricao} onClick={() => f.setAcepPick(i)} aria-pressed={i === f.acepIdx}
-          className={`rounded-full border px-2.5 py-0.5 ${i === f.acepIdx
-            ? "border-[var(--tone-bd)] bg-[var(--tone-bg)] font-semibold text-[var(--tone)]" : "border-line text-muted hover:text-ink"}`}>
-          {x.rotulo}
-        </button>
-      ))}
-      <span className="basis-full text-center text-[12px] text-muted">{f.acep.lista[f.acepIdx].descricao}</span>
-    </div>
-  );
-  if (view === "resumo") {
+  const [editingSense, setEditingSense] = useState(false);
+  const [draftSense, setDraftSense] = useState<number | null>(null);
+  if (f.acep && (f.acepPick == null || editingSense)) {
+    const draft = draftSense ?? f.acepIdx;
     return (
-      <ConceptConfirm term={term} termDocs={f.thes?.docs} step={step} onStep={onStep}
-        groups={conceptGroups(f.words, f.off, f.tri, f.inflections, f.autoCut)} onToggle={f.toggle}
-        onConfirm={() => onAnswer(f.answer(step))} onShowField={() => setView("campo")}
-        loading={!f.thes} checking={!f.syn && !f.aiError} aiError={f.aiError} onRetryAi={f.retryAi} above={<>{above}{acepRow}</>}
-        hover={hover} onHover={setHover} total={fieldTotals(f.words, f.off, f.thes?.docs, step, familyMax)}
-        figure={<OrbitFigure term={term} words={f.words} step={step} off={f.off} onToggle={f.toggle} onRing={f.toggleRing}
-          loading={!f.thes} loadingFam={!f.syn && !f.aiError} loadingSyn={!f.syn && !f.aiError} famCap={familyMax}
-          hover={hover} onHover={setHover} />} />
+      <form className="w-full max-w-lg" onSubmit={(event) => {
+        event.preventDefault();
+        f.pickSense(draft);
+        setEditingSense(false);
+        setDraftSense(null);
+      }}>
+        {above}
+        <fieldset>
+          <legend className="mb-3 text-lg font-medium text-ink">Em que sentido você quer estudar «{term}»?</legend>
+          <div className="divide-y divide-line border-y border-line">
+            {f.acep.lista.map(({ rotulo, descricao }, i) => (
+              <label key={rotulo} className="flex cursor-pointer items-start gap-3 px-2 py-3 hover:bg-surface">
+                <input type="radio" name="study-sense" checked={draft === i} onChange={() => setDraftSense(i)}
+                  className="mt-1 shrink-0 accent-current" />
+                <span>
+                  <span className="block font-medium text-ink">{rotulo}</span>
+                  <span className="block text-[13px] leading-snug text-muted">{descricao}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+          {editingSense && (
+            <button type="button" onClick={() => { setEditingSense(false); setDraftSense(null); }}
+              className="text-[13px] text-muted underline-offset-2 hover:underline">Voltar à revisão</button>
+          )}
+          {!editingSense && cancel && <button type="button" onClick={cancel}
+            className="text-[13px] text-muted underline-offset-2 hover:underline">Cancelar</button>}
+          <button type="submit" className="rounded-full bg-ink px-5 py-2 text-[13px] font-medium text-paper">
+            Revisar termos da busca
+          </button>
+        </div>
+      </form>
     );
   }
+
+  if (!f.syn && !f.aiError) {
+    return (
+      <div className="grid w-full max-w-lg gap-4 text-center">
+        {above}
+        <div role="status" className="grid justify-items-center gap-3">
+          <div aria-hidden className="grid size-12 place-items-center rounded-2xl border border-line bg-surface text-ink-soft">
+            <Search size={21} strokeWidth={1.6} />
+          </div>
+          <p className="text-[14px] font-medium text-ink-soft">
+            {f.acep ? `Buscando sinônimos e equivalentes para «${f.acep.lista[f.acepIdx].rotulo}»…`
+              : `Identificando os sentidos de «${term}» no corpus…`}
+          </p>
+          <div aria-hidden className="h-1 w-28 overflow-hidden rounded-full bg-line">
+            <motion.div className="h-full w-1/3 rounded-full bg-ink-soft"
+              initial={false}
+              animate={reduceMotion ? { x: "100%" } : { x: ["-100%", "300%"] }}
+              transition={reduceMotion ? { duration: 0 } : { duration: 1.65, repeat: Infinity, ease: "easeInOut" }} />
+          </div>
+        </div>
+        <div className="flex justify-center gap-4 text-[13px]">
+          {cancel && <button type="button" onClick={cancel} className="text-muted hover:text-ink">Cancelar</button>}
+          {f.acep && <button type="button" onClick={() => setEditingSense(true)}
+            className="text-ink underline underline-offset-2">Alterar sentido</button>}
+        </div>
+      </div>
+    );
+  }
+
+  const acepRow = f.acep && step !== "literal" && (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-y border-line py-2 text-[13px]">
+      <p className="min-w-0 wrap-anywhere"><span className="text-muted">Sentido estudado</span> <strong>{f.acep.lista[f.acepIdx].rotulo}</strong></p>
+      <button type="button" onClick={() => setEditingSense(true)}
+        className="text-[12px] text-ink underline underline-offset-2">Alterar sentido</button>
+    </div>
+  );
+  const { fora } = conceptGroups(f.words, f.off, f.tri, f.inflections, f.autoCut);
   return (
-    <FieldOrbit term={term} words={f.words} termDocs={f.thes?.docs} loading={!f.thes} loadingFam={!f.syn && !f.aiError} loadingSyn={!f.syn && !f.aiError}
-      aiError={f.aiError} onRetryAi={f.retryAi} onFocusHead={onFocusHead}
-      step={step} onConfirm={() => onAnswer(f.answer(step))} off={f.off} onToggle={f.toggle}
-      onRing={f.toggleRing}
-      notes={famNote(f.famOn, f.root, familyMax)} familyMax={familyMax}
-      above={<>{above}{acepRow}
-        <p className="mb-4 text-center text-[12.5px]">
-          <button type="button" onClick={() => setView("resumo")}
-            className="text-muted underline decoration-[var(--line-strong)] underline-offset-2 hover:text-ink">voltar ao resumo</button>
-        </p>
-      </>} />
+    <ConceptConfirm term={term} termDocs={f.thes?.docs} step={step} onStep={onStep}
+      words={f.words} off={f.off} outside={fora} onToggle={f.toggle} onFocusHead={onFocusHead}
+      onConfirm={() => onAnswer(f.answer(step))}
+      loading={!f.thes} checking={!f.syn && !f.aiError} aiError={f.aiError} onRetryAi={f.retryAi} above={above} sense={acepRow}
+      hover={hover} onHover={setHover} total={fieldTotals(f.words, f.off, f.thes?.docs, step, familyMax)}
+      figure={<OrbitFigure term={term} words={f.words} step={step} off={f.off} onToggle={f.toggle} onRing={f.toggleRing}
+        loading={!f.thes} loadingFam={!f.syn && !f.aiError} loadingSyn={!f.syn && !f.aiError} famCap={familyMax}
+        hover={hover} onHover={setHover} />} />
   );
 }
 
@@ -330,8 +409,8 @@ export function PorteiraShell({ heading, label, onCancel, children }: { heading:
   return (
     <motion.div ref={ref} tabIndex={-1} onKeyDown={onKey} role="dialog" aria-label={label}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
-      className="mx-auto flex min-h-full max-w-6xl flex-col items-center justify-center px-4 py-14 outline-none sm:px-8">
-      <h1 className="mb-8 text-center font-serif text-[2rem] leading-tight font-medium tracking-tight">{heading}</h1>
+      className="mx-auto flex min-h-full max-w-6xl flex-col items-center justify-center px-4 py-8 outline-none sm:px-8 sm:py-14">
+      <h1 className="mb-6 text-center font-serif text-[1.75rem] leading-tight font-medium tracking-tight sm:mb-8 sm:text-[2rem]">{heading}</h1>
       <PorteiraCancel.Provider value={onCancel}>{children}</PorteiraCancel.Provider>
     </motion.div>
   );

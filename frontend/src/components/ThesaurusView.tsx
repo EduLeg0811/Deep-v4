@@ -1,4 +1,3 @@
-import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
@@ -68,20 +67,13 @@ export function ThesaurusView({ terms, preloaded, scope = [], allSources = [], e
   const totalSources = allSources.length;
   const labels = useMemo(() => Object.fromEntries(allSources.map((s) => [s.indexId, s.label])), [allSources]);
   // obras escolhidas nos Ajustes (todas ou nenhuma marcada = corpus inteiro, sem alternância)
-  const picked = pickedOf(scope, totalSources);
-  const [wide, setWide] = useState(false);
-  const sources = wide ? [] : picked;
-  const original = terms[0] ?? "";
-  const [query, setQuery] = useState(original);
-  const [draft, setDraft] = useState(original);
-  if (preloaded?.expand && !wide) CACHE.set(cacheKey(original, picked, relatedLimit), preloaded.expand);
-  const key = terms.join(String.fromCharCode(1));
-  const [seenKey, setSeenKey] = useState(key);
-  if (seenKey !== key) { setSeenKey(key); setQuery(original); setDraft(original); }  // outra pesquisa: volta à consulta dela
+  const sources = pickedOf(scope, totalSources);
+  const query = terms[0] ?? "";
+  const key = cacheKey(query, sources, relatedLimit);
+  if (preloaded?.expand) CACHE.set(key, preloaded.expand);
   // já calculado (vindo com a pesquisa ou no cache): sem recarregar
-  const ready = preloaded?.expand && !wide && query === original
-    ? preloaded.expand : CACHE.get(cacheKey(query, sources, relatedLimit));
-  const fetched = useFetch(ready ? null : cacheKey(query, sources, relatedLimit), () => fetchExpand(query, sources, relatedLimit));
+  const ready = preloaded?.expand ?? CACHE.get(key);
+  const fetched = useFetch(ready ? null : key, () => fetchExpand(query, sources, relatedLimit));
   const data = ready ?? fetched.data;
   const error = ready ? null : fetched.error;
 
@@ -99,7 +91,7 @@ export function ThesaurusView({ terms, preloaded, scope = [], allSources = [], e
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!data, prefetchKey, wide]);
+  }, [!!data, prefetchKey, key]);
 
   const known = data?.available ? (data.concepts ?? []).filter((c) => c.known) : [];
   const bridges = onBridge ? new Set(commonTerms(known).map((b) => b.term)) : undefined;
@@ -112,28 +104,6 @@ export function ThesaurusView({ terms, preloaded, scope = [], allSources = [], e
 
   return (
     <div className="space-y-5">
-      <form
-        className="card-3d flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface px-3 py-2"
-        onSubmit={(e) => { e.preventDefault(); if (draft.trim()) setQuery(draft.trim()); }}
-      >
-        <Search size={15} className="text-muted" />
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Explorar outro termo ou consulta (ex.: ev e tenepes)"
-          aria-label="Explorar outro termo ou consulta"
-          className="min-w-[14rem] flex-1 bg-transparent py-1 text-sm outline-none placeholder:text-muted"
-        />
-        {query !== original && (
-          <button type="button" onClick={() => { setQuery(original); setDraft(original); }} className="text-xs text-clay underline">
-            voltar a «{original}»
-          </button>
-        )}
-        <button type="submit" className="rounded-xl bg-clay px-3 py-1.5 text-sm font-medium text-white hover:brightness-105">
-          Explorar
-        </button>
-      </form>
-
       {error && <p className="text-sm text-muted">Não foi possível consultar o tesauro: {error}</p>}
       {!data && !error && <p className="text-sm text-muted">Consultando o tesauro e calculando as relações…</p>}
       {data && !data.available && (
@@ -142,14 +112,7 @@ export function ThesaurusView({ terms, preloaded, scope = [], allSources = [], e
           (com o MainServer no ar) e recarregue esta aba.
         </p>
       )}
-      {!!picked.length && !!known.length && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          <ScopeBadge sources={sources} labels={labels} />
-          <button type="button" onClick={() => setWide((w) => !w)} className="text-clay underline">
-            {wide ? "usar só as obras selecionadas" : "usar o corpus inteiro"}
-          </button>
-        </div>
-      )}
+      {!!known.length && <ScopeBadge sources={sources} labels={labels} />}
 
       {/* painel de leitura: o painel lateral padrão das abas, sempre visível aqui (a largura de antes fica valendo) */}
       <SidePanelLayout storageKey="dr.thesaurusReadWidth" label="painel de leitura"

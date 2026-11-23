@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { FieldOrbit, type OrbWord, type Step } from "./FieldOrbit";
+import { ConceptConfirm, OutsideGroup } from "./ConceptConfirm";
+import { FieldOrbit, OrbitFigure, type OrbWord, type Step } from "./FieldOrbit";
 
 const WORDS: OrbWord[] = [
   { form: "ofiexs", docs: 5, layer: "infl", origin: "thesaurus" },
@@ -31,6 +32,16 @@ function renderOrbit(
 }
 
 describe("FieldOrbit", () => {
+  it("mostra os termos no gráfico sem contagens, mesmo com realce", () => {
+    const html = renderToStaticMarkup(
+      <OrbitFigure term="ofiex" words={WORDS} step="literal" off={new Set()} hover="ofiexs"
+        onToggle={vi.fn()} onRing={vi.fn()} loading={false} loadingSyn={false} />,
+    );
+    expect(html).toContain(">ofiex</tspan>");
+    expect(html).toContain(">ofiexs</text>");
+    expect(html).not.toMatch(/parágrafos|Sem contagem|¶/);
+  });
+
   it("1.5.038: sem o seletor de passos; o texto e o botão seguem a chave do resumo", () => {
     const htmlLiteral = renderOrbit("literal");
     expect(htmlLiteral).toContain("Só o termo: «ofiex», as flexões e eventuais siglas.");
@@ -94,5 +105,45 @@ describe("FieldOrbit", () => {
     expect(htmlCut).toContain("Possível ruído (já cortado da busca):");
     expect(htmlCut).toContain("Habilitar «intercambialidade»");
     expect(htmlCut).not.toContain("Tirar «intercambialidade»");
+  });
+});
+
+describe("Resumo da porteira", () => {
+  it("omite a seção de sinônimos no modo só o termo", () => {
+    const html = renderToStaticMarkup(
+      <ConceptConfirm term="ofiex" termDocs={12} step="literal" onStep={vi.fn()}
+        words={WORDS} off={new Set()} outside={[]} onToggle={vi.fn()}
+        onConfirm={vi.fn()} loading={false} checking={false} />,
+    );
+    expect(html).toContain("Flexões e variantes");
+    expect(html).not.toContain("Sinônimos e equivalentes");
+    expect(html).not.toContain(WORDS[2].form);
+  });
+
+  it("mostra a contagem do termo principal e os excluídos com estado e contagem", () => {
+    const html = renderToStaticMarkup(
+      <ConceptConfirm term="ofiex" termDocs={12} step="amplo" onStep={vi.fn()}
+        words={WORDS} off={new Set(["intercambialidade"])} outside={[{ w: WORDS[2], why: "tirado por você" }]}
+        onToggle={vi.fn()} onConfirm={vi.fn()} loading={false} checking={false} />,
+    );
+    expect(html).toContain("Termo central");
+    expect(html).toContain(">12</span>");
+    expect(html).toContain("Sempre na busca");
+    expect(html).toContain("Sinônimos e equivalentes");
+    expect(html).not.toContain("Ver campo completo");
+    expect(html).toContain('aria-pressed="true" data-porteira-term="ofiexs" aria-label="ofiexs, 5 parágrafos, na busca"');
+    expect(html).toContain('aria-pressed="false" data-porteira-term="intercambialidade" aria-label="intercambialidade, 300 parágrafos, fora da busca"');
+  });
+
+  it("distingue zero de contagem desconhecida e oferece expansão a partir de cinco termos", () => {
+    const words = Array.from({ length: 6 }, (_, i) => ({
+      w: { ...WORDS[2], form: `alternativa-${i}`, docs: i === 1 ? undefined : i }, why: "tirado por você",
+    }));
+    const html = renderToStaticMarkup(<OutsideGroup words={words} onToggle={vi.fn()} />);
+    expect(html).toContain("alternativa-0, 0 parágrafos, fora da busca");
+    expect(html).toContain("alternativa-1, contagem indisponível, fora da busca");
+    expect(html).toContain("alternativa-4");
+    expect(html).not.toContain("alternativa-5");
+    expect(html).toContain("Ver todos os 6");
   });
 });

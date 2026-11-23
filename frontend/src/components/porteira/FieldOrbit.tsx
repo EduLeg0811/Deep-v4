@@ -1,7 +1,7 @@
 /** Porteira em órbitas: um diagrama só (1.4.161), que se abre em três passos — Termo literal (o termo e as flexões,
  *  em cinza), Família Léxica (+ derivados do mesmo radical: prefixados, sufixados e compostos, em verde) e Campo
- *  Semântico (+ sinônimos e equivalentes de mesmo sentido, inclusive de outros radicais, em lilás). Cada palavra é uma
- *  pastilha do tamanho dos parágrafos dela (a de contorno tracejado veio da IA); tocar numa palavra a tira da busca.
+ *  Semântico (+ sinônimos e equivalentes de mesmo sentido, inclusive de outros radicais, em lilás).
+ *  Tocar numa pastilha inclui ou retira a palavra da busca.
  *  O passo se escolhe no seletor (ou nas setas), e Enter começa a pesquisa. */
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Loader2 } from "lucide-react";
@@ -109,10 +109,9 @@ const Num = ({ children, title }: { children: ReactNode; title?: string }) => (
 const INK = { infl: "var(--orb-infl)", fam: "var(--orb-fam-ink)", syn: "var(--orb-syn-ink)" } as const;
 const EDGE = { infl: "var(--orb-infl-ring)", fam: "var(--orb-fam)", syn: "var(--orb-syn)" } as const;
 
-/** Uma palavra do campo: a pastilha (contorno na cor da camada; tracejado, se veio da IA) e o texto. Tirada da busca,
- *  ela se afasta da órbita e esmaece; `lit`: realçada (o mouse nela ou na pílula do resumo). */
-function Word({ p, off, onToggle, delay, lit, onHover, gid }: {
-  p: Placed; off: boolean; onToggle: () => void; delay: number; lit?: boolean; onHover?: (f: string | null) => void; gid: string;
+/** A pastilha fica na mesma posição ao entrar ou sair da busca. */
+function Word({ p, off, onToggle, lit, onHover }: {
+  p: Placed; off: boolean; onToggle: () => void; lit?: boolean; onHover?: (f: string | null) => void;
 }) {
   const reduce = useReducedMotion();
   const key = (e: KeyboardEvent) => {
@@ -121,32 +120,22 @@ function Word({ p, off, onToggle, delay, lit, onHover, gid }: {
   const tw = formLabel(p.w.form).length * p.size * CHAR;
   const h = p.size + 9;
   const ia = p.w.origin === "ia" || p.w.origin.startsWith("radical-");  // a IA e o radical não conferido: tracejados
-  const [arrived, setArrived] = useState(false);  // o atraso em cascata só na chegada; depois, a resposta é imediata
-  const d = Math.hypot(p.x, p.y) || 1;
-  const drift = reduce ? 0 : 14;  // o deslocamento para fora quando sai da busca
   return (
     <motion.g role="checkbox" aria-checked={!off} tabIndex={0} onKeyDown={key}
-      aria-label={`${formLabel(p.w.form)}, ${LAYER_PT[p.w.layer]}${originNote(p.w).replace(" · ", ", ")}${p.w.docs != null ? `, ${fmt(p.w.docs)} parágrafos` : ""}, ${off ? "fora da busca" : "na busca"}`}
+      aria-label={`${formLabel(p.w.form)}, ${LAYER_PT[p.w.layer]}${originNote(p.w).replace(" · ", ", ")}, ${off ? "fora da busca" : "na busca"}`}
       onClick={(e) => { e.stopPropagation(); onToggle(); }}
       onMouseEnter={() => onHover?.(p.w.form)} onMouseLeave={() => onHover?.(null)}
       onFocus={() => onHover?.(p.w.form)} onBlur={() => onHover?.(null)}
-      initial={reduce ? false : { opacity: 0, scale: 0.6 }}
-      animate={{ opacity: off ? 0.62 : 1, scale: lit ? 1.12 : off ? 0.9 : 1,
-        x: off ? (p.x / d) * drift : 0, y: off ? (p.y / d) * drift : 0 }}
-      exit={reduce ? undefined : { opacity: 0, scale: 0.4, x: -p.x * 0.35, y: -p.y * 0.35, transition: { duration: 0.35 } }}
-      transition={{ type: "spring", stiffness: 260, damping: 22, delay: arrived ? 0 : delay,
-        opacity: { duration: 0.3 } }}
-      onAnimationComplete={() => setArrived(true)}
-      style={{ transformBox: "fill-box", transformOrigin: "center" }}
+      initial={false} animate={{ opacity: off && !lit ? 0.78 : 1 }}
+      transition={{ duration: reduce ? 0 : 0.18 }}
       className="orb-word cursor-pointer outline-none">
-      <title>{`${formLabel(p.w.form)} · ${LAYER_PT[p.w.layer]}${originNote(p.w)}${p.w.docs != null ? ` · ${fmt(p.w.docs)} ¶` : ""} · toque para ${off ? "pôr" : "tirar"}`}</title>
+      <title>{`${formLabel(p.w.form)} · ${LAYER_PT[p.w.layer]}${originNote(p.w)} · toque para ${off ? "pôr" : "tirar"}`}</title>
       <rect className="orb-pill" x={p.x - tw / 2 - 7} y={p.y - p.size * 0.78 - 4.5} width={tw + 14} height={h} rx={h / 2}
         fill={off ? "transparent" : lit ? `color-mix(in srgb, ${EDGE[p.w.layer]} 16%, var(--surface))` : "var(--surface)"}
-        stroke={off ? "var(--line-strong)" : EDGE[p.w.layer]} filter={lit && !off ? `url(#${gid}-glow)` : undefined}
-        strokeWidth={lit ? 1.6 : off ? 0.9 : 1} strokeOpacity={off ? 1 : lit ? 1 : 0.7} strokeDasharray={off || ia ? "3 3" : undefined}
-        style={{ transition: "fill .25s, stroke .25s, stroke-width .2s" }} />
+        stroke={off ? "var(--line-strong)" : EDGE[p.w.layer]}
+        strokeWidth={lit ? 1.6 : off ? 0.9 : 1} strokeOpacity={off ? 1 : lit ? 1 : 0.7} strokeDasharray={off || ia ? "3 3" : undefined} />
       <text x={p.x} y={p.y} textAnchor="middle" fill={off ? "var(--muted)" : INK[p.w.layer]} fontSize={p.size}
-        style={{ opacity: off ? 0.55 : 1, textDecoration: off ? "line-through" : undefined, transition: "opacity .25s" }}>
+        textDecoration={off ? "line-through" : undefined}>
         {formLabel(p.w.form)}
       </text>
     </motion.g>
@@ -155,7 +144,6 @@ function Word({ p, off, onToggle, delay, lit, onHover, gid }: {
 
 /** O centro: o termo num disco, com uma sombra leve e o anel fino das flexões em volta. */
 function Sun({ term, r, gid }: { term: string; r: number; gid: string }) {
-  const reduce = useReducedMotion();
   const tWords = term.split(/\s+/);
   const tLines = tWords.length > 1 && term.length > 10
     ? [tWords.slice(0, Math.ceil(tWords.length / 2)).join(" "), tWords.slice(Math.ceil(tWords.length / 2)).join(" ")]
@@ -163,10 +151,7 @@ function Sun({ term, r, gid }: { term: string; r: number; gid: string }) {
   const tSize = Math.min(18, (2 * r - 14) / (Math.max(...tLines.map((l) => l.length)) * 0.52));
   return (
     <g>
-      <motion.circle r={r + 7} fill="none" stroke="var(--orb-infl)" strokeWidth={1}
-        style={{ transformBox: "fill-box", transformOrigin: "center" }}
-        initial={false} animate={reduce ? { strokeOpacity: 0.18 } : { strokeOpacity: [0.12, 0.34, 0.12], scale: [1, 1.07, 1] }}
-        transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut" }} />
+      <circle r={r + 7} fill="none" stroke="var(--orb-infl)" strokeWidth={1} strokeOpacity={0.18} />
       <circle r={r} fill={`url(#${gid}-sun)`} stroke="var(--orb-infl)" strokeOpacity={0.55} strokeWidth={1}
         filter={`url(#${gid}-shadow)`} />
       <text textAnchor="middle" className="fill-ink font-serif" fontSize={tSize}>
@@ -316,9 +301,9 @@ function Band({ r0, r1, label, state, onClick }: { r0: number; r1: number; label
 }
 
 /** A lista completa de um anel, abaixo da figura: o cabeçalho liga e desliga o anel; cada palavra, só ela. */
-function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, cap, onFocusHead }: {
+function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, cap, onFocusHead, volumeMax }: {
   layer: Layer; words: OrbWord[]; off: Set<string>; onToggle: (f: string) => void; onRing: (l: Layer) => void; state: RingState; note?: string;
-  overCap?: Set<string>; cap?: number; onFocusHead?: (form: string) => void;
+  overCap?: Set<string>; cap?: number; onFocusHead?: (form: string) => void; volumeMax?: number;
 }) {
   if (!words.length) return null;
   const n = words.filter((w) => !off.has(fold(w.form))).length;
@@ -339,7 +324,7 @@ function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, c
           <span className="block text-[11.5px] leading-snug text-muted">{RING_HINT[layer]}{note ? ` · ${note}` : ""}</span>
         </span>
       </button>
-      <ul className="mt-1 flex flex-wrap gap-1.5 px-1">
+      <ul className={cx("mt-1 flex gap-1.5 px-1", volumeMax == null ? "flex-wrap" : "flex-col")}>
         {words.map((w) => {
           const k = fold(w.form);
           const isOff = off.has(k);
@@ -347,29 +332,41 @@ function RingList({ layer, words, off, onToggle, onRing, state, note, overCap, c
           const canFocus = layer === "fam" && !!w.isHead && !!onFocusHead;
           const label = formLabel(w.form);
           return (
-            <li key={w.form} className="inline-flex items-center gap-0.5">
-              <button type="button" onClick={() => onToggle(w.form)} aria-pressed={!isOff}
-                title={`${label}${originNote(w)}${w.docs != null ? ` · ${fmt(w.docs)} ¶` : ""}${capped ? ` · além do teto de ${cap ?? CAP.fam} formas lidas no funil (desmarque uma acima para incluir)` : ""} · toque para ${isOff ? "pôr" : "tirar"}`}
-                className={cx("rounded-full border px-2.5 py-[3px] text-[12.5px] leading-tight transition",
-                  isOff ? "border-dashed border-line text-muted line-through opacity-60" : capped ? "bg-surface/60 opacity-65" : "bg-surface",
-                  !isOff && (w.origin === "ia" || w.origin.startsWith("radical-")) && "border-dashed")}
-                style={isOff ? undefined : { color: INK[layer], borderColor: `color-mix(in srgb, ${EDGE[layer]} ${capped ? "30%" : "55%"}, transparent)` }}>
-                {label}
-                {w.docs != null && <span className="ml-1 text-[11px] text-muted tabular-nums">{fmt(w.docs)}</span>}
-                {capped && <span className="ml-1 text-[10px] text-muted">· fora do teto</span>}
-              </button>
-              {canFocus && (
-                <button type="button" onClick={() => onFocusHead(label)}
-                  title={`Estudar «${label}» como conceito principal`}
-                  className="rounded-full border border-line px-1.5 py-[3px] text-[10.5px] leading-tight text-muted transition hover:border-ink hover:text-ink">
-                  focar
+            <li key={w.form} className={cx("min-w-0", volumeMax == null ? "inline-flex items-center gap-0.5" : "space-y-1.5 pb-2")}>
+              <div className="flex min-w-0 flex-wrap items-center gap-0.5">
+                <button type="button" onClick={() => onToggle(w.form)} aria-pressed={!isOff}
+                  title={`${label}${originNote(w)} · ${w.docs == null ? "contagem indisponível" : `${fmt(w.docs)} parágrafos`}${capped ? ` · além do teto de ${cap ?? CAP.fam} formas lidas no funil (desmarque uma acima para incluir)` : ""} · toque para ${isOff ? "pôr" : "tirar"}`}
+                  className={cx("min-w-0 max-w-full rounded-full border px-2.5 py-[3px] text-left text-[12.5px] leading-tight wrap-anywhere motion-safe:transition-colors",
+                    isOff ? "border-line bg-paper text-ink-soft" : "bg-surface",
+                    !isOff && (w.origin === "ia" || w.origin.startsWith("radical-")) && "border-dashed")}
+                  style={isOff ? undefined : { color: INK[layer], borderColor: `color-mix(in srgb, ${EDGE[layer]} ${capped ? "30%" : "55%"}, transparent)` }}>
+                  {label}
+                  <span className="ml-1 text-[11px] text-muted tabular-nums">{w.docs == null ? "—" : fmt(w.docs)}</span>
+                  {isOff && <span className="ml-1 text-[10px] text-muted">· fora da busca</span>}
+                  {capped && <span className="ml-1 text-[10px] text-muted">· fora do teto</span>}
                 </button>
-              )}
+                {canFocus && (
+                  <button type="button" onClick={() => onFocusHead(label)}
+                    title={`Estudar «${label}» como conceito principal`}
+                    className="rounded-full border border-line px-1.5 py-[3px] text-[10.5px] leading-tight text-muted transition hover:border-ink hover:text-ink">
+                    focar
+                  </button>
+                )}
+              </div>
+              {volumeMax != null && <VolumeBar docs={w.docs} max={volumeMax} color={isOff || capped ? "var(--muted)" : EDGE[layer]} />}
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+function VolumeBar({ docs, max, color }: { docs?: number; max: number; color: string }) {
+  return (
+    <div aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-line/60">
+      {docs != null && <div className="h-full rounded-full" style={{ backgroundColor: color, width: `${docs / max * 100}%` }} />}
+    </div>
   );
 }
 
@@ -409,22 +406,18 @@ export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading,
     const n = ws.filter(on).length;
     return !ws.length || n === ws.length ? "all" : n ? "some" : "none";
   };
-  const max = Math.max(1, ...words.map((w) => w.docs ?? 0));
   const shown = { infl: by("infl").slice(0, CAP.infl), fam: by("fam").slice(0, famCap), syn: by("syn").slice(0, CAP.syn) };
-  // a letra das pastilhas: 10 a 13,5 conforme os parágrafos (1.4.151: menor)
-  const size = (d: number) => 10 + 3.5 * Math.sqrt(d / max);
   // de dentro para fora: o anel que aparece não mexe nas palavras dos de dentro; as que não cabem ficam nas listas
   const placed = layout(([[shown.infl, MID.infl, 10], [shown.fam, MID.fam, 18], [shown.syn, MID.syn, 18]] as [OrbWord[], number, number][])
-    .filter((_, i) => i < layers.length), max, HALF, true, 6, size, R.term + 7);
+    .filter((_, i) => i < layers.length), 1, HALF, true, 6, () => 12, R.term + 7);
   // os anéis se abrem do centro para fora quando o passo os traz, e se recolhem a ele quando saem
   const ring = (r: number, i: number, props: React.SVGProps<SVGCircleElement>, faded = false) => (
     <motion.circle key={`ring-${r}`} cx={0} cy={0} r={r} {...(props as object)}
       style={{ transformBox: "fill-box", transformOrigin: "center" }}
       initial={reduce ? false : { opacity: 0, scale: 0.4 }} animate={{ opacity: faded ? 0.3 : 1, scale: 1 }}
       exit={reduce ? undefined : { opacity: 0, scale: 0.35, transition: { duration: 0.45, ease: [0.4, 0, 1, 1] } }}
-      transition={{ duration: 0.7, delay: 0.05 + i * 0.12, ease: [0.22, 1, 0.36, 1] }} />
+      transition={{ duration: reduce ? 0 : 0.35, delay: reduce ? 0 : i * 0.06, ease: [0.22, 1, 0.36, 1] }} />
   );
-  const wordDelay = (i: number) => (reduce ? 0 : 0.35 + i * 0.02);
   const band = (l: Layer) => (e: React.MouseEvent) => { e.stopPropagation(); onRing(l); };
   const buildingInfl = loading;
   const buildingFam = shows("fam") && (loading || !!loadingFam);
@@ -441,9 +434,8 @@ export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading,
     ray = { sx: (lit.x / d) * (R.term + 3), sy: (ty / d) * (R.term + 3),
       ex: lit.x - (lit.x / d) * lit.size * 0.9, ey: ty - (ty / d) * lit.size * 0.9, c: EDGE[lit.w.layer] };
   }
-  const satellites = ([["fam", R.fam, 46, 1], ["syn", R.syn, 72, -1]] as const).filter(([l]) => shows(l) && by(l).length > 0);
   return (
-    <svg viewBox={`${-HALF.w} ${-HALF.h} ${2 * HALF.w} ${2 * HALF.h}`} className={cx("h-auto w-full", className)} role="img"
+    <svg viewBox={`${-HALF.w} ${-HALF.h} ${2 * HALF.w} ${2 * HALF.h}`} className={cx("h-auto w-full", className)} role="group"
       aria-label={step === "literal" ? "O termo e as flexões" : "O campo do termo"} onMouseLeave={() => onHover?.(null)}>
       <Defs gid={gid} />
       <AnimatePresence>
@@ -451,16 +443,6 @@ export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading,
         {shows("fam") && by("fam").length > 0 && ring(R.fam, 0, { fill: `url(#${gid}-fam)`, stroke: "var(--orb-fam)", strokeOpacity: 0.55, strokeWidth: 1 }, state("fam") === "none")}
       </AnimatePresence>
       {by("infl").length > 0 && <circle r={R.infl} fill="var(--surface)" stroke="var(--orb-infl-ring)" strokeWidth={1} opacity={state("infl") === "none" ? 0.4 : 1} />}
-      {/* em repouso: um satélite de luz em cada anel aberto, em sentidos opostos, bem devagar */}
-      {!reduce && !buildingAny && satellites.map(([l, r, dur, dir]) => (
-        <motion.g key={`sat-${l}`} className="pointer-events-none" style={{ transformBox: "fill-box", transformOrigin: "center" }}
-          initial={{ rotate: dir * -40, opacity: 0 }} animate={{ rotate: dir * 320, opacity: 1 }}
-          transition={{ rotate: { duration: dur, repeat: Infinity, ease: "linear" }, opacity: { duration: 1.2, delay: 0.8 } }}>
-          <circle cx={0} cy={0} r={r + 8} fill="none" stroke="none" />
-          <circle cx={r} cy={0} r={6} fill={EDGE[l]} fillOpacity={0.14} />
-          <circle cx={r} cy={0} r={2.2} fill={EDGE[l]} fillOpacity={0.85} filter={`url(#${gid}-glow)`} />
-        </motion.g>
-      ))}
       {/* animação orbital apenas enquanto as camadas ativas estão sendo montadas/buscadas */}
       <AnimatePresence>
         {buildingAny && (
@@ -485,22 +467,19 @@ export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading,
       {/* o fio de luz: do termo à palavra realçada */}
       <AnimatePresence>
         {ray && lit && (
-          <motion.g key={lit.w.form} className="pointer-events-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.2 } }}>
+          <motion.g key={lit.w.form} className="pointer-events-none" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.15 } }}>
             <motion.line x1={ray.sx} y1={ray.sy} x2={ray.ex} y2={ray.ey} stroke={ray.c} strokeWidth={1.4} strokeLinecap="round"
               strokeOpacity={0.75} filter={`url(#${gid}-glow)`}
-              initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.35, ease: "easeOut" }} />
+              initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: reduce ? 0 : 0.2, ease: "easeOut" }} />
             <circle cx={ray.sx} cy={ray.sy} r={2.6} fill={ray.c} filter={`url(#${gid}-glow)`} />
           </motion.g>
         )}
       </AnimatePresence>
       <Sun term={term} r={R.term} gid={gid} />
-      <AnimatePresence>
-        {placed.map((p, i) => (
-          <Word key={p.w.form} gid={gid} p={p} off={!on(p.w)} onToggle={() => onToggle(p.w.form)} delay={wordDelay(i)}
-            lit={!!hover && fold(hover) === fold(p.w.form)} onHover={onHover} />
-        ))}
-      </AnimatePresence>
+      {placed.map((p) => (
+        <Word key={p.w.form} p={p} off={!on(p.w)} onToggle={() => onToggle(p.w.form)} lit={lit === p} onHover={onHover} />
+      ))}
       <AnimatePresence>
         {buildingAny && (
           <motion.text key={buildLabel} x={0} y={labelY} textAnchor="middle" fontSize={11.5} fill={labelInk}
@@ -543,6 +522,7 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
 }) {
   const famCap = Math.max(1, familyMax ?? CAP.fam);
   const [hover, setHover] = useState<string | null>(null);
+  const [showVolume, setShowVolume] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const cancel = useContext(PorteiraCancel);
   const layers = STEP_LAYERS[step];
@@ -555,6 +535,7 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
     return !ws.length || n === ws.length ? "all" : n ? "some" : "none";
   };
   const visible = words.filter((w) => shows(w.layer));
+  const volumeMax = Math.max(1, termDocs ?? 0, ...visible.map((w) => w.docs ?? 0));
   // as que a figura não mostra (além do teto de cada anel) ficam só nas listas
   const outside = Math.max(0, by("infl").length - CAP.infl) + (shows("fam") ? Math.max(0, by("fam").length - famCap) : 0)
     + (shows("syn") ? Math.max(0, by("syn").length - CAP.syn) : 0);
@@ -658,11 +639,32 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
         {(() => {
           const listLayers = layers.filter((l) => by(l).length > 0);
           return listLayers.length > 0 && (
-            <div className={cx("mt-4 grid w-full gap-x-5 gap-y-4 text-left", listLayers.length === 2 && "md:grid-cols-2", listLayers.length === 3 && "md:grid-cols-3")}>
-              {listLayers.map((l) => (
-                <RingList key={l} layer={l} words={by(l)} off={off} onToggle={onToggle} onRing={onRing} state={state(l)} note={notes?.[l]}
-                  overCap={l === "fam" ? famOverSet : undefined} cap={l === "fam" ? famCap : undefined} onFocusHead={l === "fam" ? onFocusHead : undefined} />
-              ))}
+            <div className="mt-5 w-full border-t border-line pt-4 text-left">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[13px] font-semibold text-ink">Termos por anel</h2>
+                <button type="button" aria-pressed={showVolume} onClick={() => setShowVolume((value) => !value)}
+                  className={cx("rounded-full border px-3 py-1.5 text-[12px] font-medium hover:border-line-strong",
+                    showVolume ? "border-ink bg-ink text-paper" : "border-line bg-surface text-ink")}>
+                  Comparar contagens
+                </button>
+              </div>
+              {showVolume && (
+                <div className="mb-4 max-w-sm space-y-1.5 px-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[12px] text-ink-soft">
+                    <span className="min-w-0 wrap-anywhere font-medium">{term} · termo principal</span>
+                    <span className="tabular-nums">{termDocs == null ? "—" : fmt(termDocs)} parágrafos</span>
+                  </div>
+                  <VolumeBar docs={termDocs} max={volumeMax} color="var(--ink)" />
+                  <p className="text-[11px] text-muted">Escala comum de 0 a {fmt(volumeMax)} parágrafos.</p>
+                </div>
+              )}
+              <div className={cx("grid gap-x-5 gap-y-4", !showVolume && listLayers.length === 2 && "md:grid-cols-2", !showVolume && listLayers.length === 3 && "md:grid-cols-3", showVolume && "max-w-sm")}>
+                {listLayers.map((l) => (
+                  <RingList key={l} layer={l} words={by(l)} off={off} onToggle={onToggle} onRing={onRing} state={state(l)} note={notes?.[l]}
+                    overCap={l === "fam" ? famOverSet : undefined} cap={l === "fam" ? famCap : undefined} onFocusHead={l === "fam" ? onFocusHead : undefined}
+                    volumeMax={showVolume ? volumeMax : undefined} />
+                ))}
+              </div>
             </div>
           );
         })()}
@@ -678,7 +680,8 @@ export function FieldOrbit({ term, words, termDocs, loadingFam, loadingSyn, load
         <button type="button" onClick={onConfirm} title="Enter começa · Esc cancela"
           className="inline-flex min-w-0 grow items-baseline justify-center gap-2 rounded-full bg-ink px-6 py-2.5 text-[14px] font-medium text-paper transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--line-strong)] focus-visible:ring-offset-2 sm:grow-0">
           <span className="truncate">{cta ?? label}</span>
-          <span className="shrink-0 text-[12.5px] font-normal tabular-nums opacity-75" aria-live="polite">· {loading ? "…" : `${approx}${fmt(all)}`} ¶</span>
+          <span className="shrink-0 text-[12.5px] font-normal tabular-nums opacity-85" aria-live="polite"
+            title={approx ? "Soma aproximada: um parágrafo pode conter vários termos" : undefined}>· {loading ? "…" : `${approx ? "aprox. " : ""}${fmt(all)}`} ¶</span>
         </button>
       </div>
     </div>

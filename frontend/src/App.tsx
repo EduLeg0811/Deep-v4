@@ -327,6 +327,7 @@ export default function App() {
     return () => clearTimeout(t);
   }, [linger]);
   const drawerShown = !porteiraOpen && ((pinned && wide) || drawerOpen);
+  const showingPorteira = porteiraOpen && sideTab !== "corpus";
 
   return (
     <div className="flex h-full">
@@ -337,7 +338,7 @@ export default function App() {
             animate={{ width: sideWidth, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: resizing ? 0 : 0.25, ease: [0.2, 0.7, 0.2, 1] }}
-            className="relative h-full overflow-hidden"
+            className={`relative h-full overflow-hidden ${showingPorteira ? "hidden sm:block" : ""}`}
           >
             <Sidebar
               tab={sideTab}
@@ -381,11 +382,11 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <main className="relative h-full flex-1 overflow-y-auto">
+      <main className={`relative h-full flex-1 overflow-y-auto ${showingPorteira ? "min-w-0" : ""}`}>
         {collapsed && (
           <button
             onClick={() => setCollapsed(false)}
-            className="fixed top-4 left-4 z-20 rounded-lg border border-line bg-surface p-1.5 text-muted shadow-sm hover:text-ink"
+            className={`fixed top-4 left-4 z-20 rounded-lg border border-line bg-surface p-1.5 text-muted shadow-sm hover:text-ink ${showingPorteira ? "hidden sm:block" : ""}`}
             title="Mostrar barra lateral"
           >
             <PanelLeftOpen size={17} />

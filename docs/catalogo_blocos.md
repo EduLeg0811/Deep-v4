@@ -155,10 +155,18 @@ de `backend/tools/rotular_ia.py`):
 - **Base:** mín. 0, teto 30. **Saída:** `extra.relacao` ∈ exige, mobiliza, desenvolve, compromete.
 - **Vem de:** Atributos (a melhor triagem de hoje: precisão 0,75), sem o «pré-requisito ou efeito».
 
-**12. Paratecnologia** — *Com que técnicas?*
-- **Cobre:** técnicas, procedimentos, exercícios, modos de aplicar.
-- **Pergunta:** «O trecho descreve uma técnica ou procedimento ligado ao conceito?»
-- **Frase de escopo:** «técnicas e procedimentos para {termo}».
+**12. Paratecnologia** — *Como se aplica na prática?*
+- **Cobre:** procedimentos, exercícios e modos de aplicar o conceito com ação própria.
+- **Pergunta:** «O trecho descreve um procedimento ou exercício aplicado ao conceito, independente de técnica nomeada?»
+- **Frase de escopo:** «procedimentos e exercícios para aplicar {termo}».
+- **Base:** mín. 0, teto 20.
+
+**Técnicas da Conscienciologia** — *Que técnicas nomeadas se ligam ao conceito?*
+- **Cobre:** técnicas, métodos e protocolos nomeados nas fontes da Conscienciologia com relação demonstrável com o conceito estudado.
+- **Unidade:** um item por técnica, com o nome da fonte como título. Propósito, vínculo com o conceito, etapas e componentes documentados aparecem no corpo do item.
+- **Pergunta:** «O trecho nomeia uma técnica da Conscienciologia e mostra como o conceito se liga a ela?»
+- **Vínculo:** indique se o conceito é a técnica, sua finalidade, etapa ou componente, instrumento ou condição de aplicação. Explique o vínculo na descrição com citação.
+- **Frase de escopo:** «técnicas nomeadas da Conscienciologia que usam, ensinam ou incluem {termo}».
 - **Base:** mín. 0, teto 20.
 
 **13. Exemplologia** — *Em que casos aparece?*
@@ -244,7 +252,7 @@ repetem):
 | Núcleo | Definologia → (depois) Caracterologia + Relações conceituais |
 | Dinâmica | Criteriologia + Efeitologia + Atributologia |
 | Manifestação | Holossomatologia + Parafatologia |
-| Prática | Paratecnologia + Exemplologia + Autopesquisa |
+| Prática | Técnicas da Conscienciologia + Paratecnologia + Exemplologia + Autopesquisa |
 | Valores | Terapeuticologia + Cosmoeticologia + Interassistenciologia |
 | Fronteiras | Desambiguação + Antonimologia |
 | Isolados | Sinonimologia, Taxologia, Campos, Historiologia |

@@ -57,6 +57,66 @@ def test_bloco_que_volta_vazio_e_pedido_de_novo_sozinho(monkeypatch):
     assert e["itens"] and e["meta"]["deNovo"] is True and e["meta"]["lote"] == "de novo:efeitologia"
 
 
+def test_tecnica_nomeada_entra_mesmo_se_ficha_marcou_procedimento(monkeypatch):
+    from app import planejador
+
+    seen = []
+    items = [
+        {"titulo": "Primeira cadeira", "texto": "etapa de reflexão [T1]"},
+        {"titulo": "Técnica não documentada", "texto": "título inventado [T1]"},
+        {"titulo": "Técnica das 3 cadeiras", "texto": "organiza reflexão e redação manuscrita [T1]"},
+        {"titulo": "Técnica das 3 cadeiras", "texto": "item duplicado [T1]"},
+    ]
+
+    def llm(system, user, **kw):
+        seen.append(user)
+        output = items if "ATENÇÃO" in system else [*items[:2], {
+            "titulo": "Técnica da redação", "texto": "usa a cadeira ao escrever [T1]"}]
+        return json.dumps({bloco.TECNICAS: {"itens": [{**it, "rotulo": "instrumento"} for it in output], "sintese": ""}})
+
+    monkeypatch.setattr(ms, "llm", llm)
+    rows = [{"T": "T1", "rel": 2.87, "blocos": ["paratecnologia"]}]
+    texts = {"T1": "Emprego a *técnica das 3 cadeiras*. Na primeira cadeira reflito; na segunda escrevo. "
+                   "A técnica da redação usa a cadeira."}
+    result = bloco.produce_new("cadeira", "", rows, texts, {}, ids=[bloco.TECNICAS], pertinente=False)
+    card = result["blocos"][bloco.TECNICAS]
+    assert card["base"] == ["T1"]
+    assert [x["titulo"] for x in card["itens"]] == ["Técnica das 3 cadeiras", "Técnica da redação"]
+    assert len(seen) == 2 and "técnica das 3 cadeiras [T1]" in seen[0]
+    assert card["itens"][0]["rotulo"] == "instrumento"
+    assert card["meta"]["coberturaNomeada"]["pendentes"] == []
+    assert bloco.TECNICAS in planejador.plano({"cardsBlocos": ["pratica"]})["blocos"]
+
+
+def test_cobertura_recupera_classificacao_nomeada_e_mede_omissao_do_protocolo(monkeypatch):
+    calls = []
+
+    def llm(system, user, **kwargs):
+        bid = kwargs["response_schema"]["required"][0]
+        calls.append((bid, "ATENÇÃO" in system))
+        title = "Classe A"
+        if bid == "taxologia" and "ATENÇÃO" in system:
+            title = "Classificação das projeções"
+        text = "distingue os tipos A e B [T1]" if bid == "taxologia" else "faz uma verificação [T2]"
+        return json.dumps({bid: {"itens": [{"titulo": title, "texto": text, "tipo": "descricao",
+                                            "rotulo": ""}], "sintese": ""}})
+
+    monkeypatch.setattr(ms, "llm", llm)
+    rows = [{"T": "T1", "rel": 3, "blocos": ["caracterologia"]},
+            {"T": "T2", "rel": 3, "blocos": ["paratecnologia"]}]
+    texts = {"T1": "A *classificação das projeções* reúne os tipos A e B.",
+             "T2": "O *protocolo de projeção* prevê uma verificação."}
+    out = bloco.produce_new("projeção", "", rows, texts, {}, ids=["taxologia", bloco.TECNICAS], pertinente=False)
+    tax = out["blocos"]["taxologia"]
+    assert tax["itens"][0]["titulo"] == "Classificação das projeções"
+    assert tax["meta"]["coberturaNomeada"]["pendentes"] == []
+    assert out["blocos"][bloco.TECNICAS]["meta"]["coberturaNomeada"]["pendentes"] == ["protocolo de projeção"]
+    assert calls.count(("taxologia", True)) == calls.count((bloco.TECNICAS, True)) == 1
+    tax["itens"][0]["citacoes"] = ["T2"]
+    bloco.cobertura_nomeada(tax, texts)
+    assert tax["meta"]["coberturaNomeada"]["pendentes"] == ["classificação das projeções"]
+
+
 def test_produtor_redige_so_os_lotes_com_base_e_marca_a_fraca(monkeypatch):
     calls, systems = [], []
 

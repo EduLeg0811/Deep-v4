@@ -1,6 +1,6 @@
 /** ADR 0003, etapa 3: a porteira do termo isolado lê a triagem (backend `triagem.py`). As palavras das órbitas se
  *  dividem em «o mesmo conceito» e «conceitos vizinhos» (os dois vão à busca), e o que fica fora dela, com o porquê.
- *  As flexões e os «contido» não aparecem: a busca do termo já os traz. */
+ *  As flexões ativas e os «contido» não aparecem no resumo da ideia: a busca do termo já os traz. */
 import { fold } from "../../lib/text";
 import type { OrbWord } from "./FieldOrbit";
 
@@ -30,7 +30,7 @@ export function triageOff(t: Triage | null | undefined): string[] {
 
 const byDocsDesc = (a: OrbWord, b: OrbWord) => (b.docs ?? 0) - (a.docs ?? 0);
 
-/** Os grupos da tela. `inflections`: as formas do núcleo que são só flexões do termo (somem); `off`: o que está fora
+/** Os grupos da tela. `inflections`: as formas do núcleo que são só flexões do termo (ocultas enquanto ativas); `off`: o que está fora
  *  da busca (pela triagem, pelo corte de ruído ou pela pessoa); `noisy`: as cortadas por frequência. */
 export function conceptGroups(words: OrbWord[], off: Set<string>, triage: Triage | null | undefined,
   inflections: Set<string>, noisy: Set<string> = new Set()): ConceptGroups {
@@ -39,14 +39,15 @@ export function conceptGroups(words: OrbWord[], off: Set<string>, triage: Triage
   for (const w of words) {
     const k = fold(w.form);
     const c = classOf(triage, w.form);
-    if (c === "contido" || (w.layer === "infl" && inflections.has(k))) continue;
+    if (c === "contido") continue;
     if (off.has(k)) {
       const why = noise.has(k) || noisy.has(k) ? "frequente demais: traria trechos de outros assuntos"
         : c === "fora" ? (w.origin === "radical-outro" ? "outro sentido no corpus (homônimo)" : "fora do assunto, pela IA")
         : w.origin === "radical-outro" ? "outro sentido no corpus (homônimo)"
         : "tirado por você";
       out.fora.push({ w, why });
-    } else if (w.layer === "infl" || c === "mesmo") out.mesmo.push(w);
+    } else if (w.layer === "infl" && inflections.has(k)) continue;
+    else if (w.layer === "infl" || c === "mesmo") out.mesmo.push(w);
     else out.vizinho.push(w);
   }
   out.mesmo.sort(byDocsDesc);
