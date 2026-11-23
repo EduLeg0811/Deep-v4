@@ -1,12 +1,13 @@
-import { ArrowUp, BookOpen, Check, Copy, Download, Loader2, MessageSquareText, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ArrowUp, BookOpen, Check, Columns2, Copy, Download, Loader2, MessageSquareText, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
 import { titleCase } from "../../lib/text";
-import type { BotSession, BotStyle, Citation, HistoryItem, SourceOption } from "../../lib/types";
+import type { BotJudgeResult, BotSession, BotStyle, Citation, HistoryItem, Options, SourceOption } from "../../lib/types";
 import { CitationPane } from "../CitationPane";
 import { cx, Markdown } from "../ui";
 import { DEFAULT_TYPO, type Typography } from "../ViewToolbar";
+import { BotComparePane, type CompareTurn } from "./BotComparePane";
 import { BotDrawer, BotDrawerTrigger } from "./BotDrawer";
 
 const STYLES: { id: BotStyle; label: string; hint: string }[] = [
@@ -31,6 +32,7 @@ const STARTERS = [
 export function OpenBotView({
   sources,
   allSources = [],
+  options,
   history,
   typo = DEFAULT_TYPO,
   widthClass = "max-w-5xl",
@@ -44,6 +46,7 @@ export function OpenBotView({
 }: {
   sources: string[];
   allSources?: SourceOption[];
+  options?: Options | null;
   history: HistoryItem[];
   typo?: Typography;
   widthClass?: string;
@@ -70,6 +73,16 @@ export function OpenBotView({
   const [rebuildingOnto, setRebuildingOnto] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPinned, setDrawerPinned] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareModel, setCompareModel] = useState<string>(() => options?.defaults?.reasoningModel || options?.models?.[0] || "gpt-6.1-sol");
+  const [compareEffort, setCompareEffort] = useState<string>(() => options?.defaults?.effort || "low");
+  const [compareVectorStore, setCompareVectorStore] = useState<"default" | "none">("default");
+  const [compareTurns, setCompareTurns] = useState<CompareTurn[]>([]);
+  const [compareBusy, setCompareBusy] = useState(false);
+  const [comparePending, setComparePending] = useState<string | null>(null);
+  const [judgeBusy, setJudgeBusy] = useState(false);
+  const [judgeResult, setJudgeResult] = useState<BotJudgeResult | null>(null);
+  const [judgeError, setJudgeError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const sentInitialRef = useRef<string | null>(null);
@@ -120,14 +133,46 @@ export function OpenBotView({
     return created.session;
   }, [session, attachedIds, style, sources, onSessionChange]);
 
+  const runCompare = useCallback(async (q: string) => {
+    setCompareBusy(true);
+    setComparePending(q);
+    setJudgeResult(null);
+    setJudgeError(null);
+    try {
+      const hist = compareTurns.flatMap((t) =>
+        t.result
+          ? [{ role: "user" as const, content: t.question }, { role: "assistant" as const, content: t.result.content }]
+          : [],
+      );
+      const res = await api.botCompare({
+        question: q,
+        history: hist,
+        model: compareModel,
+        effort: compareEffort,
+        vectorStore: compareVectorStore,
+      });
+      setCompareTurns((cur) => [...cur, { question: q, result: res }]);
+    } catch (e) {
+      setCompareTurns((cur) => [...cur, { question: q, error: (e as Error).message }]);
+    } finally {
+      setCompareBusy(false);
+      setComparePending(null);
+    }
+  }, [compareTurns, compareModel, compareEffort, compareVectorStore]);
+
   const send = useCallback(async (rawQuestion?: string) => {
     const q = (rawQuestion ?? input).trim();
     if (!q || busy) return;
     setError(null);
     setBusy(true);
     setPendingQuestion(q);
+    setJudgeResult(null);
+    setJudgeError(null);
     setStatus("Consultando o corpus…");
     if (!rawQuestion) setInput("");
+    if (compareOpen) {
+      void runCompare(q);
+    }
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     try {
@@ -144,7 +189,7 @@ export function OpenBotView({
       setStatus("");
       abortRef.current = null;
     }
-  }, [input, busy, ensureSession, style, onSessionChange]);
+  }, [input, busy, ensureSession, style, onSessionChange, compareOpen, runCompare]);
 
   // Se o usuário digitou direto no Composer da Home em modo BOT, envia automaticamente ao abrir (seguro com StrictMode)
   useEffect(() => {
@@ -166,6 +211,9 @@ export function OpenBotView({
     setCitations([]);
     setCiteOpen(null);
     setError(null);
+    setCompareTurns([]);
+    setJudgeResult(null);
+    setJudgeError(null);
     onSessionChange?.(null);
   };
 
@@ -192,6 +240,43 @@ export function OpenBotView({
   const activeCite = useMemo(() => citations.find((c) => c.id === citeOpen) ?? null, [citations, citeOpen]);
   const messages = session?.messages ?? [];
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant") ?? null;
+  const lastUserMsg = [...messages].reverse().find((m) => m.role === "user") ?? null;
+  const lastCompareTurn = [...compareTurns].reverse().find((t) => Boolean(t.result)) ?? null;
+  const canCompareLast = Boolean(lastUserMsg?.content) && !compareBusy;
+  const canJudge = Boolean(lastUserMsg?.content && lastAssistant?.content && lastCompareTurn?.result) && !busy && !compareBusy;
+
+  const runJudge = async () => {
+    if (!lastUserMsg?.content || !lastAssistant?.content || !lastCompareTurn?.result || judgeBusy) return;
+    setJudgeBusy(true);
+    setJudgeError(null);
+    try {
+      const res = await api.botJudge({
+        question: lastUserMsg.content,
+        botAnswer: lastAssistant.content,
+        standardAnswer: lastCompareTurn.result.content,
+        botMeta: {
+          route: lastAssistant.route,
+          concepts: lastAssistant.concepts,
+          retrievedCount: lastAssistant.retrievedCount,
+          citationsCount: lastAssistant.citations?.length ?? 0,
+          sourcesUsed: lastAssistant.sourcesUsed,
+        },
+        standardMeta: {
+          model: lastCompareTurn.result.model,
+          effort: lastCompareTurn.result.effort,
+          vectorStore: lastCompareTurn.result.vectorStore,
+          fileSearches: lastCompareTurn.result.fileSearches,
+        },
+        model: compareModel,
+        effort: compareEffort,
+      });
+      setJudgeResult(res);
+    } catch (e) {
+      setJudgeError((e as Error).message);
+    } finally {
+      setJudgeBusy(false);
+    }
+  };
   const rebuildOnto = async () => {
     setRebuildingOnto(true);
     try {
@@ -226,6 +311,20 @@ export function OpenBotView({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  onClick={() => setCompareOpen((v) => !v)}
+                  aria-pressed={compareOpen}
+                  title="Comparar lado a lado com a Responses API padrão"
+                  className={cx(
+                    "inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                    compareOpen
+                      ? "border-[var(--tone-indigo-bd)] bg-[var(--tone-indigo-bg)] text-[var(--tone-indigo-fg)]"
+                      : "border-line bg-surface text-ink-soft hover:border-clay/40 hover:text-clay",
+                  )}
+                >
+                  <Columns2 size={13} /> Comparar
+                </button>
+                <button
+                  type="button"
                   onClick={startNew}
                   disabled={busy}
                   className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-soft transition-colors hover:border-clay/40 hover:text-clay disabled:opacity-50"
@@ -255,8 +354,9 @@ export function OpenBotView({
               </div>
             </header>
 
-            {/* Fluxo aberto da conversa direto sobre o papel (--paper), respeitando a tipografia da ViewToolbar */}
-            <div style={typoStyle} className="flex-1 space-y-6 overflow-y-auto pr-1 pb-6">
+            {/* Fluxo aberto da conversa (coluna única ou 2 colunas no modo Comparar A/B) */}
+            <div className={cx("flex min-h-0 flex-1 flex-col gap-6 overflow-hidden", compareOpen && "xl:flex-row")}>
+              <div style={typoStyle} className="flex-1 space-y-6 overflow-y-auto pr-1 pb-6">
             {messages.length === 0 && !busy && (
               <div className="space-y-5 py-6">
                 <p className="max-w-xl text-sm leading-relaxed text-muted">
@@ -380,7 +480,33 @@ export function OpenBotView({
               </p>
             )}
             <div ref={endRef} />
-          </div>
+              </div>
+
+              {compareOpen && (
+                <BotComparePane
+                  options={options}
+                  model={compareModel}
+                  effort={compareEffort}
+                  vectorStore={compareVectorStore}
+                  onModel={setCompareModel}
+                  onEffort={setCompareEffort}
+                  onVectorStore={setCompareVectorStore}
+                  turns={compareTurns}
+                  busy={compareBusy}
+                  pendingQuestion={comparePending}
+                  typoStyle={typoStyle}
+                  canCompareLast={canCompareLast}
+                  onCompareLast={() => { if (lastUserMsg?.content) void runCompare(lastUserMsg.content); }}
+                  onClear={() => { setCompareTurns([]); setJudgeResult(null); setJudgeError(null); }}
+                  onClose={() => setCompareOpen(false)}
+                  canJudge={canJudge}
+                  judgeBusy={judgeBusy}
+                  judgeResult={judgeResult}
+                  judgeError={judgeError}
+                  onJudge={() => void runJudge()}
+                />
+              )}
+            </div>
 
           {/* Composer editorial unificado no rodapé (mesma estética da Home) */}
           <div className="pt-2">

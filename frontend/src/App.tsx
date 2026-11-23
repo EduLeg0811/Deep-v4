@@ -442,6 +442,7 @@ export default function App() {
                   key="open-bot"
                   sources={settings.sources.filter((id) => id !== NO_SOURCES)}
                   allSources={options?.sources ?? []}
+                  options={options}
                   history={history}
                   typo={typo}
                   widthClass={WIDTH_CLASSES[widthLevel]}

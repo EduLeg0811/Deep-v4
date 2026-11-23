@@ -194,3 +194,45 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
     got = client.get(f"/api/bot/sessions/{chat_id}")
     assert got.status_code == 200
     assert len(got.json()["citations"]) == 2
+
+
+def test_bot_compare_e_judge_endpoints(monkeypatch):
+    captured: list[dict] = []
+
+    def fake_llm(system, user, **kw):
+        captured.append({"system": system, "user": user, "vector_store": kw.get("vector_store")})
+        return "### 1. Veredito direto\nResposta de teste."
+
+    monkeypatch.setattr(ms, "llm", fake_llm)
+    client = TestClient(main.app)
+
+    # 1. Compare com Vector Store padrão do MainServer
+    r1 = client.post("/api/bot/compare", json={
+        "question": "Explique a técnica das 3 cadeiras",
+        "vectorStore": "default",
+    })
+    assert r1.status_code == 200
+    b1 = r1.json()
+    assert b1["vectorStore"] == config.VECTOR_STORE_LABEL
+    assert captured[-1]["vector_store"] == config.VECTOR_STORE_LABEL
+
+    # 2. Compare sem Vector Store (modelo puro)
+    r2 = client.post("/api/bot/compare", json={
+        "question": "Explique a técnica das 3 cadeiras",
+        "vectorStore": "none",
+    })
+    assert r2.status_code == 200
+    assert r2.json()["vectorStore"] == "none"
+    assert captured[-1]["vector_store"] is None
+
+    # 3. Juiz imparcial compara as duas respostas
+    rj = client.post("/api/bot/judge", json={
+        "question": "Explique a técnica das 3 cadeiras",
+        "botAnswer": "Resposta do BOT Ontológico [T1].",
+        "standardAnswer": "Resposta padrão da Responses API.",
+        "botMeta": {"route": "analitica", "concepts": ["Técnica das 3 Cadeiras"]},
+        "standardMeta": {"vectorStore": "CONS_LIBRARY"},
+    })
+    assert rj.status_code == 200
+    assert "Veredito" in rj.json()["content"]
+    assert captured[-1]["vector_store"] is None

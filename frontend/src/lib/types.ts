@@ -1081,6 +1081,24 @@ export interface BotTurnResponse {
   citations: Citation[];
 }
 
+export interface BotCompareResult {
+  content: string;
+  model: string;
+  effort: string;
+  vectorStore: string;
+  fileSearches: number;
+  ms: number;
+  costUsd: number;
+}
+
+export interface BotJudgeResult {
+  content: string;
+  model: string;
+  effort: string;
+  ms: number;
+  costUsd: number;
+}
+
 export interface GraphNode {
   id: string;
   label: string;

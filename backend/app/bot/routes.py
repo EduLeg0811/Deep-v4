@@ -13,6 +13,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from ..config import MODELS, active_template, effort_ok, role_model
+from .compare import VectorStoreMode, run_compare, run_judge
 from .context import MAX_RESEARCHES, build_session_context
 from .engine import run_turn
 from .ontology import rebuild_all as rebuild_ontology, stats as ontology_stats
@@ -39,6 +40,29 @@ class SendMessageRequest(BaseModel):
     model: str | None = None
     effort: str | None = None
     stream: bool = True
+
+
+class CompareHistoryItem(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=12000)
+
+
+class CompareRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    history: list[CompareHistoryItem] = Field(default_factory=list, max_length=20)
+    model: str | None = None
+    effort: str | None = None
+    vectorStore: VectorStoreMode = "default"
+
+
+class JudgeRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    botAnswer: str = Field(min_length=1, max_length=30000)
+    standardAnswer: str = Field(min_length=1, max_length=30000)
+    botMeta: dict[str, Any] = Field(default_factory=dict)
+    standardMeta: dict[str, Any] = Field(default_factory=dict)
+    model: str | None = None
+    effort: str | None = None
 
 
 def _validate_model(model: str | None, effort: str | None) -> tuple[str, str]:
@@ -175,6 +199,44 @@ def get_ontology_stats() -> dict[str, Any]:
 @router.post("/ontology/rebuild")
 def post_ontology_rebuild() -> dict[str, Any]:
     return {"ok": True, "indexed": rebuild_ontology(), "stats": ontology_stats()}
+
+
+@router.post("/compare")
+async def post_compare(payload: CompareRequest) -> dict[str, Any]:
+    model, effort = _validate_model(payload.model, payload.effort)
+    try:
+        return await asyncio.to_thread(
+            run_compare,
+            payload.question,
+            history=[m.model_dump() for m in payload.history],
+            model=model,
+            effort=effort,
+            vector_store_mode=payload.vectorStore,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"Falha na Responses API: {exc}") from exc
+
+
+@router.post("/judge")
+async def post_judge(payload: JudgeRequest) -> dict[str, Any]:
+    model, effort = _validate_model(payload.model, payload.effort)
+    try:
+        return await asyncio.to_thread(
+            run_judge,
+            payload.question,
+            bot_answer=payload.botAnswer,
+            standard_answer=payload.standardAnswer,
+            bot_meta=payload.botMeta,
+            standard_meta=payload.standardMeta,
+            model=model,
+            effort=effort,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"Falha ao avaliar respostas: {exc}") from exc
 
 
 @router.post("/sessions/{chat_id}/messages")

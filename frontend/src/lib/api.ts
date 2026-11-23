@@ -1,4 +1,4 @@
-import type { Arranjos, Bloco, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
+import type { Arranjos, Bloco, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
 import { registerFormDisplay } from "./forms";
 import type { Triage } from "../components/porteira/concept";
@@ -230,6 +230,33 @@ export const api = {
     fetch("/api/bot/ontology/stats").then((r) => json<{ concepts: number; assertions: number; edges: number; evidences: number; updatedAt: number | null }>(r)),
   botOntologyRebuild: () =>
     fetch("/api/bot/ontology/rebuild", { method: "POST" }).then((r) => json<{ ok: boolean; stats: { concepts: number; assertions: number; edges: number; evidences: number } }>(r)),
+  botCompare: (payload: {
+    question: string;
+    history?: { role: "user" | "assistant"; content: string }[];
+    model?: string;
+    effort?: string;
+    vectorStore?: "default" | "none";
+  }, signal?: AbortSignal) =>
+    fetch("/api/bot/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal,
+    }).then((r) => json<BotCompareResult>(r)),
+  botJudge: (payload: {
+    question: string;
+    botAnswer: string;
+    standardAnswer: string;
+    botMeta?: Record<string, unknown>;
+    standardMeta?: Record<string, unknown>;
+    model?: string;
+    effort?: string;
+  }) =>
+    fetch("/api/bot/judge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then((r) => json<BotJudgeResult>(r)),
   botSendMessage: async (
     chatId: string,
     question: string,
