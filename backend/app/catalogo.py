@@ -87,7 +87,8 @@ BLOCOS: tuple[Bloco, ...] = (
     Bloco("tecnicas_conscienciologia", "Técnicas da Conscienciologia", "Que técnicas nomeadas se ligam ao conceito?",
           "técnicas, métodos e protocolos explicitamente nomeados no corpus conscienciológico e ligados ao conceito. Um item por "
           "método, com o nome da fonte no título, o propósito, a relação com o conceito e, se documentadas, as etapas "
-          "ou os componentes no texto. Priorize a técnica em que o conceito dá nome, compõe ou executa o método. "
+          "ou os componentes no texto, na sequência da fonte, com a citação que cobre cada etapa. "
+          "Quando uma citação reúne parágrafos consecutivos, leia todos. Priorize a técnica em que o conceito dá nome, compõe ou executa o método. "
           "Mera menção, instrumento genérico, característica, etapa avulsa ou modo de fazer sem nome não é uma técnica.",
           "O trecho nomeia uma técnica da Conscienciologia e mostra como o conceito se liga a ela?",
           "técnicas nomeadas da Conscienciologia que usam, ensinam ou incluem {termo}"),

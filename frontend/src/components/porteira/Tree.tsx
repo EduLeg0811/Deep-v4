@@ -48,6 +48,7 @@ export function PorteiraTree({ label, heading, root, rootNote, extra, branches, 
 }) {
   // à vista: os três primeiros, com o recomendado sempre entre eles
   const rec = branches.findIndex((b) => b.recommended);
+  const compact = branches[rec]?.key === "plan";
   const order = rec >= VISIBLE ? [...branches.slice(0, VISIBLE - 1), branches[rec], ...branches.filter((_, i) => i >= VISIBLE - 1 && i !== rec)] : branches;
   const shown = order.slice(0, VISIBLE);
   const rest = order.slice(VISIBLE);
@@ -57,11 +58,11 @@ export function PorteiraTree({ label, heading, root, rootNote, extra, branches, 
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => ref.current?.focus(), []);
   const onKey = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement).closest("[data-inner]")) return; // as teclas dos chips ficam com eles
+    if (e.key === "Escape") { e.preventDefault(); onCancel(); return; }
+    if ((e.target as HTMLElement).closest("[data-inner], button, input, a, summary") || !all.length) return;
     if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); setActive((a) => (a + 1) % all.length); }
     else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (a - 1 + all.length) % all.length); }
     else if (e.key === "Enter") { e.preventDefault(); all[active]?.onPick(); }
-    else if (e.key === "Escape") { e.preventDefault(); onCancel(); }
   };
   const n = shown.length;
   const card = (b: Branch, i: number, stub: boolean) => (
@@ -81,7 +82,7 @@ export function PorteiraTree({ label, heading, root, rootNote, extra, branches, 
           )}
         </div>
         <div className="mt-2 font-serif text-[1.2rem] leading-snug font-semibold text-ink">{b.title}</div>
-        <p className="mt-1 text-[12.5px] leading-snug text-muted">{b.explain}</p>
+        {b.explain && <p className="mt-1 text-[12.5px] leading-snug text-muted">{b.explain}</p>}
         {b.body && <div className="mt-2.5 text-[12.5px]">{b.body}</div>}
         <div className="mt-auto pt-3">
           {b.goodFor && <p className="mb-2.5 text-[11.5px] text-muted"><span className="text-[var(--tone)]">Bom para:</span> {b.goodFor}</p>}
@@ -102,10 +103,21 @@ export function PorteiraTree({ label, heading, root, rootNote, extra, branches, 
       </div>
     </motion.div>
   );
+  const alternative = (b: Branch, i: number) => (
+    <li key={b.key} className={cx("flex flex-wrap items-center gap-2 border-b border-line py-2.5", active === i && "bg-surface")}
+      onMouseEnter={() => setActive(i)}>
+      <button type="button" onClick={b.onPick} className="min-w-0 grow rounded-lg px-3 py-1 text-left hover:text-ink">
+        <span className="block text-[13px] font-semibold text-ink-soft">{b.kicker}{b.key.startsWith("opt-") && <> · {b.title}</>}</span>
+        <span className="block text-[12px] leading-snug text-muted">{b.explain}</span>
+      </button>
+      {b.secondary && <button type="button" onClick={b.secondary.onPick}
+        className="px-2 text-[12px] text-muted underline underline-offset-2">{b.secondary.label}</button>}
+    </li>
+  );
   return (
     <motion.div ref={ref} tabIndex={-1} onKeyDown={onKey} role="dialog" aria-label={label}
       initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}
-      className="mx-auto flex min-h-full max-w-5xl flex-col justify-center px-4 py-12 outline-none sm:px-6">
+      className={cx("mx-auto flex min-h-full flex-col justify-center px-4 py-12 outline-none sm:px-6", compact ? "max-w-2xl" : "max-w-5xl")}>
       <div className="mb-5 text-center">
         <div className="mb-1.5 text-xs font-medium tracking-wide text-clay uppercase">Antes de começar</div>
         <h1 className="font-serif text-[1.9rem] leading-tight font-medium tracking-tight">{heading}</h1>
@@ -117,9 +129,16 @@ export function PorteiraTree({ label, heading, root, rootNote, extra, branches, 
           {rootNote && <div className="mt-1 text-[12.5px] leading-snug text-muted">{rootNote}</div>}
         </div>
         {extra && <div className="mt-3">{extra}</div>}
-        <span aria-hidden className="h-5 w-px bg-line-strong" />
+        {compact ? <div className="h-5" /> : <span aria-hidden className="h-5 w-px bg-line-strong" />}
       </div>
-      <div className="relative border-l border-line-strong pl-4 sm:border-0 sm:pl-0">
+      {compact ? (
+        <div>
+          {card(order[0], 0, false)}
+          {all.length > 1 && <ul aria-label="Outros caminhos" className="mt-3">
+            {all.slice(1).map((b, i) => alternative(b, i + 1))}
+          </ul>}
+        </div>
+      ) : <div className="relative border-l border-line-strong pl-4 sm:border-0 sm:pl-0">
         {n > 1 && (
           <span aria-hidden className="absolute top-0 hidden h-px bg-line-strong sm:block"
             style={{ left: `${50 / n}%`, right: `${50 / n}%` }} />
@@ -127,8 +146,8 @@ export function PorteiraTree({ label, heading, root, rootNote, extra, branches, 
         <div className={cx("grid gap-4 sm:pt-4", n === 2 ? "sm:grid-cols-2" : n >= 3 ? "sm:grid-cols-3" : "")}>
           {shown.map((b, i) => card(b, i, n > 1))}
         </div>
-      </div>
-      {rest.length > 0 && (
+      </div>}
+      {rest.length > 0 && !(compact && more) && (
         <div className="mt-4">
           {more ? (
             <div className="grid gap-4 sm:grid-cols-3">{rest.map((b, i) => card(b, VISIBLE + i, false))}</div>

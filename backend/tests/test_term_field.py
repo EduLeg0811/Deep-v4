@@ -46,23 +46,10 @@ def test_flexao_vai_para_a_busca_lexica_e_derivado_nao():
     from app.textutil import is_inflection
 
     assert all(is_inflection(a, b) for a, b in [("Seriedade", "seriedades"), ("Recin", "recins"), ("projeção", "projeções"),
-                                                ("lúcido", "lúcida"), ("papel", "papéis"), ("livro", "livrinho")])
+                                                ("lúcido", "lúcida"), ("papel", "papéis"), ("livro", "livrinho"),
+                                                ("conscins", "conscin"), ("projeções conscientes", "projeção consciente"),
+                                                ("auto pesquisa", "auto-pesquisa")])
     assert not any(is_inflection(a, b) for a, b in [("Recin", "recinologia"), ("Proéxis", "proexologia"), ("Recin", "recin")])
-
-
-def test_alternativas_de_cadeira_respeitam_sentido_e_obras(monkeypatch):
-    from app import rare
-    from app.textutil import is_inflection
-
-    def counts(forms, sources):
-        assert sources == ["dac", "lo"]
-        available = {"poltrona": 8, "assentos": 3, "disciplina": 31}
-        return {form: available.get(form, 0) for form in forms}
-
-    monkeypatch.setattr(rare, "counts", counts)
-    assert [x["form"] for x in rare._field_equivalents("cadeira", "", ["dac", "lo"], [])] == ["poltrona", "assentos"]
-    assert [x["form"] for x in rare._field_equivalents("cadeira", "Disciplina: matéria curricular", ["dac", "lo"], [])] == ["disciplina"]
-    assert rare._field_equivalents("cadeira", "Cargo: função exercida", ["dac", "lo"], []) == []
     assert not is_inflection("cadeira", "cadeirante")
 
 
@@ -103,7 +90,7 @@ def test_porteira_aguarda_acepcao_e_recalcula_campo(monkeypatch):
 
     monkeypatch.setattr(rare, "synonyms", lambda *a, **kw: [])
     field = rare.field_preview("cadeira", ["lo"], st={"chooseSense": True, "sense": "Assento: Móvel para sentar"})
-    assert [x["form"] for x in field["synonyms"]] == ["poltrona", "assento"]
+    assert field["synonyms"] == []
     assert calls[-1] == ("triagem", "Assento: Móvel para sentar")
 
 

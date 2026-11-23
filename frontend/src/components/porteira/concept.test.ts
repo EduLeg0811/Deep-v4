@@ -37,7 +37,7 @@ describe("porteira: triagem", () => {
     expect(g.vizinho.map((w) => w.form)).toEqual(["megarrepertório", "holomnemônica"]);
     expect(g.fora.map((x) => [x.w.form, x.why])).toEqual([
       ["memória", "frequente demais: traria trechos de outros assuntos"],
-      ["memorando", "outro sentido no corpus (homônimo)"],
+      ["memorando", "outro sentido no corpus"],
     ]);
   });
 

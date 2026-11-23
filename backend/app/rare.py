@@ -21,9 +21,8 @@ SEM_MIN = 0.35  # similaridade mínima deles (a nota da IA filtra depois)
 
 SYN_SYSTEM = """Você é lexicógrafo da Conscienciologia e conhece o vocabulário das obras de Waldo Vieira.
 Dado um conceito (e, quando vier, o sentido em que a pesquisa o toma), liste as palavras ou expressões curtas que as
-obras da Conscienciologia usam para o MESMO sentido: sinônimos, quase-sinônimos e a forma adjetiva ou substantiva do
-mesmo conceito (ex.: «seriedade» → «sisudez», «circunspecção», «sobriedade»; «leveza» → «descontração»,
-«jovialidade»). Use a busca nos arquivos para conferir o uso no corpus.
+obras da Conscienciologia usam para o MESMO sentido: sinônimos, quase-sinônimos e equivalentes práticos
+(ex.: «seriedade» → «sisudez», «circunspecção», «sobriedade»). A ocorrência nas obras será conferida depois.
 
 Regras:
 - Só formas que o corpus usa de fato, no sentido pedido. Nada de antônimos nem de conceitos vizinhos (o que só anda
@@ -33,8 +32,10 @@ Regras:
 - Se vierem TRECHOS DO CORPUS com o conceito, leia-os: o que o autor equipara ao conceito («a recéxis, ou reciclagem
   existencial»; «também chamada de…») vale como sinônimo. Num conceito de várias palavras («técnica da recéxis»), a
   forma curta que o corpus usa para ele («recéxis») também vale.
-- De 3 a 8 itens, do mais próximo ao menos; cada um com 1 a 3 palavras, em minúsculas, sem o próprio conceito nem as
-  flexões dele."""
+- Com acepção explícita, inclua equivalentes naturais para aquela acepção, ainda que os trechos de exemplo não
+  tragam ambos os nomes lado a lado. Não inclua palavras que apenas nomeiem um objeto associado ao conceito.
+- Até 8 itens, do mais próximo ao menos; cada um com 1 a 3 palavras, em minúsculas, sem o próprio conceito nem as
+  flexões dele. Devolva uma lista vazia se não houver nenhum candidato plausível."""
 
 SYN_SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False, "required": ["termos"],
@@ -242,12 +243,20 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
             if norm(f) not in seen:
                 seen.add(norm(f))
                 forms.append({"form": f, "layer": layer, "origin": kinds.get(norm(f), "thesaurus")})
+    if len(term.split()) > 1 and not any(is_inflection(term, x["form"]) for x in forms):
+        from .compound import locution_forms
+
+        for f in locution_forms(term, sources):
+            if norm(f) not in seen and is_inflection(term, f):
+                seen.add(norm(f))
+                forms.append({"form": f, "layer": "nucleo", "origin": "lexical"})
     got = counts([term, *(x["form"] for x in forms)], sources)
     heads = _head_keys()
     for x in forms:
         x["docs"] = got.get(x["form"], 0)
         if is_inflection(term, x["form"]):  # plural, gênero, grau: entram até na busca literal
             x["inflection"] = True
+            x["layer"] = "nucleo"
         if x["layer"] == "familia" and norm(x["form"]) in heads:
             x["isHead"] = True
     shown = _accented(term, forms)
@@ -274,33 +283,11 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
             acep_f = ex.submit(lambda: acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache))
             acep = acep_f.result()
         rad, syn = rad_f.result(), syn_f.result()
-    if choose_sense and not syn:
-        syn = _field_equivalents(term, sense, sources, have_base)
     out = {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": syn, "formDisplay": shown, **rad,
            **({"acepcoes": acep} if acep else {}),
-           **({"aiError": "Ampliação por IA indisponível; exibindo as alternativas disponíveis."} if syn_err else {})}
+           **({"aiError": "Sem sugestões da IA agora. Usando as formas disponíveis no corpus."} if syn_err else {})}
     out["triage"] = _triage(term, out, sources, acep, [sense] if sense else excerpts)
     return out
-
-
-def _field_equivalents(term: str, sense: str, sources: list[str], have: list[str]) -> list[dict[str, Any]]:
-    """Candidatos conferidos manualmente, disponíveis para a triagem quando a IA não sugere formas."""
-    if norm(term) != "cadeira":
-        return []
-    label = set(norm(sense.partition(":")[0]).split())
-    if label & {"disciplina", "materia", "catedra"}:
-        groups = [("disciplina",), ("matéria",)]
-    elif not sense or label & {"assento", "movel", "sentar", "mobiliario", "objeto", "fisica"}:
-        # O Léxico aproxima cadeira e poltrona pelo uso como assento; a triagem pode deixá-las de fora.
-        groups = [("poltrona", "poltronas"), ("assento", "assentos")]
-    else:
-        return []
-
-    seen = {norm(form) for form in have}
-    available = counts([form for group in groups for form in group if norm(form) not in seen], sources)
-    picks = [next((form for form in group if available.get(form, 0) > 0), None) for group in groups]
-    return [{"form": form, "docs": available[form], "origin": "lexical"}
-            for form in picks if form is not None]
 
 
 def _triage(term: str, preview: dict[str, Any], sources: list[str], acep: dict[str, Any] | None,

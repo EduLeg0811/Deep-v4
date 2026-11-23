@@ -151,6 +151,10 @@ def test_veredito_pelas_probabilidades():
     assert triagem.verdict(ans(0.1, 0.45, 0.45))[0] == "incerto"
     assert triagem.verdict(ans(0.1, 0.82, 0.08))[0] == "vizinho"
     assert triagem.verdict(ans(0.0, 0.3, 0.7))[0] == "fora"
+    assert triagem.verdict(ans(0.62, 0.20, 0.04), proposed_synonym=True)[0] == "mesmo"
+    assert triagem.verdict(ans(0.62, 0.31, 0.04), proposed_synonym=True)[0] == "mesmo"
+    assert triagem.verdict(ans(0.62, 0.33, 0.04), proposed_synonym=True)[0] == "incerto"
+    assert triagem.verdict(ans(0.62, 0.20, 0.04))[0] == "incerto"
     assert triagem.verdict({"choice": "fora"}) == ("incerto", {})
     assert triagem.verdict(None) == ("incerto", {})
 
@@ -177,6 +181,22 @@ def test_palavra_comum_sai_sem_pergunta(monkeypatch):
     assert seen == [["você"]]  # só as palavras soltas vão ao filtro
     assert out["classes"] == {"você": "fora", "ser pensante": "mesmo"} and out["noise"] == ["você"]
     assert len(asked[0][1]) == 1
+
+
+def test_sinonimo_comum_e_conferido_na_acepcao_antes_de_excluir(monkeypatch):
+    asked = _setup(monkeypatch, {"poltrona": "mesmo"},
+                   snippets={"poltrona": ["A cadeira e a poltrona são mais ergonômicas do que as almofadas."]})
+    monkeypatch.setattr(triagem, "_common", lambda words: {"poltrona", "você"})
+    candidates = [{"form": "poltrona", "layer": "sinonimo", "docs": 26},
+                  {"form": "você", "layer": "vizinhanca", "docs": 30}]
+    kept = triagem.triage("cadeira", candidates, ["lo"], sense="assento", term_docs=37)
+    assert kept["classes"] == {"poltrona": "mesmo", "você": "fora"}
+    assert kept["noise"] == ["você"]
+    assert "assento" in asked[0][0]
+
+    _setup(monkeypatch, {"poltrona": "fora"})
+    rejected = triagem.triage("cadeira", candidates[:1], ["lo"], sense="disciplina", term_docs=37)
+    assert rejected["classes"] == {"poltrona": "fora"} and rejected["asked"] == 1
 
 
 # -- etapa 4: o campo de cada conceito da pesquisa ------------------------------------------------------------------

@@ -210,9 +210,9 @@ function TermTree({
   );
 
   const planBranch: Branch | null = plan ? {
-    key: "plan", tone: "teal", icon: <Lightbulb size={16} />, kicker: `Leitura da IA · ${PLAN_LABEL[plan.tipo]}`,
+    key: "plan", tone: "teal", icon: <Lightbulb size={16} />, kicker: PLAN_LABEL[plan.tipo],
     title: plan.mode === "relation" ? plan.conceitos.join(" + ") : plan.term,
-    explain: "A IA leu a consulta inteira e propõe este caminho.",
+    explain: "",
     body: (
       <div className="space-y-2">
         <p className="line-clamp-3 leading-snug text-ink-soft">{plan.intencao}</p>
@@ -227,7 +227,7 @@ function TermTree({
         )}
       </div>
     ),
-    goodFor: "consultas em frase ou em pergunta", recommended: true, action: "Seguir a leitura",
+    recommended: true, action: "Seguir a leitura",
     onPick: plan.mode === "relation" ? viaConfirm(plan.conceitos, "Seguir a leitura", (a) => onPlan?.(a)) : () => onPlan?.(ans()),
     secondary: askField && plan.mode !== "relation" ? { label: "só o termo", onPick: () => onPlan?.({ scope: "literal" }) } : undefined,
   } : null;

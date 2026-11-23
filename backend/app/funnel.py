@@ -16,8 +16,8 @@ import re
 from typing import Any
 
 from . import mainserver as ms
-from .clusters import item_text
-from .rerank import CONTRIB_LEVELS, LEVELS, _excerpt, input_term
+from .clusters import item_text, same_chapter
+from .rerank import CONTRIB_LEVELS, LEVELS, PASSAGE_CHARS, _excerpt, input_term
 from .textutil import NAMED_TECHNIQUE, name_mentions, norm, plain
 
 log = logging.getLogger("deepresearch.funnel")
@@ -403,6 +403,7 @@ def level(e: Entry) -> int | None:
 FORMULA_MAX = 10     # fórmulas «Termo: …» com vaga reservada na base
 FORMULA_CHARS = 300  # acima disso é parágrafo, não fórmula
 NAMED_TECHNIQUE_MAX = 6
+_STAGE_ORDINALS = ("primeir[ao]", "segund[ao]", "terceir[ao]", "quart[ao]", "quint[ao]")
 
 
 def is_formula(text: str, term: str) -> bool:
@@ -439,6 +440,55 @@ def unscored_techniques(entries: list[Entry], term: str) -> list[Entry]:
             if len(found) == NAMED_TECHNIQUE_MAX:
                 break
     return found
+
+
+def join_technique_steps(chosen: list[Entry], entries: list[Entry], term: str, cut: float) -> None:
+    """Reúne etapas consecutivas que a própria obra numera após apresentar a técnica."""
+    def key(entry: Entry) -> tuple[str, int | None]:
+        return entry.get("indexId") or entry["source"], entry["item"].get("row")
+
+    positions = {key(e): e for e in entries if isinstance(e["item"].get("row"), int)}
+    joined: set[tuple[str, int]] = set()
+    for entry in chosen:
+        item = entry["item"]
+        source, row = key(entry)
+        if not isinstance(row, int):
+            continue
+        candidates = [(pos, positions[(source, pos)]["item"]) for pos in item.get("contextRows") or [row]
+                      if (source, pos) in positions]
+        anchor = next(((pos, candidate.get("text") or "") for pos, candidate in candidates
+                       if same_chapter(item, candidate)
+                       and any(name_mentions(name, term)
+                               for name in NAMED_TECHNIQUE.findall(candidate.get("text") or ""))), None)
+        if not anchor:
+            continue
+        start, raw = anchor
+        if (source, start) in joined:
+            continue
+        parts = [raw]
+        for n, ordinal in enumerate(_STAGE_ORDINALS, 1):
+            neighbor = positions.get((source, start + n))
+            if not neighbor:
+                break
+            nxt = neighbor["item"]
+            score = score10(neighbor)
+            paragraph = nxt.get("text") or ""
+            if (not same_chapter(item, nxt) or nxt.get("ratingStatus") == "recusado"
+                    or (score is not None and score < cut) or NAMED_TECHNIQUE.search(paragraph)):
+                break
+            opening = norm(paragraph[:420])
+            labels = re.findall(rf"\b{ordinal}\s+((?:[\w-]+\s*){{1,{max(1, len(term.split()))}}})", opening)
+            if not (re.search(rf"\b(?:etapa|fase|passo)\s+{n}\b", opening)
+                    or any(norm(label) in ("etapa", "fase", "passo") or name_mentions(label, term) for label in labels)):
+                break
+            parts.append(paragraph)
+        if len(parts) < 3:
+            continue
+        budget = (PASSAGE_CHARS - 2 * (len(parts) - 1)) // len(parts)
+        clipped = [p if len(p) <= budget else p[:budget - 4].rsplit(" ", 1)[0] + " […]" for p in parts]
+        entry["item"] = {**item, "contextRows": list(range(start, start + len(parts))),
+                         "contextText": "\n\n".join(clipped)}
+        joined.add((source, start))
 
 
 def build_canon(entries: list[Entry], k: int, cut: float = 3, pinned: list[Entry] | None = None,

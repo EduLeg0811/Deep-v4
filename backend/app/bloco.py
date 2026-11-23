@@ -184,6 +184,12 @@ Regras:
 - Quando a fonte nomeia um todo (técnica, protocolo, classificação ou outra estrutura), identifique o todo
   primeiro. Agrupe sob ele apenas as partes, etapas ou tipos que a fonte de fato lhe atribui. Preserve a ordem
   da fonte quando ela for explícita. Não junte estruturas distintas só porque compartilham elementos.
+- No bloco de Técnicas, mantenha o propósito e a sequência de etapas da mesma técnica num único item. Quando
+  a fonte separa as etapas, use uma frase autônoma por etapa, com sujeito explícito e a citação correspondente
+  ao fim de cada frase, inclusive a de propósito. Evite combinar etapas por ponto e vírgula.
+  Mantenha a numeração ou os nomes da fonte e não generalize o propósito a partir de um único exemplo.
+  Resuma a ação principal de cada etapa e omita detalhes secundários ou frases truncadas na fonte.
+  Descreva ações narradas em primeira pessoa com «a pessoa», sem atribuir gênero ou autoria que o trecho não explicita.
 - Diga qual é o vínculo do conceito estudado com a entidade, e em que direção ele se dá. Distinga identidade,
   finalidade, parte ou etapa, instrumento e condição. A presença no mesmo trecho não demonstra relação.
 - "sintese": só na definologia, a definição nuclear do conceito em um parágrafo (com [T#]); nos outros blocos, vazio."""

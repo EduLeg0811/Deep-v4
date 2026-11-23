@@ -24,6 +24,8 @@ MESMO, VIZINHO, FORA, INCERTO = "mesmo", "vizinho", "fora", "incerto"
 # «consecução da programação existencial»): a busca do termo já traz os parágrafos dele; não se pergunta nem se mostra
 CONTIDO = "contido"
 MESMO_MIN = 0.70
+SYNONYM_MIN = 0.60
+SYNONYM_MARGIN = 0.30
 VIZINHO_MIN = 0.60
 FORA_MIN = 0.5  # probabilidade de «fora» para a forma sair da busca
 NOISE_RATIO, NOISE_MIN = 5, 300  # corte de ruído por frequência (o mesmo da tela: FieldOrbit.isNoisy)
@@ -43,8 +45,11 @@ RADICAL_SENSE = {"same": VIZINHO, "other": FORA, "unknown": INCERTO}
 EXPECTED = {"nucleo": MESMO, "vizinhanca": MESMO, "sinonimo": MESMO, "familia": VIZINHO, "radical": VIZINHO}
 
 QUESTION = ("No corpus da Conscienciologia, como «{cand}» se relaciona com o termo pesquisado «{term}», no sentido "
-            "de referência dado acima? Decida pelo uso nos trechos. Se houver usos incompatíveis ou contexto escasso, "
-            "marque incerto. Reserve mesmo para equivalência clara no sentido estudado. Trechos do corpus com «{cand}»:\n{snippets}")
+            "de referência dado acima? Decida pelo uso nos trechos. Se os usos documentam apenas outro sentido, "
+            "marque fora. Se o contexto não permite distinguir, marque incerto. "
+            "Considere equivalentes no uso quando a fonte trata os dois nomes como alternativas "
+            "para a mesma função relevante ao sentido estudado, mesmo que um nome seja mais específico. "
+            "Mera coocorrência ou semelhança de assunto não demonstra equivalência. Trechos do corpus com «{cand}»:\n{snippets}")
 CHOICES = [
     {"value": MESMO, "description": "o MESMO conceito do termo pesquisado: outra grafia, flexão, sigla, abreviação, "
                                     "sinônimo ou nome equivalente"},
@@ -62,14 +67,6 @@ def _has(text: str, phrase: str) -> bool:
     return has_words(text, phrase)
 
 
-def _inflects(base: str, form: str) -> bool:
-    """`form` é flexão de `base`, também numa locução, palavra por palavra («tarefas energéticas pessoais»)."""
-    a, b = base.split(), form.split()
-    if len(a) != len(b) or norm(base) == norm(form):
-        return False
-    return all(norm(x) == norm(y) or is_inflection(x, y) for x, y in zip(a, b))
-
-
 def _snippets(form: str, term: str, sources: list[str]) -> list[str]:
     """Até dois trechos com `form`, o primeiro com o termo junto (a mesma leitura da conferência do radical)."""
     from .radical import snippets
@@ -77,10 +74,11 @@ def _snippets(form: str, term: str, sources: list[str]) -> list[str]:
     return snippets(form, term, sources)
 
 
-def verdict(answer: Any) -> tuple[str, dict[str, float]]:
+def verdict(answer: Any, *, proposed_synonym: bool = False) -> tuple[str, dict[str, float]]:
     """A classe pela probabilidade de cada opção, não pela escolha seca (1.5.034: entre «mesmo» e «vizinho» perto de
     meio a meio, a escolha virava de uma rodada para outra). Conservadora: «fora», a única que tira a forma da busca,
     só com FORA_MIN; «mesmo» e «vizinho» exigem evidência positiva. Nos demais casos, «incerto».
+    Para equivalentes propostos, a classe «mesmo» também vale com uma vantagem clara sobre as alternativas.
     Sem probabilidades, uma escolha isolada não promove automaticamente forma ao núcleo."""
     if not isinstance(answer, dict):
         return INCERTO, {}
@@ -89,7 +87,9 @@ def verdict(answer: Any) -> tuple[str, dict[str, float]]:
     if p:
         if p.get(FORA, 0.0) >= FORA_MIN:
             return FORA, p
-        if p.get(MESMO, 0.0) >= MESMO_MIN:
+        same = p.get(MESMO, 0.0)
+        alternative = max(p.get(k, 0.0) for k in (FORA, VIZINHO, INCERTO))
+        if same >= MESMO_MIN or (proposed_synonym and same >= SYNONYM_MIN and same - alternative >= SYNONYM_MARGIN):
             return MESMO, p
         if p.get(VIZINHO, 0.0) >= VIZINHO_MIN:
             return VIZINHO, p
@@ -133,10 +133,13 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
     noise: list[str] = []
     ask: list[dict[str, Any]] = []
     core = [c["form"] for c in items if c.get("layer") == "nucleo"]
+    core_order = {f: (len(norm(f)), norm(f)) for f in core}
     for c in items:
-        # 1.5.032: a flexão do termo ou de uma forma do núcleo («tarefas energéticas pessoais») é a mesma coisa
-        if any(_inflects(b, c["form"]) for b in (term, *(x for x in core if x != c["form"]))):
-            classes[c["form"]] = MESMO
+        form = c["form"]
+        earlier = (b for b in core if form not in core_order or core_order[b] < core_order[form])
+        # Só uma forma de referência do grupo de variantes precisa passar pela triagem.
+        if is_inflection(term, form) or any(is_inflection(b, form) for b in earlier):
+            classes[form] = MESMO
     # o que a busca do termo já lê: o termo, as flexões e as formas do núcleo
     base = [term, *(f for f, v in classes.items() if v == MESMO), *core]
     for c in items:
@@ -154,15 +157,14 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
             classes[c["form"]] = RADICAL_SENSE[c["sense"]]
         else:
             ask.append(c)
-    # 1.5.034: a palavra solta que é só palavra comum da língua («você», «seleção») fora, sem a pergunta do sentido: o
-    # corpus a usa ao lado do termo («a consciência, você»), mas como termo de busca só traria ruído
-    common = _common([c["form"] for c in ask if len(c["form"].split()) == 1])
+    # O uso corrente na língua ajuda a cortar vizinhança vaga. Um sinônimo proposto pela acepção
+    # precisa ser julgado pelos trechos, inclusive quando é uma palavra comum.
+    common = _common([c["form"] for c in ask if c.get("layer") != "sinonimo" and len(c["form"].split()) == 1])
     if common:
-        for c in ask:
-            if c["form"] in common:
-                classes[c["form"]] = FORA
-                noise.append(c["form"])
-        ask = [c for c in ask if c["form"] not in common]
+        for form in (c["form"] for c in ask if c.get("layer") != "sinonimo" and c["form"] in common):
+            classes[form] = FORA
+            noise.append(form)
+        ask = [c for c in ask if c["form"] not in classes]
     got = ms.map_io(lambda c: _snippets(c["form"], term, sources), ask)
     questions, asked = [], []
     for c, sn in zip(ask, got):
@@ -183,7 +185,7 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
             log.warning("Triagem da porteira indisponível para %r", term, exc_info=True)
             answers, out["error"] = [{} for _ in questions], str(exc)[:200]
         for c, a in zip(asked, answers):
-            cls, p = verdict(a)
+            cls, p = verdict(a, proposed_synonym=c.get("layer") == "sinonimo")
             classes[c["form"]] = cls
             if p:
                 probs[c["form"]] = p

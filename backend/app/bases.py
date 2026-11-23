@@ -147,6 +147,7 @@ def build_canonica(run: "ResearchRun", entrada: Entrada) -> Canonica:
     n_fixed = min(stats["pinned"], len(chosen))
     formula_ids = {id(e) for e in chosen[n_fixed:n_fixed + stats["formulas"]]}
     chosen = chosen[:n_fixed] + clusters.consolidate_entries(chosen[n_fixed:], st=st, fate=fate)
+    funnel.join_technique_steps(chosen[n_fixed:], entries, term, low)
     ids: list[str] = []
     _entries_text(chosen, bank, ids_out=ids)  # numera a canônica inteira, na ordem dela
     cid = {id(e): c for e, c in zip(chosen, ids)}

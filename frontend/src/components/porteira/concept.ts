@@ -39,14 +39,14 @@ export function conceptGroups(words: OrbWord[], off: Set<string>, triage: Triage
   for (const w of words) {
     const k = fold(w.form);
     const c = classOf(triage, w.form);
-    if (c === "contido") continue;
+    if (inflections.has(k)) continue;
     if (off.has(k)) {
       const why = noise.has(k) || noisy.has(k) ? "frequente demais: traria trechos de outros assuntos"
-        : c === "fora" ? (w.origin === "radical-outro" ? "outro sentido no corpus (homônimo)" : "fora do assunto, pela IA")
+        : c === "fora" ? (w.origin === "radical-outro" ? "outro sentido no corpus" : "outro assunto")
         : w.origin === "radical-outro" ? "outro sentido no corpus (homônimo)"
         : "tirado por você";
       out.fora.push({ w, why });
-    } else if (w.layer === "infl" && inflections.has(k)) continue;
+    } else if (c === "contido") continue;
     else if (w.layer === "infl" || c === "mesmo") out.mesmo.push(w);
     else out.vizinho.push(w);
   }
@@ -86,6 +86,7 @@ export function conceptWords(term: string, f: FieldLike): { words: OrbWord[]; in
   const off = new Set(f.triage ? triageOff(f.triage)
     : words.filter((w) => w.origin === "radical-outro" || w.origin === "radical-incerto").map((w) => fold(w.form)));
   words.filter(noisy).forEach((w) => off.add(fold(w.form)));
+  for (const key of inflections) off.delete(key);
   return { words, inflections, off };
 }
 

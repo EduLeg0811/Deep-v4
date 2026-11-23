@@ -168,8 +168,10 @@ class LexicalSteps:
         off = rare.off_forms(self.st)
         have = {norm(f) for f in self.thesaurus_forms} | off  # as variantes já estão na busca léxica; desmarcadas ficam fora
         forms = [f for f in thesaurus_funnel_forms(self.term, ids) if norm(f) not in have]
-        if not forms and len(self.term.split()) > 1 and not self.compound and not is_boolean(self.query):
-            forms = [f for f in locution_forms(self.term, ids) if norm(f) not in off]
+        if (len(self.term.split()) > 1 and not self.compound and not is_boolean(self.query)
+                and not any(is_inflection(self.term, f) for f in [*self.thesaurus_forms, *forms])):
+            forms.extend(f for f in locution_forms(self.term, ids)
+                         if norm(f) not in have and is_inflection(self.term, f))
         return forms
 
 

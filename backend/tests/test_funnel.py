@@ -40,6 +40,29 @@ def test_reserva_so_tecnica_nomeada_diretamente_com_nota_indisponivel():
     assert fate[id(incidental)] == fate[id(refused)] == ("fora", None)
 
 
+def test_tecnica_reune_etapas_consecutivas_sem_atravessar_capitulo():
+    from app.citations import CitationBank
+
+    entries = [_e("dac", n, text) for n, text in enumerate([
+        "Apresento a *técnica das 3 cadeiras* que utilizo na grafopensenologia.",
+        "Na *primeira cadeira*, reflito.",
+        "Na *segunda cadeira*, escrevo à mão.",
+        "Na *terceira cadeira*, digito e reviso.",
+        "Na quarta cadeira descrevo outra atividade.",
+    ], 10)]
+    for i, entry in enumerate(entries):
+        entry["item"]["title"] = "Grafopensenologia" if i < 4 else "Outro capítulo"
+    picked = entries[1]
+    picked["item"]["contextRows"] = [10, 11, 12]
+    funnel.join_technique_steps([picked], entries, "cadeira", 3)
+    bank = CitationBank()
+    cid = bank.add("DAC", picked["item"], "dac")
+    evidence = bank.get(cid)
+    assert evidence["contextRows"] == [10, 11, 12, 13]
+    assert all(ordinal + " cadeira" in evidence["text"] for ordinal in ("primeira", "segunda", "terceira"))
+    assert "quarta" not in evidence["text"]
+
+
 def test_top_com_minimo_por_obra_e_intercalado():
     lo = [_e("lo", i, f"lo texto número {i} sobre o assunto x{i}", rel=0.9 - i / 100) for i in range(1, 11)]
     dac = [_e("dac", i, f"dac texto número {i} sobre outra coisa y{i}", rel=0.2) for i in range(1, 5)]

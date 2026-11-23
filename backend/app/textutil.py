@@ -183,11 +183,16 @@ _DEGREE = ("inho", "inha", "zinho", "zinha", "issimo", "issima", "ona", "zao")
 
 
 def is_inflection(term: str, form: str) -> bool:
-    """`form` é flexão de `term` (número, gênero ou grau: «seriedade» → «seriedades», «conscin» → «conscins»,
-    «projeção» → «projeções», «lúcido» → «lúcida»), não um derivado que nomeia outro conceito («recin» →
-    «recinologia»). Sem acento nem caixa; só palavras simples."""
+    """Flexão em qualquer direção, inclusive em locuções, ou grafia com hífen."""
     t, f = norm(term), norm(form)
-    if not t or not f or t == f or " " in t or " " in f:
+    a, b = t.replace("-", " ").split(), f.replace("-", " ").split()
+    return bool(t != f and a and len(a) == len(b)
+                and all(x == y or _inflection(x, y) or _inflection(y, x) for x, y in zip(a, b)))
+
+
+def _inflection(t: str, f: str) -> bool:
+    """Flexão de número, gênero ou grau a partir da forma de referência."""
+    if not t or not f:
         return False
     plural = {t + "s", t + "es"}
     if t.endswith("ao"):

@@ -112,10 +112,10 @@ describe("Resumo da porteira", () => {
   it("omite a seção de sinônimos no modo só o termo", () => {
     const html = renderToStaticMarkup(
       <ConceptConfirm term="ofiex" termDocs={12} step="literal" onStep={vi.fn()}
-        words={WORDS} off={new Set()} outside={[]} onToggle={vi.fn()}
+        words={WORDS.slice(1)} automatic={[WORDS[0]]} outside={[]} onToggle={vi.fn()}
         onConfirm={vi.fn()} loading={false} checking={false} />,
     );
-    expect(html).toContain("Flexões e variantes");
+    expect(html).toContain("Inclui flexões");
     expect(html).not.toContain("Sinônimos e equivalentes");
     expect(html).not.toContain(WORDS[2].form);
   });
@@ -123,19 +123,20 @@ describe("Resumo da porteira", () => {
   it("mostra a contagem do termo principal e os excluídos com estado e contagem", () => {
     const html = renderToStaticMarkup(
       <ConceptConfirm term="ofiex" termDocs={12} step="amplo" onStep={vi.fn()}
-        words={WORDS} off={new Set(["intercambialidade"])} outside={[{ w: WORDS[2], why: "tirado por você" }]}
+        words={[WORDS[1]]} automatic={[WORDS[0]]} outside={[{ w: WORDS[2], why: "tirado por você" }]}
         onToggle={vi.fn()} onConfirm={vi.fn()} loading={false} checking={false} />,
     );
     expect(html).toContain("Termo central");
-    expect(html).toContain(">12</span>");
+    expect(html).toContain("12 parágrafos");
     expect(html).toContain("Sempre na busca");
-    expect(html).toContain("Sinônimos e equivalentes");
+    expect(html).toContain("Fora da busca");
     expect(html).not.toContain("Ver campo completo");
-    expect(html).toContain('aria-pressed="true" data-porteira-term="ofiexs" aria-label="ofiexs, 5 parágrafos, na busca"');
-    expect(html).toContain('aria-pressed="false" data-porteira-term="intercambialidade" aria-label="intercambialidade, 300 parágrafos, fora da busca"');
+    expect(html).toContain("ofiexs");
+    expect(html).not.toContain('data-porteira-term="ofiexs"');
+    expect(html).toContain('aria-pressed="false" data-porteira-term="intercambialidade" aria-label="intercambialidade, 300 parágrafos, fora da busca, tirado por você"');
   });
 
-  it("distingue zero de contagem desconhecida e oferece expansão a partir de cinco termos", () => {
+  it("distingue zero de contagem desconhecida em uma gaveta que começa fechada", () => {
     const words = Array.from({ length: 6 }, (_, i) => ({
       w: { ...WORDS[2], form: `alternativa-${i}`, docs: i === 1 ? undefined : i }, why: "tirado por você",
     }));
@@ -143,7 +144,8 @@ describe("Resumo da porteira", () => {
     expect(html).toContain("alternativa-0, 0 parágrafos, fora da busca");
     expect(html).toContain("alternativa-1, contagem indisponível, fora da busca");
     expect(html).toContain("alternativa-4");
-    expect(html).not.toContain("alternativa-5");
-    expect(html).toContain("Ver todos os 6");
+    expect(html).toContain("alternativa-5");
+    expect(html).toContain("<details");
+    expect(html).not.toMatch(/<details[^>]*\bopen=""/);
   });
 });

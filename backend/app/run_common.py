@@ -282,14 +282,23 @@ def thesaurus_funnel_forms(term: str, source_ids: list[str], kinds: tuple[str, .
         return []
     own = norm(term)
 
-    forms = [f for g in look.get("groups") or [] for f in g["forms"]
-             if variant_kind(term, f, g["kind"]) in kinds and (f.get("docs") or 0) > 0
-             and norm(f["form"]) != own and not any(c.isdigit() for c in f["form"])]
+    forms = []
+    moved = 0
+    for group in look.get("groups") or []:
+        for form in group["forms"]:
+            name = form["form"]
+            if not form.get("docs") or norm(name) == own or any(c.isdigit() for c in name):
+                continue
+            kind = "variant" if is_inflection(term, name) else variant_kind(term, form, group["kind"])
+            if kind in kinds:
+                forms.append(form)
+                moved += group["kind"] == "variant" and kind in ("prefixed", "derived")
     forms.sort(key=lambda f: -(f.get("docs") or 0))
     # as formas movidas para a Família («derived» ou especialidade vinda do núcleo) não tiram a vaga de sempre
-    moved = sum(1 for g in look.get("groups") or [] if g["kind"] == "variant" for f in g["forms"]
-                if variant_kind(term, f, g["kind"]) in ("prefixed", "derived") and variant_kind(term, f, g["kind"]) in kinds
-                and (f.get("docs") or 0) > 0)
+    if "variant" in kinds:
+        automatic = [f for f in forms if is_inflection(term, f["form"])]
+        optional = [f for f in forms if not is_inflection(term, f["form"])]
+        return [f["form"] for f in [*automatic, *optional[:max(0, limit + moved - len(automatic))]]]
     return [f["form"] for f in forms[:limit + moved]]
 
 

@@ -391,7 +391,7 @@ export function fieldTotals(words: OrbWord[], off: Set<string>, termDocs: number
  *  do resumo), ligada ao centro por um fio de luz. */
 export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading, loadingFam, loadingSyn, famCap = CAP.fam,
   hover, onHover, className }: {
-  term: string; words: OrbWord[]; step: Step; off: Set<string>; onToggle: (form: string) => void; onRing: (layer: Layer) => void;
+  term: string; words: OrbWord[]; step: Step; off: Set<string>; onToggle: (form: string) => void; onRing?: (layer: Layer) => void;
   loading: boolean; loadingFam?: boolean; loadingSyn: boolean; famCap?: number;
   hover?: string | null; onHover?: (form: string | null) => void; className?: string;
 }) {
@@ -418,7 +418,7 @@ export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading,
       exit={reduce ? undefined : { opacity: 0, scale: 0.35, transition: { duration: 0.45, ease: [0.4, 0, 1, 1] } }}
       transition={{ duration: reduce ? 0 : 0.35, delay: reduce ? 0 : i * 0.06, ease: [0.22, 1, 0.36, 1] }} />
   );
-  const band = (l: Layer) => (e: React.MouseEvent) => { e.stopPropagation(); onRing(l); };
+  const band = (l: Layer) => (e: React.MouseEvent) => { e.stopPropagation(); onRing?.(l); };
   const buildingInfl = loading;
   const buildingFam = shows("fam") && (loading || !!loadingFam);
   const buildingSyn = shows("syn") && (loading || loadingSyn);
@@ -461,9 +461,9 @@ export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading,
           </motion.g>
         )}
       </AnimatePresence>
-      {shows("syn") && by("syn").length > 0 && <Band r0={R.fam} r1={R.syn} label={RING_PT.syn} state={state("syn")} onClick={band("syn")} />}
-      {shows("fam") && by("fam").length > 0 && <Band r0={R.infl} r1={R.fam} label={RING_PT.fam} state={state("fam")} onClick={band("fam")} />}
-      {by("infl").length > 0 && <Band r0={R.term} r1={R.infl} label={RING_PT.infl} state={state("infl")} onClick={band("infl")} />}
+      {onRing && shows("syn") && by("syn").length > 0 && <Band r0={R.fam} r1={R.syn} label={RING_PT.syn} state={state("syn")} onClick={band("syn")} />}
+      {onRing && shows("fam") && by("fam").length > 0 && <Band r0={R.infl} r1={R.fam} label={RING_PT.fam} state={state("fam")} onClick={band("fam")} />}
+      {onRing && by("infl").length > 0 && <Band r0={R.term} r1={R.infl} label={RING_PT.infl} state={state("infl")} onClick={band("infl")} />}
       {/* o fio de luz: do termo à palavra realçada */}
       <AnimatePresence>
         {ray && lit && (
