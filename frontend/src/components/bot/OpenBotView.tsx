@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
 import { titleCase } from "../../lib/text";
-import type { BotJudgeResult, BotSession, BotStyle, Citation, HistoryItem, Options, SourceOption } from "../../lib/types";
+import type { BotJudgeResult, BotSession, BotSettings, BotStyle, Citation, HistoryItem, SourceOption } from "../../lib/types";
 import { CitationPane } from "../CitationPane";
 import { cx, Markdown } from "../ui";
 import { DEFAULT_TYPO, type Typography } from "../ViewToolbar";
 import { BotComparePane, type CompareTurn } from "./BotComparePane";
 import { BotDrawer, BotDrawerTrigger } from "./BotDrawer";
+import { DEFAULT_BOT_SETTINGS } from "./BotSettingsPanel";
 
 const STYLES: { id: BotStyle; label: string; hint: string }[] = [
   { id: "analitico", label: "Analítico", hint: "Articula trechos [T#] e separa análise das citações literais" },
@@ -32,7 +33,8 @@ const STARTERS = [
 export function OpenBotView({
   sources,
   allSources = [],
-  options,
+  botSettings = DEFAULT_BOT_SETTINGS,
+  onBotSettings,
   history,
   typo = DEFAULT_TYPO,
   widthClass = "max-w-5xl",
@@ -46,7 +48,8 @@ export function OpenBotView({
 }: {
   sources: string[];
   allSources?: SourceOption[];
-  options?: Options | null;
+  botSettings?: BotSettings;
+  onBotSettings?: (next: BotSettings) => void;
   history: HistoryItem[];
   typo?: Typography;
   widthClass?: string;
@@ -62,7 +65,8 @@ export function OpenBotView({
   const [citations, setCitations] = useState<Citation[]>([]);
   const [citeOpen, setCiteOpen] = useState<string | null>(null);
   const [attachedIds, setAttachedIds] = useState<string[]>([]);
-  const [style, setStyle] = useState<BotStyle>("analitico");
+  const [localStyle, setLocalStyle] = useState<BotStyle>(botSettings.style);
+  const [localCompareOpen, setLocalCompareOpen] = useState(botSettings.compareEnabled);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
@@ -73,16 +77,24 @@ export function OpenBotView({
   const [rebuildingOnto, setRebuildingOnto] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPinned, setDrawerPinned] = useState(false);
-  const [compareOpen, setCompareOpen] = useState(false);
-  const [compareModel, setCompareModel] = useState<string>(() => options?.defaults?.reasoningModel || options?.models?.[0] || "gpt-6.1-sol");
-  const [compareEffort, setCompareEffort] = useState<string>(() => options?.defaults?.effort || "low");
-  const [compareVectorStore, setCompareVectorStore] = useState<"default" | "none">("default");
   const [compareTurns, setCompareTurns] = useState<CompareTurn[]>([]);
   const [compareBusy, setCompareBusy] = useState(false);
   const [comparePending, setComparePending] = useState<string | null>(null);
   const [judgeBusy, setJudgeBusy] = useState(false);
   const [judgeResult, setJudgeResult] = useState<BotJudgeResult | null>(null);
   const [judgeError, setJudgeError] = useState<string | null>(null);
+
+  const style: BotStyle = onBotSettings ? botSettings.style : localStyle;
+  const setStyle = useCallback((next: BotStyle) => {
+    if (onBotSettings) onBotSettings({ ...botSettings, style: next });
+    else setLocalStyle(next);
+  }, [onBotSettings, botSettings]);
+
+  const compareOpen = onBotSettings ? botSettings.compareEnabled : localCompareOpen;
+  const setCompareOpen = useCallback((next: boolean) => {
+    if (onBotSettings) onBotSettings({ ...botSettings, compareEnabled: next });
+    else setLocalCompareOpen(next);
+  }, [onBotSettings, botSettings]);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const sentInitialRef = useRef<string | null>(null);
@@ -127,11 +139,17 @@ export function OpenBotView({
 
   const ensureSession = useCallback(async (): Promise<BotSession> => {
     if (session) return session;
-    const created = await api.botCreateSession(attachedIds, style, undefined, undefined, { mode: "open", sources });
+    const created = await api.botCreateSession(
+      attachedIds,
+      style,
+      botSettings.model,
+      botSettings.effort,
+      { mode: "open", sources },
+    );
     setSession(created.session);
     onSessionChange?.(created.session.id);
     return created.session;
-  }, [session, attachedIds, style, sources, onSessionChange]);
+  }, [session, attachedIds, style, botSettings.model, botSettings.effort, sources, onSessionChange]);
 
   const runCompare = useCallback(async (q: string) => {
     setCompareBusy(true);
@@ -147,9 +165,9 @@ export function OpenBotView({
       const res = await api.botCompare({
         question: q,
         history: hist,
-        model: compareModel,
-        effort: compareEffort,
-        vectorStore: compareVectorStore,
+        model: botSettings.compareModel,
+        effort: botSettings.compareEffort,
+        vectorStore: botSettings.compareVectorStore,
       });
       setCompareTurns((cur) => [...cur, { question: q, result: res }]);
     } catch (e) {
@@ -158,7 +176,7 @@ export function OpenBotView({
       setCompareBusy(false);
       setComparePending(null);
     }
-  }, [compareTurns, compareModel, compareEffort, compareVectorStore]);
+  }, [compareTurns, botSettings.compareModel, botSettings.compareEffort, botSettings.compareVectorStore]);
 
   const send = useCallback(async (rawQuestion?: string) => {
     const q = (rawQuestion ?? input).trim();
@@ -177,7 +195,13 @@ export function OpenBotView({
     abortRef.current = ctrl;
     try {
       const active = await ensureSession();
-      const res = await api.botSendMessage(active.id, q, { style, onStatus: setStatus, signal: ctrl.signal });
+      const res = await api.botSendMessage(active.id, q, {
+        style,
+        model: botSettings.model,
+        effort: botSettings.effort,
+        onStatus: setStatus,
+        signal: ctrl.signal,
+      });
       setSession(res.session);
       setCitations(res.citations);
       onSessionChange?.(res.session.id);
@@ -189,7 +213,7 @@ export function OpenBotView({
       setStatus("");
       abortRef.current = null;
     }
-  }, [input, busy, ensureSession, style, onSessionChange, compareOpen, runCompare]);
+  }, [input, busy, ensureSession, style, botSettings.model, botSettings.effort, onSessionChange, compareOpen, runCompare]);
 
   // Se o usuário digitou direto no Composer da Home em modo BOT, envia automaticamente ao abrir (seguro com StrictMode)
   useEffect(() => {
@@ -267,8 +291,8 @@ export function OpenBotView({
           vectorStore: lastCompareTurn.result.vectorStore,
           fileSearches: lastCompareTurn.result.fileSearches,
         },
-        model: compareModel,
-        effort: compareEffort,
+        model: botSettings.model,
+        effort: botSettings.effort,
       });
       setJudgeResult(res);
     } catch (e) {
@@ -311,9 +335,9 @@ export function OpenBotView({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setCompareOpen((v) => !v)}
+                  onClick={() => setCompareOpen(!compareOpen)}
                   aria-pressed={compareOpen}
-                  title="Comparar lado a lado com a Responses API padrão"
+                  title="Comparar lado a lado com a Responses API padrão (sincronizado com Ajustes)"
                   className={cx(
                     "inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors",
                     compareOpen
@@ -484,13 +508,9 @@ export function OpenBotView({
 
               {compareOpen && (
                 <BotComparePane
-                  options={options}
-                  model={compareModel}
-                  effort={compareEffort}
-                  vectorStore={compareVectorStore}
-                  onModel={setCompareModel}
-                  onEffort={setCompareEffort}
-                  onVectorStore={setCompareVectorStore}
+                  model={botSettings.compareModel}
+                  effort={botSettings.compareEffort}
+                  vectorStore={botSettings.compareVectorStore}
                   turns={compareTurns}
                   busy={compareBusy}
                   pendingQuestion={comparePending}

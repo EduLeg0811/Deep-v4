@@ -15,11 +15,22 @@ import { api, follow } from "./lib/api";
 import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
 import { CORPUS_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadSettings, roleValues, useStoredState } from "./lib/settings";
 import { usePorteira } from "./lib/usePorteira";
-import type { BotSessionSummary, GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
+import type { BotSessionSummary, BotSettings, GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
 
 const CorpusClustersView = lazy(() => import("./components/CorpusClustersView").then((m) => ({ default: m.CorpusClustersView })));
 const SettingsPanel = lazy(() => import("./components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
+const BotSettingsPanel = lazy(() => import("./components/bot/BotSettingsPanel").then((m) => ({ default: m.BotSettingsPanel })));
 const OpenBotView = lazy(() => import("./components/bot/OpenBotView").then((m) => ({ default: m.OpenBotView })));
+
+const DEFAULT_BOT_SETTINGS: BotSettings = {
+  style: "analitico",
+  model: "gpt-6.1-sol",
+  effort: "low",
+  compareEnabled: false,
+  compareModel: "gpt-6.1-sol",
+  compareEffort: "low",
+  compareVectorStore: "default",
+};
 
 /** Larguras da coluna dos resultados, da central até a total. */
 const WIDTH_CLASSES = ["max-w-5xl", "max-w-6xl", "max-w-7xl", "max-w-[100rem]", "max-w-[120rem]", "max-w-none 2xl:px-14"];
@@ -86,6 +97,7 @@ export default function App() {
   const [sideTab, setSideTab] = useState<SidebarTab>("pesquisas");
   const [botView, setBotView] = useState(false);
   const [homeMode, setHomeMode] = useState<EntryMode>(() => (researchMode === "corpus" ? "corpus" : "deep"));
+  const [botSettings, setBotSettings] = useStoredState<BotSettings>("dr.botSettings", DEFAULT_BOT_SETTINGS);
   const [botSessions, setBotSessions] = useState<BotSessionSummary[]>([]);
   const [activeBotId, setActiveBotId] = useState<string | null>(null);
   const [pendingBotQuestion, setPendingBotQuestion] = useState<string | null>(null);
@@ -357,11 +369,23 @@ export default function App() {
               settingsPanel={
                 <ErrorBoundary label="os Ajustes">
                   <Suspense fallback={<p role="status" className="px-4 py-3 text-xs text-muted">Carregando ajustes…</p>}>
-                    <SettingsPanel key={researchMode} options={options} settings={settings} setSettings={setSettings}
-                      defaults={researchMode === "corpus" ? CORPUS_SETTINGS : DEFAULT_SETTINGS}
-                      advanced={advancedMode} onAdvanced={chooseMode}
-                      onRestore={() => setSourcesTouched(false)}
-                      onOpenCorpus={() => { setBotView(false); setSideTab("corpus"); }} />
+                    {options?.features?.bot && (botView || (!current && homeMode === "bot")) ? (
+                      <BotSettingsPanel
+                        options={options}
+                        settings={settings}
+                        setSettings={setSettings}
+                        botSettings={botSettings}
+                        setBotSettings={setBotSettings}
+                        advanced={advancedMode}
+                        onOpenCorpus={() => { setBotView(false); setSideTab("corpus"); }}
+                      />
+                    ) : (
+                      <SettingsPanel key={researchMode} options={options} settings={settings} setSettings={setSettings}
+                        defaults={researchMode === "corpus" ? CORPUS_SETTINGS : DEFAULT_SETTINGS}
+                        advanced={advancedMode} onAdvanced={chooseMode}
+                        onRestore={() => setSourcesTouched(false)}
+                        onOpenCorpus={() => { setBotView(false); setSideTab("corpus"); }} />
+                    )}
                   </Suspense>
                 </ErrorBoundary>
               }
@@ -442,7 +466,8 @@ export default function App() {
                   key="open-bot"
                   sources={settings.sources.filter((id) => id !== NO_SOURCES)}
                   allSources={options?.sources ?? []}
-                  options={options}
+                  botSettings={botSettings}
+                  onBotSettings={setBotSettings}
                   history={history}
                   typo={typo}
                   widthClass={WIDTH_CLASSES[widthLevel]}
@@ -511,6 +536,11 @@ export default function App() {
                 showSourcesHint={!sourcesTouched}
                 entryMode={homeMode}
                 botEnabled={Boolean(options?.features?.bot)}
+                botCompareLabel={
+                  botSettings.compareEnabled
+                    ? `Comparação A/B ativa · ${botSettings.compareModel} · ${botSettings.compareVectorStore === "default" ? "CONS_LIBRARY" : "Sem Vector Store"}`
+                    : null
+                }
                 onEntryMode={(m) => {
                   setHomeMode(m);
                   if (m === "corpus" || m === "deep") {

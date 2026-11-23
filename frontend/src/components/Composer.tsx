@@ -38,6 +38,7 @@ export function Composer({
   entryMode,
   onEntryMode,
   botEnabled = false,
+  botCompareLabel,
 }: {
   settings: Settings;
   onSubmit: (term: string) => void;
@@ -55,6 +56,8 @@ export function Composer({
   entryMode?: EntryMode;
   onEntryMode?: (mode: EntryMode) => void;
   botEnabled?: boolean;
+  /** Aviso sutil exibido no modo BOT quando a comparação A/B está ligada nos Ajustes. */
+  botCompareLabel?: string | null;
 }) {
   const mode: EntryMode = entryMode ?? (settings.researchMode === "corpus" ? "corpus" : "deep");
   const meta = MODE_META[mode];
@@ -206,6 +209,19 @@ export function Composer({
                 ? <span className="font-medium text-ink-soft">Todas {used.length} fontes</span>
                 : used.map((s) => s.label).join(" · ")}
             </span>
+          </button>
+        </div>
+      )}
+
+      {mode === "bot" && botCompareLabel && (
+        <div className="mt-2 flex justify-center">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            title="Comparação A/B habilitada — clique para configurar nos Ajustes"
+            className="text-[11.5px] font-medium text-[var(--tone-indigo-fg)] opacity-85 transition-opacity hover:opacity-100"
+          >
+            {botCompareLabel}
           </button>
         </div>
       )}

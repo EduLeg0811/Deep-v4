@@ -1022,6 +1022,16 @@ export interface Options {
 
 export type BotStyle = "analitico" | "enciclopedico" | "autopesquisa";
 
+export interface BotSettings {
+  style: BotStyle;
+  model: string;
+  effort: string;
+  compareEnabled: boolean;
+  compareModel: string;
+  compareEffort: string;
+  compareVectorStore: "default" | "none";
+}
+
 export interface BotMessage {
   role: "user" | "assistant";
   content: string;

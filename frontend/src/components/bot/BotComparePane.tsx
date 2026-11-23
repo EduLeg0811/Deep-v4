@@ -1,6 +1,6 @@
 import { Check, Copy, Cpu, Loader2, Play, Scale, Trash2, X } from "lucide-react";
 import { useState, type CSSProperties } from "react";
-import type { BotCompareResult, BotJudgeResult, Options } from "../../lib/types";
+import type { BotCompareResult, BotJudgeResult } from "../../lib/types";
 import { cx, Markdown } from "../ui";
 
 export interface CompareTurn {
@@ -17,13 +17,9 @@ const EFFORT_LABELS: Record<string, string> = {
 };
 
 export function BotComparePane({
-  options,
   model,
   effort,
   vectorStore,
-  onModel,
-  onEffort,
-  onVectorStore,
   turns,
   busy,
   pendingQuestion,
@@ -38,13 +34,9 @@ export function BotComparePane({
   judgeError,
   onJudge,
 }: {
-  options?: Options | null;
   model: string;
   effort: string;
   vectorStore: "default" | "none";
-  onModel: (m: string) => void;
-  onEffort: (e: string) => void;
-  onVectorStore: (v: "default" | "none") => void;
   turns: CompareTurn[];
   busy: boolean;
   pendingQuestion: string | null;
@@ -60,8 +52,6 @@ export function BotComparePane({
   onJudge: () => void;
 }) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const models = options?.models?.length ? options.models : [model];
-  const allowedEfforts = options?.modelEfforts?.[model] ?? options?.efforts ?? ["none", "low", "medium", "high"];
 
   const copy = (text: string, key: string) => {
     void navigator.clipboard?.writeText(text);
@@ -74,20 +64,29 @@ export function BotComparePane({
       aria-label="Comparação com Responses API padrão"
       className="flex min-w-0 flex-1 flex-col border-t border-line pt-5 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6"
     >
-      {/* Cabeçalho compacto da coluna de comparação */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line/80 pb-3">
+      {/* Cabeçalho editorial limpo (modelo, esforço e Vector Store vêm dos Ajustes) */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line/80 pb-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--tone-indigo-fg)] uppercase">
             <Cpu size={13} />
             <span>Responses API Padrão (A/B)</span>
           </div>
-          <p className="mt-0.5 text-[11px] text-muted">
-            {vectorStore === "default"
-              ? "Usa o Vector Store padrão do MainServer (biblioteca inteira, independe do filtro de obras)."
-              : "Sem Vector Store — responde apenas com o conhecimento interno do modelo."}
+          <p className="mt-0.5 text-[11.5px] text-muted">
+            <strong className="font-medium text-ink-soft">{model}</strong> · esforço {EFFORT_LABELS[effort] ?? effort} ·{" "}
+            {vectorStore === "default" ? "CONS_LIBRARY (biblioteca inteira)" : "Sem Vector Store (modelo puro)"}
           </p>
         </div>
         <div className="flex items-center gap-1">
+          {canCompareLast && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onCompareLast}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--tone-indigo-bd)] bg-[var(--tone-indigo-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--tone-indigo-fg)] transition hover:brightness-95 disabled:opacity-50"
+            >
+              <Play size={11} /> Comparar última
+            </button>
+          )}
           {turns.length > 0 && (
             <button
               type="button"
@@ -102,75 +101,13 @@ export function BotComparePane({
           <button
             type="button"
             onClick={onClose}
-            title="Fechar painel de comparação"
+            title="Desativar comparação A/B"
             aria-label="Fechar comparação"
             className="rounded-lg p-1.5 text-muted hover:bg-line/50 hover:text-ink"
           >
             <X size={14} />
           </button>
         </div>
-      </div>
-
-      {/* Seletores compactos: Modelo, Esforço, Vector Store */}
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface/80 px-3 py-2 text-[11.5px]">
-        <label className="flex items-center gap-1.5">
-          <span className="text-muted">Modelo:</span>
-          <select
-            aria-label="Modelo da Responses API"
-            value={model}
-            onChange={(e) => {
-              const nextM = e.target.value;
-              onModel(nextM);
-              const nextEffs = options?.modelEfforts?.[nextM] ?? options?.efforts ?? [];
-              if (nextEffs.length && !nextEffs.includes(effort)) {
-                onEffort(nextEffs[0]);
-              }
-            }}
-            className="rounded-lg border border-line bg-paper px-2 py-1 text-[11.5px] font-medium text-ink outline-none focus:border-clay/50"
-          >
-            {models.map((m) => (
-              <option key={m} value={m}>{m}</option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex items-center gap-1.5">
-          <span className="text-muted">Esforço:</span>
-          <select
-            aria-label="Esforço da Responses API"
-            value={allowedEfforts.includes(effort) ? effort : allowedEfforts[0]}
-            onChange={(e) => onEffort(e.target.value)}
-            className="rounded-lg border border-line bg-paper px-2 py-1 text-[11.5px] font-medium text-ink outline-none focus:border-clay/50"
-          >
-            {allowedEfforts.map((ef) => (
-              <option key={ef} value={ef}>{EFFORT_LABELS[ef] ?? ef}</option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex items-center gap-1.5">
-          <span className="text-muted">Vector Store:</span>
-          <select
-            aria-label="Vector Store da Responses API"
-            value={vectorStore}
-            onChange={(e) => onVectorStore(e.target.value as "default" | "none")}
-            className="rounded-lg border border-line bg-paper px-2 py-1 text-[11.5px] font-medium text-ink outline-none focus:border-clay/50"
-          >
-            <option value="default">Padrão MainServer (CONS_LIBRARY)</option>
-            <option value="none">Nenhum (modelo puro)</option>
-          </select>
-        </label>
-
-        {canCompareLast && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onCompareLast}
-            className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[var(--tone-indigo-bd)] bg-[var(--tone-indigo-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--tone-indigo-fg)] transition hover:brightness-95 disabled:opacity-50"
-          >
-            <Play size={11} /> Comparar última pergunta
-          </button>
-        )}
       </div>
 
       {/* Área de respostas da Responses API padrão */}
@@ -180,7 +117,7 @@ export function BotComparePane({
             Envie uma pergunta no campo abaixo para comparar lado a lado o{" "}
             <strong className="font-medium text-ink">BOT Ontológico</strong> com a{" "}
             <strong className="font-medium text-ink">Responses API padrão</strong>
-            {canCompareLast ? ", ou clique em «Comparar última pergunta» acima." : "."}
+            {canCompareLast ? ", ou clique em «Comparar última» acima." : "."}
           </div>
         )}
 
