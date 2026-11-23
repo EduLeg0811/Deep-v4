@@ -227,3 +227,4 @@ HTTP_TIMEOUT = 120
 # Modo BOT (PLANO_MODO_BOT_ONTOLOGICO.md): 100% plugável e desligável sem afetar Busca Corpus nem Deep Research.
 BOT_ENABLED = os.getenv("DEEPRESEARCH_BOT_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
 BOT_CHATS_DIR = Path(os.getenv("DEEPRESEARCH_BOT_CHATS", ROOT_DIR / "data" / "chats"))
+BOT_ONTOLOGY_DB = Path(os.getenv("DEEPRESEARCH_BOT_ONTOLOGY", ROOT_DIR / "data" / "ontology.sqlite3"))

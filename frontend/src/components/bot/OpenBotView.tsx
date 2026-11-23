@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, Check, Copy, Loader2, MessageSquareText, Plus, Send, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Copy, Database, Loader2, MessageSquareText, Plus, RefreshCw, Send, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
@@ -48,6 +48,8 @@ export function OpenBotView({
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [ontoStats, setOntoStats] = useState<{ concepts: number; assertions: number; edges: number } | null>(null);
+  const [rebuildingOnto, setRebuildingOnto] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -58,6 +60,7 @@ export function OpenBotView({
 
   useEffect(() => {
     let live = true;
+    api.botOntologyStats().then((s) => { if (live) setOntoStats(s); }).catch(() => undefined);
     api.botSessions()
       .then(async ({ items }) => {
         if (!live) return;
@@ -259,6 +262,27 @@ export function OpenBotView({
                   Sessão: US$ {session.totalCost.toFixed(4)}
                 </span>
               )}
+              <span className={cx("inline-flex items-center gap-1.5 text-[11px] text-muted", !(session && session.totalCost > 0) && "ml-auto")}>
+                <Database size={12} />
+                Ontologia: {ontoStats ? `${ontoStats.concepts} conc. · ${ontoStats.assertions} afirm.` : "—"}
+                <button
+                  type="button"
+                  disabled={rebuildingOnto}
+                  title="Reindexar pesquisas concluídas na Ontologia Viva"
+                  onClick={async () => {
+                    setRebuildingOnto(true);
+                    try {
+                      const r = await api.botOntologyRebuild();
+                      setOntoStats(r.stats);
+                    } finally {
+                      setRebuildingOnto(false);
+                    }
+                  }}
+                  className="rounded p-0.5 text-ink-soft hover:bg-paper hover:text-ink disabled:opacity-50"
+                >
+                  <RefreshCw size={11} className={rebuildingOnto ? "animate-spin" : ""} />
+                </button>
+              </span>
             </div>
             {doneHistory.length > 0 && (!session || session.messages.length === 0) && (
               <div className="flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2">

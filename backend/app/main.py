@@ -85,9 +85,11 @@ async def local_only(request: Request, call_next):
 
 
 if BOT_ENABLED:
+    from .bot.ontology import ingest_after_done as _ingest_ontology
     from .bot.routes import router as _bot_router
 
     app.include_router(_bot_router)
+    pipeline.AFTER_DONE.append(_ingest_ontology)
 
 
 # Id de pesquisa validado na rota: nada de "..\" chegando a caminhos de arquivo.

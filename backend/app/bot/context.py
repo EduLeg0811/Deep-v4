@@ -192,7 +192,8 @@ def retrieve_excerpts(ctx: SessionContext, question: str, *, limit: int = MAX_RE
             if q_norm > 0:
                 q_unit = q_vec / q_norm
                 p_vecs = ms.vectors([r for _, r in refs], row_base="lexical")
-                for (i, _), pv in zip(refs, p_vecs):
+                for i, (src, row) in refs:
+                    pv = p_vecs.get((str(src).lower(), int(row))) if isinstance(p_vecs, dict) else None
                     if pv is not None:
                         p_norm = float(np.linalg.norm(pv))
                         if p_norm > 0:

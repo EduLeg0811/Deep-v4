@@ -11,6 +11,7 @@ from .. import citations as cit_mod, mainserver as ms
 from ..config import DEFAULTS, effort_for, role_model, usage_cost
 from .context import SessionContext, build_session_context, format_excerpts, retrieve_excerpts
 from .mini_funnel import run_mini_funnel
+from .ontology import query_ontology
 from .prompts import BotStyle, build_system
 from .store import store as chat_store
 
@@ -138,12 +139,15 @@ def run_turn(
 
     if mode == "open" or not research_ids:
         if on_status:
-            on_status("Consultando o corpus ao vivo (Mini-Funil)…")
+            on_status("Consultando a Ontologia Viva e o corpus ao vivo…")
         mf = run_mini_funnel(q, session.get("sources") or None, has_history=bool(prior_messages))
         route = mf["route"]
         concepts = mf["concepts"]
         glossary_notes = mf["glossary"]
-        live_citations, live_turn = _merge_live_citations(live_citations, by_id, mf["excerpts"])
+        onto = query_ontology(concepts) if route != "followup" and concepts else {"summary": "", "excerpts": []}
+        if onto["summary"]:
+            static_text = (static_text + "\n\n---\nONTOLOGIA VIVA (PESQUISAS ANTERIORES AUDITADAS):\n" + onto["summary"]).strip()
+        live_citations, live_turn = _merge_live_citations(live_citations, by_id, [*onto["excerpts"], *mf["excerpts"]])
         if route != "followup":
             excerpts = [*excerpts, *live_turn]
         elif not excerpts and live_citations:

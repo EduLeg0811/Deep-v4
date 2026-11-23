@@ -225,6 +225,10 @@ export const api = {
     fetch(`/api/bot/sessions/${encodeURIComponent(chatId)}`).then((r) => json<{ session: BotSession; citations: Citation[] }>(r)),
   botDeleteSession: (chatId: string) =>
     fetch(`/api/bot/sessions/${encodeURIComponent(chatId)}`, { method: "DELETE" }).then((r) => json<{ ok: boolean }>(r)),
+  botOntologyStats: () =>
+    fetch("/api/bot/ontology/stats").then((r) => json<{ concepts: number; assertions: number; edges: number; evidences: number; updatedAt: number | null }>(r)),
+  botOntologyRebuild: () =>
+    fetch("/api/bot/ontology/rebuild", { method: "POST" }).then((r) => json<{ ok: boolean; stats: { concepts: number; assertions: number; edges: number; evidences: number } }>(r)),
   botSendMessage: async (
     chatId: string,
     question: string,

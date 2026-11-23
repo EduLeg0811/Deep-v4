@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from ..config import MODELS, effort_ok, role_model
 from .context import MAX_RESEARCHES, build_session_context
 from .engine import run_turn
+from .ontology import rebuild_all as rebuild_ontology, stats as ontology_stats
 from .prompts import BotStyle
 from .store import CHAT_ID_PATTERN, store as chat_store
 
@@ -114,6 +115,16 @@ def get_session(chat_id: ChatId) -> dict[str, Any]:
 @router.delete("/sessions/{chat_id}")
 def delete_session(chat_id: ChatId) -> dict[str, Any]:
     return {"ok": chat_store().delete(chat_id)}
+
+
+@router.get("/ontology/stats")
+def get_ontology_stats() -> dict[str, Any]:
+    return ontology_stats()
+
+
+@router.post("/ontology/rebuild")
+def post_ontology_rebuild() -> dict[str, Any]:
+    return {"ok": True, "indexed": rebuild_ontology(), "stats": ontology_stats()}
 
 
 @router.post("/sessions/{chat_id}/messages")
