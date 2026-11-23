@@ -236,3 +236,41 @@ def test_bot_compare_e_judge_endpoints(monkeypatch):
     assert rj.status_code == 200
     assert "Veredito" in rj.json()["content"]
     assert captured[-1]["vector_store"] is None
+
+
+def test_mini_funnel_expande_capitulo_ancora_no_escopo(monkeypatch):
+    """Quando encontra DAC · Inacabamentologia, puxa parágrafos extras do mesmo verbete (ex.: Holoteca)."""
+    from app import corpus_context as cc
+
+    monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: (
+        [{"name": "route", "value": "analitica"}]
+        if qs and qs[0].get("name") == "route"
+        else [{"name": q["name"], "score": 3} for q in qs]
+    ))
+    monkeypatch.setattr(interpret, "read", lambda q: {
+        "tipo": "conceito",
+        "conceitos": [{"termo": "Inacabamento a maior", "papel": "alvo"}],
+        "moldura": "", "sentido": "", "recorte": "",
+        "intencao": "Explicar inacabamento a maior.",
+        "perguntas": [{"texto": q, "alvos": ["Inacabamento a maior"]}],
+        "termos_foco": [],
+    })
+    monkeypatch.setattr(ms, "term_context", lambda _t: {})
+    monkeypatch.setattr(ms, "occurrences_multi", lambda term, sources, limit, order: {"results": [
+        {"indexId": "dac", "source": "DAC", "row": 500, "title": "Inacabamentologia",
+         "text": "O inacabamento a maior é o ponto alto da autoproéxis."},
+    ]})
+    monkeypatch.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
+    monkeypatch.setattr(clusters, "enrich_items", lambda src, items, **kw: items)
+    monkeypatch.setattr(cc, "fetch_paragraphs", lambda src, wanted: {
+        501: {"paragraph": 501, "title": "Inacabamentologia",
+              "text": "A Holoteca exemplifica a continuidade das pesquisas e o autorrevezamento multiexistencial."},
+        502: {"paragraph": 502, "title": "Outro Verbete",
+              "text": "Texto de outro capítulo que NÃO deve entrar."},
+    })
+
+    res = run_mini_funnel("Inacabamento a maior", sources=["dac"], has_history=False)
+    assert res["anchorParagraphsAdded"] == 1
+    rows = [e["row"] for e in res["excerpts"]]
+    assert 500 in rows and 501 in rows
+    assert 502 not in rows

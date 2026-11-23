@@ -22,7 +22,10 @@ JUDGE_SYSTEM = """Você é um avaliador técnico e epistemológico rigoroso, tot
 duas respostas para a mesma pergunta sobre Conscienciologia:
 
 - **Resposta A — BOT Ontológico:** gerada pelo pipeline proprietário (Mini-Funil v2: leitura semântica + busca híbrida
-  em escopo controlado de obras + Mapa de Continuidade de parágrafos + filtro via Decisions API + citações [T#] verificadas).
+  em escopo controlado de obras + expansão de verbete/capítulo-âncora e Mapa de Continuidade + filtro via Decisions API
+  + citações [T#] verificadas). Nota importante: na interface do sistema, cada marcador [T#] da Resposta A é um link
+  clicável e auditado que abre o parágrafo original exato da obra — ainda assim, citar o nome da obra/verbete na prosa
+  melhora a leitura direta.
 - **Resposta B — BOT Padrão (Responses API):** gerada por chamada direta à Responses API (com Vector Store do MainServer
   ou conhecimento puro do modelo).
 

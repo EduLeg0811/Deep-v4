@@ -16,7 +16,7 @@ import logging
 import re
 from typing import Any, Literal
 
-from .. import clusters, interpret, mainserver as ms
+from .. import clusters, corpus_context as cc, interpret, mainserver as ms
 from ..config import DEFAULTS
 from ..rerank import CONTRIB_LEVELS
 from ..textutil import norm, plain
@@ -27,6 +27,8 @@ BotRoute = Literal["followup", "simples", "analitica"]
 
 MIN_RELEVANCE = 0.35
 LOW_COVERAGE_THRESHOLD = 3
+MAX_ANCHOR_CHAPTERS = 2
+MAX_ANCHOR_EXTRA_PARAS = 10
 BOT_CLUSTER_CFG: dict[str, Any] = {
     "maxPrevSteps": 2,
     "maxNextSteps": 2,
@@ -187,6 +189,103 @@ def _normalize_row(raw: dict[str, Any], *, via: str) -> dict[str, Any] | None:
         "via": via,
         "score": float(raw.get("score") or raw.get("relevance") or 0.0),
     }
+
+
+def _title_matches_concepts(title: str, concepts: list[str]) -> bool:
+    """Verifica se o título do capítulo/verbete corresponde diretamente a algum conceito da consulta
+    (ex.: «Inacabamentologia» ↔ «Inacabamento a maior», «Tenepes» ↔ «Tenepes»)."""
+    tnorm = norm(title)
+    if not tnorm or tnorm == "no chapter":
+        return False
+    t_words = [w for w in re.findall(r"[a-z0-9]{4,}", tnorm) if w not in _STOPWORDS]
+    if not t_words:
+        return False
+    for c in concepts:
+        cnorm = norm(c)
+        if not cnorm:
+            continue
+        if cnorm in tnorm or tnorm in cnorm:
+            return True
+        c_words = [w for w in re.findall(r"[a-z0-9]{4,}", cnorm) if w not in _STOPWORDS]
+        for cw in c_words:
+            stem = cw[: min(7, len(cw))]
+            if len(stem) >= 5 and any(tw.startswith(stem) or cw.startswith(tw[: min(7, len(tw))]) for tw in t_words):
+                return True
+    return False
+
+
+def _expand_anchor_chapters(
+    candidates: list[dict[str, Any]],
+    concepts: list[str],
+    seen: set[Any],
+) -> tuple[list[dict[str, Any]], int]:
+    """Quando a busca encontra um capítulo/verbete-âncora em obra sequencial do escopo selecionado
+    (ex.: DAC · Inacabamentologia), puxa os parágrafos restantes desse mesmo capítulo (até MAX_ANCHOR_EXTRA_PARAS)
+    para que o filtro de relevância leia o verbete inteiro (exemplos, continuidade, Holoteca, etc.)."""
+    if not candidates:
+        return candidates, 0
+
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for it in candidates:
+        idx = str(it.get("indexId") or "").lower()
+        title = str(it.get("title") or "").strip()
+        row = it.get("row")
+        if idx in clusters.SOURCE_SET and title and isinstance(row, int) and row > 0:
+            groups.setdefault((idx, norm(title)), []).append(it)
+
+    ranked_anchors: list[tuple[int, int, str, list[dict[str, Any]]]] = []
+    for (idx, _tnorm), items in groups.items():
+        title = str(items[0].get("title") or "")
+        title_hit = 1 if _title_matches_concepts(title, concepts) else 0
+        if title_hit or len(items) >= 2:
+            ranked_anchors.append((title_hit, len(items), idx, items))
+
+    ranked_anchors.sort(key=lambda x: (-x[0], -x[1]))
+    added: list[dict[str, Any]] = []
+    for _thit, _cnt, idx, items in ranked_anchors[:MAX_ANCHOR_CHAPTERS]:
+        rows = sorted({int(it["row"]) for it in items if isinstance(it.get("row"), int)})
+        if not rows:
+            continue
+        anchor_sample = items[0]
+        lo = max(1, rows[0] - 4)
+        hi = rows[-1] + 8
+        wanted = [r for r in range(lo, hi + 1) if (idx, r) not in seen]
+        if not wanted:
+            continue
+        try:
+            fetched = cc.fetch_paragraphs(idx, wanted)
+        except Exception:  # noqa: BLE001
+            log.debug("Mini-Funil: expansão de capítulo-âncora indisponível para %s", idx, exc_info=True)
+            continue
+        extra_for_anchor = 0
+        for rnum in sorted(fetched):
+            rec = fetched[rnum]
+            if not clusters.same_chapter(rec, anchor_sample):
+                continue
+            rtxt = plain(str(rec.get("text") or "")).strip()
+            if not rtxt or clusters.is_noise_para(rtxt) or clusters.is_epigraph(rtxt):
+                continue
+            key = (idx, rnum)
+            if key in seen:
+                continue
+            seen.add(key)
+            added.append({
+                "indexId": idx,
+                "source": str(anchor_sample.get("source") or idx.upper()),
+                "row": rnum,
+                "title": str(rec.get("title") or anchor_sample.get("title") or ""),
+                "page": str(rec.get("page") or ""),
+                "text": rtxt,
+                "via": "capitulo_ancora",
+                "score": 0.0,
+            })
+            extra_for_anchor += 1
+            if extra_for_anchor >= MAX_ANCHOR_EXTRA_PARAS:
+                break
+
+    if not added:
+        return candidates, 0
+    return [*candidates, *added], len(added)
 
 
 def _expand_continuity(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
@@ -380,6 +479,9 @@ def run_mini_funnel(
         if len(candidates) >= max_candidates:
             break
 
+    # Expansão de capítulo/verbete-âncora (mesma obra do escopo selecionado, ex.: DAC · Inacabamentologia inteiro)
+    candidates, anchor_added = _expand_anchor_chapters(candidates, concepts, seen)
+
     # Expansão de continuidade (Mapa de Continuidade do Corpus) + consolidação de sobreposições
     expanded, continuity_count = _expand_continuity(candidates)
 
@@ -396,5 +498,6 @@ def run_mini_funnel(
         "lowCoverage": low_coverage,
         "sourcesUsed": works,
         "candidatesBeforeFilter": len(expanded),
-        "continuityExpanded": continuity_count,
+        "continuityExpanded": continuity_count + (1 if anchor_added else 0),
+        "anchorParagraphsAdded": anchor_added,
     }
