@@ -65,13 +65,13 @@ export function BotComparePane({
       className="flex min-w-0 flex-1 flex-col border-t border-line pt-5 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6"
     >
       {/* Cabeçalho editorial limpo (modelo, esforço e Vector Store vêm dos Ajustes) */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line/80 pb-3">
+      <div className="mb-4 flex min-h-[46px] flex-wrap items-center justify-between gap-2 border-b border-line/80 pb-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--tone-indigo-fg)] uppercase">
             <Cpu size={13} />
             <span>Responses API Padrão (A/B)</span>
           </div>
-          <p className="mt-0.5 text-[11.5px] text-muted">
+          <p className="mt-0.5 truncate text-[11.5px] text-muted">
             <strong className="font-medium text-ink-soft">{model}</strong> · esforço {EFFORT_LABELS[effort] ?? effort} ·{" "}
             {vectorStore === "default" ? "CONS_LIBRARY (biblioteca inteira)" : "Sem Vector Store (modelo puro)"}
           </p>
@@ -123,7 +123,7 @@ export function BotComparePane({
 
         {turns.map((t, i) => (
           <div key={`${t.question}-${i}`} className="space-y-2.5">
-            <div className="ml-auto max-w-[85%] rounded-2xl border border-line/70 bg-sidebar/70 px-3.5 py-2 text-[14px] text-ink">
+            <div className="ml-auto max-w-[82%] rounded-2xl border border-line/80 bg-sidebar px-4 py-3 text-[15px] text-ink">
               <p className="whitespace-pre-wrap font-serif">{t.question}</p>
             </div>
             {t.error ? (
@@ -158,7 +158,7 @@ export function BotComparePane({
 
         {busy && pendingQuestion && (
           <div className="space-y-2.5">
-            <div className="ml-auto max-w-[85%] rounded-2xl border border-line/70 bg-sidebar/70 px-3.5 py-2 text-[14px] text-ink">
+            <div className="ml-auto max-w-[82%] rounded-2xl border border-line/80 bg-sidebar px-4 py-3 text-[15px] text-ink">
               <p className="whitespace-pre-wrap font-serif">{pendingQuestion}</p>
             </div>
             <div role="status" className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface/80 px-4 py-3 text-xs text-muted">

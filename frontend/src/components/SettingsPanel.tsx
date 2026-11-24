@@ -1,4 +1,4 @@
-import { Brain, Check, ChevronDown, GitBranch, LayoutGrid, Library, Minus, Plus, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { Brain, Check, ChevronDown, LayoutGrid, Library, Minus, Plus, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { EncMode, GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
@@ -297,7 +297,6 @@ export function SettingsPanel({
   advanced,
   onAdvanced,
   onRestore,
-  onOpenCorpus,
 }: {
   options: Options | null;
   settings: Settings;
@@ -306,7 +305,6 @@ export function SettingsPanel({
   advanced: boolean;
   onAdvanced: (advanced: boolean) => void;
   onRestore?: () => void;
-  onOpenCorpus?: () => void;
 }) {
   const corpus = settings.researchMode === "corpus";
   const [open, setOpen] = useState<Partial<Record<GroupId, boolean>>>({ sources: true, query: true });
@@ -593,13 +591,6 @@ export function SettingsPanel({
           {modelFields(ROLE_BY_ID.rapido)}
           {modelFields(ROLE_BY_ID.raciocinio)}
         </>}
-
-        {onOpenCorpus && (
-          <button type="button" onClick={onOpenCorpus}
-            className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[11.5px] font-medium text-ink-soft transition-colors hover:border-clay/40 hover:text-clay">
-            <GitBranch size={12} /> Mapa de Continuidade do Corpus
-          </button>
-        )}
       </Group>
     </div>
   );

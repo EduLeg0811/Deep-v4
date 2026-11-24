@@ -18,6 +18,13 @@ const STYLES: { id: BotStyle; label: string; hint: string }[] = [
   { id: "autopesquisa", label: "Autopesquisa", hint: "Fundamenta nos trechos e propõe perguntas diagnósticas" },
 ];
 
+const EFFORT_LABELS: Record<string, string> = {
+  none: "nenhum",
+  low: "baixo",
+  medium: "médio",
+  high: "alto",
+};
+
 const ROUTE_LABEL: Record<string, string> = {
   followup: "acompanhamento",
   simples: "via rápida",
@@ -429,9 +436,30 @@ export function OpenBotView({
               </div>
             </header>
 
-            {/* Fluxo aberto da conversa (coluna única ou 2 colunas no modo Comparar A/B) */}
+            {/* Fluxo aberto da conversa (coluna única ou 2 colunas simétricas no modo Comparar A/B) */}
             <div className={cx("flex min-h-0 flex-1 flex-col gap-6 overflow-hidden", compareOpen && "xl:flex-row")}>
-              <div style={typoStyle} className="flex-1 space-y-6 overflow-y-auto pr-1 pb-6">
+              <section aria-label="BOT Ontológico" className="flex min-w-0 flex-1 flex-col">
+                {compareOpen && (
+                  <div className="mb-4 flex min-h-[46px] flex-wrap items-center justify-between gap-2 border-b border-line/80 pb-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-clay uppercase">
+                        <MessageSquareText size={13} />
+                        <span>BOT Ontológico</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11.5px] text-muted">
+                        <strong className="font-medium text-ink-soft">{botSettings.model}</strong> · esforço {EFFORT_LABELS[botSettings.effort] ?? botSettings.effort} ·{" "}
+                        {STYLES.find((s) => s.id === style)?.label ?? style} ·{" "}
+                        {sources.includes("__none__") ? "nenhuma obra" : sources.length ? `${sources.length} ${sources.length === 1 ? "obra" : "obras"}` : "todas as obras"}
+                      </p>
+                    </div>
+                    {session && session.totalCost > 0 && (
+                      <span className="text-[11px] text-muted tabular-nums">
+                        US$ {session.totalCost.toFixed(4)}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <div style={typoStyle} className={cx("flex-1 overflow-y-auto pr-1", compareOpen ? "space-y-5 pb-4" : "space-y-6 pb-6")}>
             {messages.length === 0 && !busy && (
               <div className="space-y-5 py-6">
                 <p className="max-w-xl text-sm leading-relaxed text-muted">
@@ -557,7 +585,8 @@ export function OpenBotView({
               </p>
             )}
             <div ref={endRef} />
-              </div>
+                </div>
+              </section>
 
               {compareOpen && (
                 <BotComparePane

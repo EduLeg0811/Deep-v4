@@ -399,14 +399,12 @@ export default function App() {
                         botSettings={botSettings}
                         setBotSettings={setBotSettings}
                         advanced={advancedMode}
-                        onOpenCorpus={() => { setBotView(false); setSideTab("corpus"); }}
                       />
                     ) : (
                       <SettingsPanel key={researchMode} options={options} settings={settings} setSettings={setSettings}
                         defaults={researchMode === "corpus" ? CORPUS_SETTINGS : DEFAULT_SETTINGS}
                         advanced={advancedMode} onAdvanced={chooseMode}
-                        onRestore={() => setSourcesTouched(false)}
-                        onOpenCorpus={() => { setBotView(false); setSideTab("corpus"); }} />
+                        onRestore={() => setSourcesTouched(false)} />
                     )}
                   </Suspense>
                 </ErrorBoundary>

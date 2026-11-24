@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Columns2, Download, FlaskConical, GitBranch, Library, MessageSquareText, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, RotateCcw } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../lib/api";
 import { ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../../lib/config";
@@ -44,7 +44,6 @@ export function BotSettingsPanel({
   botSettings,
   setBotSettings,
   advanced,
-  onOpenCorpus,
 }: {
   options: Options | null;
   settings: Settings;
@@ -52,7 +51,6 @@ export function BotSettingsPanel({
   botSettings: BotSettings;
   setBotSettings: (b: BotSettings) => void;
   advanced: boolean;
-  onOpenCorpus?: () => void;
 }) {
   const models = options?.models?.length ? options.models : [botSettings.model];
   const effortsFor = (m: string) => options?.modelEfforts?.[m] ?? options?.efforts ?? ["none", "low", "medium", "high"];
@@ -343,15 +341,6 @@ export function BotSettingsPanel({
                 <Download size={12} /> {logCount != null ? `Log (${logCount})` : "Log"}
               </a>
             </div>
-            {onOpenCorpus && (
-              <button
-                type="button"
-                onClick={onOpenCorpus}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[11.5px] font-medium text-ink-soft transition-colors hover:border-clay/40 hover:text-clay"
-              >
-                <GitBranch size={12} /> Mapa de Continuidade do Corpus
-              </button>
-            )}
           </div>
         )}
       </section>
