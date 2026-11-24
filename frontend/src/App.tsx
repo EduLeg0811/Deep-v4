@@ -26,7 +26,9 @@ const DEFAULT_BOT_SETTINGS: BotSettings = {
   style: "analitico",
   model: "gpt-6.1-terra",
   effort: "low",
-  compareEnabled: true,
+  sources: ["ec_wv", "lo", "dac"],
+  encMode: "wv",
+  compareEnabled: false,
   compareModel: "gpt-6.1-terra",
   compareEffort: "low",
   compareVectorStore: "default",
@@ -465,7 +467,7 @@ export default function App() {
               <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando BOT Ontológico…</p>}>
                 <OpenBotView
                   key="open-bot"
-                  sources={settings.sources}
+                  sources={botSettings.sources ?? DEFAULT_BOT_SETTINGS.sources!}
                   allSources={options?.sources ?? []}
                   botSettings={botSettings}
                   onBotSettings={setBotSettings}

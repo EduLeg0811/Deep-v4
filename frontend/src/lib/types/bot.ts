@@ -1,4 +1,4 @@
-import type { Citation } from "../types";
+import type { Citation, EncMode } from "../types";
 
 export type BotStyle = "analitico" | "enciclopedico" | "autopesquisa";
 
@@ -6,6 +6,8 @@ export interface BotSettings {
   style: BotStyle;
   model: string;
   effort: string;
+  sources?: string[];
+  encMode?: EncMode;
   compareEnabled: boolean;
   compareModel: string;
   compareEffort: string;

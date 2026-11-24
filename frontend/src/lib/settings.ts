@@ -49,7 +49,8 @@ export const DEFAULT_SETTINGS: Settings = {
 export const CORPUS_SETTINGS: Settings = {
   ...DEFAULT_SETTINGS,
   researchMode: "corpus",
-  semanticGlossaryContext: false,
+  semanticMinScore: 0.38,
+  semanticGlossaryContext: true,
   porteiraMode: "grafia",
   termScope: "literal",
   ordering: "bm25",
@@ -307,8 +308,8 @@ export function useStoredState<T>(key: string, initial: T): [T, (v: T | ((prev: 
 export const PERFIS: { id: string; nome: string; info: string; aplicar: (s: Settings, o: Options | null | undefined) => Settings }[] = [
   {
     id: "economico", nome: "Econômico",
-    info: "4 cards, sem conferência e sem web. Base de até 200 trechos, com Mapa e Caderno.",
-    aplicar: (s, o) => ({ ...allRoles(s, o, "gpt-6-luna", "low"), interdisciplinar: false, blocosConferencia: false,
+    info: "4 cards principais com conferência ativa, sem busca web. Base de até 200 trechos, com Mapa e Caderno.",
+    aplicar: (s, o) => ({ ...allRoles(s, o, "gpt-6-luna", "low"), interdisciplinar: false, blocosConferencia: true,
       cardsBlocos: ["sintese", "funcionamento", "consciencia", "pratica"], tabs: [...DEFAULT_TABS], aiCanon: 200 }),
   },
   {
