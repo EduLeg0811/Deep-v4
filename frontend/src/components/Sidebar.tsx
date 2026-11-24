@@ -150,10 +150,10 @@ export function Sidebar({
       <div className="px-3">
         <button
           onClick={onNew}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-line/50 hover:text-clay"
+          className="flex w-full items-center justify-center gap-2.5 rounded-lg px-3 py-2 text-[15px] font-semibold text-ink transition-colors hover:bg-line/50 hover:text-clay"
         >
-          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-clay text-white">
-            <Plus size={13} />
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-clay text-white">
+            <Plus size={14} strokeWidth={2.25} />
           </span>
           Nova consulta
         </button>
