@@ -206,7 +206,7 @@ export function Sidebar({
             ) : (
             <nav className="px-2 pb-3">
               {botEnabled && openBots.length > 0 && (
-                <div className="mx-1 mb-2 flex items-center gap-1 rounded-lg bg-paper/70 p-0.5 text-[11px]" role="group" aria-label="Filtrar histórico">
+                <div className="mx-2 mb-2 flex items-center gap-3.5 border-b border-line/60 text-[11.5px]" role="group" aria-label="Filtrar histórico">
                   {([
                     { id: "all", label: "Tudo" },
                     { id: "research", label: "Pesquisas" },
@@ -215,10 +215,13 @@ export function Sidebar({
                     <button
                       key={f.id}
                       type="button"
+                      aria-pressed={filter === f.id}
                       onClick={() => setFilter(f.id)}
                       className={cx(
-                        "flex-1 rounded-md py-1 font-medium transition-colors",
-                        filter === f.id ? "bg-surface text-ink shadow-xs" : "text-muted hover:text-ink",
+                        "-mb-px border-b-2 pb-1.5 transition-colors",
+                        filter === f.id
+                          ? "border-clay font-semibold text-ink"
+                          : "border-transparent text-muted hover:text-ink",
                       )}
                     >
                       {f.label}
