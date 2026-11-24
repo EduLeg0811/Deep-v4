@@ -27,7 +27,7 @@ function ClearHistory({ onClear }: { onClear: () => Promise<ClearResult> }) {
     try {
       const r = await onClear();
       setMsg(
-        `${r.deleted} ${r.deleted === 1 ? "pesquisa apagada" : "pesquisas apagadas"}`
+        `${r.deleted} ${r.deleted === 1 ? "consulta apagada" : "consultas apagadas"}`
         + (r.failed ? ` · ${r.failed} em uso (feche o Word)` : "")
         + (r.running ? ` · ${r.running} em andamento mantida${r.running === 1 ? "" : "s"}` : ""),
       );
@@ -39,7 +39,7 @@ function ClearHistory({ onClear }: { onClear: () => Promise<ClearResult> }) {
     <div className="space-y-1 px-3 py-1.5">
       {confirming ? (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-[var(--tone-rose-bd)] bg-[var(--tone-rose-bg)] px-2 py-1.5 text-xs">
-          <span className="text-[var(--tone-rose-fg)]">Apagar todas as pesquisas?</span>
+          <span className="text-[var(--tone-rose-fg)]">Apagar todo o histórico?</span>
           <button onClick={clear}
             className="rounded-lg bg-[var(--tone-rose-fg)] px-2 py-0.5 font-medium whitespace-nowrap text-white hover:opacity-90">
             Sim, apagar
@@ -51,7 +51,7 @@ function ClearHistory({ onClear }: { onClear: () => Promise<ClearResult> }) {
       ) : (
         <button
           onClick={() => { setMsg(null); setConfirming(true); }}
-          title="Apagar todas as pesquisas salvas"
+          title="Apagar todo o histórico salvo (pesquisas e conversas do BOT)"
           className="flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs whitespace-nowrap text-muted transition-colors hover:bg-[var(--tone-rose-bg)] hover:text-[var(--tone-rose-fg)]"
         >
           <Trash2 size={13} /> Limpar histórico
@@ -316,7 +316,7 @@ export function Sidebar({
         </AnimatePresence>
       </div>
 
-      {tab === "pesquisas" && onClearHistory && !!items.length && <ClearHistory onClear={onClearHistory} />}
+      {tab === "pesquisas" && onClearHistory && (items.length > 0 || openBots.length > 0) && <ClearHistory onClear={onClearHistory} />}
 
       <div className="border-t border-line px-3.5 pt-2.5 pb-2.5 text-[11.5px] text-muted">
         <div

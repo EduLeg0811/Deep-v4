@@ -275,9 +275,28 @@ export default function App() {
 
   const clearHistory = async () => {
     const res = await api.clearHistory();
+    let botDeleted = 0;
+    let botFailed = 0;
+    const toDelete = botSessions.filter((s) => s.mode === "open" || !s.researchIds.length);
+    if (toDelete.length) {
+      const settled = await Promise.allSettled(toDelete.map((s) => api.botDeleteSession(s.id)));
+      for (const r of settled) {
+        if (r.status === "fulfilled") botDeleted += 1;
+        else botFailed += 1;
+      }
+      if (activeBotId && toDelete.some((s) => s.id === activeBotId)) {
+        setActiveBotId(null);
+        setBotView(false);
+      }
+      refreshBotSessions();
+    }
     if (current && current.status !== "running") setCurrent(null);
     refreshHistory();
-    return res;
+    return {
+      deleted: res.deleted + botDeleted,
+      failed: res.failed + botFailed,
+      running: res.running,
+    };
   };
 
   const remove = async (id: string) => {
