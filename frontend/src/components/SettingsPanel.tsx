@@ -1,20 +1,15 @@
-import { Brain, Check, ChevronDown, GitBranch, Info, LayoutGrid, Library, Minus, Plus, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { Brain, Check, ChevronDown, GitBranch, LayoutGrid, Library, Minus, Plus, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { EncMode, GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
 import { toneVars, type Tone } from "../lib/tones";
 import { ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../lib/config";
-import { AI_ROLES, allRoles, effortsFor, fitToOptions, PERFIS, resetRoles, useStoredState } from "../lib/settings";
+import { AI_ROLES, allRoles, effortsFor, fitToOptions, resetRoles } from "../lib/settings";
 import { VIEW_MODES } from "../lib/viewMode";
 import { ALL_TABS, BLOCO_CARDS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type ChoiceTab } from "../lib/tabs";
 import { cx, InfoTip, Segmented } from "./ui";
 
 type GroupId = "sources" | "query" | "produce" | "advanced";
-
-const PROFILE_KEYS: readonly (keyof Settings)[] = [
-  ...AI_ROLES.flatMap(({ model, effort }) => [model, effort]),
-  "interdisciplinar", "interWebSearch", "blocosConferencia", "cardsBlocos", "tabs", "aiCanon",
-];
 
 const GROUP_KEYS: Record<GroupId, [keyof Settings, string][]> = {
   sources: [["sources", "obras"], ["encMode", "Enciclopédia"]],
@@ -315,8 +310,6 @@ export function SettingsPanel({
 }) {
   const corpus = settings.researchMode === "corpus";
   const [open, setOpen] = useState<Partial<Record<GroupId, boolean>>>({ sources: true, query: true });
-  const [profileInfo, setProfileInfo] = useState(false);
-  const [personalized, setPersonalized] = useStoredState<Partial<Settings> | null>("dr.personalizedProfile", null);
   const [feedback, setFeedback] = useState<{ message: string; previous: Settings; applied: Settings; restore: boolean } | null>(null);
 
   const changed = (id: GroupId) =>
@@ -345,22 +338,6 @@ export function SettingsPanel({
       }}>Desfazer</button>
     </div>
   );
-
-  const profile = PERFIS.find((pf) => {
-    const next = pf.aplicar(settings, options);
-    return (Object.keys(next) as (keyof Settings)[]).every((key) => same(next[key], settings[key]));
-  });
-  const chooseProfile = (pf: (typeof PERFIS)[number]) => {
-    if (!profile) setPersonalized(Object.fromEntries(PROFILE_KEYS.map((key) => [key, settings[key]])));
-    setFeedback(null);
-    setSettings(pf.aplicar(settings, options));
-  };
-  const choosePersonalized = () => {
-    if (!profile || !personalized) return;
-    const next = { ...settings, ...personalized };
-    setFeedback(null);
-    setSettings(options ? fitToOptions(next, options) : next);
-  };
 
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings({ ...settings, [k]: v });
   const allSources = options?.sources ?? [];
@@ -436,34 +413,6 @@ export function SettingsPanel({
         </button>
       </div>
 
-      {/* Perfis rápidos (apenas Deep Research) */}
-      {!corpus && (
-        <div className="space-y-1">
-          <div className="flex items-center gap-0.5" role="group" aria-label="Perfis de pesquisa">
-            {PERFIS.map((pf) => (
-              <button key={pf.id} type="button" aria-pressed={profile?.id === pf.id} onClick={() => chooseProfile(pf)}
-                className={cx("min-h-7 flex-1 rounded-lg border border-line px-0.5 text-[10px] hover:bg-line/50 hover:text-ink",
-                  profile?.id === pf.id ? "bg-line/60 font-semibold text-ink" : "text-muted")}>
-                {pf.nome}
-              </button>
-            ))}
-            <button type="button" aria-pressed={!profile} disabled={!!profile && !personalized} onClick={choosePersonalized}
-              className={cx("min-h-7 flex-1 rounded-lg border border-line px-0.5 text-[10px] enabled:hover:bg-line/50 enabled:hover:text-ink disabled:text-muted/70",
-                !profile ? "bg-line/60 font-semibold text-ink" : "text-muted")}>
-              Custom
-            </button>
-            <button type="button" aria-label="Sobre os perfis" aria-expanded={profileInfo} aria-controls="research-profiles-info"
-              onClick={() => setProfileInfo(!profileInfo)}
-              className="grid size-5 shrink-0 place-items-center rounded-full text-muted hover:bg-line/60 hover:text-ink">
-              <Info size={13} aria-hidden />
-            </button>
-          </div>
-          <ul id="research-profiles-info" hidden={!profileInfo} className="space-y-1 rounded-lg bg-surface px-2 py-1.5 text-[11px] leading-snug text-muted">
-            {PERFIS.map((pf) => <li key={pf.id}><b>{pf.nome}.</b> {pf.info}</li>)}
-            <li><b>Custom.</b> Ativado quando você ajusta manualmente algum parâmetro.</li>
-          </ul>
-        </div>
-      )}
       {feedbackNotice}
 
       {/* 1. Fontes */}
