@@ -251,3 +251,49 @@ def test_ontologia_composta_preserva_acepcao_revisao_e_complementares(tmp_path: 
 
     got_c = ontology.query_ontology(["Consciência"], acepcao="o ser", db_path=db)
     assert [a["text"] for a in got_c["assertions"]] == ["é o ser"]
+
+
+def test_bot_preserva_prosa_markdown_subtitulos_e_remove_apenas_contradicao(monkeypatch):
+    from app.bot import engine
+
+    draft = (
+        "### Quem é a Serenona Monja\n\n"
+        "No verbete *Holocarmologia*, do *Dicionário de Argumentos*, a Serenona Monja dedica-se à assistência [T1]. "
+        "Ela atua de forma cosmoética com mulheres e crianças [T1, T2].\n\n"
+        "- A Serenona Monja nunca existiu [T1].\n"
+        "- Para ilustrar, pense na assistência discreta do dia a dia.\n\n"
+        "### Autopesquisa\n\n"
+        "1. Como você qualifica sua assistência diária?"
+    )
+    excerpts = {
+        "T1": {"id": "T1", "indexId": "dac", "source": "Dicionário de Argumentos", "title": "Holocarmologia",
+               "row": 10, "text": "A Serenona Monja faz assistência dedicada às mulheres e crianças."},
+        "T2": {"id": "T2", "indexId": "dac", "source": "Dicionário de Argumentos", "title": "Interessologia",
+               "row": 20, "text": "Atuação cosmoética da Serenona Monja."},
+    }
+    presented = {k: engine._presented_text(v) for k, v in excerpts.items()}
+    assert "Dicionário de Argumentos · Holocarmologia" in presented["T1"]
+
+    def fake_decide(_rules, questions):
+        out = []
+        for q in questions:
+            inst = q["instructions"]
+            if "nunca existiu" in inst:
+                out.append({"name": q["name"], "probabilities": [{"value": "contradicao", "probability": 0.99}]})
+            elif "mulheres e crianças" in inst:
+                out.append({"name": q["name"], "probabilities": [{"value": "parcial", "probability": 0.85}]})
+            else:
+                out.append({"name": q["name"], "probabilities": [{"value": "integral", "probability": 0.98}]})
+        return out
+
+    monkeypatch.setattr(ms, "decide", fake_decide)
+    text, published, cited, state, claims, removed = engine._verify_bot_draft(draft, presented, excerpts)
+    assert removed == 0
+    assert "### Quem é a Serenona Monja\n\n" in text
+    assert "### Autopesquisa\n\n1. Como você qualifica sua assistência diária?" in text
+    assert "Para ilustrar, pense na assistência discreta do dia a dia." in text
+    assert "nunca existiu" not in text
+    assert "mulheres e crianças" in text  # apoio parcial preservado sem amputar o parágrafo
+    assert state == "parcial"  # porque houve 1 contradição removida
+    assert cited == ["T1", "T2"]
+    assert claims["contradicao"] == 1
