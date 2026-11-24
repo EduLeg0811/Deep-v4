@@ -150,9 +150,9 @@ export function Sidebar({
       <div className="px-3">
         <button
           onClick={onNew}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-medium text-ink shadow-xs transition-all hover:border-clay/40 hover:bg-clay-soft/40 hover:text-clay"
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-line/50 hover:text-clay"
         >
-          <span className="grid size-5 place-items-center rounded-full bg-clay text-white">
+          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-clay text-white">
             <Plus size={13} />
           </span>
           Nova consulta
