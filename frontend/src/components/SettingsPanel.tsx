@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { EncMode, GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
 import { toneVars, type Tone } from "../lib/tones";
-import { ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../lib/config";
+import { defaultAllSourceIds, ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../lib/config";
 import { AI_ROLES, allRoles, effortsFor, fitToOptions, resetRoles } from "../lib/settings";
 import { VIEW_MODES } from "../lib/viewMode";
 import { ALL_TABS, BLOCO_CARDS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type ChoiceTab } from "../lib/tabs";
@@ -349,7 +349,9 @@ export function SettingsPanel({
     set("sources", next.length === 0 ? [NO_SOURCES] : next.length === allSources.length ? [] : next);
   };
   const selectAllSources = () => {
-    if (visibleSources.length) set("sources", visibleSources.map((s) => s.indexId));
+    if (!visibleSources.length) return;
+    const ids = defaultAllSourceIds(visibleSources);
+    set("sources", ids.length ? ids : [NO_SOURCES]);
   };
   const setEnc = (mode: EncMode) => {
     const encIds = Object.values(ENC_INDEX);

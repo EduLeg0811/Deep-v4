@@ -9,11 +9,21 @@ export const SHOW_HOME_EXTRAS = false;
  *  seleção vazia é marcada com este valor, e a pesquisa fica bloqueada até escolher alguma obra. */
 export const NO_SOURCES = "__none__";
 
+const SELECT_ALL_EXCLUDED_IDS = new Set(["mini_arlindo", "proj1986", "quest", "zefiro"]);
+
 /** Obras que o modo Básico dos Ajustes não oferece (trecho do rótulo, sem acento/caixa: cobre Minitertúlias e
  *  Questões das Minitertúlias). */
 const BASIC_HIDDEN_SOURCES = ["minitertulia", "projeciologia (1986)", "zefiro"];
 
 const isBasicHidden = (label: string) => BASIC_HIDDEN_SOURCES.some((h) => foldChars(label).includes(h));
+
+/** IDs marcados pelo botão "Todas" no card Fontes: todas as obras visíveis, exceto Minitertúlias (Arlindo),
+ *  Projeciologia (1986), Questões das Minitertúlias e Zéfiro. */
+export function defaultAllSourceIds<T extends MenuSource>(visible: T[]): string[] {
+  return visible
+    .filter((s) => !SELECT_ALL_EXCLUDED_IDS.has(s.indexId) && !isBasicHidden(s.label))
+    .map((s) => s.indexId);
+}
 
 /** Seção «Autores» do card Fontes: qual das três Enciclopédias o menu mostra (a completa soma as outras duas). */
 export const ENC_INDEX: Record<EncMode, string> = { wv: "ec_wv", authors: "ec_authors", all: "ec" };

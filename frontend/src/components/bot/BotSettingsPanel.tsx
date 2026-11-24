@@ -1,7 +1,7 @@
 import { Check, ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, RotateCcw } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../lib/api";
-import { ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../../lib/config";
+import { defaultAllSourceIds, ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../../lib/config";
 import { toneVars, type Tone } from "../../lib/tones";
 import type { BotSettings, BotStyle, EncMode, Options, Settings } from "../../lib/types";
 import { cx, Segmented } from "../ui";
@@ -91,8 +91,8 @@ export function BotSettingsPanel({
     patchBot({ sources: next.length ? next : [NO_SOURCES] });
   };
   const selectAllSources = () => {
-    const ids = visibleSources.map((s) => s.indexId);
-    patchBot({ sources: ids });
+    const ids = defaultAllSourceIds(visibleSources);
+    patchBot({ sources: ids.length ? ids : [NO_SOURCES] });
   };
   const setEnc = (mode: EncMode) => {
     const nextVisible = menuSources(allSources, true, mode);
