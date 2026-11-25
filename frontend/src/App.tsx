@@ -118,6 +118,7 @@ export default function App() {
   const [style, setStyle] = useStoredState<"default" | "blue">("dr.style", "default");
   const stopRef = useRef<(() => void) | null>(null);
   const openSeq = useRef(0); // cliques rápidos no histórico: só a última pesquisa pedida é exibida
+  const autoReconnectedRef = useRef(false);
   // largura da coluna dos resultados: 0 = central … último = total (o botão cicla pelos níveis)
   const [storedWidth, setWidth] = useStoredState("dr.widthLevel", DEFAULT_WIDTH_LEVEL);
   const widthLevel = Number.isInteger(storedWidth)
@@ -213,6 +214,17 @@ export default function App() {
               ? { ...c, status: "error", error: "O servidor não encontrou esta pesquisa." } : c);
           }
         },
+        (patch) => {
+          const { resultDelta, ...header } = patch;
+          setCurrent((c) => {
+            if (!c || c.id !== id) return c;
+            const prev = c.result;
+            const nextResult = prev
+              ? { ...prev, ...resultDelta, modules: resultDelta.modules ?? prev.modules }
+              : ({ modules: {}, ...resultDelta } as NonNullable<Research["result"]>);
+            return { ...c, ...header, result: nextResult };
+          });
+        },
       );
     },
     [refreshHistory],
@@ -258,7 +270,7 @@ export default function App() {
     }
   };
 
-  const open = async (id: string) => {
+  const open = useCallback(async (id: string) => {
     clearForOpen(); // abandona um envio que ainda estava verificando a grafia
     setError(null);
     const seq = ++openSeq.current;
@@ -271,7 +283,18 @@ export default function App() {
     } catch (e) {
       if (seq === openSeq.current) setError((e as Error).message);
     }
-  };
+  }, [clearForOpen, watch, stopWatch]);
+
+  useEffect(() => {
+    if (autoReconnectedRef.current || current || botView) return;
+    const runningItem = history.find((item) => item.status === "running" && !item.archived);
+    if (!runningItem) return;
+    autoReconnectedRef.current = true;
+    const timer = window.setTimeout(() => {
+      void open(runningItem.id);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [history, current, botView, open]);
 
   const clearHistory = async () => {
     const res = await api.clearHistory();

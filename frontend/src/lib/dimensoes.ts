@@ -17,6 +17,15 @@ export const DIMENSOES: { id: string; titulo: string; de: { bloco: string; rotul
   // os veículos da consciência (Holossomatologia)
   ...([["soma", "Soma"], ["energossoma", "Energossoma"], ["psicossoma", "Psicossoma"], ["mentalsoma", "Mentalsoma"],
     ["paracerebro", "Paracérebro"]] as const).map(([id, titulo]) => ({ id, titulo, de: [{ bloco: "holossomatologia", rotulos: [id] }] })),
+  // natureza constitutiva (Caracterologia)
+  { id: "qualificadores", titulo: "Qualificadores", de: [{ bloco: "caracterologia", rotulos: ["qualificador"] }] },
+  { id: "funcoes", titulo: "Funções constitutivas", de: [{ bloco: "caracterologia", rotulos: ["funcao"] }] },
+  // papel nas técnicas nomeadas (Técnicas da Conscienciologia)
+  { id: "e_a_tecnica", titulo: "É a técnica", de: [{ bloco: "tecnicas_conscienciologia", rotulos: ["e a tecnica"] }] },
+  { id: "finalidade_tecnica", titulo: "Finalidade da técnica", de: [{ bloco: "tecnicas_conscienciologia", rotulos: ["finalidade"] }] },
+  { id: "etapa_tecnica", titulo: "Etapa ou componente", de: [{ bloco: "tecnicas_conscienciologia", rotulos: ["etapa ou componente"] }] },
+  { id: "instrumento_tecnica", titulo: "Instrumento", de: [{ bloco: "tecnicas_conscienciologia", rotulos: ["instrumento"] }] },
+  { id: "condicao_tecnica", titulo: "Condição de aplicação", de: [{ bloco: "tecnicas_conscienciologia", rotulos: ["condicao de aplicacao"] }] },
 ];
 
 /** O rótulo comparável: minúsculo, sem acento nem aspas. */

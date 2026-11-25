@@ -107,8 +107,14 @@ export function OpenBotView({
   }, [onBotSettings, botSettings]);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const compareAbortRef = useRef<AbortController | null>(null);
   const sentInitialRef = useRef<string | null>(null);
   const loggedKeysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    compareAbortRef.current?.abort();
+  }, []);
 
   const doneHistory = useMemo(
     () => history.filter((h) => h.status === "done" && !h.archived).slice(0, 12),
@@ -124,6 +130,11 @@ export function OpenBotView({
   // Carrega a conversa selecionada pela barra lateral
   useEffect(() => {
     if (!sessionId || session?.id === sessionId) return;
+    abortRef.current?.abort();
+    compareAbortRef.current?.abort();
+    setCompareTurns([]);
+    setJudgeResult(null);
+    setJudgeError(null);
     let live = true;
     api.botGetSession(sessionId)
       .then((loaded) => {
@@ -163,6 +174,9 @@ export function OpenBotView({
   }, [session, attachedIds, style, botSettings.model, botSettings.effort, sources, onSessionChange]);
 
   const runCompare = useCallback(async (q: string) => {
+    compareAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    compareAbortRef.current = ctrl;
     setCompareBusy(true);
     setComparePending(q);
     setJudgeResult(null);
@@ -179,11 +193,14 @@ export function OpenBotView({
         model: botSettings.compareModel,
         effort: botSettings.compareEffort,
         vectorStore: botSettings.compareVectorStore,
-      });
+      }, ctrl.signal);
       setCompareTurns((cur) => [...cur, { question: q, result: res }]);
     } catch (e) {
-      setCompareTurns((cur) => [...cur, { question: q, error: (e as Error).message }]);
+      if ((e as Error).name !== "AbortError") {
+        setCompareTurns((cur) => [...cur, { question: q, error: (e as Error).message }]);
+      }
     } finally {
+      if (compareAbortRef.current === ctrl) compareAbortRef.current = null;
       setCompareBusy(false);
       setComparePending(null);
     }

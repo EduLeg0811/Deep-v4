@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 import threading
-from typing import Callable, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 import requests
 from requests.adapters import HTTPAdapter

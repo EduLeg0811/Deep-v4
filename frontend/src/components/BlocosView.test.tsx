@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Arranjos, Bloco, BlocoItem } from "../lib/types";
 import { BlocoSection, BlocosArranjo, BlocosDoCard, blocosOf, cardCount, groupItems } from "./BlocosView";
+import { dimensoes } from "../lib/dimensoes";
 import { BLOCO_TABS } from "./results/shared";
 import { BLOCO_CARDS } from "../lib/tabs";
 
@@ -30,6 +31,30 @@ describe("BlocosView", () => {
     expect(groupItems(viz)).toHaveLength(1);
     const campos = [it_("Holo", "x", "Holo"), it_("Física", "y", "externo")];
     expect(groupItems(campos).map((g) => g.rotulo)).toEqual(["", "externo"]);
+    // 5 veículos com um singleton (mentalsoma = 1) continua agrupando os demais
+    const holo = [
+      it_("V1", "a", "soma"), it_("V2", "b", "soma"),
+      it_("V3", "c", "energossoma"), it_("V4", "d", "psicossoma"),
+      it_("V5", "e", "mentalsoma"), it_("V6", "f", "paracérebro"),
+    ];
+    expect(groupItems(holo).map((g) => [g.rotulo, g.itens.length])).toEqual([
+      ["soma", 2], ["energossoma", 1], ["psicossoma", 1], ["mentalsoma", 1], ["paracérebro", 1],
+    ]);
+  });
+
+  it("expõe Caracterologia e Técnicas da Conscienciologia na aba Dimensões", () => {
+    const blocos = {
+      caracterologia: bl("caracterologia", [
+        it_("Q1", "é qualificador [T1]", "qualificador"),
+        it_("F1", "é função [T2]", "função"),
+      ]),
+      tecnicas_conscienciologia: bl("tecnicas_conscienciologia", [
+        it_("Técnica X", "é a técnica [T3]", "é a técnica"),
+        it_("Técnica Y", "usa como instrumento [T4]", "instrumento"),
+      ]),
+    };
+    const ids = dimensoes(blocos).map((d) => d.id);
+    expect(ids).toEqual(["qualificadores", "funcoes", "e_a_tecnica", "instrumento_tecnica"]);
   });
 
   it("monta o arranjo: a síntese no topo, os blocos com item e os vazios numa linha", () => {

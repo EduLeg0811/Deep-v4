@@ -170,9 +170,19 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
   // um pedaço do começo, sem as primeiras letras (o corte de um pedaço de parágrafo longo pode partir uma marcação)
   const head = c ? fold(c.text.replace(/\[…\]/g, " ")).slice(8, 48) : "";
   const saved = !!(c?.researchId || c?.excerptHash || c?.corpusRevision);
-  const preserved = c ? fold(c.text) : "";
+  const preserved = c ? fold(c.text.replace(/\[…\]/g, " ")) : "";
   const current = found >= 0 ? fold(paras[found].text) : "";
-  const mismatch = found >= 0 && (saved ? !!preserved && !current.includes(preserved)
+  const joinedCurrent = found >= 0 && c?.contextRows?.length
+    ? fold(paras.filter((p) => c.contextRows!.includes(p.paragraph)).map((p) => p.text).join(" "))
+    : current;
+  const trimmedSaved = Boolean(c?.trimmed || c?.text.includes("[…]"));
+  const hasCluster = Boolean(c?.contextRows && c.contextRows.length > 1);
+  const savedMatches = !preserved
+    || (trimmedSaved && !!head && (joinedCurrent.includes(head) || current.includes(head)))
+    || (hasCluster && (joinedCurrent.includes(preserved) || preserved.includes(current)))
+    || current.includes(preserved)
+    || (!!current && preserved.includes(current));
+  const mismatch = found >= 0 && (saved ? !savedMatches
     : !!verify && !!head && !current.includes(head));
   const k = mismatch ? -1 : found;
   const shown = selectContextParagraphs(paras, k, n, c?.contextRows, c?.leadRow);

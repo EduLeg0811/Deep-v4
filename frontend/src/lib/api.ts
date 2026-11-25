@@ -163,11 +163,11 @@ export const api = {
     fetch(`/api/bot/sessions/${id}/editorial`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
     }).then((r) => json<{ status: string; reviews?: { note: string }[] }>(r)),
-  advanceTechniqueInventory: (id: string, term: string, tec: boolean, restart = false) =>
+  advanceTechniqueInventory: (id: string, term: string, tec: boolean, restart = false, scope: "auto" | "canon" | "all" = "auto") =>
     fetch(`/api/research/${id}/inventario/tecnicas`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ term, tec, restart }),
+      body: JSON.stringify({ term, tec, restart, scope }),
     }).then((r) => json<{ inventory: TechniqueInventory; citations: Citation[] }>(r)),
   /** ADR 0004, fase 6c: os blocos de um conceito redigidos sob demanda (e as sínteses refeitas). */
   gerarBlocos: (id: string, term: string, blocos: string[]) =>
@@ -360,15 +360,18 @@ export const api = {
 };
 
 export type ResearchStepsPatch = Pick<Research, "id" | "status" | "queued" | "error" | "finishedAt" | "version" | "steps">;
+export type ResearchDeltaPatch = ResearchStepsPatch & { resultDelta: Partial<NonNullable<Research["result"]>> };
 
 /** Acompanha a pesquisa por SSE; devolve a função para encerrar a escuta.
- *  `onSteps`: atualizações leves apenas de andamento (`event: steps`, sem reenviar `result`). */
+ *  `onSteps`: atualizações leves apenas de andamento (`event: steps`, sem reenviar `result`).
+ *  `onDelta`: atualizações incrementais de chaves alteradas de `result` (`event: delta`). */
 export function follow(
   id: string,
   onUpdate: (r: Research) => void,
   onEnd: () => void,
   onSteps?: (patch: ResearchStepsPatch) => void,
   onConnection?: (state: "connected" | "reconnecting" | "missing") => void,
+  onDelta?: (patch: ResearchDeltaPatch) => void,
 ): () => void {
   let es: EventSource | null = null;
   let stopped = false;
@@ -435,6 +438,16 @@ export function follow(
         if (patch.id !== id || patch.status !== "running") { reconnect(); return; }
         received();
         onSteps?.(patch);
+      } catch { reconnect(); }
+    });
+    stream.addEventListener("delta", (ev) => {
+      if (stopped || es !== stream) return;
+      try {
+        const patch = JSON.parse((ev as MessageEvent).data) as ResearchDeltaPatch;
+        if (patch.id !== id || !patch.resultDelta) { reconnect(); return; }
+        received();
+        if (patch.resultDelta.formDisplay) registerFormDisplay(patch.resultDelta.formDisplay);
+        onDelta?.(patch);
       } catch { reconnect(); }
     });
     const reconnect = () => {

@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Path
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from .. import acepcao
+from .. import acepcao, mainserver as ms
 from ..config import DEFAULTS, MODELS, active_template, effort_ok, role_model
 from . import editorial
 from .benchmark import append_log, clear_logs, log_path, log_stats, read_logs, runner as benchmark_runner

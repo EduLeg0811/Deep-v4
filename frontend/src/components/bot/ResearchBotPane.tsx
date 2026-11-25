@@ -1,9 +1,15 @@
 import { Check, Copy, Download, Loader2, MessageSquareText, Plus, Send, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
-import type { BotSession, BotSessionSummary, BotStyle, Citation } from "../../lib/types";
+import { useStoredState } from "../../lib/settings";
+import type { BotSession, BotSessionSummary, BotSettings, BotStyle, Citation } from "../../lib/types";
 import { cx, Markdown } from "../ui";
 import { EditorialReport } from "./EditorialReport";
+
+const DEFAULT_BOT_MODEL_PREFS: Pick<BotSettings, "model" | "effort"> = {
+  model: "gpt-6.1-terra",
+  effort: "low",
+};
 
 const STYLES: { id: BotStyle; label: string; hint: string }[] = [
   { id: "analitico", label: "Analítico", hint: "Articula trechos [T#] e separa análise das citações literais" },
@@ -22,6 +28,9 @@ export function ResearchBotPane({
   onCitations?: (items: Citation[]) => void;
   onClose: () => void;
 }) {
+  const [botPrefs] = useStoredState<Partial<BotSettings>>("dr.botSettings", DEFAULT_BOT_MODEL_PREFS);
+  const botModel = botPrefs.model || DEFAULT_BOT_MODEL_PREFS.model;
+  const botEffort = botPrefs.effort || DEFAULT_BOT_MODEL_PREFS.effort;
   const [sessions, setSessions] = useState<BotSessionSummary[]>([]);
   const [session, setSession] = useState<BotSession | null>(null);
   const [style, setStyle] = useState<BotStyle>("analitico");
@@ -66,7 +75,7 @@ export function ResearchBotPane({
 
   const ensureSession = async (): Promise<BotSession> => {
     if (session) return session;
-    const created = await api.botCreateSession([researchId], style);
+    const created = await api.botCreateSession([researchId], style, botModel, botEffort);
     setSession(created.session);
     const { items } = await api.botSessions(researchId);
     setSessions(items);
@@ -86,6 +95,8 @@ export function ResearchBotPane({
       const active = await ensureSession();
       const res = await api.botSendMessage(active.id, q, {
         style,
+        model: botModel,
+        effort: botEffort,
         onStatus: setStatus,
         signal: ctrl.signal,
       });
@@ -106,7 +117,7 @@ export function ResearchBotPane({
     if (busy) return;
     setError(null);
     try {
-      const created = await api.botCreateSession([researchId], style);
+      const created = await api.botCreateSession([researchId], style, botModel, botEffort);
       setSession(created.session);
       const { items } = await api.botSessions(researchId);
       setSessions(items);

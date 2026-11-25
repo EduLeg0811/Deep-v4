@@ -17,6 +17,7 @@ export function TechniqueInventoryView({ research, onInventory }: {
   const terms = research.result?.parts?.map((part) => part.term) ?? [research.term];
   const [term, setTerm] = useState(terms[0] ?? research.term);
   const [tec, setTec] = useState(false);
+  const [scope, setScope] = useState<"canon" | "all">("canon");
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,7 +32,7 @@ export function TechniqueInventoryView({ research, onInventory }: {
     setError("");
     setConflict(false);
     try {
-      const response = await api.advanceTechniqueInventory(research.id, term, inv && !restart ? !!inv.tecVersion : tec, restart);
+      const response = await api.advanceTechniqueInventory(research.id, term, inv && !restart ? !!inv.tecVersion : tec, restart, scope);
       addCitations?.(response.citations);
       setInventories((current) => ({ ...current, [term]: response.inventory }));
       onInventory(response.inventory);
@@ -59,10 +60,24 @@ export function TechniqueInventoryView({ research, onInventory }: {
           </label>
         )}
         {!inv && (
-          <label className="flex items-center gap-2 py-1.5 text-sm text-muted">
-            <input type="checkbox" checked={tec} disabled={busy} onChange={(e) => setTec(e.target.checked)} />
-            Incluir funções TEC (piloto)
-          </label>
+          <>
+            <label className="flex flex-col gap-1 text-sm text-muted">
+              Escopo
+              <select
+                className="rounded-lg border border-line bg-paper px-2 py-1.5 text-ink"
+                value={scope}
+                disabled={busy}
+                onChange={(e) => setScope(e.target.value as "canon" | "all")}
+              >
+                <option value="canon">Base Canônica (ADR 0001)</option>
+                <option value="all">Todas as buscas (varredura ampla)</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 py-1.5 text-sm text-muted">
+              <input type="checkbox" checked={tec} disabled={busy} onChange={(e) => setTec(e.target.checked)} />
+              Incluir funções TEC (piloto)
+            </label>
+          </>
         )}
         {more && <button type="button" className={action} onClick={() => void advance()} disabled={busy}>
           {busy ? "Lendo lote…" : inv ? "Ler próximo lote" : "Começar levantamento"}

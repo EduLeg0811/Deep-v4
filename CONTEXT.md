@@ -37,11 +37,11 @@ Os trechos da base de entrada escolhidos para a pesquisa, sem repetidos, redunda
 _Evitar_: pool numerado, base principal
 
 **Base temática**:
-O subconjunto da base canônica que a triagem da Decisions escolhe por uma pergunta própria; desde a 1.6.000, só os blocos relacionais (Desambiguação, Antonimologia, Autopesquisa) e as Relações Interdisciplinares a têm.
-_Evitar_: base do bloco, seleção do card, bloco ideativo (o nome antigo, até 18/11/2026; o código: `tematica.py`)
+O subconjunto da base canônica selecionado para cada card ou bloco; desde a 1.6.003, os blocos relacionais (`Desambiguação`, `Antonimologia`, `Autopesquisa`) saem da Etapa 1 da ficha (`ficha.RELACIONAIS`), os demais 16 blocos saem da Etapa 2 (`ficha.blocos_llm`) e `tematica.py` atende apenas às Relações Interdisciplinares (`especialidades`).
+_Evitar_: bloco ideativo (o nome antigo, até 18/11/2026)
 
 **Bloco**:
-A unidade de conteúdo da aba Compreensão (ADR 0004 e 0005): os itens de um aspecto do conceito (Definologia, Atributologia, Criteriologia…), redigidos com a base que a ficha do trecho dá a ele (os relacionais, com a base temática); um card é uma receita de blocos.
+A unidade de conteúdo da Compreensão (ADR 0004 e 0005): os itens de um aspecto do conceito (Definologia, Atributologia, Criteriologia…), redigidos com a base que a ficha do trecho dá a ele (com diversidade MMR quando excede o teto); um card é uma receita de blocos.
 _Evitar_: bloco no sentido da triagem (isso é a base temática)
 
 **Trecho fixo**:

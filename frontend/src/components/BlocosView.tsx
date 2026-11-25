@@ -17,18 +17,18 @@ const TIPO_LABEL: Partial<Record<BlocoItem["tipo"], string>> = {
   definicao: "definição", orientacao: "orientação", interpretacao: "interpretação",
 };
 const EXTERNO = "externo";
-// rótulos que agrupam os itens: poucos e repetidos (a Atributologia: exige, mobiliza, desenvolve, compromete)
-const GROUP_MAX = 4;
+// rótulos que agrupam os itens: até 5 (os 5 veículos da Holossomatologia e os 5 papéis em Técnicas)
+const GROUP_MAX = 5;
 
 const same = (a?: string, b?: string) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
-/** Os itens agrupados pelo rótulo quando ele classifica (poucos rótulos, cada um em mais de um item, ou o «externo»);
+/** Os itens agrupados pelo rótulo quando ele classifica (poucos rótulos e ao menos um com mais de um item, ou «externo»);
  *  senão, um grupo só (o rótulo vira marca no item). */
 export function groupItems(itens: BlocoItem[]): { rotulo: string; itens: BlocoItem[] }[] {
   const labels = itens.map((i) => (same(i.rotulo, i.titulo) ? "" : (i.rotulo ?? "").trim().toLowerCase()));
   const distinct = [...new Set(labels.filter(Boolean))];
   const classifies = distinct.length > 0 && distinct.length <= GROUP_MAX && distinct.length < itens.length
-    && distinct.every((l) => l === EXTERNO || labels.filter((x) => x === l).length > 1);
+    && distinct.some((l) => l === EXTERNO || labels.filter((x) => x === l).length > 1);
   if (!classifies && !distinct.includes(EXTERNO)) return [{ rotulo: "", itens }];
   const order = classifies ? ["", ...distinct] : ["", EXTERNO];
   const key = (l: string) => (classifies || l === EXTERNO ? l : "");

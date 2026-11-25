@@ -492,7 +492,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
               <div className="hidden lg:block">
                 <NeoHitsPane spec={neoHits} canon={multi ? neoPart?.canon : rAll.canon} onClose={() => setNeoHitsAt(null)} />
               </div>
-            ) : citeTab && citeOpen ? (
+            ) : (citeTab || botOpen) && citeOpen ? (
               // em tela estreita, o trecho abre na janela junto à marca: o painel desceria para o fim da página
               <div className="hidden lg:block">
                 <CitationPane id={citeOpen} onPick={setCiteOpen} onClose={() => setCiteOpen(null)} />
@@ -587,7 +587,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                     <div className="space-y-3">
                       {selector}
                       {rareNote && <ResultsLayout>{rareNote}</ResultsLayout>}
-                      {!multi && tab === "sintese" && rAll.focus && <ResultsLayout><FocusCard focus={rAll.focus} running={running} /></ResultsLayout>}
+                      {rAll.focus && tab === "sintese" && <ResultsLayout><FocusCard focus={rAll.focus} running={running} /></ResultsLayout>}
                       {(defNote || (!got && r.aviso)) && (
                         <ResultsLayout><p className="px-1 text-[12.5px] text-muted">{defNote || r.aviso}</p></ResultsLayout>
                       )}
@@ -814,7 +814,13 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
 
           {tab === "tec" && !corpus && (
             <Suspense fallback={<Skeleton lines={6} />}>
-              <TecView inventories={rAll.inventarios} status={research.status} openNotebook={() => setTab("caderno")} />
+              <TecView
+                inventories={rAll.inventarios}
+                status={research.status}
+                openNotebook={() => setTab("caderno")}
+                research={research}
+                onSaved={onSaved}
+              />
             </Suspense>
           )}
           {tab === "caderno" && (
