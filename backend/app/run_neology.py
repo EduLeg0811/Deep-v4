@@ -70,7 +70,7 @@ class NeologySteps:
                     part["neologia"] = out
             else:
                 self.r["neologia"] = out
-        self.job.touch_result()
+        self.job.touch_result("parts" if self.parts else "neologia")
         first = outs[0] if outs else {}
         errors = [o for o in outs if o.get("error")]
         if len(errors) == len(outs):

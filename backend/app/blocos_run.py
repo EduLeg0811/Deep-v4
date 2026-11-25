@@ -1,10 +1,11 @@
 """A produção dos blocos de cada conceito (ADR 0004 e 0005; até a 1.5.052, `sombra.py`).
 
 Cada base canônica que fecha (`bases.build_canonica`) dispara, em segundo plano: a ficha do trecho em duas etapas
-sobre os trechos da canônica (1.6.001: só eles podem entrar na base de um bloco; 1: a Decisions dá relevância e definição; 2: um LLM diz a que blocos servem os de relevância ≥
-`REL_MIN`), a base dos blocos relacionais pela triagem temática e os lotes (`bloco.produce_new`). No fim da pesquisa,
-`collect` grava `result["ficha"]["conceitos"][conceito]` (os trechos, o resumo e o custo) e os blocos em
-`result.blocos`, com o custo dos lotes em `result.blocosProducao`.
+sobre os trechos da canônica (1.6.001: só eles podem entrar na base de um bloco; 1: a Decisions pontua os blocos
+relacionais `ficha.RELACIONAIS` e a relevância quando ainda não avaliada na Entrada; 2: um LLM diz a que blocos servem
+os de relevância ≥ `REL_MIN`) e os lotes (`bloco.produce_new`). No fim da pesquisa, `collect` grava
+`result["ficha"]["conceitos"][conceito]` (os trechos, o resumo e o custo) e os blocos em `result.blocos`, com o custo
+dos lotes em `result.blocosProducao`.
 """
 from __future__ import annotations
 
@@ -26,7 +27,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("deepresearch.blocos")
 
-ETAPA2_MAX = 150  # trechos que vão à 2ª etapa
+ETAPA2_MAX = 150  # piso mínimo de trechos que vão à 2ª etapa
+ETAPA2_CAP_MAX = 400  # teto elástico máximo quando a canônica excede ETAPA2_MAX
 REL_MIN = 2.0  # relevância mínima (0–4) para ir à 2ª etapa (a base do bloco: bloco.REL_BASE, completada a partir daqui)
 BLOCOS_WAIT = 240.0  # espera máxima no fim da pesquisa (s)
 NUCLEO_WAIT = 120.0  # espera máxima pelo núcleo (Definologia, Caracterologia, Relações) de um conceito (s)
@@ -87,27 +89,86 @@ def candidates(chosen: list[funnel.Entry], ids: list[str], limit: int | None = N
         out.append({"n": len(out) + 1, "text": text, "source": e.get("source"), "title": it.get("title"),
                     "_ref": {"indexId": e.get("indexId"), "row": it.get("row"), "T": tid.get(id(e)),
                              "nota": funnel.score10(e), "via": it.get("via"), "pinned": bool(it.get("pinned")),
-                             "layer": it.get("layer")}})
+                             "layer": it.get("layer"), "ratingStatus": it.get("ratingStatus"),
+                             "hasRaw": "relevanceRaw" in it, "aspect": funnel.main_aspect(e)}})
     return out
+
+
+def _interleave_by_source(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Intercala candidatos por obra mantendo a ordem interna de nota/relevância em cada obra."""
+    by_src: dict[str, list[dict[str, Any]]] = {}
+    for item in items:
+        src = str(item.get("source") or item.get("_ref", {}).get("indexId") or "")
+        by_src.setdefault(src, []).append(item)
+    lists = list(by_src.values())
+    out: list[dict[str, Any]] = []
+    max_len = max((len(lst) for lst in lists), default=0)
+    for idx in range(max_len):
+        for lst in lists:
+            if idx < len(lst):
+                out.append(lst[idx])
+    return out
+
+
+def _select_etapa2(vai: list[dict[str, Any]], direct: dict[Any, Any], trechos: list[dict[str, Any]],
+                   *, cap: int | None = None) -> list[dict[str, Any]]:
+    """Seleciona até `cap` trechos para a Etapa 2 com cota elástica e estratificação por aspecto preliminar e obra."""
+    pool = [t for t in vai if t["n"] not in direct]
+    effective_cap = cap if cap is not None else min(ETAPA2_CAP_MAX, max(ETAPA2_MAX, len(trechos)))
+    if len(pool) <= effective_cap:
+        return pool
+    ref_by_n = {t["n"]: (t.get("_ref") or {}) for t in trechos}
+    by_aspect: dict[str, list[dict[str, Any]]] = {}
+    for t in pool:
+        asp = str(ref_by_n.get(t["n"], {}).get("aspect") or "_geral")
+        by_aspect.setdefault(asp, []).append(t)
+    buckets = [_interleave_by_source(items) for items in by_aspect.values()]
+    selected: list[dict[str, Any]] = []
+    idx = 0
+    while len(selected) < effective_cap:
+        added = False
+        for bucket in buckets:
+            if idx < len(bucket):
+                selected.append(bucket[idx])
+                added = True
+                if len(selected) >= effective_cap:
+                    break
+        if not added:
+            break
+        idx += 1
+    return selected
 
 
 def run_ficha(term: str, sense: str, trechos: list[dict[str, Any]], ids: list[str] | None = None,
               relacionais: list[str] | None = None, lentes: dict[str, str] | None = None,
-              *, cache: str = "use") -> dict[str, Any]:
+              *, cache: str = "use", etapa2_cap: int | None = None) -> dict[str, Any]:
     """As duas etapas e o resumo. Os trechos saem com a referência de hoje (`_ref`) e as respostas da ficha. A 1ª etapa
-    pontua também os blocos `relacionais` pedidos (a base deles; 1.6.003); a 2ª, os demais blocos do plano (`ids`)."""
+    pontua os blocos `relacionais` pedidos (a base deles; 1.6.003) e reaproveita a relevância da Entrada quando já
+    avaliada sem penalidade de foco (E2); a 2ª classifica os demais blocos do plano (`ids`)."""
     t0 = time.perf_counter()
-    plain = [{k: v for k, v in t.items() if k != "_ref"} for t in trechos]
+    plain_rows = [{k: v for k, v in t.items() if k != "_ref"} for t in trechos]
     relac = {t["n"]: rs for t in trechos if (rs := fc.relacionais_do_trecho(t["_ref"].get("layer"), relacionais or []))}
-    s1 = fc.ficha(term, sense, plain, por_req=16, blocos=False, relac=relac, lentes=lentes,
-                 definicao=False, entrada_estavel=True)
+    reused_rel: dict[Any, float] = {}
+    for t in trechos:
+        ref = t.get("_ref") or {}
+        if (ref.get("ratingStatus") == "avaliado" and not ref.get("hasRaw")
+                and not ref.get("pinned") and isinstance(ref.get("nota"), (int, float))):
+            reused_rel[t["n"]] = round(min(4.0, max(0.0, float(ref["nota"]) * 0.4)), 2)
+    s1 = fc.ficha(term, sense, plain_rows, por_req=16, blocos=False, relac=relac, lentes=lentes,
+                  definicao=False, entrada_estavel=True, sem_rel=set(reused_rel))
+    for n, r_val in reused_rel.items():
+        slot = s1["fichas"].setdefault(n, {"rel": r_val, "def": None})
+        if slot.get("rel") is None:
+            slot["rel"] = r_val
+    s1["stats"]["reaproveitadosEntrada"] = len(reused_rel)
     rel = {n: f.get("rel") for n, f in s1["fichas"].items()}
-    vai = [t for t in plain if (rel.get(t["n"]) or 0) >= REL_MIN]
-    vai.sort(key=lambda t: -(rel.get(t["n"]) or 0))
+    nota_by_n = {t["n"]: float((t.get("_ref") or {}).get("nota") or 0.0) for t in trechos}
+    vai = [t for t in plain_rows if (rel.get(t["n"]) or 0) >= REL_MIN]
+    vai.sort(key=lambda t: (-(rel.get(t["n"]) or 0), -nota_by_n.get(t["n"], 0.0)))
     direct = {t["n"]: {"blocos": ["definologia"], "tipo": "definicao"}
               for t in vai if "definologia" in (ids or ()) and (rel[t["n"]] or 0) >= 3
               and funnel.is_formula(t["text"], term)}
-    ambiguous = [t for t in vai if t["n"] not in direct][:ETAPA2_MAX]
+    ambiguous = _select_etapa2(vai, direct, trechos, cap=etapa2_cap)
     s2 = (fc.blocos_llm(term, sense, ambiguous, ids=ids, cache=cache) if ambiguous and ids != []
           else {"blocos": {}, "stats": {"trechos": 0, "custoUsd": 0}})
     s2["blocos"].update(direct)
@@ -143,7 +204,10 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
 # -- o núcleo de cada conceito, para quem o lê durante a pesquisa (a Relação, as Tabelas e o Grafo; 1.6.002) ---------
 def _nucleo_slot(run: Any, term: str) -> dict[str, Any]:
     with _LOCK:
-        return run.__dict__.setdefault("nucleos", {}).setdefault(term, {"evento": threading.Event(), "blocos": None})
+        store = getattr(run, "nucleos", None)
+        if not isinstance(store, dict):
+            store = run.__dict__.setdefault("nucleos", {})
+        return store.setdefault(term, {"evento": threading.Event(), "blocos": None})
 
 
 def _publica(run: Any, term: str, blocos: dict[str, Any] | None) -> None:
@@ -271,7 +335,8 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
     # a 2ª etapa da ficha classifica os blocos do plano; os relacionais têm as perguntas deles na 1ª
     ficha_ids = [b for b in plano["blocos"] if b not in bloco.RELACIONAIS]
     relacionais = [b for b in plano["blocos"] if b in bloco.RELACIONAIS]
-    lenses = (run.tab("blocos").get("lentes") or {}) if term == run.term and hasattr(run, "tab") else {}
+    is_part = term in (getattr(run, "parts", None) or ())
+    lenses = (run.tab("blocos").get("lentes") or {}) if (term == run.term or is_part) and hasattr(run, "tab") else {}
 
     def publish_core(blocks: dict[str, Any]) -> None:
         _publica(run, term, blocks)
@@ -309,13 +374,15 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
         finally:
             _publica(run, term, None)  # sem núcleo (falha): quem espera não fica preso
 
-    futs: list[tuple[str, Future]] = run.__dict__.setdefault("blocos_futures", [])
+    futs = getattr(run, "blocos_futures", None)
+    if not isinstance(futs, list):
+        futs = run.__dict__.setdefault("blocos_futures", [])
     futs.append((term, run.pool.submit(job)))
 
 
 def collect(run: "ResearchRun") -> None:
     """Espera a ficha e os blocos de cada conceito (até BLOCOS_WAIT) e grava `result["ficha"]`."""
-    futs: list[tuple[str, Future]] = run.__dict__.get("blocos_futures") or []
+    futs: list[tuple[str, Future]] = getattr(run, "blocos_futures", None) or run.__dict__.get("blocos_futures") or []
     if not futs:
         return
     out: dict[str, Any] = {}

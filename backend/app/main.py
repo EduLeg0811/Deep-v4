@@ -22,6 +22,7 @@ from .config import (AI_ROLES, BOT_ENABLED, DEFAULTS, PAPEIS, TABS_PADRAO, EFFOR
                      MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED, REPORTS_DIR, USD_BRL, effort_ok, role_model)
 from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
 from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
+from .storage import replace_atomic  # noqa: F401 — mantido para compatibilidade com rotas extraídas e testes
 
 # o termo de cada pedido: todo em maiúsculas, a sigla fica e o resto vai para minúsculas (casing.py)
 Term = Annotated[str, AfterValidator(normalize_term)]
@@ -325,9 +326,9 @@ class CheckTermRequest(BaseModel):
     llmCache: bool = DEFAULTS["llmCache"]
 
 
-def _decisions_cache(on: bool) -> None:
+def _decisions_cache(on: bool):
     """O Ajuste «Respostas em cache» também nas perguntas à Decisions deste pedido (fora de uma pesquisa)."""
-    ms.cache_decisions("use" if on else "refresh")
+    return ms.cache_decisions("use" if on else "refresh")
 
 
 @app.post("/api/check-term")
@@ -337,10 +338,10 @@ def check_term(payload: CheckTermRequest) -> dict[str, Any]:
     settings = payload.model_dump()
     roles = ("corretor",) if payload.porteiraMode == "grafia" else ("leitura", "leitura_pergunta", "corretor")
     _check_roles(settings, roles)
-    _decisions_cache(payload.llmCache)
-    return speller.check_with_glossary(payload.term, payload.glossaryMode, porteira=payload.porteiraMode,
-                                       sources=payload.sources, interpret_query=payload.interpret,
-                                       st=settings)
+    with _decisions_cache(payload.llmCache):
+        return speller.check_with_glossary(payload.term, payload.glossaryMode, porteira=payload.porteiraMode,
+                                           sources=payload.sources, interpret_query=payload.interpret,
+                                           st=settings)
 
 
 class CorpusMatchRequest(BaseModel):
@@ -426,10 +427,10 @@ def term_field(payload: FieldRequest) -> dict[str, Any]:
     from . import rare
 
     _check_roles(payload.model_dump(), ("raro",))
-    _decisions_cache(payload.llmCache)
-    return _spelled(rare.field_preview(payload.term.strip(), payload.sources,
-                                       cache="use" if payload.llmCache else "refresh", ai=payload.ai,
-                                       st=payload.model_dump()))
+    with _decisions_cache(payload.llmCache):
+        return _spelled(rare.field_preview(payload.term.strip(), payload.sources,
+                                           cache="use" if payload.llmCache else "refresh", ai=payload.ai,
+                                           st=payload.model_dump()))
 
 
 @app.post("/api/research")
@@ -537,11 +538,15 @@ async def events(job_id: JobId) -> StreamingResponse:
         while True:
             current, rv, status = job.event_state()
             if current != version or status != "running":
-                need_full = rv != result_version or status != "running"
+                need_result = rv != result_version or status != "running"
                 version = current
-                if need_full:
+                if need_result:
+                    delta_keys = job.delta_keys_since(result_version) if status == "running" and result_version >= 0 else None
                     result_version = rv
-                    yield f"data: {job.snapshot_json(full=True)}\n\n"
+                    if delta_keys:
+                        yield f"event: delta\ndata: {job.delta_json(delta_keys)}\n\n"
+                    else:
+                        yield f"data: {job.snapshot_json(full=True)}\n\n"
                 else:
                     yield f"event: steps\ndata: {job.snapshot_json(full=False)}\n\n"
                 if status != "running":
@@ -602,9 +607,8 @@ def blocos_gerar(job_id: JobId, payload: BlocosRequest) -> dict[str, Any]:
             data = _saved_for_update(job_id)
             revision = int(data.get("revision") or 0)
         st = data.get("settings") or {}
-        _decisions_cache(st.get("llmCache", True))
         try:
-            with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
+            with _decisions_cache(st.get("llmCache", True)), ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
                 reg = arranjos.gerar(data, payload.term, ids)
         except arranjos.SemFicha:
             raise HTTPException(409, "Esta pesquisa não guardou a ficha do trecho deste conceito: refaça a pesquisa.") from None
@@ -615,6 +619,11 @@ def blocos_gerar(job_id: JobId, payload: BlocosRequest) -> dict[str, Any]:
             _save_revision(job_id, data, expected=revision)
             if res.get("docx"):
                 (REPORTS_DIR / job_id / DOCX_STALE).touch()
+    if BOT_ENABLED:
+        try:
+            _ingest_ontology(job_id)
+        except Exception:  # noqa: BLE001
+            log.warning("Ontologia Viva: falha ao reindexar após gerar blocos em %s", job_id, exc_info=True)
     if res.get("docx"):
         try:
             _refresh_outputs(job_id, data, reload=True)
@@ -622,7 +631,7 @@ def blocos_gerar(job_id: JobId, payload: BlocosRequest) -> dict[str, Any]:
             log.warning("Falha ao atualizar o Caderno após gerar blocos", exc_info=True)
     return {"term": payload.term, "blocos": res["blocos"][payload.term],
             "sinteses": (res.get("sinteses") or {}).get(payload.term) or {}, "registro": reg, "citations": novos,
-            "llm": res.get("llm")}
+            "llm": res.get("llm"), **({"focus": res["focus"]} if res.get("focus") else {})}
 
 
 from .routes_caderno import CadernoRequest, InventarioRequest, build_router as _build_caderno_router  # noqa: E402, F401
@@ -659,7 +668,7 @@ from .routes_graph import (  # noqa: E402, F401
     build_router as _build_graph_router,
 )
 
-_graph_router, _prefetch_graph = _build_graph_router(
+_graph_router, _prefetch_graph, _graph_saver = _build_graph_router(
     file_lock=_lock,
     saved_for_update=_saved_for_update,
     save_revision=_save_revision,

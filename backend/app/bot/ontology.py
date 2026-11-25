@@ -21,7 +21,7 @@ from ..textutil import norm, plain
 log = logging.getLogger("deepresearch.bot.ontology")
 
 _LOCK = threading.RLock()
-_READ_LOCK = threading.Lock()
+_READ_LOCK = _LOCK  # lock reentrante unificado entre leitores e escritores (evita corrida SQLite)
 VERSION = 2
 EXTRACTOR = "bot-ontology/2"
 UNKNOWN_SENSE = "acepção não informada"
@@ -85,9 +85,11 @@ class SchemaMismatch(ValueError):
 
 @contextmanager
 def _connection(db: Path, *, create: bool = False) -> Iterator[sqlite3.Connection]:
-    with closing(sqlite3.connect(db, timeout=3.0)) as con:
+    with closing(sqlite3.connect(db, timeout=5.0)) as con:
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys=ON")
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA synchronous=NORMAL")
         version = con.execute("PRAGMA user_version").fetchone()[0]
         if version == 0 and create and not con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
             con.executescript(f"BEGIN;{SCHEMA_SQL}PRAGMA user_version={VERSION};COMMIT;")
@@ -257,7 +259,10 @@ def rebuild_all(*, reports_dir: Path | None = None, db_path: Path | None = None)
                     raise ValueError("Índice temporário da memória inválido.")
             totals.update({k: v for k, v in stats(db_path=candidate).items() if k in ("concepts", "assertions", "edges")})
             totals.update(states=dict(states), exclusions=dict(exclusions))
-            with _READ_LOCK:
+            with closing(sqlite3.connect(candidate)) as cand_con:
+                cand_con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                cand_con.execute("PRAGMA journal_mode=DELETE")
+            with _LOCK:
                 if db.is_file():
                     backup = Path(folder) / "previous.sqlite3"
                     with closing(sqlite3.connect(db)) as old, closing(sqlite3.connect(backup)) as previous:

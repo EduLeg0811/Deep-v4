@@ -22,6 +22,7 @@ log = logging.getLogger("deepresearch.planejador")
 NUCLEO = "nucleo"
 PERT_MIN = 0.25  # probabilidade mínima de pertinência para redigir o bloco
 PERT_TRECHOS = 3  # trechos da base que a pergunta mostra
+PERT_TRUST_STRONG = 3  # nº mínimo de trechos fortes (rel ≥ 3.0) já classificados na Etapa 2 para dispensar reconsulta
 PERT_CHARS = 500
 NUNCA_PULA = frozenset({"definologia"})
 
@@ -79,14 +80,36 @@ SENTIDO DE REFERÊNCIA:
 
 
 @ms.decision_stage("blocos.pertinencia")
-def pertinencia(term: str, sense: str, bases: dict[str, list[str]], texts: dict[str, str]) -> dict[str, float]:
-    """{bloco: probabilidade} para os blocos com base (os de NUNCA_PULA ficam de fora: valem sempre). Sem a
-    Decisions, devolve {} (nada é pulado)."""
+def pertinencia(term: str, sense: str, bases: dict[str, list[str]], texts: dict[str, str],
+                *, rows: list[dict[str, Any]] | None = None) -> dict[str, float]:
+    """{bloco: probabilidade} para os blocos com base (os de NUNCA_PULA ficam de fora: valem sempre).
+    Blocos que já acumulam ≥ `PERT_TRUST_STRONG` trechos fortes (rel ≥ 3.0 na Etapa 2 ou relac ≥ 3.0 na Etapa 1)
+    recebem pertinência 1.0 direta sem nova rodada da Decisions (E4). Sem a Decisions, devolve {} (nada é pulado)."""
     ids = [b for b, base in bases.items() if base and b not in NUNCA_PULA and b in POR_ID]
     if not ids:
         return {}
+    out: dict[str, float] = {}
+    to_ask: list[str] = []
+    if rows is not None:
+        for b in ids:
+            base_set = set(bases[b])
+            strong = sum(
+                1 for r in rows
+                if r.get("T") in base_set and (
+                    (b in (r.get("blocos") or []) and (r.get("rel") or 0) >= 3.0)
+                    or ((r.get("relac") or {}).get(b) or 0) >= 3.0
+                )
+            )
+            if strong >= PERT_TRUST_STRONG:
+                out[b] = 1.0
+            else:
+                to_ask.append(b)
+    else:
+        to_ask = ids
+    if not to_ask:
+        return out
     qs = []
-    for i, b in enumerate(ids):
+    for i, b in enumerate(to_ask):
         bl = POR_ID[b]
         ex = "\n".join(f"- «{_excerpt(texts.get(t, ''), term)[:PERT_CHARS]}»" for t in bases[b][:PERT_TRECHOS])
         qs.append({"type": "predicate", "name": f"p{i}",
@@ -98,9 +121,8 @@ def pertinencia(term: str, sense: str, bases: dict[str, list[str]], texts: dict[
         ans = {a.get("name"): a for a in ms.decide(system, qs) if isinstance(a, dict)}
     except Exception:  # noqa: BLE001 — sem a pergunta, nada é pulado
         log.warning("Pertinência dos blocos de %s indisponível", term, exc_info=True)
-        return {}
-    out: dict[str, float] = {}
-    for i, b in enumerate(ids):
+        return out
+    for i, b in enumerate(to_ask):
         p = (ans.get(f"p{i}") or {}).get("probability")
         if isinstance(p, (int, float)):
             out[b] = round(float(p), 3)

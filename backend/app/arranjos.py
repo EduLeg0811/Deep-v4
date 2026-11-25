@@ -241,8 +241,9 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
     focus_items = _itens_do_foco(blocos, ids, plan) if questions and texts is not None else []
     if focus_items:
         parts.insert(1, "## Evidência a priorizar se responder à consulta\n" + "\n".join(text for text, _ in focus_items))
+    cache_key = f"sintese:{VERSAO}:{norm(term)[:36]}"[:64]
     raw = ms.llm(system, "\n\n".join(parts), model=SINTESE_MODEL, effort="low", verbosity="medium", rag=False,
-                 trace=trace, cache=_cache_mode(st))
+                 trace=trace, cache=_cache_mode(st), prompt_cache_key=cache_key)
     text, cited, removed = verify(str(raw or "").strip(), valid)
     support = {}
     if cited and texts is not None:
@@ -262,7 +263,7 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
                              "restaurando os sujeitos e a fluidez. Preserve cada afirmação aprovada. "
                              "Não acrescente fatos e não recupere afirmações ausentes.",
                              approved, model=SINTESE_MODEL, effort="low", verbosity="medium", rag=False,
-                             trace=trace, cache=_cache_mode(st))
+                             trace=trace, cache=_cache_mode(st), prompt_cache_key=cache_key)
             except Exception:  # noqa: BLE001 — uma revisão editorial indisponível omite só a síntese
                 ms.check_cancelled()
                 log.warning("Reescrita da síntese de %s indisponível", term, exc_info=True)
@@ -326,21 +327,37 @@ def sintetizar(run: "ResearchRun") -> None:
 
 
 # -- o Caderno -----------------------------------------------------------------------------------------------------
-def markdown(card: CardReceita, blocos: dict[str, Any], sint: dict[str, Any] | None = None) -> str:
-    """O card em Markdown (para o Word): a síntese, e cada bloco com itens como subseção. Bloco vazio não entra."""
+def markdown(card: CardReceita, blocos: dict[str, Any], sint: dict[str, Any] | None = None, *,
+             res: dict[str, Any] | None = None, term: str = "") -> str:
+    """O card em Markdown (para o Word): a síntese, e cada bloco com itens como subseção. Bloco vazio não entra.
+    Quando `res` é fornecido, lê fallback direto de `modules`/`neologia`/`verbetes`/`pensatas` caso o bloco Markdown
+    não esteja duplicado em `result.blocos`."""
     out: list[str] = []
     if sint and sint.get("texto"):
         out.append(sint["texto"])
+    concept_slot = schema.conceito(res, term) if isinstance(res, dict) and term else (res or {})
+    mods = (concept_slot.get("modules") or {}) if isinstance(concept_slot, dict) else {}
     for b in card.blocos:
         blk = blocos.get(b) or {}
         its = blk.get("itens") or []
-        if not its and not blk.get("sintese") and not blk.get("markdown"):
+        md_text = str(blk.get("markdown") or "").strip()
+        if not md_text and isinstance(res, dict):
+            if b in mods and not (mods[b] or {}).get("error"):
+                md_text = str((mods[b] or {}).get("content") or "").strip()
+            elif b == "etimologia_cons" and isinstance(concept_slot, dict):
+                from .neology import split_etymology
+                md_text = split_etymology(str(((concept_slot.get("neologia") or {}).get("etymology") or {}).get("content") or ""))[0].strip()
+            elif b == "verbetes_afins" and res.get("verbetes"):
+                md_text = bloco._verbetes_md(res["verbetes"])
+            elif b == "pensatas_afins" and res.get("pensatas"):
+                md_text = bloco._pensatas_md(res["pensatas"])
+        if not its and not blk.get("sintese") and not md_text:
             continue
         out.append(f"### {POR_ID[b].nome if b in POR_ID else bloco.EXTRA.get(b, (b,))[0]}")
         if faltam := (blk.get("meta") or {}).get("conferenciaIncompleta"):
             out.append(f"*Conferência incompleta ({', '.join(faltam)}).*")
-        if blk.get("markdown"):
-            out.append(blk["markdown"])
+        if md_text:
+            out.append(md_text)
             continue
         if blk.get("sintese") and not (sint and sint.get("texto")):
             out.append(blk["sintese"])
@@ -440,7 +457,8 @@ def _gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
     texts = {c["id"]: str(c.get("text") or "") for c in [*canon, *(res.get("citations") or [])] if c.get("id")}
     sense = str((concept.get("sense") or {}).get("base") or "")
     principal = term == data.get("term")
-    lenses = ((((res.get("orchestration") or {}).get("abas") or {}).get("blocos") or {}).get("lentes") or {}) if principal else {}
+    parts_terms = {str(p.get("term") or "") for p in (res.get("parts") or []) if isinstance(p, dict)}
+    lenses = ((((res.get("orchestration") or {}).get("abas") or {}).get("blocos") or {}).get("lentes") or {}) if (principal or term in parts_terms) else {}
     if plan := ficha.get("plano"):
         classified = set(plan.get("blocos") or []) | set(ficha.get("classificados") or [])
         pending = [b for b in ids if b not in classified]
@@ -486,10 +504,14 @@ def _gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
             else:
                 sints.pop(c.id, None)
     plan = st.get("queryPlan") or {}
-    if term == data.get("term") and res.get("focus") and plan.get("intencao"):
-        from .run_focus import render_focus
+    if res.get("focus") and plan.get("intencao"):
+        from .run_focus import merge_multi_focus_inputs, render_focus
 
-        res["focus"] = render_focus(term, sense, plan, st, store, ms.LocalTrace("foco"), texts)
+        if principal and not (res.get("parts") or []):
+            res["focus"] = render_focus(term, sense, plan, st, store, ms.LocalTrace("foco"), texts, canon=canon)
+        elif term in parts_terms or principal:
+            f_term, f_sense, f_blocks, f_texts, f_canon = merge_multi_focus_inputs(data)
+            res["focus"] = render_focus(f_term, f_sense, plan, st, f_blocks, ms.LocalTrace("foco"), f_texts, canon=f_canon)
     reg = {**out["stats"], "sintesesRefeitas": refeitas,
            "custoUsd": round(out["stats"]["custoUsd"] + sum(float(sints[c].get("custoUsd") or 0) for c in refeitas), 5)}
     res.setdefault("blocosProducao", {}).setdefault(term, {}).setdefault("sobDemanda", []).append(reg)

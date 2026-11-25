@@ -79,11 +79,16 @@ class SideSteps:
         glossary = ""
         if getattr(self, "ctx_future", None) is not None:
             try:
-                glossary = plain(self.ctx_future.result()).strip()
+                raw_ctx = self.ctx_future.result()
+                glossary = plain(raw_ctx).strip() if raw_ctx else ""
             except Cancelled:
                 raise
             except Exception:  # noqa: BLE001
                 glossary = ""
+        if not glossary:
+            gl_slot = ((getattr(self, "r", None) or {}).get("glossary") or {})
+            gl_text = gl_slot.get("context") or (gl_slot.get("primary") or {}).get("text") or ""
+            glossary = plain(gl_text).strip()[:2000]
         context = " — ".join(part for part in (acep, glossary) if part)
         vector = None
         if context:
@@ -94,33 +99,56 @@ class SideSteps:
                 raise
             except Exception:  # noqa: BLE001 — fallback limpo: busca semântica direta pelo texto
                 log.warning("Vetor composto da busca semântica indisponível; usando consulta direta", exc_info=True)
+        raw_min = float(st["semanticMinScore"])
+        use_calibrated = raw_min == float(DEFAULTS["semanticMinScore"])
+        extra_kw: dict[str, Any] = {"source_ids": self.works(), "exclude_lexical": self.dedupe}
+        if vector is not None:
+            extra_kw["vector"] = vector
+        if use_calibrated:
+            try:
+                return ms.semantic_overview(
+                    query, limit, 0.0,
+                    False, st["model"], st.get("effort") or "low",
+                    ignore_base_calibration=False, **extra_kw,
+                )
+            except TypeError:
+                pass
         return ms.semantic_overview(
-            query, limit, float(st["semanticMinScore"]),
+            query, limit, raw_min,
             False, st["model"], st.get("effort") or "low",
-            source_ids=self.works(), exclude_lexical=self.dedupe,
-            **({"vector": vector} if vector is not None else {}),
+            **extra_kw,
         )
 
     def corpus_semantic_query(self, limit: int) -> dict[str, Any]:
-        args = (self.term, limit, float(self.st["semanticMinScore"]))
+        raw_min = float(self.st["semanticMinScore"])
+        use_calibrated = raw_min == float(DEFAULTS["semanticMinScore"])
         scope = {"use_rag": False, "source_ids": self.works(), "exclude_lexical": self.dedupe}
+
+        def _call(**kw: Any) -> dict[str, Any]:
+            if use_calibrated:
+                try:
+                    return ms.semantic_overview(self.term, limit, 0.0, ignore_base_calibration=False, **scope, **kw)
+                except TypeError:
+                    pass
+            return ms.semantic_overview(self.term, limit, raw_min, **scope, **kw)
+
         if not self.st["semanticGlossaryContext"]:
-            return ms.semantic_overview(*args, **scope)
+            return _call()
 
         definition = plain(self.ctx_future.result()).strip()[:2000]
         self.job.check()
         if not definition:
-            return {**ms.semantic_overview(*args, **scope), "glossaryContext": "unavailable"}
+            return {**_call(), "glossaryContext": "unavailable"}
         try:
             vector = self._compose_query_vector(self.term, definition)
             self.job.check()
-            return {**ms.semantic_overview(*args, vector=vector, **scope), "glossaryContext": "used"}
+            return {**_call(vector=vector), "glossaryContext": "used"}
         except Cancelled:
             raise
         except Exception:  # noqa: BLE001 — se o contexto falhar, a busca pelo termo continua
             log.warning("Busca semântica com glossário indisponível", exc_info=True)
             self.job.check()
-            return {**ms.semantic_overview(*args, **scope), "glossaryContext": "fallback"}
+            return {**_call(), "glossaryContext": "fallback"}
 
 
     def start_semantic_finish(self) -> None:

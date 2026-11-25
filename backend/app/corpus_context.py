@@ -6,11 +6,17 @@ import threading
 from typing import Any
 
 from . import mainserver as ms
+from .encyclopedia import EC, EC_AUTHORS, EC_WV
 
 CONTEXT_MAX = 5  # parágrafos de cada lado; a interface recorta o que mostra
 
 _first: dict[str, int] = {}  # id do primeiro parágrafo de cada obra (os ids de uma obra são seguidos)
 _lock = threading.Lock()
+
+
+def _actual_source(source: str) -> str:
+    s = str(source or "").strip().lower()
+    return EC if s in (EC_WV, EC_AUTHORS) else source
 
 
 def parse_row(row: Any) -> tuple[int, tuple[int, int] | None] | None:
@@ -27,21 +33,22 @@ def parse_row(row: Any) -> tuple[int, tuple[int, int] | None] | None:
 
 
 def _first_id(source: str) -> int | None:
+    actual = _actual_source(source)
     with _lock:
-        if source in _first:
-            return _first[source]
-    rows = ms.paragraphs(source, 0, 1)
+        if actual in _first:
+            return _first[actual]
+    rows = ms.paragraphs(actual, 0, 1)
     if not rows:
         return None
     first = int(rows[0]["id"]) - int(rows[0].get("paragraph") or 1) + 1
     with _lock:
-        _first[source] = first
+        _first[actual] = first
     return first
 
 
 def integrity_sample(source: str, after_id: int, limit: int) -> list[dict[str, Any]]:
     """Lê uma página para conferir localizadores e texto, para o diagnóstico editorial da obra."""
-    return ms.paragraphs(source, after_id, limit)
+    return ms.paragraphs(_actual_source(source), after_id, limit)
 
 
 def fetch_paragraphs(source: str, wanted: list[int]) -> dict[int, dict[str, Any]]:
@@ -49,7 +56,9 @@ def fetch_paragraphs(source: str, wanted: list[int]) -> dict[int, dict[str, Any]
     nums = sorted({int(p) for p in wanted if isinstance(p, int) and p > 0})
     if not source or not nums:
         return {}
-    first = _first_id(source)
+    actual = _actual_source(source)
+    valid_sources = {None, source, actual, str(source).lower(), str(actual).lower()}
+    first = _first_id(actual)
     if first is None:
         return {}
     ranges: list[list[int]] = []
@@ -60,9 +69,10 @@ def fetch_paragraphs(source: str, wanted: list[int]) -> dict[int, dict[str, Any]
             ranges[-1][1] = p
     out: dict[int, dict[str, Any]] = {}
     for lo, hi in ranges:
-        rows = ms.paragraphs(source, first + lo - 2, hi - lo + 1)
+        rows = ms.paragraphs(actual, first + lo - 2, hi - lo + 1)
         for r in rows:
-            if r.get("sourceId") not in (None, source):
+            sid = r.get("sourceId")
+            if sid not in valid_sources and (str(sid).lower() if sid is not None else None) not in valid_sources:
                 continue
             num = int(r.get("paragraph") or 0)
             if lo <= num <= hi:
@@ -77,23 +87,26 @@ def context(source: str, row: Any, n: int = CONTEXT_MAX, extra: list[int] | None
     pos = parse_row(row)
     if not source or not pos:
         return {"available": False, "reason": "sem posição no corpus"}
+    actual = _actual_source(source)
+    valid_sources = {None, source, actual, str(source).lower(), str(actual).lower()}
     num, span = pos
     n = max(0, min(CONTEXT_MAX, int(n)))
-    first = _first_id(source)
+    first = _first_id(actual)
     if first is None:
         return {"available": False, "reason": "obra sem parágrafos"}
     start = max(1, num - n)
-    rows = ms.paragraphs(source, first + start - 2, num - start + 1 + n)
+    rows = ms.paragraphs(actual, first + start - 2, num - start + 1 + n)
     by_p: dict[int, dict[str, Any]] = {}
     for r in rows:
-        if r.get("sourceId") not in (None, source):
+        sid = r.get("sourceId")
+        if sid not in valid_sources and (str(sid).lower() if sid is not None else None) not in valid_sources:
             continue
         p = int(r.get("paragraph") or 0)
         if p > 0:
             by_p[p] = {"paragraph": p, "title": r.get("title") or "", "text": r.get("text") or "", "cited": p == num}
     if num not in by_p:  # numeração fora do esperado: não arrisca um entorno errado
         with _lock:
-            _first.pop(source, None)
+            _first.pop(actual, None)
         return {"available": False, "reason": "parágrafo não localizado"}
     need_extra = [int(x) for x in (extra or []) if isinstance(x, int) and x > 0 and x not in by_p and abs(x - num) <= 30]
     if need_extra:

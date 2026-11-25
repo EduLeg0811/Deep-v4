@@ -557,7 +557,8 @@ def run(
                 cache=cache,
             )
             parsed = json.loads(raw)
-            _complete_documents(parsed, documents)
+            if st.get("interDirectFetch", False):
+                _complete_documents(parsed, documents)
             verified, stats = _ground_area(parsed, documents, corpus, topic=" — ".join(filter(None, (term, foco))))
             return pos, _sanitize_area(verified, spec, documents), stats
 

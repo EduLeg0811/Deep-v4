@@ -20,6 +20,7 @@ class ContextState:
     sources: list[dict[str, Any]] = field(default_factory=list)
     label_by_index: dict[str, str] = field(default_factory=dict)
     selected: set[str] | list[str] = field(default_factory=list)
+    scope_info: dict[str, Any] = field(default_factory=dict)
     gl_pinned: list[funnel.Entry] = field(default_factory=list)
     sense_future: Future[Any] | None = None
     part_ctx: dict[str, Future[Any]] = field(default_factory=dict)
@@ -56,6 +57,8 @@ class MultiState:
     part_rated: dict[str, list[funnel.Entry]] = field(default_factory=dict)
     part_syn: dict[str, Future[Any]] = field(default_factory=dict)
     entrada_cache: dict[str, Future[Any]] = field(default_factory=dict)
+    search_ids: list[dict[str, Any]] = field(default_factory=list)
+    part_field: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 @dataclass
@@ -67,6 +70,8 @@ class ConceptState:
     card_redo: dict[str, dict[str, Any]] = field(default_factory=dict)
     reviews: list[dict[str, Any]] = field(default_factory=list)
     neo_canons: int = 0
+    blocos_futures: list[tuple[str, Future[Any]]] = field(default_factory=list)
+    nucleos: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 @dataclass

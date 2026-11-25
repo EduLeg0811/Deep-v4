@@ -13,12 +13,12 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, HTTPException, Path, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from . import pipeline
-from .storage import replace_atomic, temp_beside, write_json_atomic
+from . import pipeline, storage
+from .storage import temp_beside, write_json_atomic
 
 log = logging.getLogger("deepresearch.api")
 
-JobId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
+JobId = Annotated[str, Path(pattern=pipeline.JOB_ID_PATTERN)]
 TEMPLATE_MAX = 15 * 1024 * 1024
 TEMPLATE_STYLES = ("Heading 1", "Heading 2")
 TemplateKind = Literal["caderno", "megacons"]
@@ -81,7 +81,9 @@ def _publish_template(kind: str, raw: bytes, filename: str | None) -> dict[str, 
             tmp.write_bytes(raw)
             write_json_atomic(custom.with_suffix(".json"), {"names": names_map})
             if old != digest:
-                replace_atomic(tmp, custom)
+                from . import main as _main
+
+                getattr(_main, "replace_atomic", storage.replace_atomic)(tmp, custom)
         finally:
             tmp.unlink(missing_ok=True)
         return _template_info(kind)

@@ -15,7 +15,7 @@ from .citations import CITE_RE, ids_in, normalize_cite_punctuation
 from .prompts import FOCO_SCHEMA, FOCO_SYSTEM, foco_user, plan_focus, with_citations
 from .run_common import FOCUS_KINDS, log
 from .steps import _cache_mode, Cancelled, card_model
-from .textutil import norm, term_regexes
+from .textutil import norm, plain, term_regexes
 
 FOCO_ITENS_POR_BLOCO = 8  # itens de cada bloco que o Foco lê (os primeiros, na ordem do bloco)
 REVIEW_SYSTEM = """Revise somente as perguntas listadas. Responda a cada uma com a passagem mais direta, preservando
@@ -241,14 +241,124 @@ def _review(term: str, sense: str, questions: dict[str, str], confirmed: dict[st
              and a["probability"] >= 0.85}, supported)
 
 
+def merge_multi_focus_inputs(data_or_res: dict[str, Any], *, default_term: str = "",
+                             bank_items: list[dict[str, Any]] | None = None
+                             ) -> tuple[str, str, dict[str, Any], dict[str, str], list[dict[str, Any]]]:
+    """Consolida blocos, sentidos, textos [T#] e itens canônicos para o Foco em consultas multiconceito (`each`/`relation`)."""
+    if isinstance(data_or_res.get("result"), dict):
+        res = data_or_res["result"]
+        term = str(data_or_res.get("term") or default_term or "")
+    else:
+        res = data_or_res
+        term = str(default_term or res.get("term") or "")
+
+    parts = [p for p in (res.get("parts") or []) if isinstance(p, dict) and p.get("term")]
+    part_terms = [str(p["term"]) for p in parts]
+    blocos_map = res.get("blocos") or {}
+    concepts = list(dict.fromkeys([*part_terms, *([term] if term and term in blocos_map else []), *blocos_map.keys()]))
+    multi = len(concepts) > 1
+
+    per_concept_blocks: list[tuple[str, dict[str, Any]]] = [
+        (c_term, blocos_map.get(c_term) or {}) for c_term in concepts if isinstance(blocos_map.get(c_term), dict)
+    ]
+    rel = res.get("relation") or {}
+    if isinstance(rel.get("blocos"), dict) and rel["blocos"]:
+        per_concept_blocks.append(("Relação", rel["blocos"]))
+
+    all_bids = list(dict.fromkeys(bid for _, bmap in per_concept_blocks for bid in bmap))
+    merged_blocks: dict[str, Any] = {}
+    for bid in all_bids:
+        lists: list[list[dict[str, Any]]] = []
+        for c_term, bmap in per_concept_blocks:
+            blk = bmap.get(bid)
+            if not isinstance(blk, dict):
+                continue
+            tagged_items = []
+            for it in blk.get("itens") or []:
+                if not isinstance(it, dict):
+                    continue
+                title = str(it.get("titulo") or "").strip()
+                if multi and c_term and not title.lower().startswith(f"[{c_term.lower()}]"):
+                    title = f"[{c_term}] {title}".strip()
+                tagged_items.append({**it, "titulo": title})
+            if tagged_items:
+                lists.append(tagged_items)
+        interleaved: list[dict[str, Any]] = []
+        max_len = max((len(lst) for lst in lists), default=0)
+        for idx in range(max_len):
+            for lst in lists:
+                if idx < len(lst):
+                    interleaved.append(lst[idx])
+        if interleaved:
+            merged_blocks[bid] = {"itens": interleaved}
+
+    # Também incorpora afirmações sustentadas da Relação (markdown com [T#]) caso ainda não haja bloco específico
+    rel_mod = (rel.get("modules") or {}).get("relacao") or res.get("relacao") or {}
+    rel_md = str(rel_mod.get("content") or "").strip() if isinstance(rel_mod, dict) else ""
+    if rel_md and ids_in(rel_md):
+        rel_items = []
+        for line in rel_md.splitlines():
+            clean = line.strip().lstrip("-*• ").strip()
+            if clean and not clean.startswith("#") and ids_in(clean):
+                rel_items.append({"titulo": "[Relação] Síntese relacional", "texto": clean, "sustentacao": "conferida"})
+                if len(rel_items) >= 4:
+                    break
+        if rel_items:
+            merged_blocks.setdefault("relacoes", {"itens": []})["itens"] = [
+                *rel_items, *merged_blocks.get("relacoes", {}).get("itens", [])
+            ]
+
+    citations = bank_items if bank_items is not None else (res.get("citations") or [])
+    texts: dict[str, str] = {
+        str(it["id"]): str(it["text"])
+        for it in citations if isinstance(it, dict) and it.get("id") and it.get("text")
+    }
+    canon_items: list[dict[str, Any]] = []
+    seen_canon: set[str] = set()
+    for canon_src in [
+        res.get("canon"),
+        *(p.get("canon") for p in parts),
+        rel.get("canon") if isinstance(rel, dict) else None,
+    ]:
+        if not isinstance(canon_src, dict):
+            continue
+        for item in canon_src.get("items") or []:
+            if not isinstance(item, dict) or not item.get("id"):
+                continue
+            cid = str(item["id"])
+            if item.get("text") and cid not in texts:
+                texts[cid] = str(item["text"])
+            if cid not in seen_canon:
+                seen_canon.add(cid)
+                canon_items.append(item)
+
+    senses: list[str] = []
+    for p in parts:
+        p_term = str(p.get("term") or "")
+        p_def = plain((p.get("definologia") or {}).get("text") or "").strip()
+        p_gl = plain((p.get("glossary") or {}).get("context") or "").strip()
+        p_sense = p_def or p_gl
+        if p_term and p_sense:
+            senses.append(f"{p_term}: {p_sense[:600]}")
+    if not senses:
+        gl_ctx = plain((res.get("glossary") or {}).get("context") or "").strip()
+        s_txt = plain((res.get("sense") or {}).get("definicao") or "").strip()
+        if s_txt or gl_ctx:
+            senses.append((s_txt or gl_ctx)[:1500])
+
+    effective_term = term or " e ".join(part_terms)
+    return effective_term, "\n".join(senses), merged_blocks, texts, canon_items
+
+
 class FocusSteps:
     """Etapas da `ResearchRun` (research.py); o estado é o dela."""
 
     @property
     def focus_on(self) -> bool:
-        """O card «Foco da pesquisa»: num conceito só, com a leitura confirmada de área, contexto ou pergunta."""
+        """O card «Foco da pesquisa»: num conceito só ou em consulta multiconceito (`each`/`relation`), com leitura confirmada."""
         p = self.plan
-        return bool(p and p.get("tipo") in FOCUS_KINDS and p.get("intencao") and self.multi_mode == "single")
+        return bool(p and p.get("tipo") in FOCUS_KINDS and p.get("intencao")
+                    and self.multi_mode in ("single", "each", "relation"))
 
     def focus_job(self) -> None:
         """O card «Foco da pesquisa» pelo executor dos cards (cards.py: tempo, estado e conferências)."""
@@ -261,10 +371,21 @@ class FocusSteps:
         (sem evidência, falha), o card diz isso."""
         job, st, r, bank, plan, term = self.job, self.st, self.r, self.bank, self.plan, self.term
         assert plan is not None
-        r["focus"] = render_focus(term, self.sense_text(), plan, st, (r.get("blocos") or {}).get(term) or {},
-                                  self.tagged("foco"), {item["id"]: item["text"] for item in bank.export() if item.get("text")},
-                                  canon=(r.get("canon") or {}).get("items") or [])
-        job.touch_result()
+        if self.multi_mode == "single" and not getattr(self, "parts", None):
+            r["focus"] = render_focus(
+                term, self.sense_text(), plan, st, (r.get("blocos") or {}).get(term) or {},
+                self.tagged("foco"), {item["id"]: item["text"] for item in bank.export() if item.get("text")},
+                canon=(r.get("canon") or {}).get("items") or [],
+            )
+        else:
+            f_term, f_sense, f_blocks, f_texts, f_canon = merge_multi_focus_inputs(
+                r, default_term=term, bank_items=bank.export(),
+            )
+            r["focus"] = render_focus(
+                f_term, f_sense or self.sense_text(), plan, st, f_blocks,
+                self.tagged("foco"), f_texts, canon=f_canon,
+            )
+        job.touch_result("focus")
 
 
 def render_focus(term: str, sense: str, plan: dict[str, Any], st: dict[str, Any], blocks: dict[str, Any],

@@ -41,9 +41,7 @@ class LexicalSteps:
     def rate_concept_items(self, term: str, items: list[dict[str, Any]]) -> None:
         if not items:
             return
-        sense = self.sense_ready()
-        if not self.parts:
-            sense = self.focused(sense)
+        sense = self.focused(self.sense_ready())
         ratings = funnel.rate_and_tag(sense, explain_questions(term, items),
                                      [clusters.item_text(it) for it in items], aspects=False)
         if ratings is None or any(r.get("ratingStatus") == "indisponivel" for r in ratings):

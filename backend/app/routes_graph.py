@@ -16,7 +16,7 @@ from .storage import write_json_atomic
 
 log = logging.getLogger("deepresearch.api")
 
-JobId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
+JobId = Annotated[str, Path(pattern=pipeline.JOB_ID_PATTERN)]
 
 _NODE_KEYS = ("id", "label", "level", "kind", "cluster", "corpusTotal", "cooccurrences", "degree",
               "snippet", "ref", "description", "parent", "expandedFrom", "poolCount", "aliases")
@@ -40,11 +40,13 @@ class GraphSaveRequest(BaseModel):
 
 
 def _graph_file(job_id: str):
-    return REPORTS_DIR / job_id / "graph.json"
+    from . import main as _main
+
+    return getattr(_main, "REPORTS_DIR", REPORTS_DIR) / job_id / "graph.json"
 
 
 def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
-                 decisions_cache, docx_stale_name: str) -> tuple[APIRouter, Any]:
+                 decisions_cache, docx_stale_name: str) -> tuple[APIRouter, Any, Any]:
     router = APIRouter()
 
     def _mark_graph_step(result_file, n_nodes: int, usage: dict[str, Any] | None = None) -> None:
@@ -83,7 +85,9 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
                 write_json_atomic(path, graph)
                 _mark_graph_step(path.parent / "result.json", len(graph.get("nodes") or []), graph.get("usage"))
             try:
-                refresh_outputs(job_id, data, graph, reload=True)
+                from . import main as _main
+
+                getattr(_main, "_refresh_outputs", refresh_outputs)(job_id, data, graph, reload=True)
             except Exception:  # noqa: BLE001
                 log.warning("Falha ao atualizar imagem/relatório do grafo %s", job_id, exc_info=True)
                 with file_lock(job_id):
@@ -143,10 +147,9 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
         saved = pipeline.load_saved(payload.researchId) if payload.researchId else None
         st = (saved or {}).get("settings") or {}
         model, effort = role_model(st, "grafo")
-        decisions_cache(st.get("llmCache", True))
         action = (ms.attempt_scope(lambda row: pipeline.record_attempt(payload.researchId, row))
                   if saved and payload.researchId else contextlib.nullcontext())
-        with action:
+        with decisions_cache(st.get("llmCache", True)), action:
             return expand_node(payload.label.strip(), payload.existing, payload.sources,
                                model=model, effort=effort, existing_labels=payload.existingLabels,
                                canon=canon_paras(saved) if saved else [])
@@ -164,10 +167,9 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
         warnings = Warnings()
         t0 = time.perf_counter()
         model, effort = role_model(st, "secoes")
-        decisions_cache(st.get("llmCache", True))
         result = data.get("result") or {}
         canon = [(x["id"], str(x.get("text") or "")) for x in (result.get("canon") or {}).get("items") or [] if x.get("id")]
-        with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
+        with decisions_cache(st.get("llmCache", True)), ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
             res = associated_terms(data["term"], st.get("sources") or all_ids, all_ids, model=model, effort=effort,
                                    warn=warnings.add, found=canon or None)
         old = ((data.get("result") or {}).get("modules") or {}).get("termos_associados") or {}
@@ -208,4 +210,4 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
             fresh = False
         return {"ok": True, "nodes": len(nodes), "links": len(links), "docxStale": not fresh}
 
-    return router, _prefetch_graph
+    return router, _prefetch_graph, _graph_saver

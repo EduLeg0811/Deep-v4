@@ -127,6 +127,7 @@ DEFAULTS = {
     "interModel": "gpt-6.1-terra",
     "interEffort": "medium",
     "interWebSearch": True,  # busca na internet via Responses API (web_search) nas áreas externas
+    "interDirectFetch": False,  # desliga sockets externos diretos por padrão (respeita fronteira com MainServer)
     "searchType": "hybrid",  # lexical | semantic | hybrid (1.4.219: híbrida por padrão, para a Busca semântica)
     "lexicalMatch": "auto",  # auto (como digitado) | all (todas as palavras) | any (qualquer uma) | phrase (frase exata)
     "lexicalStem": False,  # léxica: palavras do termo viram prefixos (projeç*)

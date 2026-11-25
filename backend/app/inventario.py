@@ -101,7 +101,9 @@ def _sources(data: dict[str, Any]) -> list[str]:
     )["sources"]
 
 
-def candidates(data: dict[str, Any], term: str, *, budget: int = BATCH_BYTES) -> tuple[list[list[dict]], Counter]:
+def candidates(
+    data: dict[str, Any], term: str, *, budget: int = BATCH_BYTES, scope: str = "auto",
+) -> tuple[list[list[dict]], Counter]:
     res = data["result"]
     allowed = set(_sources(data))
     part = schema.conceito(res, term)
@@ -134,12 +136,14 @@ def candidates(data: dict[str, Any], term: str, *, budget: int = BATCH_BYTES) ->
             elif not current.get("lexical") and len(body) > len(current["rec"]["text"]):
                 current["rec"] = rec
 
-    for source in [*(lexical.get("sources") or []), *(lexical.get("alsoRead") or [])]:
-        for item in [*(source.get("items") or []), *(source.get("more") or [])]:
-            add({**item, "indexId": source.get("indexId"), "source": source.get("label")}, "lexica")
-    for item in [*(semantic.get("items") or []), *(semantic.get("more") or [])]:
-        add(item, "semantica")
-    for item in (part.get("canon") or {}).get("items") or []:
+    canon_items = (part.get("canon") or {}).get("items") or []
+    if scope != "canon":
+        for source in [*(lexical.get("sources") or []), *(lexical.get("alsoRead") or [])]:
+            for item in [*(source.get("items") or []), *(source.get("more") or [])]:
+                add({**item, "indexId": source.get("indexId"), "source": source.get("label")}, "lexica")
+        for item in [*(semantic.get("items") or []), *(semantic.get("more") or [])]:
+            add(item, "semantica")
+    for item in canon_items:
         add(item, "canonica")
 
     batches: list[list[dict]] = []
@@ -178,13 +182,15 @@ def _response_schema(tec: bool) -> dict[str, Any]:
 
 
 def _extract(batch: list[dict], *, term: str, sense: str, tec: bool, settings: dict,
-             trace: list[dict], remaining: float) -> tuple[dict[str, list[dict]], Counter, list[dict[str, Any]]]:
+             trace: list[dict], remaining: float, force_refresh: bool = False) -> tuple[dict[str, list[dict]], Counter, list[dict[str, Any]]]:
     model, effort = role_model(settings, "secoes")
     prompt = SYSTEM + (TEC_CRITERIA if tec else "")
     base = "\n\n".join(f"<trecho id=\"{rec['id']}\">\n{rec['text']}\n</trecho>" for rec in batch)
+    cache_mode: ms.CacheMode = ("off" if not settings.get("llmCache", True)
+                                else "refresh" if force_refresh else "use")
     raw = ms.llm(prompt, f"Entrada: {term}\nAcepção: {sense}\n\n{base}", model=model, effort=effort,
                  response_schema=_response_schema(tec), max_output_tokens=OUTPUT_TOKENS, verbosity="low",
-                 trace=trace, cache="use" if settings.get("llmCache", True) else "off",
+                 trace=trace, cache=cache_mode,
                  timeout=max(1, int(min(LLM_TIMEOUT, remaining))))
     read = json.loads(raw)["leituras"]
     by_id = {r["id"]: r["itens"] for r in read}
@@ -215,7 +221,7 @@ def _extract(batch: list[dict], *, term: str, sense: str, tec: bool, settings: d
     texts = {f"T{i}": it["excerto"] for i, (_cid, _claim, it) in enumerate(proposal, 1)}
     checks = evidence.check_texts([(claim, [ref]) for (_cid, claim, _it), ref in zip(proposal, texts)],
                                   texts, implicit=True, whole=True, stage="inventario.sustentacao")
-    if any(set(c["claims"]) & evidence.UNCONFIRMED for c in checks):
+    if any(set(c["claims"]) & {"indisponivel", "recusado"} for c in checks):
         raise ValueError("Verificação indisponível para parte do lote")
     by_id = {rec["id"]: [] for rec in batch}
     for (cid, _claim, it), check in zip(proposal, checks):
@@ -266,14 +272,19 @@ def _extract(batch: list[dict], *, term: str, sense: str, tec: bool, settings: d
     return by_id, reasons, rejected_tec
 
 
-def advance(data: dict[str, Any], term: str, *, tec: bool, restart: bool = False) -> tuple[dict[str, Any], list[dict]]:
+def advance(
+    data: dict[str, Any], term: str, *, tec: bool, restart: bool = False, scope: str = "auto",
+) -> tuple[dict[str, Any], list[dict]]:
     """Avança um lote persistível. Uma nova tentativa retoma o primeiro lote pendente.
 
     Se um levantamento já existe para `term` com identidade incompatível (acepção, escopo, revisão ou versão TEC),
     preserva o levantamento anterior e exige `restart=True` para arquivá-lo e iniciar uma nova versão.
     """
     res, settings = data["result"], data.get("settings") or {}
-    batches, excluded = candidates(data, term)
+    try:
+        batches, excluded = candidates(data, term, scope=scope)
+    except TypeError:
+        batches, excluded = candidates(data, term)
     rev_info = corpus_integrity.revision_details(res)
     revision = rev_info["revision"]
     revision_label = rev_info["label"]
@@ -282,11 +293,13 @@ def advance(data: dict[str, Any], term: str, *, tec: bool, restart: bool = False
     scope_sources = _sources(data)
     tec_ver = TEC_VERSION if tec else None
     identities = [[(r["indexId"], r["row"], r["hash"], r["origens"]) for r in batch] for batch in batches]
-    fingerprint = _digest(json.dumps(
-        [IDENTITY_VERSION, VERSION, tec_ver, tec, revision_label, resolved_sense, scope_sources,
-         identities, sorted(excluded.items())],
-        ensure_ascii=False,
-    ))
+    fp_parts: list[Any] = [
+        IDENTITY_VERSION, VERSION, tec_ver, tec, revision_label, resolved_sense, scope_sources,
+        identities, sorted(excluded.items()),
+    ]
+    if scope != "auto":
+        fp_parts.append(scope)
+    fingerprint = _digest(json.dumps(fp_parts, ensure_ascii=False))
     inventarios = res.setdefault("inventarios", {})
     inv = inventarios.get(term)
     if inv and inv.get("fingerprint") != fingerprint:
@@ -347,12 +360,15 @@ def advance(data: dict[str, Any], term: str, *, tec: bool, restart: bool = False
     rejected_tec: list[dict[str, Any]] = []
     t0 = time.perf_counter()
     trial: dict[str, Any] = {"batch": number + 1, "state": "concluido", "llm": trace}
+    prior_failed = any(a.get("batch") == number + 1 and a.get("state") == "indisponivel" for a in inv["attempts"])
     prev_decisions = ms._decisions_log.get()
     ms.track_decisions(decisions)
     try:
         with ms.capture_attempts(attempts), ms.decision_stage("inventario", budget=remaining):
-            read, reasons, rejected_tec = _extract(batch, term=term, sense=sense, tec=tec, settings=settings,
-                                                   trace=trace, remaining=remaining)
+            read, reasons, rejected_tec = _extract(
+                batch, term=term, sense=sense, tec=tec, settings=settings,
+                trace=trace, remaining=remaining, force_refresh=prior_failed,
+            )
     except Exception:  # noqa: BLE001 — um lote incompleto mantém as evidências anteriores publicadas
         log.warning("Lote %s do inventário indisponível em %s", number + 1, data.get("id"), exc_info=True)
         trial["state"] = "indisponivel"
@@ -379,16 +395,26 @@ def advance(data: dict[str, Any], term: str, *, tec: bool, restart: bool = False
                  for item in (part.get("canon") or {}).get("items") or [])]
     known = {(_locator(item), _digest(plain(str(item.get("text") or "")).strip())): item["id"]
              for item in existing if item.get("id")}
+    known_by_loc: dict[tuple[str, str], str] = {}
+    for item in existing:
+        if item.get("id"):
+            loc = _locator(item)
+            if loc[0] and loc[1]:
+                known_by_loc.setdefault(loc, str(item["id"]))
     next_num = max((int(item["id"][1:]) for item in existing if re.fullmatch(r"T\d+", str(item.get("id") or ""))), default=0)
     new_citations = []
     for rec in batch:
         if not read[rec["id"]]:
             continue
-        key = (_locator(rec), rec["hash"])
-        cid = known.get(key)
+        loc = _locator(rec)
+        key = (loc, rec["hash"])
+        cid = known.get(key) or (known_by_loc.get(loc) if loc[0] and loc[1] else None)
         if cid is None:
             next_num += 1
             cid = f"T{next_num}"
+            known[key] = cid
+            if loc[0] and loc[1]:
+                known_by_loc[loc] = cid
             new_citations.append({**rec, "id": cid, "corpusRevision": revision, "excerptHash": rec["hash"],
                                   "researchId": data["id"]})
         for item in read[rec["id"]]:

@@ -102,7 +102,6 @@ function Test-MainServer([string]$Url) {
 }
 
 function Get-FrontendUrl([int]$Port) {
-    if ($Port -eq 5190) { return "http://localhost:$Port/" }
     return "http://127.0.0.1:$Port/"
 }
 

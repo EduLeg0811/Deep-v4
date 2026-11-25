@@ -5,6 +5,7 @@ O corpus é só lido; vocabulário, contagens e parágrafos vêm de /api/lexical
 from __future__ import annotations
 
 from bisect import bisect_left
+import threading
 from typing import Callable, Iterable, Iterator
 
 import requests
@@ -19,13 +20,30 @@ class CorpusStats:
     def __init__(self, base_url: str = MAINSERVER_URL, timeout: float = 120) -> None:
         self.base = base_url.rstrip("/")
         self.timeout = timeout
-        self._session = requests.Session()
-        self._session.mount("http://", HTTPAdapter(pool_connections=4, pool_maxsize=32))
-        self._session.mount("https://", HTTPAdapter(pool_connections=4, pool_maxsize=32))
+        self._lock = threading.RLock()
+        self._local = threading.local()
+        self._override_session: Any = None
         self._vocab: dict[str, int] | None = None
         self._words: list[str] | None = None
         self._counts: dict[str, int] = {}
         self._total: int | None = None
+        self.last_total: int = 0
+
+    @property
+    def _session(self) -> requests.Session:
+        if self._override_session is not None:
+            return self._override_session
+        sess = getattr(self._local, "session", None)
+        if sess is None:
+            sess = requests.Session()
+            sess.mount("http://", HTTPAdapter(pool_connections=4, pool_maxsize=16))
+            sess.mount("https://", HTTPAdapter(pool_connections=4, pool_maxsize=16))
+            self._local.session = sess
+        return sess
+
+    @_session.setter
+    def _session(self, value: Any) -> None:
+        self._override_session = value
 
     def _get(self, path: str, **params):
         res = self._session.get(f"{self.base}{path}", params=params, timeout=self.timeout)
@@ -34,28 +52,38 @@ class CorpusStats:
 
     @property
     def total_docs(self) -> int:
-        if self._total is None:
-            self._total = sum(int(s.get("recordCount") or 0) for s in self._get("/api/lexical/sources")["sources"])
-        return self._total
+        with self._lock:
+            if self._total is not None:
+                return self._total
+        total = sum(int(s.get("recordCount") or 0) for s in self._get("/api/lexical/sources")["sources"])
+        with self._lock:
+            self._total = total
+            return total
 
     def vocab(self) -> dict[str, int]:
         """palavra normalizada -> parágrafos que a contêm (em cache)."""
-        if self._vocab is None:
-            vocab: dict[str, int] = {}
-            after = ""
-            while True:
-                page = self._get("/api/lexical/vocab", after=after, limit=100000)
-                vocab.update((w, n) for w, n in page["words"])
-                after = page.get("nextAfter")
-                if not after:
-                    break
-            self._vocab = vocab
-            self._words = sorted(vocab)
-        return self._vocab
+        with self._lock:
+            if self._vocab is not None:
+                return self._vocab
+        vocab: dict[str, int] = {}
+        after = ""
+        while True:
+            page = self._get("/api/lexical/vocab", after=after, limit=100000)
+            vocab.update((w, n) for w, n in page["words"])
+            after = page.get("nextAfter")
+            if not after:
+                break
+        words = sorted(vocab)
+        with self._lock:
+            if self._vocab is None:
+                self._vocab = vocab
+                self._words = words
+            return self._vocab
 
     def words_with_prefix(self, prefix: str) -> list[str]:
         self.vocab()
-        words = self._words or []
+        with self._lock:
+            words = self._words or []
         i = bisect_left(words, prefix)
         out: list[str] = []
         while i < len(words) and words[i].startswith(prefix):
@@ -67,19 +95,24 @@ class CorpusStats:
         forms = list(dict.fromkeys(forms))
         vocab = self.vocab()
         pending = []
-        for f in forms:
-            if f in self._counts:
-                continue
-            if " " not in f:
-                self._counts[f] = vocab.get(f, 0)
-            else:
-                pending.append(f)
+        with self._lock:
+            for f in forms:
+                if f in self._counts:
+                    continue
+                if " " not in f:
+                    self._counts[f] = vocab.get(f, 0)
+                else:
+                    pending.append(f)
+        fetched: dict[str, int] = {}
         for i in range(0, len(pending), _BATCH):
             chunk = pending[i:i + _BATCH]
             res = self._session.post(f"{self.base}/api/lexical/counts", json={"forms": chunk}, timeout=self.timeout)
             res.raise_for_status()
-            self._counts.update(res.json()["counts"])
-        return {f: self._counts[f] for f in forms}
+            fetched.update(res.json()["counts"])
+        with self._lock:
+            if fetched:
+                self._counts.update(fetched)
+            return {f: self._counts.get(f, 0) for f in forms}
 
     def iter_texts(self, source_ids: Iterable[str] = ()) -> Iterator[tuple[str, str, str]]:
         """(source_id, title, text) para cada parágrafo, na ordem do corpus."""
@@ -114,14 +147,14 @@ class CorpusStats:
             out.update(res.json()["counts"])
         return out
 
-    def matching_texts(self, forms: list[str], limit: int = 4000, source_ids: list[str] | None = None,
-                       on_progress: Callable[[float], None] | None = None) -> list[str]:
-        """Textos dos parágrafos que contêm alguma das formas (até `limit`), pela busca léxica do MainServer.
-        `on_progress`: fração já recebida (0–1) a cada página, sobre o total achado (até `limit`)."""
+    def matching_texts_with_total(self, forms: list[str], limit: int = 4000, source_ids: list[str] | None = None,
+                                  on_progress: Callable[[float], None] | None = None) -> tuple[list[str], int]:
+        """Textos dos parágrafos que contêm alguma das formas (até `limit`) + total encontrado sem corrida entre threads."""
         if not forms:
-            return []
+            return [], 0
         out: list[str] = []
         cursor = ""
+        total_found = 0
         while len(out) < limit:
             res = self._session.post(
                 f"{self.base}/api/lexical/occurrences",
@@ -133,9 +166,17 @@ class CorpusStats:
             data = res.json()
             out.extend(r.get("text") or "" for r in data.get("results", []))
             cursor = data.get("nextCursor") or ""
-            self.last_total = int(data.get("totalFound") or 0)
+            total_found = int(data.get("totalFound") or 0)
+            self.last_total = total_found
             if on_progress:
-                on_progress(min(1.0, len(out) / max(1, min(limit, self.last_total))))
+                on_progress(min(1.0, len(out) / max(1, min(limit, total_found))))
             if not cursor:
                 break
-        return out[:limit]
+        return out[:limit], total_found
+
+    def matching_texts(self, forms: list[str], limit: int = 4000, source_ids: list[str] | None = None,
+                       on_progress: Callable[[float], None] | None = None) -> list[str]:
+        """Textos dos parágrafos que contêm alguma das formas (até `limit`), pela busca léxica do MainServer.
+        `on_progress`: fração já recebida (0–1) a cada página, sobre o total achado (até `limit`)."""
+        texts, _ = self.matching_texts_with_total(forms, limit, source_ids, on_progress=on_progress)
+        return texts

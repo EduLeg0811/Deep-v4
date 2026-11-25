@@ -98,8 +98,7 @@ class ConceptSteps:
         n_fixed = base["public"]["stats"]["pinned"]
         fixed, found = entries[:n_fixed], entries[n_fixed:]
         keys = [k for k in tematica.TEMATICAS if k in self.order]
-        # as lentes do Orquestrador valem para o conceito da consulta (não para os de uma consulta «cada um»)
-        lenses = (self.tab("blocos").get("lentes") or {}) if term == self.term else {}
+        lenses = (self.tab("blocos").get("lentes") or {}) if (term == self.term or term in (self.parts or ())) else {}
         scores = tematica.triagem(sense_input(term, sense), term, found, keys, lenses)
         if scores is None:
             self.warnings.add(f"«{term}»: triagem das bases temáticas indisponível — cada card leu a base inteira."
@@ -205,15 +204,11 @@ class ConceptSteps:
 
         named = [e for e in found if has_form(e)]
         taken = {id(e) for e in named}
-        # 1.5.026: trechos com marcadores explícitos de sinonímia/equivalência (ex.: «Sinonimologia», «também chamado»)
-        # e variações qualificadoras de escopo cósmico/multidimensional do próprio termo (ex.: «Paradireito Cósmico»,
-        # «Paradireito Multidimensional», «Direito Cósmico») entram na base da Sinonimologia
+        # 1.5.026 / E1.3: trechos com marcadores linguísticos explícitos de sinonímia/equivalência entram na base da Sinonimologia
         from .textutil import strip_accents
         own_flat = strip_accents(plain(term)).lower().strip()
         syn_cues = (
-            "sinonim", "tambem chamad", "denominad", "conhecid", "equivale", "ou seja", "significa",
-            "direito cosmico", "direito multidimensional", "direito cosmoetico", "direito extrafisico",
-            f"{own_flat} cosmico", f"{own_flat} multidimensional", f"{own_flat} cosmoetico", f"{own_flat} extrafisico",
+            "sinonim", "tambem chamad", "denominad", "conhecid", "equivale", "ou seja", "significa", "isto e",
         )
         marked = [
             e for e in found if id(e) not in taken and (
@@ -251,7 +246,8 @@ class ConceptSteps:
         # 1.4.161: neologismo ou sigla: a ponte para o português comum, que os cards linguísticos leem
         bridge_fut = (tx.submit(bridge.find, term, sense, st, self.tagged("secao:ponte"), _cache_mode(st))
                       if st.get("termBridge", True) and cards_mod.tab_on("terminologia", st) else None)
-        themes_fut = None if no_evidence else tx.submit(self.themes, term, sense, base)
+        has_tematicas = any(k in tematica.TEMATICAS for k in self.order)
+        themes_fut = tx.submit(self.themes, term, sense, base) if (not no_evidence and has_tematicas) else None
 
         def get_bridge() -> dict[str, str] | None:
             try:
@@ -479,7 +475,7 @@ class ConceptSteps:
         def put(key: str, payload: dict[str, Any]) -> None:
             bloco.capture(self, term, key, payload)  # ADR 0004, fase 4a: o JSON do card vira bloco (result.blocos)
             r["modules"][key] = payload
-            job.touch_result()
+            job.touch_result("modules", "blocos")
 
         def sections_job() -> dict[str, int]:
             # o bloco de relações espera o Thesaurus (até 5 s): fora da compreensão

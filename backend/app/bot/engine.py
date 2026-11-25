@@ -52,30 +52,44 @@ def _verify_bot_draft(
     - Preserva subtítulos, estrutura Markdown, perguntas de autopesquisa e frases com apoio integral/parcial/incerto,
       evitando amputação que deixa pronomes órfãos.
     """
-    cleaned_draft, _, removed_count = cit_mod.verify(draft, set(presented))
-    lines = cleaned_draft.splitlines()
+    _, _, removed_count = cit_mod.verify(draft, set(presented))
+    lines = draft.splitlines()
     # Estrutura: cada linha vira ("raw", text) ou ("sentences", prefix, [frases])
     parsed: list[tuple[str, Any]] = []
     factual_jobs: list[tuple[int, int, str, list[str]]] = []
+    verdicts_by_pos: dict[tuple[int, int], tuple[str, str, list[str]]] = {}
+    claims: Counter[str] = Counter()
+    removed_factual = 0
+    had_factual = False
 
     for line_idx, raw_line in enumerate(lines):
         stripped = raw_line.strip()
         if not stripped or _HEADING_RE.match(raw_line) or stripped in ("---", "***"):
-            parsed.append(("raw", raw_line))
+            clean_raw, _, _ = cit_mod.verify(raw_line, set(presented))
+            parsed.append(("raw", clean_raw))
             continue
         m_list = _LIST_PREFIX_RE.match(raw_line)
         prefix, body = (m_list.group(1), m_list.group(2)) if m_list else ("", raw_line)
-        sents = [s for s in evidence.split_claims(body) if s.strip()]
-        parsed.append(("sentences", (prefix, sents)))
-        for sent_idx, sent in enumerate(sents):
-            _, explicit, _ = cit_mod.verify(sent, set(presented))
+        raw_sents = [s for s in evidence.split_claims(body) if s.strip()]
+        sents: list[str] = []
+        for sent_idx, raw_sent in enumerate(raw_sents):
+            had_cites = bool(cit_mod.CITE_RE.search(raw_sent))
+            clean_sent, explicit, _ = cit_mod.verify(raw_sent, set(presented))
+            clean_sent = clean_sent.strip()
+            sents.append(clean_sent)
             if explicit:
-                factual_jobs.append((line_idx, sent_idx, sent, explicit))
+                had_factual = True
+                factual_jobs.append((line_idx, sent_idx, clean_sent, explicit))
+            elif had_cites:
+                # Frase ancorada exclusivamente em [T#] inexistente (ex.: [T999]): nunca passa como texto livre!
+                if clean_sent:
+                    had_factual = True
+                    removed_factual += 1
+                    claims["sem_evidencia"] += 1
+                verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
+        parsed.append(("sentences", (prefix, sents)))
 
-    claims: Counter[str] = Counter()
     published: list[dict[str, Any]] = []
-    verdicts_by_pos: dict[tuple[int, int], tuple[str, str, list[str]]] = {}
-    removed_factual = 0
 
     if factual_jobs:
         checks = evidence.check_texts(
@@ -141,7 +155,7 @@ def _verify_bot_draft(
     final_text = re.sub(r"\n{3,}", "\n\n", "\n".join(cleaned_lines)).strip()
     cited_ids = list(dict.fromkeys(ref for claim in published for ref in claim["citations"]))
 
-    if factual_jobs:
+    if factual_jobs or had_factual:
         if not published:
             if claims.get("indisponivel") or claims.get("recusado"):
                 evidence_state = "indisponivel"
@@ -291,8 +305,7 @@ def _run_turn(
         by_id.update(ctx.by_id)
         if is_open:
             ctx.canon_pool = [item for item in ctx.canon_pool if in_scope(item, allowed)]
-        else:
-            static_text = ctx.static_text
+        static_text = ctx.static_text
         terms = ctx.terms
         if on_status:
             on_status("Selecionando os trechos mais pertinentes da Base Canônica…")
@@ -306,7 +319,9 @@ def _run_turn(
     if is_open:
         if on_status:
             on_status("Lendo consulta, expandindo continuidade e filtrando relevância…")
-        mf = run_mini_funnel(q, session.get("sources") or None, has_history=bool(prior_messages))
+        mf = run_mini_funnel(
+            q, session.get("sources") or None, has_history=bool(prior_messages), acepcao=session.get("acepcao"),
+        )
         route = mf["route"]
         concepts = mf["concepts"]
         glossary_notes = list(mf.get("glossary") or [])
@@ -329,7 +344,8 @@ def _run_turn(
             if all(refs):
                 notes.append(f"- **{item['term']} ({item['acepcao']})**: {item['text']} [{', '.join(refs)}]")
         if notes:
-            static_text = "ONTOLOGIA VIVA (ITENS CONFERIDOS DE PESQUISAS ANTERIORES):\n" + "\n".join(notes)
+            onto_block = "ONTOLOGIA VIVA (ITENS CONFERIDOS DE PESQUISAS ANTERIORES):\n" + "\n".join(notes)
+            static_text = "\n\n---\n\n".join(x for x in (static_text, onto_block) if x.strip())
         if route != "followup":
             excerpts = [*excerpts, *live_turn]
             low_coverage = low_coverage and len(excerpts) < 3
@@ -342,7 +358,7 @@ def _run_turn(
     excerpts = list({rec["id"]: rec for rec in excerpts if excerpt_text(rec)}.values())
     presented = {rec["id"]: _presented_text(rec) for rec in excerpts}
 
-    system = build_system(active_style, static_text, mode=mode)
+    system = build_system(active_style, static_text, mode=mode, has_attached=bool(research_ids))
     scoped_ids = {cid for cid, rec in by_id.items() if not is_open or in_scope(rec, allowed)}
     prior = _history_block([m for m in prior_messages if not is_open or m.get("role") == "user"
                             or (m.get("evidenceState") in ("respondida", "parcial")
@@ -378,6 +394,7 @@ def _run_turn(
         rag=False,
         trace=trace,
         cache="use",
+        prompt_cache_key=f"bot:{chat_id}"[:64],
     )
 
     if on_status:

@@ -12,13 +12,20 @@ from . import mainserver as ms, pipeline, schema
 from .config import REPORTS_DIR
 from .mainserver import cache_decisions as _decisions_cache
 
-JobId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
+JobId = Annotated[str, Path(pattern=pipeline.JOB_ID_PATTERN)]
+
+
+def _reports_dir():
+    from . import main as _main
+
+    return getattr(_main, "REPORTS_DIR", REPORTS_DIR)
 
 
 class InventarioRequest(BaseModel):
     term: str = Field(min_length=1, max_length=200)
     tec: bool = False
     restart: bool = False
+    scope: Literal["auto", "canon", "all"] = "auto"
 
 
 class CadernoRequest(BaseModel):
@@ -42,10 +49,11 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
             if payload.term not in terms:
                 raise HTTPException(400, "Conceito ausente desta pesquisa.")
             st = data.get("settings") or {}
-            _decisions_cache(st.get("llmCache", True))
-            with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
+            with _decisions_cache(st.get("llmCache", True)), ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
                 try:
-                    inventory, citations = advance(data, payload.term, tec=payload.tec, restart=payload.restart)
+                    inventory, citations = advance(
+                        data, payload.term, tec=payload.tec, restart=payload.restart, scope=payload.scope,
+                    )
                 except InventoryIdentityConflict as exc:
                     raise HTTPException(409, detail={"message": str(exc), **exc.details}) from None
             sections = (data.get("caderno") or {}).get("sections")
@@ -55,7 +63,7 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
             with file_lock(job_id):
                 save_revision(job_id, data, expected=revision)
                 if data["result"].get("docx"):
-                    (REPORTS_DIR / job_id / docx_stale_name).touch()
+                    (_reports_dir() / job_id / docx_stale_name).touch()
         return {"inventory": inventory, "citations": citations}
 
     @router.get("/api/research/{job_id}/comparar/{other_id}")
@@ -78,7 +86,7 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
         data = pipeline.load_saved(job_id)
         if not data or data.get("status") != "done":
             raise HTTPException(404, "Pesquisa concluída não encontrada.")
-        items = catalog(data, REPORTS_DIR / job_id)
+        items = catalog(data, _reports_dir() / job_id)
         saved = (data.get("caderno") or {}).get("sections")
         defaults = initial_plan(data, items)
         return {"catalog": items, "sections": saved if saved is not None else defaults, "defaultSections": defaults,

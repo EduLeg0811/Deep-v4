@@ -48,7 +48,7 @@ REGRAS DE REDAÇÃO E RIGOR EPISTEMOLÓGICO:
 {style_guide}"""
 
 
-def build_system(style: BotStyle, static_context: str, *, mode: str = "research") -> str:
+def build_system(style: BotStyle, static_context: str, *, mode: str = "research", has_attached: bool = True) -> str:
     guide = STYLE_GUIDANCE.get(style) or STYLE_GUIDANCE["analitico"]
     header = BASE_SYSTEM.replace("{style_guide}", guide)
     if mode == "open" and not static_context.strip():
@@ -57,4 +57,9 @@ def build_system(style: BotStyle, static_context: str, *, mode: str = "research"
             "estão listados na mensagem do usuário (com obra e verbete/capítulo entre parênteses). "
             "Baseie-se exclusivamente neles e no histórico da conversa."
         )
-    return f"{header}\n\n---\nBASE ESTRUTURADA DAS PESQUISAS ANEXADAS:\n{static_context}"
+    section_title = (
+        "BASE ESTRUTURADA DAS PESQUISAS ANEXADAS"
+        if has_attached
+        else "MEMÓRIA ESTRUTURADA DA ONTOLOGIA VIVA"
+    )
+    return f"{header}\n\n---\n{section_title}:\n{static_context}"

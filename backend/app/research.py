@@ -50,6 +50,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     sources = RunStateField("context", "sources")
     label_by_index = RunStateField("context", "label_by_index")
     selected = RunStateField("context", "selected")
+    scope_info = RunStateField("context", "scope_info")
     gl_pinned = RunStateField("context", "gl_pinned")
     sense_future = RunStateField("context", "sense_future")
     part_ctx = RunStateField("context", "part_ctx")
@@ -76,12 +77,16 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     part_rated = RunStateField("multi", "part_rated")
     part_syn = RunStateField("multi", "part_syn")
     entrada_cache = RunStateField("multi", "entrada_cache")
+    search_ids = RunStateField("multi", "search_ids")
+    part_field = RunStateField("multi", "part_field")
 
     reading = RunStateField("concept", "reading")
     theme_raw = RunStateField("concept", "theme_raw")
     card_redo = RunStateField("concept", "card_redo")
     reviews = RunStateField("concept", "reviews")
     neo_canons = RunStateField("concept", "neo_canons")
+    blocos_futures = RunStateField("concept", "blocos_futures")
+    nucleos = RunStateField("concept", "nucleos")
 
     orch_future = RunStateField("side", "orch_future")
     orch_fallback = RunStateField("side", "orch_fallback")
@@ -233,7 +238,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         for name in ("numerada", bases.CANONICA, "shown"):  # sem base numerada (relação, erro): a Neologia numera agora
             self.handoffs.close(name)
         self.collect_neology()
-        if self.r.get("blocos") is not None or self.__dict__.get("blocos_futures"):
+        if self.r.get("blocos") is not None or self.blocos_futures:
             self.job.step("blocos", "running", "Redigindo e conferindo os blocos…")
         blocos_run.collect(self)  # a ficha do trecho e os blocos de cada conceito (ADR 0004, 0005)
         conferencia.rodar(self)  # sustentação, repetição, fronteira e portão dos blocos
@@ -241,7 +246,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         if self.parts:
             self.tables_job()
         self.focus_job()  # o Foco da pesquisa: uma síntese sobre os blocos (1.6.003)
-        if self.__dict__.get("blocos_futures"):
+        if self.blocos_futures:
             cheios = sum(1 for bs in (self.r.get("blocos") or {}).values() for b in bs.values()
                          if b.get("itens") or b.get("markdown"))
             self.job.step("blocos", "done", f"{cheios} blocos com conteúdo")

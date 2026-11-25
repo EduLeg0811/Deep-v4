@@ -124,6 +124,7 @@ class Job:
         self.prompts: list[dict[str, Any]] = []
         self._json_memo: dict[bool, tuple[tuple[Any, ...], str]] = {}
         self._json_lock = threading.Lock()
+        self._delta_log: list[tuple[int, frozenset[str] | None]] = []
 
     # -- progresso -------------------------------------------------------
     def _touch(self) -> None:
@@ -131,11 +132,15 @@ class Job:
             self.version += 1
             self.cond.notify_all()
 
-    def touch_result(self) -> None:
-        """Sinaliza alteração material em `result` ou `bank` (dispara snapshot completo no SSE)."""
+    def touch_result(self, *changed_keys: str) -> None:
+        """Sinaliza alteração material em `result` ou `bank` (envia `event: delta` quando `changed_keys` é informado)."""
         with self.cond:
             self.result_version += 1
             self.version += 1
+            entry_keys = frozenset(k for k in changed_keys if k) if changed_keys else None
+            self._delta_log.append((self.result_version, entry_keys))
+            if len(self._delta_log) > 64:
+                self._delta_log = self._delta_log[-64:]
             self.cond.notify_all()
 
     def publish_definition(self, term: str, text: str, origin: str, *, provisional: bool = False) -> None:
@@ -145,7 +150,7 @@ class Job:
             if provisional:
                 entry["provisional"] = True
             self.result["definitionsPreview"] = {**self.result.get("definitionsPreview", {}), term: entry}
-            self.touch_result()
+            self.touch_result("definitionsPreview", "firstUsefulMs")
 
     def checkpoint(self) -> None:
         """Persiste um checkpoint incremental em disco durante a execução (sem bloquear em falha)."""
@@ -177,6 +182,9 @@ class Job:
                 break
             if status in ("done", "error"):
                 self.result_version += 1
+                self._delta_log.append((self.result_version, None))
+                if len(self._delta_log) > 64:
+                    self._delta_log = self._delta_log[-64:]
             self._touch()
         if status == "done" and sid in ("canonica", "modulos", "blocos") and self.status == "running":
             self.checkpoint()
@@ -269,6 +277,40 @@ class Job:
     def event_state(self) -> tuple[int, int, str]:
         with self.cond:
             return self.version, self.result_version, self.status
+
+    def delta_keys_since(self, since_rv: int) -> set[str] | None:
+        """Retorna as chaves de `result` alteradas desde `since_rv`, ou `None` se for necessário snapshot completo."""
+        with self.cond:
+            if since_rv < 0 or self.status != "running" or not self._delta_log:
+                return None
+            if since_rv < self._delta_log[0][0] - 1:
+                return None
+            changed: set[str] = set()
+            for rv, keys in self._delta_log:
+                if rv <= since_rv:
+                    continue
+                if keys is None:
+                    return None
+                changed.update(keys)
+            return changed or None
+
+    def delta_json(self, keys: set[str]) -> str:
+        """Serializa apenas o cabeçalho + `resultDelta` das chaves alteradas (com citações atualizadas)."""
+        with self.cond:
+            snap = self._snapshot_header()
+        delta: dict[str, Any] = {}
+        for k in keys:
+            for _ in range(3):
+                try:
+                    if k in self.result:
+                        delta[k] = copy.deepcopy(self.result[k])
+                    break
+                except RuntimeError:
+                    time.sleep(0.005)
+        if self.bank is not None:
+            delta["citations"] = self.bank.export(self.bank.cited | ids_in(delta))
+        snap["resultDelta"] = delta
+        return json.dumps(snap, ensure_ascii=False)
 
     def snapshot_json(self, full: bool = True) -> str:
         """O snapshot serializado para o SSE, reaproveitado enquanto a versão não muda (1.5.034: cada cliente — várias

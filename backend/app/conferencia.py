@@ -272,7 +272,6 @@ def portao(term: str, store: dict[str, Any], ids: list[str], inp: str) -> dict[s
     return out
 
 
-@ms.decision_stage("conferencia", budget=60)
 def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str], st: dict[str, Any], *,
              rows: list[dict[str, Any]] | None = None, ids: list[str] | None = None, refazer: bool = True,
              lentes: dict[str, str] | None = None, principal: bool = True, canon_ids: set[str] | None = None) -> dict[str, Any]:
@@ -289,16 +288,17 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
     cat = "\n".join(f"- {b.id}: {b.responde} {b.fronteira}" for b in BLOCOS)
     inp = CONF_INPUT.replace("{termo}", term).replace("{catalogo}", cat)
     reg: dict[str, Any] = {"blocos": len(alvo)}
-    reg["sustentacao"] = sustentacao(store, alvo, texts)
-    alvo = _conteudo(store, ids)
-    eligible: list[tuple[str, str, dict[str, Any]]] = []
-    reg["fronteira"] = fronteira(term, store, alvo, inp, eligible=eligible)
-    reg["movidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)
-    reg["definologiaComplementares"] = enquadrar_definologia(store)
-    alvo = _conteudo(store, ids)
-    reg["repeticao"] = repeticao(store, alvo, inp)
-    alvo = _conteudo(store, alvo)
-    notas = portao(term, store, alvo, inp)
+    with ms.decision_stage("conferencia", budget=60):
+        reg["sustentacao"] = sustentacao(store, alvo, texts)
+        alvo = _conteudo(store, ids)
+        eligible: list[tuple[str, str, dict[str, Any]]] = []
+        reg["fronteira"] = fronteira(term, store, alvo, inp, eligible=eligible)
+        reg["movidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)
+        reg["definologiaComplementares"] = enquadrar_definologia(store)
+        alvo = _conteudo(store, ids)
+        reg["repeticao"] = repeticao(store, alvo, inp)
+        alvo = _conteudo(store, alvo)
+        notas = portao(term, store, alvo, inp)
     reprovados = [b for b, s in notas.items() if s < PORTAO_MIN]
     reg["portao"] = notas
     reg["reprovados"] = reprovados
@@ -320,6 +320,7 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
         nota += "\nRefaça só com evidência própria do bloco. Devolva vazio quando a base não responder à pergunta."
         lente = str((store.get("definologia") or {}).get("sintese") or "")
         try:
+            # Redação LLM fora do budget da Decisions para não esgotar o prazo da reauditoria
             out = bloco.produce_new(term, sense, rows or [], texts, st, ids=lote, pertinente=False, lente=lente,
                                     nota=nota, lentes=lentes, principal=principal)
             for b, novo in out["blocos"].items():
@@ -327,19 +328,22 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
                 store[b].setdefault("meta", {})["refeito"] = "portão"
                 refeitos.append(b)
             reg["refazerCustoUsd"] = out["stats"].get("custoUsd")
-            reg["novaSustentacao"] = sustentacao(store, _conteudo(store, refeitos), texts)
-            eligible = []
-            reg["novaFronteira"] = fronteira(term, store, _conteudo(store, refeitos), inp, eligible=eligible)
-            reg["novosMovidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)
-            reg["definologiaComplementares"] = enquadrar_definologia(store)
-            todos = _conteudo(store, ids)
-            reg["novaRepeticao"] = repeticao(store, todos, inp)
-            revisados = _conteudo(store, refeitos)
-            reg["novoPortao"] = portao(term, store, revisados, inp)
+            with ms.decision_stage("conferencia.refazer", budget=45):
+                reg["novaSustentacao"] = sustentacao(store, _conteudo(store, refeitos), texts)
+                eligible = []
+                reg["novaFronteira"] = fronteira(term, store, _conteudo(store, refeitos), inp, eligible=eligible)
+                reg["novosMovidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)
+                reg["definologiaComplementares"] = enquadrar_definologia(store)
+                todos = _conteudo(store, ids)
+                reg["novaRepeticao"] = repeticao(store, todos, inp)
+                revisados = _conteudo(store, refeitos)
+                reg["novoPortao"] = portao(term, store, revisados, inp)
         except Exception:  # noqa: BLE001
             log.warning("Conferência: refazer %s indisponível", lote, exc_info=True)
+    novo_portao = reg.get("novoPortao") or {}
     for b in reprovados:
-        if b not in refeitos or reg.get("novoPortao", {}).get(b, PORTAO_MIN) < PORTAO_MIN:
+        has_items = bool((store.get(b) or {}).get("itens"))
+        if b not in refeitos or not has_items or b not in novo_portao or novo_portao[b] < PORTAO_MIN:
             store[b].setdefault("meta", {})["reprovado"] = True
     for b in _conteudo(store, ids):
         meta = store[b].setdefault("meta", {})
@@ -396,7 +400,8 @@ def rodar(run: Any) -> None:
         if not sense and term == run.term:
             sense = run.sense_text()
         try:  # no fim da pesquisa: os cards já gravaram os seus blocos
-            lenses = (run.tab("blocos").get("lentes") or {}) if term == run.term and hasattr(run, "tab") else {}
+            applies_lenses = term == run.term or term in (getattr(run, "parts", None) or ())
+            lenses = (run.tab("blocos").get("lentes") or {}) if applies_lenses and hasattr(run, "tab") else {}
             out[term] = conferir(term, sense, store, texts, run.st, rows=(ficha.get(term) or {}).get("trechos"),
                                  lentes=lenses, principal=term == run.term, canon_ids=canon_ids)
         except Exception:  # noqa: BLE001 — a conferência nunca derruba a pesquisa

@@ -382,32 +382,53 @@ async def send_message(chat_id: ChatId, payload: SendMessageRequest) -> Any:
             raise HTTPException(502, f"Falha ao responder: {exc}") from exc
 
     events_q: queue.Queue[tuple[str, Any] | None] = queue.Queue()
+    cancel_ev = threading.Event()
+
+    class _BotStreamCancelled(RuntimeError):
+        pass
+
+    def _check_abort() -> None:
+        if cancel_ev.is_set():
+            raise _BotStreamCancelled("Conexão SSE encerrada pelo cliente.")
 
     def worker() -> None:
-        try:
-            res = run_turn(
+        import contextvars
+
+        def _run_in_ctx() -> dict[str, Any]:
+            ms.set_cancel_check(_check_abort)
+            return run_turn(
                 chat_id,
                 payload.question,
                 style=payload.style,
                 model=model,
                 effort=effort,
-                on_status=lambda msg: events_q.put(("status", {"message": msg})),
+                on_status=lambda msg: events_q.put(("status", {"message": msg})) if not cancel_ev.is_set() else None,
             )
-            events_q.put(("done", res))
+
+        try:
+            res = contextvars.copy_context().run(_run_in_ctx)
+            if not cancel_ev.is_set():
+                events_q.put(("done", res))
+        except _BotStreamCancelled:
+            pass
         except Exception as exc:  # noqa: BLE001
-            events_q.put(("error", {"detail": str(exc)}))
+            if not cancel_ev.is_set():
+                events_q.put(("error", {"detail": str(exc)}))
         finally:
             events_q.put(None)
 
     threading.Thread(target=worker, name=f"bot-{chat_id[-6:]}", daemon=True).start()
 
     async def stream():
-        while True:
-            item = await asyncio.to_thread(events_q.get)
-            if item is None:
-                break
-            ev, data = item
-            yield f"event: {ev}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+        try:
+            while True:
+                item = await asyncio.to_thread(events_q.get)
+                if item is None:
+                    break
+                ev, data = item
+                yield f"event: {ev}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+        finally:
+            cancel_ev.set()
 
     return StreamingResponse(
         stream(),

@@ -108,13 +108,17 @@ def build_session_context(research_ids: list[str]) -> SessionContext:
             by_id[new_id] = rec
             return new_id
 
-        # Registra primeiro a base canônica (preserva indexId/row/text) e depois citações extras
-        for item in (res.get("canon") or {}).get("items") or []:
-            if not isinstance(item, dict) or not item.get("id"):
+        # Registra a base canônica (incluindo partes e relação em consultas multi-conceito) e depois citações extras
+        canon_containers = [res, *(res.get("parts") or []), res.get("relation") or {}]
+        for container in canon_containers:
+            if not isinstance(container, dict):
                 continue
-            new_id = register_entry(item)
-            if new_id:
-                canon_pool.append(by_id[new_id])
+            for item in (container.get("canon") or {}).get("items") or []:
+                if not isinstance(item, dict) or not item.get("id"):
+                    continue
+                new_id = register_entry(item)
+                if new_id and by_id[new_id] not in canon_pool:
+                    canon_pool.append(by_id[new_id])
         for cit in res.get("citations") or []:
             if isinstance(cit, dict) and cit.get("id"):
                 new_id = register_entry(cit)
@@ -153,10 +157,20 @@ def build_session_context(research_ids: list[str]) -> SessionContext:
                           for it in its[:10]]
                 lines.append(f"### {bname} ({concept})\n" + "\n".join(blines))
         mods = res.get("modules") or {}
-        for mk, label in (("foco", "Foco da pesquisa"), ("relacao", "Relação entre conceitos")):
-            content = str((mods.get(mk) or {}).get("content") or "").strip()
-            if content:
-                lines.append(f"### {label}\n{_remap_text(content[:2400], id_map)}")
+        focus_content = str((res.get("focus") or {}).get("content") or (mods.get("foco") or {}).get("content") or "").strip()
+        if focus_content:
+            lines.append(f"### Foco da pesquisa\n{_remap_text(focus_content[:2400], id_map)}")
+        rel_obj = res.get("relation") or {}
+        rel_content = str(rel_obj.get("content") or (mods.get("relacao") or {}).get("content") or "").strip()
+        if not rel_content and isinstance(rel_obj.get("blocos"), list):
+            rel_lines = []
+            for rb in rel_obj["blocos"]:
+                if isinstance(rb, dict) and rb.get("texto"):
+                    rtitle = str(rb.get("titulo") or "").strip()
+                    rel_lines.append(f"- **{rtitle}:** {rb['texto']}" if rtitle else f"- {rb['texto']}")
+            rel_content = "\n".join(rel_lines)
+        if rel_content:
+            lines.append(f"### Relação entre conceitos\n{_remap_text(rel_content[:2400], id_map)}")
         static_parts.append("\n\n".join(lines))
 
     static_text = "\n\n---\n\n".join(static_parts)[:MAX_STATIC_CHARS]
@@ -185,7 +199,10 @@ def retrieve_excerpts(ctx: SessionContext, question: str, *, limit: int = MAX_RE
         it_tokens = _tokens(body)
         overlap = len(q_tokens & it_tokens) / max(1, len(q_tokens)) if q_tokens else 0.0
         bonus = 0.15 if item.get("pinned") else 0.0
-        rel = float(item.get("relevance") or 0.0) * 0.15
+        raw_rel = item.get("relevance")
+        if raw_rel is None and isinstance(item.get("score"), (int, float)):
+            raw_rel = float(item["score"]) / 10.0
+        rel = float(raw_rel or 0.0) * 0.15
         lex_scores.append(overlap + bonus + rel)
 
     # 2. Enriquecimento vetorial opcional (custo zero nos parágrafos via ms.vectors + 1 embed da pergunta)

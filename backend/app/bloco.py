@@ -163,7 +163,7 @@ LOTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("limites", ("taxologia", "desambiguacao", "antonimologia")),
     ("ligacoes", ("campos",)),
 )
-# os blocos relacionais: a base vem da triagem temática (tematica.py), não da ficha
+# os blocos relacionais: a base vem das perguntas próprias na 1ª etapa da ficha (ficha.RELACIONAIS)
 RELACIONAIS = ("desambiguacao", "antonimologia", "autopesquisa")
 REL_BASE = 2.5  # relevância (0–4) mínima de um trecho na base de um bloco novo
 REL_COMPLETA = 2.0  # a que completa a base fraca (fase 8)
@@ -232,14 +232,41 @@ def _schema(ids: list[str], limit: int) -> dict[str, Any]:
     return {"type": "object", "additionalProperties": False, "required": ids, "properties": blocks}
 
 
-def bases_da_ficha(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
+def _diversify_base(tids: list[str], teto: int, row_by_t: dict[str, dict[str, Any]], scores: dict[str, float],
+                    texts: dict[str, str] | None, term: str) -> list[str]:
+    """Aplica diversificação MMR intra-bloco acima de `teto` preservando sempre o trecho mais forte na 1ª posição."""
+    if len(tids) <= teto or not texts or teto <= 1:
+        return tids[:teto]
+    from . import funnel
+
+    entries: list[funnel.Entry] = []
+    for tid in tids:
+        r = row_by_t.get(tid) or {}
+        entries.append({
+            "source": str(r.get("indexId") or ""),
+            "indexId": r.get("indexId"),
+            "item": {
+                "id": tid,
+                "row": r.get("row"),
+                "text": texts.get(tid, ""),
+                "relevance": scores.get(tid, 0.75),
+            },
+        })
+    picked = funnel._mmr(entries[1:], teto - 1, seed=[entries[0]], term=term)
+    return [entries[0]["item"]["id"], *(e["item"]["id"] for e in picked)]
+
+
+def bases_da_ficha(rows: list[dict[str, Any]], *, texts: dict[str, str] | None = None,
+                   term: str = "") -> dict[str, list[str]]:
     """A base de cada bloco pela ficha: os trechos da canônica (com [T#]) de relevância ≥ REL_BASE marcados com o
-    bloco, do mais relevante ao menos (empate: a nota de hoje), até o teto do catálogo. A base fraca (abaixo do mínimo
-    do bloco) é completada com os de relevância ≥ REL_COMPLETA (fase 0: «a 2 só completa base fraca»)."""
+    bloco, do mais relevante ao menos (empate: a nota de hoje), até o teto do catálogo (com MMR quando excede o teto).
+    A base fraca (abaixo do mínimo do bloco) é completada com os de relevância ≥ REL_COMPLETA."""
     out: dict[str, list[tuple[float, float, str]]] = {}
+    row_by_t: dict[str, dict[str, Any]] = {}
     for r in rows:
         if not r.get("T") or (r.get("rel") or 0) < REL_COMPLETA:
             continue
+        row_by_t.setdefault(r["T"], r)
         for b in r.get("blocos") or []:
             out.setdefault(b, []).append((-(r.get("rel") or 0), -float(r.get("nota") or 0), r["T"]))
     bases = {}
@@ -247,27 +274,37 @@ def bases_da_ficha(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
         if b not in POR_ID:
             continue
         v.sort()
-        forte = [t for rel, _, t in v if -rel >= REL_BASE]
+        seen: set[str] = set()
+        deduped = []
+        for item_tuple in v:
+            if item_tuple[2] not in seen:
+                seen.add(item_tuple[2])
+                deduped.append(item_tuple)
+        scores = {t: min(1.0, (-rel) / 4.0 + (-nota) * 0.002) for rel, nota, t in deduped}
+        forte = [t for rel, _, t in deduped if -rel >= REL_BASE]
         minimo = max(1, POR_ID[b].minimo)
         if len(forte) < minimo:
-            forte = [t for *_, t in v][:minimo]
+            forte = [t for *_, t in deduped][:minimo]
         if forte:
-            bases[b] = forte[:POR_ID[b].teto]
+            bases[b] = _diversify_base(forte, POR_ID[b].teto, row_by_t, scores, texts, term)
     return bases
 
 
 LOTE_IDS = frozenset(b for _, bs in LOTES for b in bs)
 
 
-def bases_relacionais(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
+def bases_relacionais(rows: list[dict[str, Any]], *, texts: dict[str, str] | None = None,
+                      term: str = "") -> dict[str, list[str]]:
     """A base dos blocos relacionais pelas notas da 1ª etapa da ficha (`relac`, 0–4; 1.6.003): os trechos da canônica
     que falam do conceito (relevância ≥ 1) com nota ≥ REL_BASE no bloco, da maior nota à menor (empate: a relevância,
-    depois a nota de hoje), até o teto; abaixo do mínimo, completa com os de nota ≥ REL_COMPLETA, a mesma regra dos
-    outros blocos. Até a 1.6.002, uma segunda passada da Decisions (a triagem temática, de 0 a 10)."""
+    depois a nota de hoje), até o teto (com MMR quando excede o teto); abaixo do mínimo, completa com os de nota ≥
+    REL_COMPLETA, a mesma regra dos outros blocos."""
     out: dict[str, list[tuple[float, float, float, str]]] = {}
+    row_by_t: dict[str, dict[str, Any]] = {}
     for r in rows:
         if not r.get("T") or (r.get("rel") or 0) < 1:
             continue
+        row_by_t.setdefault(r["T"], r)
         for b, nota in (r.get("relac") or {}).items():
             if nota >= REL_COMPLETA:
                 out.setdefault(b, []).append((-nota, -(r.get("rel") or 0), -float(r.get("nota") or 0), r["T"]))
@@ -276,10 +313,17 @@ def bases_relacionais(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
         if b not in POR_ID:
             continue
         v.sort()
-        forte = [t for nota, *_, t in v if -nota >= REL_BASE]
+        seen: set[str] = set()
+        deduped = []
+        for item_tuple in v:
+            if item_tuple[3] not in seen:
+                seen.add(item_tuple[3])
+                deduped.append(item_tuple)
+        scores = {t: min(1.0, (-nota) / 4.0 + (-rel) * 0.01) for nota, rel, _, t in deduped}
+        forte = [t for nota, *_, t in deduped if -nota >= REL_BASE]
         if len(forte) < max(1, POR_ID[b].minimo):
-            forte = [t for *_, t in v][:max(1, POR_ID[b].minimo)]
-        bases[b] = forte[:POR_ID[b].teto]
+            forte = [t for *_, t in deduped][:max(1, POR_ID[b].minimo)]
+        bases[b] = _diversify_base(forte, POR_ID[b].teto, row_by_t, scores, texts, term)
     return bases
 
 
@@ -368,7 +412,7 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
         ids = [b for b in planejador.plano(st)["blocos"] if b in LOTE_IDS]
     ids = [b for b in dict.fromkeys(ids) if b in POR_ID]
     named = {b: _estruturas_nomeadas(b, term, rows, texts) for b in ids if b in _NOMEADOS}
-    extra_bases = bases_relacionais(rows) if bases_extra is None else bases_extra
+    extra_bases = bases_relacionais(rows, texts=texts, term=term) if bases_extra is None else bases_extra
     effective_main = term if (principal and main_term is None) else (main_term if main_term is not None else "")
     recorte = acepcao.line(st, term=term, main_term=effective_main).strip()
     recorte_rejeitou = 0
@@ -382,14 +426,14 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
         recorte_rejeitou = len(candidates - allowed)
         rows = [r for r in rows if r.get("T") in allowed]
         extra_bases = {b: [cid for cid in cids if cid in allowed] for b, cids in extra_bases.items()}
-    bases = {b: v for b, v in bases_da_ficha(rows).items() if b in ids}
+    bases = {b: v for b, v in bases_da_ficha(rows, texts=texts, term=term).items() if b in ids}
     for b, v in extra_bases.items():
         if b in ids and v:
             bases[b] = list(v)
     for b, entries in named.items():
         if entries:
             bases[b] = list(dict.fromkeys([*entries, *bases.get(b, [])]))[:POR_ID[b].teto]
-    pert = planejador.pertinencia(term, sense, bases, texts) if pertinente else {}
+    pert = planejador.pertinencia(term, sense, bases, texts, rows=rows) if pertinente else {}
     model, effort = card_model("blocos", st)  # o papel das Seções
     if effort == DEFAULTS["effort"]:
         effort = effort_for(model, "medium")
@@ -434,7 +478,8 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
         system += extra
         try:
             raw = ms.llm(system, "\n\n".join(parts), model=model, effort=effort, verbosity="medium", rag=False,
-                         trace=trace, response_schema=_schema(ids_on, limit), cache=_cache_mode(st))
+                         trace=trace, response_schema=_schema(ids_on, limit), cache=_cache_mode(st),
+                         prompt_cache_key=f"bloco:{norm(term)[:40]}"[:64])
             data = json.loads(raw)
         except Exception as exc:  # noqa: BLE001 — registro: o lote que falha fica marcado
             falhas.append(f"{nome}: {str(exc)[:120]}")

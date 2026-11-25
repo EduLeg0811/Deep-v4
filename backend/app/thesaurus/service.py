@@ -92,23 +92,31 @@ def related_for(head: str, source_ids: list[str] | None = None,
     stats = _corpus()
     fetched = (lambda f: on_progress(FETCH_SHARE * f)) if on_progress else None
     scanned = (lambda f: on_progress(FETCH_SHARE + (1 - FETCH_SHARE) * f)) if on_progress else None
-    texts = stats.matching_texts(forms, cfg.REL_MAX_PARAGRAPHS, scope, on_progress=fetched)
+    if hasattr(stats, "matching_texts_with_total"):
+        texts, total_found = stats.matching_texts_with_total(forms, cfg.REL_MAX_PARAGRAPHS, scope, on_progress=fetched)
+    else:
+        texts = stats.matching_texts(forms, cfg.REL_MAX_PARAGRAPHS, scope, on_progress=fetched)
+        total_found = getattr(stats, "last_total", None)
     if scope:
-        return relation_map(forms, texts, th, stats.scope_docs(scope), getattr(stats, "last_total", None),
+        return relation_map(forms, texts, th, stats.scope_docs(scope), total_found,
                             scoped_counts=lambda terms: stats.scoped_counts(terms, scope), on_progress=scanned)
-    return relation_map(forms, texts, th, stats.total_docs, getattr(stats, "last_total", None), on_progress=scanned)
+    return relation_map(forms, texts, th, stats.total_docs, total_found, on_progress=scanned)
 
 
 def definition(term: str) -> dict[str, Any] | None:
     """Sentido técnico do glossário (MainServer), sem IA. None se não houver ou o serviço falhar."""
-    from .. import mainserver as ms
+    from .. import glossary, mainserver as ms
+    from ..textutil import norm
 
     try:
-        res = ms.term_context(term)
+        res = glossary.admit(ms.term_context(term), "canonical")
     except Exception:  # noqa: BLE001
         log.warning("Definição de %r indisponível no glossário", term, exc_info=True)
         return None
-    if not res.get("has_cons_meaning", True) or not res.get("context"):
+    if not glossary.usable(res) or not res.get("context"):
+        return None
+    matched = str(res.get("matched_term") or "").strip()
+    if matched and norm(matched) != norm(term) and res.get("match_kind") != "alias":
         return None
     return {"context": str(res["context"]).split(" > ")[0], "source": res.get("source_name") or "Glossário"}
 

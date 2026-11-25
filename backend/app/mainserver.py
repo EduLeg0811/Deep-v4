@@ -80,9 +80,29 @@ def decisions_summary(calls: list[dict[str, Any]]) -> dict[str, Any]:
 _decisions_cache: contextvars.ContextVar[str] = contextvars.ContextVar("decisions_cache", default="use")
 
 
-def cache_decisions(mode: str) -> None:
+class _DecisionsCacheScope:
+    """Funciona tanto como chamada direta (`ms.cache_decisions("use")`) quanto como context manager com `reset`."""
+
+    def __init__(self, token: contextvars.Token[str]) -> None:
+        self._token = token
+
+    def __enter__(self) -> _DecisionsCacheScope:
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        _decisions_cache.reset(self._token)
+
+
+def _normalize_cache_mode(mode: str | bool) -> str:
+    if isinstance(mode, bool):
+        return "use" if mode else "refresh"
+    m = str(mode or "use").strip().lower()
+    return m if m in ("use", "refresh", "off") else "use"
+
+
+def cache_decisions(mode: str | bool) -> _DecisionsCacheScope:
     """"use" reaproveita e grava; "refresh" pede de novo e regrava; "off" nem lê nem grava."""
-    _decisions_cache.set(mode)
+    return _DecisionsCacheScope(_decisions_cache.set(_normalize_cache_mode(mode)))
 
 
 def snapshot_decisions(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -391,35 +411,67 @@ def occurrences(term: str, source_id: str, page_size: int, ordering: str = "bm25
     return out
 
 
+def _map_ec_sources(source_ids: list[str] | None) -> tuple[list[str], str | None]:
+    raw = [str(s) for s in (source_ids or [])]
+    low = {s.lower() for s in raw}
+    div = (EC_WV if EC_WV in low and EC not in low and EC_AUTHORS not in low
+           else EC_AUTHORS if EC_AUTHORS in low and EC not in low and EC_WV not in low
+           else None)
+    actual = list(dict.fromkeys(EC if s.lower() in (EC_WV, EC_AUTHORS) else s for s in raw))
+    return actual, div
+
+
+def _filter_ec_results(data: dict[str, Any], div: str | None) -> dict[str, Any]:
+    if not div:
+        return data
+    out_rows = []
+    for r in data.get("results") or []:
+        sid = str(r.get("sourceId") or r.get("indexId") or "").lower()
+        if sid == EC:
+            if not in_division(r, div):
+                continue
+            r = {**r, "sourceId": div, **({"indexId": div} if "indexId" in r else {})}
+        out_rows.append(r)
+    return {**data, "results": out_rows}
+
+
 def occurrences_forms(term: str, variants: list[str], page_size: int = 100, cursor: str = "",
                       source_ids: list[str] | None = None) -> dict[str, Any]:
     """Parágrafos (obras dadas; vazio = corpus inteiro, BM25) que contêm o termo ou qualquer uma das variantes."""
+    actual, div = _map_ec_sources(source_ids)
     payload = {"term": term, "variants": variants, "ordering": "bm25",
-               "pageSize": max(1, min(200, page_size)), "cursor": cursor, "sourceIds": list(source_ids or [])}
-    return _check(
-        _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
-        f"busca léxica ({term})",
+               "pageSize": max(1, min(200, page_size)), "cursor": cursor, "sourceIds": actual}
+    return _filter_ec_results(
+        _check(_session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT), f"busca léxica ({term})"),
+        div,
     )
 
 
 def occurrences_ordered(term: str, variants: list[str], source_ids: list[str], page_size: int = 1,
                         ordering: str = "source_order") -> dict[str, Any]:
     """Parágrafos com o termo ou as variantes, na ordem da obra (o primeiro é o mais antigo nela), e o total."""
+    actual, div = _map_ec_sources(source_ids)
     payload = {"term": term, "variants": variants, "ordering": ordering, "pageSize": max(1, min(200, page_size)),
-               "sourceIds": source_ids}
-    return _check(
-        _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
-        f"busca léxica ordenada ({term})",
+               "sourceIds": actual}
+    return _filter_ec_results(
+        _check(_session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT), f"busca léxica ordenada ({term})"),
+        div,
     )
 
 
 def occurrences_multi(term: str, source_ids: list[str], page_size: int = 200, ordering: str = "bm25") -> dict[str, Any]:
     """Uma única consulta em várias obras (lista vazia = corpus inteiro), ranqueada por BM25."""
-    payload = {"term": term, "sourceIds": source_ids, "ordering": ordering, "pageSize": max(1, min(200, page_size))}
-    return _check(
+    actual, div = _map_ec_sources(source_ids)
+    req_size = 200 if div else max(1, min(200, page_size))
+    payload = {"term": term, "sourceIds": actual, "ordering": ordering, "pageSize": req_size}
+    data = _check(
         _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
         f"busca léxica ({term})",
     )
+    if not div:
+        return data
+    filtered = _filter_ec_results(data, div)
+    return {**filtered, "results": filtered["results"][:max(1, min(200, page_size))]}
 
 
 def boolean_search(query: str, source_id: str, limit: int) -> dict[str, Any]:
@@ -453,8 +505,9 @@ def boolean_search(query: str, source_id: str, limit: int) -> dict[str, Any]:
 
 def paragraphs(source_id: str, after_id: int, limit: int) -> list[dict[str, Any]]:
     """Parágrafos de uma obra na ordem do corpus (id, paragraph, title, text), a partir do id seguinte a `after_id`."""
+    actual_id = EC if str(source_id).lower() in (EC_WV, EC_AUTHORS) else source_id
     data = _check(
-        _session.get(_url("/api/lexical/paragraphs"), params={"sourceIds": source_id, "afterId": max(0, int(after_id)),
+        _session.get(_url("/api/lexical/paragraphs"), params={"sourceIds": actual_id, "afterId": max(0, int(after_id)),
                                                                "limit": int(limit)}, timeout=HTTP_TIMEOUT),
         f"parágrafos de {source_id}",
     )
@@ -496,18 +549,23 @@ def semantic_overview(
     source_ids: list[str] | None = None,
     exclude_lexical: bool = True,
     vector: np.ndarray | None = None,
+    *,
+    ignore_base_calibration: bool = True,
 ) -> dict[str, Any]:
     """Com `vector` (ADR 0004, fase 2) a consulta não é vetorizada nem expandida no MainServer: o `term` só serve
     ao filtro léxico e ao reordenamento. Os resultados trazem `lexical_row` (o row da busca léxica)."""
-    payload = {
+    mapped_sources = list(dict.fromkeys(
+        EC if str(s).lower() in (EC_WV, EC_AUTHORS) else s for s in (source_ids or [])
+    ))
+    payload: dict[str, Any] = {
         "term": term,
         "limit": int(limit),
-        "minScore": float(min_score),
-        "ignoreBaseCalibration": True,
+        "minScore": (float(min_score) if ignore_base_calibration or (min_score is not None and float(min_score) > 0) else None),
+        "ignoreBaseCalibration": bool(ignore_base_calibration),
         "excludeLexicalDuplicates": exclude_lexical,
         "useRagContext": use_rag,
         "vectorStoreIds": [VECTOR_STORE_ID] if use_rag else [],
-        "sourceIds": list(source_ids or []),  # vazio = corpus inteiro
+        "sourceIds": mapped_sources,  # vazio = corpus inteiro
     }
     # Modelo/esforço da expansão da consulta (RAG) — o mesmo escolhido nos Ajustes.
     if context_model:
@@ -518,7 +576,7 @@ def semantic_overview(
         payload["vector"] = encode_vector(vector)
         payload["useRagContext"] = False
         payload["vectorStoreIds"] = []
-    mode = _decisions_cache.get()
+    mode = _normalize_cache_mode(_decisions_cache.get())
     cache_key = {"_kind": "semantic_overview", **payload}
     if mode == "use":
         hit = _json_cache_get(cache_key)
@@ -541,20 +599,41 @@ def _f16(b64: str) -> np.ndarray:
     return np.frombuffer(base64.b64decode(b64), dtype="<f2").astype(np.float32)
 
 
+def _actual_sem_source(src: str) -> str:
+    s = str(src).strip().lower()
+    return EC if s in (EC_WV, EC_AUTHORS) else s
+
+
 def vectors(items: list[tuple[str, int]], row_base: Literal["lexical", "semantic"] = "lexical"
             ) -> dict[tuple[str, int], np.ndarray | None]:
     """ADR 0004, fase 2: o vetor de cada parágrafo (obra, row) — a média normalizada dos seus pedaços no índice
     semântico, sem chamada à OpenAI. `row_base="lexical"`: os rows da busca léxica (o MainServer converte); os da
-    semântica (`row` do resultado) com `"semantic"`. Parágrafo sem vetor → None. Cache local por parágrafo."""
+    semântica (`row` do resultado) com `"semantic"`. Parágrafo sem vetor → None. Cache local em lote por parágrafo,
+    traduzindo divisões virtuais da Enciclopédia (`ec_wv`/`ec_authors` → `ec`)."""
     out: dict[tuple[str, int], np.ndarray | None] = {}
-    mode = _decisions_cache.get()
+    if not items:
+        return out
+    mode = _normalize_cache_mode(_decisions_cache.get())
+    req_pairs = list(dict.fromkeys((str(s).lower(), int(r)) for s, r in items))
+    actual_to_orig: dict[tuple[str, int], list[tuple[str, int]]] = {}
+    for orig_src, row in req_pairs:
+        actual_to_orig.setdefault((_actual_sem_source(orig_src), row), []).append((orig_src, row))
+
+    actual_pairs = list(actual_to_orig.keys())
+    cache_payloads = [{"_kind": "semantic_vector", "s": s, "r": r, "b": row_base} for s, r in actual_pairs]
+    cached_by_idx = _json_cache_get_many(cache_payloads) if mode == "use" else {}
+
     want: list[tuple[str, int]] = []
-    for src, row in dict.fromkeys((str(s).lower(), int(r)) for s, r in items):
-        hit = _json_cache_get({"_kind": "semantic_vector", "s": src, "r": row, "b": row_base}) if mode == "use" else None
+    for idx, pair in enumerate(actual_pairs):
+        hit = cached_by_idx.get(idx)
         if hit is not None:
-            out[(src, row)] = _f16(hit["v"]) if hit.get("v") else None
+            vec = _f16(hit["v"]) if hit.get("v") else None
+            for orig in actual_to_orig[pair]:
+                out[orig] = vec
         else:
-            want.append((src, row))
+            want.append(pair)
+
+    to_store: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for i in range(0, len(want), SEM_VECTORS_BATCH):
         part = want[i:i + SEM_VECTORS_BATCH]
         data = _check(
@@ -562,26 +641,36 @@ def vectors(items: list[tuple[str, int]], row_base: Literal["lexical", "semantic
                 "items": [{"sourceId": s, "row": r} for s, r in part], "rowBase": row_base}),
             "vetores dos parágrafos",
         )
-        for (src, row), got in zip(part, data.get("items") or []):
+        for (act_src, row), got in zip(part, data.get("items") or []):
             v = got.get("vector")
-            out[(src, row)] = _f16(v) if v else None
+            vec = _f16(v) if v else None
+            for orig in actual_to_orig[(act_src, row)]:
+                out[orig] = vec
             if mode != "off" and (v or "sem vetor" in str(got.get("error") or "")):
-                _json_cache_put({"_kind": "semantic_vector", "s": src, "r": row, "b": row_base}, {"v": v})
+                to_store.append(({"_kind": "semantic_vector", "s": act_src, "r": row, "b": row_base}, {"v": v}))
+    if to_store:
+        _json_cache_put_many(to_store)
     return out
 
 
 def embed(texts: list[str]) -> list[np.ndarray]:
     """ADR 0004, fase 2: o vetor de textos curtos (centro do conceito, frases de escopo) com o modelo do índice.
-    Cache local por texto."""
-    mode = _decisions_cache.get()
+    Cache local em lote por texto."""
+    if not texts:
+        return []
+    mode = _normalize_cache_mode(_decisions_cache.get())
+    uniq_texts = list(dict.fromkeys(str(x).strip() for x in texts))
+    cache_payloads = [{"_kind": "semantic_embed", "t": t} for t in uniq_texts]
+    cached_by_idx = _json_cache_get_many(cache_payloads) if mode == "use" else {}
     got: dict[str, np.ndarray] = {}
     want: list[str] = []
-    for t in dict.fromkeys(str(x).strip() for x in texts):
-        hit = _json_cache_get({"_kind": "semantic_embed", "t": t}) if mode == "use" else None
-        if hit is not None:
+    for idx, t in enumerate(uniq_texts):
+        hit = cached_by_idx.get(idx)
+        if hit is not None and hit.get("v"):
             got[t] = _f16(hit["v"])
         else:
             want.append(t)
+    to_store: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for i in range(0, len(want), SEM_EMBED_BATCH):
         part = want[i:i + SEM_EMBED_BATCH]
         data = _check(_session.post(_url("/api/semantic/embed"), json={"texts": part}, timeout=HTTP_TIMEOUT),
@@ -589,7 +678,9 @@ def embed(texts: list[str]) -> list[np.ndarray]:
         for t, v in zip(part, data.get("vectors") or []):
             got[t] = _f16(v)
             if mode != "off":
-                _json_cache_put({"_kind": "semantic_embed", "t": t}, {"v": v})
+                to_store.append(({"_kind": "semantic_embed", "t": t}, {"v": v}))
+    if to_store:
+        _json_cache_put_many(to_store)
     return [got[str(x).strip()] for x in texts]
 
 
@@ -716,7 +807,7 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
     deadline = min(start + timeout, _decision_deadline.get())
     stage = _decision_stage.get()
     late_sink = _late_decision_sink.get()
-    mode = _decisions_cache.get()
+    mode = _normalize_cache_mode(_decisions_cache.get())
     model = _decisions_model() if mode != "off" else DECISIONS_MODEL
     passages = passages or {}
 
@@ -1009,7 +1100,7 @@ CacheMode = Literal["use", "refresh", "off"]
 
 
 def _llm_cache_key(payload: dict[str, Any]) -> str:
-    key_src = {k: v for k, v in payload.items() if k not in ("timeout", "app")}
+    key_src = {k: v for k, v in payload.items() if k not in ("timeout", "app", "promptCacheKey")}
     return hashlib.sha256(json.dumps(key_src, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
 
@@ -1121,15 +1212,55 @@ def _json_cache_get(payload: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def _json_cache_get_many(payloads: list[dict[str, Any]]) -> dict[int, dict[str, Any]]:
+    """Lê vários itens de `llm_cache` em uma única consulta SQLite por lote (até 500 parâmetros)."""
+    if not payloads:
+        return {}
+    keys = [_llm_cache_key(p) for p in payloads]
+    oldest = time.time() - LLM_CACHE_TTL_DAYS * 86400
+    by_key: dict[str, dict[str, Any]] = {}
+    try:
+        con = _dcache()
+        uniq = list(dict.fromkeys(keys))
+        for i in range(0, len(uniq), 500):
+            part = uniq[i:i + 500]
+            rows = con.execute(
+                f"SELECT key, value FROM llm_cache WHERE ts >= ? AND key IN ({','.join('?' * len(part))})",
+                [oldest, *part],
+            ).fetchall()
+            for k, v in rows:
+                by_key[k] = json.loads(v)
+    except (sqlite3.Error, OSError, ValueError):
+        return {}
+    return {idx: by_key[k] for idx, k in enumerate(keys) if k in by_key}
+
+
 def _json_cache_put(payload: dict[str, Any], val: dict[str, Any]) -> None:
-    key = _llm_cache_key(payload)
+    _json_cache_put_many([(payload, val)])
+
+
+def _json_cache_put_many(entries: list[tuple[dict[str, Any], dict[str, Any]]]) -> None:
+    """Grava vários itens em `llm_cache` numa única transação `executemany`."""
+    if not entries:
+        return
+    now = time.time()
+    rows = [(_llm_cache_key(p), json.dumps(v, ensure_ascii=False), now) for p, v in entries]
     try:
         con = _dcache()
         with _dcache_write_lock, con:
-            con.execute("INSERT OR REPLACE INTO llm_cache (key, value, ts) VALUES (?, ?, ?)",
-                        (key, json.dumps(val, ensure_ascii=False), time.time()))
+            con.executemany("INSERT OR REPLACE INTO llm_cache (key, value, ts) VALUES (?, ?, ?)", rows)
     except (sqlite3.Error, OSError):  # cache é só economia: falha ao gravar não afeta a resposta
         log.warning("Cache do LLM: falha ao gravar", exc_info=True)
+
+
+HEDGE_BY_EFFORT: dict[str, float | None] = {
+    "none": 25.0,
+    "minimal": 25.0,
+    "low": HEDGE_LLM_AFTER,
+    "medium": 85.0,
+    "high": None,
+}
+_DEFAULT_HEDGE = -1.0
 
 
 def llm(
@@ -1146,9 +1277,10 @@ def llm(
     web_documents: dict[str, list[str]] | None = None,
     response_schema: dict[str, Any] | None = None,
     trace: list[dict[str, Any]] | None = None,
-    hedge_after: float | None = HEDGE_LLM_AFTER,
+    hedge_after: float | None = _DEFAULT_HEDGE,
     cache: CacheMode = "use",
     timeout: int = LLM_TIMEOUT,
+    prompt_cache_key: str | None = None,
 ) -> str:
     """Chama o LLM do MainServer. Se `trace` for dado, anexa o modelo/esforço que o servidor
     efetivamente usou (pode diferir do pedido se houver política ou rebaixamento de cota), os tokens
@@ -1159,6 +1291,7 @@ def llm(
     keep = getattr(trace, "keep", None)  # o verso do card (auditoria): o pedido inteiro, guardado à parte
     if keep is not None:
         keep(system, user, model, effort)
+    effective_hedge = HEDGE_BY_EFFORT.get(effort, HEDGE_LLM_AFTER) if hedge_after == _DEFAULT_HEDGE else hedge_after
     payload: dict[str, Any] = {
         "model": model,
         "systemPrompt": system,
@@ -1168,6 +1301,8 @@ def llm(
         "app": "deepresearch",
         "timeout": timeout,
     }
+    if prompt_cache_key:
+        payload["promptCacheKey"] = str(prompt_cache_key)[:64]
     if rag or vector_store:  # `vector_store`: um id (vs_…) ou rótulo explícito no lugar do padrão
         payload["vectorStores"] = [vector_store or VECTOR_STORE_LABEL]
         payload["vectorMaxResults"] = 8
@@ -1175,7 +1310,7 @@ def llm(
         payload["tools"] = tools
         # sem cópia (hedging): com ferramenta a chamada demora por natureza (a busca na web leva 1–2 min) e a cópia
         # pagaria de novo os tokens e as buscas (Interdisciplinar, medido em 18/11: quase toda chamada passava dos 35 s)
-        hedge_after = None
+        effective_hedge = None
     if max_output_tokens:
         payload["maxOutputTokens"] = max_output_tokens
     if response_schema:
@@ -1238,7 +1373,7 @@ def llm(
         return data
 
     check_cancelled()
-    data = _hedged(call, hedge_after, f"LLM ({model})", started=started)
+    data = _hedged(call, effective_hedge, f"LLM ({model})", started=started)
     if web_documents is not None:
         web_documents.update(_web_documents(data))
     downgraded = bool((data.get("rateLimit") or {}).get("modelDowngraded"))
