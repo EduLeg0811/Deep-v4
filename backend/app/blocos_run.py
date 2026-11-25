@@ -143,24 +143,13 @@ def run_ficha(term: str, sense: str, trechos: list[dict[str, Any]], ids: list[st
               relacionais: list[str] | None = None, lentes: dict[str, str] | None = None,
               *, cache: str = "use", etapa2_cap: int | None = None) -> dict[str, Any]:
     """As duas etapas e o resumo. Os trechos saem com a referência de hoje (`_ref`) e as respostas da ficha. A 1ª etapa
-    pontua os blocos `relacionais` pedidos (a base deles; 1.6.003) e reaproveita a relevância da Entrada quando já
-    avaliada sem penalidade de foco (E2); a 2ª classifica os demais blocos do plano (`ids`)."""
+    avalia relevância na régua própria (`REL_LEVELS`, 0–4) e pontua os blocos `relacionais` pedidos (a base deles;
+    1.6.003); a 2ª classifica os demais blocos do plano (`ids`) com seleção estratificada (E1)."""
     t0 = time.perf_counter()
     plain_rows = [{k: v for k, v in t.items() if k != "_ref"} for t in trechos]
     relac = {t["n"]: rs for t in trechos if (rs := fc.relacionais_do_trecho(t["_ref"].get("layer"), relacionais or []))}
-    reused_rel: dict[Any, float] = {}
-    for t in trechos:
-        ref = t.get("_ref") or {}
-        if (ref.get("ratingStatus") == "avaliado" and not ref.get("hasRaw")
-                and not ref.get("pinned") and isinstance(ref.get("nota"), (int, float))):
-            reused_rel[t["n"]] = round(min(4.0, max(0.0, float(ref["nota"]) * 0.4)), 2)
     s1 = fc.ficha(term, sense, plain_rows, por_req=16, blocos=False, relac=relac, lentes=lentes,
-                  definicao=False, entrada_estavel=True, sem_rel=set(reused_rel))
-    for n, r_val in reused_rel.items():
-        slot = s1["fichas"].setdefault(n, {"rel": r_val, "def": None})
-        if slot.get("rel") is None:
-            slot["rel"] = r_val
-    s1["stats"]["reaproveitadosEntrada"] = len(reused_rel)
+                  definicao=False, entrada_estavel=True)
     rel = {n: f.get("rel") for n, f in s1["fichas"].items()}
     nota_by_n = {t["n"]: float((t.get("_ref") or {}).get("nota") or 0.0) for t in trechos}
     vai = [t for t in plain_rows if (rel.get(t["n"]) or 0) >= REL_MIN]

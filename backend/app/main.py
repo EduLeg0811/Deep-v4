@@ -89,6 +89,11 @@ if BOT_ENABLED:
     app.include_router(_bot_router)
     pipeline.AFTER_DONE.append(_ingest_ontology)
 
+from .tec import ingest_after_done as _ingest_tec, router as _tec_router  # noqa: E402
+
+app.include_router(_tec_router)
+pipeline.AFTER_DONE.append(_ingest_tec)
+
 
 # Id de pesquisa validado na rota: nada de "..\" chegando a caminhos de arquivo.
 JobId = Annotated[str, Path(pattern=pipeline.JOB_ID_PATTERN)]
@@ -496,6 +501,13 @@ def clear_history() -> dict[str, Any]:
             ontology.clear_all()
         except Exception:  # noqa: BLE001
             log.warning("Ontologia Viva: falha ao limpar após apagar histórico", exc_info=True)
+    if out.get("deleted"):
+        try:
+            from .tec import clear_all as _clear_tec
+
+            _clear_tec()
+        except Exception:  # noqa: BLE001
+            log.warning("Catálogo TEC: falha ao limpar após apagar histórico", exc_info=True)
     return out
 
 
@@ -514,6 +526,13 @@ def delete(job_id: JobId) -> dict[str, Any]:
             ontology.remove_research(job_id)
         except Exception:  # noqa: BLE001
             log.warning("Ontologia Viva: falha ao remover %s", job_id, exc_info=True)
+    if ok:
+        try:
+            from .tec import remove_research as _remove_tec
+
+            _remove_tec(job_id)
+        except Exception:  # noqa: BLE001
+            log.warning("Catálogo TEC: falha ao remover %s", job_id, exc_info=True)
     return {"ok": ok}
 
 
@@ -624,6 +643,7 @@ def blocos_gerar(job_id: JobId, payload: BlocosRequest) -> dict[str, Any]:
             _ingest_ontology(job_id)
         except Exception:  # noqa: BLE001
             log.warning("Ontologia Viva: falha ao reindexar após gerar blocos em %s", job_id, exc_info=True)
+    _ingest_tec(job_id)
     if res.get("docx"):
         try:
             _refresh_outputs(job_id, data, reload=True)

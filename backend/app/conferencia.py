@@ -17,6 +17,7 @@ Tudo numa só rodada de perguntas por etapa, com o custo em `result.conferencia[
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections import Counter
 from typing import Any
@@ -64,6 +65,21 @@ def _ask(inp: str, qs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         return {}
 
 
+_ORPHAN_CONNECTOR = re.compile(
+    r"^(?:por isso|assim|portanto|dessa forma|desse modo|nesse contexto|além disso|com isso|logo)\s*,\s*",
+    re.IGNORECASE,
+)
+
+
+def _clean_orphan_connector(original: str, checked: str) -> str:
+    """Remove conector anafórico órfão no início da frase quando a sentença anterior foi amputada na conferência."""
+    if checked != original:
+        cleaned = _ORPHAN_CONNECTOR.sub("", checked, count=1).strip()
+        if cleaned:
+            return cleaned
+    return checked
+
+
 def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) -> dict[str, Any]:
     rows = [(b, it) for b in ids for it in store[b]["itens"]]
     summaries = [(b, store[b]["sintese"]) for b in ids if store[b].get("sintese")]
@@ -82,7 +98,7 @@ def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) ->
         verdicts = checked["claims"]
         if checked["text"]:
             removed += len(set(item.get("citacoes") or []) - set(checked["citations"]))
-            item["texto"] = normalize_cite_punctuation(checked["text"])
+            item["texto"] = normalize_cite_punctuation(_clean_orphan_connector(item["texto"], checked["text"]))
             item["citacoes"] = checked["citations"]
             item["sustentacao"] = "conferida" if set(verdicts) == {"integral"} else "parcial"
             kept[b].append(item)
@@ -288,7 +304,7 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
     cat = "\n".join(f"- {b.id}: {b.responde} {b.fronteira}" for b in BLOCOS)
     inp = CONF_INPUT.replace("{termo}", term).replace("{catalogo}", cat)
     reg: dict[str, Any] = {"blocos": len(alvo)}
-    with ms.decision_stage("conferencia", budget=60):
+    with ms.decision_stage("conferencia", budget=90):
         reg["sustentacao"] = sustentacao(store, alvo, texts)
         alvo = _conteudo(store, ids)
         eligible: list[tuple[str, str, dict[str, Any]]] = []

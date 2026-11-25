@@ -199,33 +199,41 @@ def _extract(batch: list[dict], *, term: str, sense: str, tec: bool, settings: d
     proposal = []
     reasons: Counter[str] = Counter()
     rejected_tec: list[dict[str, Any]] = []
+    rec_by_id = {rec["id"]: rec for rec in batch}
+    has_sense = bool(sense and sense.strip() and sense.strip().lower() != "acepção não informada")
     for rec in batch:
         for it in by_id[rec["id"]]:
             name, link, excerpt = (it[k].strip() for k in ("nome", "vinculo", "excerto"))
-            if not (name and link and excerpt and name in excerpt and excerpt in rec["text"]):
+            if not (name and link and excerpt and name.lower() in excerpt.lower() and excerpt in rec["text"]):
                 reasons["excerto_ou_nome_nao_literal"] += 1
                 continue
             labels = [entry for entry in it.get("tec") or [] if entry["funcao"] in FUNCTIONS
                       and entry["excerto"] and entry["excerto"] in rec["text"]]
             procedure = it["procedimento"].strip()
-            claim = f"A técnica {name}, em relação à entrada {term} ({sense}), {link}"
+            sense_part = f" ({sense})" if has_sense else ""
+            claim = f"A técnica {name}, em relação a {term}{sense_part}, {link}"
             if procedure:
                 claim += f". Procedimento: {procedure}"
             proposal.append((rec["id"], claim, {**it, "nome": name, "vinculo": link, "excerto": excerpt,
                                                 "procedimento": procedure, "tec": labels,
                                                 "nomesEquivalentes": [
                 alias for alias in it.get("nomesEquivalentes") or []
-                if alias["nome"] and alias["nome"] != name and alias["nome"] in alias["excerto"]
-                and name in alias["excerto"] and alias["excerto"] in rec["text"]
+                if alias["nome"] and alias["nome"] != name and alias["nome"].lower() in alias["excerto"].lower()
+                and name.lower() in alias["excerto"].lower() and alias["excerto"] in rec["text"]
             ]}))
-    texts = {f"T{i}": it["excerto"] for i, (_cid, _claim, it) in enumerate(proposal, 1)}
+    # Confere sustentação contra o parágrafo completo `rec["text"]` (o excerto literal já foi validado acima).
+    texts = {f"T{i}": rec_by_id[cid]["text"] for i, (cid, _claim, _it) in enumerate(proposal, 1)}
     checks = evidence.check_texts([(claim, [ref]) for (_cid, claim, _it), ref in zip(proposal, texts)],
                                   texts, implicit=True, whole=True, stage="inventario.sustentacao")
     if any(set(c["claims"]) & {"indisponivel", "recusado"} for c in checks):
         raise ValueError("Verificação indisponível para parte do lote")
     by_id = {rec["id"]: [] for rec in batch}
     for (cid, _claim, it), check in zip(proposal, checks):
-        if check["text"]:
+        verdicts = set(check["claims"])
+        if check["text"] or (
+            verdicts & {"parcial", "incerto"}
+            and not (verdicts & {"contradicao", "sem_evidencia", "indisponivel", "recusado"})
+        ):
             by_id[cid].append(it)
         else:
             reasons.update(check["claims"])
@@ -302,7 +310,7 @@ def advance(
     fingerprint = _digest(json.dumps(fp_parts, ensure_ascii=False))
     inventarios = res.setdefault("inventarios", {})
     inv = inventarios.get(term)
-    if inv and inv.get("fingerprint") != fingerprint:
+    if inv and (restart or inv.get("fingerprint") != fingerprint):
         if not restart:
             raise InventoryIdentityConflict(
                 f"O inventário existente de «{term}» tem identidade diferente (acepção, escopo, revisão ou versão TEC). "

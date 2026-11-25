@@ -195,6 +195,8 @@ Regras:
   Mantenha a numeração ou os nomes da fonte e não generalize o propósito a partir de um único exemplo.
   Resuma a ação principal de cada etapa e omita detalhes secundários ou frases truncadas na fonte.
   Descreva ações narradas em primeira pessoa com «a pessoa», sem atribuir gênero ou autoria que o trecho não explicita.
+- No bloco `paratecnologia`, não fragmente uma lista de exemplos triviais ou minudências de um mesmo trecho [T#]
+  em vários itens separados; sintetize-os em no máximo 1 ou 2 procedimentos práticos.
 - Diga qual é o vínculo do conceito estudado com a entidade, e em que direção ele se dá. Distinga identidade,
   finalidade, parte ou etapa, instrumento e condição. A presença no mesmo trecho não demonstra relação.
 - No bloco `definologia`, responda explicitamente à pergunta «o que é o conceito nesta acepção?». Inclua apenas

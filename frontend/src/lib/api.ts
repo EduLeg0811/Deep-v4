@@ -1,6 +1,6 @@
 import type { Arranjos, Bloco, BotBenchmarkStatus, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
-import type { CorpusIntegrity, ResearchComparison, TechniqueInventory } from "./types";
+import type { CorpusIntegrity, ResearchComparison, TecCoverageItem, TecOccurrenceItem, TecStats, TecTechniqueDetail, TecTechniqueSummary, TechniqueInventory } from "./types";
 import { registerFormDisplay } from "./forms";
 import type { Triage } from "../components/porteira/concept";
 
@@ -169,6 +169,28 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ term, tec, restart, scope }),
     }).then((r) => json<{ inventory: TechniqueInventory; citations: Citation[] }>(r)),
+  tecStats: () => fetch("/api/tec/stats").then((r) => json<TecStats>(r)),
+  tecRebuild: () => fetch("/api/tec/rebuild", { method: "POST" }).then((r) => json<{ ok: boolean; stats: TecStats; functions: string[] }>(r)),
+  tecTechniques: (q = "", funcao = "") => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set("q", q.trim());
+    if (funcao.trim()) params.set("funcao", funcao.trim());
+    const qs = params.toString();
+    return fetch(qs ? `/api/tec/techniques?${qs}` : "/api/tec/techniques")
+      .then((r) => json<{ items: TecTechniqueSummary[]; functions: string[] }>(r));
+  },
+  tecTechnique: (techKey: string) =>
+    fetch(`/api/tec/techniques/${encodeURIComponent(techKey)}`).then((r) => json<TecTechniqueDetail>(r)),
+  tecOccurrences: (funcao = "", q = "", estado = "") => {
+    const params = new URLSearchParams();
+    if (funcao.trim()) params.set("funcao", funcao.trim());
+    if (q.trim()) params.set("q", q.trim());
+    if (estado.trim()) params.set("estado", estado.trim());
+    const qs = params.toString();
+    return fetch(qs ? `/api/tec/occurrences?${qs}` : "/api/tec/occurrences")
+      .then((r) => json<{ items: TecOccurrenceItem[] }>(r));
+  },
+  tecCoverage: () => fetch("/api/tec/coverage").then((r) => json<{ items: TecCoverageItem[] }>(r)),
   /** ADR 0004, fase 6c: os blocos de um conceito redigidos sob demanda (e as sínteses refeitas). */
   gerarBlocos: (id: string, term: string, blocos: string[]) =>
     fetch(`/api/research/${id}/blocos`, {

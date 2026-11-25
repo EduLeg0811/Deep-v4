@@ -211,7 +211,7 @@ def _score(ans: dict[str, Any], top: int) -> float | None:
     return float(s) if isinstance(s, (int, float)) and 0 <= s <= top else None
 
 
-@ms.decision_stage("ficha", budget=30)
+@ms.decision_stage("ficha", budget=60)
 def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: int = 5, k_vet: int | None = K_VET,
           vecs: np.ndarray | None = None, timeout: float = 30, workers: int = 8, blocos: bool = True,
           relac: dict[Any, list[str]] | None = None, lentes: dict[str, str] | None = None,

@@ -18,6 +18,7 @@ import { usePorteira } from "./lib/usePorteira";
 import type { BotSessionSummary, BotSettings, GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
 
 const CorpusClustersView = lazy(() => import("./components/CorpusClustersView").then((m) => ({ default: m.CorpusClustersView })));
+const TecCatalogView = lazy(() => import("./components/tec/TecCatalogView").then((m) => ({ default: m.TecCatalogView })));
 const SettingsPanel = lazy(() => import("./components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
 const BotSettingsPanel = lazy(() => import("./components/bot/BotSettingsPanel").then((m) => ({ default: m.BotSettingsPanel })));
 const OpenBotView = lazy(() => import("./components/bot/OpenBotView").then((m) => ({ default: m.OpenBotView })));
@@ -489,7 +490,7 @@ export default function App() {
           </button>
         )}
 
-        {(current || (botView && options?.features?.bot)) && sideTab !== "corpus" && (
+        {(current || (botView && options?.features?.bot)) && sideTab !== "corpus" && sideTab !== "tec" && (
           <ViewToolbar widthLevel={widthLevel} maxLevel={WIDTH_CLASSES.length - 1}
             onCycleWidth={() => setWidth((widthLevel + 1) % WIDTH_CLASSES.length)} typo={typo} onTypo={setTypo} />
         )}
@@ -500,6 +501,20 @@ export default function App() {
             <ErrorBoundary label="o Mapa do Corpus">
               <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando mapa do corpus…</p>}>
                 <CorpusClustersView key="corpus-clusters" sources={options?.sources ?? []} onBack={() => setSideTab("pesquisas")} />
+              </Suspense>
+            </ErrorBoundary>
+          ) : sideTab === "tec" ? (
+            <ErrorBoundary label="o Catálogo Global TEC">
+              <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando Catálogo Global TEC…</p>}>
+                <TecCatalogView
+                  key="tec-catalog"
+                  onBack={() => setSideTab("pesquisas")}
+                  onOpenResearch={(id) => {
+                    setSideTab("pesquisas");
+                    setBotView(false);
+                    void open(id);
+                  }}
+                />
               </Suspense>
             </ErrorBoundary>
           ) : botView && options?.features?.bot ? (

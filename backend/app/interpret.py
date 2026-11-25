@@ -20,7 +20,7 @@ from .textutil import is_boolean, norm
 log = logging.getLogger("deepresearch.interpret")
 
 MODEL, EFFORT = role_model({}, "leitura")
-DEADLINE = 12.0  # s: a porteira não espera a leitura além disso
+DEADLINE = 20.0  # s: a porteira não espera a leitura além disso
 MAX_CONCEPTS = 6
 MAX_QUESTION_CONCEPTS = 4
 MAX_QUESTIONS = 4

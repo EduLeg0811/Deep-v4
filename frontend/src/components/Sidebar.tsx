@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { BookMarked, BookOpenText, GitBranch, History, Layers, Loader2, MessageSquareText, Moon, Palette, PanelLeftClose, Plus, RotateCcw, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
+import { BookMarked, BookOpenCheck, BookOpenText, GitBranch, History, Layers, Loader2, MessageSquareText, Moon, Palette, PanelLeftClose, Plus, RotateCcw, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { summarizeTelemetry } from "../lib/telemetry";
 import type { BotSessionSummary, HistoryItem, RuntimeMetrics } from "../lib/types";
@@ -12,7 +12,7 @@ function when(iso: string) {
     " · " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
-export type SidebarTab = "pesquisas" | "ajustes" | "corpus";
+export type SidebarTab = "pesquisas" | "ajustes" | "corpus" | "tec";
 type HistoryFilter = "all" | "research" | "bot";
 
 type ClearResult = { deleted: number; failed: number; running: number };
@@ -203,6 +203,18 @@ export function Sidebar({
                   Voltar ao histórico
                 </button>
               </div>
+            ) : tab === "tec" ? (
+              <div className="mx-3 rounded-2xl border border-line bg-surface p-3 text-xs leading-relaxed text-muted">
+                <p className="font-medium text-ink">Catálogo Global TEC</p>
+                <p className="mt-1">Base sistêmica de técnicas agregada de todas as pesquisas concluídas, aberta no painel principal.</p>
+                <button
+                  type="button"
+                  onClick={() => onTab("pesquisas")}
+                  className="mt-2.5 w-full rounded-xl border border-line bg-paper px-2.5 py-1.5 font-medium text-ink hover:bg-line/50"
+                >
+                  Voltar ao histórico
+                </button>
+              </div>
             ) : (
             <nav className="px-2 pb-3">
               {botEnabled && openBots.length > 0 && (
@@ -355,6 +367,19 @@ export function Sidebar({
               aria-label="Mapa de Continuidade do Corpus"
             >
               <GitBranch size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onTab(tab === "tec" ? "pesquisas" : "tec")}
+              aria-pressed={tab === "tec"}
+              className={cx(
+                "rounded-lg p-1.5 transition-colors hover:bg-line/60 hover:text-ink",
+                tab === "tec" && "bg-clay-soft text-clay",
+              )}
+              title="Catálogo Global TEC — Base Sistêmica de Técnicas"
+              aria-label="Catálogo Global TEC"
+            >
+              <BookOpenCheck size={14} />
             </button>
             <a
               href="/anatomia/index.html"

@@ -1,5 +1,6 @@
 import type { ChoiceTab } from "./tabs";
 import type { CardUsage } from "./audit";
+export type * from "./types/tec";
 export type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
 export type JobStatus = "running" | "done" | "error" | "cancelled";
 export type GraphWatchState = "building" | number | "error" | null;

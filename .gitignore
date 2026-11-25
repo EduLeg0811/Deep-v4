@@ -31,4 +31,5 @@ data/thesaurus_spelling.json
 # conversas locais, logs de benchmark e ontologia viva do Modo BOT (dados do usuário, não código)
 data/chats/
 data/ontology*.sqlite3*
+data/tec_catalog*.sqlite3*
 data/bot_benchmark_log.jsonl
