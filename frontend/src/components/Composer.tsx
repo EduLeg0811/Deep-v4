@@ -1,7 +1,7 @@
-import { ArrowUp, BookOpen, Library, MessageSquareText, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ArrowUp, BookOpen, MessageSquareText, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Settings } from "../lib/types";
-import { menuSources, NO_SOURCES, SHOW_HOME_EXTRAS } from "../lib/config";
+import { menuSources, NO_SOURCES, SHOW_HOME_EXTRAS, sourceAbbr } from "../lib/config";
 import { sourceTone, toneVars } from "../lib/tones";
 import { cx } from "./ui";
 
@@ -87,11 +87,11 @@ export function Composer({
   return (
     <div className="w-full">
       {onEntryMode && (
-        <div className="mb-3.5 flex justify-center">
+        <div className="mb-6 flex justify-center">
           <div
             role="tablist"
             aria-label="Modo de trabalho"
-            className="inline-flex items-center gap-1 rounded-2xl border border-line bg-sidebar/80 p-1 shadow-xs"
+            className="inline-flex items-center gap-7 border-b border-line/55 px-1"
           >
             {modes.map(({ id, icon: Icon }) => {
               const active = mode === id;
@@ -104,14 +104,21 @@ export function Composer({
                   title={MODE_META[id].hint}
                   onClick={() => onEntryMode(id)}
                   className={cx(
-                    "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[12.5px] font-medium transition-all",
+                    "relative inline-flex items-center gap-1.5 pb-2.5 text-[13px] transition-colors",
                     active
-                      ? "bg-surface text-ink shadow-xs ring-1 ring-line/80"
-                      : "text-muted hover:text-ink",
+                      ? "font-medium text-ink"
+                      : "text-muted hover:text-ink-soft",
                   )}
                 >
-                  <Icon size={14} className={active ? "text-clay" : "opacity-75"} />
+                  <Icon size={14} className={cx("transition-colors", active ? "text-clay" : "opacity-65")} />
                   <span>{MODE_META[id].label}</span>
+                  <span
+                    aria-hidden="true"
+                    className={cx(
+                      "pointer-events-none absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-clay transition-all duration-200",
+                      active ? "scale-x-100 opacity-100" : "scale-x-50 opacity-0",
+                    )}
+                  />
                 </button>
               );
             })}
@@ -159,31 +166,59 @@ export function Composer({
       </div>
 
       {noneSelected && (
-        <button type="button" onClick={onOpenSettings}
-          className="mx-auto mt-4 flex items-center gap-2 text-[11.5px] text-[var(--tone-rose-fg)] hover:underline">
-          <Library size={15} strokeWidth={1.6} /> Nenhuma obra selecionada — abrir ajustes
-        </button>
-      )}
-      {used.length > 0 && (
-        <div className="mt-4 flex justify-center">
+        <div className="mt-6 flex justify-center">
           <button
             type="button"
             onClick={onOpenSettings}
-            title="Clique para ajustar as fontes no menu Ajustes"
-            className="group inline-flex max-w-2xl items-start justify-center gap-2 text-center text-[12px] leading-relaxed text-muted transition-colors hover:text-ink"
+            className="group inline-flex items-center gap-2 text-[11.5px] font-medium text-[var(--tone-rose-fg)] transition-colors hover:underline"
           >
-            <Library size={14} strokeWidth={1.7} className="mt-[3px] shrink-0 text-clay/85 transition-transform group-hover:scale-105" />
-            <span>
-              {allUsed
-                ? <span className="font-medium text-ink-soft">Todas {used.length} fontes</span>
-                : used.map((s) => s.label).join(" · ")}
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--tone-rose-fg)]/10 transition-transform group-hover:scale-105">
+              <BooksIcon className="size-3.5" />
             </span>
+            <span>Nenhuma obra selecionada — abrir ajustes</span>
+          </button>
+        </div>
+      )}
+      {used.length > 0 && (
+        <div className="mt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            title={
+              !allUsed && used.length <= 10
+                ? `${used.map((s) => s.label).join(" · ")} — clique para ajustar no menu Ajustes`
+                : "Clique para ajustar as fontes no menu Ajustes"
+            }
+            className="group inline-flex max-w-2xl items-center justify-center gap-2 text-center text-[10px] leading-snug tracking-[0.03em] text-muted transition-colors hover:text-ink"
+          >
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-clay/12 text-clay transition-all group-hover:scale-105 group-hover:bg-clay group-hover:text-white group-hover:shadow-xs">
+              <BooksIcon className="size-3.5" />
+            </span>
+            {allUsed ? (
+              <span className="font-medium text-ink-soft">Todas {used.length} fontes</span>
+            ) : used.length <= 10 ? (
+              <span className="inline-flex flex-wrap items-center justify-center gap-y-0.5">
+                {used.map((s, i) => (
+                  <span key={s.indexId} className="inline-flex items-center">
+                    {i > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="mx-2 inline-block size-[5px] rounded-full bg-clay/55"
+                      />
+                    )}
+                    <span>{sourceAbbr(s.indexId, s.label)}</span>
+                  </span>
+                ))}
+              </span>
+            ) : (
+              <span className="font-medium text-ink-soft">{used.length} fontes selecionadas</span>
+            )}
           </button>
         </div>
       )}
 
       {mode === "bot" && botCompareLabel && (
-        <div className="mt-2 flex justify-center">
+        <div className="mt-3 flex justify-center">
           <button
             type="button"
             onClick={onOpenSettings}
@@ -196,33 +231,58 @@ export function Composer({
       )}
 
       {SHOW_HOME_EXTRAS && (<>
-      <div className="mt-2.5 flex justify-center">
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] text-muted transition-colors hover:bg-line/50 hover:text-ink"
-          title="Abrir ajustes na barra lateral"
-        >
-          <SlidersHorizontal size={12} />
-          {settings.model} · {settings.lexicalPerSource} trechos por busca
-          {settings.sources.length > 0 && ` · ${settings.sources.length} obras`}
-        </button>
-      </div>
-
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        {SUGGESTIONS.map((s, i) => (
+        <div className="mt-2.5 flex justify-center">
           <button
-            key={s}
-            onClick={() => onSubmit(s)}
-            disabled={busy || noneSelected}
-            style={toneVars(sourceTone(i))}
-            className="rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-3 py-1 text-[13px] text-[var(--tone)] transition-transform hover:-translate-y-0.5"
+            type="button"
+            onClick={onOpenSettings}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] text-muted transition-colors hover:bg-line/50 hover:text-ink"
+            title="Abrir ajustes na barra lateral"
           >
-            {s}
+            <SlidersHorizontal size={12} />
+            {settings.model} · {settings.lexicalPerSource} trechos por busca
+            {settings.sources.length > 0 && ` · ${settings.sources.length} obras`}
           </button>
-        ))}
-      </div>
+        </div>
+
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          {SUGGESTIONS.map((s, i) => (
+            <button
+              key={s}
+              onClick={() => onSubmit(s)}
+              disabled={busy || noneSelected}
+              style={toneVars(sourceTone(i))}
+              className="rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-3 py-1 text-[13px] text-[var(--tone)] transition-transform hover:-translate-y-0.5"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
       </>)}
     </div>
+  );
+}
+
+/** Ícone moderno de livros em duotone para destacar o seletor de fontes. */
+function BooksIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <rect x="2.75" y="4.5" width="4.4" height="15.5" rx="1.15" fill="currentColor" fillOpacity="0.16" />
+      <path d="M2.75 8.5h4.4" />
+      <rect x="8.85" y="3.25" width="4.4" height="16.75" rx="1.15" fill="currentColor" fillOpacity="0.1" />
+      <path d="M8.85 16h4.4" />
+      <g transform="rotate(-12 14.6 5)">
+        <rect x="14.6" y="5" width="4.3" height="15" rx="1.15" fill="currentColor" fillOpacity="0.22" />
+        <path d="M14.6 9h4.3" />
+      </g>
+    </svg>
   );
 }

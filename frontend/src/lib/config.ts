@@ -69,5 +69,33 @@ export function shortSourceLabel(label: string): string {
   return SHORT_SOURCE_LABELS[foldChars(label).trim()] ?? label;
 }
 
+/** Siglas canônicas das obras do corpus (chave: `indexId` em minúsculas) para exibições compactas e reuso. */
+export const SOURCE_ABBR: Record<string, string> = {
+  "200teat": "200T",
+  "700exp": "700EXP",
+  ccg: "CCG",
+  dac: "DAC",
+  hsp: "HSP",
+  hsr: "HSR",
+  lo: "LO",
+  dupla: "MDE",
+  proexis: "MP",
+  tnp: "MT",
+  mini_arlindo: "MiniArl",
+  proj: "PROJ",
+  proj1986: "PROJ1986",
+  quest: "QUEST",
+  temas: "TEMAS",
+  zefiro: "ZFR",
+  ec: "EC-ALL",
+  ec_authors: "EC-AUT",
+  ec_wv: "EC-WV",
+};
+
+/** Devolve a sigla da obra pelo `indexId` (ou `fallback`/próprio `indexId` se não estiver mapeada). */
+export function sourceAbbr(indexId: string, fallback?: string): string {
+  return SOURCE_ABBR[indexId.toLowerCase()] ?? fallback ?? indexId;
+}
+
 /** Chave do modo dos Ajustes (Básico/Avançado) no navegador. */
 export const SETTINGS_MODE_KEY = "dr.settingsMode";

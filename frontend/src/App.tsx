@@ -496,217 +496,217 @@ export default function App() {
         )}
 
         <FieldModels.Provider value={fieldModels}>
-        <AnimatePresence mode="wait">
-          {sideTab === "corpus" ? (
-            <ErrorBoundary label="o Mapa do Corpus">
-              <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando mapa do corpus…</p>}>
-                <CorpusClustersView key="corpus-clusters" sources={options?.sources ?? []} onBack={() => setSideTab("pesquisas")} />
-              </Suspense>
-            </ErrorBoundary>
-          ) : sideTab === "tec" ? (
-            <ErrorBoundary label="o Catálogo Global TEC">
-              <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando Catálogo Global TEC…</p>}>
-                <TecCatalogView
-                  key="tec-catalog"
-                  onBack={() => setSideTab("pesquisas")}
-                  onOpenResearch={(id) => {
-                    setSideTab("pesquisas");
-                    setBotView(false);
-                    void open(id);
+          <AnimatePresence mode="wait">
+            {sideTab === "corpus" ? (
+              <ErrorBoundary label="o Mapa do Corpus">
+                <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando mapa do corpus…</p>}>
+                  <CorpusClustersView key="corpus-clusters" sources={options?.sources ?? []} onBack={() => setSideTab("pesquisas")} />
+                </Suspense>
+              </ErrorBoundary>
+            ) : sideTab === "tec" ? (
+              <ErrorBoundary label="o Catálogo Global TEC">
+                <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando Catálogo Global TEC…</p>}>
+                  <TecCatalogView
+                    key="tec-catalog"
+                    onBack={() => setSideTab("pesquisas")}
+                    onOpenResearch={(id) => {
+                      setSideTab("pesquisas");
+                      setBotView(false);
+                      void open(id);
+                    }}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            ) : botView && options?.features?.bot ? (
+              <ErrorBoundary label="o BOT Ontológico">
+                <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando BOT Ontológico…</p>}>
+                  <OpenBotView
+                    key="open-bot"
+                    sources={botSettings.sources ?? DEFAULT_BOT_SETTINGS.sources!}
+                    allSources={options?.sources ?? []}
+                    botSettings={botSettings}
+                    onBotSettings={setBotSettings}
+                    history={history}
+                    typo={typo}
+                    widthClass={WIDTH_CLASSES[widthLevel]}
+                    canPin={wide}
+                    sessionId={activeBotId}
+                    initialQuestion={pendingBotQuestion}
+                    onInitialQuestionConsumed={() => setPendingBotQuestion(null)}
+                    onSessionChange={(id) => { setActiveBotId(id); refreshBotSessions(); }}
+                    onDeepResearch={(term) => {
+                      setBotView(false);
+                      setHomeMode("deep");
+                      setResearchMode("deep");
+                      void start(term);
+                    }}
+                    onBack={() => { setBotView(false); setActiveBotId(null); }}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            ) : field ? (
+              <FieldChoice key={`field-${field.seq}`} term={field.term} sources={field.sources} cache={settings.llmCache !== false}
+                familyMax={settings.familyMax} onPick={pickField} onCancel={cancelChoice} />
+            ) : match ? (
+              <TermMatch key="match" typed={match.typed} presence={match.presence} options={match.options} ai={match.ai}
+                models={match.models} failed={match.failed} onPick={pickMatch} onCancel={cancelChoice} />
+            ) : choice ? (
+              <TermChoice key="choice" typed={choice.typed} options={choice.options} typedFirst={choice.typedFirst} typedReason={choice.typedReason} multi={choice.multi} cohesion={choice.cohesion} joined={choice.joined} plan={choice.plan} presence={choice.presence} preview={preview} onPick={pickTerm}
+                readMissed={choice.readMissed} onRetry={() => start(choice.typed)}
+                askField={(settings.termScope ?? "ask") === "ask"} sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false}
+                familyMax={settings.familyMax} onPlan={(a) => pickPlan(false, a)} onPlanAll={(a) => pickPlan(true, a)} onCancel={cancelChoice} />
+            ) : !current ? (
+              <motion.div
+                key="home"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.3 }}
+                className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-6 py-16"
+              >
+                <div className="mb-40 text-center">
+                  <div className="mx-auto mb-6 flex w-fit items-center gap-1.5">
+                    {["clay", "amber", "sage", "sky", "lav", "rose"].map((t, i) => (
+                      <motion.span
+                        key={t}
+                        className="size-2.5 rounded-full"
+                        style={{ background: `var(--tone-${t}-fg)` }}
+                        animate={{ y: [0, -5, 0], opacity: [0.55, 1, 0.55] }}
+                        transition={{ duration: 2.4, repeat: Infinity, delay: i * 0.18 }}
+                      />
+                    ))}
+                  </div>
+                  <h1 className="font-serif text-[2.6rem] leading-tight font-medium tracking-tight">
+                    {greeting()}, pesquisador.
+                  </h1>
+                  <p className="mt-3 text-[15px] text-muted">
+                    {homeMode === "bot"
+                      ? "Converse ao vivo com o corpus da Conscienciologia, com citações verificadas."
+                      : homeMode === "corpus"
+                        ? "Busque ocorrências literais ou semânticas diretamente nas obras selecionadas."
+                        : "Qual tema da Conscienciologia vamos investigar a fundo hoje?"}
+                  </p>
+                </div>
+                <Composer
+                  settings={settings}
+                  sources={options?.sources ?? []}
+                  advanced={advancedMode}
+                  showSourcesHint={!sourcesTouched}
+                  entryMode={homeMode}
+                  botEnabled={Boolean(options?.features?.bot)}
+                  botCompareLabel={
+                    botSettings.compareEnabled
+                      ? `Comparação A/B ativa · ${botSettings.compareModel} · ${botSettings.compareVectorStore === "default" ? "CONS_LIBRARY" : "Sem Vector Store"}`
+                      : null
+                  }
+                  onEntryMode={(m) => {
+                    setHomeMode(m);
+                    if (m === "corpus" || m === "deep") {
+                      clearForOpen();
+                      setResearchMode(m);
+                      setSourcesTouched(false);
+                    }
                   }}
-                />
-              </Suspense>
-            </ErrorBoundary>
-          ) : botView && options?.features?.bot ? (
-            <ErrorBoundary label="o BOT Ontológico">
-              <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando BOT Ontológico…</p>}>
-                <OpenBotView
-                  key="open-bot"
-                  sources={botSettings.sources ?? DEFAULT_BOT_SETTINGS.sources!}
-                  allSources={options?.sources ?? []}
-                  botSettings={botSettings}
-                  onBotSettings={setBotSettings}
-                  history={history}
-                  typo={typo}
-                  widthClass={WIDTH_CLASSES[widthLevel]}
-                  canPin={wide}
-                  sessionId={activeBotId}
-                  initialQuestion={pendingBotQuestion}
-                  onInitialQuestionConsumed={() => setPendingBotQuestion(null)}
-                  onSessionChange={(id) => { setActiveBotId(id); refreshBotSessions(); }}
-                  onDeepResearch={(term) => {
-                    setBotView(false);
-                    setHomeMode("deep");
-                    setResearchMode("deep");
+                  onSubmit={(term) => {
+                    if (homeMode === "bot" && options?.features?.bot) {
+                      setActiveBotId(null);
+                      setPendingBotQuestion(term);
+                      setBotView(true);
+                      return;
+                    }
                     void start(term);
                   }}
-                  onBack={() => { setBotView(false); setActiveBotId(null); }}
+                  busy={checking}
+                  onOpenSettings={() => {
+                    setCollapsed(false);
+                    setSideTab("ajustes");
+                  }}
                 />
-              </Suspense>
-            </ErrorBoundary>
-          ) : field ? (
-            <FieldChoice key={`field-${field.seq}`} term={field.term} sources={field.sources} cache={settings.llmCache !== false}
-              familyMax={settings.familyMax} onPick={pickField} onCancel={cancelChoice} />
-          ) : match ? (
-            <TermMatch key="match" typed={match.typed} presence={match.presence} options={match.options} ai={match.ai}
-              models={match.models} failed={match.failed} onPick={pickMatch} onCancel={cancelChoice} />
-          ) : choice ? (
-            <TermChoice key="choice" typed={choice.typed} options={choice.options} typedFirst={choice.typedFirst} typedReason={choice.typedReason} multi={choice.multi} cohesion={choice.cohesion} joined={choice.joined} plan={choice.plan} presence={choice.presence} preview={preview} onPick={pickTerm}
-              readMissed={choice.readMissed} onRetry={() => start(choice.typed)}
-              askField={(settings.termScope ?? "ask") === "ask"} sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false}
-              familyMax={settings.familyMax} onPlan={(a) => pickPlan(false, a)} onPlanAll={(a) => pickPlan(true, a)} onCancel={cancelChoice} />
-          ) : !current ? (
-            <motion.div
-              key="home"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.3 }}
-              className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-6 py-16"
-            >
-              <div className="mb-8 text-center">
-                <div className="mx-auto mb-5 flex w-fit items-center gap-1.5">
-                  {["clay", "amber", "sage", "sky", "lav", "rose"].map((t, i) => (
-                    <motion.span
-                      key={t}
-                      className="size-2.5 rounded-full"
-                      style={{ background: `var(--tone-${t}-fg)` }}
-                      animate={{ y: [0, -5, 0], opacity: [0.55, 1, 0.55] }}
-                      transition={{ duration: 2.4, repeat: Infinity, delay: i * 0.18 }}
-                    />
-                  ))}
-                </div>
-                <h1 className="font-serif text-[2.6rem] leading-tight font-medium tracking-tight">
-                  {greeting()}, pesquisador.
-                </h1>
-                <p className="mt-2 text-[15px] text-muted">
-                  {homeMode === "bot"
-                    ? "Converse ao vivo com o corpus da Conscienciologia, com citações verificadas."
-                    : homeMode === "corpus"
-                      ? "Busque ocorrências literais ou semânticas diretamente nas obras selecionadas."
-                      : "Qual tema da Conscienciologia vamos investigar a fundo hoje?"}
-                </p>
-              </div>
-              <Composer
-                settings={settings}
-                sources={options?.sources ?? []}
-                advanced={advancedMode}
-                showSourcesHint={!sourcesTouched}
-                entryMode={homeMode}
-                botEnabled={Boolean(options?.features?.bot)}
-                botCompareLabel={
-                  botSettings.compareEnabled
-                    ? `Comparação A/B ativa · ${botSettings.compareModel} · ${botSettings.compareVectorStore === "default" ? "CONS_LIBRARY" : "Sem Vector Store"}`
-                    : null
-                }
-                onEntryMode={(m) => {
-                  setHomeMode(m);
-                  if (m === "corpus" || m === "deep") {
-                    clearForOpen();
-                    setResearchMode(m);
-                    setSourcesTouched(false);
-                  }
-                }}
-                onSubmit={(term) => {
-                  if (homeMode === "bot" && options?.features?.bot) {
-                    setActiveBotId(null);
-                    setPendingBotQuestion(term);
-                    setBotView(true);
-                    return;
-                  }
-                  void start(term);
-                }}
-                busy={checking}
-                onOpenSettings={() => {
-                  setCollapsed(false);
-                  setSideTab("ajustes");
-                }}
-              />
-              {checking && (
-                <p role="status" className="mt-3 flex items-center justify-center gap-2 text-[12.5px] text-muted">
-                  <Loader2 size={13} className="animate-spin" /> Consultando o glossário e os sinônimos do corpus…
-                </p>
-              )}
-              {SHOW_HOME_EXTRAS && <div className="mt-10 grid gap-3 text-[13px] sm:grid-cols-3">
-                {[
-                  { t: "sky", h: "Busca léxica", p: "Todos os parágrafos com o termo literal, por obra, com metadados." },
-                  { t: "lav", h: "Compreensão", p: "Síntese do sentido técnico a partir das evidências do corpus." },
-                  { t: "amber", h: "Caderno Word", p: "Relatório completo no template, pronto para estudo." },
-                ].map((c) => (
-                  <div key={c.h} className="rounded-2xl border border-line bg-surface/60 px-4 py-3">
-                    <div className="mb-0.5 font-medium" style={{ color: `var(--tone-${c.t}-fg)` }}>{c.h}</div>
-                    <div className="text-muted">{c.p}</div>
-                  </div>
-                ))}
-              </div>}
-              {reconnecting && <p role="status" className="text-sm text-muted">Reconectando ao servidor…</p>}
-              {error && <ErrorBox msg={error} />}
-            </motion.div>
-          ) : (
-            <motion.div
-              key={current.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              className={cx("mx-auto px-6 pt-14 pb-10 transition-[max-width] duration-300 lg:px-10", WIDTH_CLASSES[widthLevel])}
-            >
-              {correction && current.term === correction.term && (
-                <p className="mb-5 text-center text-[12.5px] text-muted">
-                  {correction.kind === "glossary" ? "Termo escolhido na porteira no lugar de" : "Grafia corrigida a partir de"} “<span className="italic text-ink/80">{correction.original}</span>”
-                  {correction.reason ? ` (${correction.reason.replace(/\.$/, "")})` : ""}
-                  <span className="mx-2 text-muted/40">•</span>
-                  <button
-                    type="button"
-                    onClick={() => start(correction.original, true)}
-                    className="underline decoration-muted/40 underline-offset-2 transition-colors hover:text-ink"
-                  >
-                    Pesquisar “{correction.original}” como digitado
-                  </button>
-                </p>
-              )}
-              {!current.archive && (current.status === "error" || current.status === "cancelled") && (
-                <div className="mb-8">
-                  {current.status === "error" && current.interrupted ? (
-                    <InterruptedBox
-                      msg={current.error ?? "Pesquisa interrompida pelo reinício do servidor (checkpoint salvo até a última etapa concluída)."}
-                      resuming={resuming}
-                      onResume={resumeInterrupted}
-                    />
-                  ) : current.status === "error" ? (
-                    <ErrorBox msg={current.error ?? "Falha na pesquisa."} />
-                  ) : null}
-                  {current.status === "cancelled" && <ErrorBox msg="Pesquisa cancelada." />}
-                </div>
-              )}
-              <ErrorBoundary resetKey={current.id} label="a pesquisa">
-                {current.archive ? (
-                  <article className="mx-auto max-w-3xl space-y-6">
-                    <h1 className="text-2xl font-semibold text-ink">{current.term}</h1>
-                    <p className="text-sm text-muted">Pesquisa arquivada · somente leitura</p>
-                    <div className="flex flex-wrap gap-4 text-sm">
-                      <a className="underline" href={`/api/research/${current.id}/archive`}>Baixar resultado original</a>
-                      {current.archive.docx && <a className="underline" href={`/api/research/${current.id}/docx`}>Baixar Caderno</a>}
-                    </div>
-                    {current.archive.sections.map(({ title, text }, i) => (
-                      <section key={i} className="space-y-2">
-                        <h2 className="text-lg font-semibold text-ink">{title}</h2>
-                        <Markdown>{text}</Markdown>
-                      </section>
-                    ))}
-                  </article>
-                ) : (
-                  <Results research={current} typo={typo} viewMode={settings.viewMode} onResearch={start} onResearchAll={startAll}
-                    allSources={options?.sources ?? []} graphState={graphState} prices={options?.prices}
-                    botEnabled={Boolean(options?.features?.bot)}
-                    onSaved={(id) => api.get(id).then((r) => setCurrent((c) => c?.id === id ? r : c))} />
+                {checking && (
+                  <p role="status" className="mt-3 flex items-center justify-center gap-2 text-[12.5px] text-muted">
+                    <Loader2 size={13} className="animate-spin" /> Consultando o glossário e os sinônimos do corpus…
+                  </p>
                 )}
-              </ErrorBoundary>
-              {reconnecting && <p role="status" className="text-sm text-muted">Reconectando ao servidor…</p>}
-              {error && <ErrorBox msg={error} />}
-            </motion.div>
-          )}
-        </AnimatePresence>
+                {SHOW_HOME_EXTRAS && <div className="mt-10 grid gap-3 text-[13px] sm:grid-cols-3">
+                  {[
+                    { t: "sky", h: "Busca léxica", p: "Todos os parágrafos com o termo literal, por obra, com metadados." },
+                    { t: "lav", h: "Compreensão", p: "Síntese do sentido técnico a partir das evidências do corpus." },
+                    { t: "amber", h: "Caderno Word", p: "Relatório completo no template, pronto para estudo." },
+                  ].map((c) => (
+                    <div key={c.h} className="rounded-2xl border border-line bg-surface/60 px-4 py-3">
+                      <div className="mb-0.5 font-medium" style={{ color: `var(--tone-${c.t}-fg)` }}>{c.h}</div>
+                      <div className="text-muted">{c.p}</div>
+                    </div>
+                  ))}
+                </div>}
+                {reconnecting && <p role="status" className="text-sm text-muted">Reconectando ao servidor…</p>}
+                {error && <ErrorBox msg={error} />}
+              </motion.div>
+            ) : (
+              <motion.div
+                key={current.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3 }}
+                className={cx("mx-auto px-6 pt-14 pb-10 transition-[max-width] duration-300 lg:px-10", WIDTH_CLASSES[widthLevel])}
+              >
+                {correction && current.term === correction.term && (
+                  <p className="mb-5 text-center text-[12.5px] text-muted">
+                    {correction.kind === "glossary" ? "Termo escolhido na porteira no lugar de" : "Grafia corrigida a partir de"} “<span className="italic text-ink/80">{correction.original}</span>”
+                    {correction.reason ? ` (${correction.reason.replace(/\.$/, "")})` : ""}
+                    <span className="mx-2 text-muted/40">•</span>
+                    <button
+                      type="button"
+                      onClick={() => start(correction.original, true)}
+                      className="underline decoration-muted/40 underline-offset-2 transition-colors hover:text-ink"
+                    >
+                      Pesquisar “{correction.original}” como digitado
+                    </button>
+                  </p>
+                )}
+                {!current.archive && (current.status === "error" || current.status === "cancelled") && (
+                  <div className="mb-8">
+                    {current.status === "error" && current.interrupted ? (
+                      <InterruptedBox
+                        msg={current.error ?? "Pesquisa interrompida pelo reinício do servidor (checkpoint salvo até a última etapa concluída)."}
+                        resuming={resuming}
+                        onResume={resumeInterrupted}
+                      />
+                    ) : current.status === "error" ? (
+                      <ErrorBox msg={current.error ?? "Falha na pesquisa."} />
+                    ) : null}
+                    {current.status === "cancelled" && <ErrorBox msg="Pesquisa cancelada." />}
+                  </div>
+                )}
+                <ErrorBoundary resetKey={current.id} label="a pesquisa">
+                  {current.archive ? (
+                    <article className="mx-auto max-w-3xl space-y-6">
+                      <h1 className="text-2xl font-semibold text-ink">{current.term}</h1>
+                      <p className="text-sm text-muted">Pesquisa arquivada · somente leitura</p>
+                      <div className="flex flex-wrap gap-4 text-sm">
+                        <a className="underline" href={`/api/research/${current.id}/archive`}>Baixar resultado original</a>
+                        {current.archive.docx && <a className="underline" href={`/api/research/${current.id}/docx`}>Baixar Caderno</a>}
+                      </div>
+                      {current.archive.sections.map(({ title, text }, i) => (
+                        <section key={i} className="space-y-2">
+                          <h2 className="text-lg font-semibold text-ink">{title}</h2>
+                          <Markdown>{text}</Markdown>
+                        </section>
+                      ))}
+                    </article>
+                  ) : (
+                    <Results research={current} typo={typo} viewMode={settings.viewMode} onResearch={start} onResearchAll={startAll}
+                      allSources={options?.sources ?? []} graphState={graphState} prices={options?.prices}
+                      botEnabled={Boolean(options?.features?.bot)}
+                      onSaved={(id) => api.get(id).then((r) => setCurrent((c) => c?.id === id ? r : c))} />
+                  )}
+                </ErrorBoundary>
+                {reconnecting && <p role="status" className="text-sm text-muted">Reconectando ao servidor…</p>}
+                {error && <ErrorBox msg={error} />}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </FieldModels.Provider>
       </main>
 
