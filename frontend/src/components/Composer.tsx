@@ -1,4 +1,4 @@
-import { ArrowUp, BookOpen, Braces, Library, MessageSquareText, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { ArrowUp, BookOpen, Library, MessageSquareText, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Settings } from "../lib/types";
 import { menuSources, NO_SOURCES, SHOW_HOME_EXTRAS } from "../lib/config";
@@ -34,7 +34,6 @@ export function Composer({
   busy,
   sources = [],
   advanced = false,
-  onLexicalQuery,
   entryMode,
   onEntryMode,
   botEnabled = false,
@@ -50,8 +49,6 @@ export function Composer({
   advanced?: boolean;
   /** Aviso "selecione os livros no menu Ajustes": some depois que o usuário mexe na seleção. */
   showSourcesHint?: boolean;
-  /** Expressão léxica (modo Avançado, busca léxica ou híbrida): substitui a consulta pelo termo na próxima pesquisa. */
-  onLexicalQuery?: (q: string) => void;
   /** Modo unificado de entrada na tela inicial (Deep Research | Busca Corpus | BOT Ontológico). */
   entryMode?: EntryMode;
   onEntryMode?: (mode: EntryMode) => void;
@@ -69,9 +66,6 @@ export function Composer({
   const noneSelected = settings.sources.includes(NO_SOURCES);
   const [term, setTerm] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  const lexQuery = settings.lexicalQuery ?? "";
-  const canLex = mode !== "bot" && advanced && !!onLexicalQuery && settings.searchType !== "semantic";
-  const [lexOpen, setLexOpen] = useState(!!lexQuery.trim());
   useEffect(() => inputRef.current?.focus(), [mode]);
 
   const submit = () => {
@@ -163,31 +157,6 @@ export function Composer({
           )}
         </button>
       </div>
-
-      {canLex && (lexOpen ? (
-        <div className="mx-auto mt-2.5 flex max-w-xl items-center gap-2 rounded-xl border border-line bg-paper/70 py-1 pr-1 pl-3">
-          <Braces size={13} className="shrink-0 text-[var(--tone-sky-fg)]" />
-          <input
-            value={lexQuery}
-            onChange={(e) => onLexicalQuery?.(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
-            aria-label="Expressão léxica"
-            title="Opcional: a busca léxica usa esta expressão no lugar do termo (só nesta pesquisa)."
-            placeholder='Expressão léxica: AND · OR · NOT · "frase" · curinga*'
-            className="h-7 w-full bg-transparent font-mono text-[12px] text-ink outline-none placeholder:font-sans placeholder:text-muted/60"
-          />
-          <button type="button" title="Tirar a expressão" aria-label="Tirar a expressão léxica"
-            onClick={() => { onLexicalQuery?.(""); setLexOpen(false); }}
-            className="grid size-6 shrink-0 place-items-center rounded-lg text-muted hover:bg-line/60 hover:text-ink">
-            <X size={13} />
-          </button>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setLexOpen(true)}
-          className="mx-auto mt-2 flex items-center gap-1.5 text-[11.5px] text-muted hover:text-ink">
-          <Braces size={12} /> Expressão léxica
-        </button>
-      ))}
 
       {noneSelected && (
         <button type="button" onClick={onOpenSettings}

@@ -616,7 +616,6 @@ export default function App() {
                   }
                   void start(term);
                 }}
-                onLexicalQuery={(q) => setSettings({ ...settings, lexicalQuery: q })}
                 busy={checking}
                 onOpenSettings={() => {
                   setCollapsed(false);
