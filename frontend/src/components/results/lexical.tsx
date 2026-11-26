@@ -118,7 +118,7 @@ export function Panorama({ sources, zero = [], onPick, title = "Panorama por obr
 /** A chave de um parágrafo da Busca léxica no painel lateral (obra e trecho). */
 export const lexKey = (src: LexicalSource, it: LexicalItem) => `${src.indexId}|${it.id}`;
 
-export function SourceBlock({ src, index, re, open, onToggle, anchor, active, onRead }: {
+export function SourceBlock({ src, index, re, open, onToggle, anchor, active, onRead, extraItems, onLoadMore, loadingMore, exhaustedMore }: {
   src: LexicalSource; index: number; re: RegExp | null; open: boolean; onToggle: () => void;
   /** id do elemento (padrão: `src-<obra>`); os blocos da relação usam outro para não colidir. */
   anchor?: string;
@@ -126,12 +126,23 @@ export function SourceBlock({ src, index, re, open, onToggle, anchor, active, on
   active?: string | null;
   /** Clique num parágrafo: abre-o no painel lateral, com os vizinhos (de novo no mesmo: fecha). */
   onRead?: (key: string | null) => void;
+  /** Parágrafos adicionais carregados sob demanda (paginação real da Busca Corpus). */
+  extraItems?: LexicalItem[];
+  onLoadMore?: () => void;
+  loadingMore?: boolean;
+  exhaustedMore?: boolean;
 }) {
   const tone = sourceTone(index);
   const isLO = src.code === "LO";
   const mode = useViewMode();
   const text = mode === "text", cards = mode === "cards";
-  const { visible, footer } = useReveal(src.items, src.more, src.total);
+  const allReserve = extraItems?.length ? [...(src.more ?? []), ...extraItems] : src.more;
+  const { visible, footer } = useReveal(src.items, allReserve, src.total, onLoadMore ? {
+    onLoadMore,
+    loading: loadingMore,
+    exhausted: exhaustedMore,
+    step: Math.max(src.items.length, 10),
+  } : undefined);
   const headings = visible.map((it) => {
     const arg = it.meta.find((m) => m.key === "argumento")?.value;
     return isLO ? "" : arg ? `${it.title} (${arg})` : it.title;

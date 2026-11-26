@@ -12,9 +12,9 @@ from typing import Any
 
 from .. import acepcao, citations as cit_mod, evidence, mainserver as ms
 from ..config import DEFAULTS, effort_for, role_model, usage_cost
-from .context import SessionContext, build_session_context, excerpt_text, format_excerpts, retrieve_excerpts
+from .context import SessionContext, build_session_context, excerpt_text, format_excerpts, pretty_source_name, retrieve_excerpts
 from .editorial import passage_key
-from .mini_funnel import run_mini_funnel
+from .mini_funnel import BOT_DEFAULT_SOURCES, run_mini_funnel
 from .ontology import SchemaMismatch, query_ontology
 from .prompts import BotStyle, build_system
 from .store import chat_lock, store as chat_store
@@ -29,11 +29,11 @@ _LIST_PREFIX_RE = re.compile(r"^(\s*(?:[-*•]|\d+[.)])\s+)(.*)$")
 
 
 def _presented_text(rec: dict[str, Any]) -> str:
-    """Inclui obra e verbete/título no texto enviado à conferência para que citar a fonte na prosa não seja penalizado."""
+    """Inclui obra legível e verbete/título no texto enviado à conferência para que citar a fonte na prosa não seja penalizado."""
     body = excerpt_text(rec)
     if not body:
         return ""
-    src = str(rec.get("source") or rec.get("indexId") or "").strip()
+    src = pretty_source_name(rec.get("source"), rec.get("indexId"))
     title = str(rec.get("title") or "").strip()
     header = " · ".join(x for x in (src, title) if x)
     return f"({header}) {body}" if header else body
@@ -185,16 +185,71 @@ def _location(rec: dict[str, Any]) -> tuple[str, str, str, str] | None:
 
 
 def _resolve_model(session: dict[str, Any], *, route: str = "analitica", explicit_model: str | None = None) -> tuple[str, str]:
+    default_model, default_effort = role_model({}, "raciocinio")
     if explicit_model:
         model = explicit_model
-    elif route == "simples" and not session.get("model"):
-        model, _ = role_model({}, "secoes")
     else:
-        default_model, _ = role_model({}, "raciocinio")
         model = str(session.get("model") or default_model or DEFAULTS["reasoningModel"])
-    default_effort = "low" if route == "simples" else (role_model({}, "raciocinio")[1] or "low")
-    effort = effort_for(model, str(session.get("effort") or default_effort))
+    effort = effort_for(model, str(session.get("effort") or default_effort or "medium"))
     return model, effort
+
+
+_ORPHAN_START_RE = re.compile(
+    r"^\s*(?:#{1,6}[^\n]*\n+)*"
+    r"(?:Ele|Ela|Eles|Elas|Isso|Isto|Esse|Essa|Est[ea]|O\s+trecho\s+tamb[ée]m|Tamb[ée]m|Al[ée]m\s+disso|"
+    r"Por[ée]m|Contudo|Entretanto|No\s+entanto)\b",
+    re.I,
+)
+
+
+def _needs_editorial_repair(final_text: str, claims: Counter[str], published_count: int) -> bool:
+    """Aciona o reparo editorial apenas quando a remoção de frases deixou indício de início órfão ou perda substancial."""
+    dropped = int(claims.get("sem_evidencia") or 0) + int(claims.get("contradicao") or 0)
+    if dropped <= 0 or published_count <= 0 or not final_text.strip():
+        return False
+    if _ORPHAN_START_RE.search(final_text):
+        return True
+    total = dropped + published_count
+    return dropped >= 2 and (dropped / max(1, total)) >= 0.30
+
+
+_REPAIR_SYSTEM = (
+    "Você é um editor técnico rigoroso da Conscienciologia. Algumas frases sem apoio direto foram removidas de um "
+    "rascunho, podendo ter deixado pronomes órfãos (ex.: «Ele», «O trecho também...») ou transições quebradas. "
+    "Reescreva o texto em português culto, claro e coeso, mantendo ESTRITAMENTE apenas os fatos sustentados pelos "
+    "trechos [T#] listados abaixo e preservando os marcadores [T#] correspondentes. Não acrescente fatos novos."
+)
+
+
+def _repair_partial_answer(
+    question: str,
+    surviving_text: str,
+    excerpts: list[dict[str, Any]],
+    *,
+    model: str,
+    trace: list[dict[str, Any]],
+) -> str:
+    """Reparo editorial rápido para eliminar pronomes órfãos quando a conferência remove frases do rascunho."""
+    user = (
+        f"PERGUNTA ORIGINAL:\n{question}\n\n"
+        f"TRECHOS DISPONÍVEIS:\n{format_excerpts(excerpts)}\n\n"
+        f"TEXTO SOBREVIVENTE PARA REORGANIZAR COM COESÃO:\n{surviving_text}"
+    )
+    try:
+        repaired = ms.llm(
+            _REPAIR_SYSTEM,
+            user,
+            model=model,
+            effort=effort_for(model, "low"),
+            verbosity="medium",
+            rag=False,
+            trace=trace,
+            cache="use",
+        )
+        return str(repaired or "").strip()
+    except Exception:  # noqa: BLE001
+        log.debug("BOT: reparo editorial indisponível; mantendo texto sobrevivente", exc_info=True)
+        return ""
 
 
 def _merge_live_citations(
@@ -247,16 +302,18 @@ def run_turn(
     style: BotStyle | None = None,
     model: str | None = None,
     effort: str | None = None,
+    funnel_cfg: dict[str, Any] | None = None,
     on_status: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     attempts: list[dict[str, Any]] = []
     with chat_lock(chat_id), ms.capture_attempts(attempts):
-        return _run_turn(chat_id, question, style=style, model=model, effort=effort, on_status=on_status,
-                         attempts=attempts)
+        return _run_turn(chat_id, question, style=style, model=model, effort=effort, funnel_cfg=funnel_cfg,
+                         on_status=on_status, attempts=attempts)
 
 
 def _run_turn(
     chat_id: str, question: str, *, style: BotStyle | None, model: str | None, effort: str | None,
+    funnel_cfg: dict[str, Any] | None,
     on_status: Callable[[str], None] | None,
     attempts: list[dict[str, Any]],
 ) -> dict[str, Any]:
@@ -295,7 +352,7 @@ def _run_turn(
     sources_used: list[str] = list(session.get("sources") or [])
     is_open = mode == "open" or not research_ids
     scope_st = {"sources": sources_used} if sources_used else {}
-    allowed = set(acepcao.resolve_scope(scope_st, default_sources=list(DEFAULTS["sources"]))["sources"])
+    allowed = set(acepcao.resolve_scope(scope_st, default_sources=list(BOT_DEFAULT_SOURCES))["sources"])
     live_citations: list[dict[str, Any]] = list(session.get("liveCitations") or [])
 
     if research_ids:
@@ -319,8 +376,21 @@ def _run_turn(
     if is_open:
         if on_status:
             on_status("Lendo consulta, expandindo continuidade e filtrando relevância…")
+        fc = funnel_cfg or {}
+        cand_budget = fc.get("candidateBudget")
+        res_limit = fc.get("resultLimit")
+        if cand_budget is not None and res_limit is not None and int(res_limit) > int(cand_budget):
+            res_limit = int(cand_budget)
         mf = run_mini_funnel(
-            q, session.get("sources") or None, has_history=bool(prior_messages), acepcao=session.get("acepcao"),
+            q,
+            session.get("sources") or None,
+            has_history=bool(prior_messages),
+            acepcao=session.get("acepcao"),
+            lex_limit=fc.get("lexLimit"),
+            sem_limit=fc.get("semLimit"),
+            candidate_budget=cand_budget,
+            result_limit=res_limit,
+            min_relevance=(float(fc["minRelevance"]) / 10.0) if fc.get("minRelevance") is not None else None,
         )
         route = mf["route"]
         concepts = mf["concepts"]
@@ -364,16 +434,17 @@ def _run_turn(
                             or (m.get("evidenceState") in ("respondida", "parcial")
                                 and set(m.get("citations") or []) <= scoped_ids)])
     gloss_block = (
-        "REFERÊNCIA TERMINOLÓGICA DO GLOSSÁRIO (apenas apoio conceitual; cite sempre os trechos [T#]):\n"
+        "REFERÊNCIA TERMINOLÓGICA DO GLOSSÁRIO (apoio conceitual de fundo; se usar informação exclusiva do glossário "
+        "que não consta nos trechos [T#], redija-a em frase própria sem atribuir um [T#] que não a contenha):\n"
         + "\n".join(glossary_notes) + "\n\n"
     ) if glossary_notes else ""
     coverage_block = ""
     if low_coverage:
-        obras_txt = ", ".join(s.upper() for s in sources_used) if sources_used else "selecionadas"
+        obras_txt = ", ".join(pretty_source_name(s, s) for s in sources_used) if sources_used else "selecionadas"
         coverage_block = (
             f"AVISO DE COBERTURA DO ESCOPO: a busca estrita nas obras selecionadas ({obras_txt}) retornou "
             f"apenas {len(excerpts)} trecho(s) diretamente relevante(s). NÃO invente conteúdo fora dos trechos; "
-            "explique claramente o que os trechos disponíveis mostram e sinalize ao usuário que o escopo atual "
+            "explique claramente o que os trechos disponíveis mostram e sinalize brevemente ao usuário que o escopo "
             "trouxe poucos elementos.\n\n"
         )
     user_prompt = (
@@ -403,8 +474,17 @@ def _run_turn(
     final_text, published, cited_ids, evidence_state, claims, removed_count = _verify_bot_draft(
         draft, presented, by_id,
     )
+    # Reparo editorial seletivo: só roda se houve início órfão ou perda substancial de frases factuais
+    if evidence_state == "parcial" and _needs_editorial_repair(final_text, claims, len(published)):
+        if on_status:
+            on_status("Ajustando coesão editorial após conferência…")
+        repaired_draft = _repair_partial_answer(q, final_text, excerpts, model=use_model, trace=trace)
+        if repaired_draft and repaired_draft != draft:
+            r_text, r_pub, r_cited, r_state, r_claims, r_rem = _verify_bot_draft(repaired_draft, presented, by_id)
+            if r_pub and r_text and r_state in ("respondida", "parcial"):
+                final_text, published, cited_ids, evidence_state, claims = r_text, r_pub, r_cited, r_state, r_claims
+                removed_count += r_rem
     notices = {
-        "parcial": "A verificação confirmou apenas parte da resposta.",
         "indisponivel": "A verificação de sustentação está indisponível para esta resposta.",
         "insuficiente": "Os trechos examinados não sustentam uma resposta para esta pergunta.",
     }

@@ -59,6 +59,23 @@ class ClusterBuildRequest(BaseModel):
     rebuild: bool = True
 
 
+class CorpusLexicalMoreRequest(BaseModel):
+    indexId: str = Field(min_length=1, max_length=40)
+    query: str = Field(min_length=1, max_length=300)
+    term: str = Field(default="", max_length=300)
+    ordering: Literal["bm25", "explain", "source_order"] = "bm25"
+    offset: int = Field(default=0, ge=0, le=5000)
+    limit: int = Field(default=20, ge=1, le=200)
+    excludeRows: list[int] = Field(default_factory=list, max_length=5000)
+
+
+class CorpusRefineRequest(BaseModel):
+    searchType: Literal["lexical", "semantic", "hybrid"] | None = None
+    lexicalMatch: Literal["auto", "all", "any", "phrase"] | None = None
+    lexicalStem: bool | None = None
+    ordering: Literal["bm25", "explain", "source_order"] | None = None
+
+
 def build_router() -> APIRouter:
     router = APIRouter()
 
@@ -163,6 +180,119 @@ def build_router() -> APIRouter:
         from . import clusters
 
         return clusters.builder.cancel()
+
+    @router.post("/api/corpus/lexical-more")
+    def corpus_lexical_more(payload: CorpusLexicalMoreRequest) -> dict[str, Any]:
+        """Paginação real sob demanda da Busca Corpus numa obra: busca além da reserva inicial (3×N)."""
+        from . import clusters, steps
+        from .textutil import is_boolean, term_regexes, to_engine_syntax
+
+        q = to_engine_syntax(payload.query.strip())
+        want = min(5000, payload.offset + payload.limit + 40)
+        try:
+            if is_boolean(q):
+                data = ms.boolean_search(q, payload.indexId, want)
+            else:
+                ord_key = "bm25" if payload.ordering == "explain" else payload.ordering
+                data = ms.occurrences(q, payload.indexId, want, ord_key)
+        except ms.MainServerError as exc:
+            raise HTTPException(502, str(exc)) from exc
+        total = int(data.get("totalFound") or 0)
+        seen = set(payload.excludeRows)
+        q_pats = term_regexes(q)
+        label = (payload.term or payload.query).strip()
+        items: list[dict[str, Any]] = []
+        for rank, row in enumerate(data.get("results") or [], start=1):
+            it = steps._lexical_item(row, rank, q_pats)
+            if it["row"] in seen:
+                continue
+            seen.add(it["row"])
+            it["form"] = label
+            items.append(it)
+            if len(items) >= payload.limit:
+                break
+        if items:
+            clusters.enrich_items(payload.indexId, items)
+        loaded = len(payload.excludeRows) + len(items)
+        return {"items": items, "total": total, "hasMore": loaded < total and len(items) > 0}
+
+    @router.post("/api/research/{job_id}/corpus-refine")
+    def corpus_refine(job_id: str, payload: CorpusRefineRequest) -> dict[str, Any]:
+        """Refina filtros da Busca Corpus in-place: só executa léxica ou semântica quando o resultado ainda não existe
+        ou quando um parâmetro léxico mudou, reaproveitando intacto o que já foi buscado."""
+        from .research import ResearchRun
+
+        snapshot = pipeline.load_saved(job_id)
+        if not snapshot:
+            raise HTTPException(404, "Pesquisa não encontrada.")
+        old_st = dict(snapshot.get("settings") or {})
+        if old_st.get("researchMode") != "corpus":
+            raise HTTPException(400, "Refinamento incremental disponível apenas no modo Busca Corpus.")
+        if snapshot.get("status") == "running":
+            raise HTTPException(409, "Aguarde a busca atual terminar.")
+
+        patch = {k: v for k, v in payload.model_dump().items() if v is not None}
+        new_st = {**old_st, **patch}
+        res = dict(snapshot.get("result") or {})
+        lex_existing = res.get("lexical") or {}
+        sem_existing = res.get("semantic") or {}
+        has_lex = bool(lex_existing) and not lex_existing.get("skipped")
+        has_sem = bool(sem_existing) and not sem_existing.get("skipped") and not sem_existing.get("error")
+
+        want_lex = new_st.get("searchType") != "semantic"
+        want_sem = new_st.get("searchType") != "lexical"
+        lex_params_changed = any(new_st.get(k) != old_st.get(k) for k in ("lexicalMatch", "lexicalStem", "ordering"))
+        need_lex = want_lex and (not has_lex or lex_params_changed)
+        need_sem = want_sem and not has_sem
+
+        if need_lex or need_sem:
+            temp_job = pipeline.Job(snapshot["term"], new_st)
+            run = ResearchRun(temp_job)
+            decisions: list[dict[str, Any]] = []
+            ms.track_decisions(decisions)
+            ms.sink_llm(run.trace)
+            run.pool = temp_job.pool = ms.ContextPool(max_workers=12, thread_name_prefix=f"dr-ref-{job_id[-6:]}")
+            try:
+                run.start_context()
+                if need_sem and not need_lex and want_lex and has_lex:
+                    run.lex_sources = list(lex_existing.get("sources") or [])
+                if need_sem:
+                    run.start_semantic()
+                if need_lex:
+                    run.start_lexical()
+                    run.collect_lexical()
+                    res["lexical"] = run.r["lexical"]
+                    res["stats"] = run.r["stats"]
+                    snapshot["query"] = temp_job.query
+                if need_sem:
+                    run.start_semantic_finish()
+                    run.collect_semantic()
+                    res["semantic"] = run.r["semantic"]
+                    if run.r.get("glossary") and not (res.get("glossary") or {}).get("found"):
+                        res["glossary"] = run.r["glossary"]
+                run.ctx_future.result()
+            finally:
+                run.pool.shutdown(wait=False)
+
+            step_by_id = {s["id"]: s for s in temp_job.steps}
+            steps = list(snapshot.get("steps") or [])
+            for sid, updated in (("lexica", need_lex), ("semantica", need_sem)):
+                if updated and sid in step_by_id:
+                    replaced = False
+                    for idx, st_row in enumerate(steps):
+                        if st_row.get("id") == sid:
+                            steps[idx] = step_by_id[sid]
+                            replaced = True
+                            break
+                    if not replaced:
+                        steps.append(step_by_id[sid])
+            snapshot["steps"] = steps
+
+        snapshot["settings"] = new_st
+        snapshot["result"] = res
+        with pipeline.research_lock(job_id):
+            pipeline.research_store().save(job_id, snapshot)
+        return snapshot
 
     @router.get("/api/glossary/review")
     def glossary_review() -> dict[str, Any]:

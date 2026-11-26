@@ -358,7 +358,7 @@ class LexicalSteps:
             data = ms.occurrences(q, src["indexId"], wide, "bm25" if self.explain else self.ordering)
         total = int(data.get("totalFound") or 0)
         whole = total <= self.fetch_n
-        if total > self.ai_pool_n and self.ai_pool_n < self.ai_pool_want:
+        if not self.corpus_only and total > self.ai_pool_n and self.ai_pool_n < self.ai_pool_want:
             with self.feed_lock:
                 self.capped.append(_pretty_label(src["label"]))
         if searched:  # a busca do termo (um conceito só): os parágrafos vão ao Sentido pelo corpus antes da nota

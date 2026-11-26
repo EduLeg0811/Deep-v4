@@ -37,7 +37,6 @@ export function Composer({
   entryMode,
   onEntryMode,
   botEnabled = false,
-  botCompareLabel,
 }: {
   settings: Settings;
   onSubmit: (term: string) => void;
@@ -53,8 +52,6 @@ export function Composer({
   entryMode?: EntryMode;
   onEntryMode?: (mode: EntryMode) => void;
   botEnabled?: boolean;
-  /** Aviso sutil exibido no modo BOT quando a comparação A/B está ligada nos Ajustes. */
-  botCompareLabel?: string | null;
 }) {
   const mode: EntryMode = entryMode ?? (settings.researchMode === "corpus" ? "corpus" : "deep");
   const meta = MODE_META[mode];
@@ -135,7 +132,7 @@ export function Composer({
           onKeyDown={(e) => e.key === "Enter" && submit()}
           aria-label={meta.label}
           placeholder={meta.placeholder}
-          className="w-full bg-transparent py-1.5 font-serif text-[19px] text-ink outline-none placeholder:text-muted/70"
+          className="w-full bg-transparent py-1.5 font-serif text-[19px] text-ink outline-none placeholder:text-[15px] placeholder:text-muted/60"
         />
         <button
           type="button"
@@ -172,10 +169,10 @@ export function Composer({
             onClick={onOpenSettings}
             className="group inline-flex items-center gap-2 text-[11.5px] font-medium text-[var(--tone-rose-fg)] transition-colors hover:underline"
           >
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--tone-rose-fg)]/10 transition-transform group-hover:scale-105">
-              <BooksIcon className="size-3.5" />
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg transition-transform group-hover:scale-105 group-hover:bg-clay/10 group-hover:text-clay">
+              <BooksIcon className="size-4" />
             </span>
-            <span>Nenhuma obra selecionada — abrir ajustes</span>
+            <span>Nenhuma obra selecionada • Abrir ajustes</span>
           </button>
         </div>
       )}
@@ -191,8 +188,8 @@ export function Composer({
             }
             className="group inline-flex max-w-2xl items-center justify-center gap-2 text-center text-[10px] leading-snug tracking-[0.03em] text-muted transition-colors hover:text-ink"
           >
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-clay/12 text-clay transition-all group-hover:scale-105 group-hover:bg-clay group-hover:text-white group-hover:shadow-xs">
-              <BooksIcon className="size-3.5" />
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-transparent text-clay transition-all group-hover:scale-105 group-hover:bg-clay/10 group-hover:text-clay group-hover:shadow-xs">
+              <BooksIcon className="size-4" />
             </span>
             {allUsed ? (
               <span className="font-medium text-ink-soft">Todas {used.length} fontes</span>
@@ -213,19 +210,6 @@ export function Composer({
             ) : (
               <span className="font-medium text-ink-soft">{used.length} fontes selecionadas</span>
             )}
-          </button>
-        </div>
-      )}
-
-      {mode === "bot" && botCompareLabel && (
-        <div className="mt-3 flex justify-center">
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            title="Comparação A/B habilitada — clique para configurar nos Ajustes"
-            className="text-[11.5px] font-medium text-[var(--tone-indigo-fg)] opacity-85 transition-opacity hover:opacity-100"
-          >
-            {botCompareLabel}
           </button>
         </div>
       )}

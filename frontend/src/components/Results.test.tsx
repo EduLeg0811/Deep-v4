@@ -58,4 +58,33 @@ describe("Definição do glossário na Busca Corpus", () => {
     expect(renderCorpus("semantic", true)).toContain("Usada na busca vetorial");
     expect(renderCorpus("semantic")).not.toContain("Usada na busca vetorial");
   });
+
+  it("usa textos coerentes sem mencionar filtro da IA na aba Semântica e exibe barra de refinamento e promoção", () => {
+    const research: Research = {
+      id: "busca-corpus-ui",
+      term: "proéxis",
+      query: "proéxis",
+      status: "done",
+      createdAt: "2026-11-21T09:00:00-03:00",
+      finishedAt: "2026-11-21T09:00:01-03:00",
+      error: null,
+      version: 1,
+      settings: { ...CORPUS_SETTINGS, searchType: "semantic" },
+      steps: [],
+      result: { modules: {}, semantic: { items: [] } },
+    };
+    const html = renderToStaticMarkup(
+      <Results
+        research={research}
+        onRefineCorpus={() => undefined}
+        onDeepResearch={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
+    expect(html).toContain("semelhança vetorial");
+    expect(html).not.toContain("filtrados pela IA");
+    expect(html).toContain("Aprofundar no Deep Research");
+    expect(html).toContain("Exportar Word / MEGACONS");
+    expect(html).toContain("Refinar busca no corpus");
+  });
 });

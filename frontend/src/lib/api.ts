@@ -1,4 +1,4 @@
-import type { Arranjos, Bloco, BotBenchmarkStatus, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
+import type { Arranjos, Bloco, BotBenchmarkStatus, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, LexicalItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
 import type { CorpusIntegrity, ResearchComparison, TecCoverageItem, TecOccurrenceItem, TecStats, TecTechniqueDetail, TecTechniqueSummary, TechniqueInventory } from "./types";
 import { registerFormDisplay } from "./forms";
@@ -99,6 +99,31 @@ export const api = {
     return fetch(`/api/corpus-context?source=${encodeURIComponent(source)}&row=${encodeURIComponent(String(row))}&n=5${q}`)
       .then((r) => json<CorpusContext>(r));
   },
+  /** Busca Corpus: paginação real sob demanda numa obra além da reserva inicial. */
+  corpusLexicalMore: (payload: {
+    indexId: string;
+    query: string;
+    term?: string;
+    ordering?: "bm25" | "explain" | "source_order";
+    offset: number;
+    limit: number;
+    excludeRows: number[];
+  }) =>
+    fetch("/api/corpus/lexical-more", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then((r) => json<{ items: LexicalItem[]; total: number; hasMore: boolean }>(r)),
+  /** Busca Corpus: refina filtros in-place reaproveitando léxica/semântica já guardadas. */
+  corpusRefine: (
+    id: string,
+    patch: Partial<Pick<Settings, "searchType" | "lexicalMatch" | "lexicalStem" | "ordering">>,
+  ) =>
+    fetch(`/api/research/${encodeURIComponent(id)}/corpus-refine`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }).then((r) => json<Research>(r)),
   clustersStatus: () => fetch("/api/clusters/status").then((r) => json<ClusterStatus>(r)),
   clustersConfig: (patch: Partial<ClusterConfig>) =>
     fetch("/api/clusters/config", {
@@ -335,7 +360,18 @@ export const api = {
   botSendMessage: async (
     chatId: string,
     question: string,
-    opts: { style?: BotStyle; model?: string; effort?: string; onStatus?: (msg: string) => void; signal?: AbortSignal } = {},
+    opts: {
+      style?: BotStyle;
+      model?: string;
+      effort?: string;
+      lexLimit?: number;
+      semLimit?: number;
+      candidateBudget?: number;
+      resultLimit?: number;
+      minRelevance?: number;
+      onStatus?: (msg: string) => void;
+      signal?: AbortSignal;
+    } = {},
   ): Promise<BotTurnResponse> => {
     const res = await fetch(`/api/bot/sessions/${encodeURIComponent(chatId)}/messages`, {
       method: "POST",
@@ -345,6 +381,11 @@ export const api = {
         ...(opts.style ? { style: opts.style } : {}),
         ...(opts.model ? { model: opts.model } : {}),
         ...(opts.effort ? { effort: opts.effort } : {}),
+        ...(opts.lexLimit != null ? { lexLimit: opts.lexLimit } : {}),
+        ...(opts.semLimit != null ? { semLimit: opts.semLimit } : {}),
+        ...(opts.candidateBudget != null ? { candidateBudget: opts.candidateBudget } : {}),
+        ...(opts.resultLimit != null ? { resultLimit: opts.resultLimit } : {}),
+        ...(opts.minRelevance != null ? { minRelevance: opts.minRelevance } : {}),
         stream: true,
       }),
       signal: opts.signal,

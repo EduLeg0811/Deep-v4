@@ -195,9 +195,108 @@ def test_busca_corpus_pula_redacao_e_gera_megacons(tmp_path, monkeypatch, kind):
     plan = initial_plan(snapshot, catalog(snapshot))
     assert ("semantica" in plan) == (kind != "lexical")
     assert ("lex:lo" in plan) == (kind != "semantic")
-    doc = Document(tmp_path / job.id / job.result["docx"])
+    assert not job.result.get("docx")
+    assert any(step["id"] == "relatorio" and step["status"] == "done" and "Sob demanda" in step["detail"] for step in job.steps)
+    out_docx = tmp_path / job.id / "megacons-sob-demanda.docx"
+    from app.report_docx import build_report
+    build_report(snapshot, out_docx)
+    doc = Document(out_docx)
     if kind != "lexical":
         assert any("trecho recuperado exclusivamente" in p.text for p in doc.paragraphs)
+
+
+def test_busca_corpus_sem_aviso_falso_de_teto_da_ia(tmp_path, monkeypatch):
+    class BigCorpusMS(FakeMS):
+        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0):
+            return {
+                "totalFound": 2500,
+                "results": [{"row": i, "text": f"Proéxis no parágrafo {i} com conteúdo suficiente.", "title": "Cap"} for i in range(1, 31)],
+            }
+
+    job = _run(tmp_path, monkeypatch, BigCorpusMS(), researchMode="corpus", searchType="lexical",
+               aiPool=1000, aiTotal=1200)
+    assert job.status == "done", job.error
+    assert not any("Leitura da IA" in w for w in job.result.get("warnings") or [])
+
+
+def test_corpus_lexical_more_paginacao_real(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app import mainserver as ms
+
+    rows = [{"row": i, "text": f"Ocorrência literal de proéxis no parágrafo {i}.", "title": f"Cap {i}"} for i in range(1, 51)]
+    monkeypatch.setattr(ms, "occurrences", lambda q, src, limit, ordering="bm25": {"totalFound": 50, "results": rows[:limit]})
+    client = TestClient(app)
+    res = client.post("/api/corpus/lexical-more", json={
+        "indexId": "lo",
+        "query": "proéxis",
+        "term": "proéxis",
+        "ordering": "bm25",
+        "offset": 30,
+        "limit": 10,
+        "excludeRows": list(range(1, 31)),
+    })
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["total"] == 50
+    assert body["hasMore"] is True
+    assert [it["row"] for it in body["items"]] == list(range(31, 41))
+
+
+def test_corpus_refine_reaproveita_semantica_e_lexica(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    lex_calls = []
+    sem_calls = []
+
+    class TrackMS(FakeMS):
+        def install(self, mp):
+            super().install(mp)
+            mp.setattr(pipeline.ms, "semantic_overview", self.semantic)
+
+        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0):
+            lex_calls.append((term, source_id, ordering))
+            return super().occurrences(term, source_id, page_size, ordering, whole)
+
+        def boolean_search(self, query, source_id, limit):
+            lex_calls.append((query, source_id, "bool"))
+            return {"totalFound": 1, "results": [{"row": 7, "text": "Proéxis com correspondência booleana.", "title": "Cap"}]}
+
+        def semantic(self, term, limit, threshold, *, use_rag, source_ids, exclude_lexical, vector=None):
+            sem_calls.append((term, exclude_lexical))
+            return {"groups": [{"matches": [{
+                "text": "Trecho semântico guardado para reaproveitamento no refinamento.",
+                "index_id": "lo", "score": 0.78, "metadata": {"number": 42},
+            }]}]}
+
+    upstream = TrackMS()
+    job = _run(tmp_path, monkeypatch, upstream, researchMode="corpus", searchType="lexical")
+    assert len(lex_calls) == 2 and len(sem_calls) == 0
+
+    client = TestClient(app)
+
+    # 1. Léxica -> Híbrida: roda apenas semântica (0 novas chamadas léxicas)
+    lex_before = len(lex_calls)
+    r1 = client.post(f"/api/research/{job.id}/corpus-refine", json={"searchType": "hybrid"})
+    assert r1.status_code == 200, r1.text
+    assert len(lex_calls) == lex_before
+    assert len(sem_calls) == 1
+    assert len(r1.json()["result"]["semantic"]["items"]) == 1
+
+    # 2. Híbrida -> Léxica -> Semântica -> Híbrida: 0 novas chamadas léxicas ou semânticas
+    for stype in ("lexical", "semantic", "hybrid"):
+        r2 = client.post(f"/api/research/{job.id}/corpus-refine", json={"searchType": stype})
+        assert r2.status_code == 200, r2.text
+    assert len(lex_calls) == lex_before
+    assert len(sem_calls) == 1
+
+    # 3. Híbrida + mudança de filtro léxico (Prefixo*): refaz só a léxica, 0 novas chamadas semânticas
+    r3 = client.post(f"/api/research/{job.id}/corpus-refine", json={"lexicalStem": True})
+    assert r3.status_code == 200, r3.text
+    assert len(lex_calls) > lex_before
+    assert len(sem_calls) == 1
+    assert len(r3.json()["result"]["semantic"]["items"]) == 1
 
 
 def test_busca_corpus_gera_so_a_vitrine_marcada(tmp_path, monkeypatch):

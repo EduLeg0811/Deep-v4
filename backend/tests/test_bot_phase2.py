@@ -309,3 +309,71 @@ def test_bot_benchmark_log_e_rotas(tmp_path: Path, monkeypatch):
     assert cleared.status_code == 200
     assert cleared.json()["removed"] == 1
     assert cleared.json()["stats"]["count"] == 0
+
+
+def test_mini_funnel_expande_verbete_enciclopedia_balanceia_fontes_e_nomes_legiveis(monkeypatch):
+    """Testa Fase 1 da auditoria: expansão de verbete-âncora da EC, balanceamento contra monopólio de LO e nomes legíveis."""
+    from app.bot.context import pretty_source_name
+    from app.bot.mini_funnel import _balance_sources
+
+    # 1. Nomes legíveis (nunca "lo" cru)
+    assert pretty_source_name("lo", "lo") == "Léxico de Ortopensatas"
+    assert pretty_source_name("EC", "ec_wv") == "Enciclopédia da Conscienciologia"
+    assert pretty_source_name("DAC", "dac") == "Dicionário de Argumentos da Conscienciologia"
+
+    # 2. Aprofundar/exemplificar não cai em followup sem busca
+    assert classify_turn("Aprofunde isso com exemplos", has_history=True, use_ai=False) == "analitica"
+    assert classify_turn("Dê um exemplo prático", has_history=True, use_ai=False) == "analitica"
+
+    # 3. Balanceamento impede que 12 pensatas de LO expulsem EC e DAC
+    approved = [
+        *[(0.95 - i * 0.01, i, {"indexId": "lo", "row": i, "text": f"LO {i}"}) for i in range(12)],
+        (0.75, 20, {"indexId": "ec_wv", "row": 1, "text": "EC 1"}),
+        (0.74, 21, {"indexId": "ec_wv", "row": 2, "text": "EC 2"}),
+        (0.72, 22, {"indexId": "dac", "row": 1, "text": "DAC 1"}),
+        (0.71, 23, {"indexId": "dac", "row": 2, "text": "DAC 2"}),
+    ]
+    balanced = _balance_sources(approved, max_final=12)
+    by_src = [x["indexId"] for x in balanced]
+    assert by_src.count("ec_wv") == 2
+    assert by_src.count("dac") == 2
+    assert by_src.count("lo") < 12
+
+    # 4. Verbete-âncora da Enciclopédia enriquece `Paraconexão` respeitando divisão ec_wv
+    monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: (
+        [{"name": "route", "value": "simples"}]
+        if qs and qs[0].get("name") == "route"
+        else [{"name": q["name"], "score": 4} for q in qs]
+    ))
+    monkeypatch.setattr(interpret, "read", lambda q: {
+        "tipo": "conceito",
+        "conceitos": [{"termo": "Paraconexão", "papel": "alvo"}],
+        "moldura": "", "sentido": "", "recorte": "",
+        "intencao": "Explicar paraconexão.",
+        "perguntas": [{"texto": q, "alvos": ["Paraconexão"]}],
+        "termos_foco": [],
+    })
+    monkeypatch.setattr(ms, "term_context", lambda _t: {})
+    monkeypatch.setattr(ms, "occurrences_multi", lambda term, sources, limit, order: {"results": [
+        {"indexId": "ec_wv", "source": "EC", "row": 1065, "title": "Paraconexão",
+         "text": "Definologia. A paraconexão é a ligação extra e intrafísica interconsciencial."},
+    ]})
+    monkeypatch.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
+    monkeypatch.setattr(ms, "verbete_full", lambda title: {
+        "title": "Paraconexão",
+        "data": {
+            "author": "Waldo Vieira",
+            "area": "Interassistenciologia",
+            "definologia": "A paraconexão é a ligação extra e intrafísica interconsciencial.",
+            "fatologia": "A assistência mútua expande a autoconsciencialidade.",
+            "argumentologia": "Exemplologia: vínculo assistencial prévio entre conscins e amparadores.",
+        },
+    })
+    monkeypatch.setattr(clusters, "enrich_items", lambda src, items, **kw: items)
+
+    res = run_mini_funnel("paraconexão", sources=["ec_wv"], has_history=False)
+    assert res["anchorParagraphsAdded"] >= 1
+    formatted = format_excerpts([{**res["excerpts"][0], "id": "T1"}])
+    assert "Enciclopédia da Conscienciologia" in formatted
+    assert "Interassistenciologia" in formatted
+    assert "Fatologia" in formatted

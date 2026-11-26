@@ -22,10 +22,11 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
   const fieldAnswer = useRef<FieldAnswer | null>(null);
   const typedRef = useRef<{ typed: string; reason: string; asPhrase?: boolean; plan?: QueryPlan }>({ typed: "", reason: "" });
 
-  const launch = useCallback(async (seq: number, term: string, multiMode?: MultiMode, sources?: string[]) => {
+  const launch = useCallback(async (seq: number, term: string, multiMode?: MultiMode, sources?: string[], override?: Settings) => {
+    const eff = override ?? settings;
     // um conceito, e a porteira pergunta o que estudar: a pergunta vem antes (retoma por `pickField`)
-    if (!multiMode && (settings.termScope ?? "ask") === "ask" && !fieldAnswer.current) {
-      const ids = sources ?? sourcesOnce.current ?? settings.sources;
+    if (!multiMode && (eff.termScope ?? "ask") === "ask" && !fieldAnswer.current) {
+      const ids = sources ?? sourcesOnce.current ?? eff.sources;
       dispatch({
         type: "OPEN_FIELD",
         field: { seq, term, sources: ids.filter((id) => id !== NO_SOURCES), args: [multiMode, sources] },
@@ -34,13 +35,13 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
     }
     const ans = fieldAnswer.current;
     fieldAnswer.current = null;
-    const termScope = ans?.scope ?? (settings.termScope === "literal" ? "literal" : "campo");
+    const termScope = ans?.scope ?? (eff.termScope === "literal" ? "literal" : "campo");
     // «Refazer em todas as obras» (termo raro): só nesta pesquisa; os Ajustes não mudam
     sources ??= sourcesOnce.current ?? undefined;
     sourcesOnce.current = null;
     const { typed, reason, asPhrase, plan } = typedRef.current;
     const payload: Partial<Settings> = {
-      ...settings, ...(sources ? { sources } : {}), ...(multiMode ? { multiMode } : {}),
+      ...eff, ...(sources ? { sources } : {}), ...(multiMode ? { multiMode } : {}),
       ...(typed ? { porteiraTyped: typed } : {}), ...(reason ? { porteiraReason: reason } : {}),
       ...(asPhrase ? { asPhrase: true } : {}), ...(plan ? { queryPlan: plan } : {}),
       termScope, ...(ans?.fieldForms ? { fieldForms: ans.fieldForms } : {}), ...(ans?.fieldOff?.length ? { fieldOff: ans.fieldOff } : {}),
@@ -91,28 +92,39 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
     await launch(seq, term);
   }, [settings, launch]);
 
-  const start = useCallback(async (term: string, literal = false, from?: string) => {
+  const start = useCallback(async (term: string, literal = false, from?: string, override?: Settings) => {
+    const eff = override ?? settings;
+    const corpus = eff.researchMode === "corpus";
     typedRef.current = { typed: from ?? term, reason: from ? "equivalente do corpus escolhido na porteira" : "" };
-    fieldAnswer.current = literal ? { scope: settings.termScope === "literal" ? "literal" : "campo" } : null;
+    fieldAnswer.current = literal || corpus ? { scope: eff.termScope === "literal" || corpus ? "literal" : "campo" } : null;
     onError(null);
     stopWatch();
-    dispatch({ type: "START_BEGIN", checking: !literal });
+    dispatch({ type: "START_BEGIN", checking: !literal && !corpus });
     const seq = ++startSeq.current;
+    if (corpus) {
+      try {
+        await launch(seq, term, undefined, undefined, eff);
+      } catch (e) {
+        if (seq !== startSeq.current) return;
+        onCurrent(null);
+        onError((e as Error).message);
+      }
+      return;
+    }
     if (literal) {
       onCurrent({
         id: `pending-${seq}`, term, query: term, status: "running", error: null,
-        createdAt: new Date().toISOString(), finishedAt: null, settings: { ...settings }, version: 0,
+        createdAt: new Date().toISOString(), finishedAt: null, settings: { ...eff }, version: 0,
         steps: [{ id: "ortografia", label: "Verificando a grafia", status: "skipped", detail: "", ms: null }],
       });
     }
     let c: CheckResult | null = null;
     try {
       if (!literal) {
-        const corpus = settings.researchMode === "corpus";
-        const reads = !corpus && !from && (term.trim().split(/\s+/).length >= 3 || /\?\s*$/.test(term));
-        c = await api.checkTerm(term, settings.glossaryMode, settings.porteiraMode,
-          settings.sources.filter((id) => id !== NO_SOURCES), !corpus, reads ? 55_000 : 25_000,
-          roleValues(settings, corpus ? ["rapido"] : ["rapido", "raciocinio"]), settings.llmCache !== false, settings.familyMax).catch(() => null);
+        const reads = !from && (term.trim().split(/\s+/).length >= 3 || /\?\s*$/.test(term));
+        c = await api.checkTerm(term, eff.glossaryMode, eff.porteiraMode,
+          eff.sources.filter((id) => id !== NO_SOURCES), true, reads ? 55_000 : 25_000,
+          roleValues(eff, ["rapido", "raciocinio"]), eff.llmCache !== false, eff.familyMax).catch(() => null);
         dispatch({ type: "CHECKING", value: false });
         if (seq !== startSeq.current) return;
         if (!c && reads) {
@@ -126,18 +138,18 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
         } else if (from) {
           dispatch({ type: "SET_CORRECTION", correction: { original: from, term, reason: "", kind: "glossary" } });
         }
-        if (!corpus && !from && c?.presence && c.presence.docs === 0 && !c.multi?.parts.length && !c.plan) {
-          const ai = settings.porteiraMode !== "grafia";
+        if (!from && c?.presence && c.presence.docs === 0 && !c.multi?.parts.length && !c.plan) {
+          const ai = eff.porteiraMode !== "grafia";
           dispatch({ type: "OPEN_MATCH", match: { typed: term, presence: c.presence, ai, check: c } });
-          api.corpusMatch(term, settings.sources.filter((id) => id !== NO_SOURCES), ai,
-            roleValues(settings, ["rapido", "raciocinio"]))
+          api.corpusMatch(term, eff.sources.filter((id) => id !== NO_SOURCES), ai,
+            roleValues(eff, ["rapido", "raciocinio"]))
             .then((r) => seq === startSeq.current && dispatch({ type: "UPDATE_MATCH", patch: { options: r.options, models: r.models } }))
             .catch(() => seq === startSeq.current && dispatch({ type: "UPDATE_MATCH", patch: { options: [], failed: true } }));
           return;
         }
       }
-      if (settings.researchMode === "corpus") {
-        await launch(seq, term);
+      if (override && !c?.plan && !c?.multi?.parts.length && !c?.glossary?.options.length) {
+        await launch(seq, term, undefined, undefined, eff);
         return;
       }
       await gate(seq, term, c, from);

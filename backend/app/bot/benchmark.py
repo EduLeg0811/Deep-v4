@@ -18,6 +18,7 @@ from .. import config
 from ..config import DEFAULTS, effort_for, role_model
 from .compare import VectorStoreMode, run_compare, run_judge
 from .engine import run_turn
+from .mini_funnel import BOT_DEFAULT_SOURCES
 from .prompts import BotStyle
 from .store import new_chat_id, store as chat_store
 
@@ -160,7 +161,7 @@ class BenchmarkRunner:
         n = max(1, min(len(BENCHMARK_SUITE), int(count)))
         use_styles: list[BotStyle] = [s for s in (styles or ["analitico", "enciclopedico", "autopesquisa"]) if s in ("analitico", "enciclopedico", "autopesquisa")] or ["analitico"]
         use_vs: list[VectorStoreMode] = [v for v in (vector_stores or ["default"]) if v in ("default", "none")] or ["default"]
-        works = list(sources) if sources else list(DEFAULTS["sources"])
+        works = list(sources) if sources else list(BOT_DEFAULT_SOURCES)
 
         def_model, def_effort = role_model({}, "raciocinio")
         b_model = bot_model or def_model

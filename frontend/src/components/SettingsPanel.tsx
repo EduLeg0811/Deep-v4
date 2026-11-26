@@ -578,8 +578,8 @@ export function SettingsPanel({
         <GlossaryFields mode={settings.glossaryMode ?? "canonical"} onMode={(v) => set("glossaryMode", v)} />
         <Switch label="Respostas em cache" checked={settings.llmCache !== false} onChange={(v) => set("llmCache", v)} />
 
-        <SubHead title={corpus ? "Modelo da grafia" : "Modelos e esforços"} />
-        {corpus ? modelFields(ROLE_BY_ID.rapido, "Correção de grafia") : <>
+        {!corpus && <>
+          <SubHead title="Modelos e esforços" />
           <div className="grid grid-cols-2 gap-1">
             <button type="button" onClick={() => apply(allRoles(settings, options, "gpt-6-luna", "low"), "Modelos econômicos aplicados")}
               className="min-h-7 rounded-lg border border-line px-1.5 text-[11px] text-muted hover:bg-line/50 hover:text-ink">

@@ -121,15 +121,9 @@ class SideSteps:
 
     def corpus_semantic_query(self, limit: int) -> dict[str, Any]:
         raw_min = float(self.st["semanticMinScore"])
-        use_calibrated = raw_min == float(DEFAULTS["semanticMinScore"])
         scope = {"use_rag": False, "source_ids": self.works(), "exclude_lexical": self.dedupe}
 
         def _call(**kw: Any) -> dict[str, Any]:
-            if use_calibrated:
-                try:
-                    return ms.semantic_overview(self.term, limit, 0.0, ignore_base_calibration=False, **scope, **kw)
-                except TypeError:
-                    pass
             return ms.semantic_overview(self.term, limit, raw_min, **scope, **kw)
 
         if not self.st["semanticGlossaryContext"]:

@@ -26,12 +26,17 @@ const OpenBotView = lazy(() => import("./components/bot/OpenBotView").then((m) =
 const DEFAULT_BOT_SETTINGS: BotSettings = {
   style: "analitico",
   model: "gpt-6.1-terra",
-  effort: "low",
-  sources: ["ec_wv", "lo", "dac"],
+  effort: "medium",
+  sources: ["ec_wv", "lo", "dac", "proj", "700exp", "200teat", "hsp", "hsr", "tnp", "proexis", "dupla", "temas", "ccg"],
   encMode: "wv",
+  lexLimit: 80,
+  semLimit: 80,
+  candidateBudget: 120,
+  resultLimit: 34,
+  minRelevance: 3,
   compareEnabled: false,
   compareModel: "gpt-6.1-terra",
-  compareEffort: "low",
+  compareEffort: "medium",
   compareVectorStore: "default",
   logEnabled: true,
 };
@@ -66,6 +71,7 @@ export default function App() {
   const [serverOk, setServerOk] = useState<boolean | null>(null);
   const [runtime, setRuntime] = useState<RuntimeMetrics | null>(null);
   const [resuming, setResuming] = useState(false);
+  const [refiningCorpus, setRefiningCorpus] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   // largura do painel esquerdo, ajustável arrastando a borda (lembrada no navegador)
   const [sideWidth, setSideWidth] = useState(() => {
@@ -594,11 +600,6 @@ export default function App() {
                   showSourcesHint={!sourcesTouched}
                   entryMode={homeMode}
                   botEnabled={Boolean(options?.features?.bot)}
-                  botCompareLabel={
-                    botSettings.compareEnabled
-                      ? `Comparação A/B ativa · ${botSettings.compareModel} · ${botSettings.compareVectorStore === "default" ? "CONS_LIBRARY" : "Sem Vector Store"}`
-                      : null
-                  }
                   onEntryMode={(m) => {
                     setHomeMode(m);
                     if (m === "corpus" || m === "deep") {
@@ -624,7 +625,7 @@ export default function App() {
                 />
                 {checking && (
                   <p role="status" className="mt-3 flex items-center justify-center gap-2 text-[12.5px] text-muted">
-                    <Loader2 size={13} className="animate-spin" /> Consultando o glossário e os sinônimos do corpus…
+                    <Loader2 size={13} className="animate-spin" /> {homeMode === "corpus" ? "Iniciando busca no corpus…" : "Consultando o glossário e os sinônimos do corpus…"}
                   </p>
                 )}
                 {SHOW_HOME_EXTRAS && <div className="mt-10 grid gap-3 text-[13px] sm:grid-cols-3">
@@ -699,6 +700,46 @@ export default function App() {
                     <Results research={current} typo={typo} viewMode={settings.viewMode} onResearch={start} onResearchAll={startAll}
                       allSources={options?.sources ?? []} graphState={graphState} prices={options?.prices}
                       botEnabled={Boolean(options?.features?.bot)}
+                      onOpenSettings={() => { setCollapsed(false); setSideTab("ajustes"); }}
+                      refiningCorpus={refiningCorpus}
+                      onRefineCorpus={(nextTerm, patch) => {
+                        const nextCorpus: Settings = {
+                          ...CORPUS_SETTINGS,
+                          ...storedCorpusSettings,
+                          ...(patch ?? {}),
+                          researchMode: "corpus",
+                          lexicalQuery: "",
+                        };
+                        if (patch) setCorpusSettings({ ...storedCorpusSettings, ...patch, researchMode: "corpus", lexicalQuery: "" });
+                        setHomeMode("corpus");
+                        setResearchMode("corpus");
+                        const sameTerm = nextTerm.trim().toLowerCase() === current.term.trim().toLowerCase();
+                        const canRefineInPlace = Boolean(
+                          patch && sameTerm && current.settings.researchMode === "corpus"
+                          && current.status === "done" && !current.id.startsWith("pending-"),
+                        );
+                        if (canRefineInPlace) {
+                          const targetId = current.id;
+                          setRefiningCorpus(true);
+                          setError(null);
+                          api.corpusRefine(targetId, {
+                            ...(patch?.searchType !== undefined ? { searchType: patch.searchType } : {}),
+                            ...(patch?.lexicalMatch !== undefined ? { lexicalMatch: patch.lexicalMatch } : {}),
+                            ...(patch?.lexicalStem !== undefined ? { lexicalStem: patch.lexicalStem } : {}),
+                            ...(patch?.ordering !== undefined ? { ordering: patch.ordering } : {}),
+                          })
+                            .then((updated) => setCurrent((c) => (c?.id === targetId ? updated : c)))
+                            .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+                            .finally(() => setRefiningCorpus(false));
+                          return;
+                        }
+                        void start(nextTerm, false, undefined, nextCorpus);
+                      }}
+                      onDeepResearch={(nextTerm) => {
+                        setHomeMode("deep");
+                        setResearchMode("deep");
+                        void start(nextTerm, false, undefined, deepSettings);
+                      }}
                       onSaved={(id) => api.get(id).then((r) => setCurrent((c) => c?.id === id ? r : c))} />
                   )}
                 </ErrorBoundary>

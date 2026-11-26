@@ -19,6 +19,7 @@ from .benchmark import append_log, clear_logs, log_path, log_stats, read_logs, r
 from .compare import VectorStoreMode, run_compare, run_judge
 from .context import MAX_RESEARCHES, build_session_context
 from .engine import in_scope, run_turn
+from .mini_funnel import BOT_DEFAULT_SOURCES
 from .ontology import rebuild_all as rebuild_ontology, stats as ontology_stats
 from .prompts import BotStyle
 from .store import CHAT_ID_PATTERN, store as chat_store
@@ -43,6 +44,11 @@ class SendMessageRequest(BaseModel):
     style: BotStyle | None = None
     model: str | None = None
     effort: str | None = None
+    lexLimit: int | None = Field(default=None, ge=10, le=200)
+    semLimit: int | None = Field(default=None, ge=10, le=200)
+    candidateBudget: int | None = Field(default=None, ge=20, le=250)
+    resultLimit: int | None = Field(default=None, ge=6, le=80)
+    minRelevance: float | None = Field(default=None, ge=0.5, le=9.0)
     stream: bool = True
 
 
@@ -173,7 +179,7 @@ def get_session(chat_id: ChatId) -> dict[str, Any]:
     used = {cid for m in session.get("messages") or [] for cid in (m.get("citations") or [])}
     session_sources = session.get("sources") or []
     scope_st = {"sources": session_sources} if session_sources else {}
-    allowed = (set(acepcao.resolve_scope(scope_st, default_sources=list(DEFAULTS["sources"]))["sources"])
+    allowed = (set(acepcao.resolve_scope(scope_st, default_sources=list(BOT_DEFAULT_SOURCES))["sources"])
                if session.get("mode") == "open" else None)
     exported = [by_id[cid] for cid in sorted(used, key=lambda x: int(x[1:]) if x[1:].isdigit() else 9999)
                 if cid in by_id and (allowed is None or in_scope(by_id[cid], allowed))]
@@ -371,10 +377,21 @@ async def send_message(chat_id: ChatId, payload: SendMessageRequest) -> Any:
         raise HTTPException(404, "Conversa não encontrada.")
     model, effort = _validate_model(payload.model or session.get("model"), payload.effort or session.get("effort"))
 
+    funnel_cfg = {
+        k: v for k, v in (
+            ("lexLimit", payload.lexLimit),
+            ("semLimit", payload.semLimit),
+            ("candidateBudget", payload.candidateBudget),
+            ("resultLimit", payload.resultLimit),
+            ("minRelevance", payload.minRelevance),
+        ) if v is not None
+    } or None
+
     if not payload.stream:
         try:
             return await asyncio.to_thread(
                 run_turn, chat_id, payload.question, style=payload.style, model=model, effort=effort,
+                funnel_cfg=funnel_cfg,
             )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
@@ -402,6 +419,7 @@ async def send_message(chat_id: ChatId, payload: SendMessageRequest) -> Any:
                 style=payload.style,
                 model=model,
                 effort=effort,
+                funnel_cfg=funnel_cfg,
                 on_status=lambda msg: events_q.put(("status", {"message": msg})) if not cancel_ev.is_set() else None,
             )
 

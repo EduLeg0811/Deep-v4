@@ -400,9 +400,11 @@ def _wait_turn(job: Job) -> None:
 
 def _run(job: Job) -> None:
     holding = False
+    is_corpus = job.settings.get("researchMode") == "corpus"
     try:
-        _wait_turn(job)
-        holding = True
+        if not is_corpus:
+            _wait_turn(job)
+            holding = True
         job.checkpoints_enabled = True
         if not _persist_result(job):
             raise OSError("Não foi possível salvar o estado inicial da pesquisa.")
@@ -453,6 +455,9 @@ def docx_name(term: str) -> str:
 
 def _pipeline(job: Job) -> None:
     ResearchRun(job).run()
+    if job.settings.get("researchMode") == "corpus":
+        job.step("relatorio", "done", "Sob demanda na aba Caderno (Word / MEGACONS)")
+        return
     if not cards_mod.tab_on("caderno", job.settings):  # Ajuste «Abas»: o caderno sai sob demanda (caderno_put)
         job.step("relatorio", "done", "Sem o Word: a aba Caderno está desligada nos Ajustes (o caderno sai sob demanda, na aba)")
         return

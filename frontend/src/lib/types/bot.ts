@@ -8,6 +8,11 @@ export interface BotSettings {
   effort: string;
   sources?: string[];
   encMode?: EncMode;
+  lexLimit?: number;
+  semLimit?: number;
+  candidateBudget?: number;
+  resultLimit?: number;
+  minRelevance?: number;
   compareEnabled: boolean;
   compareModel: string;
   compareEffort: string;

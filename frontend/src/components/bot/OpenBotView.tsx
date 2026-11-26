@@ -227,6 +227,11 @@ export function OpenBotView({
         style,
         model: botSettings.model,
         effort: botSettings.effort,
+        lexLimit: botSettings.lexLimit,
+        semLimit: botSettings.semLimit,
+        candidateBudget: botSettings.candidateBudget,
+        resultLimit: botSettings.resultLimit,
+        minRelevance: botSettings.minRelevance,
         onStatus: setStatus,
         signal: ctrl.signal,
       });

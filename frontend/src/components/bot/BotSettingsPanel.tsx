@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../lib/api";
 import { defaultAllSourceIds, ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../../lib/config";
@@ -10,12 +10,17 @@ import { BotBenchmarkModal } from "./BotBenchmarkModal";
 export const DEFAULT_BOT_SETTINGS: BotSettings = {
   style: "analitico",
   model: "gpt-6.1-terra",
-  effort: "low",
-  sources: ["ec_wv", "lo", "dac"],
+  effort: "medium",
+  sources: ["ec_wv", "lo", "dac", "proj", "700exp", "200teat", "hsp", "hsr", "tnp", "proexis", "dupla", "temas", "ccg"],
   encMode: "wv",
+  lexLimit: 80,
+  semLimit: 80,
+  candidateBudget: 120,
+  resultLimit: 34,
+  minRelevance: 3,
   compareEnabled: false,
   compareModel: "gpt-6.1-terra",
-  compareEffort: "low",
+  compareEffort: "medium",
   compareVectorStore: "default",
   logEnabled: true,
 };
@@ -107,7 +112,7 @@ export function BotSettingsPanel({
   const restoreBot = () => {
     const preferred = models.includes("gpt-6.1-terra") ? "gpt-6.1-terra" : (models[0] || DEFAULT_BOT_SETTINGS.model);
     const effs = effortsFor(preferred);
-    const safeEffort = effs.includes("low") ? "low" : effs[0];
+    const safeEffort = effs.includes("medium") ? "medium" : (effs.includes("low") ? "low" : effs[0]);
     setBotSettings({
       ...DEFAULT_BOT_SETTINGS,
       model: preferred,
@@ -120,6 +125,18 @@ export function BotSettingsPanel({
   const selectCls =
     "h-7 w-full rounded-lg border border-line bg-paper px-2 text-[11.5px] font-medium text-ink outline-none focus:border-clay/50";
   void advanced;
+
+  const lexLimit = botSettings.lexLimit ?? DEFAULT_BOT_SETTINGS.lexLimit!;
+  const semLimit = botSettings.semLimit ?? DEFAULT_BOT_SETTINGS.semLimit!;
+  const candidateBudget = botSettings.candidateBudget ?? DEFAULT_BOT_SETTINGS.candidateBudget!;
+  const resultLimit = Math.min(botSettings.resultLimit ?? DEFAULT_BOT_SETTINGS.resultLimit!, candidateBudget);
+  const minRelevance = botSettings.minRelevance ?? DEFAULT_BOT_SETTINGS.minRelevance!;
+
+  const clampNum = (v: number, lo: number, hi: number, fallback: number) =>
+    Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback;
+
+  const numCls =
+    "h-7 w-full rounded-lg border border-line bg-paper px-2 text-[11.5px] font-medium tabular-nums text-ink outline-none focus:border-clay/50";
 
   return (
     <div className="space-y-2.5 px-3 pb-4 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-1 [&_:focus-visible]:outline-clay">
@@ -236,7 +253,81 @@ export function BotSettingsPanel({
         </div>
       </Card>
 
-      {/* 3. Gaveta recolhível: Laboratório (Comparação A/B, Benchmark e Corpus) */}
+      {/* 3. Funil de Recuperação (Mini-Funil v2) */}
+      <Card tone="sky" icon={<SlidersHorizontal size={11} />} title="Funil de Recuperação">
+        <div className="grid grid-cols-2 gap-1.5">
+          <label className="space-y-1" title="Quantidade de resultados da busca léxica (BM25) por termo consultado (custo zero no MainServer)">
+            <span className="text-[11px] text-muted">Léxica / termo</span>
+            <input
+              type="number"
+              min={10}
+              max={200}
+              step={10}
+              aria-label="Limite da busca léxica por termo"
+              value={lexLimit}
+              onChange={(e) => patchBot({ lexLimit: clampNum(Number(e.target.value), 10, 200, 80) })}
+              className={numCls}
+            />
+          </label>
+          <label className="space-y-1" title="Quantidade de resultados da busca semântica (vetorial) nas obras selecionadas">
+            <span className="text-[11px] text-muted">Semântica</span>
+            <input
+              type="number"
+              min={10}
+              max={200}
+              step={10}
+              aria-label="Limite da busca semântica"
+              value={semLimit}
+              onChange={(e) => patchBot({ semLimit: clampNum(Number(e.target.value), 10, 200, 80) })}
+              className={numCls}
+            />
+          </label>
+          <label className="space-y-1" title="Candidatos fundidos (RRF) avaliados pela Decisions API (até 250 cabe em 1 único lote rápido)">
+            <span className="text-[11px] text-muted">Pool Decisions</span>
+            <input
+              type="number"
+              min={20}
+              max={250}
+              step={10}
+              aria-label="Pool de candidatos para a Decisions API"
+              value={candidateBudget}
+              onChange={(e) => {
+                const nextPool = clampNum(Number(e.target.value), 20, 250, 120);
+                patchBot({ candidateBudget: nextPool, resultLimit: Math.min(resultLimit, nextPool) });
+              }}
+              className={numCls}
+            />
+          </label>
+          <label className="space-y-1" title="Máximo de trechos finais balanceados enviados ao LLM para redigir a resposta">
+            <span className="text-[11px] text-muted">Trechos ao LLM</span>
+            <input
+              type="number"
+              min={6}
+              max={Math.min(80, candidateBudget)}
+              step={2}
+              aria-label="Máximo de trechos finais enviados ao LLM"
+              value={resultLimit}
+              onChange={(e) => patchBot({ resultLimit: clampNum(Number(e.target.value), 6, Math.min(80, candidateBudget), 34) })}
+              className={numCls}
+            />
+          </label>
+        </div>
+        <div className="flex items-center justify-between gap-2 pt-0.5" title="Nota mínima (0–10) na Decisions API para o trecho entrar na seleção final">
+          <span className="text-[11px] text-muted">Corte de relevância (0–10)</span>
+          <input
+            type="number"
+            min={0.5}
+            max={9}
+            step={0.5}
+            aria-label="Corte mínimo de relevância"
+            value={minRelevance}
+            onChange={(e) => patchBot({ minRelevance: clampNum(Number(e.target.value), 0.5, 9, 3) })}
+            className="h-7 w-16 rounded-lg border border-line bg-paper px-2 text-right text-[11.5px] font-medium tabular-nums text-ink outline-none focus:border-clay/50"
+          />
+        </div>
+      </Card>
+
+      {/* 4. Gaveta recolhível: Laboratório (Comparação A/B, Benchmark e Corpus) */}
       <section style={toneVars("indigo")} className="rounded-xl border border-line bg-surface/70 px-2.5 py-2">
         <button
           type="button"
