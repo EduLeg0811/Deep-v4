@@ -75,6 +75,7 @@ class CompareRequest(BaseModel):
     model: str | None = None
     effort: str | None = None
     vectorStore: VectorStoreMode = "default"
+    vectorMaxResults: int = Field(default=24, ge=1, le=50)
 
 
 class JudgeRequest(BaseModel):
@@ -176,7 +177,7 @@ def get_session(chat_id: ChatId) -> dict[str, Any]:
     for rec in session.get("liveCitations") or []:
         if isinstance(rec, dict) and rec.get("id"):
             by_id.setdefault(str(rec["id"]), rec)
-    used = {cid for m in session.get("messages") or [] for cid in (m.get("citations") or [])}
+    used = {cid for m in session.get("messages") or [] for cid in (*(m.get("citations") or []), *(m.get("retrievedIds") or []))}
     session_sources = session.get("sources") or []
     scope_st = {"sources": session_sources} if session_sources else {}
     allowed = (set(acepcao.resolve_scope(scope_st, default_sources=list(BOT_DEFAULT_SOURCES))["sources"])
@@ -288,6 +289,7 @@ async def post_compare(payload: CompareRequest) -> dict[str, Any]:
             model=model,
             effort=effort,
             vector_store_mode=payload.vectorStore,
+            vector_max_results=payload.vectorMaxResults,
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None

@@ -38,6 +38,7 @@ const DEFAULT_BOT_SETTINGS: BotSettings = {
   compareModel: "gpt-6.1-terra",
   compareEffort: "medium",
   compareVectorStore: "default",
+  compareVectorMaxResults: 24,
   logEnabled: true,
 };
 

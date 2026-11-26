@@ -1272,6 +1272,7 @@ def llm(
     verbosity: str = "medium",
     rag: bool = False,
     vector_store: str | None = None,
+    vector_max_results: int = 8,
     tools: list[dict[str, Any]] | None = None,
     max_output_tokens: int | None = None,
     web_documents: dict[str, list[str]] | None = None,
@@ -1305,7 +1306,7 @@ def llm(
         payload["promptCacheKey"] = str(prompt_cache_key)[:64]
     if rag or vector_store:  # `vector_store`: um id (vs_…) ou rótulo explícito no lugar do padrão
         payload["vectorStores"] = [vector_store or VECTOR_STORE_LABEL]
-        payload["vectorMaxResults"] = 8
+        payload["vectorMaxResults"] = max(1, min(50, int(vector_max_results)))
     if tools:
         payload["tools"] = tools
         # sem cópia (hedging): com ferramenta a chamada demora por natureza (a busca na web leva 1–2 min) e a cópia

@@ -1,4 +1,5 @@
-import { ArrowUp, BookOpen, Check, Columns2, Copy, Download, Loader2, MessageSquareText, Plus, Sparkles, Trash2 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowUp, BookOpen, Check, Columns2, Copy, Download, Layers, Loader2, MessageSquareText, Plus, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
@@ -7,6 +8,7 @@ import type { BotJudgeResult, BotSession, BotSettings, BotStyle, Citation, Histo
 import { CitationPane } from "../CitationPane";
 import { cx, Markdown } from "../ui";
 import { DEFAULT_TYPO, type Typography } from "../ViewToolbar";
+import { BotAnswerReport } from "./BotAnswerReport";
 import { BotComparePane, type CompareTurn } from "./BotComparePane";
 import { BotDrawer, BotDrawerTrigger } from "./BotDrawer";
 import { DEFAULT_BOT_SETTINGS } from "./BotSettingsPanel";
@@ -81,6 +83,9 @@ export function OpenBotView({
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
+  const toggleFlip = (cardKey: string) =>
+    setFlippedCards((cur) => ({ ...cur, [cardKey]: !cur[cardKey] }));
   const [ontoStats, setOntoStats] = useState<{ concepts: number; assertions: number; edges: number; eligible?: number } | null>(null);
   const [rebuildingOnto, setRebuildingOnto] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -193,6 +198,7 @@ export function OpenBotView({
         model: botSettings.compareModel,
         effort: botSettings.compareEffort,
         vectorStore: botSettings.compareVectorStore,
+        vectorMaxResults: botSettings.compareVectorMaxResults ?? 24,
       }, ctrl.signal);
       setCompareTurns((cur) => [...cur, { question: q, result: res }]);
     } catch (e) {
@@ -204,7 +210,7 @@ export function OpenBotView({
       setCompareBusy(false);
       setComparePending(null);
     }
-  }, [compareTurns, botSettings.compareModel, botSettings.compareEffort, botSettings.compareVectorStore]);
+  }, [compareTurns, botSettings.compareModel, botSettings.compareEffort, botSettings.compareVectorStore, botSettings.compareVectorMaxResults]);
 
   const send = useCallback(async (rawQuestion?: string) => {
     const q = (rawQuestion ?? input).trim();
@@ -532,9 +538,12 @@ export function OpenBotView({
               </div>
             )}
 
-            {messages.map((m, i) => (
+            {messages.map((m, i) => {
+              const cardKey = `${m.at}-${i}`;
+              const isFlipped = Boolean(flippedCards[cardKey]);
+              return (
               <div
-                key={`${m.at}-${i}`}
+                key={cardKey}
                 className={cx(
                   m.role === "user"
                     ? "ml-auto max-w-[82%] rounded-2xl border border-line/80 bg-sidebar px-4 py-3 text-[15px] text-ink"
@@ -544,49 +553,103 @@ export function OpenBotView({
                 {m.role === "user" ? (
                   <p className="whitespace-pre-wrap font-serif">{m.content}</p>
                 ) : (
-                  <article className="rounded-2xl border border-line/70 bg-surface/85 px-5 py-4 shadow-xs">
-                    {m.lowCoverage && (
-                      <div className="mb-3 rounded-xl border border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)] px-3 py-2 text-xs text-[var(--tone-amber-fg)]">
-                        Escopo com poucos elementos ({m.retrievedCount ?? 0} trecho(s) relevantes nas obras selecionadas).
-                        Se quiser ampliar a busca, ajuste o filtro de obras em Ajustes.
-                      </div>
-                    )}
-                    <div className="prose-sm max-w-none">
-                      <Markdown>{m.content}</Markdown>
-                    </div>
-                    {!!m.acepcoes?.length && <p className="mt-2 text-xs text-muted">Acepções na memória consultada: {m.acepcoes.join(" · ")}</p>}
-                    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line/60 pt-2.5 text-[11px] text-muted">
-                      {m.route && (
-                        <span className="rounded-full bg-clay-soft/70 px-2 py-0.5 font-medium text-clay">
-                          {ROUTE_LABEL[m.route] ?? m.route}
-                        </span>
+                  <article className="relative overflow-hidden rounded-2xl border border-line/70 bg-surface/85 px-5 py-4 shadow-xs">
+                    <button
+                      type="button"
+                      onClick={() => toggleFlip(cardKey)}
+                      aria-pressed={isFlipped}
+                      title={isFlipped ? "Voltar para a resposta" : "Virar card: ver relatório do que foi recuperado e usado"}
+                      aria-label={isFlipped ? "Voltar para a resposta" : "Ver relatório de recuperação no verso do card"}
+                      className={cx(
+                        "absolute top-3 right-3 z-10 inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-all",
+                        isFlipped
+                          ? "border-[var(--tone-indigo-bd)] bg-[var(--tone-indigo-bg)] text-[var(--tone-indigo-fg)] shadow-xs"
+                          : "border-line/80 bg-paper/85 text-muted hover:border-clay/45 hover:text-clay",
                       )}
-                      <span>{m.retrievedCount ?? 0} trechos</span>
-                      {m.citations && <span>{m.citations.length} citações [T#]</span>}
-                      {m.model && <span>{m.model}</span>}
-                      {m.costUsd != null && <span className="tabular-nums">US$ {m.costUsd.toFixed(4)}</span>}
-                      {m.concepts && m.concepts.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => onDeepResearch(m.concepts!.slice(0, 2).join(" e "))}
-                          className="inline-flex items-center gap-1 rounded-full border border-clay/30 bg-clay-soft px-2.5 py-0.5 font-medium text-clay hover:brightness-95"
+                    >
+                      {isFlipped ? (
+                        <><RotateCcw size={12} /> Resposta</>
+                      ) : (
+                        <><Layers size={12} /> <span className="tabular-nums">{m.retrievedCount ?? 0}</span></>
+                      )}
+                    </button>
+
+                    <AnimatePresence mode="wait" initial={false}>
+                      {isFlipped ? (
+                        <motion.div
+                          key="back"
+                          initial={{ opacity: 0, rotateY: -12, scale: 0.99 }}
+                          animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+                          exit={{ opacity: 0, rotateY: 12, scale: 0.99 }}
+                          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                         >
-                          <Sparkles size={11} /> Aprofundar em Deep Research
-                        </button>
+                          <BotAnswerReport
+                            message={m}
+                            citations={citations}
+                            onPickCitation={(cid) => setCiteOpen(cid)}
+                          />
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key="front"
+                          initial={{ opacity: 0, rotateY: 12, scale: 0.99 }}
+                          animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+                          exit={{ opacity: 0, rotateY: -12, scale: 0.99 }}
+                          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        >
+                          {m.lowCoverage && (
+                            <div className="mb-3 mr-14 rounded-xl border border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)] px-3 py-2 text-xs text-[var(--tone-amber-fg)]">
+                              Escopo com poucos elementos ({m.retrievedCount ?? 0} trecho(s) relevantes nas obras selecionadas).
+                              Se quiser ampliar a busca, ajuste o filtro de obras em Ajustes.
+                            </div>
+                          )}
+                          <div className="prose-sm max-w-none pr-10">
+                            <Markdown>{m.content}</Markdown>
+                          </div>
+                          {!!m.acepcoes?.length && <p className="mt-2 text-xs text-muted">Acepções na memória consultada: {m.acepcoes.join(" · ")}</p>}
+                          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line/60 pt-2.5 text-[11px] text-muted">
+                            {m.route && (
+                              <span className="rounded-full bg-clay-soft/70 px-2 py-0.5 font-medium text-clay">
+                                {ROUTE_LABEL[m.route] ?? m.route}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => toggleFlip(cardKey)}
+                              className="hover:text-clay hover:underline"
+                              title="Abrir Raio-X da recuperação no verso do card"
+                            >
+                              {m.retrievedCount ?? 0} trechos
+                            </button>
+                            {m.citations && <span>{m.citations.length} citações [T#]</span>}
+                            {m.model && <span>{m.model}</span>}
+                            {m.costUsd != null && <span className="tabular-nums">US$ {m.costUsd.toFixed(4)}</span>}
+                            {m.concepts && m.concepts.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => onDeepResearch(m.concepts!.slice(0, 2).join(" e "))}
+                                className="inline-flex items-center gap-1 rounded-full border border-clay/30 bg-clay-soft px-2.5 py-0.5 font-medium text-clay hover:brightness-95"
+                              >
+                                <Sparkles size={11} /> Aprofundar em Deep Research
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => copyMessage(m.content, i)}
+                              className="ml-auto inline-flex items-center gap-1 text-ink-soft hover:text-ink"
+                            >
+                              {copiedIdx === i ? <><Check size={12} /> Copiado</> : <><Copy size={12} /> Copiar</>}
+                            </button>
+                          </div>
+                          {session && <EditorialReport chatId={session.id} index={i} message={m} />}
+                        </motion.div>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => copyMessage(m.content, i)}
-                        className="ml-auto inline-flex items-center gap-1 text-ink-soft hover:text-ink"
-                      >
-                        {copiedIdx === i ? <><Check size={12} /> Copiado</> : <><Copy size={12} /> Copiar</>}
-                      </button>
-                    </div>
-                    {session && <EditorialReport chatId={session.id} index={i} message={m} />}
+                    </AnimatePresence>
                   </article>
                 )}
               </div>
-            ))}
+              );
+            })}
 
             {busy && pendingQuestion && (
               <div className="ml-auto max-w-[82%] rounded-2xl border border-line/80 bg-sidebar px-4 py-3 text-[15px] text-ink">

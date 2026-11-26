@@ -22,6 +22,7 @@ export const DEFAULT_BOT_SETTINGS: BotSettings = {
   compareModel: "gpt-6.1-terra",
   compareEffort: "medium",
   compareVectorStore: "default",
+  compareVectorMaxResults: 24,
   logEnabled: true,
 };
 
@@ -400,6 +401,21 @@ export function BotSettingsPanel({
                     ]}
                   />
                 </div>
+                {botSettings.compareVectorStore === "default" && (
+                  <div className="flex items-center justify-between gap-2 pt-0.5" title="Máximo de chunks vetoriais por chamada file_search (teto OpenAI: 50)">
+                    <span className="text-[11px] text-muted">Chunks RAG (1–50)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      step={2}
+                      aria-label="Máximo de chunks RAG do BOT Padrão"
+                      value={botSettings.compareVectorMaxResults ?? DEFAULT_BOT_SETTINGS.compareVectorMaxResults!}
+                      onChange={(e) => patchBot({ compareVectorMaxResults: clampNum(Number(e.target.value), 1, 50, 24) })}
+                      className="h-7 w-16 rounded-lg border border-line bg-paper px-2 text-right text-[11.5px] font-medium tabular-nums text-ink outline-none focus:border-clay/50"
+                    />
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2 pt-0.5">
                   <span className="text-[11.5px] text-ink-soft">Gravar log JSONL</span>
                   <button

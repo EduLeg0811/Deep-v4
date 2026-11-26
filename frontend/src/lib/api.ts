@@ -299,6 +299,7 @@ export const api = {
     model?: string;
     effort?: string;
     vectorStore?: "default" | "none";
+    vectorMaxResults?: number;
   }, signal?: AbortSignal) =>
     fetch("/api/bot/compare", {
       method: "POST",

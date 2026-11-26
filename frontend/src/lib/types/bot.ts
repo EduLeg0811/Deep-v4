@@ -17,6 +17,7 @@ export interface BotSettings {
   compareModel: string;
   compareEffort: string;
   compareVectorStore: "default" | "none";
+  compareVectorMaxResults?: number;
   logEnabled?: boolean;
 }
 
@@ -45,10 +46,57 @@ export interface BotBenchmarkStatus {
   suiteSize: number;
 }
 
+export interface BotRetrievalItem {
+  id: string;
+  indexId: string;
+  source: string;
+  title: string;
+  via: string;
+  relevance: number | null;
+  cited: boolean;
+  expanded: boolean;
+  snippet: string;
+}
+
+export interface BotRetrievalReport {
+  channels: {
+    lexical: number;
+    lexicalEc: number;
+    semantic: number;
+    semanticBoost: number;
+    ontology: number;
+  };
+  pipeline: {
+    rawTotal: number;
+    fused: number;
+    anchorExpanded: number;
+    continuityChains: number;
+    evaluated: number;
+    approved: number;
+    rejected: number;
+    cited: number;
+  };
+  limits?: {
+    lexLimit?: number;
+    semLimit?: number;
+    candidateBudget?: number;
+    resultLimit?: number;
+    minRelevance?: number;
+  };
+  bySource: {
+    indexId: string;
+    label: string;
+    retrieved: number;
+    cited: number;
+  }[];
+  items: BotRetrievalItem[];
+}
+
 export interface BotMessage {
   evidenceState?: "respondida" | "parcial" | "insuficiente" | "indisponivel";
   acepcoes?: string[];
   publishedClaims?: { id: string; text: string; citations: string[] }[];
+  retrievalReport?: BotRetrievalReport;
   role: "user" | "assistant";
   content: string;
   at: string;

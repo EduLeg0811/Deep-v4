@@ -373,6 +373,8 @@ def _run_turn(
             by_id.setdefault(str(rec["id"]), rec)
 
     glossary_notes: list[str] = []
+    funnel_stats: dict[str, Any] = {}
+    onto_excerpts_count = 0
     if is_open:
         if on_status:
             on_status("Lendo consulta, expandindo continuidade e filtrando relevância…")
@@ -399,12 +401,14 @@ def _run_turn(
         candidates_before = int(mf.get("candidatesBeforeFilter") or 0)
         continuity_expanded = int(mf.get("continuityExpanded") or 0)
         sources_used = list(mf.get("sourcesUsed", sources_used))
+        funnel_stats = dict(mf.get("funnelStats") or {})
         onto: dict[str, Any] = {"assertions": [], "excerpts": []}
         if route != "followup" and concepts:
             try:
                 onto = query_ontology(concepts, sources=sorted(allowed), acepcao=session.get("acepcao"))
             except SchemaMismatch:
                 log.info("Memória em esquema anterior; usando a recuperação ao vivo.")
+        onto_excerpts_count = len(onto.get("excerpts") or [])
         incoming = [item for item in [*onto["excerpts"], *mf["excerpts"]] if in_scope(item, allowed)]
         live_citations, live_turn = _merge_live_citations(live_citations, by_id, incoming)
         shown_ids = {_location(rec): rec["id"] for rec in live_turn}
@@ -498,6 +502,56 @@ def _run_turn(
         usage_cost(use_model, tok), 6)
     ms_elapsed = round((time.perf_counter() - t0) * 1000)
 
+    cited_set = set(cited_ids)
+    by_src_map: dict[str, dict[str, Any]] = {}
+    report_items: list[dict[str, Any]] = []
+    for rec in excerpts:
+        cid = str(rec.get("id") or "")
+        idx = str(rec.get("indexId") or "").lower()
+        label = pretty_source_name(rec.get("source"), idx)
+        is_cited = cid in cited_set
+        slot = by_src_map.setdefault(idx or label.lower(), {"indexId": idx, "label": label, "retrieved": 0, "cited": 0})
+        slot["retrieved"] += 1
+        if is_cited:
+            slot["cited"] += 1
+        rel = rec.get("relevance")
+        report_items.append({
+            "id": cid,
+            "indexId": idx,
+            "source": label,
+            "title": str(rec.get("title") or ""),
+            "via": str(rec.get("via") or "canonica"),
+            "relevance": round(float(rel), 3) if isinstance(rel, (int, float)) else None,
+            "cited": is_cited,
+            "expanded": bool(rec.get("contextText") or rec.get("anchorChapter") or (isinstance(rec.get("contextRows"), list) and len(rec["contextRows"]) > 1)),
+            "snippet": excerpt_text(rec)[:200],
+        })
+    by_src_list = sorted(by_src_map.values(), key=lambda x: (-x["cited"], -x["retrieved"], x["label"]))
+    fs_channels = dict(funnel_stats.get("channels") or {})
+    fs_pipeline = dict(funnel_stats.get("pipeline") or {})
+    retrieval_report = {
+        "channels": {
+            "lexical": int(fs_channels.get("lexical") or 0),
+            "lexicalEc": int(fs_channels.get("lexicalEc") or 0),
+            "semantic": int(fs_channels.get("semantic") or 0),
+            "semanticBoost": int(fs_channels.get("semanticBoost") or 0),
+            "ontology": onto_excerpts_count,
+        },
+        "pipeline": {
+            "rawTotal": int(fs_pipeline.get("rawTotal") or len(excerpts)),
+            "fused": int(fs_pipeline.get("fused") or len(excerpts)),
+            "anchorExpanded": int(fs_pipeline.get("anchorExpanded") or 0),
+            "continuityChains": int(fs_pipeline.get("continuityChains") or 0),
+            "evaluated": int(fs_pipeline.get("evaluated") or candidates_before or len(excerpts)),
+            "approved": len(excerpts),
+            "rejected": int(fs_pipeline.get("rejected") or max(0, (candidates_before or len(excerpts)) - len(excerpts))),
+            "cited": len(cited_ids),
+        },
+        "limits": dict(funnel_stats.get("limits") or {}),
+        "bySource": by_src_list,
+        "items": report_items,
+    }
+
     now = datetime.now().isoformat(timespec="seconds")
     user_msg = {"role": "user", "content": q, "at": now}
     assistant_msg = {
@@ -518,6 +572,7 @@ def _run_turn(
         "acepcoes": list(dict.fromkeys(item["acepcao"] for item in onto["assertions"])) if is_open else [],
         "retrievedCount": len(excerpts),
         "retrievedIds": [e["id"] for e in excerpts],
+        "retrievalReport": retrieval_report,
         "lowCoverage": low_coverage,
         "sourcesUsed": sources_used,
         "candidatesBeforeFilter": candidates_before,
@@ -534,7 +589,7 @@ def _run_turn(
     session["mode"] = mode
     session["messages"] = messages
     session["terms"] = terms
-    used_ids = {cid for m in messages for cid in (m.get("citations") or [])}
+    used_ids = {cid for m in messages for cid in (*(m.get("citations") or []), *(m.get("retrievedIds") or []))}
     if live_citations:
         older = [rec for rec in live_citations[:-120] if rec.get("id") in used_ids]
         session["liveCitations"] = [*older, *live_citations[-120:]]

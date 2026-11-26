@@ -705,16 +705,34 @@ def run_mini_funnel(
             rankings[f"aspecto:{aspect_query}"] = aspect_fut.result()
     rankings = {origin: [item for item in items if item["indexId"] in allowed] for origin, items in rankings.items()}
 
-    # Se a busca padrão trouxe poucos candidatos mas o glossário definiu o termo (ex.: neologismo raro),
-    # faz 1 reforço semântico com a definição do glossário para trazer vizinhos conceituais.
-    total_raw = sum(len(v) for v in rankings.values())
-    if total_raw < 5 and glossary_notes and retrieval != "lexica":
-        gl_plain = plain(glossary_notes[0]).strip()[:260]
-        relaxed_hits = [it for it in fetch_semantic(f"{question.strip()} — {gl_plain}", relaxed=True) if it["indexId"] in allowed]
-        if relaxed_hits:
-            rankings["semantica_glossario"] = relaxed_hits
+    # Se a busca semântica padrão trouxe poucos itens em consulta simples/neologismo (ex.: "paraconexão"),
+    # faz 1 reforço semântico com a definição do glossário ou do verbete Definologia encontrado.
+    sem_raw_count = len(rankings.get("semantica") or [])
+    sem_boost_count = 0
+    if sem_raw_count < 4 and retrieval != "lexica" and route == "simples":
+        seed_hint = ""
+        if glossary_notes:
+            seed_hint = plain(glossary_notes[0]).strip()[:260]
+        else:
+            first_lex = next(
+                (it for k, vs in rankings.items() if k.startswith("lexica") for it in vs
+                 if "definologia" in str(it.get("text") or "").lower()),
+                None,
+            )
+            if first_lex:
+                seed_hint = plain(str(first_lex["text"])).strip()[:260]
+        if seed_hint:
+            relaxed_hits = [it for it in fetch_semantic(f"{question.strip()} — {seed_hint}", relaxed=True) if it["indexId"] in allowed]
+            if relaxed_hits:
+                rankings["semantica_reforco"] = relaxed_hits
+                sem_boost_count = len(relaxed_hits)
+
+    lex_raw_count = sum(len(v) for k, v in rankings.items() if k.startswith("lexica:"))
+    ec_raw_count = len(rankings.get("lexica_ec") or [])
+    raw_total = sum(len(v) for v in rankings.values())
 
     candidates = fuse_candidates(rankings, max_candidates, reciprocal=retrieval != "linear")
+    fused_count = len(candidates)
     seen = {_dedupe_key(item) for item in candidates}
     if audit is not None:
         audit.update(retrieval=rankings, fusion=list(candidates), candidateLimit=max_candidates, finalLimit=max_final)
@@ -750,4 +768,28 @@ def run_mini_funnel(
         "candidatesBeforeFilter": len(expanded),
         "continuityExpanded": continuity_count + (1 if (anchor_added or ec_anchor_added) else 0),
         "anchorParagraphsAdded": anchor_added + ec_anchor_added,
+        "funnelStats": {
+            "channels": {
+                "lexical": lex_raw_count,
+                "lexicalEc": ec_raw_count,
+                "semantic": sem_raw_count,
+                "semanticBoost": sem_boost_count,
+            },
+            "pipeline": {
+                "rawTotal": raw_total,
+                "fused": fused_count,
+                "anchorExpanded": anchor_added + ec_anchor_added,
+                "continuityChains": continuity_count,
+                "evaluated": len(expanded),
+                "approved": len(final_excerpts),
+                "rejected": max(0, len(expanded) - len(final_excerpts)),
+            },
+            "limits": {
+                "lexLimit": eff_lex,
+                "semLimit": eff_sem,
+                "candidateBudget": max_candidates,
+                "resultLimit": max_final,
+                "minRelevance": round(eff_min_rel * 10, 1),
+            },
+        },
     }

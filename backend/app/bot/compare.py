@@ -72,6 +72,7 @@ def run_compare(
     model: str | None = None,
     effort: str | None = None,
     vector_store_mode: VectorStoreMode = "default",
+    vector_max_results: int = 24,
 ) -> dict[str, Any]:
     """Executa uma resposta padrão via Responses API (com ou sem Vector Store do MainServer)."""
     q = question.strip()
@@ -82,6 +83,7 @@ def run_compare(
     use_model = model or default_model
     use_effort = effort_for(use_model, effort or default_effort)
     use_vs = vector_store_mode == "default"
+    max_res = max(1, min(int(vector_max_results or 24), 50))
 
     t0 = time.perf_counter()
     trace: list[dict[str, Any]] = ms.LocalTrace("bot_compare")
@@ -94,6 +96,7 @@ def run_compare(
         verbosity="medium",
         rag=False,
         vector_store=VECTOR_STORE_LABEL if use_vs else None,
+        vector_max_results=max_res,
         trace=trace,
         cache="use",
     )
@@ -110,6 +113,7 @@ def run_compare(
         "model": use_model,
         "effort": use_effort,
         "vectorStore": VECTOR_STORE_LABEL if use_vs else "none",
+        "vectorMaxResults": max_res if use_vs else 0,
         "fileSearches": tok["fileSearches"],
         "ms": ms_elapsed,
         "costUsd": cost,
