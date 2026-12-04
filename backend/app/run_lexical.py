@@ -12,7 +12,7 @@ from .config import DEFAULTS
 from .run_common import (_defines, by_source, _form_pats, _matched_form, BEYOND_MAX, BEYOND_TAKE, EXTRA_RANK,
                          FUNNEL_EXTRA, LAYER_EXTRA, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, NOTES_SHARE, SISTER_SHARE, log,
                          own_term, thesaurus_funnel_forms)
-from .steps import _cache_mode, _lexical_item, _pretty_label, Cancelled, EXPLAIN_POOL, EXPLAIN_Q, explain_questions, lexical_query
+from .steps import _cache_mode, _lexical_item, _pretty_label, Cancelled, EXPLAIN_POOL, EXPLAIN_Q, explain_questions, lexical_query, or_forms
 from .textutil import is_boolean, is_inflection, norm, term_regexes
 
 
@@ -85,6 +85,16 @@ class LexicalSteps:
                 self.lex_fallback = got
                 self.lex_query = got["query"]
                 self.pats = term_regexes(self.lex_query)
+        self._corpus_expanded: dict[str, Any] | None = None
+        if (self.corpus_only and self.lex_srcs and not self.parts and not st.get("lexicalQuery")
+                and not st.get("lexicalStem") and not is_boolean(self.query) and rare.field_on(st)):
+            self._corpus_expanded = self._resolve_corpus_field([s["indexId"] for s in self.lex_srcs])
+            if self.corpus_expand_view == "unified":
+                extra = self._corpus_expanded["all"]
+                if extra:
+                    self.lex_query = or_forms(self.lex_query, extra)
+                    self.pats = term_regexes(self.lex_query)
+                    self.thesaurus_forms = list(dict.fromkeys([*self.thesaurus_forms, *extra]))
         if (self.lex_srcs and not self.corpus_only and not self.parts and not self.compound and self.lex_fallback is None
                 and not st.get("lexicalQuery") and not is_boolean(self.query)):
             self.forms_future = self.pool.submit(self.funnel_forms)
@@ -321,6 +331,46 @@ class LexicalSteps:
             clusters.enrich_items(src["indexId"], items, st=self.st)
         return items
 
+    def _resolve_corpus_field(self, ids: list[str]) -> dict[str, Any]:
+        """Formas aprovadas pela porteira (núcleo, variantes da raiz/Família e sinônimos) para a Busca Corpus,
+        sem acionar chamadas LLM durante a execução."""
+        off = rare.off_forms(self.st)
+        picked_core = {norm(self.term), *(norm(f) for f in self.thesaurus_forms)}
+        core = [f for f in self.funnel_forms() if norm(f) not in picked_core and norm(f) not in off]
+        layers: dict[str, list[str]] = {}
+        for layer in LAYER_KINDS:
+            fs = [f for f in self.layer_forms(layer, ids, picked_core) if norm(f) not in off]
+            if fs:
+                layers[layer] = fs
+        syn_objs: list[dict[str, Any]] = []
+        raw_syn = self.st.get("fieldForms")
+        if raw_syn:
+            clean_syn = [f.strip() for f in raw_syn if f and f.strip() and norm(f) not in off and norm(f) not in picked_core]
+            got = rare.counts(clean_syn, ids) if clean_syn else {}
+            for f in clean_syn:
+                if not got or got.get(f):
+                    syn_objs.append({"form": f, "docs": int(got.get(f) or 0), "reason": "marcado na porteira"})
+        seen = set(picked_core)
+        ordered: list[str] = []
+        for f in [*core, *(layers.get("familia") or []), *(layers.get("vizinhanca") or []), *(x["form"] for x in syn_objs)]:
+            k = norm(f)
+            if f and k not in seen and k not in off:
+                seen.add(k)
+                ordered.append(f)
+        return {"core": core, "layers": layers, "synonyms": syn_objs, "all": ordered}
+
+    def corpus_extra_items(self, src: dict[str, Any], seen_rows: set[int]) -> list[dict[str, Any]]:
+        """Busca Corpus em modo separado: coleta trechos de variantes da raiz e sinônimos para a aba Léxica expandida."""
+        exp = getattr(self, "_corpus_expanded", None)
+        if not exp or not exp["all"]:
+            return []
+        syn = [x["form"] for x in exp["synonyms"]]
+        groups = self.form_groups(exp["core"], exp["layers"], syn)
+        items = self.collect_source_extras(src, self.term, groups, seen_rows, pats=self.pats)
+        if self.explain and items:
+            self.rate_concept_items(self.term, items)
+        return items
+
     def form_items(self, src: dict[str, Any], seen_rows: set[int]) -> list[dict[str, Any]]:
         """Parágrafos das formas do Thesaurus nesta obra (os que o termo não trouxe), já com nota e aspecto: as do
         núcleo (variantes, siglas) e as da Família e da Vizinhança, marcadas pela camada."""
@@ -472,12 +522,20 @@ class LexicalSteps:
             for k, it in enumerate(picked + reserve, start=1):
                 it["rank"] = k
             total_data = ms.boolean_search(self.lex_query, src["indexId"], 1)  # só o total da união
-            self.lex_searched()
+            if not self.corpus_only:
+                self.lex_searched()
             self.lex_tick(2)
             return {"src": src, "data": total_data, "items": picked, "reserve": reserve, "partTotals": part_totals}
         searched = None if self.corpus_only else self.lex_searched
         data, items, reserve, rated = self.run_query(src, self.lex_query, self.term, self.n, searched)
         if self.corpus_only:
+            if self.corpus_expand_view == "separated" and getattr(self, "_corpus_expanded", None):
+                extra = self.corpus_extra_items(src, {it["row"] for it in items + reserve})
+                if extra:
+                    label = _pretty_label(src["label"])
+                    with self.feed_lock:
+                        self.entrada += [{"source": label, "indexId": src["indexId"], "item": dict(it)} for it in extra]
+                        self.forms_extra += len(extra)
             self.lex_tick(2)
             return {"src": src, "data": data, "items": items, "reserve": reserve}
         self.lex_tick()
@@ -543,12 +601,16 @@ class LexicalSteps:
         lex = self.lex_sources
         lex.sort(key=lambda s: (-s["total"], s["label"]))
         total_found = sum(s["total"] for s in lex)
-        funnel_forms = self.forms_future.result() if self.forms_future else []
-        try:  # as camadas do léxico que o funil leu (card «Termos da pesquisa»)
-            layer_forms = {k: v for k, v in self.layer_future.result().items() if v} if self.layer_future is not None else {}
-        except Exception:  # noqa: BLE001
-            log.warning("Camadas do léxico indisponíveis", exc_info=True)
-            layer_forms = {}
+        corpus_exp = getattr(self, "_corpus_expanded", None)
+        funnel_forms = corpus_exp["core"] if corpus_exp else (self.forms_future.result() if self.forms_future else [])
+        if corpus_exp:
+            layer_forms = {k: list(v) for k, v in corpus_exp["layers"].items() if v}
+        else:
+            try:  # as camadas do léxico que o funil leu (card «Termos da pesquisa»)
+                layer_forms = {k: v for k, v in self.layer_future.result().items() if v} if self.layer_future is not None else {}
+            except Exception:  # noqa: BLE001
+                log.warning("Camadas do léxico indisponíveis", exc_info=True)
+                layer_forms = {}
         sisters = self.sisters_strong()
         if sisters:  # as expressões irmãs que o funil leu, na camada da Família (Termos da pesquisa, Família Léxica)
             have = {norm(f) for f in layer_forms.get("familia") or []}
@@ -559,10 +621,13 @@ class LexicalSteps:
         if off:
             funnel_forms = [f for f in funnel_forms if norm(f) not in off]
             layer_forms = {k: kept for k, v in layer_forms.items() if (kept := [f for f in v if norm(f) not in off])}
-        term_counts = {} if self.corpus_only else self.term_counts([self.term, *self.thesaurus_forms, *funnel_forms,
+        term_counts = {} if (self.corpus_only and not corpus_exp) else self.term_counts([self.term, *self.thesaurus_forms, *funnel_forms,
                                         *(f for v in layer_forms.values() for f in v)])
         # o termo raro e os parágrafos que a base leu por outras formas (Thesaurus, sinônimos, semântica)
         info = {k: v for k, v in self.rare_info().items() if k != "semantic"}
+        if corpus_exp and corpus_exp["synonyms"]:
+            info["field"] = True
+            info["synonyms"] = corpus_exp["synonyms"]
         if info.get("rare") or info.get("field"):
             info["semanticRead"] = sum(1 for e in self.entrada if e["item"].get("via") == "semantic")
         # o campo semântico nas obras (Panorama): os parágrafos das formas além do termo, por obra (somadas as formas)

@@ -25,10 +25,11 @@ export function expandedOf(r: ResearchResult, rAll: ResearchResult, term: string
   return { also, forms, total };
 }
 
-export function ExpandedLexical({ r, rAll, term, labels, active, onRead }: {
+export function ExpandedLexical({ r, rAll, term, corpus = false, labels, active, onRead }: {
   r: ResearchResult;
   rAll: ResearchResult;
   term: string;
+  corpus?: boolean;
   /** Nome de cada obra (as da busca e as sem ocorrência), para o Panorama. */
   labels: { indexId: string; label: string }[];
   active: string | null;
@@ -38,7 +39,7 @@ export function ExpandedLexical({ r, rAll, term, labels, active, onRead }: {
   const [pick, setPick] = useState<string | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const n = (x: number) => x.toLocaleString("pt-BR");
-  const rated = (x: number) => `${n(x)} avaliado${x === 1 ? "" : "s"}`;
+  const rated = (x: number) => corpus ? `${n(x)} achado${x === 1 ? "" : "s"}` : `${n(x)} avaliado${x === 1 ? "" : "s"}`;
   // quantos parágrafos avaliados cada forma trouxe (a semântica, à parte)
   const byForm = useMemo(() => {
     const m = new Map<string, number>();
@@ -79,9 +80,9 @@ export function ExpandedLexical({ r, rAll, term, labels, active, onRead }: {
   return (
     <div className="space-y-4">
       <p className="rounded-lg bg-[var(--tone-sky-bg)] px-3 py-2 text-[12.5px] leading-snug text-[var(--tone-sky-fg)]">
-        As outras formas do campo semântico de «{term}» que a Base canônica leu além do termo e das flexões dele (aba Busca
-        léxica): siglas e derivados, compostos, sinônimos do Thesaurus e da IA, e a busca semântica do termo. Os parágrafos
-        abaixo são os que a IA avaliou para a base, da maior nota à menor.
+        {corpus
+          ? `Variantes léxicas da raiz, derivados e sinônimos de «${term}» encontrados nas obras selecionadas, separados do termo literal e das flexões dele (aba Busca léxica).`
+          : `As outras formas do campo semântico de «${term}» que a Base canônica leu além do termo e das flexões dele (aba Busca léxica): siglas e derivados, compostos, sinônimos do Thesaurus e da IA, e a busca semântica do termo. Os parágrafos abaixo são os que a IA avaliou para a base, da maior nota à menor.`}
       </p>
       {pano.length > 0 && (
         <ResultsLayout>

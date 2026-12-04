@@ -126,23 +126,27 @@ class SideSteps:
         def _call(**kw: Any) -> dict[str, Any]:
             return ms.semantic_overview(self.term, limit, raw_min, **scope, **kw)
 
-        if not self.st["semanticGlossaryContext"]:
+        acep = str(self.st.get("acepcao") or "").strip()
+        if not self.st["semanticGlossaryContext"] and not acep:
             return _call()
 
-        definition = plain(self.ctx_future.result()).strip()[:2000]
-        self.job.check()
-        if not definition:
+        definition = ""
+        if self.st["semanticGlossaryContext"]:
+            definition = plain(self.ctx_future.result()).strip()[:2000]
+            self.job.check()
+        context = " — ".join(part for part in (acep, definition) if part)
+        if not context:
             return {**_call(), "glossaryContext": "unavailable"}
         try:
-            vector = self._compose_query_vector(self.term, definition)
+            vector = self._compose_query_vector(self.term, context)
             self.job.check()
-            return {**_call(vector=vector), "glossaryContext": "used"}
+            return {**_call(vector=vector), **({"glossaryContext": "used"} if definition else {})}
         except Cancelled:
             raise
         except Exception:  # noqa: BLE001 — se o contexto falhar, a busca pelo termo continua
-            log.warning("Busca semântica com glossário indisponível", exc_info=True)
+            log.warning("Busca semântica com contexto indisponível", exc_info=True)
             self.job.check()
-            return {**_call(), "glossaryContext": "fallback"}
+            return {**_call(), **({"glossaryContext": "fallback"} if definition else {})}
 
 
     def start_semantic_finish(self) -> None:

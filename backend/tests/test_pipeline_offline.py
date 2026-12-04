@@ -182,7 +182,7 @@ def test_busca_corpus_pula_redacao_e_gera_megacons(tmp_path, monkeypatch, kind):
     assert job.status == "done", job.error
     assert not upstream.llm_calls
     assert job.settings["tabs"] == ["caderno"]
-    assert job.settings["porteiraMode"] == "grafia" and job.settings["termScope"] == "literal"
+    assert job.settings["porteiraMode"] == "variantes" and job.settings["termScope"] == "campo"
     assert not job.settings["interdisciplinar"]
     assert job.result["modules"] == {} and "canon" not in job.result and "blocos" not in job.result
     assert all(step["status"] != "pending" for step in job.steps)
@@ -217,6 +217,69 @@ def test_busca_corpus_sem_aviso_falso_de_teto_da_ia(tmp_path, monkeypatch):
                aiPool=1000, aiTotal=1200)
     assert job.status == "done", job.error
     assert not any("Leitura da IA" in w for w in job.result.get("warnings") or [])
+
+
+def test_busca_corpus_porteira_unificado_e_separado(tmp_path, monkeypatch):
+    class PorteiraCorpusMS(FakeMS):
+        def __init__(self):
+            super().__init__()
+            self.bool_queries: list[str] = []
+
+        def boolean_search(self, query, source_id, page_size, whole=0):
+            self.bool_queries.append(query)
+            return {
+                "totalFound": 2,
+                "results": [
+                    {"row": 10, "text": "A maxiproexis amplia a programação existencial grupal.", "title": "Verbete A"},
+                    {"row": 11, "text": "A missao existencial orienta a vida intrafisica.", "title": "Verbete B"},
+                ],
+            }
+
+        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0):
+            return {
+                "totalFound": 1,
+                "results": [{"row": 1, "text": "A proexis e a programacao existencial.", "title": "Verbete P"}],
+            }
+
+    from app import rare as rare_mod
+    monkeypatch.setattr(rare_mod, "counts", lambda forms, srcs: {f: 5 for f in forms})
+
+    # 1. Modo unificado: variantes da raiz + sinônimos entram na mesma consulta OR da Busca léxica
+    ms_uni = PorteiraCorpusMS()
+    job_uni = _run(
+        tmp_path, monkeypatch, ms_uni,
+        researchMode="corpus", searchType="lexical", termScope="campo",
+        corpusExpandView="unified",
+        familyForms=["maxiproexis", "descartado"],
+        fieldForms=["missao existencial"],
+        fieldOff=["descartado"],
+    )
+    assert job_uni.status == "done", job_uni.error
+    lex_uni = job_uni.result["lexical"]
+    assert "maxiproexis" in lex_uni["query"]
+    assert "missao existencial" in lex_uni["query"]
+    assert "descartado" not in lex_uni["query"]
+    assert "maxiproexis" in (lex_uni.get("thesaurusForms") or [])
+    assert "missao existencial" in (lex_uni.get("thesaurusForms") or [])
+    assert not lex_uni.get("alsoRead")
+
+    # 2. Modo separado: termo literal na Busca léxica; variantes da raiz + sinônimos em alsoRead (Léxica expandida)
+    ms_sep = PorteiraCorpusMS()
+    job_sep = _run(
+        tmp_path, monkeypatch, ms_sep,
+        researchMode="corpus", searchType="lexical", termScope="campo",
+        corpusExpandView="separated",
+        familyForms=["maxiproexis", "descartado"],
+        fieldForms=["missao existencial"],
+        fieldOff=["descartado"],
+    )
+    assert job_sep.status == "done", job_sep.error
+    lex_sep = job_sep.result["lexical"]
+    assert "maxiproexis" not in lex_sep["query"]
+    assert "missao existencial" not in lex_sep["query"]
+    assert lex_sep.get("alsoRead"), "Esperava trechos expandidos em alsoRead no modo separado"
+    assert "maxiproexis" in (lex_sep.get("layerForms") or {}).get("familia", [])
+    assert any(s["form"] == "missao existencial" for s in (lex_sep.get("field") or {}).get("synonyms", []))
 
 
 def test_corpus_lexical_more_paginacao_real(monkeypatch):

@@ -247,7 +247,8 @@ class ResearchRequest(_AIRoleFields):
     acepcao: str = Field(default="", max_length=300)
     acepcaoOutras: list[str] = Field(default_factory=list, max_length=4)
     multiMode: Literal["single", "each", "relation"] = "single"  # consulta com vários conceitos: ver pipeline
-    porteiraMode: Literal["grafia", "variantes", "auto"] = DEFAULTS["porteiraMode"]  # «auto» (antigo) = variantes
+    porteiraMode: Literal["off", "grafia", "variantes", "auto"] = DEFAULTS["porteiraMode"]  # «auto» (antigo) = variantes
+    corpusExpandView: Literal["unified", "separated"] = DEFAULTS["corpusExpandView"]
     # o que a porteira recebeu e por que mudou (card «Termos da pesquisa»); None = o termo seguiu como digitado
     porteiraTyped: str | None = Field(default=None, max_length=MAX_QUERY_LENGTH)
     porteiraReason: str | None = Field(default=None, max_length=300)

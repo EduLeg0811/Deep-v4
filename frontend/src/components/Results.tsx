@@ -103,12 +103,14 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
 }) {
   const corpus = research.settings.researchMode === "corpus";
   const [rawTab, setTab] = useState<Tab>(corpus ? research.settings.searchType === "semantic" ? "semantica" : "lexica" : "geral");
-  // Se o tipo de busca mudar in-place (ex.: Léxica → Semântica), evita ficar preso numa aba que não existe mais.
-  const tab: Tab = corpus && rawTab === "lexica" && research.settings.searchType === "semantic"
+  // Se o tipo de busca ou a exibição expandida mudar in-place, evita ficar preso numa aba que não existe mais.
+  const tab: Tab = corpus && (rawTab === "lexica" || rawTab === "expandida") && research.settings.searchType === "semantic"
     ? "semantica"
     : corpus && rawTab === "semantica" && research.settings.searchType === "lexical"
       ? "lexica"
-      : rawTab;
+      : corpus && rawTab === "expandida" && research.settings.corpusExpandView !== "separated"
+        ? "lexica"
+        : rawTab;
   const [botOpen, setBotOpen] = useState(false);
   const [botCitations, setBotCitations] = useState<Citation[]>([]);
   const { data: arranjos } = useFetch<Arranjos>(corpus ? null : "arranjos", api.arranjos);
@@ -316,6 +318,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     if (!tabAllowedInMode(id, navMode)) return false;
     if (!corpus) return true;
     if (id === "lexica") return research.settings.searchType !== "semantic";
+    if (id === "expandida") return research.settings.searchType !== "semantic" && research.settings.corpusExpandView === "separated";
     if (id === "verbetes" || id === "pensatas") return tabOn(id, research.settings);
     return true;
   });
@@ -831,6 +834,11 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                                 </span>
                               </div>
                             )}
+                            {corpus && research.settings.corpusExpandView !== "separated" && (r.lexical?.thesaurusForms?.length ?? 0) > 0 && (
+                              <p className="rounded-lg bg-[var(--tone-sky-bg)] px-3 py-2 text-[12.5px] leading-snug text-[var(--tone-sky-fg)]">
+                                <b>Formas incluídas na busca:</b> {research.term} · {r.lexical!.thesaurusForms!.join(" · ")}
+                              </p>
+                            )}
                             {/* 1.4.161: o mesmo Panorama por obra da Léxica expandida, antes dos trechos */}
                             {lexSources.length > 0 && !r.lexical?.skipped && (
                               <ResultsLayout>
@@ -895,7 +903,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                         )}
 
                         {tab === "expandida" && (
-                          <ExpandedLexical r={r} rAll={rAll} term={research.term} active={readOpen} onRead={setReadOpen}
+                          <ExpandedLexical r={r} rAll={rAll} term={research.term} corpus={corpus} active={readOpen} onRead={setReadOpen}
                             labels={[...lexSources, ...(r.lexical?.zeroSources ?? [])]} />
                         )}
 

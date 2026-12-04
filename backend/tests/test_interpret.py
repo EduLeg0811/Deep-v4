@@ -219,3 +219,33 @@ def test_conceito_colado_na_consulta_volta(monkeypatch):
     # o conceito citado que não está escrito na consulta não entra
     assert interpret.plan({**d, "intencao": "Estudar a Recin e a Recéxis."}, "interação recéxis") is None or \
         interpret.plan({**d, "intencao": "Estudar a Recin e a Recéxis."}, "interação recéxis")["conceitos"] == ["Recéxis"]
+
+
+def test_descricao_em_linguagem_comum_traduz_para_sugestoes_verificadas_no_thesaurus(monkeypatch):
+    _th(monkeypatch)
+    typed = "como mudar hábitos internos profundos para cumprir a missão de vida?"
+    data = {
+        "tipo": "pergunta",
+        "conceitos": [],
+        "moldura": "",
+        "sentido": "",
+        "recorte": "",
+        "intencao": "Estudar como a reciclagem íntima sustenta o cumprimento da programação existencial.",
+        "perguntas": [{"texto": typed, "alvos": []}],
+        "termos_foco": ["hábito", "missão de vida"],
+        "sugestoes": [
+            {"titulo": "Recin + Proéxis", "conceitos": ["Recin", "Proéxis"], "modo": "relation",
+             "motivo": "Cruza a renovação íntima com a programação existencial."},
+            {"titulo": "Recin", "conceitos": ["Recin"], "modo": "single",
+             "motivo": "Foca diretamente na reciclagem intraconsciencial."},
+            {"titulo": "Termo Inventado", "conceitos": ["Conceito Que Nao Existe"], "modo": "single",
+             "motivo": "Deve ser descartado por não existir no Thesaurus."},
+        ],
+    }
+    p = interpret.plan(data, typed)
+    assert p is not None
+    assert p["translated"] is True
+    assert p["conceitos"] == ["Recin", "Proéxis"]
+    assert p["mode"] == "relation"
+    assert len(p["sugestoes"]) == 2
+    assert all(s["titulo"] != "Termo Inventado" for s in p["sugestoes"])

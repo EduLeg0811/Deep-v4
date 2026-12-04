@@ -58,13 +58,14 @@ Campos:
 - intencao: uma frase curta, começando por verbo no infinitivo, que diz o que estudar («Estudar como a recin e a recéxis se influenciam mutuamente.»).
 - perguntas: enumere os pedidos na ordem em que aparecem. Para cada um use {"texto": a pergunta, "alvos": os nomes dos conceitos que precisam ser pesquisados para respondê-la}. Inclua todos os alvos explícitos. Quando houver referência a uma pergunta anterior, repita no campo alvos os conceitos retomados. Agrupe apenas pedidos que dependam dos mesmos conceitos. Preserve recortes, condições e identificadores explícitos. Não acrescente perguntas.
 - termos_foco: na área, no contexto e na pergunta, 3 a 8 palavras ou expressões curtas que um parágrafo do corpus usaria ao tratar do foco, além do conceito: a própria palavra do recorte, flexões e vizinhas de sentido (área Psicologia: «psicologia», «psicológico», «psique»; terceira idade: «terceira idade», «idoso», «velhice», «maturidade»; «por que a recéxis falha?»: «fracasso», «falha», «insucesso», «malogro»). Lista vazia nos demais tipos.
+- sugestoes: quando a consulta for uma pergunta, frase maior ou descrição em linguagem comum (mesmo sem citar termos técnicos exatos, ex.: «lembrar de vidas passadas de repente» → Retrocognição; «evitar ser afetado por energias negativas no trabalho» → Autodefesa Energética + Assédio Interconsciencial, Estado Vibracional), ofereça de 2 a 3 caminhos concretos de busca no corpus da Conscienciologia. Cada sugestão tem: «titulo» (rótulo curto e claro), «conceitos» (1 a 3 termos técnicos reais da Conscienciologia — aqui PODE traduzir a descrição do usuário para o vocabulário técnico do corpus), «modo» ("single" para 1 conceito ou "relation" para cruzar 2–3 conceitos) e «motivo» (1 frase curta dizendo por que esse caminho responde ao que o usuário pediu). Em relações simples com termos já explícitos, pode deixar vazio ou sugerir 1 ângulo complementar.
 
 Regras: português culto; nomes de conceito com inicial maiúscula; sem preâmbulos."""
 
 _TEXT = {"type": "string"}
 SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False,
-    "required": ["tipo", "conceitos", "moldura", "sentido", "recorte", "intencao", "perguntas", "termos_foco"],
+    "required": ["tipo", "conceitos", "moldura", "sentido", "recorte", "intencao", "perguntas", "termos_foco", "sugestoes"],
     "properties": {
         "tipo": {"type": "string", "enum": list(KINDS)},
         "conceitos": {"type": "array", "items": {"type": "object", "additionalProperties": False,
@@ -75,6 +76,10 @@ SCHEMA: dict[str, Any] = {
                       "required": ["texto", "alvos"],
                       "properties": {"texto": _TEXT, "alvos": {"type": "array", "items": _TEXT}}}},
         "termos_foco": {"type": "array", "items": _TEXT},
+        "sugestoes": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                      "required": ["titulo", "conceitos", "modo", "motivo"],
+                      "properties": {"titulo": _TEXT, "conceitos": {"type": "array", "items": _TEXT},
+                                     "modo": {"type": "string", "enum": ["single", "relation"]}, "motivo": _TEXT}}},
     },
 }
 
@@ -220,6 +225,57 @@ def _focus_terms(terms: Any, concepts: list[str]) -> list[str]:
     return out[:MAX_FOCUS_TERMS]
 
 
+def _in_thesaurus(concept: str) -> str | None:
+    """Resolve um conceito sugerido pela IA no Thesaurus do corpus; None se não existir nele (evita alucinação)."""
+    c = re.sub(r"\s+", " ", concept or "").strip(" .,;:«»\"'")
+    if not c:
+        return None
+    try:
+        from .thesaurus.text import normalize_for_match
+
+        th = _thesaurus()
+        if not th:
+            return None
+        h = th.resolve(normalize_for_match(c)) or th.resolve_expansion(normalize_for_match(c))
+        if h and h in th.terms:
+            return th.terms[h]["term"]
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+def _clean_suggestions(raw: Any) -> list[dict[str, Any]]:
+    """Valida as sugestões de busca da leitura profunda: só entram termos reais do Thesaurus."""
+    if not isinstance(raw, list):
+        return []
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, tuple[str, ...]]] = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        cs: list[str] = []
+        for c in item.get("conceitos") or []:
+            resolved = _in_thesaurus(str(c))
+            if resolved and norm(resolved) not in {norm(x) for x in cs}:
+                cs.append(resolved)
+        cs = cs[:3]
+        if not cs:
+            continue
+        modo = "relation" if len(cs) >= 2 and item.get("modo") == "relation" else "single"
+        if modo == "single":
+            cs = cs[:1]
+        key = (modo, tuple(norm(x) for x in cs))
+        if key in seen:
+            continue
+        seen.add(key)
+        titulo = _clean(item.get("titulo"), 80) or (" + ".join(cs) if modo == "relation" else cs[0])
+        motivo = _clean(item.get("motivo"), 220)
+        out.append({"titulo": titulo, "conceitos": cs, "modo": modo, "motivo": motivo})
+        if len(out) >= 3:
+            break
+    return out
+
+
 def _clean(text: Any, limit: int) -> str:
     return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
 
@@ -311,11 +367,19 @@ def plan(data: dict[str, Any] | None, typed: str, cohesion: dict[str, Any] | Non
             available.append(name)
     omitted = [name for name in concepts if name not in available]
     concepts = [name for name in concepts if name in available]
+    suggestions = _clean_suggestions(data.get("sugestoes"))
+    translated = False
     if not concepts:
-        return None
-    mode = "relation" if len(concepts) >= 2 and kind in JOINT_KINDS else "single"
+        if not suggestions:
+            return None
+        top = suggestions[0]
+        concepts = list(top["conceitos"])
+        translated = True
+        mode = "relation" if len(concepts) >= 2 and top["modo"] == "relation" else "single"
+    else:
+        mode = "relation" if len(concepts) >= 2 and kind in JOINT_KINDS else "single"
     term = " e ".join(concepts) if mode == "relation" else concepts[0]
-    if kind == "conceito" and (len(concepts) > 1 or norm(term) == norm(typed)):
+    if not translated and kind == "conceito" and (len(concepts) > 1 or norm(term) == norm(typed)):
         return None  # um conceito só, como digitado; ou a IA o dividiu em palavras (a coesão decide, como antes)
     active = concepts if mode == "relation" else concepts[:1]
     scopes = {}
@@ -332,6 +396,8 @@ def plan(data: dict[str, Any] | None, typed: str, cohesion: dict[str, Any] | Non
         **({"escopos": scopes} if scopes else {}),
         **({"alvosOmitidos": omitted} if omitted else {}),
         **({"perguntasOmitidas": dropped_questions} if dropped_questions else {}),
+        **({"sugestoes": suggestions} if suggestions else {}),
+        **({"translated": True} if translated else {}),
         "termos_foco": _focus_terms(data.get("termos_foco"), concepts) if kind in FOCUS_KINDS else [],
         "term": term, "mode": mode,
     }

@@ -70,7 +70,8 @@ export interface SemanticItem {
   leadRow?: number;
 }
 
-export type PorteiraMode = "grafia" | "variantes";
+export type PorteiraMode = "off" | "grafia" | "variantes";
+export type CorpusExpandView = "unified" | "separated";
 
 /** Várias palavras: o que o corpus faz com elas (porteira). Locução = a frase é a unidade; conceitos = só andam juntos. */
 export type Cohesion = {
@@ -318,6 +319,14 @@ export interface SelectedThought {
 
 export type MultiMode = "single" | "each" | "relation";
 
+export type QueryPlanSuggestion = {
+  titulo: string;
+  conceitos: string[];
+  modo: "single" | "relation";
+  motivo: string;
+  docs?: number;
+};
+
 /** Leitura da consulta pela IA na porteira (backend/app/interpret.py): o que estudar e o que a busca procura. */
 export type QueryPlan = {
   tipo: "conceito" | "relacao" | "contraponto" | "area" | "contexto" | "pergunta";
@@ -339,6 +348,12 @@ export type QueryPlan = {
   together?: number | null;
   /** Na relação com quase nada junto nas obras marcadas: os parágrafos com os conceitos juntos em todas as obras. */
   togetherAll?: number | null;
+  /** Contagens reais no corpus para cada conceito do plano e das sugestões (só na porteira). */
+  conceptDocs?: Record<string, number>;
+  /** Caminhos curados pela leitura profunda para perguntas, frases longas e descrições. */
+  sugestoes?: QueryPlanSuggestion[];
+  /** True quando a consulta era uma descrição em linguagem comum traduzida para termos técnicos do corpus. */
+  translated?: boolean;
 };
 
 export type GlossaryMode = "off" | "canonical" | "full";
@@ -1019,8 +1034,10 @@ export interface Settings {
   llmCache: boolean;
   /** Só no envio (escolha na porteira): consulta com vários conceitos. */
   multiMode?: MultiMode;
-  /** Porteira: só a grafia; grafia, sinônimos e glossário; ou tudo isso e a escolha do conjunto de termos. */
+  /** Porteira: desligada; só a grafia; ou grafia, sinônimos, glossário e variantes. */
   porteiraMode?: PorteiraMode;
+  /** Busca Corpus: como exibir achados das variantes da raiz + sinônimos (unificados na Léxica ou separados em Léxica expandida). */
+  corpusExpandView?: CorpusExpandView;
   /** Card Fontes, seção «Autores»: qual Enciclopédia o menu mostra (Waldo Vieira, demais autores ou a completa). */
   encMode?: EncMode;
   /** Só no envio: a leitura da consulta confirmada na porteira. */

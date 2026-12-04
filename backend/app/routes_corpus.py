@@ -74,6 +74,7 @@ class CorpusRefineRequest(BaseModel):
     lexicalMatch: Literal["auto", "all", "any", "phrase"] | None = None
     lexicalStem: bool | None = None
     ordering: Literal["bm25", "explain", "source_order"] | None = None
+    corpusExpandView: Literal["unified", "separated"] | None = None
 
 
 def build_router() -> APIRouter:
@@ -241,7 +242,7 @@ def build_router() -> APIRouter:
 
         want_lex = new_st.get("searchType") != "semantic"
         want_sem = new_st.get("searchType") != "lexical"
-        lex_params_changed = any(new_st.get(k) != old_st.get(k) for k in ("lexicalMatch", "lexicalStem", "ordering"))
+        lex_params_changed = any(new_st.get(k) != old_st.get(k) for k in ("lexicalMatch", "lexicalStem", "ordering", "corpusExpandView"))
         need_lex = want_lex and (not has_lex or lex_params_changed)
         need_sem = want_sem and not has_sem
 

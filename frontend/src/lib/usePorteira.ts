@@ -14,6 +14,8 @@ interface UsePorteiraOpts {
   onStarted: (job: Research) => void;
 }
 
+const RAW_BOOL_RE = /[&|!*"]|\b(?:AND|OR|NOT)\b/;
+
 /** Máquina de estados da Porteira (correção ortográfica, termo ausente, disambiguação, campo semântico e envio). */
 export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted }: UsePorteiraOpts) {
   const [state, dispatch] = useReducer(porteiraReducer, INITIAL_PORTEIRA_STATE);
@@ -94,14 +96,18 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
 
   const start = useCallback(async (term: string, literal = false, from?: string, override?: Settings) => {
     const eff = override ?? settings;
-    const corpus = eff.researchMode === "corpus";
+    const rawBool = RAW_BOOL_RE.test(term);
+    const porteiraOff = eff.porteiraMode === "off" || rawBool;
+    const skipCheck = literal || porteiraOff;
     typedRef.current = { typed: from ?? term, reason: from ? "equivalente do corpus escolhido na porteira" : "" };
-    fieldAnswer.current = literal || corpus ? { scope: eff.termScope === "literal" || corpus ? "literal" : "campo" } : null;
+    fieldAnswer.current = skipCheck
+      ? { scope: rawBool ? "literal" : eff.termScope === "campo" ? "campo" : "literal" }
+      : null;
     onError(null);
     stopWatch();
-    dispatch({ type: "START_BEGIN", checking: !literal && !corpus });
+    dispatch({ type: "START_BEGIN", checking: !skipCheck });
     const seq = ++startSeq.current;
-    if (corpus) {
+    if (porteiraOff) {
       try {
         await launch(seq, term, undefined, undefined, eff);
       } catch (e) {
@@ -122,7 +128,8 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
     try {
       if (!literal) {
         const reads = !from && (term.trim().split(/\s+/).length >= 3 || /\?\s*$/.test(term));
-        c = await api.checkTerm(term, eff.glossaryMode, eff.porteiraMode,
+        const mode = eff.porteiraMode === "grafia" ? "grafia" : "variantes";
+        c = await api.checkTerm(term, eff.glossaryMode, mode,
           eff.sources.filter((id) => id !== NO_SOURCES), true, reads ? 55_000 : 25_000,
           roleValues(eff, ["rapido", "raciocinio"]), eff.llmCache !== false, eff.familyMax).catch(() => null);
         dispatch({ type: "CHECKING", value: false });
@@ -222,17 +229,26 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
     }
   }, [state.choice, launch, onCurrent, onError]);
 
-  const pickPlan = useCallback(async (allSources = false, answer?: FieldAnswer) => {
+  const pickPlan = useCallback(async (
+    allSources = false,
+    answer?: FieldAnswer,
+    override?: { term?: string; mode?: MultiMode; conceitos?: string[] },
+  ) => {
     const plan = state.choice?.plan;
     if (!plan) return;
     fieldAnswer.current = answer ?? null;
     dispatch({ type: "CLOSE_CHOICE" });
     const seq = ++startSeq.current;
     dispatch({ type: "SET_CORRECTION", correction: null });
-    typedRef.current.plan = plan;
+    const chosenMode = override?.mode ?? (plan.mode === "relation" ? "relation" : undefined);
+    const chosenTerm = override?.term ?? plan.term;
+    const chosenPlan: QueryPlan = override
+      ? { ...plan, term: chosenTerm, conceitos: override.conceitos ?? plan.conceitos, mode: chosenMode === "relation" ? "relation" : "single" }
+      : plan;
+    typedRef.current.plan = chosenPlan;
     typedRef.current.reason = [typedRef.current.reason, "leitura da consulta pela IA"].filter(Boolean).join("; ");
     try {
-      await launch(seq, plan.term, plan.mode === "relation" ? "relation" : undefined, allSources ? [] : undefined);
+      await launch(seq, chosenTerm, chosenMode === "each" || chosenMode === "relation" ? chosenMode : undefined, allSources ? [] : undefined);
     } catch (e) {
       if (seq !== startSeq.current) return;
       onCurrent(null);

@@ -13,7 +13,7 @@ import { cx, Markdown } from "./components/ui";
 import { DEFAULT_TYPO, sanitizeTypo, ViewToolbar, type Typography } from "./components/ViewToolbar";
 import { api, follow } from "./lib/api";
 import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
-import { CORPUS_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadSettings, roleValues, useStoredState } from "./lib/settings";
+import { CORPUS_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadCorpusSettings, loadSettings, roleValues, useStoredState } from "./lib/settings";
 import { usePorteira } from "./lib/usePorteira";
 import type { BotSessionSummary, BotSettings, GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
 
@@ -56,7 +56,11 @@ function greeting() {
 export default function App() {
   const [options, setOptions] = useState<Options | null>(null);
   const [deepSettings, setSettingsState] = useState<Settings>(loadSettings);
-  const [storedCorpusSettings, setCorpusSettings] = useStoredState<Partial<Settings>>("dr.corpusSettings", {});
+  const [storedCorpusSettings, setCorpusSettingsState] = useState<Partial<Settings>>(loadCorpusSettings);
+  const setCorpusSettings = useCallback((next: Partial<Settings>) => {
+    setCorpusSettingsState(next);
+    try { localStorage.setItem("dr.corpusSettings", JSON.stringify(next)); } catch { /* sem armazenamento */ }
+  }, []);
   const [researchMode, setResearchMode] = useStoredState<ResearchMode>("dr.researchMode", "corpus");
   const [corpusQuery, setCorpusQuery] = useState("");
   const corpusSettings = useMemo(() => ({
@@ -560,8 +564,9 @@ export default function App() {
             ) : choice ? (
               <TermChoice key="choice" typed={choice.typed} options={choice.options} typedFirst={choice.typedFirst} typedReason={choice.typedReason} multi={choice.multi} cohesion={choice.cohesion} joined={choice.joined} plan={choice.plan} presence={choice.presence} preview={preview} onPick={pickTerm}
                 readMissed={choice.readMissed} onRetry={() => start(choice.typed)}
+                researchMode={settings.researchMode}
                 askField={(settings.termScope ?? "ask") === "ask"} sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false}
-                familyMax={settings.familyMax} onPlan={(a) => pickPlan(false, a)} onPlanAll={(a) => pickPlan(true, a)} onCancel={cancelChoice} />
+                familyMax={settings.familyMax} onPlan={(a, o) => pickPlan(false, a, o)} onPlanAll={(a, o) => pickPlan(true, a, o)} onCancel={cancelChoice} />
             ) : !current ? (
               <motion.div
                 key="home"
@@ -626,7 +631,7 @@ export default function App() {
                 />
                 {checking && (
                   <p role="status" className="mt-3 flex items-center justify-center gap-2 text-[12.5px] text-muted">
-                    <Loader2 size={13} className="animate-spin" /> {homeMode === "corpus" ? "Iniciando busca no corpus…" : "Consultando o glossário e os sinônimos do corpus…"}
+                    <Loader2 size={13} className="animate-spin" /> Consultando o glossário e os sinônimos do corpus…
                   </p>
                 )}
                 {SHOW_HOME_EXTRAS && <div className="mt-10 grid gap-3 text-[13px] sm:grid-cols-3">
@@ -728,6 +733,7 @@ export default function App() {
                             ...(patch?.lexicalMatch !== undefined ? { lexicalMatch: patch.lexicalMatch } : {}),
                             ...(patch?.lexicalStem !== undefined ? { lexicalStem: patch.lexicalStem } : {}),
                             ...(patch?.ordering !== undefined ? { ordering: patch.ordering } : {}),
+                            ...(patch?.corpusExpandView !== undefined ? { corpusExpandView: patch.corpusExpandView } : {}),
                           })
                             .then((updated) => setCurrent((c) => (c?.id === targetId ? updated : c)))
                             .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))

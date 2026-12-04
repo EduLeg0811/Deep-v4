@@ -1,9 +1,10 @@
 import { BookMarked, GitMerge, Layers, Lightbulb, PenLine, Sparkles } from "lucide-react";
 import { useState } from "react";
-import type { Cohesion, ConceptAnswer, MultiMode, QueryPlan, SearchPreview } from "../lib/types";
+import type { Cohesion, ConceptAnswer, MultiMode, QueryPlan, ResearchMode, SearchPreview } from "../lib/types";
 import { fold } from "../lib/text";
 import { OrbitChoice, PorteiraShell, type FieldAnswer } from "./FieldChoice";
 import { ConceptsConfirm } from "./porteira/ConceptsConfirm";
+import { RelationChoice } from "./porteira/RelationChoice";
 import { PorteiraTree, type Branch } from "./porteira/Tree";
 import { cx } from "./ui";
 
@@ -96,10 +97,11 @@ type Props = {
   plan?: QueryPlan | null;
   /** `answer`: com a pergunta «o que estudar» (Ajustes em «perguntar»), a ideia ou só o termo, já respondida aqui. */
   onPick: (term: string, mode?: MultiMode, answer?: FieldAnswer) => void;
-  onPlan?: (answer?: FieldAnswer) => void;
+  onPlan?: (answer?: FieldAnswer, override?: { term?: string; mode?: MultiMode; conceitos?: string[] }) => void;
   /** A mesma leitura, em todas as obras (a relação quase não aparece nas marcadas). */
-  onPlanAll?: (answer?: FieldAnswer) => void;
+  onPlanAll?: (answer?: FieldAnswer, override?: { term?: string; mode?: MultiMode; conceitos?: string[] }) => void;
   onCancel: () => void;
+  researchMode?: ResearchMode;
   /** Parágrafos com o termo digitado (nas obras marcadas e no corpus todo): o termo raro ganha um aviso. */
   presence?: { docs: number; corpus: number } | null;
   /** O que a busca usaria para cada termo (chave: termo em minúsculas); chega depois, sem segurar a pergunta. */
@@ -114,10 +116,14 @@ type Props = {
   onRetry?: () => void;
 };
 
-/** A porteira: um termo só, com a pergunta «o que estudar», em órbitas (o termo literal e a ideia dele); vários
- *  conceitos, ou sem a pergunta, na árvore de caminhos. */
+/** A porteira: um termo só, com a pergunta «o que estudar», em órbitas (o termo literal e a ideia dele); relações,
+ *  múltiplos conceitos ou sugestões curadas da leitura profunda em `RelationChoice`; demais casos na árvore. */
 export function TermChoice(props: Props) {
   const group = !!props.multi?.length || props.plan?.mode === "relation";
+  const hasCurated = (props.plan?.sugestoes?.length ?? 0) >= 2 || Boolean(props.plan?.translated && props.plan?.sugestoes?.length);
+  if ((group || hasCurated) && !props.readMissed) {
+    return <RelationChoice {...props} />;
+  }
   return props.askField && !group && !props.readMissed ? <TermOrbit {...props} /> : <TermTree {...props} />;
 }
 

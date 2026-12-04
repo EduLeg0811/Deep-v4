@@ -370,7 +370,7 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
     from . import interpret
 
     # a leitura da consulta pela IA corre em paralelo com o resto da porteira (ver interpret)
-    reader = "leitura_pergunta" if "?" in term or len(term.split()) > MAX_WORDS else "leitura"
+    reader = "leitura_pergunta" if "?" in term or len(term.split()) >= 4 else "leitura"
     reading = (_pool.submit(interpret.read, term, *role_model(st or {}, reader)) if interpret_query and porteira != "grafia" and interpret.wants(term)
                else None)
     out = check(term, st)
@@ -408,11 +408,36 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
     if reading is not None:
         try:
             out["plan"] = interpret.plan(reading.result(timeout=interpret.DEADLINE), term, coh)
-            if out["plan"] and out["plan"]["mode"] == "relation" and not interpret.question_groups(out["plan"]):
-                n = out["plan"]["together"] = interpret.together(out["plan"]["conceitos"], sources or [])
-                # quase nada reúne os conceitos nas obras marcadas: a porteira avisa e diz quantos há em todas
-                if n is not None and n < interpret.TOGETHER_FEW and sources:
-                    out["plan"]["togetherAll"] = interpret.together(out["plan"]["conceitos"], [])
+            if out["plan"]:
+                plan_obj = out["plan"]
+                # contagens reais no corpus para os conceitos do plano e das sugestões (evita sugerir termo sem ocorrência)
+                all_c = list(dict.fromkeys([
+                    *(plan_obj.get("conceitos") or []),
+                    *(c for s in (plan_obj.get("sugestoes") or []) for c in (s.get("conceitos") or [])),
+                ]))
+                if all_c:
+                    try:
+                        cnts = _counts(all_c, sources or [])
+                    except Exception:  # noqa: BLE001
+                        cnts = {}
+                    if cnts:
+                        plan_obj["conceptDocs"] = {k: int(v[0]) for k, v in cnts.items()}
+                        if plan_obj.get("sugestoes"):
+                            kept_sug = []
+                            for sug in plan_obj["sugestoes"]:
+                                cs = sug.get("conceitos") or []
+                                if all((cnts.get(c, (0, 0))[1] > 0) for c in cs):
+                                    docs_list = [int(cnts.get(c, (0, 0))[0]) for c in cs]
+                                    kept_sug.append({**sug, "docs": min(docs_list) if len(cs) > 1 else docs_list[0]})
+                            if kept_sug:
+                                plan_obj["sugestoes"] = kept_sug
+                            else:
+                                plan_obj.pop("sugestoes", None)
+                if plan_obj["mode"] == "relation" and not interpret.question_groups(plan_obj):
+                    n = plan_obj["together"] = interpret.together(plan_obj["conceitos"], sources or [])
+                    # quase nada reúne os conceitos nas obras marcadas: a porteira avisa e diz quantos há em todas
+                    if n is not None and n < interpret.TOGETHER_FEW and sources:
+                        plan_obj["togetherAll"] = interpret.together(plan_obj["conceitos"], [])
         except FuturesTimeout:
             log.warning("Leitura da consulta passou de %.0f s; seguindo sem ela", interpret.DEADLINE)
     return out

@@ -103,6 +103,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.job = job
         self.st = st = job.settings
         self.corpus_only = st.get("researchMode") == "corpus"
+        self.corpus_expand_view = st.get("corpusExpandView") or "unified"
         self.term, self.query = job.term, job.query
         self.search_type = st.get("searchType") or "lexical"
         self.do_lex, self.do_sem = self.search_type != "semantic", self.search_type != "lexical"
@@ -144,8 +145,9 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
             self.lex_query, self.thesaurus_forms = lexical_query(self.term, self.query, lst)
             # a Busca léxica é do termo literal com as variantes dele (plural, gênero, grau: as do Thesaurus com
             # ocorrência nas obras); siglas, compostos e sinônimos vão à Léxica expandida (o funil da base)
-            if (not self.corpus_only and len(self.term.split()) == 1 and not self.thesaurus_forms and not st.get("lexicalQuery")
-                    and not is_boolean(self.query)):
+            if (len(self.term.split()) == 1 and not self.thesaurus_forms and not st.get("lexicalQuery")
+                    and not st.get("lexicalStem") and not is_boolean(self.query)
+                    and (not self.corpus_only or rare.field_on(st) or st.get("porteiraMode") != "off")):
                 off = rare.off_forms(st)
                 variants = [f for f in thesaurus_funnel_forms(self.term, srcs, ("variant",))
                             if is_inflection(self.term, f) and norm(f) not in off]

@@ -14,8 +14,9 @@ type GroupId = "sources" | "query" | "produce" | "advanced";
 const GROUP_KEYS: Record<GroupId, [keyof Settings, string][]> = {
   sources: [["sources", "obras"], ["encMode", "Enciclopédia"]],
   query: [
-    ["porteiraMode", "porteira"], ["termScope", "o que estudar"], ["searchType", "tipo de busca"],
-    ["lexicalPerSource", "trechos por obra"], ["lexicalMatch", "correspondência"], ["ordering", "ordenação"],
+    ["porteiraMode", "porteira"], ["termScope", "o que estudar"], ["corpusExpandView", "variantes e sinônimos"],
+    ["searchType", "tipo de busca"], ["lexicalPerSource", "trechos por obra"], ["lexicalMatch", "correspondência"],
+    ["ordering", "ordenação"],
   ],
   produce: [
     ["cardsBlocos", "blocos"], ["interdisciplinar", "web"], ["tabs", "abas"],
@@ -447,18 +448,22 @@ export function SettingsPanel({
       </Group>
 
       {/* 2. Consulta e Busca */}
-      <Group tone="teal" icon={<Search size={11} />} title={corpus ? "Busca" : "Consulta e Busca"}
+      <Group tone="teal" icon={<Search size={11} />} title="Consulta e Busca"
         summary={type === "hybrid" ? "híbrida" : type === "semantic" ? "semântica" : "léxica"} {...gp("query")}>
-        {!corpus && <>
-          <Block label="Porteira" info={<><b>Variantes:</b> grafia, sinônimos, acepção e leitura da consulta.<br /><b>Grafia:</b> apenas correção ortográfica rápida.</>}>
-            <Segmented full compact value={settings.porteiraMode ?? "variantes"} onChange={(v) => set("porteiraMode", v)}
-              options={[{ value: "variantes", label: "Variantes" }, { value: "grafia", label: "Grafia" }]} />
+        <Block label="Porteira" info={<><b>Variantes:</b> grafia, variantes da raiz, sinônimos, acepção e leitura da consulta.<br /><b>Grafia:</b> apenas correção ortográfica rápida.<br /><b>Desligada:</b> envia a consulta direto, sem abrir a porteira.</>}>
+          <Segmented full compact value={settings.porteiraMode ?? "variantes"} onChange={(v) => set("porteiraMode", v)}
+            options={[{ value: "variantes", label: "Variantes" }, { value: "grafia", label: "Grafia" }, { value: "off", label: "Desligada" }]} />
+        </Block>
+        <Block label="O que estudar" info="Perguntar abre a seleção de Família Léxica (variantes da raiz) e Sinônimos na porteira.">
+          <Segmented full compact value={settings.termScope ?? "ask"} onChange={(v) => set("termScope", v)}
+            options={[{ value: "ask", label: "Perguntar" }, { value: "campo", label: "Campo Sem." }, { value: "literal", label: "Literal" }]} />
+        </Block>
+        {corpus && type !== "semantic" && (
+          <Block label="Variantes e sinônimos" info={<><b>Unificados:</b> soma variantes da raiz e sinônimos na mesma lista da Busca léxica.<br /><b>Separados:</b> mantém termo e flexões na Busca léxica e exibe variantes da raiz e sinônimos na aba Léxica expandida.</>}>
+            <Segmented full compact value={settings.corpusExpandView ?? "unified"} onChange={(v) => set("corpusExpandView", v)}
+              options={[{ value: "unified", label: "Unificados" }, { value: "separated", label: "Separados" }]} />
           </Block>
-          <Block label="O que estudar" info="Perguntar abre a seleção de Família Léxica e Campo Semântico na porteira.">
-            <Segmented full compact value={settings.termScope ?? "ask"} onChange={(v) => set("termScope", v)}
-              options={[{ value: "ask", label: "Perguntar" }, { value: "campo", label: "Campo Sem." }, { value: "literal", label: "Literal" }]} />
-          </Block>
-        </>}
+        )}
         <Block label="Tipo de busca" info="Léxica: ocorrências literais · Semântica: por significado · Híbrida: ambas.">
           <Segmented full compact value={type} onChange={(v) => set("searchType", v)}
             options={[{ value: "lexical", label: "Léxica" }, { value: "semantic", label: "Semântica" }, { value: "hybrid", label: "Híbrida" }]} />
@@ -526,10 +531,10 @@ export function SettingsPanel({
             </Block>
           )}
           <Switch label="Prefixo das palavras (*)" checked={settings.lexicalStem} onChange={(v) => set("lexicalStem", v)} />
+          <Row label="Formas da família">
+            <Stepper label="Formas da família" value={settings.familyMax ?? 12} min={1} max={40} onChange={(v) => set("familyMax", v)} />
+          </Row>
           {!corpus && <>
-            <Row label="Formas da família no funil">
-              <Stepper label="Formas da família" value={settings.familyMax ?? 12} min={1} max={40} onChange={(v) => set("familyMax", v)} />
-            </Row>
             <Block label="Ordenação da lista">
               <Segmented full compact value={settings.ordering} onChange={(v) => set("ordering", v)}
                 options={[{ value: "explain", label: "IA" }, { value: "bm25", label: "BM25" }, { value: "source_order", label: "Início" }]} />

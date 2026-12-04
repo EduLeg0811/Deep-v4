@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   familyMax: 12,
   glossaryMode: "canonical",
   porteiraMode: "variantes",
+  corpusExpandView: "unified",
   aiPool: 1000,
   aiTotal: 6000,
   aiCanon: 400,
@@ -51,8 +52,9 @@ export const CORPUS_SETTINGS: Settings = {
   researchMode: "corpus",
   semanticMinScore: 0.38,
   semanticGlossaryContext: true,
-  porteiraMode: "grafia",
-  termScope: "literal",
+  porteiraMode: "variantes",
+  termScope: "ask",
+  corpusExpandView: "unified",
   ordering: "bm25",
   tabs: ["caderno"],
   cardsBlocos: ["nenhum"],
@@ -280,6 +282,23 @@ export function fitToOptions(s: Settings, o: Options): Settings {
     if (!ok.includes(out[e] ?? "")) out[e] = ok.includes(def(e)) ? def(e) : ok.includes("medium") ? "medium" : ok[0];
   }
   return out;
+}
+
+/** Migração única dos ajustes da Busca Corpus: ativa o novo padrão com Porteira ligada (Variantes + Perguntar). */
+export function loadCorpusSettings(): Partial<Settings> {
+  try {
+    const raw = localStorage.getItem("dr.corpusSettings");
+    const stored: Partial<Settings> = raw ? JSON.parse(raw) : {};
+    if (localStorage.getItem("dr.migr.corpusPorteira") !== "1") {
+      delete stored.porteiraMode;
+      delete stored.termScope;
+      localStorage.setItem("dr.migr.corpusPorteira", "1");
+      localStorage.setItem("dr.corpusSettings", JSON.stringify(stored));
+    }
+    return stored;
+  } catch {
+    return {};
+  }
 }
 
 /** Estado simples persistido no navegador (preferências de visualização). */

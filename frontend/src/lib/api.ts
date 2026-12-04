@@ -117,7 +117,7 @@ export const api = {
   /** Busca Corpus: refina filtros in-place reaproveitando léxica/semântica já guardadas. */
   corpusRefine: (
     id: string,
-    patch: Partial<Pick<Settings, "searchType" | "lexicalMatch" | "lexicalStem" | "ordering">>,
+    patch: Partial<Pick<Settings, "searchType" | "lexicalMatch" | "lexicalStem" | "ordering" | "corpusExpandView">>,
   ) =>
     fetch(`/api/research/${encodeURIComponent(id)}/corpus-refine`, {
       method: "POST",

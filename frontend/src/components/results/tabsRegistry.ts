@@ -42,7 +42,7 @@ export const TAB_REGISTRY: Record<Tab, TabDeclaration> = {
   expandida: {
     id: "expandida", label: "Léxica expandida", group: "bases", order: 3, tone: "sky",
     intro: { title: "Ocorrências literais no corpus", text: "Parágrafos das formas expandidas do campo semântico nas obras selecionadas." },
-    modes: ["deep"], citationPolicy: "none", counted: true, ownTone: true,
+    modes: ["deep", "corpus"], citationPolicy: "none", counted: true, ownTone: true,
   },
   semantica: {
     id: "semantica", label: "Semântica", group: "bases", order: 4, tone: "teal",

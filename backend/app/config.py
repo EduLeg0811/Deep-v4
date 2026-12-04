@@ -138,6 +138,7 @@ DEFAULTS = {
     # porteira: grafia (só a correção) | variantes (grafia, sinônimos do corpus, glossário) | auto (tudo isso e a
     # lista completa de termos, em que o usuário escolhe o termo-cabeça e o conjunto de busca)
     "porteiraMode": "variantes",
+    "corpusExpandView": "unified",  # Busca Corpus: unified (tudo na Busca léxica) | separated (aba Léxica expandida)
     "familyMax": 12,  # formas da Família Léxica (Porteira) que o funil do backend lê como apoio (<= ResearchRequest.familyForms)
     "glossaryMode": "canonical",  # off | canonical (só entradas canônicas, conferidas no corpus) | full (como antes)
     "comparisonTables": True,  # consulta com vários conceitos: tabelas comparativas na aba Relação (1 chamada extra à LLM)
@@ -170,7 +171,7 @@ def research_settings(settings: dict) -> dict:
     st = {**DEFAULTS, **{k: v for k, v in settings.items() if v not in (None, "")}}
     if st["researchMode"] == "corpus":
         st.update(
-            porteiraMode="grafia", termScope="literal", queryPlan=None, multiMode="single",
+            queryPlan=None,
             earlyCore=False, cardsBlocos=["nenhum"], blocosConferencia=False,
             interdisciplinar=False, interWebSearch=False, comparisonTables=False,
             graphPrefetch=False, showcaseMode="independent",
