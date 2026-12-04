@@ -52,6 +52,20 @@ describe("porteira: triagem", () => {
     expect(g.mesmo.map((w) => w.form)).toEqual(["memória holográfica"]);
     expect(g.vizinho).toHaveLength(6);
   });
+
+  it("sinônimo proposto pela IA com triagem incerta permanece em mesmo conceito", () => {
+    const cands: OrbWord[] = [
+      W("CI", "infl", 324, "expansion"),
+      W("curso pré-ressomático", "syn", 3, "ia"),
+      W("intermissivista", "fam", 949, "radical"),
+    ];
+    const t: Triage = {
+      classes: { ci: "mesmo", "curso pré-ressomático": "incerto", intermissivista: "vizinho" },
+    };
+    const g = conceptGroups(cands, new Set(), t, new Set());
+    expect(g.mesmo.map((w) => w.form)).toEqual(["CI", "curso pré-ressomático"]);
+    expect(g.vizinho.map((w) => w.form)).toEqual(["intermissivista"]);
+  });
 });
 
 describe("porteira: vários conceitos (etapa 4)", () => {

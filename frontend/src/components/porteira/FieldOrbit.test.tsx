@@ -148,4 +148,43 @@ describe("Resumo da porteira", () => {
     expect(html).toContain("<details");
     expect(html).not.toMatch(/<details[^>]*\bopen=""/);
   });
+
+  it("renderiza as 2 camadas semânticas enxutas (Mesmo conceito + Família e derivações) e selo de sigla", () => {
+    const ci: OrbWord = { form: "CI", docs: 324, layer: "infl", origin: "expansion" };
+    const syn: OrbWord = { form: "curso pré-somático", docs: 2, layer: "syn", origin: "ia" };
+    const fam: OrbWord = { form: "intermissivista", docs: 949, layer: "fam", origin: "radical" };
+    const html = renderToStaticMarkup(
+      <ConceptConfirm
+        term="curso intermissivo"
+        definition="O Curso Intermissivo (CI) é o conjunto de disciplinas..."
+        termDocs={444}
+        step="amplo"
+        onStep={vi.fn()}
+        words={[ci, syn, fam]}
+        semanticGroups={{ mesmo: [ci, syn], vizinho: [fam] }}
+        automatic={[]}
+        outside={[]}
+        onToggle={vi.fn()}
+        onConfirm={vi.fn()}
+        loading={false}
+        checking={false}
+        figure={
+          <OrbitFigure
+            term="curso intermissivo"
+            words={[{ ...ci, layer: "infl" }, { ...syn, layer: "infl" }, { ...fam, layer: "fam" }]}
+            step="amplo"
+            off={new Set()}
+            onToggle={vi.fn()}
+            loading={false}
+            loadingSyn={false}
+            semanticTwoRings
+          />
+        }
+      />,
+    );
+    expect(html).toContain("Mesmo conceito — siglas e sinônimos");
+    expect(html).toContain("Família e derivações");
+    expect(html).toContain(">sigla<");
+    expect(html).toContain("O Curso Intermissivo (CI) é o conjunto de disciplinas...");
+  });
 });

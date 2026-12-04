@@ -35,9 +35,11 @@ export function originNote(w: OrbWord): string {
 /** Quantas palavras cabem em cada anel sem se encostarem; na Família, `CAP.fam` coincide com `FAMILY_MAX` no backend. */
 export const CAP = { infl: 8, fam: 12, syn: 14 } as const;
 const LAYER_PT = { infl: "flexão", fam: "família", syn: "sinônimo" } as const;
-// raios: o termo, a faixa das flexões, a da família e a dos sinônimos (as pastilhas vão no meio de cada faixa)
+// raios: 3 anéis clássicos e modo enxuto de 2 camadas semânticas (Mesmo Conceito + Família/Derivações)
 const R = { term: 54, infl: 126, fam: 208, syn: 288 };
 const MID = { infl: (R.term + R.infl) / 2 + 2, fam: (R.infl + R.fam) / 2, syn: (R.fam + R.syn) / 2 };
+const R2 = { term: 56, infl: 168, fam: 284 };
+const MID2 = { infl: (R2.term + R2.infl) / 2 + 2, fam: (R2.infl + R2.fam) / 2 };
 
 /** A forma traz ruído quando aparece em muito mais documentos que o termo: ao menos NOISE_RATIO vezes e NOISE_MIN. */
 const NOISE_RATIO = 5;
@@ -390,14 +392,19 @@ export function fieldTotals(words: OrbWord[], off: Set<string>, termDocs: number
  *  ao lado do resumo da porteira (1.5.040) e na vista completa. `hover`: a palavra realçada (o mouse nela ou na pílula
  *  do resumo), ligada ao centro por um fio de luz. */
 export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading, loadingFam, loadingSyn, famCap = CAP.fam,
-  hover, onHover, className }: {
+  hover, onHover, semanticTwoRings = false, className }: {
   term: string; words: OrbWord[]; step: Step; off: Set<string>; onToggle: (form: string) => void; onRing?: (layer: Layer) => void;
   loading: boolean; loadingFam?: boolean; loadingSyn: boolean; famCap?: number;
-  hover?: string | null; onHover?: (form: string | null) => void; className?: string;
+  hover?: string | null; onHover?: (form: string | null) => void;
+  /** Modo enxuto de 2 camadas semânticas: Anel 1 = Mesmo conceito (siglas + sinônimos), Anel 2 = Família e derivações. */
+  semanticTwoRings?: boolean;
+  className?: string;
 }) {
   const reduce = useReducedMotion();
   const gid = useId().replace(/:/g, "");
-  const layers = STEP_LAYERS[step];
+  const layers: Layer[] = semanticTwoRings
+    ? (step === "literal" ? ["infl"] : ["infl", "fam"])
+    : STEP_LAYERS[step];
   const shows = (l: Layer) => layers.includes(l);
   const on = (w: OrbWord) => !off.has(fold(w.form));
   const by = (l: Layer) => words.filter((w) => w.layer === l);
@@ -406,10 +413,22 @@ export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading,
     const n = ws.filter(on).length;
     return !ws.length || n === ws.length ? "all" : n ? "some" : "none";
   };
-  const shown = { infl: by("infl").slice(0, CAP.infl), fam: by("fam").slice(0, famCap), syn: by("syn").slice(0, CAP.syn) };
+  const rTerm = semanticTwoRings ? R2.term : R.term;
+  const rInfl = semanticTwoRings ? R2.infl : R.infl;
+  const rFam = semanticTwoRings ? R2.fam : R.fam;
+  const shown = {
+    infl: by("infl").slice(0, semanticTwoRings ? 14 : CAP.infl),
+    fam: by("fam").slice(0, semanticTwoRings ? Math.max(famCap, 16) : famCap),
+    syn: by("syn").slice(0, CAP.syn),
+  };
   // de dentro para fora: o anel que aparece não mexe nas palavras dos de dentro; as que não cabem ficam nas listas
-  const placed = layout(([[shown.infl, MID.infl, 10], [shown.fam, MID.fam, 18], [shown.syn, MID.syn, 18]] as [OrbWord[], number, number][])
-    .filter((_, i) => i < layers.length), 1, HALF, true, 6, () => 12, R.term + 7);
+  const ringSpecs: [OrbWord[], number, number][] = semanticTwoRings
+    ? [[shown.infl, MID2.infl, 22], [shown.fam, MID2.fam, 24]]
+    : [[shown.infl, MID.infl, 10], [shown.fam, MID.fam, 18], [shown.syn, MID.syn, 18]];
+  const placed = layout(
+    ringSpecs.filter((_, i) => i < layers.length),
+    1, HALF, true, 6, () => (semanticTwoRings ? 12.8 : 12), rTerm + 7,
+  );
   // os anéis se abrem do centro para fora quando o passo os traz, e se recolhem a ele quando saem
   const ring = (r: number, i: number, props: React.SVGProps<SVGCircleElement>, faded = false) => (
     <motion.circle key={`ring-${r}`} cx={0} cy={0} r={r} {...(props as object)}
@@ -419,19 +438,25 @@ export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading,
       transition={{ duration: reduce ? 0 : 0.35, delay: reduce ? 0 : i * 0.06, ease: [0.22, 1, 0.36, 1] }} />
   );
   const band = (l: Layer) => (e: React.MouseEvent) => { e.stopPropagation(); onRing?.(l); };
-  const buildingInfl = loading;
-  const buildingFam = shows("fam") && (loading || !!loadingFam);
-  const buildingSyn = shows("syn") && (loading || loadingSyn);
+  const buildingInfl = loading || (semanticTwoRings && loadingSyn);
+  const buildingFam = shows("fam") && (loading || !!loadingFam || (semanticTwoRings && loadingSyn));
+  const buildingSyn = !semanticTwoRings && shows("syn") && (loading || loadingSyn);
   const buildingAny = buildingInfl || buildingFam || buildingSyn;
-  const buildLabel = loading ? "montando órbitas…" : buildingSyn ? "buscando sinônimos…" : "ampliando família…";
-  const labelY = buildingSyn ? -R.syn + 5 : buildingFam ? -R.fam + 5 : -R.infl + 5;
+  const buildLabel = loading
+    ? "montando órbitas…"
+    : semanticTwoRings && loadingSyn
+      ? "buscando sinônimos e família…"
+      : buildingSyn
+        ? "buscando sinônimos…"
+        : "ampliando família…";
+  const labelY = buildingSyn ? -R.syn + 5 : buildingFam ? -rFam + 5 : -rInfl + 5;
   const labelInk = buildingSyn ? "var(--orb-syn-ink)" : buildingFam ? "var(--orb-fam-ink)" : "var(--orb-infl)";
   const lit = hover ? placed.find((p) => fold(p.w.form) === fold(hover)) : undefined;
   let ray: { sx: number; sy: number; ex: number; ey: number; c: string } | null = null;
   if (lit) {
     const ty = lit.y - lit.size / 3;
     const d = Math.hypot(lit.x, ty) || 1;
-    ray = { sx: (lit.x / d) * (R.term + 3), sy: (ty / d) * (R.term + 3),
+    ray = { sx: (lit.x / d) * (rTerm + 3), sy: (ty / d) * (rTerm + 3),
       ex: lit.x - (lit.x / d) * lit.size * 0.9, ey: ty - (ty / d) * lit.size * 0.9, c: EDGE[lit.w.layer] };
   }
   return (
@@ -439,10 +464,10 @@ export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading,
       aria-label={step === "literal" ? "O termo e as flexões" : "O campo do termo"} onMouseLeave={() => onHover?.(null)}>
       <Defs gid={gid} />
       <AnimatePresence>
-        {shows("syn") && (loadingSyn || by("syn").length > 0) && ring(R.syn, 1, { fill: `url(#${gid}-syn)`, stroke: "var(--orb-syn)", strokeWidth: 1.4, strokeOpacity: 0.75, strokeDasharray: "0.5 7", strokeLinecap: "round" }, state("syn") === "none")}
-        {shows("fam") && by("fam").length > 0 && ring(R.fam, 0, { fill: `url(#${gid}-fam)`, stroke: "var(--orb-fam)", strokeOpacity: 0.55, strokeWidth: 1 }, state("fam") === "none")}
+        {!semanticTwoRings && shows("syn") && (loadingSyn || by("syn").length > 0) && ring(R.syn, 1, { fill: `url(#${gid}-syn)`, stroke: "var(--orb-syn)", strokeWidth: 1.4, strokeOpacity: 0.75, strokeDasharray: "0.5 7", strokeLinecap: "round" }, state("syn") === "none")}
+        {shows("fam") && (by("fam").length > 0 || (semanticTwoRings && loadingSyn)) && ring(rFam, 0, { fill: `url(#${gid}-fam)`, stroke: "var(--orb-fam)", strokeOpacity: 0.55, strokeWidth: 1.1 }, state("fam") === "none")}
       </AnimatePresence>
-      {by("infl").length > 0 && <circle r={R.infl} fill="var(--surface)" stroke="var(--orb-infl-ring)" strokeWidth={1} opacity={state("infl") === "none" ? 0.4 : 1} />}
+      {(by("infl").length > 0 || (semanticTwoRings && loadingSyn)) && <circle r={rInfl} fill="var(--surface)" stroke="var(--orb-infl-ring)" strokeWidth={1.1} opacity={state("infl") === "none" ? 0.4 : 1} />}
       {/* animação orbital apenas enquanto as camadas ativas estão sendo montadas/buscadas */}
       <AnimatePresence>
         {buildingAny && (
@@ -450,20 +475,20 @@ export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading,
             initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.5, ease: "easeOut" } }}>
             {!reduce && [0, 1.2].map((d) => (
-              <motion.circle key={d} cx={0} cy={0} r={R.term} fill="none" stroke="var(--orb-infl)" strokeWidth={1.1}
+              <motion.circle key={d} cx={0} cy={0} r={rTerm} fill="none" stroke="var(--orb-infl)" strokeWidth={1.1}
                 style={{ transformBox: "fill-box", transformOrigin: "center" }}
                 initial={{ scale: 0.95, opacity: 0.48 }} animate={{ scale: 2.15, opacity: 0 }}
                 transition={{ duration: 2.4, delay: d, repeat: Infinity, ease: [0.16, 1, 0.3, 1] }} />
             ))}
-            {buildingInfl && <OrbitBuildTrack gid={gid} layer="infl" r={R.infl} mid={MID.infl} dur={6.5} dir={1} showGhosts={by("infl").length === 0} reduce={reduce} />}
-            {buildingFam && <OrbitBuildTrack gid={gid} layer="fam" r={R.fam} mid={MID.fam} dur={10.5} dir={-1} showGhosts={by("fam").length === 0} reduce={reduce} />}
+            {buildingInfl && <OrbitBuildTrack gid={gid} layer="infl" r={rInfl} mid={semanticTwoRings ? MID2.infl : MID.infl} dur={6.5} dir={1} showGhosts={by("infl").length === 0} reduce={reduce} />}
+            {buildingFam && <OrbitBuildTrack gid={gid} layer="fam" r={rFam} mid={semanticTwoRings ? MID2.fam : MID.fam} dur={10.5} dir={-1} showGhosts={by("fam").length === 0} reduce={reduce} />}
             {buildingSyn && <OrbitBuildTrack gid={gid} layer="syn" r={R.syn} mid={MID.syn} dur={14.5} dir={1} showGhosts={by("syn").length === 0} reduce={reduce} />}
           </motion.g>
         )}
       </AnimatePresence>
-      {onRing && shows("syn") && by("syn").length > 0 && <Band r0={R.fam} r1={R.syn} label={RING_PT.syn} state={state("syn")} onClick={band("syn")} />}
-      {onRing && shows("fam") && by("fam").length > 0 && <Band r0={R.infl} r1={R.fam} label={RING_PT.fam} state={state("fam")} onClick={band("fam")} />}
-      {onRing && by("infl").length > 0 && <Band r0={R.term} r1={R.infl} label={RING_PT.infl} state={state("infl")} onClick={band("infl")} />}
+      {!semanticTwoRings && onRing && shows("syn") && by("syn").length > 0 && <Band r0={R.fam} r1={R.syn} label={RING_PT.syn} state={state("syn")} onClick={band("syn")} />}
+      {onRing && shows("fam") && by("fam").length > 0 && <Band r0={rInfl} r1={rFam} label={semanticTwoRings ? "Família e derivações" : RING_PT.fam} state={state("fam")} onClick={band("fam")} />}
+      {onRing && by("infl").length > 0 && <Band r0={rTerm} r1={rInfl} label={semanticTwoRings ? "Mesmo conceito" : RING_PT.infl} state={state("infl")} onClick={band("infl")} />}
       {/* o fio de luz: do termo à palavra realçada */}
       <AnimatePresence>
         {ray && lit && (
@@ -476,7 +501,7 @@ export function OrbitFigure({ term, words, step, off, onToggle, onRing, loading,
           </motion.g>
         )}
       </AnimatePresence>
-      <Sun term={term} r={R.term} gid={gid} />
+      <Sun term={term} r={rTerm} gid={gid} />
       {placed.map((p) => (
         <Word key={p.w.form} p={p} off={!on(p.w)} onToggle={() => onToggle(p.w.form)} lit={lit === p} onHover={onHover} />
       ))}

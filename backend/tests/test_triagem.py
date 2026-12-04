@@ -262,3 +262,20 @@ def test_cada_conceito_tem_o_seu_fora():
     run.part_field = {"recin": {"off": {"recinto"}}, "cosmoética": {"off": set()}}
     assert run.concept_off("recin") == {"ego", "recinto"}
     assert run.concept_off("cosmoética") == {"ego"}
+
+
+def test_sigla_do_nucleo_e_mesmo_conceito_e_nao_vira_ruido(monkeypatch):
+    from app import rare
+
+    asked = _setup(monkeypatch, {})
+    monkeypatch.setattr(triagem, "_common", lambda words: {"ci"})  # mesmo se o filtro léxico achasse «ci» curto/comum
+    cands = [
+        {"form": "cursos intermissivos", "layer": "nucleo", "origin": "variant", "docs": 44},
+        {"form": "ci", "layer": "nucleo", "origin": "expansion", "docs": 324},
+    ]
+    out = triagem.triage("curso intermissivo", cands, ["ec", "dac", "lo"], term_docs=444)
+    assert out["classes"] == {"cursos intermissivos": "mesmo", "ci": "mesmo"}
+    assert out["noise"] == [] and out["asked"] == 0 and asked == []
+    assert rare._is_initialism("ci", "Curso Intermissivo") is True
+    assert rare._is_initialism("ev", "Estado Vibracional") is True
+    assert rare._is_initialism("cursos", "Curso Intermissivo") is False

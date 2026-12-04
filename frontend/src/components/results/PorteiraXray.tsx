@@ -1,10 +1,11 @@
-import { ArrowRight, Compass, Filter, Layers, Lightbulb, Network, Search, Sparkles, X } from "lucide-react";
+import { ArrowRight, Compass, Filter, GitFork, Layers, Lightbulb, Network, Orbit, Search, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { NO_SOURCES } from "../../lib/config";
 import { formLabel } from "../../lib/forms";
 import { fold, fmt } from "../../lib/text";
 import type { Research } from "../../lib/types";
 import { OrbitFigure, type OrbWord } from "../porteira/FieldOrbit";
+import { PorteiraFamilyMap } from "../porteira/PorteiraFamilyMap";
 import { cx, Pill, ToneCard } from "../ui";
 import { canonCounts, equivalentsOf, ORIGIN, type EqOrigin } from "./Equivalents";
 
@@ -30,24 +31,18 @@ const SEARCH_TYPE_LABEL: Record<string, string> = {
   hybrid: "Híbrida (Léxica + Semântica)",
 };
 
-const LAYER_META: Record<Layer, { label: string; hint: string; pill: string; dot: string }> = {
+const LAYER_META: Record<"infl" | "fam", { label: string; hint: string; pill: string; dot: string }> = {
   infl: {
-    label: "Termo e flexões",
-    hint: "Somam por OU na consulta léxica principal",
+    label: "Mesmo conceito — termo, siglas e sinônimos",
+    hint: "Equivalência direta na busca (OU)",
     pill: "border border-[var(--orb-infl-ring)] bg-surface text-ink",
     dot: "border border-[var(--orb-infl)]",
   },
   fam: {
-    label: "Família léxica",
-    hint: "Derivados e compostos do mesmo radical",
+    label: "Família e derivações",
+    hint: "Derivados do radical técnico e locuções de apoio",
     pill: "border border-[var(--orb-fam)]/40 bg-[var(--orb-fam-fill)] text-[var(--orb-fam-ink)]",
     dot: "bg-[var(--orb-fam)]",
-  },
-  syn: {
-    label: "Sinônimos e equivalentes",
-    hint: "Outros radicais e equivalentes semânticos",
-    pill: "border border-dashed border-[var(--orb-syn)] bg-[var(--orb-syn-fill)] text-[var(--orb-syn-ink)]",
-    dot: "border border-dashed border-[var(--orb-syn)]",
   },
 };
 
@@ -56,6 +51,7 @@ const EMPTY_OFF = new Set<string>();
 /** Aba Bases › Porteira: Raio-X visual e didático de como a pesquisa foi montada e executada. */
 export function PorteiraXray({ research, totalSources = 0 }: { research: Research; totalSources?: number }) {
   const [hover, setHover] = useState<string | null>(null);
+  const [diagram, setDiagram] = useState<"orbits" | "family">("orbits");
   const st = research.settings;
   const r = research.result;
   const lex = r?.lexical;
@@ -85,14 +81,15 @@ export function PorteiraXray({ research, totalSources = 0 }: { research: Researc
     .filter((f) => f.origin === "termo" || !offSet.has(fold(f.form)))
     .map((f) => {
       const k = fold(f.form);
-      const layer: Layer = f.origin === "termo" || inflSet.has(k) ? "infl" : f.origin === "ia" || vizSet.has(k) ? "syn" : "fam";
+      // 2 camadas semânticas enxutas: Mesmo Conceito (termo, flexões, siglas e sinônimos) vs Família/Derivações
+      const layer: "infl" | "fam" = f.origin === "termo" || inflSet.has(k) || f.origin === "ia" || vizSet.has(k) ? "infl" : "fam";
       return { form: f.form, docs: f.docs, layer, origin: f.origin, kind: f.origin, base: byForm.get(k) ?? 0 };
     });
 
   // Formas que vão ao diagrama OrbitFigure (exclui o termo-centro, que já aparece no sol)
   const orbitWords: OrbWord[] = words.filter((w) => fold(w.form) !== fold(head));
-  const byLayer = (l: Layer) => words.filter((w) => w.layer === l);
-  const sumDocs = (l: Layer) => byLayer(l).reduce((acc, w) => acc + (w.docs ?? 0), 0);
+  const byLayer = (l: "infl" | "fam") => words.filter((w) => w.layer === l);
+  const sumDocs = (l: "infl" | "fam") => byLayer(l).reduce((acc, w) => acc + (w.docs ?? 0), 0);
 
   const lexExecuted = Boolean(lex && !lex.skipped);
   const semExecuted = Boolean(sem && !sem.skipped && searchType !== "lexical");
@@ -185,24 +182,65 @@ export function PorteiraXray({ research, totalSources = 0 }: { research: Researc
           }
         >
           <div className="grid items-center gap-8 xl:grid-cols-[minmax(480px,640px)_minmax(0,1fr)] lg:grid-cols-[minmax(420px,560px)_minmax(0,1fr)]">
-            <div className="mx-auto w-full max-w-[640px] rounded-2xl border border-line/70 bg-paper/45 p-3 sm:p-4">
-              <OrbitFigure
-                term={head}
-                words={orbitWords}
-                step={isLiteral ? "literal" : "amplo"}
-                off={EMPTY_OFF}
-                onToggle={() => undefined}
-                loading={false}
-                loadingSyn={false}
-                famCap={st.familyMax ?? 12}
-                hover={hover}
-                onHover={setHover}
-                className="w-full"
-              />
+            <div className="mx-auto flex w-full max-w-[640px] flex-col items-center gap-3">
+              <div role="tablist" aria-label="Visualização das órbitas" className="inline-flex rounded-full border border-line bg-paper p-0.5 text-[11.5px]">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={diagram === "orbits"}
+                  onClick={() => setDiagram("orbits")}
+                  className={cx(
+                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors",
+                    diagram === "orbits" ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink",
+                  )}
+                >
+                  <Orbit size={12} aria-hidden /> Órbitas
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={diagram === "family"}
+                  onClick={() => setDiagram("family")}
+                  className={cx(
+                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors",
+                    diagram === "family" ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink",
+                  )}
+                >
+                    <GitFork size={12} aria-hidden /> Anatomia e família
+                </button>
+              </div>
+              {diagram === "orbits" ? (
+                <div className="w-full rounded-2xl border border-line/70 bg-paper/45 p-3 sm:p-4">
+                  <OrbitFigure
+                    term={head}
+                    words={orbitWords}
+                    step={isLiteral ? "literal" : "amplo"}
+                    off={EMPTY_OFF}
+                    onToggle={() => undefined}
+                    loading={false}
+                    loadingSyn={false}
+                    famCap={st.familyMax ?? 12}
+                    semanticTwoRings
+                    hover={hover}
+                    onHover={setHover}
+                    className="w-full"
+                  />
+                </div>
+              ) : (
+                <PorteiraFamilyMap
+                  term={head}
+                  words={orbitWords}
+                  step={isLiteral ? "literal" : "amplo"}
+                  off={EMPTY_OFF}
+                  hover={hover}
+                  onHover={setHover}
+                  interactive={false}
+                />
+              )}
             </div>
 
             <div className="space-y-4">
-              {(["infl", "fam", "syn"] as Layer[]).map((layer) => {
+              {(["infl", "fam"] as const).map((layer) => {
                 if (isLiteral && layer !== "infl") return null;
                 const list = byLayer(layer);
                 const meta = LAYER_META[layer];

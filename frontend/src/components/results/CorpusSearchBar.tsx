@@ -125,21 +125,23 @@ export function CorpusQuickControls({
             />
           </div>
 
-          <button
-            type="button"
-            disabled={disabled}
-            aria-pressed={settings.lexicalStem}
-            onClick={() => onPatch({ lexicalStem: !settings.lexicalStem })}
-            title="Buscar pelo prefixo das palavras (ex.: projeç*)"
-            className={cx(
-              "rounded-lg border px-2 py-0.5 text-[11.5px] transition-colors disabled:opacity-50",
-              settings.lexicalStem
-                ? "border-clay/40 bg-clay-soft font-medium text-clay"
-                : "border-line bg-paper text-muted hover:text-ink",
-            )}
-          >
-            Prefixo (*)
-          </button>
+          {!showPorteiraExtras && (settings.porteiraMode === "off" || settings.termScope === "literal") && (
+            <button
+              type="button"
+              disabled={disabled}
+              aria-pressed={settings.lexicalStem}
+              onClick={() => onPatch({ lexicalStem: !settings.lexicalStem })}
+              title="Modo literal: busca pelo prefixo à direita das palavras (ex.: projeç*)"
+              className={cx(
+                "rounded-lg border px-2 py-0.5 text-[11.5px] transition-colors disabled:opacity-50",
+                settings.lexicalStem
+                  ? "border-clay/40 bg-clay-soft font-medium text-clay"
+                  : "border-line bg-paper text-muted hover:text-ink",
+              )}
+            >
+              Prefixo (*)
+            </button>
+          )}
 
           <div className="inline-flex items-center gap-1.5">
             <span>Ordem</span>

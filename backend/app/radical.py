@@ -10,6 +10,7 @@ conferido) volta marcado, e a porteira o mostra fora da busca, para a pessoa dec
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from typing import Any
 
@@ -23,9 +24,15 @@ SNIPPET = 240      # caracteres do trecho que vai à pergunta
 SAME_MIN = 0.5     # probabilidade de «a mesma ideia» para o lema entrar marcado
 
 _TAILS = ("", "a", "o", "as", "os", "s", "es")  # gênero e número: o que junta as flexões num lema
+# prefixos transparentes/neológicos da Conscienciologia: em entradas do Thesaurus, dispensam checagem de falso cognato
+_TRANSPARENT_PREFIXES = frozenset({
+    "auto", "hetero", "para", "mega", "maxi", "mini", "micro", "macro", "holo", "cosmo",
+    "multi", "poli", "omni", "anti", "pseudo", "neo", "proto", "hiper", "super", "ultra",
+    "intra", "extra", "inter", "retro", "orto", "pato", "bio", "psico", "socio", "crono",
+})
 
 _lock = threading.Lock()
-_cache: dict[tuple[str, tuple[str, ...]], dict[str, Any]] = {}
+_cache: dict[tuple[str, tuple[str, ...], str], dict[str, Any]] = {}
 
 
 def lemmas(term: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -48,7 +55,7 @@ def lemmas(term: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
             continue
         pre = tuple(m.get("prefixes") or ())
         same_pre = bool(head_pre) and pre[:len(head_pre)] == head_pre
-        g = groups.setdefault(key, {"forms": [], "docs": 0, "corpus": False, "kind": m.get("kind"), "same_pre": False})
+        g = groups.setdefault(key, {"forms": [], "docs": 0, "corpus": False, "kind": m.get("kind"), "same_pre": False, "prefixes": pre})
         g["forms"].append((f, int(m.get("docs") or 0), str(m.get("term") or f)))
         g["docs"] += int(m.get("docs") or 0)
         g["corpus"] = g["corpus"] or bool(m.get("fromCorpus"))
@@ -58,7 +65,7 @@ def lemmas(term: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
         g["forms"].sort(key=lambda x: -x[1])
         lead = g["forms"][0]
         out.append({"form": lead[2], "key": lead[0], "variants": [x[2] for x in g["forms"][1:]], "docs": g["docs"],
-                    "kind": g["kind"], "fromCorpus": g["corpus"]})
+                    "kind": g["kind"], "fromCorpus": g["corpus"], "prefixes": list(g.get("prefixes") or ())})
     return out
 
 
@@ -84,9 +91,28 @@ def snippets(form: str, term: str, sources: list[str]) -> list[str]:
         log.warning("Trechos de %r indisponíveis", form, exc_info=True)
         return []
     # 1.5.033: só o parágrafo que traz a forma no texto (a busca acha também pelos metadados: «primeiro sentido.»
-    # vinha como trecho de «autoconscienciometrológico», e a conferência julgava sem evidência)
+    # vinha como trecho de «autoconscienciometrológico», e a conferência julgava sem evidência). Aceita também
+    # grafias hifenizadas no texto («Pré-Intermissiologia» normaliza para «pre intermissiologia»).
     key = norm(form)
-    texts = [t for t in (plain(r.get("text") or "") for r in rows) if t and key in norm(t)]
+    key_compact = re.sub(r"[\s-]+", "", key)
+    texts = [
+        t for t in (plain(r.get("text") or "") for r in rows)
+        if t and (key in norm(t) or (len(key_compact) >= 6 and key_compact in re.sub(r"[\s-]+", "", norm(t))))
+    ]
+    if not texts and "-" not in form and " " not in form:
+        for p in ("pre", "pos", "auto", "anti", "neo", "proto", "pseudo", "semi", "intra", "extra", "inter", "trans", "retro"):
+            if key.startswith(p) and len(key) - len(p) >= 6:
+                try:
+                    alt = f"{p} {key[len(p):]}"
+                    alt_rows = ms.occurrences_multi(alt, sources, POOL, "bm25").get("results") or []
+                    texts = [
+                        t for t in (plain(r.get("text") or "") for r in alt_rows)
+                        if t and key_compact in re.sub(r"[\s-]+", "", norm(t))
+                    ]
+                except Exception:  # noqa: BLE001
+                    texts = []
+                if texts:
+                    break
     together = next((t for t in texts if has_words(t, term)), None)
     picked = list(dict.fromkeys([*([together] if together else []), *texts]))[:SNIPPETS]
     return [around(t, [term, *form.split()], SNIPPET) for t in picked]
@@ -95,13 +121,29 @@ def snippets(form: str, term: str, sources: list[str]) -> list[str]:
 _snippets = snippets  # o nome que a conferência usa (os testes o trocam)
 
 
-def check_sense(term: str, groups: list[dict[str, Any]], sources: list[str], context: str = "") -> None:
-    """Põe `sense` em cada lema que só o corpus conhece: «same» (a mesma ideia do termo, em outra classe ou com
-    prefixo), «other» (homônimo, outro sentido) ou «unknown» (sem trecho ou sem a Decisions API). O que o tesauro
-    conhece é termo da Conscienciologia da mesma família: «same» sem a pergunta."""
-    ask = [g for g in groups if g.get("fromCorpus")]
+def _needs_sense_check(g: dict[str, Any], root: str = "") -> bool:
+    """Falsos cognatos latinos (re-curso, dis-curso, pre-cursor, con-curso) podem existir como entradas do Thesaurus
+    por outros assuntos. Só recebem passe livre entradas do Thesaurus sem prefixo opaco (ou com prefixo neológico
+    transparente como auto-, para-, mega-, holo- sobre radical >= 5 letras; pre-/pos- sobre radical >= 6 letras)."""
+    if g.get("fromCorpus"):
+        return True
+    prefs = g.get("prefixes") or []
+    if not prefs:
+        return False
+    if root and len(root) <= 4:
+        return True
+    allowed = _TRANSPARENT_PREFIXES | ({"pre", "pos"} if len(root) >= 6 else set())
+    return not all(p in allowed for p in prefs)
+
+
+def check_sense(term: str, groups: list[dict[str, Any]], sources: list[str], context: str = "", root: str = "") -> None:
+    """Põe `sense` em cada lema que precisa de conferência (os que só o corpus conhece ou prefixados opacos como
+    recurso/discurso): «same» (a mesma ideia do termo), «other» (homônimo / falso cognato, outro sentido) ou «unknown».
+    Derivados transparentes do Thesaurus recebem «same» sem pergunta."""
+    ask = [g for g in groups if _needs_sense_check(g, root)]
+    ask_ids = {id(g) for g in ask}
     for g in groups:
-        if not g.get("fromCorpus"):
+        if id(g) not in ask_ids:
             g["sense"] = "same"
     if not ask:
         return
@@ -139,10 +181,10 @@ def check_sense(term: str, groups: list[dict[str, Any]], sources: list[str], con
         ask[i]["sense"] = "unknown" if not isinstance(prob, (int, float)) else "same" if prob >= SAME_MIN else "other"
 
 
-def options(term: str, sources: list[str]) -> dict[str, Any]:
+def options(term: str, sources: list[str], sense: str = "") -> dict[str, Any]:
     """{"root", "rootDisplay", "groups"}: a família pelo radical para a porteira, com o sentido conferido; vazio se a
     família não sair (termo fora do tesauro, sem o MainServer)."""
-    key = (norm(term), tuple(sorted(sources)))
+    key = (norm(term), tuple(sorted(sources)), (sense or "").strip()[:120])
     with _lock:
         if key in _cache:
             return _cache[key]
@@ -155,15 +197,17 @@ def options(term: str, sources: list[str]) -> dict[str, Any]:
         return {"root": "", "groups": []}
     if not fam.get("found"):
         return {"root": "", "groups": []}
+    root = fam.get("root") or ""
     groups = [g for g in lemmas(term, fam.get("members") or []) if g["docs"] > 0]
-    context = ""
-    if any(g.get("fromCorpus") for g in groups):
+    context = (sense or "").strip()
+    if not context and any(_needs_sense_check(g, root) for g in groups):
         from .rare import corpus_excerpts
 
         got = corpus_excerpts(term, sources, n=1, chars=SNIPPET)
         context = got[0] if got else ""
-    check_sense(term, groups, sources, context)
-    out = {"root": fam.get("root") or "", "rootDisplay": fam.get("rootDisplay") or "", "groups": groups}
+    check_sense(term, groups, sources, context, root=root)
+    out = {"root": root, "rootDisplay": fam.get("rootDisplay") or "", "groups": groups,
+           "phrases": [p for p in (fam.get("phrases") or []) if p.get("docs", 0) > 0][:10]}
     with _lock:
         if len(_cache) > 64:
             _cache.clear()

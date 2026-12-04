@@ -42,6 +42,7 @@ function TermRow({ w, off = false, reason, onToggle, hover, onHover }: {
       target.focus();
     });
   };
+  const isSigla = w.origin === "alias" || w.origin === "expansion";
   return (
     <motion.button type="button" onClick={toggle} aria-pressed={!off} data-porteira-term={w.form}
       aria-label={`${label}, ${count}, ${off ? "fora da busca" : "na busca"}${reason ? `, ${reason}` : ""}`}
@@ -53,7 +54,12 @@ function TermRow({ w, off = false, reason, onToggle, hover, onHover }: {
       className={cx("group grid min-h-10 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_1.75rem] items-center gap-3 rounded-lg px-2.5 py-1 text-left text-[14px] hover:bg-paper focus-visible:outline-2 focus-visible:outline-ink",
         off ? "text-muted" : "text-ink")}>
       <span className={cx("min-w-0 wrap-anywhere", off ? "font-normal text-muted/75" : "font-medium")}>
-        {label}
+        <span>{label}</span>
+        {!off && isSigla && label.length <= 6 && (
+          <span className="ml-1.5 rounded bg-paper px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted uppercase">
+            sigla
+          </span>
+        )}
         {reason && <span className="block text-[11px] leading-tight text-muted">{reason}</span>}
       </span>
       <span className="text-[12px] font-medium tabular-nums" style={{ color: off ? "var(--muted)" : color }}>
@@ -68,8 +74,8 @@ function TermRow({ w, off = false, reason, onToggle, hover, onHover }: {
   );
 }
 
-export function Group({ title, words, onToggle, hover, onHover, layer, empty }: {
-  title: string; words: OrbWord[]; onToggle: (f: string) => void;
+export function Group({ title, subtitle, words, onToggle, hover, onHover, layer, empty }: {
+  title: string; subtitle?: string; words: OrbWord[]; onToggle: (f: string) => void;
   layer?: OrbWord["layer"];
   empty?: ReactNode;
 } & HoverLink) {
@@ -78,10 +84,13 @@ export function Group({ title, words, onToggle, hover, onHover, layer, empty }: 
   const Icon = palette ? palette.icon : Layers2;
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-surface">
-      <h2 className="flex items-center gap-2 px-3 py-2.5 text-[13px] font-semibold text-ink-soft"
+      <h2 className="flex items-center justify-between gap-2 px-3 py-2.5 text-[13px] font-semibold text-ink-soft"
         style={palette ? { backgroundColor: palette.fill, color: palette.color } : undefined}>
-        <Icon size={15} aria-hidden className="shrink-0" />
-        {title}
+        <span className="inline-flex items-center gap-2">
+          <Icon size={15} aria-hidden className="shrink-0" />
+          <span>{title}</span>
+        </span>
+        {subtitle && <span className="text-[11px] font-normal opacity-80">{subtitle}</span>}
       </h2>
       {!!words.length && <ul className="space-y-0.5 p-1">
         {words.map((w) => <li key={w.form} className="flex items-center">
@@ -118,11 +127,15 @@ export function OutsideGroup({ words, onToggle, hover, onHover }: {
 const LAYER_TITLE = { infl: "Outras grafias e siglas", fam: "Família léxica", syn: "Sinônimos e equivalentes" } as const;
 const LIST_ORDER = ["infl", "fam", "syn"] as const;
 
-export function ConceptConfirm({ term, termDocs, words, automatic = [], outside, step, onStep, onToggle, onConfirm, loading, checking,
+export function ConceptConfirm({ term, termDocs, definition, words, semanticGroups, automatic = [], outside, step, onStep, onToggle, onConfirm, loading, checking,
   pendingText, aiError, onRetryAi, above, sense, figure, hover, onHover, total, familyMax }: {
   term: string;
   termDocs?: number;
+  /** Definologia curta do corpus para confirmar visualmente o entendimento do conceito. */
+  definition?: string;
   words: OrbWord[];
+  /** 2 camadas semânticas enxutas (Mesmo Conceito + Família/Derivações). */
+  semanticGroups?: { mesmo: OrbWord[]; vizinho: OrbWord[] };
   automatic?: OrbWord[];
   outside: OutWord[];
   step: ConceptStep;
@@ -161,9 +174,14 @@ export function ConceptConfirm({ term, termDocs, words, automatic = [], outside,
       {above}
       <div className="grid w-full items-start justify-center gap-x-10 gap-y-6 lg:grid-cols-[minmax(320px,440px)_minmax(0,min(640px,74vh))] xl:grid-cols-[minmax(360px,480px)_minmax(0,min(640px,74vh))] xl:gap-x-12">
         {/* o resumo */}
-        <div className="flex min-w-0 flex-col gap-5">
-          <div className="flex flex-col items-start gap-3.5">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-col items-start gap-3">
             <p className="max-w-full font-serif text-[2rem] leading-tight wrap-anywhere italic">{term}</p>
+            {definition && (
+              <p title={definition} className="line-clamp-2 text-[12.5px] leading-relaxed text-muted">
+                {definition}
+              </p>
+            )}
             <div role="radiogroup" aria-label="O que a pesquisa estuda" className="relative inline-flex rounded-full border border-line bg-surface p-0.5 text-[13px]">
               {([["amplo", "a ideia"], ["literal", "só o termo"]] as const).map(([s, label]) => (
                 <button key={s} type="button" role="radio" aria-checked={step === s} onClick={() => onStep(s)}
@@ -201,23 +219,68 @@ export function ConceptConfirm({ term, termDocs, words, automatic = [], outside,
                   </p>
                 )}
               </section>
-              {LIST_ORDER.filter((layer) => STEP_LAYERS[step].includes(layer)).map((layer) => {
-                const members = words.filter((w) => w.layer === layer);
-                const note = layer === "fam" && familyMax != null && members.length > familyMax
-                  ? `A pesquisa usa os ${familyMax} termos mais frequentes da família.` : null;
-                const status = layer === "syn" && checking ? (
-                  <div role="status">
-                    <div className="mb-2 flex gap-1.5" aria-hidden>
-                      {[12, 16, 10].map((size) => <span key={size} style={{ width: size * 4 }}
-                        className="h-2 rounded-full bg-line motion-safe:animate-pulse" />)}
+              {semanticGroups ? (
+                <>
+                  <Group
+                    layer="infl"
+                    title={idea ? "Mesmo conceito — siglas e sinônimos" : "Siglas e grafias equivalentes"}
+                    subtitle="busca direta (OU)"
+                    words={idea ? semanticGroups.mesmo : semanticGroups.mesmo.filter((w) => w.layer === "infl")}
+                    empty={idea && checking && !semanticGroups.mesmo.length ? (
+                      <div role="status">
+                        <div className="mb-2 flex gap-1.5" aria-hidden>
+                          {[12, 16, 10].map((size) => <span key={size} style={{ width: size * 4 }}
+                            className="h-2 rounded-full bg-line motion-safe:animate-pulse" />)}
+                        </div>
+                        {pendingText ?? "Conferindo equivalentes no corpus…"}
+                      </div>
+                    ) : undefined}
+                    onToggle={onToggle}
+                    {...link}
+                  />
+                  {idea && (
+                    <Group
+                      layer="fam"
+                      title="Família e derivações"
+                      subtitle="apoio no funil"
+                      words={semanticGroups.vizinho}
+                      empty={checking && !semanticGroups.vizinho.length ? (
+                        <div role="status">
+                          <div className="mb-2 flex gap-1.5" aria-hidden>
+                            {[14, 10, 12].map((size) => <span key={size} style={{ width: size * 4 }}
+                              className="h-2 rounded-full bg-line motion-safe:animate-pulse" />)}
+                          </div>
+                          {pendingText ?? "Buscando família conceitual…"}
+                        </div>
+                      ) : familyMax != null && semanticGroups.vizinho.length > familyMax
+                        ? `O funil lê as ${familyMax} derivações mais frequentes.`
+                        : !semanticGroups.vizinho.length && !aiError
+                          ? "Nenhuma derivação específica encontrada."
+                          : undefined}
+                      onToggle={onToggle}
+                      {...link}
+                    />
+                  )}
+                </>
+              ) : (
+                LIST_ORDER.filter((layer) => STEP_LAYERS[step].includes(layer)).map((layer) => {
+                  const members = words.filter((w) => w.layer === layer);
+                  const note = layer === "fam" && familyMax != null && members.length > familyMax
+                    ? `A pesquisa usa os ${familyMax} termos mais frequentes da família.` : null;
+                  const status = layer === "syn" && checking ? (
+                    <div role="status">
+                      <div className="mb-2 flex gap-1.5" aria-hidden>
+                        {[12, 16, 10].map((size) => <span key={size} style={{ width: size * 4 }}
+                          className="h-2 rounded-full bg-line motion-safe:animate-pulse" />)}
+                      </div>
+                      {pendingText ?? "Buscando sinônimos no corpus…"}
                     </div>
-                    {pendingText ?? "Buscando sinônimos no corpus…"}
-                  </div>
-                ) : layer === "syn" && !members.length && !outside.some(({ w }) => w.layer === "syn") && !aiError
-                  ? "Nenhum sinônimo ou equivalente encontrado." : note;
-                return <Group key={layer} layer={layer} title={LAYER_TITLE[layer]} words={members}
-                  empty={status} onToggle={onToggle} {...link} />;
-              })}
+                  ) : layer === "syn" && !members.length && !outside.some(({ w }) => w.layer === "syn") && !aiError
+                    ? "Nenhum sinônimo ou equivalente encontrado." : note;
+                  return <Group key={layer} layer={layer} title={LAYER_TITLE[layer]} words={members}
+                    empty={status} onToggle={onToggle} {...link} />;
+                })
+              )}
               <OutsideGroup words={outside.filter(({ w }) => STEP_LAYERS[step].includes(w.layer))} onToggle={onToggle} {...link} />
               {idea && aiError && (
                 <p role="status" className="text-[12.5px] text-muted">

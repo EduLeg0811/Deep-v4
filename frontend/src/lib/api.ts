@@ -31,6 +31,8 @@ async function json<T>(res: Response): Promise<T> {
     isHead?: boolean }[];
   /** 1.5.000: o radical da família (decant-), na chamada com a IA. */
   radical?: { root: string; rootDisplay: string };
+  /** Definologia canônica ou sentido de referência do glossário para ancorar o conceito na Porteira. */
+  definition?: string;
   synonyms: { form: string; docs: number; reason?: string; origin?: "lexical" }[];
   /** 1.4.211: o termo tem mais de uma acepção no corpus; `estudada`, a que a IA propõe. */
   acepcoes?: { lista: { rotulo: string; descricao: string }[]; estudada: number };

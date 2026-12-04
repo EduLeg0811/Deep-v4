@@ -1,12 +1,13 @@
 /** Porteira do termo isolado. O Thesaurus aparece enquanto a acepção e a ampliação são conferidas. */
 import { motion } from "motion/react";
-import { Sparkles, X } from "lucide-react";
+import { GitFork, Orbit, Sparkles, X } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { api, type TermField } from "../lib/api";
 import { fold } from "../lib/text";
 import type { ConceptAnswer } from "../lib/types";
 import { cx } from "./ui";
 import { fieldTotals, isNoisy, OrbitFigure, PorteiraCancel, type Layer, type OrbWord, type Step } from "./porteira/FieldOrbit";
+import { PorteiraFamilyMap } from "./porteira/PorteiraFamilyMap";
 import { ConceptConfirm } from "./porteira/ConceptConfirm";
 import { conceptGroups, triageOff, type Triage } from "./porteira/concept";
 
@@ -115,6 +116,7 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   const [acepPick, setAcepPick] = useState<number | null>(null);
   // 1.5.000: a família pelo radical (vem com a chamada da IA, com o sentido conferido)
   const [rad, setRad] = useState<{ forms: TermField["forms"]; root: string } | null>(null);
+  const [definition, setDefinition] = useState<string>("");
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiTry, setAiTry] = useState(0);
   // fora da busca: o que foi tirado (1.4.161: os sinônimos começam dentro, mas só o passo «campo ampliado» os lê)
@@ -146,6 +148,7 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
     const ids = key ? key.split(",") : [];
     api.termField(term, ids, cache, true, models, { chooseSense: true, sense }).then((r) => {
         if (!live) return;
+        if (r.definition) setDefinition(r.definition);
         if (r.acepcoes) {
           setAcep(r.acepcoes);
           return;
@@ -254,7 +257,7 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
       ...(thes ? { familyForms: packFamilyForms(famOn, familyMax) } : {}) };
   };
   return { thes, syn, aiError, retryAi, words, off, toggle, answer, acep, acepIdx, pickSense, tri, inflections, autoCut,
-    userSense, setUserSense, appliedUserSense, applyUserSense };
+    root: rad?.root ?? "", definition, userSense, setUserSense, appliedUserSense, applyUserSense };
 }
 
 export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, familyMax = FAMILY_MAX }: {
@@ -269,13 +272,19 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, fam
   const [step, setStep] = useState<Step>("amplo");
   const [hover, setHover] = useState<string | null>(null);
   const [nuanceOpen, setNuanceOpen] = useState(false);
+  const [diagram, setDiagram] = useState<"orbits" | "family">("orbits");
   const senseId = useId();
   const nuanceId = useId();
   const f = useOrbit(term, sources, cache, extras, familyMax);
   const checking = f.syn === null && !f.aiError;
-  const { fora } = conceptGroups(f.words, f.off, f.tri, f.inflections, f.autoCut);
+  const { mesmo, vizinho, fora } = conceptGroups(f.words, f.off, f.tri, f.inflections, f.autoCut);
   const automatic = f.words.filter((w) => f.inflections.has(fold(w.form)));
   const active = f.words.filter((w) => !f.inflections.has(fold(w.form)) && !f.off.has(fold(w.form)));
+  // 2 camadas semânticas enxutas para os gráficos: Anel 1 (infl) = Mesmo Conceito (siglas + sinônimos), Anel 2 (fam) = Família/Derivações
+  const semanticWords: OrbWord[] = [
+    ...mesmo.map((w) => ({ ...w, layer: "infl" as const })),
+    ...vizinho.map((w) => ({ ...w, layer: "fam" as const })),
+  ];
   const dirtyNuance = f.userSense.trim() !== f.appliedUserSense;
   const sense = (
     <div className="space-y-3">
@@ -366,16 +375,52 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, fam
     </div>
   );
   return (
-    <ConceptConfirm term={term} termDocs={f.thes?.docs} step={step} onStep={setStep}
-      words={active} automatic={automatic} outside={fora} onToggle={f.toggle}
+    <ConceptConfirm term={term} termDocs={f.thes?.docs} definition={f.definition} step={step} onStep={setStep}
+      words={active} semanticGroups={{ mesmo, vizinho }} automatic={automatic} outside={fora} onToggle={f.toggle}
       onConfirm={() => onAnswer(f.answer(step), term)}
       loading={!f.thes} checking={checking}
       pendingText={f.appliedUserSense ? "Refinando órbitas com a sua explicação…" : f.acep ? "Buscando sinônimos e equivalentes no corpus…" : "Identificando os sentidos no corpus…"}
       aiError={f.aiError} onRetryAi={f.retryAi} above={above} sense={sense} familyMax={familyMax}
       hover={hover} onHover={setHover} total={fieldTotals(f.words, f.off, f.thes?.docs, step, familyMax)}
-      figure={<OrbitFigure term={term} words={active} step={step} off={f.off} onToggle={f.toggle}
-        loading={!f.thes} loadingSyn={checking && (!!f.acep || !!f.appliedUserSense)} famCap={familyMax}
-        hover={hover} onHover={setHover} />} />
+      figure={
+        <div className="flex w-full flex-col items-center gap-3">
+          <div role="tablist" aria-label="Visualização do campo" className="inline-flex rounded-full border border-line bg-surface p-0.5 text-[11.5px]">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={diagram === "orbits"}
+              onClick={() => setDiagram("orbits")}
+              className={cx(
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors",
+                diagram === "orbits" ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink",
+              )}
+            >
+              <Orbit size={12} aria-hidden /> Órbitas
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={diagram === "family"}
+              onClick={() => setDiagram("family")}
+              className={cx(
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors",
+                diagram === "family" ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink",
+              )}
+            >
+              <GitFork size={12} aria-hidden /> Anatomia e família
+            </button>
+          </div>
+          {diagram === "orbits" ? (
+            <OrbitFigure term={term} words={semanticWords} step={step} off={f.off} onToggle={f.toggle}
+              loading={!f.thes} loadingSyn={checking && (!!f.acep || !!f.appliedUserSense)} famCap={familyMax}
+              semanticTwoRings hover={hover} onHover={setHover} />
+          ) : (
+            <PorteiraFamilyMap term={term} root={f.root} words={semanticWords} step={step} off={f.off} onToggle={f.toggle}
+              loading={!f.thes} loadingSyn={checking && (!!f.acep || !!f.appliedUserSense)}
+              hover={hover} onHover={setHover} />
+          )}
+        </div>
+      } />
   );
 }
 

@@ -107,6 +107,73 @@ _SUFFIX_BASES = frozenset({
     "ista", "istas", "mente", "mento", "mentos", "dor", "dora", "dores",
     "ador", "adora", "adores", "ivo", "iva", "ivos", "ivas", "avel", "ivel",
 })
+# substantivos gerais de enquadramento que, em locuções compostas («curso intermissivo», «estado vibracional»,
+# «código pessoal de cosmoética»), não definem a família morfológica do conceito
+_GENERIC_HEAD_NOUNS = frozenset({
+    "curso", "cursos", "estado", "estados", "codigo", "codigos", "corpo", "corpos", "dupla", "duplas",
+    "tarefa", "tarefas", "sinal", "sinais", "ficha", "fichas", "escola", "escolas", "periodo", "periodos",
+    "nivel", "niveis", "efeito", "efeitos", "fator", "fatores", "ciclo", "ciclos", "escala", "escalas",
+    "indice", "indices", "manual", "manuais", "metodo", "metodos", "modelo", "modelos", "padrao", "padroes",
+    "plano", "planos", "principio", "principios", "processo", "processos", "programa", "programas",
+    "projeto", "projetos", "quadro", "quadros", "regime", "regimes", "regra", "regras", "relacao", "relacoes",
+    "senso", "serie", "series", "sistema", "sistemas", "tecnica", "tecnicas", "tempo", "tempos",
+    "teoria", "teorias", "tipo", "tipos", "traco", "tracos", "valor", "valores", "zona", "zonas",
+    "grupo", "grupos", "campo", "campos", "forma", "formas", "forca", "forcas", "grau", "graus",
+    "meio", "meios", "modo", "modos", "obra", "obras", "onda", "ondas", "parte", "partes",
+    "ponto", "pontos", "linha", "linhas", "rede", "redes", "ritmo", "ritmos", "sede", "setor", "setores",
+    "tema", "temas", "teste", "testes", "vetor", "vetores", "vida", "vidas", "visao", "visoes",
+    "estagio", "estagios", "pratica", "praticas", " fenomeno", "fenomenos", "atitude", "atitudes",
+})
+# adjetivos transversais amplos do corpus: quando acompanham um substantivo específico («comunidade extrafísica»,
+# «assédio interconsciencial», «oficina extrafísica»), o núcleo específico continua sendo o substantivo
+_BROAD_MODIFIERS = frozenset({
+    "extrafisico", "extrafisica", "extrafisicos", "extrafisicas",
+    "intrafisico", "intrafisica", "intrafisicos", "intrafisicas",
+    "consciencial", "conscienciais", "interconsciencial", "interconscienciais", "intraconsciencial",
+    "multidimensional", "multidimensionais", "pessoal", "pessoais", "grupal", "grupais",
+    "evolutivo", "evolutiva", "evolutivos", "evolutivas", "lucido", "lucida", "lucidos", "lucidas",
+    "humano", "humana", "humanos", "humanas", "geral", "gerais", "basico", "basica", "avancado", "avancada",
+    "positivo", "positiva", "negativo", "negativa", "universal", "universais", "energetico", "energetica",
+    "mental", "mentais", "emocional", "emocionais", "somatico", "somatica",
+})
+
+
+def _pick_head_word(head: str, th) -> tuple[str, bool]:
+    """Escolhe a palavra-núcleo de `head` que realmente carrega a especificidade conceitual no corpus, e retorna
+    `(word, allow_single_word_derivs)`. Em locuções compostas só por palavras gerais («dupla evolutiva»), evita
+    explodir falsos cognatos de uma palavra só."""
+    from .thesaurus.text import is_stopword
+
+    parts = [w for w in head.split() if len(w) >= 4 and not is_stopword(w)]
+    if not parts:
+        w = max(head.split(), key=len)
+        return w, " " not in head
+    if " " not in head:
+        return parts[0], True
+
+    def specificity(w: str) -> tuple[int, int, int, int]:
+        is_generic = w in _GENERIC_HEAD_NOUNS
+        is_broad = w in _BROAD_MODIFIERS
+        droot = derivational_root(w) or root_of(w, [])
+        has_specialty = any(
+            f"{droot}{suf}" in th.terms
+            for suf in ("ologia", "iologia", "ista", "ivista", "ismo", "ivismo")
+        ) if len(droot) >= 5 else False
+        resolved = th.resolve(w) or w
+        docs = int((th.terms.get(resolved) or {}).get("docs") or 0)
+        # Prioridade: (1) não é substantivo genérico nem modificador transversal amplo,
+        # (2) possui família neológica (-logia/-ista/-ismo) no Thesaurus,
+        # (3) não é substantivo genérico isolado, (4) comprimento do radical, menor frequência genérica
+        tier = 2 if (not is_generic and not is_broad) else (1 if not is_generic else 0)
+        return (tier, 1 if has_specialty else 0, len(droot), -docs if docs else 0)
+
+    chosen = max(parts, key=specificity)
+    droot = derivational_root(chosen) or root_of(chosen, [])
+    specific_enough = chosen not in _GENERIC_HEAD_NOUNS and chosen not in _BROAD_MODIFIERS and len(droot) >= 5
+    return chosen, specific_enough
+
+
+
 _rev_pref_cache: tuple[int, dict[str, set[str]]] | None = None
 
 
@@ -424,8 +491,9 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
     if not entry or len(head) < ROOT_MIN:
         return {"found": False, "term": term}
     head_term = str(entry["term"])
-    # num termo de várias palavras, a família é a da primeira palavra de peso (Comunidade Extrafísica → comunidade)
-    word = next((w for w in head.split() if len(w) >= 5), max(head.split(), key=len))
+    # num termo de várias palavras, escolhe a palavra de maior especificidade conceitual (ex.: «curso intermissivo» → «intermissivo»,
+    # «comunidade extrafísica» → «comunidade»); se nenhuma palavra for específica («dupla evolutiva»), mantém apenas locuções
+    word, allow_word_derivs = _pick_head_word(head, th)
     base_word = _morph_base(word, th)
     base_entry = th.terms.get(base_word) or entry
     base_term = str(base_entry["term"]) if base_word != word and base_word in th.terms else head_term
@@ -441,9 +509,10 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
 
     # candidatos: as formas da cabeça e da base (variantes, prefixados, derivados) e os termos-cabeça da mesma raiz
     cand: dict[str, dict[str, Any]] = {}
-    for f in forms:
-        if f["kind"] in ("variant", "prefixed", "compound") and " " not in f["form"] and root in f["form"]:
-            cand.setdefault(f["form"], {"corpus": int(f.get("docs") or 0), "entry": False, "kind": f["kind"]})
+    if allow_word_derivs:
+        for f in forms:
+            if f["kind"] in ("variant", "prefixed", "compound") and " " not in f["form"] and root in f["form"]:
+                cand.setdefault(f["form"], {"corpus": int(f.get("docs") or 0), "entry": False, "kind": f["kind"]})
     phrases: dict[str, int] = {}
     prefixed: dict[str, tuple[list[str], int]] = {}  # «proto-estado mundial» é o termo com prefixo, não uma locução
     for k, e in th.terms.items():
@@ -456,16 +525,17 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
                     prefixed[k] = (pre, int(e.get("docs") or 0))
                 else:
                     phrases[k] = int(e.get("docs") or 0)
-        else:
+        elif allow_word_derivs:
             c = cand.setdefault(k, {"corpus": 0, "kind": "entry"})
             c["corpus"] = max(c["corpus"], int(e.get("docs") or 0))
             c["entry"] = True
     if " " not in head:
         cand.setdefault(head, {"corpus": int(entry["docs"] or 0), "kind": "entry"})["entry"] = True
-    if base_word != word and base_word in th.terms:
+    if allow_word_derivs and base_word != word and base_word in th.terms:
         cand.setdefault(base_word, {"corpus": int(base_entry["docs"] or 0), "kind": "entry"})["entry"] = True
-    for w, n in _corpus_words(root, base_word):  # 1.5.000: as palavras comuns da mesma raiz (decantar)
-        cand.setdefault(w, {"corpus": n, "kind": "corpus", "fromCorpus": True})
+    if allow_word_derivs:
+        for w, n in _corpus_words(root, base_word):  # 1.5.000: as palavras comuns da mesma raiz (decantar)
+            cand.setdefault(w, {"corpus": n, "kind": "corpus", "fromCorpus": True})
     words = sorted(cand, key=lambda k: -cand[k]["corpus"])[:WORDS_MAX]
     for keep in (head, base_word):
         if keep in cand and keep not in words:

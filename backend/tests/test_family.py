@@ -189,3 +189,39 @@ def test_morph_base_secondary_fallback(monkeypatch):
 
     out = family.build("autorganizada")
     assert out["word"] == "organizacao" and out["root"] == "organiz"
+
+
+def test_locucao_escolhe_palavra_especifica_e_evita_substantivo_generico(monkeypatch):
+    th = Thesaurus({
+        "curso intermissivo": _term("Curso Intermissivo", 444),
+        "curso": _term("Curso", 2100, [("prefixed", "recurso", 1900), ("prefixed", "discurso", 800)]),
+        "intermissivo": _term("Intermissivo", 900),
+        "intermissivista": _term("Intermissivista", 949),
+        "intermissiologia": _term("Intermissiologia", 167),
+        "comunidade extrafisica": _term("Comunidade Extrafísica", 320),
+        "comunidade": _term("Comunidade", 600),
+        "extrafisica": _term("Extrafísica", 4500),
+        "dupla evolutiva": _term("Dupla Evolutiva", 510),
+        "dupla": _term("Dupla", 1200),
+        "evolutiva": _term("Evolutiva", 5200),
+    })
+    family._cache.clear()
+    family._words = None
+    family._rev_pref_cache = None
+    monkeypatch.setattr(service, "current", lambda: th)
+    monkeypatch.setattr(family, "_corpus_words", lambda root, word: [])
+    monkeypatch.setattr(family, "_vocab", lambda: (set(), set()))
+
+    ci = family.build("Curso Intermissivo")
+    assert ci["found"] is True
+    assert ci["word"] == "intermissivo" and ci["root"] == "intermiss"
+    forms = {m["form"] for m in ci["members"]}
+    assert {"intermissivista", "intermissiologia"} <= forms
+    assert forms.isdisjoint({"recurso", "discurso"})
+
+    com = family.build("Comunidade Extrafísica")
+    assert com["word"] == "comunidade"
+
+    dupla = family.build("Dupla Evolutiva")
+    assert dupla["found"] is True
+    assert dupla["members"] == []

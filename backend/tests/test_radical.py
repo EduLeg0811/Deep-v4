@@ -206,3 +206,15 @@ def test_nota_das_locucoes_do_termo_na_base():
     assert neology.locutions_note("decantação de saberes", keyed) == ""
     assert "neology.locutions_note(term" in inspect.getsource(run_concept)
     assert "self.concept_sense(" in inspect.getsource(run_multi)
+
+
+def test_prefixo_latino_opaco_exige_conferencia_de_sentido():
+    # falsos cognatos latinos (re-curso, dis-curso, pre-cursor em raiz curta, con-curso) nunca ganham passe livre
+    assert radical._needs_sense_check({"form": "recurso", "fromCorpus": False, "prefixes": ["re"]}, "curs") is True
+    assert radical._needs_sense_check({"form": "discurso", "fromCorpus": False, "prefixes": ["dis"]}, "curs") is True
+    assert radical._needs_sense_check({"form": "precursor", "fromCorpus": False, "prefixes": ["pre"]}, "curs") is True
+    assert radical._needs_sense_check({"form": "concurso", "fromCorpus": False, "prefixes": ["con"]}, "curs") is True
+    # prefixos neológicos transparentes sobre raiz específica seguem com passe livre no tesauro
+    assert radical._needs_sense_check({"form": "autoproéxis", "fromCorpus": False, "prefixes": ["auto"]}, "proex") is False
+    assert radical._needs_sense_check({"form": "intermissivista", "fromCorpus": False, "prefixes": []}, "intermiss") is False
+    assert radical._needs_sense_check({"form": "preintermissiologia", "fromCorpus": False, "prefixes": ["pre"]}, "intermiss") is False

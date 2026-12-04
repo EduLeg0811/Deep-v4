@@ -47,7 +47,7 @@ export function conceptGroups(words: OrbWord[], off: Set<string>, triage: Triage
         : "tirado por você";
       out.fora.push({ w, why });
     } else if (c === "contido") continue;
-    else if (w.layer === "infl" || c === "mesmo") out.mesmo.push(w);
+    else if (w.layer === "infl" || c === "mesmo" || (w.layer === "syn" && w.origin === "ia" && c === "incerto")) out.mesmo.push(w);
     else out.vizinho.push(w);
   }
   out.mesmo.sort(byDocsDesc);

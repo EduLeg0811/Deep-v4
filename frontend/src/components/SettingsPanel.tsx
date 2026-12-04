@@ -578,7 +578,7 @@ export function SettingsPanel({
             </Block>
           )}
           <Switch label="Prefixo das palavras (*)"
-            info="Adiciona coringa de prefixo (*) às palavras da consulta para capturar derivações com a mesma raiz (ex.: projeç*)."
+            info="Uso técnico no modo Literal ou com Porteira desligada: adiciona curinga (*) à direita das palavras (ex.: projeç*). Quando ligado, substitui a expansão da Família Léxica na Busca Corpus."
             checked={settings.lexicalStem} onChange={(v) => set("lexicalStem", v)} />
           <Row label="Formas da família"
             info="Número máximo de termos da Família Léxica (mesmo radical) que entram como apoio no funil da pesquisa.">

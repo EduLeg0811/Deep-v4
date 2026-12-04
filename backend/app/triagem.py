@@ -137,8 +137,10 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
     for c in items:
         form = c["form"]
         earlier = (b for b in core if form not in core_order or core_order[b] < core_order[form])
-        # Só uma forma de referência do grupo de variantes precisa passar pela triagem.
+        # Flexões e siglas/expansões atestadas no Thesaurus (origin alias/expansion) já são o mesmo conceito.
         if is_inflection(term, form) or any(is_inflection(b, form) for b in earlier):
+            classes[form] = MESMO
+        elif c.get("layer") == "nucleo" and c.get("origin") in ("alias", "expansion"):
             classes[form] = MESMO
     # o que a busca do termo já lê: o termo, as flexões e as formas do núcleo
     base = [term, *(f for f, v in classes.items() if v == MESMO), *core]
@@ -157,11 +159,11 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
             classes[c["form"]] = RADICAL_SENSE[c["sense"]]
         else:
             ask.append(c)
-    # O uso corrente na língua ajuda a cortar vizinhança vaga. Um sinônimo proposto pela acepção
-    # precisa ser julgado pelos trechos, inclusive quando é uma palavra comum.
-    common = _common([c["form"] for c in ask if c.get("layer") != "sinonimo" and len(c["form"].split()) == 1])
+    # O uso corrente na língua ajuda a cortar vizinhança vaga, mas nunca corta formas do núcleo (ex.: siglas curtas como CI, EV)
+    # nem sinônimos propostos pela IA/acepção.
+    common = _common([c["form"] for c in ask if c.get("layer") not in ("sinonimo", "nucleo") and len(c["form"].split()) == 1])
     if common:
-        for form in (c["form"] for c in ask if c.get("layer") != "sinonimo" and c["form"] in common):
+        for form in (c["form"] for c in ask if c.get("layer") not in ("sinonimo", "nucleo") and c["form"] in common):
             classes[form] = FORA
             noise.append(form)
         ask = [c for c in ask if c["form"] not in classes]
@@ -229,9 +231,10 @@ def concept_field(term: str, synonyms: list[dict[str, Any]], sources: list[str],
 
 
 def candidates_of(preview: dict[str, Any]) -> list[dict[str, Any]]:
-    """Os candidatos da resposta do `rare.field_preview`: as formas (com a camada e o trecho, se já veio) e os
+    """Os candidatos da resposta do `rare.field_preview`: as formas (com a camada, origem e o trecho, se já veio) e os
     sinônimos da IA."""
     rows = [{"form": x["form"], "layer": x.get("layer"), "docs": x.get("docs"),
+             **({"origin": x["origin"]} if x.get("origin") else {}),
              **({"snippet": x["snippet"]} if x.get("snippet") else {}), **({"sense": x["sense"]} if x.get("sense") else {})}
             for x in preview.get("forms") or [] if (x.get("docs") or 0) > 0]
     rows += [{"form": x["form"], "layer": "sinonimo", "docs": x.get("docs")} for x in preview.get("synonyms") or []

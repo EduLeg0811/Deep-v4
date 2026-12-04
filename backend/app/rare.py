@@ -15,7 +15,7 @@ from .textutil import is_inflection, norm
 log = logging.getLogger(__name__)
 
 RARE_MIN = 30  # abaixo de tantos parágrafos (somadas as formas, nas obras lidas), o conceito é raro
-SYN_MAX = 6  # sinônimos que entram na busca (os que existem nas obras, na ordem da IA: do mais próximo ao menos)
+SYN_MAX = 12  # sinônimos que entram na busca (os que existem nas obras, na ordem da IA: do mais próximo ao menos)
 SEM_POOL = 40  # trechos da busca semântica do conceito raro
 SEM_MIN = 0.35  # similaridade mínima deles (a nota da IA filtra depois)
 
@@ -34,8 +34,8 @@ Regras:
   forma curta que o corpus usa para ele («recéxis») também vale.
 - Com acepção explícita, inclua equivalentes naturais para aquela acepção, ainda que os trechos de exemplo não
   tragam ambos os nomes lado a lado. Não inclua palavras que apenas nomeiem um objeto associado ao conceito.
-- Até 8 itens, do mais próximo ao menos; cada um com 1 a 3 palavras, em minúsculas, sem o próprio conceito nem as
-  flexões dele. Devolva uma lista vazia se não houver nenhum candidato plausível."""
+- Até 12 itens, do mais próximo ao menos; cada um com 1 a 5 palavras, em minúsculas, sem o próprio conceito nem as
+  flexões dele. Inclua sinônimos registrados na Definologia/Sinonímia do corpus (ex.: «curso pré-somático» para «curso intermissivo»). Devolva uma lista vazia se não houver nenhum candidato plausível."""
 
 SYN_SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False, "required": ["termos"],
@@ -150,7 +150,7 @@ def synonyms(concept: str, sense: str, sources: list[str], have: list[str], *, t
     try:
         # 1.4.197 (ADR 0001): sem a busca nos arquivos (vector store): a IA lê só os trechos do corpus dados acima
         out = json.loads(ms.llm(SYN_SYSTEM, user, model=model, effort=effort, verbosity="low", rag=False,
-                                max_output_tokens=600, response_schema=SYN_SCHEMA, trace=trace, cache=cache))
+                                max_output_tokens=2200, response_schema=SYN_SCHEMA, trace=trace, cache=cache))
     except Exception as exc:  # noqa: BLE001 — sem os sinônimos, a busca segue com o conceito e as formas do Thesaurus
         log.warning("Sinônimos de %r indisponíveis", concept, exc_info=True)
         if errors is not None:
@@ -160,7 +160,7 @@ def synonyms(concept: str, sense: str, sources: list[str], have: list[str], *, t
     cands: list[dict[str, str]] = []
     for t in out.get("termos") or []:
         term = str(t.get("termo") or "").strip().strip("\"'“”.«»").lower()
-        if term and len(term) <= 40 and len(term.split()) <= 3 and norm(term) not in seen:
+        if term and len(term) <= 60 and len(term.split()) <= 5 and norm(term) not in seen:
             seen.add(norm(term))
             cands.append({"form": term, "reason": str(t.get("motivo") or "").strip()})
     got = counts([c["form"] for c in cands], sources)
@@ -221,6 +221,46 @@ def _head_keys() -> dict[str, Any]:
         return {}
 
 
+def _canonical_definition(term: str) -> str:
+    """Busca a Definologia canônica do verbete homônimo (Enciclopédia) ou a definição do glossário para ancorar
+    sinônimos, família e triagem na Porteira."""
+    from .textutil import plain
+
+    try:
+        vb = ms.verbete_full(term)
+        if isinstance(vb, dict):
+            d = (vb.get("data") or {}).get("definicao") or vb.get("text") or ""
+            txt = plain(str(d)).strip()
+            if txt:
+                return txt[:600]
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from .thesaurus import service
+
+        gl = service.definition(term)
+        if gl and gl.get("context"):
+            return plain(str(gl["context"])).strip()[:600]
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def _is_initialism(form: str, term: str) -> bool:
+    """Detecta siglas curtas formadas pelas iniciais do termo («ci» ← «Curso Intermissivo», «ev» ← «Estado Vibracional»)."""
+    from .thesaurus.text import is_stopword, normalize_for_match
+
+    f = normalize_for_match(form)
+    if not (2 <= len(f) <= 5) or " " in f or "-" in f:
+        return False
+    words = [normalize_for_match(w) for w in term.split() if normalize_for_match(w) and not is_stopword(normalize_for_match(w))]
+    if len(words) >= 2:
+        initials = "".join(w[0] for w in words)
+        if f == initials:
+            return True
+    return len(f) <= 3 and not any(ch in "aeiou" for ch in f)
+
+
 def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = True,
                   st: dict[str, Any] | None = None) -> dict[str, Any]:
     """O campo semântico do termo para a porteira: [{form, origin, docs}] do Thesaurus e os sinônimos da IA."""
@@ -260,33 +300,48 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
         if x["layer"] == "familia" and norm(x["form"]) in heads:
             x["isHead"] = True
     shown = _accented(term, forms)
+    for x in forms:
+        f_str = str(x["form"])
+        if x.get("origin") in ("alias", "expansion") and _is_initialism(f_str, term):
+            shown[f_str] = f_str.upper()
     if not ai:  # a chamada rápida (o Thesaurus): a família pelo radical vem na chamada da IA, com o sentido conferido
         return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": [], "formDisplay": shown}
     from . import acepcao
 
     sense = (st or {}).get("sense", "")
     choose_sense = (st or {}).get("chooseSense", False)
-    excerpts = corpus_excerpts(term, sources)
+    canon_def = _canonical_definition(term)
+    raw_excerpts = corpus_excerpts(term, sources)
+    excerpts = ([canon_def, *raw_excerpts] if canon_def else raw_excerpts)[:20]
     acep = None
     if choose_sense and not sense:
         acep = acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache)
         if acep:
             return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": [],
-                    "formDisplay": shown, "acepcoes": acep}
+                    "formDisplay": shown, "acepcoes": acep, **({"definition": canon_def} if canon_def else {})}
 
     have_base = [term, *(x["form"] for x in forms)]
     syn_err: list[str] = []
-    with ms.ContextPool(max_workers=3, thread_name_prefix="dr-field-") as ex:
-        rad_f = ex.submit(_radical, term, sources, seen, forms)
+    sense_ref = sense or canon_def
+    with ms.ContextPool(max_workers=4, thread_name_prefix="dr-field-") as ex:
+        rad_f = ex.submit(_radical, term, sources, seen, forms, sense_ref)
         syn_f = ex.submit(synonyms, term, sense, sources, have_base, cache=cache, excerpts=excerpts, st=st, errors=syn_err)
+        sis_f = ex.submit(_sister_locutions, term, sources) if " " in term.strip() else None
         if not choose_sense and not sense:
             acep_f = ex.submit(lambda: acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache))
             acep = acep_f.result()
         rad, syn = rad_f.result(), syn_f.result()
+        if sis_f is not None:
+            for s in sis_f.result():
+                sk = norm(s["form"])
+                if sk not in seen:
+                    seen.add(sk)
+                    forms.append(s)
     out = {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": syn, "formDisplay": shown, **rad,
+           **({"definition": canon_def} if canon_def else {}),
            **({"acepcoes": acep} if acep else {}),
            **({"aiError": "Sem sugestões da IA agora. Usando as formas disponíveis no corpus."} if syn_err else {})}
-    out["triage"] = _triage(term, out, sources, acep, [sense] if sense else excerpts)
+    out["triage"] = _triage(term, out, sources, acep, [sense_ref] if sense_ref else excerpts)
     return out
 
 
@@ -308,14 +363,26 @@ def _triage(term: str, preview: dict[str, Any], sources: list[str], acep: dict[s
         return None
 
 
-def _radical(term: str, sources: list[str], seen: set[str], forms: list[dict[str, Any]]) -> dict[str, Any]:
+def _sister_locutions(term: str, sources: list[str]) -> list[dict[str, Any]]:
+    """Expressões irmãs estritas do corpus para conceitos compostos («escola dos credores», etc.)."""
+    from . import compound
+
+    try:
+        got = compound.sister_phrases(term, sources)
+    except Exception:  # noqa: BLE001
+        return []
+    return [{"form": x["term"], "layer": "familia", "origin": "irma", "docs": x["docs"]}
+            for x in got if x.get("kind") == "sister" and x.get("docs", 0) >= compound.SISTER_MIN][:6]
+
+
+def _radical(term: str, sources: list[str], seen: set[str], forms: list[dict[str, Any]], sense: str = "") -> dict[str, Any]:
     """1.5.000: a família pelo radical (radical.py) entra nas formas da porteira, na camada «radical», depois das do
     Thesaurus (a forma que ele já trouxe fica com ele). Cada lema leva as flexões (`variants`, que vão à busca junto),
     o sentido conferido (`sense`) e o trecho da conferência. Devolve {"radical": {root, rootDisplay}} ou {}."""
     from . import radical
 
     try:
-        rad = radical.options(term, sources)
+        rad = radical.options(term, sources, sense=sense) if sense else radical.options(term, sources)
     except Exception:  # noqa: BLE001
         log.warning("Família pelo radical indisponível para %r", term, exc_info=True)
         return {}
@@ -330,6 +397,14 @@ def _radical(term: str, sources: list[str], seen: set[str], forms: list[dict[str
                       "variants": g.get("variants") or [], "sense": g.get("sense") or "unknown",
                       **({"isHead": True} if is_head else {}),
                       **({"snippet": g["snippet"]} if g.get("snippet") else {})})
+    compact_seen = {re.sub(r"[\s-]+", "", s) for s in seen}
+    for p in rad.get("phrases") or []:
+        pk = norm(p["form"])
+        pk_compact = re.sub(r"[\s-]+", "", pk)
+        if pk not in seen and pk_compact not in compact_seen:
+            seen.add(pk)
+            compact_seen.add(pk_compact)
+            forms.append({"form": p["term"], "layer": "familia", "origin": "locucao", "docs": p["docs"]})
     return {"radical": {"root": rad["root"], "rootDisplay": rad.get("rootDisplay") or rad["root"]}} if rad.get("root") else {}
 
 
