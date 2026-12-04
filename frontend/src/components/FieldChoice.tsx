@@ -1,5 +1,6 @@
 /** Porteira do termo isolado. O Thesaurus aparece enquanto a acepção e a ampliação são conferidas. */
 import { motion } from "motion/react";
+import { Sparkles, X } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { api, type TermField } from "../lib/api";
 import { fold } from "../lib/text";
@@ -17,6 +18,8 @@ const FAMILY_MAX = 12;
 export interface FieldAnswer { scope: "campo" | "literal"; fieldForms?: string[]; fieldOff?: string[]; familyForms?: string[];
   /** A acepção confirmada (descrição) e as outras (rótulos), quando o termo tem mais de uma no corpus. */
   acepcao?: string; acepcaoOutras?: string[]; head?: string;
+  /** Explicação/nuance opcional informada pelo pesquisador na porteira. */
+  userSense?: string;
   /** 1.5.037: vários conceitos (relação, «cada conceito»): o campo de cada um, confirmado na porteira. */
   concepts?: ConceptAnswer[] }
 
@@ -95,6 +98,14 @@ export function mergeRingItems<T extends RingCandidate>(xs: T[], seen: Set<strin
 /** O modelo e o esforço dos sinônimos da IA (Ajustes › Modelos e esforços › Sinônimos do conceito), dados pelo App. */
 export const FieldModels = createContext<Record<string, string>>({});
 
+/** Largura e tipografia da tela da Porteira, sincronizadas com o ViewToolbar do canto superior direito. */
+export const PorteiraDisplay = createContext<{ widthClass: string; fontScale: number; lineHeight: number; paraSpacing: number }>({
+  widthClass: "max-w-6xl",
+  fontScale: 1,
+  lineHeight: 1.7,
+  paraSpacing: 1,
+});
+
 function useOrbit(term: string, sources: string[], cache: boolean, extras: string[] = [], familyMax = FAMILY_MAX) {
   const models = useContext(FieldModels);
   const key = sources.join(",");
@@ -111,6 +122,9 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   const [overrides, setOverrides] = useState<Map<string, boolean>>(() => new Map());
   // 1.5.035 (ADR 0003): a triagem dos candidatos, que vem com a chamada da IA
   const [tri, setTri] = useState<Triage | null>(null);
+  // explicação/nuance opcional digitada pelo usuário na porteira
+  const [userSense, setUserSense] = useState("");
+  const [appliedUserSense, setAppliedUserSense] = useState("");
 
   useEffect(() => {
     if (thes) return;
@@ -124,7 +138,8 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
 
   const acepIdx = acepPick ?? acep?.estudada ?? 0;
   const selected = acep?.lista[acepIdx];
-  const sense = selected ? `${selected.rotulo}: ${selected.descricao}` : undefined;
+  const acepSense = selected ? `${selected.rotulo}: ${selected.descricao}` : "";
+  const sense = [acepSense, appliedUserSense].filter(Boolean).join(" — ") || undefined;
   useEffect(() => {
     if (syn || aiError || (acep && !sense)) return;
     let live = true;
@@ -152,7 +167,7 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
         setAiError("Sem sugestões da IA agora. Usando as formas disponíveis no corpus.");
       });
     return () => { live = false; };
-  }, [term, key, cache, models, aiTry, syn, aiError, acep, sense]);
+  }, [term, key, cache, models, aiTry, syn, aiError, acep, sense, appliedUserSense]);
 
   const retryAi = () => { setAiError(null); setSyn(null); setAiTry((n) => n + 1); };
   const pickSense = (i: number) => {
@@ -163,6 +178,18 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
     setRad(null);
     setTri(null);
     setTriageExcluded(new Set());
+  };
+  const applyUserSense = (nextText: string) => {
+    const cleaned = nextText.trim();
+    if (cleaned === appliedUserSense) return;
+    setUserSense(cleaned);
+    setAppliedUserSense(cleaned);
+    setSyn(null);
+    setAiError(null);
+    setRad(null);
+    setTri(null);
+    setTriageExcluded(new Set());
+    setOverrides(new Map());
   };
 
   // cada forma num anel só (o de dentro vence) e nunca o próprio termo
@@ -210,10 +237,12 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   };
   const isOn = (w: OrbWord) => !off.has(fold(w.form));
   const famOn = words.filter((w) => w.layer === "fam" && isOn(w));
-  // a acepção: a proposta da IA até a pessoa escolher outra
-  const acepAnswer = acep && sense ? { acepcao: sense,
+  // a acepção: a proposta da IA até a pessoa escolher outra; e a explicação/nuance do usuário (se digitada)
+  const acepAnswer = acep && acepSense ? { acepcao: acepSense,
     acepcaoOutras: acep.lista.filter((_, i) => i !== acepIdx).map((x) => x.rotulo) } : {};
-  const answer = (step: Step): FieldAnswer => ({ ...answerOf(step), ...acepAnswer });
+  const finalUserSense = (appliedUserSense || userSense).trim();
+  const userSenseAnswer = finalUserSense ? { userSense: finalUserSense } : {};
+  const answer = (step: Step): FieldAnswer => ({ ...answerOf(step), ...acepAnswer, ...userSenseAnswer });
   const answerOf = (step: Step): FieldAnswer => {
     const out = (w: OrbWord) => !isOn(w);
     const fieldOff = words.filter(out).map((w) => w.form).slice(0, 120);
@@ -224,7 +253,8 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
     return { scope: "campo", fieldOff, fieldForms: chosen,
       ...(thes ? { familyForms: packFamilyForms(famOn, familyMax) } : {}) };
   };
-  return { thes, syn, aiError, retryAi, words, off, toggle, answer, acep, acepIdx, pickSense, tri, inflections, autoCut };
+  return { thes, syn, aiError, retryAi, words, off, toggle, answer, acep, acepIdx, pickSense, tri, inflections, autoCut,
+    userSense, setUserSense, appliedUserSense, applyUserSense };
 }
 
 export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, familyMax = FAMILY_MAX }: {
@@ -238,38 +268,113 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, fam
 }) {
   const [step, setStep] = useState<Step>("amplo");
   const [hover, setHover] = useState<string | null>(null);
+  const [nuanceOpen, setNuanceOpen] = useState(false);
   const senseId = useId();
+  const nuanceId = useId();
   const f = useOrbit(term, sources, cache, extras, familyMax);
   const checking = f.syn === null && !f.aiError;
   const { fora } = conceptGroups(f.words, f.off, f.tri, f.inflections, f.autoCut);
   const automatic = f.words.filter((w) => f.inflections.has(fold(w.form)));
   const active = f.words.filter((w) => !f.inflections.has(fold(w.form)) && !f.off.has(fold(w.form)));
-  const sense = f.acep && (
-    <fieldset className="min-w-0 border-y border-line py-3">
-      <legend className="pr-2 text-[12px] font-semibold text-ink-soft">Sentido estudado</legend>
-      <div className="flex flex-wrap gap-1.5">
-        {f.acep.lista.map(({ rotulo, descricao }, i) => (
-          <label key={rotulo} className={cx("cursor-pointer rounded-full border px-3 py-1.5 text-[13px] focus-within:outline-2 focus-within:outline-ink",
-            i === f.acepIdx ? "border-[var(--tone-clay-bd)] bg-[var(--tone-clay-bg)] font-semibold text-ink" : "border-line text-muted hover:text-ink")}>
-            <input className="sr-only" type="radio" name={senseId} checked={i === f.acepIdx}
-              onChange={() => f.pickSense(i)} aria-describedby={i === f.acepIdx ? senseId : undefined} title={descricao} />
-            {rotulo}
-          </label>
-        ))}
+  const dirtyNuance = f.userSense.trim() !== f.appliedUserSense;
+  const sense = (
+    <div className="space-y-3">
+      {f.acep && (
+        <fieldset className="min-w-0 border-y border-line py-3">
+          <legend className="pr-2 text-[12px] font-semibold text-ink-soft">Sentido estudado</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {f.acep.lista.map(({ rotulo, descricao }, i) => (
+              <label key={rotulo} className={cx("cursor-pointer rounded-full border px-3 py-1.5 text-[13px] focus-within:outline-2 focus-within:outline-ink",
+                i === f.acepIdx ? "border-[var(--tone-clay-bd)] bg-[var(--tone-clay-bg)] font-semibold text-ink" : "border-line text-muted hover:text-ink")}>
+                <input className="sr-only" type="radio" name={senseId} checked={i === f.acepIdx}
+                  onChange={() => f.pickSense(i)} aria-describedby={i === f.acepIdx ? senseId : undefined} title={descricao} />
+                {rotulo}
+              </label>
+            ))}
+          </div>
+          <p id={senseId} className="mt-2 text-[12px] leading-snug text-muted">{f.acep.lista[f.acepIdx]?.descricao}</p>
+        </fieldset>
+      )}
+      <div className="rounded-xl border border-line bg-surface/80 px-3 py-2.5">
+        {!nuanceOpen && !f.appliedUserSense ? (
+          <button
+            type="button"
+            onClick={() => setNuanceOpen(true)}
+            className="flex w-full items-center gap-2 text-left text-[12.5px] text-muted transition-colors hover:text-ink"
+          >
+            <Sparkles size={13} className="shrink-0 text-clay" aria-hidden />
+            <span>Explicar sentido ou nuance no corpus <span className="opacity-70">(opcional)</span></span>
+          </button>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={nuanceId} className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-soft">
+                <Sparkles size={12} className="text-clay" aria-hidden />
+                Explicação / nuance do termo
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  f.setUserSense("");
+                  if (f.appliedUserSense) f.applyUserSense("");
+                  setNuanceOpen(false);
+                }}
+                title="Remover explicação"
+                className="rounded-md p-0.5 text-muted hover:bg-paper hover:text-ink"
+              >
+                <X size={13} />
+              </button>
+            </div>
+            <textarea
+              id={nuanceId}
+              rows={2}
+              maxLength={600}
+              value={f.userSense}
+              onChange={(e) => f.setUserSense(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                  e.preventDefault();
+                  f.applyUserSense(f.userSense);
+                }
+              }}
+              placeholder="Ex.: sentido técnico na Conscienciologia, abordagem específica ou como diferenciar de conceitos vizinhos…"
+              className="w-full resize-none rounded-lg border border-line bg-paper px-2.5 py-2 text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-muted/65 focus:border-clay/45"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+              <span>
+                {f.appliedUserSense && !dirtyNuance
+                  ? "Aplicada · filtrando órbitas e orientando a busca semântica"
+                  : "Refina sinônimos, triagem e busca semântica (Ctrl+Enter)"}
+              </span>
+              <button
+                type="button"
+                disabled={!dirtyNuance || checking}
+                onClick={() => f.applyUserSense(f.userSense)}
+                className={cx(
+                  "rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-colors",
+                  dirtyNuance && !checking
+                    ? "bg-clay text-white hover:brightness-105"
+                    : "border border-line bg-paper text-muted opacity-50",
+                )}
+              >
+                {f.appliedUserSense && !f.userSense.trim() ? "Limpar filtro" : "Aplicar à Porteira"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-      <p id={senseId} className="mt-2 text-[12px] leading-snug text-muted">{f.acep.lista[f.acepIdx]?.descricao}</p>
-    </fieldset>
+    </div>
   );
   return (
     <ConceptConfirm term={term} termDocs={f.thes?.docs} step={step} onStep={setStep}
       words={active} automatic={automatic} outside={fora} onToggle={f.toggle}
       onConfirm={() => onAnswer(f.answer(step), term)}
       loading={!f.thes} checking={checking}
-      pendingText={f.acep ? "Buscando sinônimos e equivalentes no corpus…" : "Identificando os sentidos no corpus…"}
+      pendingText={f.appliedUserSense ? "Refinando órbitas com a sua explicação…" : f.acep ? "Buscando sinônimos e equivalentes no corpus…" : "Identificando os sentidos no corpus…"}
       aiError={f.aiError} onRetryAi={f.retryAi} above={above} sense={sense} familyMax={familyMax}
       hover={hover} onHover={setHover} total={fieldTotals(f.words, f.off, f.thes?.docs, step, familyMax)}
       figure={<OrbitFigure term={term} words={active} step={step} off={f.off} onToggle={f.toggle}
-        loading={!f.thes} loadingSyn={checking && !!f.acep} famCap={familyMax}
+        loading={!f.thes} loadingSyn={checking && (!!f.acep || !!f.appliedUserSense)} famCap={familyMax}
         hover={hover} onHover={setHover} />} />
   );
 }
@@ -277,29 +382,36 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, fam
 /** A moldura da porteira: a pergunta no alto, Esc cancela; o «Cancelar» fica na barra de ação das órbitas. */
 export function PorteiraShell({ heading, label, onCancel, children }: { heading: string; label: string; onCancel: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const display = useContext(PorteiraDisplay);
   useEffect(() => ref.current?.focus(), []);
   const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onCancel(); } };
   return (
     <motion.div ref={ref} tabIndex={-1} onKeyDown={onKey} role="dialog" aria-label={label}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
-      className="mx-auto flex min-h-full max-w-6xl flex-col items-center justify-center px-4 py-8 outline-none sm:px-8 sm:py-14">
+      style={{
+        zoom: display.fontScale,
+        ["--prose-lh" as string]: display.lineHeight,
+        ["--prose-pgap" as string]: display.paraSpacing,
+      }}
+      className={cx("mx-auto flex min-h-full w-full flex-col items-center justify-center px-4 pt-14 pb-8 outline-none transition-[max-width] duration-300 sm:px-8 sm:pb-14", display.widthClass)}>
       <h1 className="mb-6 text-center font-serif text-[1.75rem] leading-tight font-medium tracking-tight sm:mb-8 sm:text-[2rem]">{heading}</h1>
       <PorteiraCancel.Provider value={onCancel}>{children}</PorteiraCancel.Provider>
     </motion.div>
   );
 }
 
-export function FieldChoice({ term, sources, cache, familyMax, onPick, onCancel }: {
+export function FieldChoice({ term, sources, cache, familyMax, above, onPick, onCancel }: {
   term: string;
   sources: string[];
   cache: boolean;
   familyMax?: number;
+  above?: ReactNode;
   onPick: (a: FieldAnswer) => void;
   onCancel: () => void;
 }) {
   return (
     <PorteiraShell heading="O que vamos estudar?" label="Escolher o que a pesquisa estuda" onCancel={onCancel}>
-      <OrbitChoice term={term} sources={sources} cache={cache} familyMax={familyMax}
+      <OrbitChoice term={term} sources={sources} cache={cache} familyMax={familyMax} above={above}
         onAnswer={(a, h) => onPick(fold(h) !== fold(term) ? { ...a, head: h } : a)} />
     </PorteiraShell>
   );

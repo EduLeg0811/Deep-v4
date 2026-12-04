@@ -301,7 +301,7 @@ export const REGISTRO: CardRegistro[] = [
     "ajuste": null,
     "tom": "sage",
     "icone": "LibraryBig",
-    "resumo": "Lista até 10 sinônimos diretos do termo no sentido técnico que ele tem no corpus, sustentados pela base [T#]."
+    "resumo": "Lista todos os sinônimos e equivalentes diretos do termo no sentido técnico que ele tem no corpus, sustentados pela base [T#]."
   },
   {
     "key": "termos_associados",
@@ -315,6 +315,19 @@ export const REGISTRO: CardRegistro[] = [
     "tom": "indigo",
     "icone": "Waypoints",
     "resumo": "Dos 50 candidatos de maior nota (frequência junto ao conceito × especificidade), escolhe até 20 e descreve cada um em relação ao conceito."
+  },
+  {
+    "key": "porteira",
+    "aba": "porteira",
+    "titulo": "Porteira",
+    "categoria": "visualizacao",
+    "le": "entrada",
+    "selecao": "nenhuma",
+    "por_conceito": false,
+    "ajuste": null,
+    "tom": null,
+    "icone": null,
+    "resumo": ""
   },
   {
     "key": "busca_lexica",

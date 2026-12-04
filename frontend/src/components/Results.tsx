@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CitationsProvider } from "../lib/citations";
 import { registerFormDisplay } from "../lib/forms";
 import { NO_SOURCES } from "../lib/config";
-import { BookA, Cog, Eye, Feather, NotebookPen, SearchCode, PieChart, Brain, GitMerge, Hammer, Languages, Layers, LayoutGrid, Lightbulb, Library, Map as MapIcon, Network, Orbit, Scale, Search, Share2, Split, Telescope, UserRound } from "lucide-react";
+import { BookA, Cog, Compass, Eye, Feather, NotebookPen, RotateCcw, SearchCode, SlidersHorizontal, PieChart, Brain, GitMerge, Hammer, Languages, Layers, LayoutGrid, Lightbulb, Library, Map as MapIcon, Network, Orbit, Scale, Search, Share2, Split, Telescope, UserRound } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { fold } from "../lib/text";
 import { MODULE_TONES, toneVars } from "../lib/tones";
@@ -31,6 +31,7 @@ import { lexKey, Panorama, Panoramas, SourceBlock } from "./results/lexical";
 import { CorpusSearchBar } from "./results/CorpusSearchBar";
 import { ExpandedLexical, expandedOf } from "./results/expanded";
 import { SearchTerms } from "./results/SearchTerms";
+import { PorteiraXray } from "./results/PorteiraXray";
 import { FocusCard } from "./results/FocusCard";
 import { commonTerms, PairLinks } from "./results/PairLinks";
 import { semCitations, SemanticList } from "./results/semantic";
@@ -76,7 +77,7 @@ const BLOCO_ICONS: Record<BlocoTab, typeof Brain> = {
 };
 const REL_ONLY_SYNTH = "Na relação «A e B», os blocos da relação estão na aba Síntese; os outros cards são de cada conceito";
 
-export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, allSources = [], graphState = null, prices, onSaved, botEnabled = false, onRefineCorpus, refiningCorpus = false, onDeepResearch, onOpenSettings }: {
+export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, allSources = [], graphState = null, prices, onSaved, botEnabled = false, onRefineCorpus, refiningCorpus = false, onDeepResearch, onOpenSettings, onOpenVitrines }: {
   research: Research;
   /** Tabela de preços da OpenAI (Relatório). */
   prices?: Prices;
@@ -100,6 +101,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   onDeepResearch?: (term: string) => void;
   /** Abre o painel de Ajustes na barra lateral. */
   onOpenSettings?: () => void;
+  /** Abre o card Vitrines e Exibição no painel de Ajustes. */
+  onOpenVitrines?: () => void;
 }) {
   const corpus = research.settings.researchMode === "corpus";
   const [rawTab, setTab] = useState<Tab>(corpus ? research.settings.searchType === "semantic" ? "semantica" : "lexica" : "geral");
@@ -243,6 +246,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const neoMods = multi ? neoPart?.modules ?? {} : r.modules;
   const tabsAll: TabSpec[] = [
     // grupos: síntese (conceito → aprofundamento → interrelações → sistematização → léxico/neologia) | leituras | vitrines | explorar | auditoria
+    { id: "porteira", label: "Porteira", icon: <Compass size={14} />, tone: "clay" },
     { id: "geral", label: "Visão geral", icon: <Telescope size={14} />, tone: "clay" },
     ...(multi?.mode !== "relation" ? [
       {
@@ -543,7 +547,52 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
           totalSources={allSources.length}
           onSearch={onRefineCorpus}
           onOpenSettings={onOpenSettings}
+          onOpenVitrines={onOpenVitrines}
         />
+      )}
+
+      {!corpus && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-line/80 bg-surface/80 px-4 py-2 text-[11.5px] text-muted">
+          <span className="font-medium text-ink-soft">
+            {research.settings.searchType === "lexical" ? "Léxica" : research.settings.searchType === "semantic" ? "Semântica" : "Híbrida"}
+          </span>
+          <span aria-hidden>·</span>
+          <span>{research.settings.termScope === "literal" ? "Só o termo" : "A ideia (órbitas)"}</span>
+          <span aria-hidden>·</span>
+          <span>
+            {scopeIds.length ? `${scopeIds.length} ${scopeIds.length === 1 ? "obra" : "obras"}` : `${allSources.length || "Todas"} obras`}
+          </span>
+          <span aria-hidden>·</span>
+          <span className="truncate">{research.settings.model}</span>
+          {research.settings.userSense && (
+            <>
+              <span aria-hidden>·</span>
+              <span className="truncate text-clay" title={research.settings.userSense}>com nuance</span>
+            </>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            {onResearch && !running && (
+              <button
+                type="button"
+                onClick={() => onResearch(research.term)}
+                title="Reabrir a Porteira para ajustar parâmetros e refazer esta pesquisa"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-paper px-2.5 py-0.5 text-[11.5px] font-medium text-ink-soft transition-colors hover:border-clay/40 hover:text-clay"
+              >
+                <RotateCcw size={11} /> Refazer na Porteira
+              </button>
+            )}
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                title="Abrir painel de Ajustes"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-paper px-2.5 py-0.5 text-[11.5px] text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+              >
+                <SlidersHorizontal size={11} /> Ajustes
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
       <TabBar tabs={tabs} tab={tab} onTab={setTab} graphState={graphState} mode={mode}
@@ -658,6 +707,10 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                               zero={multi?.mode === "each" && sel ? [] : (r.lexical?.zeroSources ?? []).filter((z) => !lexSources.some((s) => s.indexId === z.indexId))}
                               empty={sel === REL ? "Nenhum parágrafo das obras selecionadas reúne os conceitos." : "Nenhuma ocorrência literal."} />
                           </div>
+                        )}
+
+                        {tab === "porteira" && (
+                          <PorteiraXray research={research} totalSources={allSources.length} />
                         )}
 
                         {tab === "mapa" && (

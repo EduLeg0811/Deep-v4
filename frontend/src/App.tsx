@@ -3,7 +3,8 @@ import { Loader2, PanelLeftOpen, RotateCcw, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Composer, type EntryMode } from "./components/Composer";
 import { TermChoice } from "./components/TermChoice";
-import { FieldChoice, FieldModels } from "./components/FieldChoice";
+import { FieldChoice, FieldModels, PorteiraDisplay } from "./components/FieldChoice";
+import { PorteiraQuickBar } from "./components/results/CorpusSearchBar";
 import { TermMatch } from "./components/TermMatch";
 import { DRAWER_LINGER_MS, Drawer, DrawerTrigger, drawerStatus } from "./components/Drawer";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -19,6 +20,7 @@ import type { BotSessionSummary, BotSettings, GraphWatchState, HistoryItem, Opti
 
 const CorpusClustersView = lazy(() => import("./components/CorpusClustersView").then((m) => ({ default: m.CorpusClustersView })));
 const TecCatalogView = lazy(() => import("./components/tec/TecCatalogView").then((m) => ({ default: m.TecCatalogView })));
+import type { SettingsGroupId } from "./components/SettingsPanel";
 const SettingsPanel = lazy(() => import("./components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
 const BotSettingsPanel = lazy(() => import("./components/bot/BotSettingsPanel").then((m) => ({ default: m.BotSettingsPanel })));
 const OpenBotView = lazy(() => import("./components/bot/OpenBotView").then((m) => ({ default: m.OpenBotView })));
@@ -110,6 +112,12 @@ export default function App() {
     window.addEventListener("pointerup", up);
   };
   const [sideTab, setSideTab] = useState<SidebarTab>("pesquisas");
+  const [settingsFocus, setSettingsFocus] = useState<{ id: SettingsGroupId; seq: number } | null>(null);
+  const openSettingsAt = useCallback((id?: SettingsGroupId) => {
+    setCollapsed(false);
+    setSideTab("ajustes");
+    if (id) setSettingsFocus((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
+  }, []);
   const [botView, setBotView] = useState(false);
   const [homeMode, setHomeMode] = useState<EntryMode>(() => (researchMode === "corpus" ? "corpus" : "deep"));
   const [botSettings, setBotSettings] = useStoredState<BotSettings>("dr.botSettings", DEFAULT_BOT_SETTINGS);
@@ -439,6 +447,7 @@ export default function App() {
                       <SettingsPanel key={researchMode} options={options} settings={settings} setSettings={setSettings}
                         defaults={researchMode === "corpus" ? CORPUS_SETTINGS : DEFAULT_SETTINGS}
                         advanced={advancedMode} onAdvanced={chooseMode}
+                        focusGroup={settingsFocus}
                         onRestore={() => setSourcesTouched(false)} />
                     )}
                   </Suspense>
@@ -501,12 +510,13 @@ export default function App() {
           </button>
         )}
 
-        {(current || (botView && options?.features?.bot)) && sideTab !== "corpus" && sideTab !== "tec" && (
+        {(current || porteiraOpen || (botView && options?.features?.bot)) && sideTab !== "corpus" && sideTab !== "tec" && (
           <ViewToolbar widthLevel={widthLevel} maxLevel={WIDTH_CLASSES.length - 1}
             onCycleWidth={() => setWidth((widthLevel + 1) % WIDTH_CLASSES.length)} typo={typo} onTypo={setTypo} />
         )}
 
         <FieldModels.Provider value={fieldModels}>
+          <PorteiraDisplay.Provider value={{ widthClass: WIDTH_CLASSES[widthLevel], fontScale: typo.fontScale, lineHeight: typo.lineHeight, paraSpacing: typo.paraSpacing }}>
           <AnimatePresence mode="wait">
             {sideTab === "corpus" ? (
               <ErrorBoundary label="o Mapa do Corpus">
@@ -535,8 +545,10 @@ export default function App() {
                     key="open-bot"
                     sources={botSettings.sources ?? DEFAULT_BOT_SETTINGS.sources!}
                     allSources={options?.sources ?? []}
+                    models={options?.models ?? []}
                     botSettings={botSettings}
                     onBotSettings={setBotSettings}
+                    onOpenSettings={() => openSettingsAt("sources")}
                     history={history}
                     typo={typo}
                     widthClass={WIDTH_CLASSES[widthLevel]}
@@ -557,7 +569,18 @@ export default function App() {
               </ErrorBoundary>
             ) : field ? (
               <FieldChoice key={`field-${field.seq}`} term={field.term} sources={field.sources} cache={settings.llmCache !== false}
-                familyMax={settings.familyMax} onPick={pickField} onCancel={cancelChoice} />
+                familyMax={settings.familyMax}
+                above={
+                  <PorteiraQuickBar
+                    settings={settings}
+                    totalSources={options?.sources.length ?? 0}
+                    models={options?.models ?? []}
+                    onPatch={(patch) => setSettings({ ...settings, ...patch })}
+                    onOpenSettings={() => openSettingsAt("sources")}
+                    onOpenVitrines={() => openSettingsAt("produce")}
+                  />
+                }
+                onPick={pickField} onCancel={cancelChoice} />
             ) : match ? (
               <TermMatch key="match" typed={match.typed} presence={match.presence} options={match.options} ai={match.ai}
                 models={match.models} failed={match.failed} onPick={pickMatch} onCancel={cancelChoice} />
@@ -565,6 +588,16 @@ export default function App() {
               <TermChoice key="choice" typed={choice.typed} options={choice.options} typedFirst={choice.typedFirst} typedReason={choice.typedReason} multi={choice.multi} cohesion={choice.cohesion} joined={choice.joined} plan={choice.plan} presence={choice.presence} preview={preview} onPick={pickTerm}
                 readMissed={choice.readMissed} onRetry={() => start(choice.typed)}
                 researchMode={settings.researchMode}
+                controls={
+                  <PorteiraQuickBar
+                    settings={settings}
+                    totalSources={options?.sources.length ?? 0}
+                    models={options?.models ?? []}
+                    onPatch={(patch) => setSettings({ ...settings, ...patch })}
+                    onOpenSettings={() => openSettingsAt("sources")}
+                    onOpenVitrines={() => openSettingsAt("produce")}
+                  />
+                }
                 askField={(settings.termScope ?? "ask") === "ask"} sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false}
                 familyMax={settings.familyMax} onPlan={(a, o) => pickPlan(false, a, o)} onPlanAll={(a, o) => pickPlan(true, a, o)} onCancel={cancelChoice} />
             ) : !current ? (
@@ -706,7 +739,8 @@ export default function App() {
                     <Results research={current} typo={typo} viewMode={settings.viewMode} onResearch={start} onResearchAll={startAll}
                       allSources={options?.sources ?? []} graphState={graphState} prices={options?.prices}
                       botEnabled={Boolean(options?.features?.bot)}
-                      onOpenSettings={() => { setCollapsed(false); setSideTab("ajustes"); }}
+                      onOpenSettings={() => openSettingsAt("sources")}
+                    onOpenVitrines={() => openSettingsAt("produce")}
                       refiningCorpus={refiningCorpus}
                       onRefineCorpus={(nextTerm, patch) => {
                         const nextCorpus: Settings = {
@@ -755,6 +789,7 @@ export default function App() {
               </motion.div>
             )}
           </AnimatePresence>
+          </PorteiraDisplay.Provider>
         </FieldModels.Provider>
       </main>
 

@@ -685,7 +685,7 @@ def list_history(limit: int = 100) -> list[dict[str, Any]]:
                 items[summary["id"]] = summary
     for job in list(JOBS.values()):
         if summary := _summary({"id": job.id, "term": job.term, "status": job.status,
-                                "createdAt": job.created_at, "result": job.result}):
+                                "createdAt": job.created_at, "settings": job.settings, "result": job.result}):
             items[job.id] = summary
     return sorted(items.values(), key=lambda x: x["createdAt"], reverse=True)[:limit]
 
@@ -706,10 +706,12 @@ def _summary(data: dict[str, Any]) -> dict[str, Any] | None:
     if not schema.atual(data) and not legacy:
         return None
     res = data.get("result") or {}
+    mode = "corpus" if (data.get("settings") or {}).get("researchMode") == "corpus" else "deep"
     return {
         "id": data["id"],
         "term": data["term"],
         "status": data["status"],
+        "researchMode": mode,
         "createdAt": data["createdAt"],
         "totalFound": _found(res),
         "docx": res.get("docx"),

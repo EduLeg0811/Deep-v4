@@ -198,14 +198,23 @@ def resolve_scope(st: dict[str, Any] | None = None, *, result: dict[str, Any] | 
 
 def line(st: dict[str, Any], *, term: str | None = None, main_term: str | None = None,
          result: dict[str, Any] | None = None) -> str:
-    """O que os cards leem da acepção escolhida na porteira (vazio sem ela)."""
+    """O que os cards leem da acepção escolhida e da explicação/nuance informada na porteira (vazio sem elas)."""
     if term is not None:
         chosen, others = resolve_sense(term, st, main_term=main_term, result=result)
     else:
         chosen = str(st.get("acepcao") or "").strip() or None
         others = _clean_list(st.get("acepcaoOutras"))
-    if not chosen:
-        return ""
-    return (f"\n\nACEPÇÃO ESTUDADA (confirmada na porteira): {chosen}."
+    user_sense = str((st or {}).get("userSense") or "").strip()
+    parts: list[str] = []
+    if chosen:
+        parts.append(
+            f"\n\nACEPÇÃO ESTUDADA (confirmada na porteira): {chosen}."
             + (f" Não trate das outras acepções do termo ({'; '.join(others)}): o trecho que fala delas não sustenta "
-               "item deste card." if others else ""))
+               "item deste card." if others else "")
+        )
+    if user_sense and user_sense != chosen:
+        parts.append(
+            f"\n\nEXPLICAÇÃO / NUANCE DO PESQUISADOR (informada na porteira): {user_sense}. "
+            "Priorize esta abordagem e sentido específico ao interpretar o conceito e selecionar os trechos."
+        )
+    return "".join(parts)

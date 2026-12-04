@@ -767,6 +767,14 @@ export interface ResearchResult {
     candidates?: number;
     excludedLexical?: number;
     glossaryContext?: "used" | "unavailable" | "fallback";
+    queryMeta?: {
+      query: string;
+      composedVector: boolean;
+      contextSources: string[];
+      minScore: number;
+      calibrated?: boolean;
+      dedupe: boolean;
+    };
     error?: string;
     skipped?: boolean;
     ragContext?: { disambiguatedQuery?: string; relatedTerms?: string[] };
@@ -946,6 +954,7 @@ export interface HistoryItem {
   id: string;
   term: string;
   status: JobStatus;
+  researchMode?: ResearchMode;
   interrupted?: boolean;
   archived?: boolean;
   createdAt: string;
@@ -998,6 +1007,8 @@ export interface Settings {
   /** A acepção do termo confirmada na porteira (1.4.211) e as outras, que os cards deixam de fora. */
   acepcao?: string;
   acepcaoOutras?: string[];
+  /** Explicação ou nuance opcional informada pelo pesquisador na porteira. */
+  userSense?: string;
   /** O que a pesquisa estuda: a ideia (campo semântico), só o termo, ou a porteira pergunta (1.4.123). */
   termScope?: "ask" | "campo" | "literal";
   /** Campo semântico conferido na porteira: os sinônimos marcados e as formas desmarcadas. */

@@ -29,28 +29,33 @@ export const TAB_GROUP_ORDER: readonly { id: TabGroupId; label: string }[] = [
 ];
 
 export const TAB_REGISTRY: Record<Tab, TabDeclaration> = {
+  porteira: {
+    id: "porteira", label: "Porteira", group: "bases", order: 1, tone: "clay",
+    intro: { title: "Raio-X da consulta", text: "Como a pesquisa foi montada na Porteira: termo final, acepção ou nuance, órbitas usadas e detalhes das buscas léxica, semântica e híbrida." },
+    modes: ["deep", "corpus"], citationPolicy: "none", counted: false,
+  },
   geral: {
-    id: "geral", label: "Visão geral", group: "bases", order: 1, tone: "clay",
+    id: "geral", label: "Visão geral", group: "bases", order: 2, tone: "clay",
     intro: { title: "Panorama por obra", text: "Quantos parágrafos com o termo cada obra selecionada traz. Clique numa obra para ver os trechos na Busca léxica." },
     modes: ["deep"], citationPolicy: "none", counted: false,
   },
   lexica: {
-    id: "lexica", label: "Léxica", group: "bases", order: 2, tone: "sky",
+    id: "lexica", label: "Léxica", group: "bases", order: 3, tone: "sky",
     intro: { title: "Ocorrências literais no corpus", text: "Parágrafos, por obra, em que o termo aparece escrito. O termo idêntico fica em amarelo; as variações (plural, derivados, formas do Thesaurus), em verde." },
     modes: ["deep", "corpus"], citationPolicy: "none", counted: true, ownTone: true, step: "lexica",
   },
   expandida: {
-    id: "expandida", label: "Léxica expandida", group: "bases", order: 3, tone: "sky",
+    id: "expandida", label: "Léxica expandida", group: "bases", order: 4, tone: "sky",
     intro: { title: "Ocorrências literais no corpus", text: "Parágrafos das formas expandidas do campo semântico nas obras selecionadas." },
     modes: ["deep", "corpus"], citationPolicy: "none", counted: true, ownTone: true,
   },
   semantica: {
-    id: "semantica", label: "Semântica", group: "bases", order: 4, tone: "teal",
+    id: "semantica", label: "Semântica", group: "bases", order: 5, tone: "teal",
     intro: { title: "Trechos pelo sentido", text: "Parágrafos que tratam do conceito com outras palavras, achados por semelhança de sentido e filtrados pela IA." },
     modes: ["deep", "corpus"], citationPolicy: "corpus_semantic", counted: true, ownTone: true, step: "semantica",
   },
   base: {
-    id: "base", label: "Canônica", group: "bases", order: 5, tone: "olive",
+    id: "base", label: "Canônica", group: "bases", order: 6, tone: "olive",
     intro: { title: "Base da pesquisa", text: "Os trechos literais que a IA leu para redigir a Compreensão e as seções, escolhidos pelo poder explicativo e numerados [T#] como nas citações." },
     modes: ["deep"], citationPolicy: "none", counted: true, step: "canonica",
   },

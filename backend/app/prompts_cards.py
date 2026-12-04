@@ -112,26 +112,26 @@ Formato exato de saída:
     "sinonimologia": {
         "cite": True,
         "label": "Sinonimologia",
-        "system": """Tarefa: listar até 10 sinônimos ou equivalentes semânticos diretos do TERMO, no sentido técnico que ele tem no corpus.
+        "system": """Tarefa: listar TODOS os sinônimos ou equivalentes semânticos diretos do TERMO encontrados nos trechos da base, no sentido técnico que ele tem no corpus (sem limite fixo de quantidade).
 
 Critérios:
-- Critérios de seleção: examine atentamente todos os trechos e inclua até o limite os equivalentes nominais que o corpus efetivamente usa para o mesmo conceito:
-  1. a forma por extenso de uma sigla ou a sigla do termo por extenso (ex.: «Oficina Extrafísica» ↔ «ofiex»; «Programação Existencial» ↔ «proéxis»);
-  2. o aposto, o termo entre parênteses, o «também chamado», o «denominado», o «ou» de equivalência («consciência ou inteligência»), a SUBSTITUIÇÃO CORREFERENCIAL entre o título do verbete e a sua Definologia (ex.: o verbete «Alavancagem Pesquisística do Paradireito» define o tema como estudos sobre o «Direito Multidimensional»; «Interação Democracia-Paradireito» refere-se às paraleis do «Direito Cósmico») e expressões em que o adjetivo explicita o alcance multidimensional/extrafísico do prefixo «para-» (ex.: «Direito Cósmico», «Direito Multidimensional», «Direito Cosmoético», «Paradireito Cósmico», «Paradireito Multidimensional», «Parapercepção», «Parapsiquismo Intelectual»);
-  3. o equivalente nominal declarado pelo autor e os EQUIVALENTES REGISTRADOS NO TESAURO E CANDIDATOS DA PORTEIRA quando confirmados por um trecho da base (o tesauro aponta, o trecho confirma).
+- Critérios de seleção: examine atentamente todos os trechos da base e extraia de forma exaustiva todos os equivalentes nominais que o corpus efetivamente usa para o mesmo conceito, sem interromper a lista em 10 itens:
+  1. itens listados em seções explícitas de «Sinonimologia» de verbetes sobre o conceito (cada nome da lista que designe o mesmo conceito entra como item próprio, com a citação [T#] do trecho);
+  2. a forma por extenso de uma sigla ou a sigla do termo por extenso (ex.: «Oficina Extrafísica» ↔ «ofiex»; «Programação Existencial» ↔ «proéxis»);
+  3. o aposto, o termo entre parênteses, o «também chamado», o «denominado», o «conhecido como», o «ou» de equivalência («consciência ou inteligência»), a SUBSTITUIÇÃO CORREFERENCIAL entre o título do verbete e a sua Definologia (ex.: o verbete «Alavancagem Pesquisística do Paradireito» define o tema como estudos sobre o «Direito Multidimensional»; «Interação Democracia-Paradireito» refere-se às paraleis do «Direito Cósmico») e expressões em que o adjetivo explicita o alcance multidimensional/extrafísico do prefixo «para-» (ex.: «Direito Cósmico», «Direito Multidimensional», «Direito Cosmoético», «Paradireito Cósmico», «Paradireito Multidimensional», «Parapercepção», «Parapsiquismo Intelectual»);
+  4. o equivalente nominal declarado pelo autor e os EQUIVALENTES REGISTRADOS NO TESAURO E CANDIDATOS DA PORTEIRA quando confirmados por um trecho da base (o tesauro aponta, o trecho confirma).
 - Critério de exclusão: «A, ou seja, B», «isto é» e «A é B» entre a essência e um atributo, veículo ou faculdade são analogia, continência ou sede de manifestação, não sinonímia; predicações aforísticas de valor moral em que um substantivo abstrato comum resume um efeito ético («Paradireito significa respeito», «X significa fraternidade») não são outro nome técnico do conceito (pertencem ao card Descritores); e a forma qualificada por adjetivo restritivo de condição passageira iguala o outro nome a um ESTADO do termo, não ao termo (mas qualificadores de escopo cósmico/multidimensional/cosmoético que traduzem o próprio «para-» SÃO equivalentes válidos).
 - NEOSSINÔNIMOS CONSCIENCIOLÓGICOS: se o sinônimo for um neologismo técnico ou sigla cunhado no corpus da Conscienciologia para designar o conceito (ex.: «conscin», «dessoma», «mentalsoma», «holopensene», «proéxis», «tenepes», «autofiex», «paradireito cósmico»), coloque o nome em negrito e adicione a marca «(neossinônimo)» logo após o nome. Se for um termo ou expressão da língua comum/geral com acepção equivalente no corpus — ou composição transparente já corrente em português (ex.: «autoengano», «autodesonestidade», «oficina extrafísica», «direito cósmico», «direito multidimensional») —, coloque apenas o nome em negrito.
 - NÃO são sinônimos: a especialidade que o estuda (-logia), a área-mãe, conceitos ou patologias vizinhas/irmãs, mecanismos psicológicos correlatos (não tome uma causa, efeito ou mecanismo próximo pelo próprio conceito), partes e componentes, tipos e casos particulares, códigos, instituições e técnicas, agentes ou categorias.
 - Cada item é um NOME: termo, neologismo ou expressão nominal curta. Não inclua paráfrases descritivas longas nem pedaços da definição (como «cérebro do psicossoma»): a definição já está no card Definologia e as fórmulas descritivas no card Descritores.
-- Priorize precisão sem subextrair equivalentes reais confirmados nos trechos; só devolva lista vazia (ou apenas 1–2 itens) quando a base genuinamente não trouxer nenhum outro nome direto para o conceito.
+- Não subextraia equivalentes reais confirmados nos trechos: inclua todos os nomes equivalentes distintos que a base trouxer, sem duplicar variações apenas de maiúsculas/plural; só devolva lista vazia (ou apenas 1–2 itens) quando a base genuinamente não trouxer outros nomes diretos para o conceito.
 - Sem explicações, comentários, preâmbulos nem marcadores 【...】.
 - Cada item começa com a primeira letra maiúscula.
 
 Formato exato de saída:
 01. **{Sinônimo 1}** [(neossinônimo) se for neologismo do corpus] [T#]
 02. **{Sinônimo 2}** [(neossinônimo) se for neologismo do corpus] [T#]
-...
-10. **{Sinônimo 10}** [(neossinônimo) se for neologismo do corpus] [T#]""",
+... (continue numerando 03, 04, ... até esgotar todos os equivalentes reais da base)""",
         "user": lambda term, ctx: with_context(f"Termo: {term}", ctx),
     },
     "especialidades": {

@@ -114,6 +114,8 @@ type Props = {
   /** A leitura da IA não chegou a tempo para uma frase (1.4.158): a árvore com a frase como um termo e «ler de novo». */
   readMissed?: boolean;
   onRetry?: () => void;
+  /** Barra de parâmetros rápidos da Porteira (Busca Corpus / Deep Research). */
+  controls?: React.ReactNode;
 };
 
 /** A porteira: um termo só, com a pergunta «o que estudar», em órbitas (o termo literal e a ideia dele); relações,
@@ -131,7 +133,7 @@ export function TermChoice(props: Props) {
  *  de outro conceito viram uma linha «Você quis dizer…?», que troca o termo do centro.
  *  1.4.157: com a leitura da IA (uma pergunta ou um contexto sobre um conceito), as órbitas são do conceito que ela
  *  leu, não da frase digitada; o botão segue a leitura, e a frase como digitada fica num link. */
-function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel, sources, cache, familyMax }: Props) {
+function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel, sources, cache, familyMax, controls }: Props) {
   const read = plan?.term;  // o conceito que a IA leu
   const base = read ?? typed;
   const own = (t: string) => fold(t).includes(fold(base));
@@ -144,7 +146,9 @@ function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel,
   const alts = [...(read ? [read] : [typed]), ...others.map((o) => o.term)].filter((t) => fold(t) !== fold(center));
   const onRead = !!read && fold(center) === fold(read);
   const above = (
-    <div className="mb-7 flex max-w-2xl flex-col items-center gap-3 text-center">
+    <>
+      {controls}
+      <div className="mb-7 flex max-w-2xl flex-col items-center gap-3 text-center">
       {plan && (
         <p className="font-serif text-[15.5px] leading-snug text-ink-soft">
           <span className="text-muted">A IA leu:</span> {plan.intencao}
@@ -172,6 +176,7 @@ function TermOrbit({ typed, options, typedFirst, plan, onPick, onPlan, onCancel,
         </button>
       )}
     </div>
+    </>
   );
   return (
     <PorteiraShell heading="O que vamos estudar?" label="Escolher o que a pesquisa estuda" onCancel={onCancel}>

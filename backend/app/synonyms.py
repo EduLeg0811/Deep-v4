@@ -243,7 +243,8 @@ def find_synonyms(labels: list[str], *, root: str | None = None, weight: dict[st
 # o item sai só com veto claro de que é OUTRO conceito: a pergunta direta («é o mesmo?») dava 0,1–0,2 também aos nomes
 # certos (Direito Cósmico, Direito Multidimensional), e a invertida separa: 0,83–0,94 nos errados, 0,5 nos certos
 CARD_VETO = 0.75
-_CARD_LINE = re.compile(r"^(\s*\**\s*)(\d{1,2})([.)]\s*\**\s*)(.+)$")
+CARD_VETO_ATTESTED = 0.85  # equivalente registrado no tesauro/porteira e atestado na base exige veto ainda mais forte
+_CARD_LINE = re.compile(r"^(\s*\**\s*)(\d{1,3})([.)]\s*\**\s*)(.+)$")
 _CITES = re.compile(r"\s*\[T\d+(?:\s*[,;]\s*T?\d+)*\]")
 _NEO_TAG = re.compile(r"\s*\(?\s*\**\(?neossin[oô]nimo\)?\**\s*\)?", re.IGNORECASE)
 
@@ -265,14 +266,20 @@ def _flat(text: str) -> str:
 
 
 def declared(term: str, name: str, base: str) -> bool:
-    """O trecho da base liga `name` ao termo como outro nome dele (o «ou» de equivalência, o parêntese, o aposto)."""
+    """O trecho da base liga `name` ao termo como outro nome dele (o «ou» de equivalência, o parêntese, o aposto,
+    ou uma seção explícita «Sinonimologia.» na base)."""
     t, n, text = _flat(term), _flat(name), _flat(base)
     if not t or not n or not text:
         return False
     def w(x: str) -> str:
         return r"\b" + re.escape(x) + r"\w{0,2}\b"  # o plural e o feminino
-    return bool(re.search(w(t) + _DECLARE + w(n) + _QUALIFIED, text)
-                or re.search(w(n) + _DECLARE + w(t) + _QUALIFIED, text))
+    if re.search(w(t) + _DECLARE + w(n) + _QUALIFIED, text) or re.search(w(n) + _DECLARE + w(t) + _QUALIFIED, text):
+        return True
+    # Seção explícita «Sinonimologia.» / «Sinonimologia:» da Enciclopédia na base
+    for m in re.finditer(r"\bsinonimologia[.:]\s*(.{0,1200})", text):
+        if re.search(w(n), m.group(1)):
+            return True
+    return False
 
 
 _DEF_WORDS = 14  # palavras lidas depois de «o termo é o…» na Definologia
@@ -367,10 +374,12 @@ def check_card(term: str, content: str, base: str = "",
         if warn:
             warn("Sinonimologia: conferência automática (Decisions API) indisponível — o card seguiu sem filtro de conceitos distintos.")
         answers = [{} for _ in items]  # sem a API, só os pedaços da definição saem
+    attested_flat = {_flat(r) for r in attested}
     kept, removed = [], []
     for (_, m, name), ans in zip(items, answers):
         prob = ans.get("probability") if isinstance(ans, dict) else None
-        if name not in kept_by_author and isinstance(prob, (int, float)) and prob >= CARD_VETO:
+        limit = CARD_VETO_ATTESTED if _flat(name) in attested_flat else CARD_VETO
+        if name not in kept_by_author and isinstance(prob, (int, float)) and prob >= limit:
             removed.append(name)
             continue
         kept.append(f"{m.group(1)}{len(kept) + 1:02d}{m.group(3)}{_clean_tail(name, m.group(4))}")

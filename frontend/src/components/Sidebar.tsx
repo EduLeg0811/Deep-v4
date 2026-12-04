@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { BookMarked, BookOpenCheck, BookOpenText, GitBranch, History, Layers, Loader2, MessageSquareText, Moon, Palette, PanelLeftClose, Plus, RotateCcw, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
+import { BookMarked, BookOpenCheck, BookOpenText, GitBranch, History, Layers, Loader2, MessageSquareText, Moon, Palette, PanelLeftClose, Plus, RotateCcw, Search, SlidersHorizontal, Sparkles, Sun, Trash2, TriangleAlert } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { summarizeTelemetry } from "../lib/telemetry";
 import type { BotSessionSummary, HistoryItem, RuntimeMetrics } from "../lib/types";
@@ -256,7 +256,9 @@ export function Sidebar({
                       )}
                       onClick={() => onSelectBot?.(entry.id)}
                     >
-                      <MessageSquareText size={13} className={cx("shrink-0", activeBotId === entry.id ? "text-clay" : "text-muted")} />
+                      <span title="BOT Ontológico" className={cx("shrink-0", activeBotId === entry.id ? "text-clay" : "text-muted")}>
+                        <MessageSquareText size={13} />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13px] font-medium">{entry.bot.title}</div>
                         <div className="truncate text-[11px] text-muted">
@@ -289,6 +291,12 @@ export function Sidebar({
                       )}
                       onClick={() => onSelect(entry.id)}
                     >
+                      <span
+                        title={entry.research.researchMode === "corpus" ? "Busca Corpus" : "Deep Research"}
+                        className={cx("shrink-0", activeId === entry.id ? "text-clay" : "text-muted")}
+                      >
+                        {entry.research.researchMode === "corpus" ? <Search size={13} /> : <Sparkles size={13} />}
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           {entry.research.status === "running" && <Loader2 size={12} className="shrink-0 animate-spin text-clay" />}

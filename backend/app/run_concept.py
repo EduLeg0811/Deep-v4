@@ -21,7 +21,8 @@ from .textutil import contains_term, norm, plain, term_regexes
 
 
 WORD_EMPTY_NOTE = "A análise da palavra não trouxe itens para este termo."
-SYN_MAX = 120  # trechos da base temática da Sinonimologia (ADR 0002, decisão 5)
+SYN_MAX = 160  # trechos da base temática da Sinonimologia (ADR 0002, decisão 5)
+SYN_MARKED_PRIORITY = 80  # prioridade garantida para trechos com marcadores explícitos/Sinonimologia
 SYN_DEFS = 20  # vagas dos que definem o termo, depois dos que trazem um outro nome
 SYN_FORM_MIN = 4  # letras mínimas de uma forma candidata (as curtas, como «ser», casam com quase tudo)
 # seções apontadas pela revisão a partir das quais o dossiê inteiro seria refeito (hoje todas as seções apontadas
@@ -204,14 +205,16 @@ class ConceptSteps:
 
         named = [e for e in found if has_form(e)]
         taken = {id(e) for e in named}
-        # 1.5.026 / E1.3: trechos com marcadores linguísticos explícitos de sinonímia/equivalência entram na base da Sinonimologia
+        # 1.5.026 / E1.3: trechos com marcadores linguísticos explícitos de sinonímia/equivalência têm prioridade
+        # garantida na base da Sinonimologia para não serem cortados quando há muitos trechos em `named`.
         from .textutil import strip_accents
         own_flat = strip_accents(plain(term)).lower().strip()
         syn_cues = (
-            "sinonim", "tambem chamad", "denominad", "conhecid", "equivale", "ou seja", "significa", "isto e",
+            "sinonimologia", "neossinonim", "sinonim", "tambem chamad", "denominad",
+            "conhecid", "equivale", "outro nome", "apelidad", "ou seja", "significa", "isto e",
         )
         marked = [
-            e for e in found if id(e) not in taken and (
+            e for e in found if (
                 strip_accents(plain(e["item"].get("title") or "")).lower().strip() == own_flat
                 or any(
                     c in strip_accents(plain(f"{e['item'].get('title') or ''} {e['item'].get('text') or ''}")).lower()
@@ -219,9 +222,21 @@ class ConceptSteps:
                 )
             )
         ]
-        taken.update(id(e) for e in marked)
+        # Ordena `marked` colocando seções explícitas de Sinonimologia e verbetes homônimos no topo.
+        def _mark_prio(e: funnel.Entry) -> int:
+            txt = strip_accents(plain(f"{e['item'].get('title') or ''} {e['item'].get('text') or ''}")).lower()
+            if "sinonimologia" in txt or "neossinonim" in txt:
+                return 0
+            if strip_accents(plain(e["item"].get("title") or "")).lower().strip() == own_flat:
+                return 1
+            return 2
+
+        marked.sort(key=_mark_prio)
+        marked_ids = {id(e) for e in marked}
+        named_only = [e for e in named if id(e) not in marked_ids]
+        taken = marked_ids | {id(e) for e in named_only}
         defs = [e for e in found if id(e) not in taken and funnel.main_aspect(e) == "definicao"][:SYN_DEFS]
-        chosen = (named + marked + defs)[:SYN_MAX]
+        chosen = (marked[:SYN_MARKED_PRIORITY] + named_only + marked[SYN_MARKED_PRIORITY:] + defs)[:SYN_MAX]
         read = fixed + chosen
         return {"ids": [cid[id(e)] for e in chosen], "read": len(read), "weak": not (named or marked),
                 "text": _entries_text(read, self.bank), "named": len(named)}

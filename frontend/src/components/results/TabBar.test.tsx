@@ -6,7 +6,7 @@ import type { Tab } from "./shared";
 
 // todas as abas de `Tab` (results/shared.tsx): uma aba fora dos grupos sumiria da barra
 const ALL: Record<Tab, true> = {
-  geral: true, mapa: true, sintese: true, tipos_limites: true, funcionamento: true, manifestacao: true, consciencia: true,
+  geral: true, porteira: true, mapa: true, sintese: true, tipos_limites: true, funcionamento: true, manifestacao: true, consciencia: true,
   pratica: true, valores: true, campos_blocos: true, dimensoes: true, interrelacoes: true, terminologia: true, neo: true, lexica: true,
   expandida: true, semantica: true, base: true, formas: true, verbetes: true, pensatas: true, grafo: true,
   tec: true, relatorio: true, caderno: true,

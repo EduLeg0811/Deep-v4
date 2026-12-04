@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, BookOpen, Check, Columns2, Copy, Download, Layers, Loader2, MessageSquareText, Plus, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { ArrowUp, BookOpen, Check, Columns2, Copy, Download, Layers, Loader2, MessageSquareText, Plus, RotateCcw, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
@@ -43,8 +43,10 @@ const STARTERS = [
 export function OpenBotView({
   sources,
   allSources = [],
+  models = [],
   botSettings = DEFAULT_BOT_SETTINGS,
   onBotSettings,
+  onOpenSettings,
   history,
   typo = DEFAULT_TYPO,
   widthClass = "max-w-5xl",
@@ -58,8 +60,10 @@ export function OpenBotView({
 }: {
   sources: string[];
   allSources?: SourceOption[];
+  models?: string[];
   botSettings?: BotSettings;
   onBotSettings?: (next: BotSettings) => void;
+  onOpenSettings?: () => void;
   history: HistoryItem[];
   typo?: Typography;
   widthClass?: string;
@@ -463,6 +467,95 @@ export function OpenBotView({
                 )}
               </div>
             </header>
+
+            {/* Barra de acesso rápido aos parâmetros imediatos do BOT */}
+            <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line/80 bg-surface/85 px-4 py-2 text-[11.5px] text-muted">
+              <div className="inline-flex items-center gap-1.5">
+                <span>Estilo</span>
+                <div role="group" aria-label="Estilo de resposta" className="inline-flex rounded-lg border border-line bg-paper p-0.5">
+                  {STYLES.map((s) => {
+                    const active = style === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        disabled={busy || active}
+                        aria-pressed={active}
+                        title={s.hint}
+                        onClick={() => setStyle(s.id)}
+                        className={cx(
+                          "rounded-md px-2 py-0.5 transition-colors disabled:cursor-default",
+                          active ? "bg-surface font-medium text-ink shadow-2xs" : "text-muted hover:text-ink disabled:opacity-50",
+                        )}
+                      >
+                        {s.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {onBotSettings && (
+                <>
+                  <div className="inline-flex items-center gap-1.5">
+                    <span>Esforço</span>
+                    <div role="group" aria-label="Esforço de raciocínio" className="inline-flex rounded-lg border border-line bg-paper p-0.5">
+                      {(["low", "medium", "high"] as const).map((ef) => {
+                        const active = botSettings.effort === ef;
+                        return (
+                          <button
+                            key={ef}
+                            type="button"
+                            disabled={busy || active}
+                            aria-pressed={active}
+                            onClick={() => onBotSettings({ ...botSettings, effort: ef })}
+                            className={cx(
+                              "rounded-md px-2 py-0.5 capitalize transition-colors disabled:cursor-default",
+                              active ? "bg-surface font-medium text-ink shadow-2xs" : "text-muted hover:text-ink disabled:opacity-50",
+                            )}
+                          >
+                            {EFFORT_LABELS[ef]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {models.length > 0 && (
+                    <label className="inline-flex items-center gap-1.5">
+                      <span>Modelo</span>
+                      <select
+                        aria-label="Modelo do BOT"
+                        disabled={busy}
+                        value={botSettings.model}
+                        onChange={(e) => onBotSettings({ ...botSettings, model: e.target.value })}
+                        className="rounded-lg border border-line bg-paper px-2 py-0.5 text-[11.5px] font-medium text-ink outline-none hover:border-line-strong disabled:opacity-50"
+                      >
+                        {models.map((m) => <option key={m} value={m}>{m}</option>)}
+                      </select>
+                    </label>
+                  )}
+                </>
+              )}
+
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  title="Selecionar obras e ajustes do BOT"
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-0.5 text-[11.5px] text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+                >
+                  <SlidersHorizontal size={12} />
+                  <span>
+                    {sources.includes("__none__")
+                      ? "0 obras"
+                      : sources.length
+                        ? `${sources.length} ${sources.length === 1 ? "obra" : "obras"}`
+                        : `${allSources.length || "Todas"} obras`}
+                  </span>
+                </button>
+              )}
+            </div>
 
             {/* Fluxo aberto da conversa (coluna única ou 2 colunas simétricas no modo Comparar A/B) */}
             <div className={cx("flex min-h-0 flex-1 flex-col gap-6 overflow-hidden", compareOpen && "xl:flex-row")}>

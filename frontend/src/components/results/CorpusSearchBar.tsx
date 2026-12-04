@@ -1,6 +1,7 @@
-import { ArrowUp, BookOpen, Loader2, SlidersHorizontal } from "lucide-react";
+import { ArrowUp, Globe2, LayoutGrid, Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { NO_SOURCES } from "../../lib/config";
+import { tabsOf } from "../../lib/tabs";
 import type { Settings } from "../../lib/types";
 import { cx } from "../ui";
 
@@ -60,6 +61,289 @@ function InlineSegmented<T extends string>({
   );
 }
 
+const EXPAND_VIEWS: { value: NonNullable<Settings["corpusExpandView"]>; label: string }[] = [
+  { value: "unified", label: "Unificados" },
+  { value: "separated", label: "Separados" },
+];
+
+const EFFORT_OPTS: { value: string; label: string }[] = [
+  { value: "low", label: "Baixo" },
+  { value: "medium", label: "Médio" },
+  { value: "high", label: "Alto" },
+];
+
+const PER_SOURCE_PRESETS = [10, 20, 50] as const;
+
+/** Faixa compacta de parâmetros imediatos da Busca Corpus (reutilizada na barra de resultados e na Porteira). */
+export function CorpusQuickControls({
+  settings,
+  totalSources,
+  disabled = false,
+  showPorteiraExtras = false,
+  onPatch,
+  onOpenSettings,
+  onOpenVitrines,
+  className,
+}: {
+  settings: Settings;
+  totalSources: number;
+  disabled?: boolean;
+  /** Na Porteira, exibe também Variantes (Unificados/Separados) e Trechos/obra. */
+  showPorteiraExtras?: boolean;
+  onPatch: (patch: Partial<Settings>) => void;
+  onOpenSettings?: () => void;
+  onOpenVitrines?: () => void;
+  className?: string;
+}) {
+  const noneSelected = settings.sources.includes(NO_SOURCES);
+  const selectedCount = noneSelected ? 0 : settings.sources.length || totalSources;
+  const searchType = settings.searchType;
+  const showcasesCount = tabsOf(settings).filter((id) => id === "verbetes" || id === "pensatas").length;
+  return (
+    <div className={cx("flex flex-wrap items-center gap-x-3 gap-y-2 text-[11.5px] text-muted", className)}>
+      <div className="inline-flex items-center gap-1.5">
+        <span>Busca</span>
+        <InlineSegmented
+          label="Tipo de busca"
+          value={searchType}
+          options={SEARCH_TYPES}
+          disabled={disabled}
+          onChange={(v) => onPatch({ searchType: v })}
+        />
+      </div>
+
+      {searchType !== "semantic" && (
+        <>
+          <div className="inline-flex items-center gap-1.5">
+            <span>Termos</span>
+            <InlineSegmented
+              label="Correspondência"
+              value={settings.lexicalMatch}
+              options={LEXICAL_MATCHES}
+              disabled={disabled}
+              onChange={(v) => onPatch({ lexicalMatch: v })}
+            />
+          </div>
+
+          <button
+            type="button"
+            disabled={disabled}
+            aria-pressed={settings.lexicalStem}
+            onClick={() => onPatch({ lexicalStem: !settings.lexicalStem })}
+            title="Buscar pelo prefixo das palavras (ex.: projeç*)"
+            className={cx(
+              "rounded-lg border px-2 py-0.5 text-[11.5px] transition-colors disabled:opacity-50",
+              settings.lexicalStem
+                ? "border-clay/40 bg-clay-soft font-medium text-clay"
+                : "border-line bg-paper text-muted hover:text-ink",
+            )}
+          >
+            Prefixo (*)
+          </button>
+
+          <div className="inline-flex items-center gap-1.5">
+            <span>Ordem</span>
+            <InlineSegmented
+              label="Ordenação"
+              value={settings.ordering}
+              options={ORDERINGS}
+              disabled={disabled}
+              onChange={(v) => onPatch({ ordering: v })}
+            />
+          </div>
+
+          {showPorteiraExtras && (
+            <div className="inline-flex items-center gap-1.5">
+              <span>Variantes</span>
+              <InlineSegmented
+                label="Exibição de variantes e sinônimos"
+                value={settings.corpusExpandView ?? "unified"}
+                options={EXPAND_VIEWS}
+                disabled={disabled}
+                onChange={(v) => onPatch({ corpusExpandView: v })}
+              />
+            </div>
+          )}
+        </>
+      )}
+
+      {showPorteiraExtras && (
+        <div className="inline-flex items-center gap-1.5">
+          <span>{searchType === "semantic" ? "Trechos" : "Trechos/obra"}</span>
+          <div role="group" aria-label="Quantidade inicial de trechos" className="inline-flex rounded-lg border border-line bg-paper p-0.5 text-[11.5px]">
+            {PER_SOURCE_PRESETS.map((n) => {
+              const active = settings.lexicalPerSource === n;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  disabled={disabled || active}
+                  aria-pressed={active}
+                  onClick={() => onPatch({ lexicalPerSource: n })}
+                  className={cx(
+                    "rounded-md px-2 py-0.5 tabular-nums transition-colors disabled:cursor-default",
+                    active ? "bg-surface font-medium text-ink shadow-2xs" : "text-muted hover:text-ink disabled:opacity-50",
+                  )}
+                >
+                  {n}
+                </button>
+              );
+            })}
+            {!PER_SOURCE_PRESETS.includes(settings.lexicalPerSource as (typeof PER_SOURCE_PRESETS)[number]) && (
+              <span className="rounded-md bg-surface px-2 py-0.5 font-medium text-ink tabular-nums shadow-2xs">
+                {settings.lexicalPerSource}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {(onOpenVitrines || onOpenSettings) && (
+        <div className="ml-auto inline-flex items-center gap-1.5">
+          {onOpenVitrines && (
+            <button
+              type="button"
+              onClick={onOpenVitrines}
+              title="Abrir Vitrines e Exibição no menu Ajustes"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-0.5 text-[11.5px] text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+            >
+              <LayoutGrid size={12} />
+              <span>Vitrines ({showcasesCount}/2)</span>
+            </button>
+          )}
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              title="Selecionar obras no card Fontes do menu Ajustes"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-0.5 text-[11.5px] text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+            >
+              <SlidersHorizontal size={12} />
+              <span>{selectedCount} {selectedCount === 1 ? "obra" : "obras"}</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Barra de acesso rápido aos parâmetros imediatos dentro da Porteira (Busca Corpus e Deep Research). */
+export function PorteiraQuickBar({
+  settings,
+  totalSources,
+  models = [],
+  onPatch,
+  onOpenSettings,
+  onOpenVitrines,
+}: {
+  settings: Settings;
+  totalSources: number;
+  models?: string[];
+  onPatch: (patch: Partial<Settings>) => void;
+  onOpenSettings?: () => void;
+  onOpenVitrines?: () => void;
+}) {
+  const corpus = settings.researchMode === "corpus";
+  const noneSelected = settings.sources.includes(NO_SOURCES);
+  const selectedCount = noneSelected ? 0 : settings.sources.length || totalSources;
+  const webOn = Boolean(settings.interdisciplinar && settings.interWebSearch !== false);
+  if (corpus) {
+    return (
+      <div className="mb-5 w-full rounded-2xl border border-line bg-surface/90 px-4 py-2.5 shadow-2xs">
+        <CorpusQuickControls
+          settings={settings}
+          totalSources={totalSources}
+          showPorteiraExtras
+          onPatch={onPatch}
+          onOpenSettings={onOpenSettings}
+          onOpenVitrines={onOpenVitrines}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="mb-5 flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line bg-surface/90 px-4 py-2.5 text-[11.5px] text-muted shadow-2xs">
+      <div className="inline-flex items-center gap-1.5">
+        <span>Busca</span>
+        <InlineSegmented
+          label="Tipo de busca"
+          value={settings.searchType}
+          options={SEARCH_TYPES}
+          onChange={(v) => onPatch({ searchType: v })}
+        />
+      </div>
+
+      {models.length > 0 && (
+        <label className="inline-flex items-center gap-1.5">
+          <span>Modelo</span>
+          <select
+            aria-label="Modelo da pesquisa"
+            value={settings.model}
+            onChange={(e) => onPatch({ model: e.target.value })}
+            className="rounded-lg border border-line bg-paper px-2 py-0.5 text-[11.5px] font-medium text-ink outline-none hover:border-line-strong"
+          >
+            {models.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </label>
+      )}
+
+      <div className="inline-flex items-center gap-1.5">
+        <span>Esforço</span>
+        <InlineSegmented
+          label="Esforço de raciocínio"
+          value={EFFORT_OPTS.some((o) => o.value === settings.effort) ? settings.effort : "medium"}
+          options={EFFORT_OPTS}
+          onChange={(v) => onPatch({ effort: v })}
+        />
+      </div>
+
+      <button
+        type="button"
+        aria-pressed={webOn}
+        onClick={() => onPatch({ interdisciplinar: !webOn, interWebSearch: !webOn })}
+        title="Ativar ou desativar Relações Interdisciplinares (busca web)"
+        className={cx(
+          "inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11.5px] transition-colors",
+          webOn
+            ? "border-clay/40 bg-clay-soft font-medium text-clay"
+            : "border-line bg-paper text-muted hover:text-ink",
+        )}
+      >
+        <Globe2 size={12} />
+        <span>Web</span>
+      </button>
+
+      {(onOpenVitrines || onOpenSettings) && (
+        <div className="ml-auto inline-flex items-center gap-1.5">
+          {onOpenVitrines && (
+            <button
+              type="button"
+              onClick={onOpenVitrines}
+              title="Abrir O que produzir (Blocos e Abas) no menu Ajustes"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-0.5 text-[11.5px] text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+            >
+              <LayoutGrid size={12} />
+              <span>Blocos e Abas</span>
+            </button>
+          )}
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              title="Selecionar obras no card Fontes do menu Ajustes"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-0.5 text-[11.5px] text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+            >
+              <SlidersHorizontal size={12} />
+              <span>{selectedCount} {selectedCount === 1 ? "obra" : "obras"}</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Barra de refinamento inline da Busca Corpus, usando a linguagem visual padrão do app. */
 export function CorpusSearchBar({
   term,
@@ -69,6 +353,7 @@ export function CorpusSearchBar({
   totalSources,
   onSearch,
   onOpenSettings,
+  onOpenVitrines,
 }: {
   term: string;
   settings: Settings;
@@ -77,6 +362,7 @@ export function CorpusSearchBar({
   totalSources: number;
   onSearch: (nextTerm: string, patch?: Partial<Settings>) => void;
   onOpenSettings?: () => void;
+  onOpenVitrines?: () => void;
 }) {
   const [draft, setDraft] = useState(term);
   const [prevTerm, setPrevTerm] = useState(term);
@@ -87,8 +373,6 @@ export function CorpusSearchBar({
 
   const busy = running || refining;
   const noneSelected = settings.sources.includes(NO_SOURCES);
-  const selectedCount = noneSelected ? 0 : settings.sources.length || totalSources;
-  const searchType = settings.searchType;
   const submit = (patch?: Partial<Settings>) => {
     const q = draft.trim() || term;
     if (!q || noneSelected || busy) return;
@@ -98,7 +382,7 @@ export function CorpusSearchBar({
   return (
     <div className="space-y-2.5 rounded-2xl border border-line bg-surface px-4 py-3">
       <div className="flex items-center gap-2.5">
-        {refining ? <Loader2 size={15} className="shrink-0 animate-spin text-clay" aria-hidden /> : <BookOpen size={15} className="shrink-0 text-clay" aria-hidden />}
+        {refining ? <Loader2 size={15} className="shrink-0 animate-spin text-clay" aria-hidden /> : <Search size={15} className="shrink-0 text-clay" aria-hidden />}
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -119,72 +403,15 @@ export function CorpusSearchBar({
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line/70 pt-2.5 text-[11.5px] text-muted">
-        <div className="inline-flex items-center gap-1.5">
-          <span>Busca</span>
-          <InlineSegmented
-            label="Tipo de busca"
-            value={searchType}
-            options={SEARCH_TYPES}
-            disabled={busy}
-            onChange={(v) => submit({ searchType: v })}
-          />
-        </div>
-
-        {searchType !== "semantic" && (
-          <>
-            <div className="inline-flex items-center gap-1.5">
-              <span>Termos</span>
-              <InlineSegmented
-                label="Correspondência"
-                value={settings.lexicalMatch}
-                options={LEXICAL_MATCHES}
-                disabled={busy}
-                onChange={(v) => submit({ lexicalMatch: v })}
-              />
-            </div>
-
-            <button
-              type="button"
-              disabled={busy}
-              aria-pressed={settings.lexicalStem}
-              onClick={() => submit({ lexicalStem: !settings.lexicalStem })}
-              title="Buscar pelo prefixo das palavras (ex.: projeç*)"
-              className={cx(
-                "rounded-lg border px-2 py-0.5 text-[11.5px] transition-colors disabled:opacity-50",
-                settings.lexicalStem
-                  ? "border-clay/40 bg-clay-soft font-medium text-clay"
-                  : "border-line bg-paper text-muted hover:text-ink",
-              )}
-            >
-              Prefixo (*)
-            </button>
-
-            <div className="inline-flex items-center gap-1.5">
-              <span>Ordem</span>
-              <InlineSegmented
-                label="Ordenação"
-                value={settings.ordering}
-                options={ORDERINGS}
-                disabled={busy}
-                onChange={(v) => submit({ ordering: v })}
-              />
-            </div>
-          </>
-        )}
-
-        {onOpenSettings && (
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            title="Selecionar obras e ajustes da Busca Corpus"
-            className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-0.5 text-[11.5px] text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
-          >
-            <SlidersHorizontal size={12} />
-            <span>{selectedCount} {selectedCount === 1 ? "obra" : "obras"}</span>
-          </button>
-        )}
-      </div>
+      <CorpusQuickControls
+        settings={settings}
+        totalSources={totalSources}
+        disabled={busy}
+        onPatch={(patch) => submit(patch)}
+        onOpenSettings={onOpenSettings}
+        onOpenVitrines={onOpenVitrines}
+        className="border-t border-line/70 pt-2.5"
+      />
     </div>
   );
 }

@@ -49,6 +49,7 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
       termScope, ...(ans?.fieldForms ? { fieldForms: ans.fieldForms } : {}), ...(ans?.fieldOff?.length ? { fieldOff: ans.fieldOff } : {}),
       ...(ans?.familyForms ? { familyForms: ans.familyForms } : {}),
       ...(ans?.acepcao ? { acepcao: ans.acepcao, acepcaoOutras: ans.acepcaoOutras ?? [] } : {}),
+      ...(ans?.userSense ? { userSense: ans.userSense } : {}),
       ...(ans?.concepts?.length ? { concepts: ans.concepts } : {}),
     };
     if (!payload.lexicalQuery?.trim()) delete payload.lexicalQuery;

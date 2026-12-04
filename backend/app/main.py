@@ -189,7 +189,7 @@ class ConceptField(BaseModel):
     """Um conceito como a porteira o confirmou: o termo, a acepção, os termos de apoio (sinônimos e vizinhos que
     ficaram) e os que a pessoa ou a triagem deixaram fora."""
     termo: str = Field(min_length=1, max_length=200)
-    acepcao: str = Field(default="", max_length=300)
+    acepcao: str = Field(default="", max_length=600)
     apoio: list[str] = Field(default_factory=list, max_length=40)
     fora: list[str] = Field(default_factory=list, max_length=120)
 
@@ -244,8 +244,10 @@ class ResearchRequest(_AIRoleFields):
     cardsBlocos: list[str] = Field(default_factory=list, max_length=20)
     thesaurusRelated: int = Field(default=DEFAULTS["thesaurusRelated"], ge=10, le=200)
     # a acepção do termo confirmada na porteira (acepcao.py; 1.4.211) e as outras, que os cards deixam de fora
-    acepcao: str = Field(default="", max_length=300)
+    acepcao: str = Field(default="", max_length=600)
     acepcaoOutras: list[str] = Field(default_factory=list, max_length=4)
+    # explicação/nuance opcional informada pelo usuário na porteira (orienta triagem, semântica e cards)
+    userSense: str = Field(default="", max_length=600)
     multiMode: Literal["single", "each", "relation"] = "single"  # consulta com vários conceitos: ver pipeline
     porteiraMode: Literal["off", "grafia", "variantes", "auto"] = DEFAULTS["porteiraMode"]  # «auto» (antigo) = variantes
     corpusExpandView: Literal["unified", "separated"] = DEFAULTS["corpusExpandView"]
@@ -420,7 +422,7 @@ class FieldRequest(BaseModel):
     llmCache: bool = True
     ai: bool = True  # False: só o Thesaurus (rápido); a porteira pede os sinônimos da IA à parte
     chooseSense: bool = False
-    sense: str = Field(default="", max_length=300)
+    sense: str = Field(default="", max_length=600)
     model: str = DEFAULTS["model"]  # o nível «rápido» (os sinônimos do conceito)
     effort: str = DEFAULTS["effort"]
 

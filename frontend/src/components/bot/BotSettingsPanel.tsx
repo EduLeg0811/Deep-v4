@@ -4,7 +4,7 @@ import { api } from "../../lib/api";
 import { defaultAllSourceIds, ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../../lib/config";
 import { toneVars, type Tone } from "../../lib/tones";
 import type { BotSettings, BotStyle, EncMode, Options, Settings } from "../../lib/types";
-import { cx, Segmented } from "../ui";
+import { cx, InfoTip, Segmented } from "../ui";
 import { BotBenchmarkModal } from "./BotBenchmarkModal";
 
 export const DEFAULT_BOT_SETTINGS: BotSettings = {
@@ -193,7 +193,12 @@ export function BotSettingsPanel({
           </button>
         </div>
         <div className="space-y-1 pt-0.5">
-          <div className="text-[10px] font-semibold tracking-wide text-[var(--tone)] uppercase">Enciclopédia</div>
+          <div className="text-[10px] font-semibold tracking-wide text-[var(--tone)] uppercase">
+            Enciclopédia
+            <span className="ml-0.5 inline-block align-middle normal-case">
+              <InfoTip label="Sobre: Enciclopédia">WV: só Waldo Vieira · Autores: demais autores · Todos: completa.</InfoTip>
+            </span>
+          </div>
           <Segmented<EncMode>
             full
             compact
@@ -211,7 +216,16 @@ export function BotSettingsPanel({
       {/* 2. Resposta e Modelo */}
       <Card tone="clay" icon={<MessageSquareText size={11} />} title="Resposta e Modelo">
         <div className="space-y-1">
-          <span className="text-[11.5px] text-ink-soft">Estilo padrão</span>
+          <span className="text-[11.5px] text-ink-soft">
+            Estilo padrão
+            <span className="ml-0.5 inline-block align-middle">
+              <InfoTip label="Sobre: Estilo padrão">
+                <b>Analítico:</b> articula trechos [T#] e separa análise de citações literais.<br />
+                <b>Enciclopédico:</b> máxima fidelidade terminológica, sem extrapolações.<br />
+                <b>Autopesquisa:</b> fundamenta nos trechos e propõe perguntas diagnósticas.
+              </InfoTip>
+            </span>
+          </span>
           <Segmented<BotStyle>
             full
             compact
@@ -226,7 +240,12 @@ export function BotSettingsPanel({
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-1.5">
           <label className="space-y-1">
-            <span className="text-[11px] text-muted">Modelo LLM</span>
+            <span className="text-[11px] text-muted">
+              Modelo LLM
+              <span className="ml-0.5 inline-block align-middle">
+                <InfoTip label="Sobre: Modelo LLM">Modelo de IA usado para redigir as respostas do BOT Ontológico.</InfoTip>
+              </span>
+            </span>
             <select
               aria-label="Modelo do BOT Ontológico"
               value={models.includes(botSettings.model) ? botSettings.model : models[0]}
@@ -239,7 +258,12 @@ export function BotSettingsPanel({
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-[11px] text-muted">Esforço</span>
+            <span className="text-[11px] text-muted">
+              Esforço
+              <span className="ml-0.5 inline-block align-middle">
+                <InfoTip label="Sobre: Esforço">Profundidade do raciocínio interno do modelo antes de responder.</InfoTip>
+              </span>
+            </span>
             <select
               aria-label="Esforço do BOT Ontológico"
               value={effortsFor(botSettings.model).includes(botSettings.effort) ? botSettings.effort : effortsFor(botSettings.model)[0]}
@@ -257,8 +281,13 @@ export function BotSettingsPanel({
       {/* 3. Funil de Recuperação (Mini-Funil v2) */}
       <Card tone="sky" icon={<SlidersHorizontal size={11} />} title="Funil de Recuperação">
         <div className="grid grid-cols-2 gap-1.5">
-          <label className="space-y-1" title="Quantidade de resultados da busca léxica (BM25) por termo consultado (custo zero no MainServer)">
-            <span className="text-[11px] text-muted">Léxica / termo</span>
+          <label className="space-y-1">
+            <span className="text-[11px] text-muted">
+              Léxica / termo
+              <span className="ml-0.5 inline-block align-middle">
+                <InfoTip label="Sobre: Léxica / termo">Quantidade de resultados da busca léxica (BM25) por termo consultado.</InfoTip>
+              </span>
+            </span>
             <input
               type="number"
               min={10}
@@ -270,8 +299,13 @@ export function BotSettingsPanel({
               className={numCls}
             />
           </label>
-          <label className="space-y-1" title="Quantidade de resultados da busca semântica (vetorial) nas obras selecionadas">
-            <span className="text-[11px] text-muted">Semântica</span>
+          <label className="space-y-1">
+            <span className="text-[11px] text-muted">
+              Semântica
+              <span className="ml-0.5 inline-block align-middle">
+                <InfoTip label="Sobre: Semântica">Quantidade de resultados da busca semântica (vetorial) nas obras selecionadas.</InfoTip>
+              </span>
+            </span>
             <input
               type="number"
               min={10}
@@ -283,8 +317,13 @@ export function BotSettingsPanel({
               className={numCls}
             />
           </label>
-          <label className="space-y-1" title="Candidatos fundidos (RRF) avaliados pela Decisions API (até 250 cabe em 1 único lote rápido)">
-            <span className="text-[11px] text-muted">Pool Decisions</span>
+          <label className="space-y-1">
+            <span className="text-[11px] text-muted">
+              Pool Decisions
+              <span className="ml-0.5 inline-block align-middle">
+                <InfoTip label="Sobre: Pool Decisions">Candidatos fundidos (RRF) avaliados pela Decisions API (até 250 cabe em 1 lote rápido).</InfoTip>
+              </span>
+            </span>
             <input
               type="number"
               min={20}
@@ -299,8 +338,13 @@ export function BotSettingsPanel({
               className={numCls}
             />
           </label>
-          <label className="space-y-1" title="Máximo de trechos finais balanceados enviados ao LLM para redigir a resposta">
-            <span className="text-[11px] text-muted">Trechos ao LLM</span>
+          <label className="space-y-1">
+            <span className="text-[11px] text-muted">
+              Trechos ao LLM
+              <span className="ml-0.5 inline-block align-middle">
+                <InfoTip label="Sobre: Trechos ao LLM">Máximo de trechos finais balanceados enviados ao LLM para redigir a resposta.</InfoTip>
+              </span>
+            </span>
             <input
               type="number"
               min={6}
@@ -313,8 +357,13 @@ export function BotSettingsPanel({
             />
           </label>
         </div>
-        <div className="flex items-center justify-between gap-2 pt-0.5" title="Nota mínima (0–10) na Decisions API para o trecho entrar na seleção final">
-          <span className="text-[11px] text-muted">Corte de relevância (0–10)</span>
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <span className="text-[11px] text-muted">
+            Corte de relevância (0–10)
+            <span className="ml-0.5 inline-block align-middle">
+              <InfoTip label="Sobre: Corte de relevância">Nota mínima (0 a 10) na Decisions API para o trecho entrar na seleção final.</InfoTip>
+            </span>
+          </span>
           <input
             type="number"
             min={0.5}
@@ -346,7 +395,12 @@ export function BotSettingsPanel({
         {labOpen && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] leading-tight text-ink-soft">Habilitar comparação A/B</span>
+              <span className="text-[12px] leading-tight text-ink-soft">
+                Habilitar comparação A/B
+                <span className="ml-0.5 inline-block align-middle">
+                  <InfoTip label="Sobre: Comparação A/B">Executa lado a lado o BOT Ontológico e a Responses API padrão para comparar qualidade e citações.</InfoTip>
+                </span>
+              </span>
               <button
                 type="button"
                 role="switch"
@@ -389,7 +443,12 @@ export function BotSettingsPanel({
                   </label>
                 </div>
                 <div className="space-y-1">
-                  <span className="text-[11px] text-muted">Vector Store</span>
+                  <span className="text-[11px] text-muted">
+                    Vector Store
+                    <span className="ml-0.5 inline-block align-middle">
+                      <InfoTip label="Sobre: Vector Store">Define se a coluna de comparação usa o file_search na biblioteca CONS_LIBRARY ou responde sem RAG.</InfoTip>
+                    </span>
+                  </span>
                   <Segmented<"default" | "none">
                     full
                     compact
@@ -402,8 +461,13 @@ export function BotSettingsPanel({
                   />
                 </div>
                 {botSettings.compareVectorStore === "default" && (
-                  <div className="flex items-center justify-between gap-2 pt-0.5" title="Máximo de chunks vetoriais por chamada file_search (teto OpenAI: 50)">
-                    <span className="text-[11px] text-muted">Chunks RAG (1–50)</span>
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[11px] text-muted">
+                      Chunks RAG (1–50)
+                      <span className="ml-0.5 inline-block align-middle">
+                        <InfoTip label="Sobre: Chunks RAG">Máximo de chunks vetoriais retornados por chamada file_search (teto OpenAI: 50).</InfoTip>
+                      </span>
+                    </span>
                     <input
                       type="number"
                       min={1}
@@ -417,7 +481,12 @@ export function BotSettingsPanel({
                   </div>
                 )}
                 <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <span className="text-[11.5px] text-ink-soft">Gravar log JSONL</span>
+                  <span className="text-[11.5px] text-ink-soft">
+                    Gravar log JSONL
+                    <span className="ml-0.5 inline-block align-middle">
+                      <InfoTip label="Sobre: Gravar log JSONL">Salva cada comparação A/B em arquivo JSONL para auditoria e análise posterior.</InfoTip>
+                    </span>
+                  </span>
                   <button
                     type="button"
                     role="switch"

@@ -146,7 +146,7 @@ export function ConceptConfirm({ term, termDocs, words, automatic = [], outside,
   const reduce = useReducedMotion();
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (!loading && e.key === "Enter" && !(e.target instanceof Element && e.target.closest("button, input, select, summary, [role=checkbox], [role=button]"))) {
+      if (!loading && e.key === "Enter" && !(e.target instanceof Element && e.target.closest("button, input, textarea, select, summary, [role=checkbox], [role=button]"))) {
         e.preventDefault();
         onConfirm();
       }
@@ -157,9 +157,9 @@ export function ConceptConfirm({ term, termDocs, words, automatic = [], outside,
   const idea = step === "amplo";
   const link = { hover, onHover };
   return (
-    <div className="flex w-full max-w-6xl flex-col items-center">
+    <div className="flex w-full flex-col items-center">
       {above}
-      <div className="grid w-full items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(300px,400px)_minmax(0,1fr)]">
+      <div className="grid w-full items-start justify-center gap-x-10 gap-y-6 lg:grid-cols-[minmax(320px,440px)_minmax(0,min(640px,74vh))] xl:grid-cols-[minmax(360px,480px)_minmax(0,min(640px,74vh))] xl:gap-x-12">
         {/* o resumo */}
         <div className="flex min-w-0 flex-col gap-5">
           <div className="flex flex-col items-start gap-3.5">
@@ -229,8 +229,8 @@ export function ConceptConfirm({ term, termDocs, words, automatic = [], outside,
           )}
         </div>
 
-        {/* a figura das órbitas */}
-        <div className="mx-auto flex w-full max-w-[560px] min-w-0 flex-col items-center lg:sticky lg:top-4 lg:max-w-none">
+        {/* a figura das órbitas: limitada à altura útil da janela para nunca extravasar em telas largas */}
+        <div className="mx-auto flex w-full max-w-[min(640px,74vh)] min-w-0 flex-col items-center lg:sticky lg:top-6">
           {figure}
         </div>
       </div>

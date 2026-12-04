@@ -72,10 +72,11 @@ class SideSteps:
         return vector / np.linalg.norm(vector)
 
     def deep_semantic_query(self, query: str, limit: int) -> dict[str, Any]:
-        """Busca semântica do Deep Research usando o sentido local (acepção da Porteira + glossário) via vetor
+        """Busca semântica do Deep Research usando o sentido local (acepção + nuance da Porteira + glossário) via vetor
         composto, sem disparar LLM + file_search remoto (`use_rag=True`) no MainServer."""
         st = self.st
         acep = str(st.get("acepcao") or "").strip()
+        user_sense = str(st.get("userSense") or "").strip()
         glossary = ""
         if getattr(self, "ctx_future", None) is not None:
             try:
@@ -89,7 +90,8 @@ class SideSteps:
             gl_slot = ((getattr(self, "r", None) or {}).get("glossary") or {})
             gl_text = gl_slot.get("context") or (gl_slot.get("primary") or {}).get("text") or ""
             glossary = plain(gl_text).strip()[:2000]
-        context = " — ".join(part for part in (acep, glossary) if part)
+        ctx_sources = [label for label, val in (("acepção", acep), ("explicação do pesquisador", user_sense), ("glossário", glossary)) if val]
+        context = " — ".join(part for part in (acep, user_sense, glossary) if part)
         vector = None
         if context:
             try:
@@ -104,20 +106,28 @@ class SideSteps:
         extra_kw: dict[str, Any] = {"source_ids": self.works(), "exclude_lexical": self.dedupe}
         if vector is not None:
             extra_kw["vector"] = vector
+        meta = {
+            "query": query,
+            "composedVector": vector is not None,
+            "contextSources": ctx_sources if vector is not None else [],
+            "minScore": raw_min,
+            "calibrated": use_calibrated,
+            "dedupe": self.dedupe,
+        }
         if use_calibrated:
             try:
-                return ms.semantic_overview(
+                return {**ms.semantic_overview(
                     query, limit, 0.0,
                     False, st["model"], st.get("effort") or "low",
                     ignore_base_calibration=False, **extra_kw,
-                )
+                ), "queryMeta": meta}
             except TypeError:
                 pass
-        return ms.semantic_overview(
+        return {**ms.semantic_overview(
             query, limit, raw_min,
             False, st["model"], st.get("effort") or "low",
             **extra_kw,
-        )
+        ), "queryMeta": {**meta, "calibrated": False}}
 
     def corpus_semantic_query(self, limit: int) -> dict[str, Any]:
         raw_min = float(self.st["semanticMinScore"])
@@ -127,26 +137,30 @@ class SideSteps:
             return ms.semantic_overview(self.term, limit, raw_min, **scope, **kw)
 
         acep = str(self.st.get("acepcao") or "").strip()
-        if not self.st["semanticGlossaryContext"] and not acep:
-            return _call()
+        user_sense = str(self.st.get("userSense") or "").strip()
+        base_meta = {"query": self.term, "composedVector": False, "contextSources": [], "minScore": raw_min, "calibrated": False, "dedupe": self.dedupe}
+        if not self.st["semanticGlossaryContext"] and not acep and not user_sense:
+            return {**_call(), "queryMeta": base_meta}
 
         definition = ""
         if self.st["semanticGlossaryContext"]:
             definition = plain(self.ctx_future.result()).strip()[:2000]
             self.job.check()
-        context = " — ".join(part for part in (acep, definition) if part)
+        ctx_sources = [label for label, val in (("acepção", acep), ("explicação do pesquisador", user_sense), ("glossário", definition)) if val]
+        context = " — ".join(part for part in (acep, user_sense, definition) if part)
         if not context:
-            return {**_call(), "glossaryContext": "unavailable"}
+            return {**_call(), "glossaryContext": "unavailable", "queryMeta": base_meta}
         try:
             vector = self._compose_query_vector(self.term, context)
             self.job.check()
-            return {**_call(vector=vector), **({"glossaryContext": "used"} if definition else {})}
+            return {**_call(vector=vector), **({"glossaryContext": "used"} if definition else {}),
+                    "queryMeta": {**base_meta, "composedVector": True, "contextSources": ctx_sources}}
         except Cancelled:
             raise
         except Exception:  # noqa: BLE001 — se o contexto falhar, a busca pelo termo continua
             log.warning("Busca semântica com contexto indisponível", exc_info=True)
             self.job.check()
-            return {**_call(), **({"glossaryContext": "fallback"} if definition else {})}
+            return {**_call(), **({"glossaryContext": "fallback"} if definition else {}), "queryMeta": base_meta}
 
 
     def start_semantic_finish(self) -> None:
@@ -169,6 +183,8 @@ class SideSteps:
                                     cand_factor=self.cand_factor, pool_max=self.sem_want)
             if context := sem.get("glossaryContext"):
                 items["glossaryContext"] = context
+            if qmeta := sem.get("queryMeta"):
+                items["queryMeta"] = qmeta
             return sem, items
 
         self.sem_future = self.pool.submit(semantic_finish)

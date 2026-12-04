@@ -1,4 +1,4 @@
-import { ArrowUp, BookOpen, MessageSquareText, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ArrowUp, MessageSquareText, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Settings } from "../lib/types";
 import { menuSources, NO_SOURCES, SHOW_HOME_EXTRAS, sourceAbbr } from "../lib/config";
@@ -74,12 +74,12 @@ export function Composer({
   };
 
   const modes: { id: EntryMode; icon: typeof Sparkles }[] = [
-    { id: "corpus", icon: BookOpen },
+    { id: "corpus", icon: Search },
     { id: "deep", icon: Sparkles },
     ...(botEnabled ? [{ id: "bot" as const, icon: MessageSquareText }] : []),
   ];
 
-  const LeadIcon = mode === "bot" ? MessageSquareText : mode === "corpus" ? BookOpen : Sparkles;
+  const LeadIcon = mode === "bot" ? MessageSquareText : mode === "corpus" ? Search : Sparkles;
 
   return (
     <div className="w-full">
