@@ -137,6 +137,7 @@ export function PorteiraFamilyMap({
   onHover,
   interactive = true,
   className,
+  svgClassName,
 }: {
   term: string;
   root?: string;
@@ -151,6 +152,7 @@ export function PorteiraFamilyMap({
   onHover?: (form: string | null) => void;
   interactive?: boolean;
   className?: string;
+  svgClassName?: string;
 }) {
   const gid = useId().replace(/:/g, "");
   const isCompound = /\s/.test(term.trim());
@@ -184,7 +186,7 @@ export function PorteiraFamilyMap({
       }
     }
 
-    const rowGap = 28;
+    const rowGap = 36;
     const makeStack = (
       key: HubKey,
       items: OrbWord[],
@@ -205,7 +207,7 @@ export function PorteiraFamilyMap({
           const colsInRow = Math.min(perRow, capped.length - r * perRow);
           const spacing = 176;
           const lx = (c - (colsInRow - 1) / 2) * spacing;
-          const ly = hy + (side === "top" ? -38 - r * 30 : 38 + r * 30);
+          const ly = hy + (side === "top" ? -44 - r * 36 : 44 + r * 36);
           return { w, lx, ly };
         });
         return { key, title: customTitle ?? style.label, sub: style.sub, side, hx, hy, leaves };
@@ -218,15 +220,15 @@ export function PorteiraFamilyMap({
 
     const out: (PlacedBranch | null)[] = isCompound
       ? [
-          makeStack("eq", eq, "top", 0, -135),
-          makeStack("loc", loc, "left", -118, 22, "Matriz da locução"),
-          makeStack("rad", rad, "right", 118, 22, `Radical ${rootDisplay}-`),
+          makeStack("eq", eq, "top", 0, -165),
+          makeStack("loc", loc, "left", -118, 36, "Matriz da locução"),
+          makeStack("rad", rad, "right", 118, 36, `Radical ${rootDisplay}-`),
         ]
       : [
-          makeStack("eq", eq, "top", 0, -150),
-          makeStack("pre", pre, "left", -118, 6),
-          makeStack("suf", suf, "right", 118, 6),
-          makeStack("loc", loc, "bottom", 0, 150),
+          makeStack("eq", eq, "top", 0, -185),
+          makeStack("pre", pre, "left", -118, 8),
+          makeStack("suf", suf, "right", 118, 8),
+          makeStack("loc", loc, "bottom", 0, 185),
         ];
 
     return out.filter((b): b is PlacedBranch => b !== null);
@@ -251,9 +253,9 @@ export function PorteiraFamilyMap({
 
   // Calcula viewBox dinâmico ajustado aos nós efetivamente presentes
   const allY = [0, ...branches.flatMap((b) => [b.hy, ...b.leaves.map((l) => l.ly)])];
-  const minY = Math.min(-150, ...allY) - 36;
-  const maxY = Math.max(150, ...allY) + 36;
-  const vbH = Math.max(320, maxY - minY);
+  const minY = Math.min(-185, ...allY) - 44;
+  const maxY = Math.max(185, ...allY) + 44;
+  const vbH = Math.max(420, maxY - minY);
   const centerLines = isCompound && term.length > 12
     ? (() => {
         const ws = term.split(/\s+/);
@@ -266,7 +268,7 @@ export function PorteiraFamilyMap({
     <div className={cx("w-full rounded-2xl border border-line/70 bg-paper/45 p-2 sm:p-3", className)} onMouseLeave={() => onHover?.(null)}>
       <svg
         viewBox={`-360 ${minY} 720 ${vbH}`}
-        className="h-auto w-full select-none"
+        className={cx("h-auto w-full select-none", svgClassName)}
         role="group"
         aria-label={`Anatomia e família de ${term}`}
       >

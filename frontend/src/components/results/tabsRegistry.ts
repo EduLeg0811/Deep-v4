@@ -59,6 +59,11 @@ export const TAB_REGISTRY: Record<Tab, TabDeclaration> = {
     intro: { title: "Base da pesquisa", text: "Os trechos literais que a IA leu para redigir a Compreensão e as seções, escolhidos pelo poder explicativo e numerados [T#] como nas citações." },
     modes: ["deep"], citationPolicy: "none", counted: true, step: "canonica",
   },
+  taxonomia: {
+    id: "taxonomia", label: "Taxonomia", group: "bases", order: 7, tone: "teal",
+    intro: { title: "Taxonomia emergente do tema", text: "Estratificação indutiva da Base Canônica em blocos reais de afinidade de conteúdo, com critério de fronteira, síntese referenciada [T#], subgrupos para blocos densos e Aportes Singulares." },
+    modes: ["deep"], citationPolicy: "bank", counted: true, step: "taxonomia",
+  },
   formas: {
     id: "formas", label: "Formas", group: "termo", order: 1, tone: "indigo",
     intro: { title: "Formas, família e vizinhanças", text: "As grafias e formas que o corpus usa para o conceito, os termos que aparecem com ele nos mesmos parágrafos bem acima do acaso e a família da palavra: o radical e os parentes de forma (prefixados, derivados, locuções), com a origem e onde cada um aparece nas obras." },

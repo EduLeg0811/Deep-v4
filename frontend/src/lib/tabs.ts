@@ -4,7 +4,7 @@
  *  (blocos)»; a Compreensão é a dos blocos, e as Interrelações saem com o Ajuste das Relações Interdisciplinares. */
 import type { Settings } from "./types";
 
-export type ChoiceTab = "mapa" | "caderno" | "neo" | "terminologia" | "verbetes" | "pensatas" | "grafo";
+export type ChoiceTab = "mapa" | "caderno" | "neo" | "terminologia" | "verbetes" | "pensatas" | "grafo" | "taxonomia";
 
 export const ESSENTIAL_TABS: { id: string; label: string }[] = [
   { id: "geral", label: "Visão geral" }, { id: "lexica", label: "Busca léxica" },
@@ -21,6 +21,7 @@ export const CHOICE_TABS: { id: ChoiceTab; label: string; hint: string }[] = [
   { id: "verbetes", label: "Verbetes", hint: "vitrine de verbetes sugeridos" },
   { id: "pensatas", label: "Pensatas", hint: "vitrine de pensatas" },
   { id: "grafo", label: "Grafos", hint: "grafo relacional em segundo plano" },
+  { id: "taxonomia", label: "Taxonomia", hint: "estratificação temática emergente da Base Canônica (Deep Research)" },
 ];
 
 /** Os cards da aba Compreensão que se escolhem nos Ajustes (backend arranjos.CARDS, menos os

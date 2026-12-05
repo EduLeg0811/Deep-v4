@@ -19,7 +19,68 @@ from .textutil import norm
 log = logging.getLogger("deepresearch.showcase")
 
 EC, LO = "ec", "lo"
-RATE_MIN = 0.5  # nota mínima (0–1): «relacionado ao conceito» para cima
+RATE_MIN = 0.5  # nota mínima (0–1): «afim ao tema» para cima
+
+# Pergunta própria de afinidade temática para Vitrines (Verbetes e Pensatas): diferente de EXPLAIN_Q (feita para
+# parágrafos extensos da Base Canônica), reconhece o valor de aforismos curtos do Léxico de Ortopensatas e de
+# verbetes correlatos da Enciclopédia sem deixar passar falsos vizinhos (outro assunto / mera semelhança gráfica).
+SHOWCASE_Q = (
+    "Quanto este verbete ou pensata tem AFINIDADE TEMÁTICA REAL com o conceito «{term}» — tratando diretamente "
+    "do conceito, de um derivado/variante dele (ex.: auto-, -logia, -ista), ou de um tema estreitamente ligado ao "
+    "seu campo conceitual? Dê nota mínima (1) se for outro assunto ou mera semelhança de palavra/radical."
+)
+SHOWCASE_LEVELS: list[dict[str, str]] = [
+    {"label": "1", "description": "outro assunto, sem relação real com o conceito (ou mero falso cognato)"},
+    {"label": "2", "description": "relação remota ou menção apenas tangencial"},
+    {"label": "3", "description": "afim ao campo conceitual ou aplica o conceito em tema correlato"},
+    {"label": "4", "description": "trata diretamente do conceito, de um derivado dele ou de relação central"},
+    {"label": "5", "description": "central ou homônimo ao próprio conceito"},
+]
+
+
+def score_candidates(
+    entries: list[dict[str, Any]],
+    term: str,
+    source: str,
+    rate_input: str,
+    *,
+    index: str | None = None,
+    max_candidates: int = 48,
+) -> list[dict[str, Any]]:
+    """Filtra pela obra/divisão, deduplica e avalia candidatos de Vitrine com `SHOWCASE_Q` + `SHOWCASE_LEVELS`
+    (afinidade temática real), operando sobre cópias rasas para nunca alterar as notas da Base Canônica."""
+    from . import funnel
+
+    ids = EC_INDEXES if source == EC else {source}
+    deduped: list[dict[str, Any]] = []
+    seen_keys: set[str] = set()
+    for e in entries:
+        if str(e.get("indexId") or "").lower() not in ids:
+            continue
+        it = e.get("item") or {}
+        row_obj = _row(it)
+        if source == EC and index and not in_division(row_obj, index):
+            continue
+        k = _key(row_obj, source)
+        if k not in seen_keys:
+            seen_keys.add(k)
+            deduped.append({**e, "item": {**it}})
+            if len(deduped) >= max_candidates:
+                break
+    if deduped and rate_input:
+        notes = funnel.rate_and_tag(
+            rate_input,
+            SHOWCASE_Q.format(term=term),
+            [str(e["item"].get("text") or "") for e in deduped],
+            aspects=False,
+            levels=SHOWCASE_LEVELS,
+        )
+        if notes:
+            funnel.apply([e["item"] for e in deduped], notes)
+            for e in deduped:
+                if e["item"].get("relevance") is not None:
+                    e["rate"] = e["item"]["relevance"]
+    return deduped
 
 _DATE_PREFIX = re.compile(r"^\s*\*\*\d{1,2}/\d{1,2}/\d{4}\*\*\s*:\s*")
 _DEFIN_PREFIX = re.compile(r"^\s*\*\*Definologia\.?\*\*\s*\.?\s*", re.I)

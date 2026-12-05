@@ -14,7 +14,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
-from . import arranjos, bases, conferencia, bloco, cards as cards_mod, durations, glossary, interpret, orchestrator, planejador, rare, blocos_run, schema
+from . import arranjos, bases, conferencia, bloco, cards as cards_mod, durations, glossary, interpret, orchestrator, planejador, rare, blocos_run, schema, taxonomia
 from .prompts import MODULE_ORDER
 from . import mainserver as ms
 from .citations import CitationBank
@@ -233,6 +233,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
             self.finish_multi()
         else:
             self.dossie_and_modules()
+        self.start_taxonomia()
         self.collect_semantic()
         self.collect_thesaurus()
         self.handoffs.close(bases.ENTRADA)  # conceito sem base (erro): as vitrines seguem sem a base de entrada dele
@@ -248,6 +249,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         if self.parts:
             self.tables_job()
         self.focus_job()  # o Foco da pesquisa: uma síntese sobre os blocos (1.6.003)
+        self.collect_taxonomia()
         if self.blocos_futures:
             cheios = sum(1 for bs in (self.r.get("blocos") or {}).values() for b in bs.values()
                          if b.get("itens") or b.get("markdown"))
@@ -318,6 +320,66 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.r["warnings"] = self.warnings.list()
         self.job.check()
 
+
+    def start_taxonomia(self) -> None:
+        """Estratificação temática emergente da Base Canônica (aba «Taxonomia», opcional no Deep Research)."""
+        self.tax_future = None
+        if self.corpus_only or not cards_mod.tab_on("taxonomia", self.st):
+            return
+        canon_items: list[dict[str, Any]] = []
+        seen_ids: set[str] = set()
+        for _, concept in schema.conceitos(self.r, self.term):
+            for it in (concept.get("canon") or {}).get("items") or []:
+                cid = str(it.get("id") or "")
+                if cid and cid not in seen_ids:
+                    seen_ids.add(cid)
+                    canon_items.append(it)
+        for it in ((self.r.get("relation") or {}).get("canon") or {}).get("items") or []:
+            cid = str(it.get("id") or "")
+            if cid and cid not in seen_ids:
+                seen_ids.add(cid)
+                canon_items.append(it)
+        if not canon_items:
+            self.job.step("taxonomia", "skipped", "Sem Base Canônica para estratificar")
+            return
+        self.job.step("taxonomia", "running", f"Estratificando {len(canon_items)} trechos da Base Canônica…")
+        sense = ""
+        try:
+            sense = self.sense_ready()
+        except Exception:  # noqa: BLE001
+            pass
+        self.tax_future = self.pool.submit(
+            cards_mod.execute,
+            self,
+            "taxonomia",
+            lambda: taxonomia.build(
+                self.term,
+                canon_items,
+                sense,
+                self.st,
+                trace=self.tagged("taxonomia"),
+                cache=_cache_mode(self.st),
+            ),
+        )
+
+    def collect_taxonomia(self) -> None:
+        fut = getattr(self, "tax_future", None)
+        if fut is None:
+            return
+        try:
+            res = fut.result()
+            self.r["taxonomia"] = res
+            g_n = len(res.get("grupos") or [])
+            s_n = len(res.get("singulares") or [])
+            detail = (
+                f"{g_n} {'bloco' if g_n == 1 else 'blocos'}"
+                + (f" · {s_n} {'aporte singular' if s_n == 1 else 'aportes singulares'}" if s_n else "")
+            ) if g_n or s_n else (res.get("note") or "Sem blocos extraídos")
+            self.job.step("taxonomia", "done", detail)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Taxonomia falhou para %r", self.term, exc_info=True)
+            self.r["taxonomia"] = {"term": self.term, "totalItems": 0, "criterioGeral": "", "grupos": [], "singulares": [], "error": str(exc)[:300]}
+            self.job.step("taxonomia", "error", str(exc)[:200])
 
     # -- orquestração ------------------------------------------------------------
     def orchestrate(self) -> dict[str, Any]:

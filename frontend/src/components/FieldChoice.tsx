@@ -383,8 +383,8 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, fam
       aiError={f.aiError} onRetryAi={f.retryAi} above={above} sense={sense} familyMax={familyMax}
       hover={hover} onHover={setHover} total={fieldTotals(f.words, f.off, f.thes?.docs, step, familyMax)}
       figure={
-        <div className="flex w-full flex-col items-center gap-3">
-          <div role="tablist" aria-label="Visualização do campo" className="inline-flex rounded-full border border-line bg-surface p-0.5 text-[11.5px]">
+        <div className="flex h-full w-full flex-col items-center justify-center gap-3">
+          <div role="tablist" aria-label="Visualização do campo" className="inline-flex shrink-0 rounded-full border border-line bg-surface p-0.5 text-[11.5px]">
             <button
               type="button"
               role="tab"
@@ -413,11 +413,13 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, fam
           {diagram === "orbits" ? (
             <OrbitFigure term={term} words={semanticWords} step={step} off={f.off} onToggle={f.toggle}
               loading={!f.thes} loadingSyn={checking && (!!f.acep || !!f.appliedUserSense)} famCap={familyMax}
-              semanticTwoRings hover={hover} onHover={setHover} />
+              semanticTwoRings hover={hover} onHover={setHover}
+              className="w-full max-w-full max-h-[calc(100dvh-16.5rem)] object-contain lg:w-[50vw]" />
           ) : (
             <PorteiraFamilyMap term={term} root={f.root} words={semanticWords} step={step} off={f.off} onToggle={f.toggle}
               loading={!f.thes} loadingSyn={checking && (!!f.acep || !!f.appliedUserSense)}
-              hover={hover} onHover={setHover} />
+              hover={hover} onHover={setHover}
+              svgClassName="max-h-[calc(100dvh-18rem)] w-full" />
           )}
         </div>
       } />
@@ -438,8 +440,8 @@ export function PorteiraShell({ heading, label, onCancel, children }: { heading:
         ["--prose-lh" as string]: display.lineHeight,
         ["--prose-pgap" as string]: display.paraSpacing,
       }}
-      className={cx("mx-auto flex min-h-full w-full flex-col items-center justify-center px-4 pt-14 pb-8 outline-none transition-[max-width] duration-300 sm:px-8 sm:pb-14", display.widthClass)}>
-      <h1 className="mb-6 text-center font-serif text-[1.75rem] leading-tight font-medium tracking-tight sm:mb-8 sm:text-[2rem]">{heading}</h1>
+      className={cx("mx-auto flex min-h-full w-full flex-col items-center px-4 pt-12 pb-3 outline-none transition-[max-width] duration-300 sm:px-8 sm:pb-4", display.widthClass)}>
+      <h1 className="mb-4 shrink-0 text-center font-serif text-[1.75rem] leading-tight font-medium tracking-tight sm:mb-5 sm:text-[2rem]">{heading}</h1>
       <PorteiraCancel.Provider value={onCancel}>{children}</PorteiraCancel.Provider>
     </motion.div>
   );

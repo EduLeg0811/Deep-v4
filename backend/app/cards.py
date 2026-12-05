@@ -112,6 +112,8 @@ _LIST: list[Card] = [
     Card("busca_expandida", "expandida", "Busca expandida", "visualizacao", "entrada", "tela"),
     Card("busca_semantica", "semantica", "Busca semântica", "visualizacao", "entrada", "tela", por_conceito=False),
     Card("canonica", "base", "Base canônica", "visualizacao", "canonica", "tela"),
+    Card("taxonomia", "taxonomia", "Taxonomia", "conteudo", "canonica", "taxonomia",
+         conferencias=("citacoes",), por_conceito=False),
     Card("grafo", "grafo", "Grafo", "visualizacao", "canonica", "graph", por_conceito=False, ajuste="graphPrefetch"),
     Card("vitrine_verbetes", "verbetes", "Verbetes sugeridos", "apoio", "apoio", "showcase", por_conceito=False,
          ajuste="showcaseTotal"),
@@ -140,6 +142,7 @@ _APRESENTACAO: dict[str, dict[str, str]] = {
     "tabelas_comparativas": {"resumo": "Coteja os conceitos em 3 a 5 tabelas comparativas (natureza, características, contextos…), só com a compreensão de cada conceito e os trechos da relação, citando [T#] em cada célula."},
     "foco": {"resumo": "Responde ao foco da pesquisa (área, contexto ou pergunta): uma síntese e uma resposta por pergunta, só com os trechos; pergunta sem base recebe «Os trechos não respondem a esta pergunta»."},
     "orquestracao": {"resumo": "O diretor (IA) lê a consulta e a tabela de regras e decide o que cada aba estuda: os termos, o objetivo, as perguntas e as lentes dos blocos."},
+    "taxonomia": {"tom": "teal", "icone": "Network", "resumo": "Estratificação temática emergente da Base Canônica: descobre os blocos reais de conteúdo do tema, classifica cada trecho pela Decisions API (com subgrupos para blocos densos) e reúne os achados únicos em Aportes Singulares [T#]."},
 }
 _LIST = [replace(c, **_APRESENTACAO.get(c.key, {})) for c in _LIST]
 CARDS: dict[str, Card] = {c.key: c for c in _LIST}
@@ -208,7 +211,7 @@ def reads_of(key: str, cite_fallback: bool = False) -> str:
 # vários conceitos (o par no corpus).
 ABAS_SEMPRE = ("geral", "lexica", "expandida", "semantica", "base", "formas", "relatorio", "compreensao")
 RELACAO_SEMPRE = ("relacao", "tabelas_comparativas")  # o eixo da consulta «A e B»
-ABAS_ESCOLHA = ("mapa", "caderno", "neo", "terminologia", "verbetes", "pensatas", "grafo")
+ABAS_ESCOLHA = ("mapa", "caderno", "neo", "terminologia", "verbetes", "pensatas", "grafo", "taxonomia")
 
 
 def tab_on(aba: str, st: dict[str, Any]) -> bool:

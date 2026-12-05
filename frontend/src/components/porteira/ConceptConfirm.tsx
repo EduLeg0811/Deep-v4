@@ -170,11 +170,11 @@ export function ConceptConfirm({ term, termDocs, definition, words, semanticGrou
   const idea = step === "amplo";
   const link = { hover, onHover };
   return (
-    <div className="flex w-full flex-col items-center">
+    <div className="flex w-full flex-1 flex-col items-center">
       {above}
-      <div className="grid w-full items-start justify-center gap-x-10 gap-y-6 lg:grid-cols-[minmax(320px,440px)_minmax(0,min(640px,74vh))] xl:grid-cols-[minmax(360px,480px)_minmax(0,min(640px,74vh))] xl:gap-x-12">
-        {/* o resumo */}
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className="grid w-full flex-1 items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(300px,420px)_minmax(0,1fr)] xl:grid-cols-[minmax(340px,450px)_minmax(0,1fr)] xl:gap-x-10">
+        {/* o resumo: em telas largas, rola internamente para manter a barra do rodapé («Pesquisar») sempre visível */}
+        <div className="flex min-w-0 flex-col gap-4 lg:max-h-[calc(100dvh-13.5rem)] lg:overflow-y-auto lg:pr-1">
           <div className="flex flex-col items-start gap-3">
             <p className="max-w-full font-serif text-[2rem] leading-tight wrap-anywhere italic">{term}</p>
             {definition && (
@@ -292,13 +292,13 @@ export function ConceptConfirm({ term, termDocs, definition, words, semanticGrou
           )}
         </div>
 
-        {/* a figura das órbitas: limitada à altura útil da janela para nunca extravasar em telas largas */}
-        <div className="mx-auto flex w-full max-w-[min(640px,74vh)] min-w-0 flex-col items-center lg:sticky lg:top-6">
+        {/* os gráficos (Órbitas / Anatomia): crescem com a largura disponível até o limite vertical acima do rodapé */}
+        <div className="flex w-full min-w-0 flex-col items-center justify-center lg:h-[calc(100dvh-13.5rem)] lg:max-h-[calc(100dvh-13.5rem)]">
           {figure}
         </div>
       </div>
 
-      <div className="sticky bottom-3 z-10 mt-8 flex w-full items-center justify-end gap-4 rounded-2xl border border-line bg-surface/95 px-4 py-2.5 shadow-[0_8px_24px_-12px_var(--orb-shadow)] backdrop-blur sm:px-5">
+      <div className="sticky bottom-3 z-10 mt-4 flex w-full shrink-0 items-center justify-end gap-4 rounded-2xl border border-line bg-surface/95 px-4 py-2.5 shadow-[0_8px_24px_-12px_var(--orb-shadow)] backdrop-blur sm:px-5">
         {cancel && (
           <button type="button" onClick={cancel} className="text-[13px] text-muted underline decoration-muted/40 underline-offset-2 hover:text-ink">
             Cancelar

@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CitationsProvider } from "../lib/citations";
 import { registerFormDisplay } from "../lib/forms";
 import { NO_SOURCES } from "../lib/config";
-import { BookA, Cog, Compass, Eye, Feather, NotebookPen, RotateCcw, SearchCode, SlidersHorizontal, PieChart, Brain, GitMerge, Hammer, Languages, Layers, LayoutGrid, Lightbulb, Library, Map as MapIcon, Network, Orbit, Scale, Search, Share2, Split, Telescope, UserRound } from "lucide-react";
+import { BookA, Cog, Compass, Eye, Feather, FolderTree, NotebookPen, RotateCcw, SearchCode, SlidersHorizontal, PieChart, Brain, GitMerge, Hammer, Languages, Layers, LayoutGrid, Lightbulb, Library, Map as MapIcon, Network, Orbit, Scale, Search, Share2, Split, Telescope, UserRound } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { fold } from "../lib/text";
 import { MODULE_TONES, toneVars } from "../lib/tones";
@@ -15,6 +15,7 @@ import { ResultsLayout } from "./ViewMode";
 
 import { ErrorBoundary } from "./ErrorBoundary";
 import { DidacticMapView, didacticMapCount } from "./DidacticMapView";
+import { TaxonomiaView, taxonomiaCount } from "./TaxonomiaView";
 import { EntriesShowcase, EntryPane, ThoughtsShowcase } from "./Showcase";
 import { thesaurusCardCount, ThesaurusView } from "./ThesaurusView";
 import { familyCount, useFamily } from "../lib/useFamily";
@@ -301,6 +302,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     { id: "grafo", label: "Grafos", icon: <Orbit size={14} />, tone: "plum", count: typeof graphState === "number" && graphState > 1 ? graphState : undefined },
     // os trechos que a síntese e as seções sobre o conceito leram (pesquisas antigas não a têm)
     ...(canon || running ? [{ id: "base", label: "Canônica", icon: <Layers size={14} />, tone: "olive", count: canon?.items.length } as TabSpec] : []),
+    // estratificação emergente da Base Canônica por afinidade semântica (Deep Research, default=desligado)
+    { id: "taxonomia", label: "Taxonomia", icon: <FolderTree size={14} />, tone: "teal", count: taxonomiaCount(rAll.taxonomia) },
     { id: "relatorio", label: "Relatório", icon: <PieChart size={14} />, tone: "teal" },
     { id: "tec", label: "TEC", icon: <Layers size={14} />, tone: "lav" },
     { id: "caderno", label: "Caderno", icon: <NotebookPen size={14} />, tone: "clay" },
@@ -972,6 +975,16 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                               </Suspense>
                             )}
                           </div>
+                        )}
+
+                        {tab === "taxonomia" && (
+                          <TaxonomiaView
+                            taxonomia={rAll.taxonomia}
+                            canon={rAll.canon ?? canon}
+                            running={running}
+                            disabled={!tabOn("taxonomia", research.settings)}
+                            re={lexRe}
+                          />
                         )}
 
                         {tab === "grafo" && (

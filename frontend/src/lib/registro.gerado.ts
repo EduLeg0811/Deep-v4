@@ -382,6 +382,19 @@ export const REGISTRO: CardRegistro[] = [
     "resumo": ""
   },
   {
+    "key": "taxonomia",
+    "aba": "taxonomia",
+    "titulo": "Taxonomia",
+    "categoria": "conteudo",
+    "le": "canonica",
+    "selecao": "nenhuma",
+    "por_conceito": false,
+    "ajuste": null,
+    "tom": "teal",
+    "icone": "Network",
+    "resumo": "Estratificação temática emergente da Base Canônica: descobre os blocos reais de conteúdo do tema, classifica cada trecho pela Decisions API (com subgrupos para blocos densos) e reúne os achados únicos em Aportes Singulares [T#]."
+  },
+  {
     "key": "grafo",
     "aba": "grafo",
     "titulo": "Grafo",

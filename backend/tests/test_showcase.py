@@ -120,9 +120,9 @@ def test_vitrine_modo_canonico_passa_corte_e_modo_independente_usa_semantica_vet
         def install(self, mp):
             super().install(mp)
             mp.setattr(pipeline.ms, "semantic_overview", lambda term, limit, min_score, use_rag=True,
-                       context_model=None, context_effort=None, source_ids=None, exclude_lexical=True:
+                       context_model=None, context_effort=None, source_ids=None, exclude_lexical=True, vector=None:
                        calls.append({"term": term, "source_ids": source_ids, "min_score": min_score,
-                                     "use_rag": use_rag, "exclude_lexical": exclude_lexical}) or {"groups": []})
+                                     "use_rag": use_rag, "exclude_lexical": exclude_lexical, "vector": vector}) or {"groups": []})
 
     seen_canon = {}
     monkeypatch.setattr(run_side, "suggested_entries",
@@ -148,6 +148,29 @@ def test_vitrine_modo_canonico_passa_corte_e_modo_independente_usa_semantica_vet
                    encMode="authors", sources=["lo"], semanticMinScore=0.55)
     assert job_ind.status == "done", job_ind.error
     assert seen_ind == {"index": "ec_authors"}
-    ind_calls = [c for c in calls if c["use_rag"] and c["exclude_lexical"] is False]
+    ind_calls = [c for c in calls if not c["use_rag"] and c["exclude_lexical"] is False and c["min_score"] == 0.55]
     assert sorted(c["source_ids"] for c in ind_calls) == [["ec"], ["lo"]]
-    assert all(c["min_score"] == 0.55 for c in ind_calls)
+
+
+def test_score_candidates_usa_showcase_q_sem_mutar_base_canonica(monkeypatch):
+    from app import funnel
+
+    seen: dict = {}
+
+    def fake_rate(rate_input, question, texts, *, aspects=True, levels=None, term=""):
+        seen["question"] = question
+        seen["levels"] = levels
+        seen["texts"] = list(texts)
+        return [{"relevance": 0.9, "aspects": {}} for _ in texts]
+
+    monkeypatch.setattr(funnel, "rate_and_tag", fake_rate)
+    orig = {
+        "indexId": "lo",
+        "item": {"row": 1, "title": "Paraprocedenciologia", "text": "A paraprocedência é o megamagistério.", "relevance": 0.43},
+    }
+    scored = showcase.score_candidates([orig], "Paraprocedência", "lo", "Conceito: Paraprocedência")
+    assert len(scored) == 1
+    assert scored[0]["item"]["relevance"] == 0.9
+    assert orig["item"]["relevance"] == 0.43  # nunca muta a nota original da Base Canônica
+    assert "AFINIDADE TEMÁTICA REAL" in seen["question"]
+    assert seen["levels"] == showcase.SHOWCASE_LEVELS

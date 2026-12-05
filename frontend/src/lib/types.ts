@@ -704,6 +704,8 @@ export interface ResearchResult {
   reading?: Reading;
   /** Base canônica: os trechos que a síntese e as seções sobre o conceito leram. */
   canon?: CanonBase;
+  /** Taxonomia emergente da Base Canônica: blocos por afinidade semântica + Aportes Singulares. */
+  taxonomia?: TaxonomiaResult;
   /** 1.5.003: o Sentido que a pesquisa usou e quem o lê (card da Visão geral). */
   sense?: SenseInfo;
   /** Trechos citados [T#] em blocos, seções, relação e tabelas. */
@@ -1104,3 +1106,39 @@ export type {
 
 /** Um conceito como a porteira o confirmou (ADR 0003): a acepção, os termos de apoio e os deixados de fora. */
 export interface ConceptAnswer { termo: string; acepcao?: string; apoio: string[]; fora: string[] }
+
+/** Subdivisão interna de um bloco denso da Taxonomia. */
+export interface TaxonomiaSubgrupo {
+  titulo: string;
+  descricao: string;
+  items: string[];
+}
+
+/** Bloco emergente da Taxonomia da Base Canônica. */
+export interface TaxonomiaGrupo {
+  id: string;
+  titulo: string;
+  criterio: string;
+  sintese: string;
+  items: string[];
+  subgrupos?: TaxonomiaSubgrupo[];
+}
+
+/** Trecho único ou raro preservado em «Aportes Singulares», com microrrótulo individual. */
+export interface TaxonomiaSingular {
+  id: string;
+  rotulo: string;
+  nota: string;
+}
+
+/** Resultado completo da aba Taxonomia (estratificação emergente da Base Canônica). */
+export interface TaxonomiaResult {
+  term: string;
+  totalItems: number;
+  criterioGeral?: string;
+  grupos: TaxonomiaGrupo[];
+  singulares: TaxonomiaSingular[];
+  note?: string;
+  error?: string;
+  ms?: number;
+}

@@ -27,7 +27,7 @@ from .storage import replace_atomic  # noqa: F401 — mantido para compatibilida
 # o termo de cada pedido: todo em maiúsculas, a sigla fica e o resto vai para minúsculas (casing.py)
 Term = Annotated[str, AfterValidator(normalize_term)]
 # as abas que o Ajuste «Abas» marca (cards.ABAS_ESCOLHA)
-Aba = Literal["mapa", "caderno", "neo", "terminologia", "verbetes", "pensatas", "grafo"]
+Aba = Literal["mapa", "caderno", "neo", "terminologia", "verbetes", "pensatas", "grafo", "taxonomia"]
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s:%(message)s")
 log = logging.getLogger("deepresearch")

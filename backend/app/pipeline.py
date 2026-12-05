@@ -44,6 +44,7 @@ STEPS = [
     ("definologia", "Definologia na Enciclopédia"),
     ("lexica", "Busca léxica no corpus"),
     ("canonica", "Base canônica"),
+    ("taxonomia", "Taxonomia da Base Canônica"),
     ("modulos", "Seções"),
     ("blocos", "Blocos"),  # 1.6.016: antes «Compreensão»; 1.6.000: a ficha, os lotes, a conferência e a síntese (blocos_run.py)
     ("semantica", "Busca semântica"),
@@ -62,7 +63,7 @@ def unused_steps(st: dict[str, Any]) -> dict[str, str]:
     if kind == "lexical":
         out["semantica"] = "tipo de pesquisa léxica"
     if st.get("researchMode") == "corpus":
-        out.update(dict.fromkeys(("definologia", "canonica", "modulos", "blocos", "tesauro", "neologia", "grafo"), "modo Busca Corpus"))
+        out.update(dict.fromkeys(("definologia", "canonica", "taxonomia", "modulos", "blocos", "tesauro", "neologia", "grafo"), "modo Busca Corpus"))
         if kind == "semantic":
             out["lexica"] = "tipo de pesquisa semântica"
     # na semântica a léxica ainda corre, sem lista: a base canônica lê os parágrafos com o termo (research.read_lex)
@@ -82,6 +83,8 @@ def unused_steps(st: dict[str, Any]) -> dict[str, str]:
         out["vitrines"] = focus
     if not cards_mod.tab_on("neo", st):
         out["neologia"] = focus
+    if not cards_mod.tab_on("taxonomia", st):
+        out["taxonomia"] = focus
     return out
 
 

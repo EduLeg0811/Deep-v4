@@ -15,7 +15,7 @@ from .prompts import MODULES
 from .rerank import sense_input
 from .run_common import (_Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, PENSATAS_POOL, REL_TERMS, REL_WAIT,
                          SEM_POOL_MAX, SEMANTIC_TYPICAL_MS, SHOWCASE_TYPICAL_MS, log)
-from .showcase import selected_thoughts, semantic_entries, suggested_entries
+from .showcase import score_candidates, selected_thoughts, semantic_entries, suggested_entries
 from .encyclopedia import EC, EC_AUTHORS, EC_WV, ec_index, mode_index
 from .steps import Cancelled, EXPLAIN_Q, _cache_mode, _semantic_items, _with_rag
 from .textutil import norm, plain
@@ -455,16 +455,30 @@ class SideSteps:
         self.job.estimate("vitrines", 0.0, self.show_typical)
         terms = list(self.parts or [self.term])
 
-        def run_canon(key: str, fn, n: int, **extra: Any) -> list[dict[str, Any]]:
+        def run_canon(key: str, fn, source_id: str, n: int, **extra: Any) -> list[dict[str, Any]]:
             found = self.found_of(terms)
             self.show_ready = max(self.show_ready, time.perf_counter())  # a duração aprendida conta daqui, sem a espera
-            return cards_mod.execute(self, key, lambda: fn(found, n, min_rate=cut, **extra))
+
+            def work() -> list[dict[str, Any]]:
+                rate_in = self.focused(self.sense_ready())
+                scored = score_candidates(
+                    found,
+                    self.term,
+                    source_id,
+                    rate_in,
+                    index=extra.get("index"),
+                    max_candidates=max(36, n * 2),
+                )
+                return fn(scored, n, min_rate=cut, **extra)
+
+            return cards_mod.execute(self, key, work)
 
         def run_independent(key: str, fn, source_id: str, n: int, **extra: Any) -> list[dict[str, Any]]:
             def work() -> list[dict[str, Any]]:
                 query = self.tab("semantica").get("consulta") or self.term
+                target_div = extra.get("index") or source_id
                 # Ao filtrar uma divisão da EC (wv ou autores) a partir do índice inteiro, pede margem extra.
-                limit = min(SEM_POOL_MAX, max(40, n * 3 if extra.get("index") in (EC_WV, EC_AUTHORS) else n * 2))
+                limit = min(SEM_POOL_MAX, max(40, n * 3 if target_div in (EC_WV, EC_AUTHORS) else n * 2))
                 want_gl = not self.corpus_only or bool(self.st.get("semanticGlossaryContext", DEFAULTS["semanticGlossaryContext"]))
                 spec = self._semantic_spec(query, include_glossary=want_gl)
                 sem_kw: dict[str, Any] = {"source_ids": [source_id], "exclude_lexical": False}
@@ -479,20 +493,44 @@ class SideSteps:
                     None if self.corpus_only else self.st.get("effort") or "low",
                     **sem_kw,
                 )
-                entries = semantic_entries(sem, source_id)
-                rate_in = spec["rateInput"]
-                if entries and rate_in:
-                    notes = funnel.rate_and_tag(
-                        rate_in,
-                        EXPLAIN_Q.format(term=self.term),
-                        [str(e["item"].get("text") or "") for e in entries],
-                        aspects=False,
-                    )
-                    if notes:
-                        funnel.apply([e["item"] for e in entries], notes)
-                        for e in entries:
-                            if e["item"].get("relevance") is not None:
-                                e["rate"] = e["item"]["relevance"]
+                # Pool híbrido (Léxica + Semântica): garante que verbetes da divisão escolhida (ex.: ec_wv) e
+                # pensatas literais do LO com o termo exato nunca fiquem fora da vitrine.
+                lex_entries: list[dict[str, Any]] = []
+                try:
+                    lex_rows = ms.occurrences(self.term, target_div, min(SEM_POOL_MAX, max(20, n * 2)), "bm25").get("results") or []
+                    for row in lex_rows:
+                        md = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+                        lex_entries.append({
+                            "indexId": target_div,
+                            "item": {
+                                "row": row.get("row") or md.get("number"),
+                                "title": str(row.get("title") or md.get("title") or ""),
+                                "text": str(row.get("text") or ""),
+                                "score": float(row.get("score") or 0),
+                                "via": "lexical",
+                                "link": str(row.get("link") or md.get("link") or ""),
+                                "meta": [{"key": k, "label": k, "value": v} for k, v in (
+                                    ("number", md.get("number") or row.get("row")),
+                                    ("numverb", md.get("numverb")),
+                                    ("page", row.get("page") or md.get("page") or md.get("pagina")),
+                                    ("area", md.get("area")),
+                                    ("theme", md.get("theme")),
+                                    ("author", md.get("author")),
+                                    ("date", md.get("date")),
+                                    ("link", row.get("link") or md.get("link")),
+                                ) if v not in (None, "")],
+                            },
+                        })
+                except Exception:  # noqa: BLE001 — sem léxica, segue com a semântica
+                    pass
+                entries = score_candidates(
+                    [*lex_entries, *semantic_entries(sem, source_id)],
+                    self.term,
+                    source_id,
+                    spec["rateInput"],
+                    index=extra.get("index"),
+                    max_candidates=max(36, n * 2),
+                )
                 return fn(entries, n, min_rate=cut, **extra)
 
             return cards_mod.execute(self, key, work)
@@ -516,8 +554,8 @@ class SideSteps:
         else:
             # os verbetes seguem a divisão da Enciclopédia escolhida nas obras (só Waldo Vieira, só os demais autores)
             self.show_futures = {
-                "verbetes": self.pool.submit(run_canon, "vitrine_verbetes", suggested_entries, self.show_n * 3, index=ec_index(self.selected)),
-                "pensatas": self.pool.submit(run_canon, "vitrine_pensatas", selected_thoughts, max(self.show_n * 3, PENSATAS_POOL)),
+                "verbetes": self.pool.submit(run_canon, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3, index=ec_index(self.selected)),
+                "pensatas": self.pool.submit(run_canon, "vitrine_pensatas", selected_thoughts, "lo", max(self.show_n * 3, PENSATAS_POOL)),
             }
         for fut in self.show_futures.values():  # vale a que terminar por último
             fut.add_done_callback(self.showcase_finished)

@@ -8,7 +8,7 @@ import type { Tab } from "./shared";
 const ALL: Record<Tab, true> = {
   geral: true, porteira: true, mapa: true, sintese: true, tipos_limites: true, funcionamento: true, manifestacao: true, consciencia: true,
   pratica: true, valores: true, campos_blocos: true, dimensoes: true, interrelacoes: true, terminologia: true, neo: true, lexica: true,
-  expandida: true, semantica: true, base: true, formas: true, verbetes: true, pensatas: true, grafo: true,
+  expandida: true, semantica: true, base: true, taxonomia: true, formas: true, verbetes: true, pensatas: true, grafo: true,
   tec: true, relatorio: true, caderno: true,
 };
 
