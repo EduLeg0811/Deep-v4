@@ -1,17 +1,28 @@
-import { ChevronDown, ChevronRight, FolderTree, Layers, Sparkles } from "lucide-react";
-import { useMemo, useState } from "react";
-import { CiteChip, citeNum, CiteText, useCitationsMap } from "../lib/citations";
+import { ArrowRight, FolderTree, Layers, Sparkles } from "lucide-react";
+import { useMemo } from "react";
+import { CiteChip, citeNum, CiteText, splitCites, useCitationsMap } from "../lib/citations";
+import { sourceAbbr } from "../lib/config";
 import { InlineCorpus } from "../lib/text";
-import { toneVars, type Tone } from "../lib/tones";
-import type { CanonBase, CanonItem, Citation, TaxonomiaGrupo, TaxonomiaResult, TaxonomiaSingular } from "../lib/types";
+import { sourceTone, toneVars, type Tone } from "../lib/tones";
+import type {
+  CanonBase,
+  CanonItem,
+  Citation,
+  TaxonomiaGrupo,
+  TaxonomiaItemNote,
+  TaxonomiaResult,
+  TaxonomiaSingular,
+} from "../lib/types";
 import { Skeleton } from "./results/shared";
-import { cx, InfoTip, Pill, ToneCard } from "./ui";
+import type { SubTabSpec } from "./results/TabBar";
+import { InfoTip, Pill, ToneCard } from "./ui";
 
-const BLOCK_TONES: Tone[] = ["teal", "sky", "indigo", "lav", "olive", "sage", "clay", "plum"];
+export const TAXONOMIA_BLOCK_TONES: Tone[] = ["teal", "sky", "indigo", "lav", "olive", "sage", "clay", "plum"];
 
 type PassageData = {
   id: string;
   source: string;
+  indexId?: string;
   title?: string;
   page?: string;
   text: string;
@@ -24,6 +35,12 @@ function fmtPct(n: number, total: number): string {
   return `${Math.round((n / total) * 100)}%`;
 }
 
+/** Garante epígrafe limpa terminada exatamente em um ponto final. */
+function formatEpigraph(raw?: string): string {
+  const clean = (raw ?? "").trim().replace(/[.:;\-\s]+$/, "");
+  return clean ? `${clean}.` : "";
+}
+
 function resolvePassage(
   id: string,
   canonById: Map<string, CanonItem>,
@@ -34,6 +51,7 @@ function resolvePassage(
     return {
       id: c.id,
       source: c.source,
+      indexId: c.indexId,
       title: c.title,
       page: c.page,
       text: c.text,
@@ -46,6 +64,7 @@ function resolvePassage(
     return {
       id: cit.id,
       source: cit.source,
+      indexId: cit.indexId,
       title: cit.title,
       page: cit.page,
       text: cit.text,
@@ -54,204 +73,73 @@ function resolvePassage(
   return null;
 }
 
-function PassageRow({
-  id,
-  passage,
-  re,
-}: {
-  id: string;
-  passage: PassageData | null;
-  re?: RegExp | null;
-}) {
-  return (
-    <div className="rounded-lg border border-line/80 bg-surface/60 px-3 py-2.5 text-[13px] leading-relaxed">
-      <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-muted">
-        <CiteChip id={id} />
-        {passage ? (
-          <>
-            <span className="font-medium text-ink-soft">{passage.source}</span>
-            {passage.title && <span>· {passage.title}</span>}
-            {passage.page && <span>· p. {passage.page}</span>}
-            {passage.score != null && (
-              <span className="ml-auto tabular-nums text-[11px] text-muted">
-                nota {passage.score.toFixed(1).replace(".", ",")}
-              </span>
-            )}
-          </>
-        ) : (
-          <span>Trecho {citeNum(id)}</span>
-        )}
-      </div>
-      {passage ? (
-        <p className="text-ink-soft">
-          <InlineCorpus text={passage.text} re={re} />
-        </p>
-      ) : (
-        <p className="text-[12px] italic text-muted">Texto original indisponível nesta visualização.</p>
-      )}
-    </div>
-  );
+function stableSourceIdx(key: string): number {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
+  return Math.abs(h);
 }
 
-function GrupoCard({
-  grupo,
-  tone,
-  total,
-  canonById,
-  citeMap,
-  re,
-}: {
-  grupo: TaxonomiaGrupo;
-  tone: Tone;
-  total: number;
-  canonById: Map<string, CanonItem>;
-  citeMap: Map<string, Citation>;
-  re?: RegExp | null;
-}) {
-  const [openPassages, setOpenPassages] = useState(false);
-  const count = grupo.items.length;
-
-  return (
-    <div id={`tax-grupo-${grupo.id}`} className="scroll-mt-20">
-      <ToneCard
-        tone={tone}
-        icon={<Layers size={15} />}
-        title={grupo.titulo}
-        aside={
-          <span className="flex items-center gap-1.5 text-[11.5px] tabular-nums text-muted">
-            <Pill tone={tone}>
-              {count} {count === 1 ? "trecho" : "trechos"} · {fmtPct(count, total)}
-            </Pill>
-          </span>
+function resolveSourcesForItem(
+  id: string,
+  sintese: string | undefined,
+  canonById: Map<string, CanonItem>,
+  citeMap: Map<string, Citation>,
+  sourceIndex?: Map<string, number>,
+): { key: string; abbr: string; label: string; tone: Tone }[] {
+  const ids = [id];
+  if (sintese) {
+    for (const part of splitCites(sintese)) {
+      if (Array.isArray(part)) {
+        for (const cid of part) {
+          if (!ids.includes(cid)) ids.push(cid);
         }
-      >
-        <div className="space-y-3">
-          {/* Critério de fronteira */}
-          {grupo.criterio && (
-            <p className="rounded-lg bg-[var(--tone-bg)] px-3 py-2 text-[12.5px] leading-snug text-[var(--tone-fg)]">
-              <span className="font-semibold">Critério de fronteira:</span> {grupo.criterio}
-            </p>
-          )}
-
-          {/* Síntese citando [T#] */}
-          {grupo.sintese && (
-            <p className="text-[14px] leading-relaxed text-ink">
-              <CiteText text={grupo.sintese} />
-            </p>
-          )}
-
-          {/* Subgrupos internos para blocos densos */}
-          {!!grupo.subgrupos?.length && (
-            <div className="space-y-2 pt-1">
-              <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                Subdivisões internas ({grupo.subgrupos.length})
-              </p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {grupo.subgrupos.map((sg, idx) => (
-                  <div
-                    key={`${sg.titulo}-${idx}`}
-                    className="rounded-xl border border-[var(--tone-bd)] bg-[var(--tone-bg)]/45 px-3 py-2.5"
-                  >
-                    <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="text-[13px] font-semibold text-ink">{sg.titulo}</span>
-                      <span className="text-[11px] tabular-nums text-muted">
-                        {sg.items.length} {sg.items.length === 1 ? "trecho" : "trechos"}
-                      </span>
-                    </div>
-                    {sg.descricao && (
-                      <p className="mb-1.5 text-[12.5px] leading-snug text-ink-soft">
-                        <CiteText text={sg.descricao} />
-                      </p>
-                    )}
-                    {!!sg.items.length && (
-                      <div className="flex flex-wrap items-center gap-1">
-                        {sg.items.map((id) => (
-                          <CiteChip key={id} id={id} />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Trechos originais expansíveis */}
-          {count > 0 && (
-            <div className="border-t border-line/70 pt-2.5">
-              <button
-                type="button"
-                onClick={() => setOpenPassages((v) => !v)}
-                aria-expanded={openPassages}
-                className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--tone)] hover:underline"
-              >
-                {openPassages ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                {openPassages ? "Ocultar" : "Ver"} {count} {count === 1 ? "trecho original" : "trechos originais"}
-              </button>
-              {openPassages && (
-                <div className="mt-2.5 space-y-2">
-                  {grupo.items.map((id) => (
-                    <PassageRow
-                      key={id}
-                      id={id}
-                      passage={resolvePassage(id, canonById, citeMap)}
-                      re={re}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </ToneCard>
-    </div>
-  );
+      }
+    }
+  }
+  const out: { key: string; abbr: string; label: string; tone: Tone }[] = [];
+  const seen = new Set<string>();
+  for (const cid of ids) {
+    const p = resolvePassage(cid, canonById, citeMap);
+    if (!p) continue;
+    const key = (p.indexId || p.source || "").toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const abbr = p.indexId ? sourceAbbr(p.indexId, p.source) : p.source;
+    const idx = p.indexId && sourceIndex?.has(p.indexId)
+      ? sourceIndex.get(p.indexId)!
+      : stableSourceIdx(key);
+    out.push({ key, abbr, label: p.source || abbr, tone: sourceTone(idx) });
+  }
+  return out;
 }
 
-function SingularRow({
-  item,
-  passage,
-  re,
-}: {
-  item: TaxonomiaSingular;
-  passage: PassageData | null;
-  re?: RegExp | null;
-}) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="rounded-xl border border-[var(--tone-amber-bd)] bg-surface/75 px-3.5 py-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Pill tone="amber">{item.rotulo}</Pill>
-        <CiteChip id={item.id} />
-        {passage && (
-          <span className="text-[11.5px] text-muted">
-            {passage.source}
-            {passage.title ? ` · ${passage.title}` : ""}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className="ml-auto flex items-center gap-1 text-[11.5px] font-medium text-[var(--tone-amber-fg)] hover:underline"
-        >
-          {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          {open ? "Ocultar trecho" : "Ler trecho"}
-        </button>
-      </div>
-      {item.nota && (
-        <p className="mt-1.5 text-[13px] leading-snug text-ink-soft">
-          <CiteText text={item.nota} />
-        </p>
-      )}
-      {open && passage && (
-        <div className="mt-2 rounded-lg border border-line/80 bg-surface px-3 py-2 text-[12.5px] leading-relaxed text-ink-soft">
-          <InlineCorpus text={passage.text} re={re} />
-        </div>
-      )}
-    </div>
-  );
+/** Monta a lista de sub-abas dinâmicas da 2ª linha do TabBar quando a aba Taxonomia está ativa. */
+export function taxonomiaSubTabs(tax?: TaxonomiaResult): SubTabSpec[] {
+  if (!tax || tax.error) return [];
+  const grupos = tax.grupos ?? [];
+  const singulares = tax.singulares ?? [];
+  if (!grupos.length && !singulares.length) return [];
+  const total = tax.totalItems || (grupos.reduce((s, g) => s + g.items.length, 0) + singulares.length);
+  const out: SubTabSpec[] = [
+    { id: "mapa", label: "Mapa", icon: <FolderTree size={14} />, tone: "teal", count: total },
+    ...grupos.map((g, i): SubTabSpec => ({
+      id: g.id,
+      label: g.titulo,
+      icon: <Layers size={14} />,
+      tone: TAXONOMIA_BLOCK_TONES[i % TAXONOMIA_BLOCK_TONES.length],
+      count: g.items.length,
+    })),
+  ];
+  if (singulares.length > 0) {
+    out.push({
+      id: "singulares",
+      label: "Aportes Singulares",
+      icon: <Sparkles size={14} />,
+      tone: "amber",
+      count: singulares.length,
+    });
+  }
+  return out;
 }
 
 export function taxonomiaCount(tax?: TaxonomiaResult): number | undefined {
@@ -260,18 +148,272 @@ export function taxonomiaCount(tax?: TaxonomiaResult): number | undefined {
   return n > 0 ? n : undefined;
 }
 
+/** Linha de item referenciado [T#]: **Epígrafe.** Frase sintética + chip [T#] e pills das fontes no canto direito. */
+function EpigraphItemRow({
+  id,
+  epigrafe,
+  sintese,
+  passage,
+  sources,
+  re,
+}: {
+  id: string;
+  epigrafe?: string;
+  sintese?: string;
+  passage: PassageData | null;
+  sources: { key: string; abbr: string; label: string; tone: Tone }[];
+  re?: RegExp | null;
+}) {
+  const ep = formatEpigraph(epigrafe || passage?.title || `Trecho ${citeNum(id)}`);
+  const body = sintese?.trim() || "";
+
+  return (
+    <li className="flex items-start justify-between gap-3 rounded-xl border border-line/75 bg-surface/65 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-ink">
+      <div className="min-w-0 flex-1">
+        <strong className="font-semibold text-ink">{ep}</strong>
+        {body ? (
+          <>
+            {" "}
+            <CiteText text={body} />
+          </>
+        ) : passage ? (
+          <>
+            {" "}
+            <span className="text-ink-soft">
+              <InlineCorpus text={passage.text.slice(0, 220) + (passage.text.length > 220 ? "…" : "")} re={re} />
+            </span>
+          </>
+        ) : null}{" "}
+        <span className="inline-flex align-baseline">
+          <CiteChip id={id} />
+        </span>
+      </div>
+      {sources.length > 0 && (
+        <div className="mt-0.5 flex shrink-0 flex-wrap items-center justify-end gap-1">
+          {sources.map((src) => (
+            <span key={src.key} title={src.label}>
+              <Pill tone={src.tone}>{src.abbr}</Pill>
+            </span>
+          ))}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Sub-aba de um bloco emergente: síntese + critério no topo e cada subdivisão interna como um card próprio. */
+function GrupoSubTab({
+  grupo,
+  tone,
+  total,
+  canonById,
+  citeMap,
+  sourceIndex,
+  re,
+}: {
+  grupo: TaxonomiaGrupo;
+  tone: Tone;
+  total: number;
+  canonById: Map<string, CanonItem>;
+  citeMap: Map<string, Citation>;
+  sourceIndex?: Map<string, number>;
+  re?: RegExp | null;
+}) {
+  const count = grupo.items.length;
+  const notes: Record<string, TaxonomiaItemNote> = grupo.itemNotes ?? {};
+  const subgrupos = grupo.subgrupos ?? [];
+
+  // Garante que nenhum trecho [T#] do bloco se perca caso os subgrupos não cubram 100% dos itens
+  const covered = new Set(subgrupos.flatMap((sg) => sg.items));
+  const uncovered = subgrupos.length > 0 ? grupo.items.filter((id) => !covered.has(id)) : [];
+
+  return (
+    <div className="space-y-4">
+      {/* Cabeçalho do bloco: critério de fronteira + síntese */}
+      <ToneCard
+        tone={tone}
+        icon={<Layers size={15} />}
+        title={grupo.titulo}
+        aside={
+          <Pill tone={tone}>
+            {count} {count === 1 ? "trecho" : "trechos"} · {fmtPct(count, total)}
+          </Pill>
+        }
+      >
+        <div className="space-y-2.5">
+          {grupo.criterio && (
+            <p className="rounded-lg bg-[var(--tone-bg)] px-3 py-2 text-[12.5px] leading-snug text-[var(--tone-fg)]">
+              <span className="font-semibold">Critério de fronteira:</span> {grupo.criterio}
+            </p>
+          )}
+          {grupo.sintese && (
+            <p className="text-[14px] leading-relaxed text-ink">
+              <CiteText text={grupo.sintese} />
+            </p>
+          )}
+        </div>
+      </ToneCard>
+
+      {/* Cada subdivisão interna vira um card próprio nesta sub-aba */}
+      {subgrupos.length > 0 ? (
+        <div className="space-y-4">
+          {subgrupos.map((sg, idx) => (
+            <ToneCard
+              key={`${sg.titulo}-${idx}`}
+              tone={tone}
+              icon={<Layers size={14} />}
+              title={sg.titulo}
+              aside={
+                <Pill tone={tone}>
+                  {sg.items.length} {sg.items.length === 1 ? "trecho" : "trechos"}
+                </Pill>
+              }
+            >
+              <div className="space-y-3">
+                {sg.descricao && (
+                  <p className="text-[13px] leading-snug text-muted">
+                    <CiteText text={sg.descricao} />
+                  </p>
+                )}
+                <ul className="space-y-2">
+                  {sg.items.map((id) => (
+                    <EpigraphItemRow
+                      key={id}
+                      id={id}
+                      epigrafe={notes[id]?.epigrafe}
+                      sintese={notes[id]?.sintese}
+                      passage={resolvePassage(id, canonById, citeMap)}
+                      sources={resolveSourcesForItem(id, notes[id]?.sintese, canonById, citeMap, sourceIndex)}
+                      re={re}
+                    />
+                  ))}
+                </ul>
+              </div>
+            </ToneCard>
+          ))}
+
+          {uncovered.length > 0 && (
+            <ToneCard
+              tone={tone}
+              icon={<Layers size={14} />}
+              title="Demais trechos do bloco"
+              aside={
+                <Pill tone={tone}>
+                  {uncovered.length} {uncovered.length === 1 ? "trecho" : "trechos"}
+                </Pill>
+              }
+            >
+              <ul className="space-y-2">
+                {uncovered.map((id) => (
+                  <EpigraphItemRow
+                    key={id}
+                    id={id}
+                    epigrafe={notes[id]?.epigrafe}
+                    sintese={notes[id]?.sintese}
+                    passage={resolvePassage(id, canonById, citeMap)}
+                    sources={resolveSourcesForItem(id, notes[id]?.sintese, canonById, citeMap, sourceIndex)}
+                    re={re}
+                  />
+                ))}
+              </ul>
+            </ToneCard>
+          )}
+        </div>
+      ) : (
+        /* Bloco sem subdivisões internas: card único com os itens [T#] formatados por epígrafe */
+        <ToneCard
+          tone={tone}
+          icon={<Layers size={14} />}
+          title={`Trechos do bloco (${count})`}
+        >
+          <ul className="space-y-2">
+            {grupo.items.map((id) => (
+              <EpigraphItemRow
+                key={id}
+                id={id}
+                epigrafe={notes[id]?.epigrafe}
+                sintese={notes[id]?.sintese}
+                passage={resolvePassage(id, canonById, citeMap)}
+                sources={resolveSourcesForItem(id, notes[id]?.sintese, canonById, citeMap, sourceIndex)}
+                re={re}
+              />
+            ))}
+          </ul>
+        </ToneCard>
+      )}
+    </div>
+  );
+}
+
+/** Sub-aba «Aportes Singulares». */
+function SingularesSubTab({
+  singulares,
+  total,
+  canonById,
+  citeMap,
+  sourceIndex,
+  re,
+}: {
+  singulares: TaxonomiaSingular[];
+  total: number;
+  canonById: Map<string, CanonItem>;
+  citeMap: Map<string, Citation>;
+  sourceIndex?: Map<string, number>;
+  re?: RegExp | null;
+}) {
+  return (
+    <ToneCard
+      tone="amber"
+      icon={<Sparkles size={15} />}
+      title="Aportes Singulares"
+      aside={
+        <Pill tone="amber">
+          {singulares.length} {singulares.length === 1 ? "trecho" : "trechos"} · {fmtPct(singulares.length, total)}
+        </Pill>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-[12.5px] leading-snug text-muted">
+          Trechos relevantes da Base Canônica que trazem ângulos únicos ou pouco recorrentes — sem volume suficiente para formar um bloco coletivo, preservados aqui com epígrafe e síntese próprias.
+        </p>
+        <ul className="space-y-2">
+          {singulares.map((item) => (
+            <EpigraphItemRow
+              key={item.id}
+              id={item.id}
+              epigrafe={item.rotulo}
+              sintese={item.nota}
+              passage={resolvePassage(item.id, canonById, citeMap)}
+              sources={resolveSourcesForItem(item.id, item.nota, canonById, citeMap, sourceIndex)}
+              re={re}
+            />
+          ))}
+        </ul>
+      </div>
+    </ToneCard>
+  );
+}
+
 export function TaxonomiaView({
   taxonomia,
   canon,
+  sourceIndex,
   running,
   disabled,
   re,
+  activeSubTab = "mapa",
+  onSelectSubTab,
 }: {
   taxonomia?: TaxonomiaResult;
   canon?: CanonBase;
+  /** Mapa indexId -> posição da obra (mesmo código de cores de Panorama / Semântica). */
+  sourceIndex?: Map<string, number>;
   running?: boolean;
   disabled?: boolean;
   re?: RegExp | null;
+  /** Sub-aba ativa na 2ª linha do TabBar: "mapa", id de um grupo ou "singulares". */
+  activeSubTab?: string;
+  onSelectSubTab?: (id: string) => void;
 }) {
   const citeMap = useCitationsMap();
   const canonById = useMemo(
@@ -317,13 +459,41 @@ export function TaxonomiaView({
     );
   }
 
-  const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  // Sub-aba de Aportes Singulares
+  if (activeSubTab === "singulares" && singulares.length > 0) {
+    return (
+      <SingularesSubTab
+        singulares={singulares}
+        total={total}
+        canonById={canonById}
+        citeMap={citeMap}
+        sourceIndex={sourceIndex}
+        re={re}
+      />
+    );
+  }
 
+  // Sub-aba de um bloco emergente específico
+  const groupIdx = grupos.findIndex((g) => g.id === activeSubTab);
+  if (groupIdx >= 0) {
+    const grupo = grupos[groupIdx];
+    const tone = TAXONOMIA_BLOCK_TONES[groupIdx % TAXONOMIA_BLOCK_TONES.length];
+    return (
+      <GrupoSubTab
+        grupo={grupo}
+        tone={tone}
+        total={total}
+        canonById={canonById}
+        citeMap={citeMap}
+        sourceIndex={sourceIndex}
+        re={re}
+      />
+    );
+  }
+
+  // Sub-aba padrão: Mapa taxonômico panorâmico com acesso direto a cada sub-aba
   return (
     <div className="space-y-4">
-      {/* Panorama da estratificação */}
       <ToneCard
         tone="teal"
         icon={<FolderTree size={15} />}
@@ -332,12 +502,14 @@ export function TaxonomiaView({
           <span className="flex items-center gap-2 text-[11.5px] text-muted">
             <span className="tabular-nums">
               {total} {total === 1 ? "trecho" : "trechos"} · {grupos.length} {grupos.length === 1 ? "bloco" : "blocos"}
-              {singulares.length > 0 ? ` · ${singulares.length} ${singulares.length === 1 ? "aporte singular" : "aportes singulares"}` : ""}
+              {singulares.length > 0
+                ? ` · ${singulares.length} ${singulares.length === 1 ? "aporte singular" : "aportes singulares"}`
+                : ""}
             </span>
             <InfoTip label="Como a Taxonomia é montada">
               <p className="mb-1 font-semibold">Estratificação emergente em 3 etapas</p>
               <p className="text-muted">
-                Primeiro a IA lê toda a Base Canônica para descobrir as categorias reais que emergem do material (sem rótulos fixos). Em seguida, cada trecho é classificado com rigor pela Decisions API nas categorias descobertas — e os ângulos únicos vão para <b>Aportes Singulares</b> com microrrótulo próprio. Por fim, cada bloco ganha síntese citando [T#] e subdivisões quando é muito denso.
+                Primeiro a IA lê toda a Base Canônica para descobrir as categorias reais que emergem do material (sem rótulos fixos). Em seguida, cada trecho é classificado pela Decisions API — e os ângulos únicos vão para <b>Aportes Singulares</b>. Por fim, cada bloco ganha sub-aba própria com subdivisões em cards e epígrafes sintéticas para cada trecho [T#].
               </p>
             </InfoTip>
           </span>
@@ -350,17 +522,17 @@ export function TaxonomiaView({
             </p>
           )}
 
-          {/* Barra proporcional */}
+          {/* Barra proporcional clicável */}
           {total > 0 && (
             <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--tone-bg)]">
               {grupos.map((g, i) => {
-                const tone = BLOCK_TONES[i % BLOCK_TONES.length];
+                const tone = TAXONOMIA_BLOCK_TONES[i % TAXONOMIA_BLOCK_TONES.length];
                 const pct = (g.items.length / total) * 100;
                 return (
                   <button
                     key={g.id}
                     type="button"
-                    onClick={() => scrollTo(`tax-grupo-${g.id}`)}
+                    onClick={() => onSelectSubTab?.(g.id)}
                     style={{ ...toneVars(tone), width: `${pct}%` }}
                     title={`${g.titulo}: ${g.items.length} trechos (${fmtPct(g.items.length, total)})`}
                     className="h-full bg-[var(--tone)] opacity-75 transition-opacity hover:opacity-100"
@@ -370,7 +542,7 @@ export function TaxonomiaView({
               {singulares.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => scrollTo("tax-aportes-singulares")}
+                  onClick={() => onSelectSubTab?.("singulares")}
                   style={{ ...toneVars("amber"), width: `${(singulares.length / total) * 100}%` }}
                   title={`Aportes Singulares: ${singulares.length} trechos (${fmtPct(singulares.length, total)})`}
                   className="h-full bg-[var(--tone)] opacity-60 transition-opacity hover:opacity-100"
@@ -378,88 +550,66 @@ export function TaxonomiaView({
               )}
             </div>
           )}
-
-          {/* Navegação rápida por pills */}
-          <div className="flex flex-wrap gap-1.5">
-            {grupos.map((g, i) => {
-              const tone = BLOCK_TONES[i % BLOCK_TONES.length];
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => scrollTo(`tax-grupo-${g.id}`)}
-                  style={toneVars(tone)}
-                  className={cx(
-                    "inline-flex items-center gap-1.5 rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--tone-fg)] transition-opacity hover:opacity-85",
-                  )}
-                >
-                  <span>{g.titulo}</span>
-                  <span className="tabular-nums opacity-75">{g.items.length}</span>
-                </button>
-              );
-            })}
-            {singulares.length > 0 && (
-              <button
-                type="button"
-                onClick={() => scrollTo("tax-aportes-singulares")}
-                style={toneVars("amber")}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--tone-fg)] transition-opacity hover:opacity-85"
-              >
-                <Sparkles size={11} />
-                <span>Aportes Singulares</span>
-                <span className="tabular-nums opacity-75">{singulares.length}</span>
-              </button>
-            )}
-          </div>
         </div>
       </ToneCard>
 
-      {/* Blocos emergentes */}
-      <div className="space-y-4">
-        {grupos.map((g, i) => (
-          <GrupoCard
-            key={g.id}
-            grupo={g}
-            tone={BLOCK_TONES[i % BLOCK_TONES.length]}
-            total={total}
-            canonById={canonById}
-            citeMap={citeMap}
-            re={re}
-          />
-        ))}
-      </div>
-
-      {/* Aportes Singulares */}
-      {singulares.length > 0 && (
-        <div id="tax-aportes-singulares" className="scroll-mt-20">
-          <ToneCard
-            tone="amber"
-            icon={<Sparkles size={15} />}
-            title="Aportes Singulares"
-            aside={
-              <Pill tone="amber">
-                {singulares.length} {singulares.length === 1 ? "trecho" : "trechos"} · {fmtPct(singulares.length, total)}
-              </Pill>
-            }
-          >
-            <div className="space-y-2.5">
-              <p className="text-[12.5px] leading-snug text-muted">
-                Trechos relevantes da Base Canônica que trazem ângulos únicos ou pouco recorrentes — sem volume suficiente para formar um bloco coletivo, preservados aqui com microrrótulo próprio.
-              </p>
-              <div className="space-y-2">
-                {singulares.map((item) => (
-                  <SingularRow
-                    key={item.id}
-                    item={item}
-                    passage={resolvePassage(item.id, canonById, citeMap)}
-                    re={re}
-                  />
-                ))}
+      {/* Índice clicável de sub-abas (cada bloco + Aportes Singulares) */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {grupos.map((g, i) => {
+          const tone = TAXONOMIA_BLOCK_TONES[i % TAXONOMIA_BLOCK_TONES.length];
+          return (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => onSelectSubTab?.(g.id)}
+              style={toneVars(tone)}
+              className="group flex flex-col gap-1.5 rounded-2xl border border-[var(--tone-bd)] bg-surface/80 p-3.5 text-left transition-colors hover:bg-[var(--tone-bg)]/50"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-[14px] font-semibold text-[var(--tone)]">
+                  <Layers size={14} className="shrink-0" />
+                  <span>{g.titulo}</span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11.5px] tabular-nums text-muted">
+                  <span>{g.items.length} · {fmtPct(g.items.length, total)}</span>
+                  <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+                </span>
               </div>
+              {g.criterio && (
+                <p className="text-[12.5px] leading-snug text-ink-soft">{g.criterio}</p>
+              )}
+              {!!g.subgrupos?.length && (
+                <p className="text-[11.5px] text-muted">
+                  {g.subgrupos.length} subdivisões: {g.subgrupos.map((s) => s.titulo).join(" · ")}
+                </p>
+              )}
+            </button>
+          );
+        })}
+
+        {singulares.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onSelectSubTab?.("singulares")}
+            style={toneVars("amber")}
+            className="group flex flex-col gap-1.5 rounded-2xl border border-[var(--tone-bd)] bg-surface/80 p-3.5 text-left transition-colors hover:bg-[var(--tone-bg)]/50"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-[14px] font-semibold text-[var(--tone)]">
+                <Sparkles size={14} className="shrink-0" />
+                <span>Aportes Singulares</span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11.5px] tabular-nums text-muted">
+                <span>{singulares.length} · {fmtPct(singulares.length, total)}</span>
+                <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+              </span>
             </div>
-          </ToneCard>
-        </div>
-      )}
+            <p className="text-[12.5px] leading-snug text-ink-soft">
+              Ângulos únicos ou raros preservados individualmente com epígrafe e síntese próprias.
+            </p>
+          </button>
+        )}
+      </div>
     </div>
   );
 }

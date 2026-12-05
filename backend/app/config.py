@@ -157,6 +157,7 @@ DEFAULTS = {
     # variantes dele | «ask» = a porteira pergunta, com a ideia em destaque
     "termScope": "ask",
     "compItems": 12,  # teto de itens por lista do dossiê e por bloco das analogias (aba Compreensão)
+    "cardsBlocos": ["nenhum"],  # produção dos blocos de compreensão desligada por padrão (["nenhum"] = off; [] = todos)
     "blocosConferencia": True,  # a conferência dos blocos (sustentação, repetição, fronteira, portão; fase 7)
     "llmCache": True,  # reaproveita respostas já pagas do LLM (mesma pergunta, modelo e esforço); desligado = pede de novo
     "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)

@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sources: ["ec_wv", "lo", "dac"],
   encMode: "wv",
   tabs: [...DEFAULT_TABS],
-  cardsBlocos: [],
+  cardsBlocos: ["nenhum"],
   blocosConferencia: true,
   interdisciplinar: false,
   showcaseTotal: 12,
@@ -135,6 +135,14 @@ function migrateStored(stored: Partial<Settings>): boolean {
     delete stored.interdisciplinar;
     delete stored.interEffort;
     localStorage.setItem("dr.migr.blocos16", "1");
+    changed = true;
+  }
+  // Blocos de compreensão passam a vir desligados por padrão ("nenhum"), uma vez para quem tinha o padrão anterior ([])
+  if (localStorage.getItem("dr.migr.blocos_off") !== "1") {
+    if (Array.isArray(stored.cardsBlocos) && stored.cardsBlocos.length === 0) {
+      delete stored.cardsBlocos;
+    }
+    localStorage.setItem("dr.migr.blocos_off", "1");
     changed = true;
   }
   // 08/11 (1.4.187): a opção «o mesmo» (raciocínio = "") saiu do menu; quem a escolheu fica com o modelo das seções

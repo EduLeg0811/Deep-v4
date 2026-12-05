@@ -241,7 +241,7 @@ class ResearchRequest(_AIRoleFields):
     llmCache: bool = DEFAULTS["llmCache"]
     blocosConferencia: bool = DEFAULTS["blocosConferencia"]
     # ADR 0004: os cards da aba Compreensão escolhidos nos Ajustes; vazio = todos (planejador)
-    cardsBlocos: list[str] = Field(default_factory=list, max_length=20)
+    cardsBlocos: list[str] = Field(default_factory=lambda: ["nenhum"], max_length=20)
     thesaurusRelated: int = Field(default=DEFAULTS["thesaurusRelated"], ge=10, le=200)
     # a acepção do termo confirmada na porteira (acepcao.py; 1.4.211) e as outras, que os cards deixam de fora
     acepcao: str = Field(default="", max_length=600)

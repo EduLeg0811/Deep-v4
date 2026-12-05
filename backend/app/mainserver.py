@@ -539,6 +539,47 @@ def occurrences_all(term: str, source_id: str, ordering: str = "bm25", max_items
     return {"totalFound": len(items) if is_div and not cursor else total, "results": items[:max_items]}
 
 
+def _filter_ec_semantic(data: dict[str, Any], div: str | None) -> dict[str, Any]:
+    """Filtra resultados de `/api/semantic/overview` pela divisão da Enciclopédia (`ec_wv` / `ec_authors`) e
+    reetiqueta `index_id` de `ec` para a divisão selecionada."""
+    if not div or not isinstance(data, dict):
+        return data
+    groups = data.get("groups")
+    if not isinstance(groups, list):
+        return data
+    new_groups = []
+    for g in groups:
+        if not isinstance(g, dict):
+            new_groups.append(g)
+            continue
+        ng = dict(g)
+        if str(ng.get("index_id") or ng.get("indexId") or "").lower() == EC:
+            if "index_id" in ng:
+                ng["index_id"] = div
+            if "indexId" in ng:
+                ng["indexId"] = div
+        for key in ("matches", "results"):
+            if isinstance(ng.get(key), list):
+                kept = []
+                for m in ng[key]:
+                    if not isinstance(m, dict):
+                        kept.append(m)
+                        continue
+                    sid = str(m.get("index_id") or m.get("indexId") or "").lower()
+                    if sid == EC:
+                        if not in_division(m, div):
+                            continue
+                        m = {
+                            **m,
+                            **({"index_id": div} if "index_id" in m else {"index_id": div}),
+                            **({"indexId": div} if "indexId" in m else {}),
+                        }
+                    kept.append(m)
+                ng[key] = kept
+        new_groups.append(ng)
+    return {**data, "groups": new_groups}
+
+
 def semantic_overview(
     term: str,
     limit: int,
@@ -554,9 +595,7 @@ def semantic_overview(
 ) -> dict[str, Any]:
     """Com `vector` (ADR 0004, fase 2) a consulta não é vetorizada nem expandida no MainServer: o `term` só serve
     ao filtro léxico e ao reordenamento. Os resultados trazem `lexical_row` (o row da busca léxica)."""
-    mapped_sources = list(dict.fromkeys(
-        EC if str(s).lower() in (EC_WV, EC_AUTHORS) else s for s in (source_ids or [])
-    ))
+    mapped_sources, div = _map_ec_sources(source_ids)
     payload: dict[str, Any] = {
         "term": term,
         "limit": int(limit),
@@ -581,14 +620,14 @@ def semantic_overview(
     if mode == "use":
         hit = _json_cache_get(cache_key)
         if hit is not None:
-            return hit
+            return _filter_ec_semantic(hit, div)
     out = _check(
         _session.post(_url("/api/semantic/overview"), json=payload, timeout=LLM_TIMEOUT + 60),
         "busca semântica",
     )
     if mode != "off":
         _json_cache_put(cache_key, out)
-    return out
+    return _filter_ec_semantic(out, div)
 
 
 SEM_VECTORS_BATCH = 500  # o teto de `/api/semantic/vectors`

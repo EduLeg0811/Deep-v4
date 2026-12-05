@@ -78,12 +78,16 @@ Nunca crie rótulos genéricos como «Outros» ou «Aspectos Gerais»."""
 SYNTHESIS_SYSTEM = """Você é um pesquisador rigoroso da Conscienciologia.
 Dado um bloco taxonômico (título, critério e os trechos originais [T#] pertencentes a ele):
 1. Redija uma `sintese` objetiva de 2 a 4 frases explicando o que esses trechos dizem em conjunto, citando explicitamente os marcadores [T#] que sustentam cada afirmação. Não invente nada fora dos trechos nem cite [T#] que não estejam na lista.
-2. Quando solicitado (`pedir_subgrupos = true`), agrupe os trechos deste bloco em 2 a 4 `subgrupos` coesos, cada um com `titulo` (2–5 palavras), `descricao` (1 frase curta) e `items` (lista exata dos IDs "T#" pertencentes àquele subgrupo, usando somente os IDs fornecidos). Quando não solicitado, devolva `subgrupos: []`."""
+2. Quando solicitado (`pedir_subgrupos = true`), agrupe os trechos deste bloco em 2 a 4 `subgrupos` coesos, cada um com `titulo` (2–5 palavras), `descricao` (1 frase curta) e `items` (lista exata dos IDs "T#" pertencentes àquele subgrupo, usando somente os IDs fornecidos). Quando não solicitado, devolva `subgrupos: []`.
+3. Em `itens`, para CADA trecho [T#] do bloco, produza:
+   - `id`: o identificador exato (ex.: "T1");
+   - `epigrafe`: palavra-chave ou expressão sintética (1 a 4 palavras, sem ponto final) no padrão das epígrafes da Conscienciologia. Quando o trecho já trouxer uma epígrafe original (indicada no texto ou no início do parágrafo), REAPROVEITE-A;
+   - `sintese`: 1 frase objetiva e fiel sintetizando a ideia central daquele trecho (sem repetir a epígrafe no início)."""
 
 SYNTHESIS_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["sintese", "subgrupos"],
+    "required": ["sintese", "subgrupos", "itens"],
     "properties": {
         "sintese": {"type": "string"},
         "subgrupos": {
@@ -99,6 +103,19 @@ SYNTHESIS_SCHEMA: dict[str, Any] = {
                 },
             },
         },
+        "itens": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["id", "epigrafe", "sintese"],
+                "properties": {
+                    "id": {"type": "string"},
+                    "epigrafe": {"type": "string"},
+                    "sintese": {"type": "string"},
+                },
+            },
+        },
     },
 }
 
@@ -106,8 +123,8 @@ SINGULAR_SYSTEM = """Você é um pesquisador da Conscienciologia.
 Cada trecho [T#] abaixo é um «Aporte Singular»: um recorte relevante da Base Canônica sobre um ângulo único que não formou bloco coletivo.
 Para CADA trecho listado, devolva:
 - `id`: o identificador exato (ex.: "T14");
-- `rotulo`: micro-rótulo substantivo de 2 a 5 palavras nomeando o ângulo específico do trecho (ex.: "Paragenética e CI");
-- `nota`: 1 frase curta e fiel ao texto explicando qual é a contribuição específica desse trecho."""
+- `rotulo`: epígrafe sintética (1 a 4 palavras, sem ponto final) nomeando o ângulo específico do trecho (ex.: "Paragenética e CI"). Se o trecho original já iniciar com epígrafe, REAPROVEITE-A;
+- `nota`: 1 frase curta e fiel ao texto sintetizando a contribuição específica desse trecho (sem repetir a epígrafe no início)."""
 
 SINGULAR_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -230,7 +247,7 @@ def _classify(
     questions = [
         {
             "type": "choice",
-            "name": f"tx{i}",
+            "name": f"q{i}",
             "choices": choices,
             "instructions": (
                 f"Em qual bloco taxonômico de «{term}» este trecho [{it['id']}] melhor se encaixa? "
@@ -310,6 +327,35 @@ def _promote_singulares(
     return extra[:2]
 
 
+_BOLD_EPIGRAPH_RE = re.compile(r"^\s*(?:\d{1,3}[\.\)\-]\s*)?\*\*([^*]{2,48}?)\.?[\s]*\*\*\s*[\.:]?\s+")
+_PLAIN_EPIGRAPH_RE = re.compile(r"^\s*(?:\d{1,3}[\.\)\-]\s*)?([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÀ-ÿ0-9\-/ ]{1,38}?)\.\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]")
+_EPIGRAPH_NON_TITLES = {"ex", "cf", "ver", "obs", "nota", "p", "pp", "fig", "cap", "art"}
+
+
+def _clean_epigraph(text: str) -> str:
+    return re.sub(r"[\.\:\;\-\s]+$", "", text.strip())
+
+
+def _extract_epigraph(raw_text: str) -> str:
+    """Detecta epígrafe conscienciológica no início do parágrafo original (ex.: '**Autopesquisa.** ...')."""
+    s = (raw_text or "").strip()
+    if not s:
+        return ""
+    m = _BOLD_EPIGRAPH_RE.match(s)
+    if m:
+        cand = _clean_epigraph(m.group(1))
+        if 1 <= len(cand.split()) <= 5 and norm(cand) not in _EPIGRAPH_NON_TITLES:
+            return cand
+    p = plain(s).strip()
+    m2 = _PLAIN_EPIGRAPH_RE.match(p)
+    if m2:
+        cand = _clean_epigraph(m2.group(1))
+        words = cand.split()
+        if 1 <= len(words) <= 4 and norm(cand) not in _EPIGRAPH_NON_TITLES:
+            return cand
+    return ""
+
+
 def _synthesize_group(
     term: str,
     cat: dict[str, str],
@@ -318,15 +364,25 @@ def _synthesize_group(
     st: dict[str, Any],
     trace: Any,
     cache: Any,
-) -> tuple[str, list[dict[str, Any]]]:
+) -> tuple[str, list[dict[str, Any]], dict[str, dict[str, str]]]:
     model, effort = role_model(st, "secoes")
     valid_ids = [str(it["id"]) for it in group_items]
     valid_set = set(valid_ids)
-    body = "\n".join(
-        f"[{it['id']}] ({it.get('source', '')}" + (f" · {it.get('title')}" if it.get("title") else "") + "): "
-        + plain(str(it.get("text") or ""))[:520]
-        for it in group_items
-    )
+    detected_ep: dict[str, str] = {}
+    lines: list[str] = []
+    for it in group_items:
+        cid = str(it["id"])
+        raw_txt = str(it.get("text") or "")
+        ep = _extract_epigraph(raw_txt)
+        if ep:
+            detected_ep[cid] = ep
+        ep_hint = f" [epígrafe original: {ep}]" if ep else ""
+        lines.append(
+            f"[{cid}] ({it.get('source', '')}"
+            + (f" · {it.get('title')}" if it.get("title") else "")
+            + f"){ep_hint}: {plain(raw_txt)[:520]}"
+        )
+    body = "\n".join(lines)
     user = (
         f"CONCEITO: {term}\nBLOCO: {cat['titulo']}\nCRITÉRIO: {cat['criterio']}\n"
         f"pedir_subgrupos = {'true' if want_subgroups else 'false'}\n\n"
@@ -340,7 +396,7 @@ def _synthesize_group(
             effort=effort,
             verbosity="low",
             rag=False,
-            max_output_tokens=1200 if want_subgroups else 600,
+            max_output_tokens=max(1200, len(group_items) * 110 + (600 if want_subgroups else 0)),
             response_schema=SYNTHESIS_SCHEMA,
             trace=trace,
             cache=cache,
@@ -348,7 +404,11 @@ def _synthesize_group(
         out = json.loads(raw)
     except Exception:  # noqa: BLE001
         log.warning("Síntese do bloco taxonômico %r indisponível", cat["titulo"], exc_info=True)
-        return "", []
+        fallback_notes = {
+            cid: {"epigrafe": detected_ep[cid], "sintese": ""}
+            for cid in valid_ids if cid in detected_ep
+        }
+        return "", [], fallback_notes
     sintese = _sanitize_cites(str(out.get("sintese") or "").strip(), valid_set)
     subgrupos: list[dict[str, Any]] = []
     if want_subgroups:
@@ -358,7 +418,19 @@ def _synthesize_group(
             sitems = [x for x in dict.fromkeys(str(i).strip() for i in (sg.get("items") or [])) if x in valid_set]
             if stitle and sitems:
                 subgrupos.append({"titulo": stitle, "descricao": sdesc, "items": sitems})
-    return sintese, subgrupos
+    item_notes: dict[str, dict[str, str]] = {}
+    for row in out.get("itens") or []:
+        rid = str(row.get("id") or "").strip().strip("[]")
+        if rid not in valid_set:
+            continue
+        ep = _clean_epigraph(str(row.get("epigrafe") or "")) or detected_ep.get(rid, "")
+        stxt = str(row.get("sintese") or "").strip()
+        if ep or stxt:
+            item_notes[rid] = {"epigrafe": ep or "Trecho", "sintese": stxt}
+    for cid in valid_ids:
+        if cid not in item_notes and cid in detected_ep:
+            item_notes[cid] = {"epigrafe": detected_ep[cid], "sintese": ""}
+    return sintese, subgrupos, item_notes
 
 
 def _label_singulares(
@@ -371,10 +443,17 @@ def _label_singulares(
     if not singular_items:
         return []
     model, effort = role_model(st, "secoes")
-    body = "\n".join(
-        f"[{it['id']}] ({it.get('source', '')}): {plain(str(it.get('text') or ''))[:420]}"
-        for it in singular_items
-    )
+    detected_ep: dict[str, str] = {}
+    lines: list[str] = []
+    for it in singular_items:
+        cid = str(it["id"])
+        raw_txt = str(it.get("text") or "")
+        ep = _extract_epigraph(raw_txt)
+        if ep:
+            detected_ep[cid] = ep
+        ep_hint = f" [epígrafe original: {ep}]" if ep else ""
+        lines.append(f"[{cid}] ({it.get('source', '')}){ep_hint}: {plain(raw_txt)[:420]}")
+    body = "\n".join(lines)
     user = f"CONCEITO: {term}\n\nAPORTES SINGULARES ({len(singular_items)}):\n{body}"
     by_id: dict[str, dict[str, str]] = {}
     try:
@@ -385,7 +464,7 @@ def _label_singulares(
             effort=effort,
             verbosity="low",
             rag=False,
-            max_output_tokens=max(500, len(singular_items) * 90),
+            max_output_tokens=max(500, len(singular_items) * 95),
             response_schema=SINGULAR_SCHEMA,
             trace=trace,
             cache=cache,
@@ -394,15 +473,19 @@ def _label_singulares(
         for row in out.get("itens") or []:
             rid = str(row.get("id") or "").strip().strip("[]")
             if rid:
+                rot = _clean_epigraph(str(row.get("rotulo") or "")) or detected_ep.get(rid, "") or "Ângulo específico"
                 by_id[rid] = {
                     "id": rid,
-                    "rotulo": str(row.get("rotulo") or "").strip() or "Ângulo específico",
+                    "rotulo": rot,
                     "nota": str(row.get("nota") or "").strip(),
                 }
     except Exception:  # noqa: BLE001
         log.warning("Micro-rótulos de Aportes Singulares indisponíveis para %r", term, exc_info=True)
     return [
-        by_id.get(str(it["id"]), {"id": str(it["id"]), "rotulo": str(it.get("title") or "Ângulo específico"), "nota": ""})
+        by_id.get(
+            str(it["id"]),
+            {"id": str(it["id"]), "rotulo": detected_ep.get(str(it["id"])) or str(it.get("title") or "Ângulo específico"), "nota": ""},
+        )
         for it in singular_items
     ]
 
@@ -503,13 +586,14 @@ def build(
         ]
         sing_fut = ex.submit(_label_singulares, term, singulares, st, trace, cache) if singulares else None
         for c, grp, fut in futs:
-            sintese, subgrupos = fut.result()
+            sintese, subgrupos, item_notes = fut.result()
             grupos_out.append({
                 "id": c["id"],
                 "titulo": c["titulo"],
                 "criterio": c["criterio"],
                 "sintese": sintese,
                 "items": [str(it["id"]) for it in grp],
+                **({"itemNotes": item_notes} if item_notes else {}),
                 **({"subgrupos": subgrupos} if subgrupos else {}),
             })
         sing_out = sing_fut.result() if sing_fut is not None else []

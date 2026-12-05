@@ -340,7 +340,7 @@ def _unlabeled(d: dict[str, str] | None) -> dict[str, str] | None:
 
 def definologia_entry(d: dict[str, Any]) -> funnel.Entry:
     """O verbete (seção Definologia) como trecho do funil: entra fixo na base canônica, como T1."""
-    return {"source": d.get("fonte") or "Enciclopédia da Conscienciologia", "indexId": "ec",
+    return {"source": d.get("fonte") or "Enciclopédia da Conscienciologia", "indexId": d.get("indexId") or "ec",
             "item": {"text": d.get("text") or "", "title": d.get("verbete") or "", "row": f"verbete:{d.get('numero') or d.get('verbete')}",
                      "via": "verbete", "link": d.get("link") or None,
                      "meta": [{"label": "Nº", "value": str(d.get("numero") or "")}]}}

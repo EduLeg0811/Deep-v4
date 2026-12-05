@@ -1,7 +1,7 @@
 import type { Tone } from "../../lib/tones";
 import { BLOCO_TABS, type Tab } from "./shared";
 
-export type TabGroupId = "bases" | "termo" | "verpon" | "vitrines" | "blocos" | "saida";
+export type TabGroupId = "bases" | "termo" | "verpon" | "vitrines" | "taxonomia" | "blocos" | "saida";
 export type ResearchNavMode = "deep" | "corpus";
 export type CitationPolicy = "bank" | "corpus_semantic" | "caderno" | "none";
 
@@ -24,6 +24,7 @@ export const TAB_GROUP_ORDER: readonly { id: TabGroupId; label: string }[] = [
   { id: "termo", label: "Termo" },
   { id: "verpon", label: "Verpon" },
   { id: "vitrines", label: "Vitrines" },
+  { id: "taxonomia", label: "Taxonomia" },
   { id: "blocos", label: "Blocos" },
   { id: "saida", label: "Saída" },
 ];
@@ -60,8 +61,8 @@ export const TAB_REGISTRY: Record<Tab, TabDeclaration> = {
     modes: ["deep"], citationPolicy: "none", counted: true, step: "canonica",
   },
   taxonomia: {
-    id: "taxonomia", label: "Taxonomia", group: "bases", order: 7, tone: "teal",
-    intro: { title: "Taxonomia emergente do tema", text: "Estratificação indutiva da Base Canônica em blocos reais de afinidade de conteúdo, com critério de fronteira, síntese referenciada [T#], subgrupos para blocos densos e Aportes Singulares." },
+    id: "taxonomia", label: "Taxonomia", group: "taxonomia", order: 1, tone: "teal",
+    intro: { title: "Taxonomia emergente do tema", text: "Estratificação indutiva da Base Canônica em blocos reais de afinidade de conteúdo, organizados em sub-abas com subdivisões em cards, epígrafes e Aportes Singulares." },
     modes: ["deep"], citationPolicy: "bank", counted: true, step: "taxonomia",
   },
   formas: {

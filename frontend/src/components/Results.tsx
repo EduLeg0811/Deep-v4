@@ -15,7 +15,7 @@ import { ResultsLayout } from "./ViewMode";
 
 import { ErrorBoundary } from "./ErrorBoundary";
 import { DidacticMapView, didacticMapCount } from "./DidacticMapView";
-import { TaxonomiaView, taxonomiaCount } from "./TaxonomiaView";
+import { TaxonomiaView, taxonomiaCount, taxonomiaSubTabs } from "./TaxonomiaView";
 import { EntriesShowcase, EntryPane, ThoughtsShowcase } from "./Showcase";
 import { thesaurusCardCount, ThesaurusView } from "./ThesaurusView";
 import { familyCount, useFamily } from "../lib/useFamily";
@@ -344,6 +344,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     })
   }));
 
+  const [taxSubState, setTaxSubState] = useState<{ rid: string; id: string }>({ rid: research.id, id: "mapa" });
+  const taxSubTabs = useMemo(() => taxonomiaSubTabs(rAll.taxonomia), [rAll.taxonomia]);
+  const rawTaxSub = taxSubState.rid === research.id ? taxSubState.id : "mapa";
+  const activeTaxSub = taxSubTabs.some((s) => s.id === rawTaxSub) ? rawTaxSub : (taxSubTabs[0]?.id ?? "mapa");
+  const setTaxSub = useCallback((id: string) => setTaxSubState({ rid: research.id, id }), [research.id]);
+
   const pickSource = (id: string) => {
     setTab("lexica");
     setOpenSrc((o) => ({ ...o, [openKey(id)]: true }));
@@ -524,10 +530,27 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const canBot = botEnabled && research.status === "done" && !research.id.startsWith("pending-");
   const mergedCitations = useMemo(() => {
     const base = (rAll.citations ?? []).map((citation) => ({ ...citation, researchId: research.id }));
-    if (!botCitations.length) return base;
     const seen = new Set(base.map((c) => c.id));
-    return [...base, ...botCitations.filter((c) => !seen.has(c.id))];
-  }, [rAll.citations, botCitations, research.id]);
+    const canonFallback: Citation[] = [];
+    for (const it of rAll.canon?.items ?? []) {
+      if (!it.id || seen.has(it.id)) continue;
+      seen.add(it.id);
+      canonFallback.push({
+        id: it.id,
+        source: it.source,
+        indexId: it.indexId,
+        title: it.title,
+        page: it.page,
+        number: it.number,
+        text: it.text,
+        contextRows: it.contextRows,
+        leadRow: it.leadRow,
+        researchId: research.id,
+      });
+    }
+    const extraBot = botCitations.filter((c) => !seen.has(c.id));
+    return [...base, ...canonFallback, ...extraBot];
+  }, [rAll.citations, rAll.canon, botCitations, research.id]);
 
   return (
     <div className="space-y-6">
@@ -598,8 +621,18 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
         </div>
       )}
 
-      <TabBar tabs={tabs} tab={tab} onTab={setTab} graphState={graphState} mode={mode}
-        onMode={(v) => setTabView(tab, v)} onResetMode={tabViews[tab] ? () => setTabView(tab, null) : undefined} />
+      <TabBar
+        tabs={tabs}
+        tab={tab}
+        onTab={setTab}
+        subTabs={tab === "taxonomia" ? taxSubTabs : undefined}
+        subTab={tab === "taxonomia" ? activeTaxSub : undefined}
+        onSubTab={tab === "taxonomia" ? setTaxSub : undefined}
+        graphState={graphState}
+        mode={mode}
+        onMode={(v) => setTabView(tab, v)}
+        onResetMode={tabViews[tab] ? () => setTabView(tab, null) : undefined}
+      />
 
       <ViewModeContext.Provider value={mode}>
         <AuditContext.Provider value={auditEnv}>
@@ -981,9 +1014,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                           <TaxonomiaView
                             taxonomia={rAll.taxonomia}
                             canon={rAll.canon ?? canon}
+                            sourceIndex={sourceIndex}
                             running={running}
                             disabled={!tabOn("taxonomia", research.settings)}
                             re={lexRe}
+                            activeSubTab={activeTaxSub}
+                            onSelectSubTab={setTaxSub}
                           />
                         )}
 

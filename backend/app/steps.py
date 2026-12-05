@@ -229,6 +229,7 @@ def _find_definologia_title(term: str, query: str, ec: str = "ec") -> dict[str, 
             text = re.sub(r"^\*\*Definologia\*\*\s*\.?\s*|^\*\*Definologia\.\*\*\s*", "", text).strip()
             return {
                 "fonte": "Enciclopédia da Conscienciologia",
+                "indexId": ec,
                 "verbete": md.get("title") or best.get("title"),
                 "especialidade": md.get("area") or "",
                 "tema": md.get("theme") or "",

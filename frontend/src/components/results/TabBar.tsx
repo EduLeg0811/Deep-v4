@@ -53,12 +53,24 @@ export function tabOff(t: Pick<TabSpec, "id" | "count">, o: { running: boolean; 
   return undefined;
 }
 
+export interface SubTabSpec {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  count?: number;
+  tone: Tone;
+}
+
 /** Barra de abas fixa no topo, em dois níveis (1.6.008): os grupos e, abaixo, as abas do grupo da aba ativa; abaixo
  *  dela, a exibição (linhas, cards, texto) própria da aba ativa. */
-export function TabBar({ tabs, tab, onTab, graphState, mode, onMode, onResetMode }: {
+export function TabBar({ tabs, tab, onTab, subTabs, subTab, onSubTab, graphState, mode, onMode, onResetMode }: {
   tabs: TabSpec[];
   tab: Tab;
   onTab: (t: Tab) => void;
+  /** Sub-abas dinâmicas na 2ª linha (ex.: sub-abas da Taxonomia). */
+  subTabs?: SubTabSpec[];
+  subTab?: string;
+  onSubTab?: (id: string) => void;
   graphState: GraphWatchState;
   mode: ViewMode;
   onMode: (v: ViewMode) => void;
@@ -104,34 +116,60 @@ export function TabBar({ tabs, tab, onTab, graphState, mode, onMode, onResetMode
       </div>
       {active && (
         <div role="tablist" aria-label={active.label} className="flex flex-wrap gap-1 px-1">
-          {active.tabs.map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => onTab(t.id)}
-              style={toneVars(t.tone)}
-              title={t.off}
-              aria-disabled={t.off ? true : undefined}
-              className={cx(
-                "relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium transition-colors",
-                tab === t.id ? "text-[var(--tone)]" : t.off ? "text-muted opacity-40 hover:opacity-70" : "text-muted hover:text-ink",
-              )}
-            >
-              {tab === t.id && (
-                <motion.span layoutId="tab-bg" className="absolute inset-0 rounded-xl bg-[var(--tone-bg)]"
-                  transition={{ type: "spring", bounce: 0.15, duration: 0.4 }} />
-              )}
-              <span className="relative">{t.icon}</span>
-              <span className="relative">{t.label}</span>
-              {!!t.count && ( /* zero não aparece: aba sem resultado fica sem número */
-                <span className="relative rounded-md bg-surface/80 px-1.5 text-[11px] tabular-nums">{t.count}</span>
-              )}
-              {t.id === "grafo" && building && (
-                <Loader2 size={12} className="relative animate-spin" aria-label="Construindo em segundo plano" />
-              )}
-            </button>
-          ))}
+          {subTabs && subTabs.length > 0 && onSubTab ? (
+            subTabs.map((st) => (
+              <button
+                key={st.id}
+                role="tab"
+                aria-selected={subTab === st.id}
+                onClick={() => onSubTab(st.id)}
+                style={toneVars(st.tone)}
+                className={cx(
+                  "relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium transition-colors",
+                  subTab === st.id ? "text-[var(--tone)]" : "text-muted hover:text-ink",
+                )}
+              >
+                {subTab === st.id && (
+                  <motion.span layoutId="tab-bg" className="absolute inset-0 rounded-xl bg-[var(--tone-bg)]"
+                    transition={{ type: "spring", bounce: 0.15, duration: 0.4 }} />
+                )}
+                {st.icon && <span className="relative">{st.icon}</span>}
+                <span className="relative">{st.label}</span>
+                {!!st.count && (
+                  <span className="relative rounded-md bg-surface/80 px-1.5 text-[11px] tabular-nums">{st.count}</span>
+                )}
+              </button>
+            ))
+          ) : (
+            active.tabs.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => onTab(t.id)}
+                style={toneVars(t.tone)}
+                title={t.off}
+                aria-disabled={t.off ? true : undefined}
+                className={cx(
+                  "relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium transition-colors",
+                  tab === t.id ? "text-[var(--tone)]" : t.off ? "text-muted opacity-40 hover:opacity-70" : "text-muted hover:text-ink",
+                )}
+              >
+                {tab === t.id && (
+                  <motion.span layoutId="tab-bg" className="absolute inset-0 rounded-xl bg-[var(--tone-bg)]"
+                    transition={{ type: "spring", bounce: 0.15, duration: 0.4 }} />
+                )}
+                <span className="relative">{t.icon}</span>
+                <span className="relative">{t.label}</span>
+                {!!t.count && ( /* zero não aparece: aba sem resultado fica sem número */
+                  <span className="relative rounded-md bg-surface/80 px-1.5 text-[11px] tabular-nums">{t.count}</span>
+                )}
+                {t.id === "grafo" && building && (
+                  <Loader2 size={12} className="relative animate-spin" aria-label="Construindo em segundo plano" />
+                )}
+              </button>
+            ))
+          )}
         </div>
       )}
     </div>

@@ -317,12 +317,11 @@ export function SettingsPanel({
   useEffect(() => {
     if (!focusGroup || focusGroup.seq === lastFocusSeq.current) return;
     lastFocusSeq.current = focusGroup.seq;
-    if (focusGroup.id === "advanced") onAdvanced(true);
-    else setOpen((o) => ({ ...o, [focusGroup.id]: true }));
+    setOpen((o) => ({ ...o, [focusGroup.id]: true }));
     requestAnimationFrame(() => {
       document.getElementById(`settings-group-${focusGroup.id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
-  }, [focusGroup, onAdvanced]);
+  }, [focusGroup]);
   const [feedback, setFeedback] = useState<{ message: string; previous: Settings; applied: Settings; restore: boolean } | null>(null);
 
   const changed = (id: GroupId) =>
@@ -330,17 +329,14 @@ export function SettingsPanel({
 
   const gp = (id: GroupId) => ({
     id: `settings-group-${id}`,
-    open: id === "advanced" ? advanced : !!open[id],
+    open: !!open[id],
     changed: changed(id),
-    onToggle: () => {
-      if (id === "advanced") onAdvanced(!advanced);
-      else setOpen((o) => ({ ...o, [id]: !o[id] }));
-    },
+    onToggle: () => setOpen((o) => ({ ...o, [id]: !o[id] })),
   });
-  const allExpanded = Boolean(open.sources && open.query && open.produce && advanced);
-  const anyExpanded = Boolean(open.sources || open.query || open.produce || advanced);
-  const expandAll = () => { setOpen({ sources: true, query: true, produce: true }); onAdvanced(true); };
-  const collapseAll = () => { setOpen({}); onAdvanced(false); };
+  const allExpanded = Boolean(open.sources && open.query && open.produce && open.advanced);
+  const anyExpanded = Boolean(open.sources || open.query || open.produce || open.advanced);
+  const expandAll = () => setOpen({ sources: true, query: true, produce: true, advanced: true });
+  const collapseAll = () => setOpen({});
 
   const apply = (next: Settings, message: string, restore = false) => {
     setSettings(next);
@@ -482,42 +478,50 @@ export function SettingsPanel({
       {/* 2. Consulta e Busca */}
       <Group tone="teal" icon={<Search size={11} />} title="Consulta e Busca"
         summary={type === "hybrid" ? "híbrida" : type === "semantic" ? "semântica" : "léxica"} {...gp("query")}>
-        <Block label="Porteira" info={<><b>Variantes:</b> grafia, variantes da raiz, sinônimos, acepção e leitura da consulta.<br /><b>Grafia:</b> apenas correção ortográfica rápida.<br /><b>Desligada:</b> envia a consulta direto, sem abrir a porteira.</>}>
-          <Segmented full compact value={settings.porteiraMode ?? "variantes"} onChange={(v) => set("porteiraMode", v)}
-            options={[{ value: "variantes", label: "Variantes" }, { value: "grafia", label: "Grafia" }, { value: "off", label: "Desligada" }]} />
-        </Block>
-        <Block label="O que estudar" info="Perguntar abre a seleção de Família Léxica (variantes da raiz) e Sinônimos na porteira.">
-          <Segmented full compact value={settings.termScope ?? "ask"} onChange={(v) => set("termScope", v)}
-            options={[{ value: "ask", label: "Perguntar" }, { value: "campo", label: "Campo Sem." }, { value: "literal", label: "Literal" }]} />
-        </Block>
-        {corpus && type !== "semantic" && (
-          <Block label="Variantes e sinônimos" info={<><b>Unificados:</b> soma variantes da raiz e sinônimos na mesma lista da Busca léxica.<br /><b>Separados:</b> mantém termo e flexões na Busca léxica e exibe variantes da raiz e sinônimos na aba Léxica expandida.</>}>
-            <Segmented full compact value={settings.corpusExpandView ?? "unified"} onChange={(v) => set("corpusExpandView", v)}
-              options={[{ value: "unified", label: "Unificados" }, { value: "separated", label: "Separados" }]} />
-          </Block>
+        {advanced && (
+          <>
+            <Block label="Porteira" info={<><b>Variantes:</b> grafia, variantes da raiz, sinônimos, acepção e leitura da consulta.<br /><b>Grafia:</b> apenas correção ortográfica rápida.<br /><b>Desligada:</b> envia a consulta direto, sem abrir a porteira.</>}>
+              <Segmented full compact value={settings.porteiraMode ?? "variantes"} onChange={(v) => set("porteiraMode", v)}
+                options={[{ value: "variantes", label: "Variantes" }, { value: "grafia", label: "Grafia" }, { value: "off", label: "Desligada" }]} />
+            </Block>
+            <Block label="O que estudar" info="Perguntar abre a seleção de Família Léxica (variantes da raiz) e Sinônimos na porteira.">
+              <Segmented full compact value={settings.termScope ?? "ask"} onChange={(v) => set("termScope", v)}
+                options={[{ value: "ask", label: "Perguntar" }, { value: "campo", label: "Campo Sem." }, { value: "literal", label: "Literal" }]} />
+            </Block>
+            {corpus && type !== "semantic" && (
+              <Block label="Variantes e sinônimos" info={<><b>Unificados:</b> soma variantes da raiz e sinônimos na mesma lista da Busca léxica.<br /><b>Separados:</b> mantém termo e flexões na Busca léxica e exibe variantes da raiz e sinônimos na aba Léxica expandida.</>}>
+                <Segmented full compact value={settings.corpusExpandView ?? "unified"} onChange={(v) => set("corpusExpandView", v)}
+                  options={[{ value: "unified", label: "Unificados" }, { value: "separated", label: "Separados" }]} />
+              </Block>
+            )}
+          </>
         )}
         <Block label="Tipo de busca" info="Léxica: ocorrências literais · Semântica: por significado · Híbrida: ambas.">
           <Segmented full compact value={type} onChange={(v) => set("searchType", v)}
             options={[{ value: "lexical", label: "Léxica" }, { value: "semantic", label: "Semântica" }, { value: "hybrid", label: "Híbrida" }]} />
         </Block>
-        <Row
-          label={type === "semantic" ? "Trechos iniciais" : "Trechos por obra"}
-          info={type === "semantic"
-            ? "Quantidade inicial de trechos exibidos na busca semântica (mais trechos podem ser carregados sob demanda)."
-            : "Quantidade inicial de parágrafos exibidos por obra na busca léxica (com reserva para «Mostrar mais»)."}
-        >
-          <Stepper label="Quantidade inicial de trechos" value={settings.lexicalPerSource} min={1} max={200} onChange={(v) => set("lexicalPerSource", v)} />
-        </Row>
-        {corpus && type !== "semantic" && <>
-          <Block label="Correspondência" info={<><b>Auto:</b> escolhe conforme o tamanho da consulta.<br /><b>Todas:</b> exige todas as palavras no mesmo parágrafo (E).<br /><b>Alguma:</b> aceita qualquer palavra da consulta (OU).<br /><b>Frase:</b> busca a expressão exata entre aspas.</>}>
-            <Segmented full compact value={settings.lexicalMatch} onChange={(v) => set("lexicalMatch", v)}
-              options={[{ value: "auto", label: "Auto" }, { value: "all", label: "Todas" }, { value: "any", label: "Alguma" }, { value: "phrase", label: "Frase" }]} />
-          </Block>
-          <Block label="Ordenação" info={<><b>BM25:</b> relevância léxica clássica por frequência e densidade do termo.<br /><b>IA:</b> prioriza parágrafos com maior poder explicativo.<br /><b>Início:</b> ordem sequencial em que aparecem na obra.</>}>
-            <Segmented full compact value={settings.ordering} onChange={(v) => set("ordering", v)}
-              options={[{ value: "bm25", label: "BM25" }, { value: "explain", label: "IA" }, { value: "source_order", label: "Início" }]} />
-          </Block>
-        </>}
+        {advanced && (
+          <>
+            <Row
+              label={type === "semantic" ? "Trechos iniciais" : "Trechos por obra"}
+              info={type === "semantic"
+                ? "Quantidade inicial de trechos exibidos na busca semântica (mais trechos podem ser carregados sob demanda)."
+                : "Quantidade inicial de parágrafos exibidos por obra na busca léxica (com reserva para «Mostrar mais»)."}
+            >
+              <Stepper label="Quantidade inicial de trechos" value={settings.lexicalPerSource} min={1} max={200} onChange={(v) => set("lexicalPerSource", v)} />
+            </Row>
+            {corpus && type !== "semantic" && <>
+              <Block label="Correspondência" info={<><b>Auto:</b> escolhe conforme o tamanho da consulta.<br /><b>Todas:</b> exige todas as palavras no mesmo parágrafo (E).<br /><b>Alguma:</b> aceita qualquer palavra da consulta (OU).<br /><b>Frase:</b> busca a expressão exata entre aspas.</>}>
+                <Segmented full compact value={settings.lexicalMatch} onChange={(v) => set("lexicalMatch", v)}
+                  options={[{ value: "auto", label: "Auto" }, { value: "all", label: "Todas" }, { value: "any", label: "Alguma" }, { value: "phrase", label: "Frase" }]} />
+              </Block>
+              <Block label="Ordenação" info={<><b>BM25:</b> relevância léxica clássica por frequência e densidade do termo.<br /><b>IA:</b> prioriza parágrafos com maior poder explicativo.<br /><b>Início:</b> ordem sequencial em que aparecem na obra.</>}>
+                <Segmented full compact value={settings.ordering} onChange={(v) => set("ordering", v)}
+                  options={[{ value: "bm25", label: "BM25" }, { value: "explain", label: "IA" }, { value: "source_order", label: "Início" }]} />
+              </Block>
+            </>}
+          </>
+        )}
       </Group>
 
       {/* 3. O que produzir / Vitrines e Exibição */}
@@ -525,30 +529,51 @@ export function SettingsPanel({
         title={corpus ? `Vitrines e Exibição · ${showcases.length}/2` : "O que produzir"} {...gp("produce")}>
         {corpus ? <>
           <TabsChoice value={chosenTabs} corpus tables={false} onChange={(v) => set("tabs", ["caderno", ...v])} />
-          {showcases.length > 0 && (
-            <Row
-              label="Itens por vitrine"
-              info="Quantidade máxima de Verbetes e Pensatas exibidos inicialmente em cada vitrine (0 desliga a coleta)."
-            >
-              <Stepper label="Itens por vitrine" value={settings.showcaseTotal ?? 12} min={0} max={60} onChange={(v) => set("showcaseTotal", v)} />
-            </Row>
-          )}
-          <SubHead title="Exibição" info="Controla como os resultados encontrados são organizados e renderizados nas abas." />
-          <Block label="Ordem na lista" info={<><b>Da obra:</b> mantém a sequência natural das obras e capítulos.<br /><b>Relevância:</b> agrupa e ordena primeiro os trechos de maior pontuação.</>}>
-            <Segmented full compact value={settings.displayOrder} onChange={(v) => set("displayOrder", v)}
-              options={[{ value: "source", label: "Da obra" }, { value: "relevance", label: "Relevância" }]} />
-          </Block>
-          <Block label="Formato das abas" info={<><b>Linhas:</b> lista corrida com barra lateral colorida.<br /><b>Cards:</b> grade visual em cartões.<br /><b>Texto:</b> leitura limpa estilo documento contínuo.</>}>
-            <Segmented full compact value={settings.viewMode} onChange={(v) => set("viewMode", v)} options={VIEW_MODES} />
-          </Block>
+          {advanced && <>
+            {showcases.length > 0 && (
+              <Row
+                label="Itens por vitrine"
+                info="Quantidade máxima de Verbetes e Pensatas exibidos inicialmente em cada vitrine (0 desliga a coleta)."
+              >
+                <Stepper label="Itens por vitrine" value={settings.showcaseTotal ?? 12} min={0} max={60} onChange={(v) => set("showcaseTotal", v)} />
+              </Row>
+            )}
+            <SubHead title="Exibição" info="Controla como os resultados encontrados são organizados e renderizados nas abas." />
+            <Block label="Ordem na lista" info={<><b>Da obra:</b> mantém a sequência natural das obras e capítulos.<br /><b>Relevância:</b> agrupa e ordena primeiro os trechos de maior pontuação.</>}>
+              <Segmented full compact value={settings.displayOrder} onChange={(v) => set("displayOrder", v)}
+                options={[{ value: "source", label: "Da obra" }, { value: "relevance", label: "Relevância" }]} />
+            </Block>
+            <Block label="Formato das abas" info={<><b>Linhas:</b> lista corrida com barra lateral colorida.<br /><b>Cards:</b> grade visual em cartões.<br /><b>Texto:</b> leitura limpa estilo documento contínuo.</>}>
+              <Segmented full compact value={settings.viewMode} onChange={(v) => set("viewMode", v)} options={VIEW_MODES} />
+            </Block>
+          </>}
         </> : <>
-          <SubHead title="Blocos de compreensão" info="Escolha quais eixos analíticos (cards dos blocos) serão redigidos pela IA nesta pesquisa." />
-          <CardsChoice value={settings.cardsBlocos ?? []} onChange={(v) => set("cardsBlocos", v)} />
-          <Switch label="Relações interdisciplinares (web)"
-            info="Pesquisa áreas externas na web e aparece em Interrelações e no card Campos."
-            checked={webOn}
-            onChange={(v) => setSettings({ ...settings, interdisciplinar: v, interWebSearch: v || defaults.interWebSearch })} />
-          {webOn && modelFields(ROLE_BY_ID.web)}
+          {advanced && (
+            <>
+              {(() => {
+                const cb = settings.cardsBlocos ?? [CARDS_NENHUM];
+                const blocosOff = cb.length === 1 && cb[0] === CARDS_NENHUM;
+                return (
+                  <>
+                    <Switch
+                      label="Blocos de compreensão"
+                      info="Produz os eixos analíticos estruturados (Síntese, Tipos e Limites, Funcionamento, Prática, etc.) a partir da Base Canônica. Desligado por padrão."
+                      checked={!blocosOff}
+                      onChange={(v) => set("cardsBlocos", v ? [] : [CARDS_NENHUM])}
+                    />
+                    {!blocosOff && (
+                      <CardsChoice value={cb} onChange={(v) => set("cardsBlocos", v)} />
+                    )}
+                  </>
+                );
+              })()}
+              <Switch label="Relações interdisciplinares (web)"
+                info="Pesquisa áreas externas na web e aparece em Interrelações e no card Campos."
+                checked={webOn}
+                onChange={(v) => setSettings({ ...settings, interdisciplinar: v, interWebSearch: v || defaults.interWebSearch })} />
+              {webOn && modelFields(ROLE_BY_ID.web)}
+            </>
+          )}
           <SubHead title={`Abas extras (${chosenTabs.length}/${ALL_TABS.length})`} info="Ative ou desative seções complementares (Neologia, Terminologia, Vitrines, Grafo, etc.) para equilibrar profundidade e tempo." />
           <TabsChoice value={chosenTabs} corpus={false} tables={settings.comparisonTables !== false} onChange={(v) => set("tabs", v)} />
         </>}
@@ -569,7 +594,7 @@ export function SettingsPanel({
             shown={settings.semanticMinScore.toFixed(2)} onChange={(v) => set("semanticMinScore", v)} />
         </>}
 
-        {type !== "semantic" && <>
+        {advanced && type !== "semantic" && <>
           <SubHead title="Busca léxica" info="Regras de correspondência, expansão radical e ordenação da busca literal." />
           {!corpus && (
             <Block label="Correspondência" info={<><b>Auto:</b> escolhe conforme o tamanho da consulta.<br /><b>Todas:</b> exige todas as palavras no parágrafo (E).<br /><b>Alguma:</b> aceita qualquer palavra (OU).<br /><b>Frase:</b> expressão exata.</>}>
@@ -599,7 +624,7 @@ export function SettingsPanel({
           </>}
         </>}
 
-        {!corpus && <>
+        {advanced && !corpus && <>
           <SubHead title="Base canônica" info="Controla quantos parágrafos são avaliados pela IA e selecionados como base [T#] para redigir os cards." />
           <Row label="Avaliados por obra" info="Limite de parágrafos por obra enviados para avaliação de poder explicativo pela IA."><Stepper label="Avaliados por obra" value={settings.aiPool ?? 1000} min={50} max={5000} step={50} onChange={(v) => set("aiPool", v)} /></Row>
           <Row label="Teto somado" info="Limite total de parágrafos avaliados somando todas as obras selecionadas."><Stepper label="Teto somado" value={settings.aiTotal ?? 6000} min={1000} max={30000} step={1000} onChange={(v) => set("aiTotal", v)} /></Row>
@@ -624,8 +649,8 @@ export function SettingsPanel({
           <Row label="Termos do Thesaurus" info="Quantidade máxima de termos relacionados carregados na aba Formas (Thesaurus)."><Stepper label="Termos do Thesaurus" value={settings.thesaurusRelated ?? 80} min={10} max={200} onChange={(v) => set("thesaurusRelated", v)} /></Row>
         </>}
 
-        <SubHead title="Glossário e Sistema" info="Uso do glossário técnico e reaproveitamento de chamadas anteriores à IA." />
-        <GlossaryFields mode={settings.glossaryMode ?? "canonical"} onMode={(v) => set("glossaryMode", v)} />
+        <SubHead title={advanced ? "Glossário e Sistema" : "Sistema"} info={advanced ? "Uso do glossário técnico e reaproveitamento de chamadas anteriores à IA." : "Reaproveitamento de chamadas anteriores à IA."} />
+        {advanced && <GlossaryFields mode={settings.glossaryMode ?? "canonical"} onMode={(v) => set("glossaryMode", v)} />}
         <Switch label="Respostas em cache" info="Reaproveita respostas idênticas já salvas em cache local para economizar tempo e custo. Desligue para forçar novas chamadas à IA." checked={settings.llmCache !== false} onChange={(v) => set("llmCache", v)} />
 
         {!corpus && <>
@@ -645,15 +670,25 @@ export function SettingsPanel({
         </>}
       </Group>
 
-      <div className="pt-1">
+      <div className="space-y-1 border-t border-line/60 pt-2">
+        <button
+          type="button"
+          onClick={() => onAdvanced(!advanced)}
+          aria-pressed={advanced}
+          title={advanced ? "Alternar menu de ajustes para o modo Básico" : "Alternar menu de ajustes para o modo Avançado"}
+          className="flex w-full items-center justify-between gap-2 px-1 py-1 text-[11.5px] text-muted transition-colors hover:text-ink"
+        >
+          <span>Menu de ajustes: <b className="font-semibold text-ink-soft">{advanced ? "Avançado" : "Básico"}</b></span>
+          <SlidersHorizontal size={13} className={cx("shrink-0", advanced ? "text-clay" : "opacity-75")} />
+        </button>
         <button
           type="button"
           onClick={() => { apply({ ...defaults }, "Ajustes do modo restaurados", true); onRestore?.(); }}
           title="Restaurar os ajustes padrão deste modo"
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-line bg-surface/60 px-3 py-1.5 text-[11.5px] text-muted transition-colors hover:border-line-strong hover:bg-surface hover:text-ink"
+          className="flex w-full items-center justify-between gap-2 px-1 py-1 text-[11.5px] text-muted transition-colors hover:text-ink"
         >
-          <RotateCcw size={12} />
           <span>Restaurar padrões deste modo</span>
+          <RotateCcw size={13} className="shrink-0 opacity-75" />
         </button>
       </div>
     </div>

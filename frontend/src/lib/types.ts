@@ -1114,6 +1114,12 @@ export interface TaxonomiaSubgrupo {
   items: string[];
 }
 
+/** Nota sintética de um trecho [T#] na Taxonomia: epígrafe + frase sintética. */
+export interface TaxonomiaItemNote {
+  epigrafe: string;
+  sintese: string;
+}
+
 /** Bloco emergente da Taxonomia da Base Canônica. */
 export interface TaxonomiaGrupo {
   id: string;
@@ -1121,6 +1127,7 @@ export interface TaxonomiaGrupo {
   criterio: string;
   sintese: string;
   items: string[];
+  itemNotes?: Record<string, TaxonomiaItemNote>;
   subgrupos?: TaxonomiaSubgrupo[];
 }
 

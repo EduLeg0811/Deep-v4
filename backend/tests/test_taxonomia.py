@@ -58,10 +58,17 @@ def test_taxonomia_tres_etapas_dissolucao_subgrupos_e_singulares(monkeypatch):
                         {"titulo": "Ressonância Inicial", "descricao": "Ativação inicial [T1].", "items": ["T1", "T2", "T3"]},
                         {"titulo": "Acoplamento Direto", "descricao": "Manutenção [T4].", "items": ["T4", "T5", "T99"]},
                     ],
+                    "itens": [
+                        {"id": "T1", "epigrafe": "Ressonância.", "sintese": "A ressonância inicia o processo."},
+                        {"id": "T2", "epigrafe": "Sintonia", "sintese": "Mantém o padrão pensênico."},
+                    ],
                 })
             return json.dumps({
                 "sintese": "Os efeitos ampliam a lucidez [T6, T7].",
                 "subgrupos": [],
+                "itens": [
+                    {"id": "T6", "epigrafe": "Lucidez", "sintese": "Amplia a discernibilidade."},
+                ],
             })
         if response_schema is tax.SINGULAR_SCHEMA:
             assert "Aporte Singular" in system
@@ -109,6 +116,8 @@ def test_taxonomia_tres_etapas_dissolucao_subgrupos_e_singulares(monkeypatch):
     assert "[T3]" in mec["sintese"]
     assert len(mec["subgrupos"]) == 2
     assert all("T99" not in sg["items"] for sg in mec["subgrupos"])
+    assert mec["itemNotes"]["T1"]["epigrafe"] == "Ressonância"
+    assert mec["itemNotes"]["T1"]["sintese"] == "A ressonância inicia o processo."
 
     efe = out["grupos"][1]
     assert efe["items"] == ["T6", "T7"]
@@ -142,7 +151,7 @@ def test_taxonomia_termometro_saude_promove_bloco_de_singulares(monkeypatch):
                 ],
             })
         if response_schema is tax.SYNTHESIS_SCHEMA:
-            return json.dumps({"sintese": "Síntese do bloco.", "subgrupos": []})
+            return json.dumps({"sintese": "Síntese do bloco.", "subgrupos": [], "itens": []})
         if response_schema is tax.SINGULAR_SCHEMA:
             return json.dumps({
                 "itens": [{"id": "T11", "rotulo": "Nota Isolada", "nota": "Detalhe único."}],
@@ -173,3 +182,10 @@ def test_taxonomia_termometro_saude_promove_bloco_de_singulares(monkeypatch):
     assert {g["id"] for g in out["grupos"]} == {"nucleo", "bloqueios"}
     assert len(out["singulares"]) == 1
     assert out["singulares"][0]["id"] == "T11"
+
+
+def test_extract_epigraph_detecta_padrao_conscienciologico():
+    assert tax._extract_epigraph("**Autopesquisa.** A conscin investiga a si mesma.") == "Autopesquisa"
+    assert tax._extract_epigraph("1. Cosmovisão ampliada. O pesquisador amplia o horizonte.") == "Cosmovisão ampliada"
+    assert tax._extract_epigraph("Ex. Este texto começa com abreviação.") == ""
+    assert tax._extract_epigraph("O texto comum sem epígrafe inicial continua normalmente.") == ""

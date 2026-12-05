@@ -17,7 +17,7 @@ describe("grupos da barra (1.6.008)", () => {
     const listed = TAB_GROUPS.flatMap((g) => g.tabs);
     expect(new Set(listed).size).toBe(listed.length);
     expect([...listed].sort()).toEqual((Object.keys(ALL) as Tab[]).sort());
-    expect(TAB_GROUPS.map((g) => g.id)).toEqual(["bases", "termo", "verpon", "vitrines", "blocos", "saida"]);
+    expect(TAB_GROUPS.map((g) => g.id)).toEqual(["bases", "termo", "verpon", "vitrines", "taxonomia", "blocos", "saida"]);
     expect(groupOf("interrelacoes")).toBe("blocos");
   });
 

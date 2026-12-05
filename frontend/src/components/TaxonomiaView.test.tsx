@@ -2,12 +2,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CitationsProvider } from "../lib/citations";
 import type { CanonBase, Citation, TaxonomiaResult } from "../lib/types";
-import { TaxonomiaView, taxonomiaCount } from "./TaxonomiaView";
+import { TaxonomiaView, taxonomiaCount, taxonomiaSubTabs } from "./TaxonomiaView";
 
 const CITATIONS: Citation[] = [
-  { id: "T1", source: "EC", indexId: "ec", title: "Verbete A", page: "10", text: "Texto original do trecho T1 sobre mecanismos." },
-  { id: "T2", source: "EC", indexId: "ec", title: "Verbete B", page: "22", text: "Texto original do trecho T2 sobre mecanismos." },
-  { id: "T3", source: "LO", indexId: "lo", title: "Pensata C", page: "45", text: "Texto original do trecho T3 singular." },
+  { id: "T1", source: "Enciclopédia da Conscienciologia — Waldo Vieira", indexId: "ec_wv", title: "Verbete A", page: "10", text: "**Planejamento.** Texto original do trecho T1 sobre mecanismos." },
+  { id: "T2", source: "Dicionário de Argumentos da Conscienciologia", indexId: "dac", title: "Verbete B", page: "22", text: "Texto original do trecho T2 sobre execução." },
+  { id: "T3", source: "Léxico de Ortopensatas", indexId: "lo", title: "Pensata C", page: "45", text: "Texto original do trecho T3 singular." },
 ];
 
 const CANON: CanonBase = {
@@ -29,9 +29,13 @@ const SAMPLE: TaxonomiaResult = {
       criterio: "Trechos que descrevem como o processo funciona na prática.",
       sintese: "O mecanismo exige planejamento prévio [T1] e execução contínua [T2].",
       items: ["T1", "T2"],
+      itemNotes: {
+        T1: { epigrafe: "Planejamento", sintese: "O planejamento antecede a ressoma e orienta o curso existencial." },
+        T2: { epigrafe: "Execução contínua", sintese: "A prática diária consolida a programação no intrafísico." },
+      },
       subgrupos: [
-        { titulo: "Planejamento", descricao: "Preparação intermissiva [T1].", items: ["T1"] },
-        { titulo: "Execução", descricao: "Realização intrafísica [T2].", items: ["T2"] },
+        { titulo: "Fase Intermissiva", descricao: "Preparação antes da ressoma [T1].", items: ["T1"] },
+        { titulo: "Fase Intrafísica", descricao: "Realização prática no cotidiano [T2].", items: ["T2"] },
       ],
     },
   ],
@@ -41,11 +45,15 @@ const SAMPLE: TaxonomiaResult = {
 };
 
 describe("TaxonomiaView", () => {
-  it("conta blocos ativos + Aportes Singulares em taxonomiaCount", () => {
+  it("gera sub-abas dinâmicas (Mapa, blocos e Aportes Singulares) e conta corretamente", () => {
     expect(taxonomiaCount(undefined)).toBeUndefined();
     expect(taxonomiaCount(SAMPLE)).toBe(2);
     expect(taxonomiaCount({ ...SAMPLE, singulares: [] })).toBe(1);
     expect(taxonomiaCount({ ...SAMPLE, grupos: [], singulares: [] })).toBeUndefined();
+
+    const subs = taxonomiaSubTabs(SAMPLE);
+    expect(subs.map((s) => s.id)).toEqual(["mapa", "mecanismos", "singulares"]);
+    expect(subs.map((s) => s.label)).toEqual(["Mapa", "Mecanismos Operacionais", "Aportes Singulares"]);
   });
 
   it("exibe orientação quando a aba está desligada nos Ajustes", () => {
@@ -53,23 +61,48 @@ describe("TaxonomiaView", () => {
     expect(html).toContain("Ajustes › Abas › Taxonomia");
   });
 
-  it("renderiza mapa taxonômico, bloco com critério, síntese [T#], subgrupos e Aportes Singulares", () => {
+  it("renderiza sub-aba Mapa com eixo organizador e índice dos blocos", () => {
     const html = renderToStaticMarkup(
       <CitationsProvider items={CITATIONS}>
-        <TaxonomiaView taxonomia={SAMPLE} canon={CANON} />
+        <TaxonomiaView taxonomia={SAMPLE} canon={CANON} activeSubTab="mapa" />
       </CitationsProvider>,
     );
 
     expect(html).toContain("Estratificação por mecanismo operacional e aportes únicos.");
     expect(html).toContain("Mecanismos Operacionais");
-    expect(html).toContain("Trechos que descrevem como o processo funciona na prática.");
-    expect(html).toContain("O mecanismo exige planejamento prévio");
-    expect(html).toContain("Planejamento");
-    expect(html).toContain("Execução");
-    expect(html).toContain("Ver 2 trechos originais");
     expect(html).toContain("Aportes Singulares");
-    expect(html).toContain("Ângulo Paragenético");
+    expect(html).toContain("Fase Intermissiva · Fase Intrafísica");
+  });
+
+  it("renderiza sub-aba de um bloco com subdivisões como cards e itens com epígrafe em negrito terminada em ponto", () => {
+    const html = renderToStaticMarkup(
+      <CitationsProvider items={CITATIONS}>
+        <TaxonomiaView taxonomia={SAMPLE} canon={CANON} activeSubTab="mecanismos" />
+      </CitationsProvider>,
+    );
+
+    expect(html).toContain("Mecanismos Operacionais");
+    expect(html).toContain("Trechos que descrevem como o processo funciona na prática.");
+    expect(html).toContain("Fase Intermissiva");
+    expect(html).toContain("Fase Intrafísica");
+    expect(html).toContain(">Planejamento.</strong>");
+    expect(html).toContain("O planejamento antecede a ressoma e orienta o curso existencial.");
+    expect(html).toContain(">Execução contínua.</strong>");
+    expect(html).toContain("A prática diária consolida a programação no intrafísico.");
+    expect(html).toContain("EC-WV");
+    expect(html).toContain("DAC");
+  });
+
+  it("renderiza sub-aba Aportes Singulares com epígrafe em negrito terminada em ponto e nota", () => {
+    const html = renderToStaticMarkup(
+      <CitationsProvider items={CITATIONS}>
+        <TaxonomiaView taxonomia={SAMPLE} canon={CANON} activeSubTab="singulares" />
+      </CitationsProvider>,
+    );
+
+    expect(html).toContain("Aportes Singulares");
+    expect(html).toContain(">Ângulo Paragenético.</strong>");
     expect(html).toContain("Traz uma relação única com a paragenética.");
-    expect(html).toContain("Ler trecho");
+    expect(html).toContain(">LO<");
   });
 });

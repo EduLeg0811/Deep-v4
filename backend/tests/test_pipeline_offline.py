@@ -143,7 +143,7 @@ def _run(tmp_path, monkeypatch, fake: FakeMS, term="Proéxis", **extra):
 
 
 def test_pesquisa_completa_sem_rede(tmp_path, monkeypatch):
-    job = _run(tmp_path, monkeypatch, FakeMS())
+    job = _run(tmp_path, monkeypatch, FakeMS(), cardsBlocos=[])
     assert job.status == "done", job.error
     r = job.result
     assert r["lexical"]["totalFound"] == 6 and len(r["lexical"]["sources"]) == 2
