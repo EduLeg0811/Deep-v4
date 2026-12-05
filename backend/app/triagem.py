@@ -153,6 +153,8 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
             # 1.5.034: comum demais («você» na vizinhança de consciência): fora sem pergunta, como a tela já cortava
             classes[c["form"]] = FORA
             noise.append(c["form"])
+        elif c.get("layer") == "sinonimo" and c.get("origin") == "sinonimia":
+            classes[c["form"]] = MESMO
         elif c.get("layer") in BY_RULE:
             classes[c["form"]] = BY_RULE[c["layer"]]
         elif c.get("layer") == "radical" and c.get("sense") in RADICAL_SENSE:
@@ -237,6 +239,7 @@ def candidates_of(preview: dict[str, Any]) -> list[dict[str, Any]]:
              **({"origin": x["origin"]} if x.get("origin") else {}),
              **({"snippet": x["snippet"]} if x.get("snippet") else {}), **({"sense": x["sense"]} if x.get("sense") else {})}
             for x in preview.get("forms") or [] if (x.get("docs") or 0) > 0]
-    rows += [{"form": x["form"], "layer": "sinonimo", "docs": x.get("docs")} for x in preview.get("synonyms") or []
+    rows += [{"form": x["form"], "layer": "sinonimo", "docs": x.get("docs"),
+              **({"origin": x["origin"]} if x.get("origin") else {})} for x in preview.get("synonyms") or []
              if x.get("form")]
     return rows

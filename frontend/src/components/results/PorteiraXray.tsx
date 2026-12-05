@@ -9,7 +9,6 @@ import { PorteiraFamilyMap } from "../porteira/PorteiraFamilyMap";
 import { cx, Pill, ToneCard } from "../ui";
 import { canonCounts, equivalentsOf, ORIGIN, type EqOrigin } from "./Equivalents";
 
-type Layer = OrbWord["layer"];
 type XrayWord = OrbWord & { kind: EqOrigin; base: number };
 
 const MATCH_LABEL: Record<string, string> = {
@@ -229,6 +228,7 @@ export function PorteiraXray({ research, totalSources = 0 }: { research: Researc
               ) : (
                 <PorteiraFamilyMap
                   term={head}
+                  root={lex?.field?.rootDisplay ?? r?.neologia?.root}
                   words={orbitWords}
                   step={isLiteral ? "literal" : "amplo"}
                   off={EMPTY_OFF}

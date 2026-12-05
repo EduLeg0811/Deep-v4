@@ -33,7 +33,7 @@ async function json<T>(res: Response): Promise<T> {
   radical?: { root: string; rootDisplay: string };
   /** Definologia canônica ou sentido de referência do glossário para ancorar o conceito na Porteira. */
   definition?: string;
-  synonyms: { form: string; docs: number; reason?: string; origin?: "lexical" }[];
+  synonyms: { form: string; docs: number; reason?: string; origin?: "lexical" | "sinonimia" | "ia" | string }[];
   /** 1.4.211: o termo tem mais de uma acepção no corpus; `estudada`, a que a IA propõe. */
   acepcoes?: { lista: { rotulo: string; descricao: string }[]; estudada: number };
   /** 1.5.025: aviso discreto quando a ampliação por IA falhou parcialmente. */
@@ -143,7 +143,7 @@ export const api = {
   /** O que a busca usaria para cada termo: consulta léxica e formas do Thesaurus (léxica e funil). */
   /** Porteira, «a ideia»: o campo semântico do termo (o Thesaurus e, com `ai`, os sinônimos sugeridos pela IA). */
   termField: (term: string, sources: string[], llmCache: boolean, ai: boolean, models: Record<string, string> = {},
-    senseOptions?: { chooseSense: true; sense?: string }) => {
+    senseOptions?: { chooseSense?: boolean; sense?: string }) => {
     // 1.4.219: o mesmo pedido em andamento é compartilhado (o efeito montado duas vezes pedia tudo em dobro, inclusive
     // a chamada à IA dos sinônimos)
     const body = JSON.stringify({ term, sources, llmCache, ai, ...models, ...senseOptions });

@@ -47,7 +47,7 @@ export function conceptGroups(words: OrbWord[], off: Set<string>, triage: Triage
         : "tirado por você";
       out.fora.push({ w, why });
     } else if (c === "contido") continue;
-    else if (w.layer === "infl" || c === "mesmo" || (w.layer === "syn" && w.origin === "ia" && c === "incerto")) out.mesmo.push(w);
+    else if (w.layer === "infl" || c === "mesmo" || (w.layer === "syn" && (w.origin === "ia" || w.origin === "sinonimia") && c === "incerto")) out.mesmo.push(w);
     else out.vizinho.push(w);
   }
   out.mesmo.sort(byDocsDesc);
@@ -59,8 +59,8 @@ export function conceptGroups(words: OrbWord[], off: Set<string>, triage: Triage
 /** O campo de um conceito como o `term-field` o devolve (só o que a tela de vários conceitos lê). */
 export interface FieldLike {
   docs: number;
-  forms: { form: string; layer: string; docs: number; inflection?: boolean; sense?: string }[];
-  synonyms: { form: string; docs: number }[];
+  forms: { form: string; layer: string; docs: number; origin?: string; inflection?: boolean; sense?: string }[];
+  synonyms: { form: string; docs: number; origin?: string; reason?: string }[];
   triage?: Triage | null;
 }
 
@@ -78,9 +78,15 @@ export function conceptWords(term: string, f: FieldLike): { words: OrbWord[]; in
     seen.add(k);
     words.push(w);
   };
-  f.forms.filter((x) => (x.docs ?? 0) > 0).forEach((x) => add({ form: x.form, docs: x.docs, layer: LAYER_OF[x.layer] ?? "syn",
-    origin: x.layer === "radical" ? (x.sense === "same" ? "radical" : x.sense === "other" ? "radical-outro" : "radical-incerto") : "thesaurus" }));
-  f.synonyms.forEach((x) => add({ form: x.form, docs: x.docs, layer: "syn", origin: "ia" }));
+  f.forms.filter((x) => (x.docs ?? 0) > 0).forEach((x) => add({
+    form: x.form,
+    docs: x.docs,
+    layer: LAYER_OF[x.layer] ?? "syn",
+    origin: x.layer === "radical"
+      ? (x.sense === "same" ? "radical" : x.sense === "other" ? "radical-outro" : "radical-incerto")
+      : (x.origin ?? "thesaurus"),
+  }));
+  f.synonyms.forEach((x) => add({ form: x.form, docs: x.docs, layer: "syn", origin: x.origin ?? "ia" }));
   const inflections = new Set(f.forms.filter((x) => x.layer === "nucleo" && x.inflection).map((x) => fold(x.form)));
   const noisy = (w: OrbWord) => w.layer !== "infl" && (w.docs ?? 0) >= Math.max(300, 5 * Math.max(f.docs, 1));
   const off = new Set(f.triage ? triageOff(f.triage)
@@ -90,13 +96,13 @@ export function conceptWords(term: string, f: FieldLike): { words: OrbWord[]; in
   return { words, inflections, off };
 }
 
-/** O contrato com a pesquisa (`concepts[i]`): os sinônimos da IA que ficaram vão de apoio; tudo o que está fora da
- *  busca, de qualquer camada, vai em `fora` (a pesquisa os tira do funil deste conceito). */
+/** O contrato com a pesquisa (`concepts[i]`): os sinônimos (Sinonímia canônica e IA) que ficaram vão de apoio; tudo o que
+ *  está fora da busca, de qualquer camada, vai em `fora` (a pesquisa os tira do funil deste conceito). */
 export function conceptAnswer(term: string, words: OrbWord[], off: Set<string>, acepcao?: string) {
   return {
     termo: term,
     ...(acepcao ? { acepcao } : {}),
-    apoio: words.filter((w) => w.origin === "ia" && !off.has(fold(w.form))).map((w) => w.form).slice(0, 40),
+    apoio: words.filter((w) => (w.origin === "ia" || w.origin === "sinonimia") && !off.has(fold(w.form))).map((w) => w.form).slice(0, 40),
     fora: words.filter((w) => off.has(fold(w.form))).map((w) => w.form).slice(0, 120),
   };
 }

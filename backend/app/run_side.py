@@ -7,16 +7,17 @@ from typing import Any
 
 import numpy as np
 
-from . import bases, blocos_run, cards as cards_mod, durations
+from . import bases, blocos_run, cards as cards_mod, durations, funnel, semantic_query as sq
 from . import mainserver as ms
 from .associations import associated_terms
 from .config import DEFAULTS, role_model
 from .prompts import MODULES
+from .rerank import sense_input
 from .run_common import (_Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, PENSATAS_POOL, REL_TERMS, REL_WAIT,
                          SEM_POOL_MAX, SEMANTIC_TYPICAL_MS, SHOWCASE_TYPICAL_MS, log)
 from .showcase import selected_thoughts, semantic_entries, suggested_entries
 from .encyclopedia import EC, EC_AUTHORS, EC_WV, ec_index, mode_index
-from .steps import Cancelled, _cache_mode, _semantic_items, _with_rag
+from .steps import Cancelled, EXPLAIN_Q, _cache_mode, _semantic_items, _with_rag
 from .textutil import norm, plain
 
 SHOWN_WAIT = 20  # s: o máximo que os Termos Associados esperam a lista da Neologia (derivados, locuções, formas)
@@ -62,45 +63,84 @@ class SideSteps:
 
     @staticmethod
     def _compose_query_vector(query: str, context: str) -> np.ndarray:
-        """Combina o vetor da consulta (70%) com o do sentido/acepção local (30%), sem chamada remota de RAG."""
-        vectors = np.stack(ms.embed([query, context[:2000]]))
+        """Combina o vetor da consulta (35%) com o do contexto semântico conjunto «query: context» (65%),
+        evitando que sub-tokens de neologismos isolados dominem sobre o significado real."""
+        vectors = np.stack(ms.embed([query, f"{query}: {context[:1600]}"]))
         lengths = np.linalg.norm(vectors, axis=1)
         if not np.all(np.isfinite(lengths) & (lengths > 0)):
             raise ValueError("Vetor vazio ou inválido na consulta com contexto.")
         q_vec, c_vec = vectors / lengths[:, None]
-        vector = 0.7 * q_vec + 0.3 * c_vec
+        vector = 0.35 * q_vec + 0.65 * c_vec
         return vector / np.linalg.norm(vector)
 
-    def deep_semantic_query(self, query: str, limit: int) -> dict[str, Any]:
-        """Busca semântica do Deep Research usando o sentido local (acepção + nuance da Porteira + glossário) via vetor
-        composto, sem disparar LLM + file_search remoto (`use_rag=True`) no MainServer."""
+    def _semantic_spec(self, query: str, *, include_glossary: bool = True) -> dict[str, Any]:
+        """Constrói (com cache por execução) o vetor semântico unificado e a âncora de sentido para Deep Research,
+        Busca Corpus e Vitrines independentes — sem depender de verbete nem de glossário."""
+        cache = getattr(self, "_sem_spec_cache", None)
+        if cache is None:
+            cache = {}
+            self._sem_spec_cache = cache
+        key = (query, include_glossary)
+        if key in cache:
+            return cache[key]
+
         st = self.st
+        term = getattr(self, "term", "") or query
         acep = str(st.get("acepcao") or "").strip()
         user_sense = str(st.get("userSense") or "").strip()
+        plan = getattr(self, "plan", None) or st.get("queryPlan") or {}
+        plan_intent = " — ".join(
+            str(plan.get(k) or "").strip() for k in ("intencao", "recorte", "sentido") if plan.get(k)
+        )
         glossary = ""
-        if getattr(self, "ctx_future", None) is not None:
-            try:
-                raw_ctx = self.ctx_future.result()
-                glossary = plain(raw_ctx).strip() if raw_ctx else ""
-            except Cancelled:
-                raise
-            except Exception:  # noqa: BLE001
-                glossary = ""
-        if not glossary:
-            gl_slot = ((getattr(self, "r", None) or {}).get("glossary") or {})
-            gl_text = gl_slot.get("context") or (gl_slot.get("primary") or {}).get("text") or ""
-            glossary = plain(gl_text).strip()[:2000]
-        ctx_sources = [label for label, val in (("acepção", acep), ("explicação do pesquisador", user_sense), ("glossário", glossary)) if val]
-        context = " — ".join(part for part in (acep, user_sense, glossary) if part)
-        vector = None
-        if context:
-            try:
-                vector = self._compose_query_vector(query, context)
-                self.job.check()
-            except Cancelled:
-                raise
-            except Exception:  # noqa: BLE001 — fallback limpo: busca semântica direta pelo texto
-                log.warning("Vetor composto da busca semântica indisponível; usando consulta direta", exc_info=True)
+        if include_glossary:
+            if getattr(self, "ctx_future", None) is not None:
+                try:
+                    raw_ctx = self.ctx_future.result()
+                    glossary = plain(raw_ctx).strip() if isinstance(raw_ctx, str) and raw_ctx else ""
+                except Cancelled:
+                    raise
+                except Exception:  # noqa: BLE001
+                    glossary = ""
+            if not glossary and not getattr(self, "corpus_only", False):
+                gl_slot = ((getattr(self, "r", None) or {}).get("glossary") or {})
+                if gl_slot.get("found", True) and gl_slot.get("literalVerified", True):
+                    gl_text = gl_slot.get("context") or (gl_slot.get("primary") or {}).get("text") or ""
+                    glossary = plain(gl_text).strip()[:2000]
+        def_slot = ((getattr(self, "r", None) or {}).get("definologia") or {})
+        def_text = plain(str(def_slot.get("text") or "")).strip()[:1200] if isinstance(def_slot, dict) else ""
+
+        lex_refs: list[tuple[str, int]] = []
+        for src in (getattr(self, "lex_sources", None) or []):
+            sid = str(src.get("indexId") or "").lower()
+            for it in (src.get("items") or [])[:3]:
+                rnum = it.get("row")
+                if sid and isinstance(rnum, int) and rnum > 0:
+                    lex_refs.append((sid, rnum))
+
+        spec = sq.build_semantic_query(
+            query,
+            term,
+            self.works(),
+            acepcao=acep,
+            user_sense=user_sense,
+            plan_intent=plan_intent,
+            glossary_text=glossary,
+            definologia_text=def_text,
+            lex_refs=lex_refs or None,
+            use_corpus_centroid=True,
+        )
+        spec["glossaryUsed"] = bool(glossary)
+        self.job.check()
+        cache[key] = spec
+        return spec
+
+    def deep_semantic_query(self, query: str, limit: int) -> dict[str, Any]:
+        """Busca semântica do Deep Research usando o motor unificado (centróide real do corpus + sentido declarativo),
+        sem disparar LLM + file_search remoto (`use_rag=True`) no MainServer."""
+        st = self.st
+        spec = self._semantic_spec(query, include_glossary=True)
+        vector = spec["vector"]
         raw_min = float(st["semanticMinScore"])
         use_calibrated = raw_min == float(DEFAULTS["semanticMinScore"])
         extra_kw: dict[str, Any] = {"source_ids": self.works(), "exclude_lexical": self.dedupe}
@@ -109,7 +149,7 @@ class SideSteps:
         meta = {
             "query": query,
             "composedVector": vector is not None,
-            "contextSources": ctx_sources if vector is not None else [],
+            "contextSources": spec["contextSources"] if vector is not None else [],
             "minScore": raw_min,
             "calibrated": use_calibrated,
             "dedupe": self.dedupe,
@@ -120,47 +160,50 @@ class SideSteps:
                     query, limit, 0.0,
                     False, st["model"], st.get("effort") or "low",
                     ignore_base_calibration=False, **extra_kw,
-                ), "queryMeta": meta}
+                ), "queryMeta": meta, "_rateInput": spec["rateInput"]}
             except TypeError:
                 pass
         return {**ms.semantic_overview(
             query, limit, raw_min,
             False, st["model"], st.get("effort") or "low",
             **extra_kw,
-        ), "queryMeta": {**meta, "calibrated": False}}
+        ), "queryMeta": {**meta, "calibrated": False}, "_rateInput": spec["rateInput"]}
 
     def corpus_semantic_query(self, limit: int) -> dict[str, Any]:
         raw_min = float(self.st["semanticMinScore"])
+        query = self.tab("semantica").get("consulta") or self.term
         scope = {"use_rag": False, "source_ids": self.works(), "exclude_lexical": self.dedupe}
 
         def _call(**kw: Any) -> dict[str, Any]:
-            return ms.semantic_overview(self.term, limit, raw_min, **scope, **kw)
+            return ms.semantic_overview(query, limit, raw_min, **scope, **kw)
 
-        acep = str(self.st.get("acepcao") or "").strip()
-        user_sense = str(self.st.get("userSense") or "").strip()
-        base_meta = {"query": self.term, "composedVector": False, "contextSources": [], "minScore": raw_min, "calibrated": False, "dedupe": self.dedupe}
-        if not self.st["semanticGlossaryContext"] and not acep and not user_sense:
-            return {**_call(), "queryMeta": base_meta}
+        want_glossary = bool(self.st.get("semanticGlossaryContext", DEFAULTS["semanticGlossaryContext"]))
+        spec = self._semantic_spec(query, include_glossary=want_glossary)
+        vector = spec["vector"]
+        glossary_status: str | None = None
+        if want_glossary:
+            if not spec["glossaryUsed"]:
+                glossary_status = "unavailable"
+            elif vector is not None and "glossário" in spec["contextSources"]:
+                glossary_status = "used"
+            else:
+                glossary_status = "fallback"
 
-        definition = ""
-        if self.st["semanticGlossaryContext"]:
-            definition = plain(self.ctx_future.result()).strip()[:2000]
-            self.job.check()
-        ctx_sources = [label for label, val in (("acepção", acep), ("explicação do pesquisador", user_sense), ("glossário", definition)) if val]
-        context = " — ".join(part for part in (acep, user_sense, definition) if part)
-        if not context:
-            return {**_call(), "glossaryContext": "unavailable", "queryMeta": base_meta}
-        try:
-            vector = self._compose_query_vector(self.term, context)
-            self.job.check()
-            return {**_call(vector=vector), **({"glossaryContext": "used"} if definition else {}),
-                    "queryMeta": {**base_meta, "composedVector": True, "contextSources": ctx_sources}}
-        except Cancelled:
-            raise
-        except Exception:  # noqa: BLE001 — se o contexto falhar, a busca pelo termo continua
-            log.warning("Busca semântica com contexto indisponível", exc_info=True)
-            self.job.check()
-            return {**_call(), **({"glossaryContext": "fallback"} if definition else {}), "queryMeta": base_meta}
+        meta = {
+            "query": query,
+            "composedVector": vector is not None,
+            "contextSources": spec["contextSources"] if vector is not None else [],
+            "minScore": raw_min,
+            "calibrated": False,
+            "dedupe": self.dedupe,
+        }
+        out = _call(vector=vector) if vector is not None else _call()
+        return {
+            **out,
+            **({"glossaryContext": glossary_status} if glossary_status else {}),
+            "queryMeta": meta,
+            "_rateInput": spec["rateInput"],
+        }
 
 
     def start_semantic_finish(self) -> None:
@@ -174,10 +217,15 @@ class SideSteps:
             sem = self.sem_raw_future.result()  # type: ignore[union-attr]
             # corte unificado com a base canônica (aiCanonCut / 10), com fallback para semanticMinRelevance legado
             min_rel = float(st["semanticMinRelevance"]) if "semanticMinRelevance" in st else (bases.floor(st) / 10.0)
+            rate_input = (
+                (sem.get("_rateInput") or sense_input(self.term, ""))
+                if self.corpus_only
+                else self.focused(self.sense_ready())
+            )
             # só semântica: trechos com o termo literal também valem (na híbrida, a léxica já os trouxe)
             items = _semantic_items(sem, self.lex_sources if self.dedupe else [], self.pats if self.drop_literal else [],
                                     self.m_total, self.label_by_index,
-                                    "" if self.corpus_only else self.focused(self.sense_ready()), self.term,
+                                    rate_input, self.term,
                                     warn=self.warnings.add,
                                     min_relevance=min_rel,
                                     cand_factor=self.cand_factor, pool_max=self.sem_want)
@@ -417,17 +465,35 @@ class SideSteps:
                 query = self.tab("semantica").get("consulta") or self.term
                 # Ao filtrar uma divisão da EC (wv ou autores) a partir do índice inteiro, pede margem extra.
                 limit = min(SEM_POOL_MAX, max(40, n * 3 if extra.get("index") in (EC_WV, EC_AUTHORS) else n * 2))
+                want_gl = not self.corpus_only or bool(self.st.get("semanticGlossaryContext", DEFAULTS["semanticGlossaryContext"]))
+                spec = self._semantic_spec(query, include_glossary=want_gl)
+                sem_kw: dict[str, Any] = {"source_ids": [source_id], "exclude_lexical": False}
+                if spec["vector"] is not None:
+                    sem_kw["vector"] = spec["vector"]
                 sem = ms.semantic_overview(
                     query,
                     limit,
                     float(self.st.get("semanticMinScore", DEFAULTS["semanticMinScore"])),
-                    not self.corpus_only,
+                    False,
                     None if self.corpus_only else self.st["model"],
                     None if self.corpus_only else self.st.get("effort") or "low",
-                    source_ids=[source_id],
-                    exclude_lexical=False,
+                    **sem_kw,
                 )
-                return fn(semantic_entries(sem, source_id), n, **extra)
+                entries = semantic_entries(sem, source_id)
+                rate_in = spec["rateInput"]
+                if entries and rate_in:
+                    notes = funnel.rate_and_tag(
+                        rate_in,
+                        EXPLAIN_Q.format(term=self.term),
+                        [str(e["item"].get("text") or "") for e in entries],
+                        aspects=False,
+                    )
+                    if notes:
+                        funnel.apply([e["item"] for e in entries], notes)
+                        for e in entries:
+                            if e["item"].get("relevance") is not None:
+                                e["rate"] = e["item"]["relevance"]
+                return fn(entries, n, min_rate=cut, **extra)
 
             return cards_mod.execute(self, key, work)
 

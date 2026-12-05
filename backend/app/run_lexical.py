@@ -657,6 +657,15 @@ class LexicalSteps:
         # as flexões entre as formas lidas (plural, gênero, grau): a primeira órbita do card «Termos da pesquisa»
         infl = [f for f in dict.fromkeys([*self.thesaurus_forms, *funnel_forms, *(f for v in layer_forms.values() for f in v)])
                 if is_inflection(self.term, f)]
+        root_display = ""
+        if not self.parts:
+            try:
+                from . import family as fam_mod
+                fam_info = fam_mod.build(self.term)
+                if fam_info.get("found") and fam_info.get("rootDisplay"):
+                    root_display = str(fam_info["rootDisplay"])
+            except Exception:  # noqa: BLE001
+                pass
         others = [e for e in self.entrada if e["item"].get("via") in ("thesaurus", "sinonimo", "semantic")]
         self.r["lexical"] = {"totalFound": total_found, "sources": lex, "perSource": self.n, "ordering": self.ordering,
                              **({"rare": info} if info.get("rare") else {}),
@@ -664,6 +673,7 @@ class LexicalSteps:
                                        **({"synonyms": info["synonyms"]} if info.get("synonyms") else {}),
                                        **({"semanticRead": info["semanticRead"]} if info.get("semanticRead") else {}),
                                        **({"inflections": infl} if infl else {}),
+                                       **({"rootDisplay": root_display} if root_display else {}),
                                        **({"forms": field_forms, "bySource": field_by} if field_by else {}),
                                        **({"byLayer": by_layer} if by_layer else {})},
                              **({"alsoRead": by_source(others, self.n)} if others and not self.parts else {}),

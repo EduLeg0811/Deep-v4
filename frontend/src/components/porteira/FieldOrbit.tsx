@@ -29,6 +29,7 @@ export interface OrbWord {
 /** A origem da palavra, como a dica a diz (a IA, o radical e o sentido conferido dele). */
 export function originNote(w: OrbWord): string {
   if (w.note) return ` · ${w.note}`;
+  if (w.origin === "sinonimia") return " · Sinonímia canônica do corpus";
   return w.origin === "ia" ? " · sugerido pela IA" : "";
 }
 

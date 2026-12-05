@@ -54,6 +54,7 @@ class FakeMS:
         mp.setattr(neology, "locutions", lambda *a, **k: {"groups": [], "scanned": 0, "total": 0})
         mp.setattr(fam_mod, "build", lambda *a, **k: {})
         mp.setattr(ms, "verbete_full", lambda title: None)
+        mp.setattr(ms, "vectors", lambda *a, **k: {})
         mp.setattr(ms, "occurrences_ordered", lambda *a, **k: {"totalFound": 0, "results": []})
         from app.thesaurus import hyphen
         mp.setattr(hyphen, "table", lambda th: {})  # a tabela de grafias lê o corpus
@@ -166,7 +167,7 @@ def test_busca_corpus_pula_redacao_e_gera_megacons(tmp_path, monkeypatch, kind):
             super().install(mp)
             mp.setattr(pipeline.ms, "semantic_overview", self.semantic)
 
-        def semantic(self, term, limit, threshold, *, use_rag, source_ids, exclude_lexical):
+        def semantic(self, term, limit, threshold, *, use_rag, source_ids, exclude_lexical, vector=None):
             calls.append((use_rag, tuple(sorted(source_ids)), exclude_lexical))
             return {"groups": [{"matches": [{
                 "text": "Um trecho recuperado exclusivamente pela proximidade semântica da consulta nas obras.",
@@ -174,7 +175,9 @@ def test_busca_corpus_pula_redacao_e_gera_megacons(tmp_path, monkeypatch, kind):
             }]}]}
 
         def decide(self, *args, **kwargs):
-            pytest.fail("Busca Corpus com BM25 e semântica simples não aciona a Decisions API")
+            if kind == "lexical":
+                pytest.fail("Busca Corpus puramente léxica com BM25 não aciona a Decisions API")
+            return super().decide(*args, **kwargs)
 
     upstream = CorpusMS()
     job = _run(tmp_path, monkeypatch, upstream, researchMode="corpus", searchType=kind,
@@ -417,15 +420,16 @@ def test_busca_corpus_contextualiza_apenas_definicao_verificada(tmp_path, monkey
             queries.append((term, use_rag, exclude_lexical, vector))
             return {"groups": []}
 
+    monkeypatch.setattr(pipeline.ms, "vectors", lambda *a, **k: {})
     job = _run(tmp_path, monkeypatch, GlossaryMS(), researchMode="corpus", searchType="hybrid",
                glossaryMode="full", semanticGlossaryContext=scenario != "disabled")
     assert job.status == "done", job.error
     assert len(queries) == 1
     term, use_rag, exclude_lexical, vector = queries[0]
     assert term == "Proéxis" and not use_rag and exclude_lexical
-    assert embeds == ([["Proéxis", text]] if scenario in ("verified", "embedding_error") else [])
+    assert embeds == ([["Proéxis", f"Proéxis: {text}"]] if scenario in ("verified", "embedding_error") else [])
     if scenario == "verified":
-        expected = np.array([0.7, 0.3])
+        expected = np.array([0.35, 0.65])
         assert np.allclose(vector, expected / np.linalg.norm(expected))
     else:
         assert vector is None

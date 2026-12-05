@@ -302,17 +302,17 @@ export function Panoramas({ r, lexSources, zero, running, onPick, withSemantic, 
     );
   };
   const layers = field?.byLayer
-    ? [layer(field.byLayer.familia, "Panorama por obra · família", "fam"), layer(field.byLayer.sinonimos, "Panorama por obra · sinônimos", "syn")]
-    : [layer(field?.bySource, "Panorama por obra · família e sinônimos", "fam")];
+    ? [layer(field.byLayer.familia, "Panorama por obra · família e derivações", "fam"), layer(field.byLayer.sinonimos, "Panorama por obra · sinônimos e equivalentes", "syn")]
+    : [layer(field?.bySource, "Panorama por obra · família e equivalentes", "fam")];
   // 1.4.161: na consulta de um conceito, as camadas num gráfico só (uma coluna cada)
   if (withSemantic && lexSources.length + zero.length > 0) {
     const by = (xs: { indexId: string; total: number }[]) => Object.fromEntries(xs.map((x) => [x.indexId, x.total]));
-    const cols: PanoColumn[] = [{ key: "infl", label: "Termo e flexões", unit: "¶", by: by(lexSources) }];
+    const cols: PanoColumn[] = [{ key: "infl", label: "Mesmo conceito", unit: "¶", by: by(lexSources) }];
     if (field?.byLayer) {
-      if (Object.keys(field.byLayer.familia ?? {}).length) cols.push({ key: "fam", label: "Família", unit: "¶", by: field.byLayer.familia! });
+      if (Object.keys(field.byLayer.familia ?? {}).length) cols.push({ key: "fam", label: "Família e derivações", unit: "¶", by: field.byLayer.familia! });
       if (Object.keys(field.byLayer.sinonimos ?? {}).length) cols.push({ key: "syn", label: "Sinônimos", unit: "¶", by: field.byLayer.sinonimos! });
     } else if (Object.keys(field?.bySource ?? {}).length) {
-      cols.push({ key: "fam", label: "Família e sinônimos", unit: "¶", by: field!.bySource! });
+      cols.push({ key: "fam", label: "Família e equivalentes", unit: "¶", by: field!.bySource! });
     }
     if (semSources.length) cols.push({ key: "sense", label: "Pelo sentido", unit: "trechos", by: by(semSources) });
     const obras = [...all, ...semSources.filter((x) => !all.some((s) => s.indexId === x.indexId))]

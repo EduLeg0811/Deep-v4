@@ -279,3 +279,15 @@ def test_sigla_do_nucleo_e_mesmo_conceito_e_nao_vira_ruido(monkeypatch):
     assert rare._is_initialism("ci", "Curso Intermissivo") is True
     assert rare._is_initialism("ev", "Estado Vibracional") is True
     assert rare._is_initialism("cursos", "Curso Intermissivo") is False
+
+
+def test_sinonimia_canonica_entra_como_mesmo_exceto_se_ruidosa(monkeypatch):
+    asked = _setup(monkeypatch, {})
+    cands = [
+        {"form": "decesso", "layer": "sinonimo", "origin": "sinonimia", "docs": 5},
+        {"form": "morte", "layer": "sinonimo", "origin": "sinonimia", "docs": 984},
+    ]
+    out = triagem.triage("dessoma", cands, ["hsr"], term_docs=120)
+    assert out["classes"] == {"decesso": "mesmo", "morte": "fora"}
+    assert out["noise"] == ["morte"]
+    assert out["asked"] == 0 and asked == []

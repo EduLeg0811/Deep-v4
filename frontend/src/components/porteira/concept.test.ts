@@ -99,4 +99,38 @@ describe("porteira: vários conceitos (etapa 4)", () => {
       termo: "recin", acepcao: "reciclagem intraconsciencial", apoio: ["renovação íntima"], fora: ["recinto", "reciclagem"],
     });
   });
+
+  it("preserva origem de sigla (expansion) e inclui Sinonímia canônica em mesmo conceito e no apoio", () => {
+    const richField = {
+      docs: 444,
+      forms: [
+        { form: "cursos intermissivos", layer: "nucleo", origin: "variant", docs: 44, inflection: true },
+        { form: "ci", layer: "nucleo", origin: "expansion", docs: 324 },
+        { form: "intermissivista", layer: "radical", docs: 949, sense: "same" },
+      ],
+      synonyms: [
+        { form: "estágio pré-proéxis", docs: 2, origin: "sinonimia" },
+        { form: "curso pré-ressomático", docs: 3, origin: "ia" },
+      ],
+      triage: {
+        classes: {
+          "cursos intermissivos": "mesmo" as const,
+          ci: "mesmo" as const,
+          "estágio pré-proéxis": "mesmo" as const,
+          "curso pré-ressomático": "incerto" as const,
+          intermissivista: "vizinho" as const,
+        },
+      },
+    };
+    const { words, inflections, off } = conceptWords("curso intermissivo", richField);
+    expect(words.find((w) => w.form === "ci")?.origin).toBe("expansion");
+    const groups = conceptGroups(words, off, richField.triage, inflections);
+    expect(groups.mesmo.map((w) => w.form)).toEqual(["ci", "curso pré-ressomático", "estágio pré-proéxis"]);
+    expect(groups.vizinho.map((w) => w.form)).toEqual(["intermissivista"]);
+    expect(conceptAnswer("curso intermissivo", words, off)).toEqual({
+      termo: "curso intermissivo",
+      apoio: ["estágio pré-proéxis", "curso pré-ressomático"],
+      fora: [],
+    });
+  });
 });

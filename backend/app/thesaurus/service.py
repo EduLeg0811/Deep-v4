@@ -36,7 +36,7 @@ def lookup(term: str, source_ids: list[str] | None = None) -> dict[str, Any]:
     if not len(th):
         return {"available": False, "found": False, "meta": meta}
     norm = normalize_for_match(term)
-    head = th.resolve(norm)
+    head = th.resolve(norm) or th.resolve_expansion(norm)
     if head is None:   # flexão do último termo ou frase: tenta pela última palavra não encontrada? não: só sugere
         starts = [k for k in th.terms if norm and k.startswith(norm)]
         starts.sort(key=lambda k: -th.terms[k]["docs"])

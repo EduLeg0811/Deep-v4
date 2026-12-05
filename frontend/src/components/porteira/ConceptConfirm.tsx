@@ -42,7 +42,7 @@ function TermRow({ w, off = false, reason, onToggle, hover, onHover }: {
       target.focus();
     });
   };
-  const isSigla = w.origin === "alias" || w.origin === "expansion";
+  const isSigla = w.origin === "alias" || w.origin === "expansion" || (w.origin === "sinonimia" && /^[A-Z0-9]{2,5}$/.test(label));
   return (
     <motion.button type="button" onClick={toggle} aria-pressed={!off} data-porteira-term={w.form}
       aria-label={`${label}, ${count}, ${off ? "fora da busca" : "na busca"}${reason ? `, ${reason}` : ""}`}

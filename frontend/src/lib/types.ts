@@ -753,6 +753,8 @@ export interface ResearchResult {
       forms?: string[]; bySource?: Record<string, number>;
       /** Os parágrafos por obra de cada camada, somadas as formas: a família e os sinônimos (1.4.134). */
       byLayer?: { familia?: Record<string, number>; sinonimos?: Record<string, number> };
+      /** Radical técnico validado pelo backend (ex.: «intermiss» para «Curso Intermissivo»). */
+      rootDisplay?: string;
       /** As flexões do termo entre as formas lidas (1.4.131). */
       inflections?: string[] };
     /** Os parágrafos que a base leu por outras formas (Thesaurus, sinônimos do corpus, busca semântica), por obra. */

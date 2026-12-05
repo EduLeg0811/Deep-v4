@@ -64,6 +64,8 @@ def test_porteira_aguarda_acepcao_e_recalcula_campo(monkeypatch):
     monkeypatch.setattr(run_common, "thesaurus_funnel_forms", lambda *a: [])
     monkeypatch.setattr(rare, "counts", lambda forms, sources: {form: 3 for form in forms})
     monkeypatch.setattr(rare, "corpus_excerpts", lambda *a: ["Trecho do corpus"])
+    monkeypatch.setattr(rare, "_canonical_definition", lambda term: "")
+    monkeypatch.setattr(rare, "canonical_sinonimia", lambda term, sources, have=(): ([], []))
     monkeypatch.setattr(rare, "_radical", lambda *a: {})
     monkeypatch.setattr(acepcao, "sample", lambda *a: [])
     monkeypatch.setattr(acepcao, "propose", lambda *a: senses)
@@ -146,6 +148,10 @@ def test_porteira_pede_os_sinonimos_com_o_modelo_dos_ajustes(monkeypatch):
     monkeypatch.setattr(run_common, "thesaurus_funnel_forms", lambda *a, **k: [])
     monkeypatch.setattr(rare, "counts", lambda forms, sources: {f: 1 for f in forms})
     monkeypatch.setattr(rare, "corpus_excerpts", lambda term, sources: [])
+    monkeypatch.setattr(rare, "_canonical_definition", lambda term: "")
+    monkeypatch.setattr(rare, "canonical_sinonimia", lambda term, sources, have=(): ([], []))
+    monkeypatch.setattr(rare, "_radical", lambda *a, **k: {})
+    monkeypatch.setattr(rare, "_triage", lambda *a, **k: None)
     seen: dict = {}
 
     def llm(system, user, **k):
@@ -174,3 +180,56 @@ def test_corpus_excerpts_prioriza_equivalencias_acima_de_pensatas_curtas(monkeyp
     got = rare.corpus_excerpts("megacons", ["lo", "dac"], n=6, pool=20)
     assert len(got) == 6
     assert any("cons magnos" in g for g in got)
+
+
+def test_canonical_sinonimia_separa_subentradas_e_extrai_equivalentes(monkeypatch):
+    from app import corpus_context as cc
+    from app import mainserver as ms
+    from app import rare
+    from app.thesaurus import service
+
+    monkeypatch.setattr(ms, "verbete_full", lambda term: {
+        "title": "Curso Intermissivo",
+        "data": {
+            "definicao": "O Curso Intermissivo (CI) é o conjunto de disciplinas ensinadas à consciex.",
+            "parafatologia": "o Curso Intermissivo (CI); o Curso Intermissivo pré-ressomático (primário).",
+        },
+    } if term.lower() == "curso intermissivo" else None)
+    monkeypatch.setattr(service, "definition", lambda term: {
+        "context": "Definição. Tenepes (tarefa energética pessoal) é a transmissão diária de energia.",
+    } if term.lower() == "tenepes" else None)
+    monkeypatch.setattr(rare, "_sinonimia_rows", lambda: [
+        {"sourceId": "hsr", "row": 1593, "title": "61. CURSOS INTERMISSIVOS",
+         "text": "**Sinonímia:** 1. *Event*o *ex*trafísico. 2. *Paraevento.* 3. Parafato."},
+        {"sourceId": "hsr", "row": 1598, "title": "61. CURSOS INTERMISSIVOS",
+         "text": "**Sinonímia:** 1. Pesquisa extrafísica da holobiografia pessoal. 2. Estágio pré-proéxis."},
+        {"sourceId": "proexis", "row": 50, "title": "17. Antiproéxis",
+         "text": "**Sinonímia.** Expressão equivalente para *antiproéxis: autodesorganização existencial.*"},
+    ])
+    monkeypatch.setattr(cc, "context", lambda src, row, n=1: {
+        "paragraphs": [
+            {"paragraph": 1594, "text": "**Neologística.** O termo *eventex* é neologismo técnico."},
+        ] if int(row) == 1593 else [
+            {"paragraph": 1599, "text": "**Neologística.** A expressão “curso intermissivo” é neologismo técnico."},
+        ],
+    })
+    monkeypatch.setattr(rare, "counts", lambda forms, sources: {
+        "ci": 324,
+        "estágio pré-proéxis": 2,
+        "pesquisa extrafísica da holobiografia pessoal": 1,
+        "tarefa energética pessoal": 214,
+        "autodesorganização existencial": 2,
+    })
+
+    ci_syns, ci_txts = rare.canonical_sinonimia("curso intermissivo", ["hsr", "ec"], ["cursos intermissivos"])
+    ci_forms = [x["form"] for x in ci_syns]
+    assert "ci" in ci_forms and "estágio pré-proéxis" in ci_forms
+    assert "paraevento" not in ci_forms and "parafato" not in ci_forms
+    assert "pesquisa extrafísica da holobiografia pessoal" not in ci_forms  # glosa longa de 1 ocorrência só
+    assert any("Parafatologia" in t for t in ci_txts)
+
+    tnp_syns, _ = rare.canonical_sinonimia("tenepes", ["tnp"], [])
+    assert [x["form"] for x in tnp_syns] == ["tarefa energética pessoal"]
+
+    anti_syns, _ = rare.canonical_sinonimia("antiproéxis", ["proexis"], [])
+    assert [x["form"] for x in anti_syns] == ["autodesorganização existencial"]

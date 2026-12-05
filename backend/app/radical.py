@@ -27,7 +27,7 @@ _TAILS = ("", "a", "o", "as", "os", "s", "es")  # gênero e número: o que junta
 # prefixos transparentes/neológicos da Conscienciologia: em entradas do Thesaurus, dispensam checagem de falso cognato
 _TRANSPARENT_PREFIXES = frozenset({
     "auto", "hetero", "para", "mega", "maxi", "mini", "micro", "macro", "holo", "cosmo",
-    "multi", "poli", "omni", "anti", "pseudo", "neo", "proto", "hiper", "super", "ultra",
+    "multi", "poli", "omni", "anti", "des", "pseudo", "neo", "proto", "hiper", "super", "ultra",
     "intra", "extra", "inter", "retro", "orto", "pato", "bio", "psico", "socio", "crono",
 })
 

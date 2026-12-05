@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 from typing import Any
 
 from . import mainserver as ms
@@ -114,7 +115,7 @@ def corpus_excerpts(term: str, sources: list[str], n: int = 20, chars: int = 420
         if key in seen_txt:
             continue
         seen_txt.add(key)
-        src = str(r.get("indexId") or r.get("source") or "")
+        src = str(r.get("sourceId") or r.get("indexId") or r.get("source") or "")
         cleaned.append((i, src, txt))
     if not cleaned:
         return []
@@ -136,6 +137,37 @@ def corpus_excerpts(term: str, sources: list[str], n: int = 20, chars: int = 420
     if len(chosen) < n:
         chosen.extend(overflow[: n - len(chosen)])
     return chosen[:n]
+
+
+def _resolve_counted_forms(cands: list[dict[str, Any]], sources: list[str], seen: set[str]) -> list[dict[str, Any]]:
+    """Conta candidatos nas obras selecionadas, aceitando também variante hifenizada/aglutinada quando a forma literal
+    difere apenas pelo hífen (ex.: «auto-evolutivo» ↔ «autoevolutivo»)."""
+    if not cands:
+        return []
+    query_forms: list[str] = []
+    alts_of: dict[str, str] = {}
+    for c in cands:
+        f = c["form"]
+        query_forms.append(f)
+        if "-" in f:
+            alt = re.sub(r"\s*-\s*", "", f)
+            if alt != f and norm(alt) not in seen:
+                alts_of[f] = alt
+                query_forms.append(alt)
+    got = counts(list(dict.fromkeys(query_forms)), sources)
+    resolved: list[dict[str, Any]] = []
+    used: set[str] = set()
+    for c in cands:
+        f = c["form"]
+        n = got.get(f, 0)
+        chosen = f
+        if not n and f in alts_of and got.get(alts_of[f], 0):
+            chosen = alts_of[f]
+            n = got[chosen]
+        if n and norm(chosen) not in used:
+            used.add(norm(chosen))
+            resolved.append({**c, "form": chosen, "docs": n})
+    return resolved
 
 
 def synonyms(concept: str, sense: str, sources: list[str], have: list[str], *, trace: Any = None,
@@ -163,15 +195,22 @@ def synonyms(concept: str, sense: str, sources: list[str], have: list[str], *, t
         if term and len(term) <= 60 and len(term.split()) <= 5 and norm(term) not in seen:
             seen.add(norm(term))
             cands.append({"form": term, "reason": str(t.get("motivo") or "").strip()})
-    got = counts([c["form"] for c in cands], sources)
-    return [{**c, "docs": got[c["form"]]} for c in cands if got.get(c["form"])][:SYN_MAX]
+    resolved = _resolve_counted_forms(cands, sources, seen)
+    return [c for c in resolved if c["docs"] >= 2 or len(c["form"].split()) <= 3][:SYN_MAX]
 
 
 def semantic(concept: str, sense: str, sources: list[str], n: int = SEM_POOL, min_score: float = SEM_MIN) -> list[dict[str, Any]]:
-    """Os trechos da busca semântica do conceito (as linhas cruas do MainServer, da mais parecida à menos)."""
+    """Os trechos da busca semântica do conceito (as linhas cruas do MainServer, da mais parecida à menos),
+    ancorados no motor unificado (centróide real do corpus + sentido quando disponível)."""
+    from . import semantic_query as sq
+
     query = f"{concept}: {sense}" if sense else concept
     try:
-        sem = ms.semantic_overview(query, n, min_score, use_rag=False, source_ids=sources, exclude_lexical=False)
+        spec = sq.build_semantic_query(query, concept, sources, user_sense=sense)
+        kw: dict[str, Any] = {"use_rag": False, "source_ids": sources, "exclude_lexical": False}
+        if spec["vector"] is not None:
+            kw["vector"] = spec["vector"]
+        sem = ms.semantic_overview(query, n, min_score, **kw)
     except Exception:  # noqa: BLE001
         log.warning("Busca semântica de %r indisponível", concept, exc_info=True)
         return []
@@ -219,6 +258,205 @@ def _head_keys() -> dict[str, Any]:
         return service.current().terms
     except Exception:  # noqa: BLE001
         return {}
+
+
+_sin_lock = threading.Lock()
+_sin_cache: list[dict[str, Any]] | None = None
+_CHAPTER_NUM_RE = re.compile(r"^\s*\d+\s*[\.\-–—)]*\s*")
+_SIN_HEAD_RE = re.compile(r"^\s*Sinon[ií]mi(?:a|ologia)[\.:]*\s*", re.I)
+_SIN_TARGET_RE = re.compile(
+    r"(?:sin[ôo]nimos?\s+d[aeo]s?|equivalentes?\s+para|caracterizar(?:\s+o\s+desempenho\s+d[aeo])?)\s+([^:;.,]{2,60}):",
+    re.I,
+)
+_SIN_TYPES_RE = re.compile(r"\btipos?\s+d[aeo]\b|\bprogress[ãa]o\s+sinon[íi]mica\b", re.I)
+_SIN_INTRO_RE = re.compile(r"^(?:Eis\b|Express(?:[ãa]o|[õo]es)\b|Sin[ôo]nimos?\b)[^:]{0,160}:\s*", re.I)
+_SIN_SPLIT_RE = re.compile(r"\s*[;|]\s*|(?:^|[\s|])(?:\d+|[A-Z])[\.\)]\s+|(?<=[^\dA-Z])\.\s+")
+_ITEM_NUM_RE = re.compile(r"^(?:\d+|[a-zA-Z])[\.\)\-–—]+\s*")
+
+
+def _sinonimia_rows() -> list[dict[str, Any]]:
+    """Carrega uma única vez por processo os parágrafos de **Sinonímia** dos tratados e manuais do corpus."""
+    global _sin_cache
+    with _sin_lock:
+        if _sin_cache is not None:
+            return _sin_cache
+    items: list[dict[str, Any]] = []
+    cur = ""
+    seen_cur: set[str] = set()
+    try:
+        for _ in range(16):
+            data = ms._check(
+                ms._session.post(
+                    ms._url("/api/lexical/occurrences"),
+                    json={"term": "Sinonímia", "sourceIds": [], "ordering": "source_order", "pageSize": 200, "cursor": cur},
+                    timeout=12,
+                ),
+                "índice de sinonímia",
+            )
+            rs = data.get("results") or []
+            for r in rs:
+                items.append({
+                    "sourceId": str(r.get("sourceId") or r.get("indexId") or r.get("source") or ""),
+                    "row": r.get("row"),
+                    "title": str(r.get("title") or ""),
+                    "text": str(r.get("text") or ""),
+                })
+            cur = str(data.get("nextCursor") or "")
+            if not cur or not rs or cur in seen_cur:
+                break
+            seen_cur.add(cur)
+    except Exception:  # noqa: BLE001 — sem MainServer (ex.: testes offline), segue vazio sem quebrar
+        return []
+    with _sin_lock:
+        if _sin_cache is None:
+            _sin_cache = items
+        return _sin_cache
+
+
+def _parse_sinonimia_items(body: str, term: str, seen: set[str]) -> list[str]:
+    """Extrai expressões curtas (1 a 4 palavras) de um bloco de Sinonímia já validado para `term`."""
+    cleaned = _SIN_HEAD_RE.sub("", body).strip()
+    cleaned = _SIN_INTRO_RE.sub("", cleaned).strip()
+    out: list[str] = []
+    local = set(seen)
+    t_norm = norm(term)
+    for raw in _SIN_SPLIT_RE.split(cleaned):
+        cand = re.sub(r"\([^)]*\)", "", raw)
+        cand = _ITEM_NUM_RE.sub("", cand.strip(" .,:;\"'“”«»*—–-"))
+        cand = cand.replace('"', "").replace("“", "").replace("”", "").replace("«", "").replace("»", "")
+        cand = re.sub(r"\s+", " ", cand).strip(" .,:;*—–-").lower()
+        if not cand or len(cand) < 2 or len(cand) > 55 or cand.isdigit():
+            continue
+        words = cand.split()
+        if len(words) > 4:
+            continue
+        k = norm(cand)
+        if not k or k in local or is_inflection(term, cand) or f" {t_norm} " in f" {k} ":
+            continue
+        local.add(k)
+        out.append(cand)
+    return out
+
+
+def _inline_def_equivalents(term: str, def_txt: str, seen: set[str]) -> list[str]:
+    """Extrai equivalentes/siglas declarados logo na abertura da definição («Tenepes (tarefa energética pessoal) é…»,
+    «O Curso Intermissivo (CI) é…»). Ignora etimologias com «+» e etiquetas de especialidade (-logia)."""
+    head = def_txt[:180]
+    for sep in (" é ", " constitui ", " consiste ", " designa ", " significa "):
+        idx = head.lower().find(sep)
+        if idx > 0:
+            head = head[:idx]
+            break
+    out: list[str] = []
+    t_norm = norm(term)
+    for m in re.finditer(r"([A-Za-zÀ-ÿ0-9][\wÀ-ÿ\s-]{1,50}?)\s*\(([^()+]{2,55})\)", head):
+        lhs, rhs = m.group(1).strip(), m.group(2).strip(" .,:;\"'“”«»*")
+        if not lhs or not rhs:
+            continue
+        lhs_tail = " ".join(lhs.split()[-len(term.split()):])
+        if norm(lhs_tail) != t_norm and not is_inflection(term, lhs_tail):
+            continue
+        if rhs.lower().endswith("logia") or "," in rhs or ";" in rhs:
+            continue
+        cand = re.sub(r"\s+", " ", rhs).strip().lower()
+        if 1 <= len(cand.split()) <= 5 and norm(cand) not in seen and not is_inflection(term, cand):
+            out.append(cand)
+    return out
+
+
+def canonical_sinonimia(term: str, sources: list[str], have: list[str] | tuple[str, ...] = ()) -> tuple[list[dict[str, Any]], list[str]]:
+    """Extrai determinística e diretamente do corpus:
+    1. Os equivalentes da seção **Sinonímia** de tratados/manuais (validando título do capítulo e parágrafo vizinho de
+       Definição/Neologística para nunca misturar subentradas distintas do mesmo capítulo, como eventex vs curso intermissivo)
+       e equivalentes entre parênteses na abertura da Definologia;
+    2. Os trechos canônicos de Sinonímia e Parafatologia do verbete para enriquecer os `excerpts` do lexicógrafo IA."""
+    from . import corpus_context as cc
+    from .textutil import plain
+
+    t_norm = norm(term)
+    if not t_norm or len(t_norm) < 2:
+        return [], []
+    seen = {norm(x) for x in [term, *have] if x}
+    targets = {t_norm, *(norm(x) for x in have if x and len(norm(x)) >= 4)}
+    raw_cands: list[str] = []
+    extra_texts: list[str] = []
+
+    # 1. Verbete da Enciclopédia (Definologia + Parafatologia) e definição do glossário
+    for getter in (
+        lambda: ms.verbete_full(term),
+        lambda: __import__("app.thesaurus.service", fromlist=["definition"]).definition(term),
+    ):
+        try:
+            obj = getter()
+        except Exception:  # noqa: BLE001
+            obj = None
+        if not isinstance(obj, dict):
+            continue
+        data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
+        def_raw = data.get("definicao") or obj.get("text") or obj.get("context") or ""
+        def_txt = plain(str(def_raw)).strip()
+        if def_txt:
+            for eq in _inline_def_equivalents(term, def_txt, seen):
+                seen.add(norm(eq))
+                raw_cands.append(eq)
+        para = plain(str(data.get("parafatologia") or "")).strip()
+        if para and t_norm in norm(para):
+            extra_texts.append(f"Parafatologia ({term}): {para[:420]}")
+
+    # 2. Blocos explícitos de **Sinonímia** nos tratados e manuais
+    tech_titles = {f"tecnica {p} {t}" for t in targets for p in ("de", "da", "do", "das", "dos")}
+    logia_roots = {f"{t[:-2]}ologia" for t in targets if len(t) >= 6 and t.endswith("is")}
+    for r in _sinonimia_rows():
+        ptxt = plain(r["text"]).strip()
+        if not _SIN_HEAD_RE.match(ptxt) or _SIN_TYPES_RE.search(ptxt[:180]):
+            continue
+        # Caso A: o próprio enunciado declara «sinônimos de X:» / «equivalente para X:»
+        m_target = _SIN_TARGET_RE.search(ptxt[:200])
+        if m_target:
+            named = norm(m_target.group(1).strip(" *\"'“”«»"))
+            if not any(named == t or named.endswith(f" {t}") for t in targets):
+                continue
+            matched = True
+        else:
+            # Caso B: título do capítulo corresponde ao conceito; valida parágrafo vizinho (Definição / Neologística)
+            clean_title = _CHAPTER_NUM_RE.sub("", r["title"]).strip(" .")
+            ct = norm(clean_title)
+            if not (ct in targets or is_inflection(term, clean_title) or ct in tech_titles or ct in logia_roots):
+                continue
+            matched = ct in targets or is_inflection(term, clean_title) or ct in tech_titles
+            src, row_num = r["sourceId"], r["row"]
+            if src and row_num:
+                try:
+                    ctx = cc.context(src, row_num, n=1)
+                    pars = {int(p["paragraph"]): plain(str(p.get("text") or "")).strip() for p in (ctx.get("paragraphs") or [])}
+                    rn = int(str(row_num).split(":")[0])
+                    p_prev, p_next = pars.get(rn - 1, ""), pars.get(rn + 1, "")
+                    if re.match(r"^Neolog[íi]stica\b", p_next, re.I):
+                        n_next = f" {norm(p_next)} "
+                        matched = any(f" {t} " in n_next for t in targets) or any(
+                            is_inflection(term, w) for w in re.findall(r"[a-zà-ÿ-]+(?:\s+[a-zà-ÿ-]+)?", p_next.lower())
+                        )
+                    elif re.match(r"^Defini(?:[çc][ãa]o|ologia)\b", p_prev, re.I):
+                        n_prev = f" {norm(p_prev[:160])} "
+                        matched = any(f" {t} " in n_prev for t in targets)
+                except Exception:  # noqa: BLE001
+                    pass
+        if not matched:
+            continue
+        extra_texts.append(ptxt[:450])
+        for item in _parse_sinonimia_items(ptxt, term, seen):
+            seen.add(norm(item))
+            raw_cands.append(item)
+
+    if not raw_cands:
+        return [], list(dict.fromkeys(extra_texts))[:4]
+    cand_dicts = [{"form": f, "reason": "Sinonímia canônica do corpus", "origin": "sinonimia"} for f in raw_cands]
+    counted = [
+        c for c in _resolve_counted_forms(cand_dicts, sources, {t_norm})
+        if c["docs"] >= 2 or len(c["form"].split()) <= 3
+    ]
+    counted.sort(key=lambda x: (-x["docs"], len(x["form"])))
+    return counted[:SYN_MAX], list(dict.fromkeys(extra_texts))[:4]
 
 
 def _canonical_definition(term: str) -> str:
@@ -310,9 +548,15 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
 
     sense = (st or {}).get("sense", "")
     choose_sense = (st or {}).get("chooseSense", False)
+    have_base = [term, *(x["form"] for x in forms)]
     canon_def = _canonical_definition(term)
+    canon_syns, canon_texts = canonical_sinonimia(term, sources, have_base)
+    for cs in canon_syns:
+        if _is_initialism(str(cs["form"]), term):
+            shown[str(cs["form"])] = str(cs["form"]).upper()
     raw_excerpts = corpus_excerpts(term, sources)
-    excerpts = ([canon_def, *raw_excerpts] if canon_def else raw_excerpts)[:20]
+    lead_excerpts = [*( [canon_def] if canon_def else [] ), *canon_texts]
+    excerpts = [*lead_excerpts, *raw_excerpts][:20]
     acep = None
     if choose_sense and not sense:
         acep = acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache)
@@ -320,12 +564,12 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
             return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": [],
                     "formDisplay": shown, "acepcoes": acep, **({"definition": canon_def} if canon_def else {})}
 
-    have_base = [term, *(x["form"] for x in forms)]
+    have_for_llm = [*have_base, *(c["form"] for c in canon_syns)]
     syn_err: list[str] = []
     sense_ref = sense or canon_def
     with ms.ContextPool(max_workers=4, thread_name_prefix="dr-field-") as ex:
         rad_f = ex.submit(_radical, term, sources, seen, forms, sense_ref)
-        syn_f = ex.submit(synonyms, term, sense, sources, have_base, cache=cache, excerpts=excerpts, st=st, errors=syn_err)
+        syn_f = ex.submit(synonyms, term, sense, sources, have_for_llm, cache=cache, excerpts=excerpts, st=st, errors=syn_err)
         sis_f = ex.submit(_sister_locutions, term, sources) if " " in term.strip() else None
         if not choose_sense and not sense:
             acep_f = ex.submit(lambda: acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache))
@@ -337,10 +581,12 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
                 if sk not in seen:
                     seen.add(sk)
                     forms.append(s)
-    out = {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": syn, "formDisplay": shown, **rad,
+    canon_keys = {norm(c["form"]) for c in canon_syns}
+    merged_syn = [*canon_syns, *(x for x in syn if norm(x["form"]) not in canon_keys)][:SYN_MAX + 4]
+    out = {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": merged_syn, "formDisplay": shown, **rad,
            **({"definition": canon_def} if canon_def else {}),
            **({"acepcoes": acep} if acep else {}),
-           **({"aiError": "Sem sugestões da IA agora. Usando as formas disponíveis no corpus."} if syn_err else {})}
+           **({"aiError": "Sem sugestões da IA agora. Usando as formas disponíveis no corpus."} if syn_err and not canon_syns else {})}
     out["triage"] = _triage(term, out, sources, acep, [sense_ref] if sense_ref else excerpts)
     return out
 
