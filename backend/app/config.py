@@ -113,7 +113,7 @@ DEFAULTS = {
     "earlyCore": True,
     "adaptiveDecisions": True,
     "lexicalPerSource": 10,
-    "semanticMinScore": 0.45,
+    "semanticMinScore": 0.40,
     "semanticGlossaryContext": True,
     "model": "gpt-6-luna",
     "effort": "low",
@@ -141,7 +141,7 @@ DEFAULTS = {
     "corpusExpandView": "unified",  # Busca Corpus: unified (tudo na Busca léxica) | separated (aba Léxica expandida)
     "familyMax": 12,  # formas da Família Léxica (Porteira) que o funil do backend lê como apoio (<= ResearchRequest.familyForms)
     "glossaryMode": "canonical",  # off | canonical (só entradas canônicas, conferidas no corpus) | full (como antes)
-    "comparisonTables": True,  # consulta com vários conceitos: tabelas comparativas na aba Relação (1 chamada extra à LLM)
+    "comparisonTables": False,  # consulta com vários conceitos: tabelas comparativas na aba Relação (1 chamada extra à LLM)
     # Base canônica (funnel.py): a IA avalia os candidatos e os melhores formam a base que todos os cards leem
     # parágrafos avaliados por obra pela Decisions API (nota + aspecto): todos, se a obra tem até tantos; senão, os
     # primeiros por BM25 e, mais fundo, os que definem o termo (até 5.000; a busca pagina). Calibrado em 11/11:
@@ -158,10 +158,10 @@ DEFAULTS = {
     "termScope": "ask",
     "compItems": 12,  # teto de itens por lista do dossiê e por bloco das analogias (aba Compreensão)
     "cardsBlocos": ["nenhum"],  # produção dos blocos de compreensão desligada por padrão (["nenhum"] = off; [] = todos)
-    "blocosConferencia": True,  # a conferência dos blocos (sustentação, repetição, fronteira, portão; fase 7)
+    "blocosConferencia": False,  # a conferência dos blocos (sustentação, repetição, fronteira, portão; fase 7)
     "llmCache": True,  # reaproveita respostas já pagas do LLM (mesma pergunta, modelo e esforço); desligado = pede de novo
     "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)
-    "showcaseMode": "canon",  # canon (Base canônica) | independent (busca vetorial semântica própria)
+    "showcaseMode": "independent",  # canon (Base canônica) | independent (busca vetorial semântica própria)
     "showcaseCut": 5,  # nota mínima da IA (0–10) na Base canônica para entrar nas vitrines (5 = 0.50)
     "sources": ["ec_wv", "lo", "dac"],  # Enciclopédia WV, Léxico de Ortopensatas e Dicionário de Argumentos
 }

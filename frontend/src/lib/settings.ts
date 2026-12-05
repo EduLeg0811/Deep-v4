@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS: Settings = {
   researchMode: "deep",
   earlyCore: true,
   lexicalPerSource: 10,
-  semanticMinScore: 0.45,
+  semanticMinScore: 0.40,
   model: "gpt-6-luna",
   effort: "low",
   dossieEffort: "medium",
@@ -23,13 +23,13 @@ export const DEFAULT_SETTINGS: Settings = {
   encMode: "wv",
   tabs: [...DEFAULT_TABS],
   cardsBlocos: ["nenhum"],
-  blocosConferencia: true,
+  blocosConferencia: false,
   interdisciplinar: false,
   showcaseTotal: 12,
-  showcaseMode: "canon",
+  showcaseMode: "independent",
   showcaseCut: 5,
   thesaurusRelated: 80,
-  comparisonTables: true,
+  comparisonTables: false,
   termScope: "ask",
   familyMax: 12,
   glossaryMode: "canonical",
@@ -50,7 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export const CORPUS_SETTINGS: Settings = {
   ...DEFAULT_SETTINGS,
   researchMode: "corpus",
-  semanticMinScore: 0.38,
+  semanticMinScore: 0.40,
   semanticGlossaryContext: true,
   porteiraMode: "variantes",
   termScope: "ask",
@@ -143,6 +143,15 @@ function migrateStored(stored: Partial<Settings>): boolean {
       delete stored.cardsBlocos;
     }
     localStorage.setItem("dr.migr.blocos_off", "1");
+    changed = true;
+  }
+  // Novos defaults unificados (05/12): similaridade 0.40, conferência/tabelas desligadas e vitrines independentes
+  if (localStorage.getItem("dr.migr.defaults_20261205") !== "1") {
+    if (stored.semanticMinScore === 0.45 || stored.semanticMinScore === 0.38) delete stored.semanticMinScore;
+    if (stored.blocosConferencia === true) delete stored.blocosConferencia;
+    if (stored.comparisonTables === true) delete stored.comparisonTables;
+    if (stored.showcaseMode === "canon") delete stored.showcaseMode;
+    localStorage.setItem("dr.migr.defaults_20261205", "1");
     changed = true;
   }
   // 08/11 (1.4.187): a opção «o mesmo» (raciocínio = "") saiu do menu; quem a escolheu fica com o modelo das seções

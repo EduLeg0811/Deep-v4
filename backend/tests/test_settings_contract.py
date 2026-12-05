@@ -49,4 +49,4 @@ def test_os_cards_dos_blocos_nos_ajustes_sao_os_do_backend():
     block = tabs_ts.split("export const BLOCO_CARDS", 1)[1].split("];", 1)[0]
     assert re.findall(r'id: "(\w+)"', block) == [c.id for c in CARDS if c.id not in SEM_PRODUCAO]
     fields = ResearchRequest.model_fields
-    assert fields["blocosConferencia"].default is True and "cardsBlocos" in fields
+    assert fields["blocosConferencia"].default is False and "cardsBlocos" in fields
