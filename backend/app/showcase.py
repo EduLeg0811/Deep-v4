@@ -12,7 +12,7 @@ import logging
 import re
 from typing import Any
 
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .encyclopedia import EC_INDEXES, in_division
 from .textutil import norm
 
@@ -222,7 +222,7 @@ def _entry(slot: dict[str, Any]) -> dict[str, Any]:
         **({"relevance": slot["relevance"]} if slot.get("relevance") is not None else {}),
     }
     try:
-        full = ms.verbete_full(title)
+        full = corpus_gate.apoio.verbete_full(title)
     except Exception:  # noqa: BLE001
         log.warning("Verbete completo indisponível: %s", title, exc_info=True)
         full = None

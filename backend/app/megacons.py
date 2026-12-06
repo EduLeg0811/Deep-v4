@@ -22,7 +22,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
-from . import mainserver as ms
+from . import corpus_gate
 from .config import MEGACONS_TEMPLATE, active_template
 from .encyclopedia import ec_index
 from .report_docx import (BLOCK_TITLES, Report, _block, _display_term, _lex_items, _lexexp_map, _render_definologia,
@@ -136,7 +136,7 @@ def _pensata(rep: Report, it: dict[str, Any], ppr, num_id: int | None) -> None:
 def _verbete_rows(title: str, index: str) -> list[dict[str, Any]]:
     """Os parágrafos do verbete na Enciclopédia (para a Definologia e a Argumentologia)."""
     try:
-        rows = ms.occurrences(title, index, 60, "bm25").get("results") or []
+        rows = corpus_gate.apoio.occurrences(title, index, 60, "bm25").get("results") or []
     except Exception:  # noqa: BLE001  (sem a busca, o verbete sai com o que o verbete completo trouxer)
         log.warning("MEGACONS: parágrafos do verbete %s indisponíveis", title, exc_info=True)
         return []
@@ -194,7 +194,7 @@ def _verbete(rep: Report, it: dict[str, Any], index: str) -> None:
     meta = {m["key"]: m["value"] for m in it.get("meta") or []}
     data: dict[str, Any] = {}
     try:
-        full = ms.verbete_full(title)
+        full = corpus_gate.apoio.verbete_full(title)
         data = (full or {}).get("data") or {}
     except Exception:  # noqa: BLE001
         log.warning("MEGACONS: verbete completo indisponível: %s", title, exc_info=True)

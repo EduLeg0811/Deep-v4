@@ -11,7 +11,7 @@ from concurrent.futures import Future
 from typing import Any
 
 from . import bases, cards as cards_mod, corpus_sense, family, neology
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .encyclopedia import ec_index
 from .run_common import definologia_entry, log, thesaurus_funnel_forms
 from .steps import _cache_mode, _checked, card_model
@@ -121,7 +121,7 @@ class NeologySteps:
             else:
                 verbete = self.concept_verbete(term)  # type: ignore[attr-defined]  (run_multi: procurado uma vez)
             try:
-                vfull = ms.verbete_full(verbete["verbete"]) if verbete and verbete.get("verbete") else None
+                vfull = corpus_gate.apoio.verbete_full(verbete["verbete"]) if verbete and verbete.get("verbete") else None
             except ms.SERVICE_ERRORS:
                 log.warning("Neologia: verbete completo indisponível", exc_info=True)
                 vfull = None

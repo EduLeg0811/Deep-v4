@@ -8,7 +8,7 @@ from concurrent.futures import Future
 from typing import Any
 
 from . import __version__, acepcao, corpus_integrity, corpus_sense, glossary, orchestrator
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .rerank import sense_input
 from .run_common import bank_entries, definologia_entry, glossary_primary, log
 from .encyclopedia import ec_index
@@ -28,7 +28,7 @@ class ContextSteps:
         if self.gl_mode == "off":
             return {}
         try:
-            return glossary.admit(ms.term_context(t, mode=self.gl_mode), self.gl_mode)
+            return glossary.admit(corpus_gate.conteudo.term_context(t, mode=self.gl_mode), self.gl_mode)
         except Exception:  # noqa: BLE001
             log.warning("Glossário indisponível para %r", t, exc_info=True)
             self.warnings.add(f"Glossário: sentido técnico de «{t}» indisponível agora — a pesquisa seguiu sem ele.")
@@ -37,7 +37,7 @@ class ContextSteps:
     def full_glossary_context(self, t: str) -> dict[str, Any]:
         """Consulta o glossário completo de um conceito (uso na ponte terminológica quando o modo padrão não retornou)."""
         try:
-            return ms.term_context(t, mode="full") or {}
+            return corpus_gate.conteudo.term_context(t, mode="full") or {}
         except Exception:  # noqa: BLE001
             return {}
 

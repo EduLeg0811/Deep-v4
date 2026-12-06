@@ -34,6 +34,11 @@ A leitura de apoio não cria trecho nem número [T#].
 O teste `backend/tests/test_arquitetura_bases.py` lista, por categoria, os módulos que consultam o corpus; um módulo
 novo nessa lista é uma decisão a tomar com o usuário.
 
+**A porta (06/12/2026).** Toda leitura do corpus passa por `backend/app/corpus_gate.py`, e a chamada diz a categoria
+(`corpus_gate.conteudo.occurrences(...)`, `corpus_gate.apoio.paragraphs(...)`). Cada categoria só tem as leituras que
+a regra lhe permite: a de apoio não faz busca nova, a consulta livre não lê verbete. O teste falha se um módulo fora da
+porta chamar as leituras do cliente do MainServer.
+
 ## Emenda (06/12/2026)
 
 Decidida pelo usuário depois da auditoria estratégica de 06/12 (`docs/auditoria-estrategica-2026-12-06.md`), que achou

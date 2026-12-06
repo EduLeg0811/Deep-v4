@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 
 from . import bases, blocos_run, cards as cards_mod, durations, semantic_query as sq
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .associations import associated_terms
 from .config import DEFAULTS, role_model
 from .prompts_cards import MODULES
@@ -157,14 +157,14 @@ class SideSteps:
         }
         if use_calibrated:
             try:
-                return {**ms.semantic_overview(
+                return {**corpus_gate.conteudo.semantic_overview(
                     query, limit, 0.0,
                     False, st["model"], st.get("effort") or "low",
                     ignore_base_calibration=False, **extra_kw,
                 ), "queryMeta": meta, "_rateInput": spec["rateInput"]}
             except TypeError:
                 pass
-        return {**ms.semantic_overview(
+        return {**corpus_gate.conteudo.semantic_overview(
             query, limit, raw_min,
             False, st["model"], st.get("effort") or "low",
             **extra_kw,
@@ -176,7 +176,7 @@ class SideSteps:
         scope = {"use_rag": False, "source_ids": self.works(), "exclude_lexical": self.dedupe}
 
         def _call(**kw: Any) -> dict[str, Any]:
-            return ms.semantic_overview(query, limit, raw_min, **scope, **kw)
+            return corpus_gate.conteudo.semantic_overview(query, limit, raw_min, **scope, **kw)
 
         want_glossary = bool(self.st.get("semanticGlossaryContext", DEFAULTS["semanticGlossaryContext"]))
         spec = self._semantic_spec(query, include_glossary=want_glossary)
@@ -486,7 +486,7 @@ class SideSteps:
                 sem_kw: dict[str, Any] = {"source_ids": [source_id], "exclude_lexical": False}
                 if spec["vector"] is not None:
                     sem_kw["vector"] = spec["vector"]
-                sem = ms.semantic_overview(
+                sem = corpus_gate.conteudo.semantic_overview(
                     query,
                     limit,
                     float(self.st.get("semanticMinScore", DEFAULTS["semanticMinScore"])),
@@ -499,7 +499,7 @@ class SideSteps:
                 # pensatas literais do LO com o termo exato nunca fiquem fora da vitrine.
                 lex_entries: list[dict[str, Any]] = []
                 try:
-                    lex_rows = ms.occurrences(self.term, target_div, min(SEM_POOL_MAX, max(20, n * 2)), "bm25").get("results") or []
+                    lex_rows = corpus_gate.conteudo.occurrences(self.term, target_div, min(SEM_POOL_MAX, max(20, n * 2)), "bm25").get("results") or []
                     for row in lex_rows:
                         md = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
                         lex_entries.append({

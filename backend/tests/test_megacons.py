@@ -4,7 +4,7 @@ from datetime import date
 import docx
 from docx.enum.section import WD_SECTION
 
-from app import megacons, report_docx
+from app import corpus_gate, megacons, report_docx
 
 
 def _item(sid: str, i: int, *, rel=None, title=None, text=None):
@@ -46,8 +46,8 @@ def _fake_ms(monkeypatch):
                             {"title": term, "text": "**Argumentologia.** No âmbito da Holopensenologia."},
                             {"title": "Outro", "text": "**Definologia.** Outro verbete."}]}
 
-    monkeypatch.setattr(megacons.ms, "verbete_full", verbete_full)
-    monkeypatch.setattr(megacons.ms, "occurrences", occurrences)
+    monkeypatch.setattr(corpus_gate.ms, "verbete_full", verbete_full)
+    monkeypatch.setattr(corpus_gate.ms, "occurrences", occurrences)
 
 
 def test_megacons_monta_os_blocos_do_template(tmp_path, monkeypatch):
@@ -123,8 +123,8 @@ def test_megacons_monta_os_blocos_do_template(tmp_path, monkeypatch):
 def test_megacons_usa_as_vitrines(tmp_path, monkeypatch):
     """Verbetes e Pensatas marcados: a Enciclopédia e o Léxico vêm das vitrines (exibidos e «Mostrar mais», na ordem
     da afinidade), mesmo sem a EC e o LO entre as obras da busca; a Estatística as conta à parte."""
-    monkeypatch.setattr(megacons.ms, "verbete_full", lambda t: (_ for _ in ()).throw(AssertionError("sem rede")))
-    monkeypatch.setattr(megacons.ms, "occurrences", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sem rede")))
+    monkeypatch.setattr(corpus_gate.ms, "verbete_full", lambda t: (_ for _ in ()).throw(AssertionError("sem rede")))
+    monkeypatch.setattr(corpus_gate.ms, "occurrences", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sem rede")))
     snap = _snapshot()
     res = snap["result"]
     res["lexical"]["sources"] = [s for s in res["lexical"]["sources"] if s["indexId"] not in ("ec", "lo")]

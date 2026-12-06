@@ -1,5 +1,5 @@
 """Painel de citações: o entorno do trecho citado na ordem do corpus (corpus_context)."""
-from app import corpus_context as cc
+from app import corpus_context as cc, corpus_gate
 
 # obra «lo» com ids globais a partir de 101 (parágrafo 1 = id 101)
 PARAS = [{"id": 100 + i, "sourceId": "lo", "paragraph": i, "title": f"T{i}", "text": f"texto {i}"} for i in range(1, 21)]
@@ -7,7 +7,7 @@ PARAS = [{"id": 100 + i, "sourceId": "lo", "paragraph": i, "title": f"T{i}", "te
 
 def _fake(monkeypatch, paras=PARAS):
     cc._first.clear()
-    monkeypatch.setattr(cc.ms, "paragraphs", lambda sid, after, limit: [p for p in paras if p["id"] > after][:limit])
+    monkeypatch.setattr(corpus_gate.ms, "paragraphs", lambda sid, after, limit: [p for p in paras if p["id"] > after][:limit])
 
 
 def test_row_formats():

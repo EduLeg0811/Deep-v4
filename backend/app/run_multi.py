@@ -8,7 +8,7 @@ from concurrent.futures import Future
 from typing import Any
 
 from . import bases, bloco, blocos_run, tematica, bridge, cards as cards_mod, clusters, durations, funnel, orchestrator, rare as rare_mod
-from . import interpret, mainserver as ms
+from . import interpret, corpus_gate, mainserver as ms
 from .citations import prompt_ids
 from .config import DEFAULTS
 from .prompts_common import canon_system, with_citations
@@ -435,7 +435,7 @@ class MultiSteps:
         def read(task) -> list[funnel.Entry]:
             query, src = task
             try:
-                rows = ms.boolean_search(query, src["indexId"], 4).get("results") or []
+                rows = corpus_gate.conteudo.boolean_search(query, src["indexId"], 4).get("results") or []
             except Exception:
                 ms.check_cancelled()
                 self.warnings.add(f"Busca por subpergunta indisponível em {_pretty_label(src['label'])}.")
@@ -494,7 +494,7 @@ class MultiSteps:
             def alone(src: dict[str, Any], label: str, both: set[int]) -> None:
                 for p in parts:
                     try:
-                        rows = ms.boolean_search(groups[p], src["indexId"], self.ai_pool_n).get("results") or []
+                        rows = corpus_gate.conteudo.boolean_search(groups[p], src["indexId"], self.ai_pool_n).get("results") or []
                     except ms.SERVICE_ERRORS:  # a definição do conceito segue com as demais obras
                         log.warning("Parágrafos de %r em %s indisponíveis", p, src["indexId"], exc_info=True)
                         continue
@@ -520,7 +520,7 @@ class MultiSteps:
                         alone(src, label, set())
                     return None
                 try:
-                    data = ms.boolean_search(rel_q, src["indexId"], max(per_src * 3, self.ai_pool_n))
+                    data = corpus_gate.conteudo.boolean_search(rel_q, src["indexId"], max(per_src * 3, self.ai_pool_n))
                 except ms.SERVICE_ERRORS:  # a relação segue com as demais obras
                     log.warning("Parágrafos conjuntos em %s indisponíveis", src["indexId"], exc_info=True)
                     self.warnings.add(f"Relação: {label} indisponível agora — seguiu sem essa obra.")

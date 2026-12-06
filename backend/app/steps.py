@@ -8,7 +8,7 @@ import re
 import time
 from typing import Any
 
-from . import evidence, mainserver as ms
+from . import evidence, corpus_gate, mainserver as ms
 from .citations import CitationBank, ids_in, normalize_cite_punctuation, prompt_ids, verify
 from .citations import head as cite_head
 from .config import DEFAULTS, effort_for, role_model
@@ -216,7 +216,7 @@ def _find_definologia_title(term: str, query: str, ec: str = "ec") -> dict[str, 
     target = norm(term)
     for q in dict.fromkeys([term] + ([] if is_boolean(query) else [query])):
         try:
-            data = ms.occurrences(q, ec, 60, "bm25")
+            data = corpus_gate.conteudo.occurrences(q, ec, 60, "bm25")
         except ms.SERVICE_ERRORS:
             log.warning("Verbete de %r: busca na Enciclopédia indisponível", q, exc_info=True)
             continue
@@ -270,9 +270,9 @@ def pair_verbetes(parts: list[str], ec: str = "ec") -> list[dict[str, Any]]:
         return []
     rows: list[dict[str, Any]] = []
     try:
-        rows += ms.boolean_search(" & ".join(_piece(p, prefix=True) for p in parts), ec, 200).get("results") or []
+        rows += corpus_gate.conteudo.boolean_search(" & ".join(_piece(p, prefix=True) for p in parts), ec, 200).get("results") or []
         for seq in permutations(parts) if len(parts) <= 3 else [parts]:
-            rows += ms.occurrences("-".join(seq), ec, 20, "bm25").get("results") or []
+            rows += corpus_gate.conteudo.occurrences("-".join(seq), ec, 20, "bm25").get("results") or []
     except ms.SERVICE_ERRORS:
         log.warning("Verbetes do par %s indisponíveis", parts, exc_info=True)
     out, seen = [], set()

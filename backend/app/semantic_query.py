@@ -23,7 +23,7 @@ from typing import Any
 
 import numpy as np
 
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .rerank import sense_input
 from .textutil import plain
 
@@ -37,13 +37,13 @@ ANCHOR_CHARS = 380
 def homonymous_verbete(term: str) -> dict[str, Any] | None:
     """O verbete homônimo da Enciclopédia, lido pela Porteira (leitura da língua, ADR 0001, emenda de 06/12/2026):
     dá candidatos a sinônimo e a definição-âncora do sentido; nunca vira trecho de card, tela ou citação."""
-    return ms.verbete_full(term)
+    return corpus_gate.lingua.verbete_full(term)
 
 
 def sinonimia_page(cursor: str = "") -> dict[str, Any]:
     """Uma página dos parágrafos de **Sinonímia** do corpus, na ordem das obras, lida pela Porteira para candidatos a
     sinônimo (leitura da língua, ADR 0001): devolve formas, nunca trecho de card, tela ou citação."""
-    return ms.occurrences_ordered("Sinonímia", [], [], page_size=200, cursor=cursor, timeout=12)
+    return corpus_gate.lingua.occurrences_ordered("Sinonímia", [], [], page_size=200, cursor=cursor, timeout=12)
 
 
 def _unit(vec: np.ndarray) -> np.ndarray | None:
@@ -79,7 +79,7 @@ def corpus_centroid(
 
     if len(refs) < max_refs:
         try:
-            rows = ms.occurrences_multi(term, sources, max(12, max_refs * 3), "bm25").get("results") or []
+            rows = corpus_gate.lingua.occurrences_multi(term, sources, max(12, max_refs * 3), "bm25").get("results") or []
         except Exception:  # noqa: BLE001
             rows = []
         for r in rows:
@@ -127,7 +127,7 @@ def build_semantic_query(
     use_corpus_centroid: bool = True,
 ) -> dict[str, Any]:
     """Constrói de forma unificada:
-    - `vector`: vetor normalizado pronto para `ms.semantic_overview(..., vector=...)` (ou `None` se tudo falhar);
+    - `vector`: vetor normalizado pronto para `corpus_gate.lingua.semantic_overview(..., vector=...)` (ou `None` se tudo falhar);
     - `contextSources`: fontes efetivamente usadas na composição do vetor (para auditoria/telemetria);
     - `anchorText`: texto de referência para `sense_input(term, anchorText)` na triagem Decisions API."""
     parts: list[tuple[str, str]] = [

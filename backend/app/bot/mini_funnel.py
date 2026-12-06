@@ -16,7 +16,7 @@ import logging
 import re
 from typing import Any, Literal
 
-from .. import clusters, glossary, interpret, mainserver as ms
+from .. import clusters, glossary, interpret, corpus_gate, mainserver as ms
 from ..config import DEFAULTS
 from ..encyclopedia import EC, EC_AUTHORS, EC_WV, in_division
 from ..rerank import CONTRIB_LEVELS
@@ -338,7 +338,7 @@ def _expand_encyclopedia_verbetes(
     enriched = 0
     for title in titles_to_fetch[:MAX_EC_ANCHOR_VERBETES]:
         try:
-            full = ms.verbete_full(title)
+            full = corpus_gate.conteudo.verbete_full(title)
         except ms.SERVICE_ERRORS:
             continue
         if not isinstance(full, dict):
@@ -585,7 +585,7 @@ def run_mini_funnel(
 
     def fetch_glossary(term: str) -> str:
         try:
-            ctx = ms.term_context(term)
+            ctx = corpus_gate.conteudo.term_context(term)
             if isinstance(ctx, dict):
                 if any(k in ctx for k in ("matched_term", "has_cons_meaning", "definitions")):
                     ctx = glossary.admit(ctx, "canonical")
@@ -602,7 +602,7 @@ def run_mini_funnel(
 
     def fetch_lexical(term: str, target_works: list[str] | None = None, limit_override: int | None = None) -> list[dict[str, Any]]:
         try:
-            res = ms.occurrences_multi(term, target_works or works, limit_override or eff_lex, "bm25")
+            res = corpus_gate.conteudo.occurrences_multi(term, target_works or works, limit_override or eff_lex, "bm25")
             rows = res.get("results") or []
             out = []
             for r in rows:
@@ -617,7 +617,7 @@ def run_mini_funnel(
     def fetch_semantic(query: str, *, relaxed: bool = False) -> list[dict[str, Any]]:
         try:
             sem_kw: dict[str, Any] = {"use_rag": False, "source_ids": works, "exclude_lexical": False}
-            sem = ms.semantic_overview(
+            sem = corpus_gate.conteudo.semantic_overview(
                 query.strip()[:400],
                 eff_sem,
                 0.35 if relaxed else 0.0,
@@ -637,7 +637,7 @@ def run_mini_funnel(
         except TypeError:
             # Compatibilidade com mocks de teste que não declaram ignore_base_calibration
             try:
-                sem = ms.semantic_overview(
+                sem = corpus_gate.conteudo.semantic_overview(
                     query.strip()[:400], eff_sem, float(DEFAULTS["semanticMinScore"]),
                     use_rag=False, source_ids=works, exclude_lexical=False,
                 )

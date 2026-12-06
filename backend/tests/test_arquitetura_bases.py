@@ -6,15 +6,23 @@ língua (vocabulário: formas, contagens, sinônimos; nunca entrega trecho a car
 emenda de 06/12/2026). Cada módulo que consulta o corpus está numa categoria,
 com as consultas que faz. Um módulo novo, ou uma consulta nova num módulo da lista, faz este teste falhar: antes de
 pôr na lista, decida com o usuário em que categoria ele está.
+
+Toda leitura passa por `app/corpus_gate.py` (STATUS, item 8): a chamada diz a categoria
+(`corpus_gate.conteudo.occurrences(...)`), e nenhum módulo fora da porta chama as leituras do cliente (`ms.*`).
 """
 import ast
 from pathlib import Path
 
+import pytest
+
+from app import corpus_gate
+
 APP = Path(__file__).resolve().parents[1] / "app"
 
-# as consultas ao corpus do cliente do MainServer (mainserver.py)
-SEARCH = {"occurrences", "occurrences_all", "occurrences_multi", "occurrences_ordered", "occurrences_forms",
-          "boolean_search", "semantic_overview", "term_context", "verbete_full", "paragraphs"}
+# as consultas ao corpus do cliente do MainServer (mainserver.py); `llm` só com rag=True
+SEARCH = corpus_gate.LEITURAS - {"llm"}
+# o nome da categoria na chamada (corpus_gate.<atributo>.<leitura>)
+ATTR = {"conteúdo": "conteudo", "língua": "lingua", "apoio": "apoio", "consulta livre": "consulta_livre"}
 
 CATEGORIES: dict[str, dict[str, set[str]]] = {
     # 1. leitura de conteúdo: a formação da base de entrada (a busca léxica e semântica, o verbete e o glossário como
@@ -33,7 +41,7 @@ CATEGORIES: dict[str, dict[str, set[str]]] = {
     },
     # 2. leitura da língua: formas, contagens e sinônimos (devolve formas, números, posições e decisões)
     "língua": {
-        "speller.py": {"occurrences", "term_context", "llm(rag=True)"},  # a Porteira
+        "speller.py": {"occurrences", "term_context", "llm"},  # a Porteira
         "compound.py": {"occurrences", "boolean_search", "term_context"},  # a Porteira
         "thesaurus/service.py": {"occurrences_forms", "term_context"},
         "thesaurus/hyphen.py": {"occurrences_forms"},
@@ -78,32 +86,71 @@ def _allowed() -> dict[str, set[str]]:
     return out
 
 
-def _calls() -> tuple[dict[str, set[str]], set[str]]:
-    found: dict[str, set[str]] = {}
-    client: set[str] = set()
+def _walk():
     for f in sorted(APP.rglob("*.py")):
         rel = f.relative_to(APP).as_posix()
-        if rel == "mainserver.py":
+        if rel in ("mainserver.py", "corpus_gate.py"):
             continue
-        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+        yield rel, ast.walk(ast.parse(f.read_text(encoding="utf-8")))
+
+
+def _calls() -> tuple[dict[str, dict[str, set[str]]], set[str]]:
+    """{módulo: {categoria: leituras}} das chamadas `corpus_gate.<categoria>.<leitura>(...)`, e os módulos que usam
+    o cliente de contagens do tesauro local."""
+    found: dict[str, dict[str, set[str]]] = {}
+    client: set[str] = set()
+    for rel, nodes in _walk():
+        for n in nodes:
             if not isinstance(n, ast.Call) or not isinstance(n.func, ast.Attribute):
                 continue
-            if isinstance(n.func.value, ast.Name) and n.func.value.id == "ms":
-                if n.func.attr in SEARCH:
-                    found.setdefault(rel, set()).add(n.func.attr)
-                if n.func.attr == "llm" and any(k.arg == "rag" and isinstance(k.value, ast.Constant) and k.value.value is True
-                                                for k in n.keywords):
-                    found.setdefault(rel, set()).add("llm(rag=True)")
+            cat = n.func.value
+            if (isinstance(cat, ast.Attribute) and isinstance(cat.value, ast.Name) and cat.value.id == "corpus_gate"):
+                found.setdefault(rel, {}).setdefault(cat.attr, set()).add(n.func.attr)
             if n.func.attr == "_corpus":
                 client.add(rel)
     return found, client
 
 
+def test_ninguem_le_o_corpus_por_fora_da_porta():
+    fora = sorted({rel for rel, nodes in _walk() for n in nodes
+                   if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                   and isinstance(n.func.value, ast.Name) and n.func.value.id == "ms"
+                   and (n.func.attr in SEARCH or (n.func.attr == "llm" and any(
+                       k.arg == "rag" and isinstance(k.value, ast.Constant) and k.value.value is True
+                       for k in n.keywords)))})
+    assert not fora, f"leitura do corpus por fora de corpus_gate: {fora}"
+
+
 def test_cada_modulo_que_le_o_corpus_tem_categoria():
     found, _ = _calls()
-    allowed = _allowed()
-    extra = {m: sorted(fs - allowed.get(m, set())) for m, fs in found.items() if fs - allowed.get(m, set())}
-    assert not extra, f"consulta ao corpus sem categoria (conteúdo, língua ou apoio): {extra}"
+    expected = {m: (ATTR[cat], calls) for cat, mods in CATEGORIES.items() for m, calls in mods.items()}
+    errado = {m: sorted(cats) for m, cats in found.items() if m not in expected or set(cats) != {expected[m][0]}}
+    assert not errado, f"leitura do corpus noutra categoria que a do módulo (ou sem categoria): {errado}"
+    extra = {m: sorted(cats[expected[m][0]] - expected[m][1]) for m, cats in found.items()
+             if cats[expected[m][0]] - expected[m][1]}
+    assert not extra, f"consulta nova ao corpus num módulo da lista: {extra}"
+    assert set(found) == set(expected), f"módulos na lista que já não leem o corpus: {sorted(set(expected) - set(found))}"
+
+
+def test_cada_categoria_so_tem_as_leituras_que_a_regra_permite():
+    for cat, mods in CATEGORIES.items():
+        gate = getattr(corpus_gate, ATTR[cat])
+        for m, calls in mods.items():
+            assert calls <= gate.leituras, (cat, m, sorted(calls - gate.leituras))
+    with pytest.raises(AttributeError):
+        corpus_gate.apoio.semantic_overview  # o apoio não faz busca nova
+    with pytest.raises(AttributeError):
+        corpus_gate.consulta_livre.verbete_full
+
+
+def test_a_porta_chama_o_cliente_na_hora(monkeypatch):
+    """Quem troca `ms.occurrences` (os testes, com o FakeMS) troca a leitura de todos os módulos."""
+    seen = []
+    monkeypatch.setattr(corpus_gate.ms, "occurrences", lambda *a, **k: seen.append((a, k)) or {"ok": 1})
+    monkeypatch.setattr(corpus_gate.ms, "llm", lambda *a, **k: k)
+    assert corpus_gate.conteudo.occurrences("Proéxis", ["lo"], limit=3) == {"ok": 1}
+    assert seen == [(("Proéxis", ["lo"]), {"limit": 3})]
+    assert corpus_gate.lingua.llm("s", "u", model="m")["rag"] is True
 
 
 def test_nenhum_modulo_em_duas_categorias():

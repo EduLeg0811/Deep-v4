@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import corpus_context as cc
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .config import ROOT_DIR
 from .textutil import norm, plain
 
@@ -383,7 +383,7 @@ def _read_all_paragraphs(source_id: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     after = 0
     while True:
-        chunk = ms.paragraphs(source_id, after, 500)
+        chunk = corpus_gate.apoio.paragraphs(source_id, after, 500)
         if not chunk:
             break
         added = 0

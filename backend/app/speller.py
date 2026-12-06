@@ -13,7 +13,7 @@ from collections import Counter
 from concurrent.futures import TimeoutError as FuturesTimeout
 from typing import Any
 
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .config import effort_for, role_model
 from .textutil import is_boolean, norm
 
@@ -157,7 +157,7 @@ def _in_corpus(cand: str, version: str = "active") -> bool:
     except ms.SERVICE_ERRORS:
         pass
     try:
-        ctx = ms.term_context(cand, version=version)
+        ctx = corpus_gate.lingua.term_context(cand, version=version)
         return bool(ctx.get("has_cons_meaning")) and norm(str(ctx.get("matched_term") or "")) == norm(cand)
     except ms.SERVICE_ERRORS:
         log.warning("Glossário de %r indisponível (grafia)", cand, exc_info=True)
@@ -220,7 +220,7 @@ def glossary_choice(term: str, synonyms: list[str] | None = None, mode: str = "c
     seen = {norm(raw)}
     try:
         # os nomes das entradas valem como sugestão em qualquer modo: consulta o glossário completo
-        ctx = glossary.admit(ms.term_context(raw, mode="full", version=version), "full") if mode != "off" else {}
+        ctx = glossary.admit(corpus_gate.lingua.term_context(raw, mode="full", version=version), "full") if mode != "off" else {}
     except ms.SERVICE_ERRORS:
         log.warning("Glossário indisponível para a escolha do termo", exc_info=True)
         ctx = {}
@@ -292,7 +292,7 @@ def _is_concept(text: str, version: str = "active") -> bool:
     except ms.SERVICE_ERRORS:
         pass
     try:
-        return bool(ms.term_context(text, version=version).get("has_cons_meaning"))
+        return bool(corpus_gate.lingua.term_context(text, version=version).get("has_cons_meaning"))
     except ms.SERVICE_ERRORS:
         log.warning("Glossário de %r indisponível (conceito)", text, exc_info=True)
         return False
@@ -551,7 +551,7 @@ def _lexical_variants(raw: str) -> tuple[list[str], list[str]]:
 
 
 def _ai_equivalents(raw: str, model: str, effort: str = "low") -> list[dict[str, str]]:
-    out = json.loads(ms.llm(MATCH_GUIDE, raw, model=model, effort=effort, verbosity="low", rag=True,
+    out = json.loads(corpus_gate.lingua.llm(MATCH_GUIDE, raw, model=model, effort=effort, verbosity="low",
                             max_output_tokens=700, response_schema=MATCH_SCHEMA, hedge_after=None))
     found = []
     for t in out.get("termos") or []:
@@ -629,7 +629,7 @@ def corpus_spellings(forms: list[str], sources: list[str]) -> dict[str, str]:
         pat = re.compile(r"(?<!\w)" + _fuzzy(form) + r"(?!\w)", re.I)
         for sid in ids:
             try:
-                rows = ms.occurrences(form, sid, SPELL_PAGE, "bm25").get("results") or []
+                rows = corpus_gate.lingua.occurrences(form, sid, SPELL_PAGE, "bm25").get("results") or []
             except ms.SERVICE_ERRORS:
                 log.warning("Grafias de %r em %s indisponíveis", form, sid, exc_info=True)
                 continue

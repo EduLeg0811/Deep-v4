@@ -14,7 +14,7 @@ import re
 import threading
 from typing import Any
 
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .textutil import is_inflection, norm, plain
 
 log = logging.getLogger("deepresearch.radical")
@@ -86,7 +86,7 @@ def snippets(form: str, term: str, sources: list[str]) -> list[str]:
     from .neology import around
 
     try:
-        rows = ms.occurrences_multi(form, sources, POOL, "bm25").get("results") or []
+        rows = corpus_gate.lingua.occurrences_multi(form, sources, POOL, "bm25").get("results") or []
     except Exception:  # noqa: BLE001
         log.warning("Trechos de %r indisponíveis", form, exc_info=True)
         return []
@@ -104,7 +104,7 @@ def snippets(form: str, term: str, sources: list[str]) -> list[str]:
             if key.startswith(p) and len(key) - len(p) >= 6:
                 try:
                     alt = f"{p} {key[len(p):]}"
-                    alt_rows = ms.occurrences_multi(alt, sources, POOL, "bm25").get("results") or []
+                    alt_rows = corpus_gate.lingua.occurrences_multi(alt, sources, POOL, "bm25").get("results") or []
                     texts = [
                         t for t in (plain(r.get("text") or "") for r in alt_rows)
                         if t and key_compact in re.sub(r"[\s-]+", "", norm(t))

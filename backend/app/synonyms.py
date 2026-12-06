@@ -24,7 +24,7 @@ import logging
 import re
 from typing import Any
 
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .associations import _key
 from .textutil import norm, plain
 
@@ -94,7 +94,7 @@ def _evidence(a: str, b: str) -> tuple[int, str]:
     total, snippet = 0, ""
     for x, y in ((a, b), (b, a)):
         try:
-            data = ms.occurrences_multi(f"{x} {y}", [], 1)
+            data = corpus_gate.lingua.occurrences_multi(f"{x} {y}", [], 1)
         except Exception:  # noqa: BLE001
             log.warning("Coocorrência de %r e %r indisponível", x, y, exc_info=True)
             continue

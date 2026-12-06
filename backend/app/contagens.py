@@ -13,7 +13,7 @@ import logging
 import threading
 from typing import Any
 
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 
 log = logging.getLogger("deepresearch.contagens")
 
@@ -100,4 +100,4 @@ def form_total(form: str, sources: tuple[str, ...]) -> int:
 def first_paragraph(forms: list[str], source: str, scan: int) -> dict[str, Any]:
     """A posição do parágrafo mais antigo com o termo numa obra (na ordem dela; `scan` registros nas datadas) e o
     total: a Cronologia lê a obra, o ano e o total; o trecho só entra se estiver na base canônica."""
-    return ms.occurrences_ordered(forms[0], forms[1:], [source], scan)
+    return corpus_gate.lingua.occurrences_ordered(forms[0], forms[1:], [source], scan)

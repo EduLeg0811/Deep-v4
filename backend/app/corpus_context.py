@@ -5,7 +5,7 @@ import re
 import threading
 from typing import Any
 
-from . import mainserver as ms
+from . import corpus_gate
 from .encyclopedia import EC, EC_AUTHORS, EC_WV
 
 CONTEXT_MAX = 5  # parágrafos de cada lado; a interface recorta o que mostra
@@ -37,7 +37,7 @@ def _first_id(source: str) -> int | None:
     with _lock:
         if actual in _first:
             return _first[actual]
-    rows = ms.paragraphs(actual, 0, 1)
+    rows = corpus_gate.apoio.paragraphs(actual, 0, 1)
     if not rows:
         return None
     first = int(rows[0]["id"]) - int(rows[0].get("paragraph") or 1) + 1
@@ -48,7 +48,7 @@ def _first_id(source: str) -> int | None:
 
 def integrity_sample(source: str, after_id: int, limit: int) -> list[dict[str, Any]]:
     """Lê uma página para conferir localizadores e texto, para o diagnóstico editorial da obra."""
-    return ms.paragraphs(_actual_source(source), after_id, limit)
+    return corpus_gate.apoio.paragraphs(_actual_source(source), after_id, limit)
 
 
 def fetch_paragraphs(source: str, wanted: list[int]) -> dict[int, dict[str, Any]]:
@@ -69,7 +69,7 @@ def fetch_paragraphs(source: str, wanted: list[int]) -> dict[int, dict[str, Any]
             ranges[-1][1] = p
     out: dict[int, dict[str, Any]] = {}
     for lo, hi in ranges:
-        rows = ms.paragraphs(actual, first + lo - 2, hi - lo + 1)
+        rows = corpus_gate.apoio.paragraphs(actual, first + lo - 2, hi - lo + 1)
         for r in rows:
             sid = r.get("sourceId")
             if sid not in valid_sources and (str(sid).lower() if sid is not None else None) not in valid_sources:
@@ -95,7 +95,7 @@ def context(source: str, row: Any, n: int = CONTEXT_MAX, extra: list[int] | None
     if first is None:
         return {"available": False, "reason": "obra sem parágrafos"}
     start = max(1, num - n)
-    rows = ms.paragraphs(actual, first + start - 2, num - start + 1 + n)
+    rows = corpus_gate.apoio.paragraphs(actual, first + start - 2, num - start + 1 + n)
     by_p: dict[int, dict[str, Any]] = {}
     for r in rows:
         sid = r.get("sourceId")

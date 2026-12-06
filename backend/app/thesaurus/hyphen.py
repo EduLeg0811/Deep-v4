@@ -113,7 +113,7 @@ def _accent(form: str) -> str:
 
 def _gender(forms: list[str], known: frozenset[str]) -> dict[str, str]:
     """Forma colada → «x(a)», conferida no texto: a palavra aparece seguida da marca de gênero entre parênteses."""
-    from .. import mainserver as ms
+    from .. import corpus_gate
     from ..textutil import strip_accents
 
     out = {}
@@ -123,7 +123,7 @@ def _gender(forms: list[str], known: frozenset[str]) -> dict[str, str]:
             continue
         stem = f[:-len(g)]
         try:
-            rows = ms.occurrences_forms(f, [], GENDER_SAMPLE).get("results") or []
+            rows = corpus_gate.lingua.occurrences_forms(f, [], GENDER_SAMPLE).get("results") or []
         except Exception:  # noqa: BLE001
             log.warning("Grafia de %r: busca indisponível", f, exc_info=True)
             continue

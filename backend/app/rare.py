@@ -9,7 +9,7 @@ import re
 import threading
 from typing import Any
 
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .config import role_model
 from .textutil import is_inflection, norm
 
@@ -101,7 +101,7 @@ def corpus_excerpts(term: str, sources: list[str], n: int = 20, chars: int = 420
 
     fetch = max(n, pool)
     try:
-        rows = ms.occurrences_multi(term, sources, fetch, "bm25").get("results") or []
+        rows = corpus_gate.conteudo.occurrences_multi(term, sources, fetch, "bm25").get("results") or []
     except ms.SERVICE_ERRORS:
         log.warning("Trechos de %r indisponíveis para os sinônimos", term, exc_info=True)
         return []
@@ -210,7 +210,7 @@ def semantic(concept: str, sense: str, sources: list[str], n: int = SEM_POOL, mi
         kw: dict[str, Any] = {"use_rag": False, "source_ids": sources, "exclude_lexical": False}
         if spec["vector"] is not None:
             kw["vector"] = spec["vector"]
-        sem = ms.semantic_overview(query, n, min_score, **kw)
+        sem = corpus_gate.conteudo.semantic_overview(query, n, min_score, **kw)
     except ms.SERVICE_ERRORS:
         log.warning("Busca semântica de %r indisponível", concept, exc_info=True)
         return []

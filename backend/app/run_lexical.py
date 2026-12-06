@@ -6,7 +6,7 @@ from concurrent.futures import Future
 from typing import Any, Callable
 
 from . import clusters, compound, funnel, rare
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .compound import locution_forms, sister_phrases
 from .config import DEFAULTS
 from .run_common import (_defines, by_source, _form_pats, _matched_form, BEYOND_MAX, BEYOND_TAKE, EXTRA_RANK,
@@ -219,8 +219,8 @@ class LexicalSteps:
         q = " | ".join(f'"{f}"' if " " in f else f for f in forms)
         pats = _form_pats(forms)
         try:
-            data = (ms.boolean_search(q, src["indexId"], take) if is_boolean(q)
-                    else ms.occurrences(q, src["indexId"], take, "bm25"))
+            data = (corpus_gate.conteudo.boolean_search(q, src["indexId"], take) if is_boolean(q)
+                    else corpus_gate.conteudo.occurrences(q, src["indexId"], take, "bm25"))
         except ms.SERVICE_ERRORS:  # sem as formas, o funil segue com os parágrafos do termo
             log.warning("Formas do Thesaurus em %s indisponíveis", src["indexId"], exc_info=True)
             return []
@@ -403,9 +403,9 @@ class LexicalSteps:
         # a obra com até `fetch_n` parágrafos do termo vem inteira, e a IA avalia todos
         wide = self.fetch_n if self.corpus_only else min(BEYOND_MAX, self.fetch_n * 2)
         if is_boolean(q):  # & | ! "frase" curinga* → motor booleano do MainServer
-            data = ms.boolean_search(q, src["indexId"], wide)
+            data = corpus_gate.conteudo.boolean_search(q, src["indexId"], wide)
         else:
-            data = ms.occurrences(q, src["indexId"], wide, "bm25" if self.explain else self.ordering)
+            data = corpus_gate.conteudo.occurrences(q, src["indexId"], wide, "bm25" if self.explain else self.ordering)
         total = int(data.get("totalFound") or 0)
         whole = total <= self.fetch_n
         if not self.corpus_only and total > self.ai_pool_n and self.ai_pool_n < self.ai_pool_want:
@@ -521,7 +521,7 @@ class LexicalSteps:
             reserve.sort(key=lambda it: it["rank"])
             for k, it in enumerate(picked + reserve, start=1):
                 it["rank"] = k
-            total_data = ms.boolean_search(self.lex_query, src["indexId"], 1)  # só o total da união
+            total_data = corpus_gate.conteudo.boolean_search(self.lex_query, src["indexId"], 1)  # só o total da união
             if not self.corpus_only:
                 self.lex_searched()
             self.lex_tick(2)

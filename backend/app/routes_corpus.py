@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from . import mainserver as ms, pipeline
+from . import corpus_gate, mainserver as ms, pipeline
 from .config import DEFAULTS
 
 log = logging.getLogger("deepresearch.api")
@@ -192,10 +192,10 @@ def build_router() -> APIRouter:
         want = min(5000, payload.offset + payload.limit + 40)
         try:
             if is_boolean(q):
-                data = ms.boolean_search(q, payload.indexId, want)
+                data = corpus_gate.consulta_livre.boolean_search(q, payload.indexId, want)
             else:
                 ord_key = "bm25" if payload.ordering == "explain" else payload.ordering
-                data = ms.occurrences(q, payload.indexId, want, ord_key)
+                data = corpus_gate.consulta_livre.occurrences(q, payload.indexId, want, ord_key)
         except ms.MainServerError as exc:
             raise HTTPException(502, str(exc)) from exc
         total = int(data.get("totalFound") or 0)

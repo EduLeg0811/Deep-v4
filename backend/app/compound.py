@@ -21,7 +21,7 @@ from collections import Counter
 from itertools import combinations
 from typing import Any
 
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .textutil import is_boolean, norm
 
 log = logging.getLogger("deepresearch.compound")
@@ -87,7 +87,7 @@ def _thesaurus_parts(term: str) -> list[str] | None:
         log.warning("Thesaurus indisponível para reconhecer %r", raw, exc_info=True)
         return None
     try:  # há termos do glossário com preposição no nome: nesses, a frase é o próprio conceito
-        ctx = ms.term_context(raw)
+        ctx = corpus_gate.lingua.term_context(raw)
         if ctx.get("has_cons_meaning") and norm(ctx.get("matched_term") or "") == norm(raw):
             return None
     except ms.SERVICE_ERRORS:
@@ -127,7 +127,7 @@ def ladder(term: str, base_q: str, parts: list[str] | None) -> list[tuple[str, s
 def count(q: str, index_id: str) -> int:
     """Parágrafos da consulta numa obra (0 se a obra não responder: a busca de verdade registra a falha)."""
     try:
-        data = ms.boolean_search(q, index_id, 1) if is_boolean(q) else ms.occurrences(q, index_id, 1, "bm25")
+        data = corpus_gate.lingua.boolean_search(q, index_id, 1) if is_boolean(q) else corpus_gate.lingua.occurrences(q, index_id, 1, "bm25")
         return int(data.get("totalFound") or 0)
     except ms.SERVICE_ERRORS:
         log.warning("Contagem de %r em %s indisponível", q, index_id, exc_info=True)
@@ -317,7 +317,7 @@ def locution_forms(term: str, sources: list[str]) -> list[str]:
     q = " & ".join(_stem(t) + "*" for t in content)
     ids = list(sources) or _all_ids()
     try:
-        pages = ms.map_io(lambda sid: ms.boolean_search(q, sid, FORM_SAMPLE).get("results") or [], ids)
+        pages = ms.map_io(lambda sid: corpus_gate.lingua.boolean_search(q, sid, FORM_SAMPLE).get("results") or [], ids)
     except ms.SERVICE_ERRORS:
         log.warning("Flexões de %r indisponíveis", term, exc_info=True)
         return []
@@ -426,7 +426,7 @@ def sister_phrases(term: str, sources: list[str]) -> list[dict[str, Any]]:
 
     def rows(sid: str) -> list[str]:
         try:
-            return [str(r.get("text") or "") for r in ms.boolean_search(stem + "*", sid, SISTER_SAMPLE).get("results") or []]
+            return [str(r.get("text") or "") for r in corpus_gate.lingua.boolean_search(stem + "*", sid, SISTER_SAMPLE).get("results") or []]
         except ms.SERVICE_ERRORS:
             log.warning("Amostra de %r em %s indisponível", stem, sid, exc_info=True)
             return []
@@ -466,7 +466,7 @@ def phrase_display(term: str, sources: list[str]) -> tuple[str, int]:
         if docs == 0:
             break
         try:
-            rows = ms.occurrences(term, sid, 5, "bm25").get("results") or []
+            rows = corpus_gate.lingua.occurrences(term, sid, 5, "bm25").get("results") or []
         except ms.SERVICE_ERRORS:
             log.warning("Grafia de %r em %s indisponível", term, sid, exc_info=True)
             continue

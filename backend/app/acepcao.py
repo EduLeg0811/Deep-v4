@@ -9,7 +9,7 @@ import json
 import logging
 from typing import Any
 
-from . import mainserver as ms
+from . import corpus_gate, mainserver as ms
 from .config import role_model
 from .prompts_common import _obj
 
@@ -47,7 +47,7 @@ def sample(term: str, sources: list[str]) -> list[str]:
     out: list[str] = []
     for sid in sources:
         try:
-            rows = ms.occurrences(term, sid, SAMPLE_POOL, "bm25").get("results") or []
+            rows = corpus_gate.lingua.occurrences(term, sid, SAMPLE_POOL, "bm25").get("results") or []
         except Exception:  # noqa: BLE001 — a obra fora do ar não impede a leitura das outras
             log.warning("Trechos de %r em %s indisponíveis para as acepções", term, sid, exc_info=True)
             continue

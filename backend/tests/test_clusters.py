@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from app import citations, clusters, corpus_context as cc, main
+from app import citations, clusters, corpus_context as cc, corpus_gate, main
 
 
 def test_fontes_atomicas_e_fronteira_de_capitulo_nao_expandem(tmp_path, monkeypatch):
@@ -166,7 +166,7 @@ def test_decisions_api_build_citacao_e_rotas_api(tmp_path, monkeypatch):
     # `corpus_context` inclui parágrafo `extra` distante (ex.: leadRow=1 quando citado é 8)
     cc._first.clear()
     paras = [{"id": 100 + i, "sourceId": "tnp", "paragraph": i, "title": "10. SENSAÇÕES", "text": f"p{i}"} for i in range(1, 15)]
-    monkeypatch.setattr(cc.ms, "paragraphs", lambda sid, after, limit: [p for p in paras if p["id"] > after][:limit])
+    monkeypatch.setattr(corpus_gate.ms, "paragraphs", lambda sid, after, limit: [p for p in paras if p["id"] > after][:limit])
     ctx = cc.context("tnp", 8, 1, extra=[1])
     assert ctx["available"] and [p["paragraph"] for p in ctx["paragraphs"]] == [1, 7, 8, 9]
 

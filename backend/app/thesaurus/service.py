@@ -105,11 +105,11 @@ def related_for(head: str, source_ids: list[str] | None = None,
 
 def definition(term: str) -> dict[str, Any] | None:
     """Sentido técnico do glossário (MainServer), sem IA. None se não houver ou o serviço falhar."""
-    from .. import glossary, mainserver as ms
+    from .. import glossary, corpus_gate
     from ..textutil import norm
 
     try:
-        res = glossary.admit(ms.term_context(term), "canonical")
+        res = glossary.admit(corpus_gate.lingua.term_context(term), "canonical")
     except Exception:  # noqa: BLE001
         log.warning("Definição de %r indisponível no glossário", term, exc_info=True)
         return None
@@ -125,7 +125,7 @@ def paragraphs(forms: list[str], with_forms: list[str] | None = None, limit: int
                source_ids: list[str] | None = None, also_forms: list[str] | None = None) -> dict[str, Any]:
     """Parágrafos com alguma das `forms`; com `with_forms`, só os que também contêm alguma delas; com `also_forms`,
     e ainda alguma destas (o termo junto com os dois conceitos de uma relação)."""
-    from .. import mainserver as ms
+    from .. import corpus_gate
     from .text import contains_form, normalize_for_match
 
     forms = [f for f in dict.fromkeys(forms) if f][:80]
@@ -137,7 +137,7 @@ def paragraphs(forms: list[str], with_forms: list[str] | None = None, limit: int
     results: list[dict[str, Any]] = []
     cursor, scanned, total = "", 0, 0
     while True:
-        page = ms.occurrences_forms(forms[0], forms[1:], 200 if other else limit, cursor, source_ids)
+        page = corpus_gate.lingua.occurrences_forms(forms[0], forms[1:], 200 if other else limit, cursor, source_ids)
         total = int(page.get("totalFound") or 0)
         for r in page.get("results", []):
             scanned += 1
