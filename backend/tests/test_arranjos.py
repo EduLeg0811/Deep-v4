@@ -240,7 +240,7 @@ def test_gerar_sob_demanda_funde_o_bloco_e_refaz_a_sintese(monkeypatch):
                 for q in questions if q["name"].startswith("s")]
 
     monkeypatch.setattr(ms, "decide", decide)
-    monkeypatch.setattr(ms, "embed", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("sem vetores")))
+    monkeypatch.setattr(ms, "embed", lambda *a, **k: (_ for _ in ()).throw(ms.MainServerError("sem vetores")))
     data = {"term": "t", "settings": {}, "result": {
         "citations": [{"id": "T2", "text": "texto dois"}],
         "canon": {"items": [{"id": "T3", "text": "texto três, da canônica e nunca citado"}]},

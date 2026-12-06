@@ -85,8 +85,8 @@ class MultiSteps:
             try:
                 resolved = acepcao.resolved_sense(p, self.st, main_term=self.term)
                 got = triagem.concept_field(p, syn, ids, sense=resolved or ctx, given=mine)
-            except Exception:  # noqa: BLE001 — sem a triagem, o conceito segue com os sinônimos da IA, como antes
-                log.warning("Triagem do conceito %r indisponível", p, exc_info=True)
+            except Exception:  # sem a triagem, o conceito segue com os sinônimos da IA, como antes
+                log.exception("Triagem do conceito %r indisponível", p)
                 got = {"synonyms": syn, "off": set(), "info": {"from": "sem triagem", "fora": [], "asked": 0}}
             self.part_field[p] = got
             return got["synonyms"]
@@ -108,8 +108,8 @@ class MultiSteps:
             return fut.result(timeout=wait)
         except TimeoutError:
             raise
-        except Exception:  # noqa: BLE001 — sem os sinônimos, segue com o conceito e as formas do Thesaurus
-            log.warning("Sinônimos de %r indisponíveis", part, exc_info=True)
+        except Exception:  # sem os sinônimos, segue com o conceito e as formas do Thesaurus
+            log.exception("Sinônimos de %r indisponíveis", part)
             return []
 
 
@@ -154,7 +154,7 @@ class MultiSteps:
         def one(src: dict[str, Any]) -> list[funnel.Entry]:
             try:
                 _, _, _, items = self.run_query(src, part_q, part, self.n)
-            except Exception:  # noqa: BLE001 — o dossiê segue com as demais obras
+            except ms.SERVICE_ERRORS:  # o dossiê segue com as demais obras
                 log.warning("Trechos de %r em %s indisponíveis", part, src["indexId"], exc_info=True)
                 return []
             label = _pretty_label(src["label"])
@@ -257,8 +257,8 @@ class MultiSteps:
                 specialty=(slot["definologia"] or {}).get("especialidade") or "")
         except Cancelled:
             raise
-        except Exception as exc:  # noqa: BLE001
-            log.warning("Conceito %r falhou", part, exc_info=True)
+        except Exception as exc:
+            log.exception("Conceito %r falhou", part)
             slot["error"] = str(exc)[:300]
             job.touch_result()
         finally:  # sem canônica (erro, cancelamento): o conceito seguinte e a relação não esperam por ela
@@ -308,8 +308,8 @@ class MultiSteps:
                     self.job._touch()
         except Cancelled:
             raise
-        except Exception as exc:  # noqa: BLE001
-            log.warning("Terminologia de %r falhou", part, exc_info=True)
+        except Exception as exc:
+            log.exception("Terminologia de %r falhou", part)
             slot["error"] = str(exc)[:300]
             self.warnings.add(f"Terminologia ({part}): falha na geração ({str(exc)[:120]}).")
             self.job._touch()
@@ -368,7 +368,7 @@ class MultiSteps:
             return [], one
         try:
             items = fut.result(timeout=max(1.0, deadline - time.monotonic()))[1]
-        except Exception:  # noqa: BLE001 — sem a semântica, a base fica com a léxica
+        except ms.SERVICE_ERRORS:  # sem a semântica, a base fica com a léxica
             return [], one
         keys = {p: [norm(f) for f in fs] + [norm(p)[:5]] for p, fs in forms.items()}
         out: list[funnel.Entry] = []
@@ -495,7 +495,7 @@ class MultiSteps:
                 for p in parts:
                     try:
                         rows = ms.boolean_search(groups[p], src["indexId"], self.ai_pool_n).get("results") or []
-                    except Exception:  # noqa: BLE001 — a definição do conceito segue com as demais obras
+                    except ms.SERVICE_ERRORS:  # a definição do conceito segue com as demais obras
                         log.warning("Parágrafos de %r em %s indisponíveis", p, src["indexId"], exc_info=True)
                         continue
                     pats = _form_pats(forms[p])
@@ -521,7 +521,7 @@ class MultiSteps:
                     return None
                 try:
                     data = ms.boolean_search(rel_q, src["indexId"], max(per_src * 3, self.ai_pool_n))
-                except Exception:  # noqa: BLE001 — a relação segue com as demais obras
+                except ms.SERVICE_ERRORS:  # a relação segue com as demais obras
                     log.warning("Parágrafos conjuntos em %s indisponíveis", src["indexId"], exc_info=True)
                     self.warnings.add(f"Relação: {label} indisponível agora — seguiu sem essa obra.")
                     return None
@@ -883,8 +883,8 @@ class MultiSteps:
                 cards_mod.execute(self, "relacao", write,
                                   view=lambda _: {"content": blocos_markdown(rel.get("blocos")), "focus": rel_ids,
                                                   "note": rel.get("aviso") or ""})
-        except Exception as exc:  # noqa: BLE001
-            log.warning("Relação entre %s falhou", parts, exc_info=True)
+        except Exception as exc:
+            log.exception("Relação entre %s falhou", parts)
             rel.update(estado="indisponivel", aviso="A relação entre os conceitos não pôde ser produzida.")
             rel["error"] = str(exc)[:300]
         rel["done"] = True

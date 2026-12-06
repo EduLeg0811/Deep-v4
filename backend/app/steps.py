@@ -198,7 +198,7 @@ def _definologia_titles(term: str) -> list[str]:
                 other = str(th.terms[f["form"]]["term"])
                 if norm(other) not in {norm(t) for t in titles}:
                     titles.append(other)
-    except Exception:  # noqa: BLE001  (sem tesauro, procura só o termo)
+    except ms.SERVICE_ERRORS:  # sem tesauro, procura só o termo
         log.warning("Thesaurus indisponível para a definologia de %r", term, exc_info=True)
     return titles
 
@@ -217,7 +217,7 @@ def _find_definologia_title(term: str, query: str, ec: str = "ec") -> dict[str, 
     for q in dict.fromkeys([term] + ([] if is_boolean(query) else [query])):
         try:
             data = ms.occurrences(q, ec, 60, "bm25")
-        except Exception:  # noqa: BLE001
+        except ms.SERVICE_ERRORS:
             log.warning("Verbete de %r: busca na Enciclopédia indisponível", q, exc_info=True)
             continue
         rows = data.get("results") or []
@@ -273,7 +273,7 @@ def pair_verbetes(parts: list[str], ec: str = "ec") -> list[dict[str, Any]]:
         rows += ms.boolean_search(" & ".join(_piece(p, prefix=True) for p in parts), ec, 200).get("results") or []
         for seq in permutations(parts) if len(parts) <= 3 else [parts]:
             rows += ms.occurrences("-".join(seq), ec, 20, "bm25").get("results") or []
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Verbetes do par %s indisponíveis", parts, exc_info=True)
     out, seen = [], set()
     for row in rows:
@@ -368,7 +368,8 @@ def _module_payload(key: str, term: str, st: dict[str, Any], llm_trace: list[dic
                 **({"focus": focus} if concept and focus else {}), **cites, **meta,
                 # ADR 0004, fase 4a: o JSON vira bloco (bloco.capture o tira do payload antes da tela)
                 **({"_json": data} if jc and key in BLOCO_CARDS and isinstance(data, dict) else {})}
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
+        log.exception("Card %s falhou", spec["label"])
         return {"label": spec["label"], "content": "", "error": str(exc)[:300], "ms": round((time.perf_counter() - t0) * 1000)}
 
 
@@ -395,7 +396,7 @@ def main_specialty(term: str) -> str:
             return ""
         forms = [f for f in th.terms[head]["forms"] if f.get("kind") == "variant" and " " not in f["form"]
                  and f["form"].endswith("logia") and int(f.get("docs") or 0) >= SPECIALTY_MIN_DOCS]
-    except Exception:  # noqa: BLE001  (sem o tesauro, vale só a especialidade do verbete)
+    except ms.SERVICE_ERRORS:  # sem o tesauro, vale só a especialidade do verbete
         log.warning("Tesauro indisponível para a especialidade de %r", term, exc_info=True)
         return ""
     if not forms:
@@ -419,7 +420,7 @@ def thesaurus_equivalents(term: str, limit: int = 5) -> list[str]:
             return []
         forms = [f for f in th.terms[head]["forms"] if f.get("kind") in ("expansion", "alias", "synonym")]
         out: list[str] = [] if head == key else [normalize_for_match(th.terms[head]["term"])]
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Tesauro indisponível para os equivalentes de %r", term, exc_info=True)
         return []
     for f in sorted(forms, key=lambda f: -int(f.get("docs") or 0)):
@@ -499,8 +500,8 @@ def _comparison_tables(parts: list[str], r: dict[str, Any], excerpts: str, st: d
             generated = json.loads(raw).get("tabelas") or []
         except Cancelled:
             raise
-        except Exception as exc:  # noqa: BLE001
-            log.warning("Geração das tabelas de %s falhou", parts, exc_info=True)
+        except Exception as exc:
+            log.exception("Geração das tabelas de %s falhou", parts)
             error = str(exc)[:300]
     try:
         inputs = []
@@ -553,8 +554,8 @@ def _comparison_tables(parts: list[str], r: dict[str, Any], excerpts: str, st: d
                    {"tabelasNote": "Sem evidência confirmada para um cotejo completo."} if not tables else {})}
     except Cancelled:
         raise
-    except Exception as exc:  # noqa: BLE001
-        log.warning("Tabelas comparativas de %s falharam", parts, exc_info=True)
+    except Exception as exc:
+        log.exception("Tabelas comparativas de %s falharam", parts)
         return {"tabelas": [], "tabelasMs": round((time.perf_counter() - t0) * 1000), "tabelasError": str(exc)[:300]}
 
 

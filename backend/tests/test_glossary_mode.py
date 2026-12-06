@@ -41,7 +41,7 @@ def test_rank_choice_puts_same_concept_first(monkeypatch):
     assert out["options"][0]["recommended"] and not out.get("typedFirst")
     probs[:] = [0.1, 0.2]  # nenhuma é o mesmo conceito: o digitado vem primeiro
     assert speller.rank_choice(choice)["typedFirst"]
-    monkeypatch.setattr(speller.ms, "decide", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("fora")))
+    monkeypatch.setattr(speller.ms, "decide", lambda *a, **k: (_ for _ in ()).throw(speller.ms.MainServerError("fora")))
     assert speller.rank_choice(choice) is choice  # falha: a ordem fica
 
 

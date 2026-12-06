@@ -24,7 +24,7 @@ def test_sinonimos_so_os_que_existem_nas_obras(monkeypatch):
     assert [(x["form"], x["docs"]) for x in got] == [("descontração", 3), ("jovialidade", 2)]
 
     def boom(*a, **k):
-        raise RuntimeError("fora do ar")
+        raise rare.ms.MainServerError("fora do ar")
 
     monkeypatch.setattr(rare.ms, "llm", boom)
     assert rare.synonyms("Leveza", "", ["dac"], []) == []

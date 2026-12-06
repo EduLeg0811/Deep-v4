@@ -52,7 +52,7 @@ def counts(forms: list[str], sources: list[str]) -> dict[str, int]:
 
     try:
         return {f: c[0] for f, c in _counts(forms, sources).items()}
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Contagem das formas %r indisponível", forms, exc_info=True)
         return {}
 
@@ -63,7 +63,7 @@ def presence(forms: list[str], sources: list[str]) -> tuple[int, int] | None:
 
     try:
         got = _counts(forms, sources)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Contagem das formas %r indisponível", forms, exc_info=True)
         return None
     return sum(c[0] for c in got.values()), sum(c[1] for c in got.values())
@@ -102,7 +102,7 @@ def corpus_excerpts(term: str, sources: list[str], n: int = 20, chars: int = 420
     fetch = max(n, pool)
     try:
         rows = ms.occurrences_multi(term, sources, fetch, "bm25").get("results") or []
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Trechos de %r indisponíveis para os sinônimos", term, exc_info=True)
         return []
     cleaned: list[tuple[int, str, str]] = []
@@ -183,7 +183,7 @@ def synonyms(concept: str, sense: str, sources: list[str], have: list[str], *, t
         # 1.4.197 (ADR 0001): sem a busca nos arquivos (vector store): a IA lê só os trechos do corpus dados acima
         out = json.loads(ms.llm(SYN_SYSTEM, user, model=model, effort=effort, verbosity="low", rag=False,
                                 max_output_tokens=2200, response_schema=SYN_SCHEMA, trace=trace, cache=cache))
-    except Exception as exc:  # noqa: BLE001 — sem os sinônimos, a busca segue com o conceito e as formas do Thesaurus
+    except ms.SERVICE_ERRORS as exc:  # sem os sinônimos, a busca segue com o conceito e as formas do Thesaurus
         log.warning("Sinônimos de %r indisponíveis", concept, exc_info=True)
         if errors is not None:
             errors.append(str(exc))
@@ -211,7 +211,7 @@ def semantic(concept: str, sense: str, sources: list[str], n: int = SEM_POOL, mi
         if spec["vector"] is not None:
             kw["vector"] = spec["vector"]
         sem = ms.semantic_overview(query, n, min_score, **kw)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Busca semântica de %r indisponível", concept, exc_info=True)
         return []
     rows = [m for g in sem.get("groups") or [] for m in (g.get("matches") or g.get("results") or [])]
@@ -256,7 +256,7 @@ def _head_keys() -> dict[str, Any]:
 
     try:
         return service.current().terms
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         return {}
 
 
@@ -300,7 +300,7 @@ def _sinonimia_rows() -> list[dict[str, Any]]:
             if not cur or not rs or cur in seen_cur:
                 break
             seen_cur.add(cur)
-    except Exception:  # noqa: BLE001 — sem MainServer (ex.: testes offline), segue vazio sem quebrar
+    except ms.SERVICE_ERRORS:  # sem MainServer (ex.: testes offline), segue vazio sem quebrar
         return []
     with _sin_lock:
         if _sin_cache is None:
@@ -383,7 +383,7 @@ def canonical_sinonimia(term: str, sources: list[str], have: list[str] | tuple[s
     ):
         try:
             obj = getter()
-        except Exception:  # noqa: BLE001
+        except ms.SERVICE_ERRORS:
             obj = None
         if not isinstance(obj, dict):
             continue
@@ -434,7 +434,7 @@ def canonical_sinonimia(term: str, sources: list[str], have: list[str] | tuple[s
                     elif re.match(r"^Defini(?:[çc][ãa]o|ologia)\b", p_prev, re.I):
                         n_prev = f" {norm(p_prev[:160])} "
                         matched = any(f" {t} " in n_prev for t in targets)
-                except Exception:  # noqa: BLE001
+                except ms.SERVICE_ERRORS:
                     pass
         if not matched:
             continue
@@ -467,7 +467,7 @@ def _canonical_definition(term: str) -> str:
             txt = plain(str(d)).strip()
             if txt:
                 return txt[:600]
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         pass
     try:
         from .thesaurus import service
@@ -475,7 +475,7 @@ def _canonical_definition(term: str) -> str:
         gl = service.definition(term)
         if gl and gl.get("context"):
             return plain(str(gl["context"])).strip()[:600]
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         pass
     return ""
 
@@ -506,7 +506,7 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
         for g in service.lookup(term, sources).get("groups") or []:
             for f in g["forms"]:
                 kinds.setdefault(norm(f["form"]), f.get("kind") or g["kind"])
-    except Exception:  # noqa: BLE001 — sem o Thesaurus, só a IA
+    except ms.SERVICE_ERRORS:  # sem o Thesaurus, só a IA
         log.warning("Thesaurus indisponível para o campo de %r", term, exc_info=True)
     groups = [("nucleo", thesaurus_funnel_forms(term, sources, FUNNEL_KINDS))]
     groups += [(k, thesaurus_funnel_forms(term, sources, v, LAYER_FORMS)) for k, v in LAYER_KINDS.items()]
@@ -600,8 +600,8 @@ def _triage(term: str, preview: dict[str, Any], sources: list[str], acep: dict[s
         sense = excerpts[0] if excerpts else ""
     try:
         return triagem.triage(term, triagem.candidates_of(preview), sources, sense=sense, term_docs=preview.get("docs"))
-    except Exception:  # noqa: BLE001 — a triagem nunca derruba a porteira
-        log.warning("Triagem da porteira falhou para %r", term, exc_info=True)
+    except Exception:  # a triagem nunca derruba a porteira
+        log.exception("Triagem da porteira falhou para %r", term)
         return None
 
 
@@ -611,7 +611,7 @@ def _sister_locutions(term: str, sources: list[str]) -> list[dict[str, Any]]:
 
     try:
         got = compound.sister_phrases(term, sources)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         return []
     return [{"form": x["term"], "layer": "familia", "origin": "irma", "docs": x["docs"]}
             for x in got if x.get("kind") == "sister" and x.get("docs", 0) >= compound.SISTER_MIN][:6]
@@ -625,7 +625,7 @@ def _radical(term: str, sources: list[str], seen: set[str], forms: list[dict[str
 
     try:
         rad = radical.options(term, sources, sense=sense) if sense else radical.options(term, sources)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Família pelo radical indisponível para %r", term, exc_info=True)
         return {}
     heads = _head_keys()
@@ -657,7 +657,7 @@ def _accented(term: str, forms: list[dict[str, Any]]) -> dict[str, str]:
 
     try:
         known = family._known_words()
-    except Exception:  # noqa: BLE001 — sem o tesauro, as formas aparecem como vieram
+    except ms.SERVICE_ERRORS:  # sem o tesauro, as formas aparecem como vieram
         return {}
     own, head = norm(term), term.lower()
     out: dict[str, str] = {}

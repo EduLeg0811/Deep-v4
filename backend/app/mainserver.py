@@ -43,6 +43,13 @@ class MainServerError(RuntimeError):
     pass
 
 
+# O que uma chamada ao MainServer lança quando o serviço falha (e não por defeito do Deep): o erro HTTP dele, a rede
+# (requests), o prazo e o arquivo local (OSError, que inclui ConnectionError e TimeoutError) e a resposta fora do
+# formato (ValueError, que inclui o JSON inválido). O caminho crítico captura só isto (docs/STATUS.md, item 10); o resto
+# é defeito, vai ao log como erro.
+SERVICE_ERRORS: tuple[type[BaseException], ...] = (MainServerError, requests.RequestException, OSError, ValueError)
+
+
 class ContextPool(ThreadPoolExecutor):
     """ThreadPoolExecutor que leva o contexto de quem submete (o registro da Decisions da pesquisa) às threads."""
 

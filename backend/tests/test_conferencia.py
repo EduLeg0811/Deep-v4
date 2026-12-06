@@ -114,8 +114,8 @@ def test_bloco_de_lote_reprovado_e_refeito_uma_vez(monkeypatch):
 
 
 def test_sem_decisions_preserva_conteudo_e_marca_apoio_indisponivel(monkeypatch):
-    monkeypatch.setattr(ms, "decide", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("fora")))
-    monkeypatch.setattr(ms, "embed", lambda ts: (_ for _ in ()).throw(RuntimeError("fora")))
+    monkeypatch.setattr(ms, "decide", lambda *a, **k: (_ for _ in ()).throw(ms.MainServerError("fora")))
+    monkeypatch.setattr(ms, "embed", lambda ts: (_ for _ in ()).throw(ms.MainServerError("fora")))
     store = _store()
     before = [[it["texto"] for it in b["itens"]] for b in store.values()]
     reg = cf.conferir("t", "", store, {"T1": "a"}, {}, refazer=False)

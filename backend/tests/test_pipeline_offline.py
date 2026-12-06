@@ -61,12 +61,12 @@ class FakeMS:
 
     def term_context(self, t, **kwargs):
         if self.glossary_down:
-            raise RuntimeError("glossário fora do ar")
+            raise pipeline.ms.MainServerError("glossário fora do ar")
         return {"has_cons_meaning": True, "context": f"{t}: sentido técnico.", "matched_term": t}
 
     def occurrences(self, term, sid, size, ordering="bm25", whole=0):
         if sid in self.down:
-            raise RuntimeError(f"{sid} fora do ar")
+            raise pipeline.ms.MainServerError(f"{sid} fora do ar")
         if sid == "ec":
             return {"totalFound": 0, "results": []}
         return {"totalFound": 3, "results": [_row(sid, i, term) for i in range(1, 4)]}

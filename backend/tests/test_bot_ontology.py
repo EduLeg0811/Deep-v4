@@ -85,12 +85,12 @@ def test_ontologia_ingestao_consulta_remocao_e_api(tmp_path: Path, monkeypatch):
     assert len(got["excerpts"]) == 1 and got["excerpts"][0]["row"] == 55
 
     # 3. BOT aberto usa a Ontologia Viva mesmo se busca ao vivo não trouxer nada
-    def decide(_prompt, questions):
+    def decide(_prompt, questions, **_k):
         return [{"name": q["name"], "probabilities": [{"value": "integral", "probability": 1}]}
                 for q in questions if q["name"].startswith("s")]
 
     monkeypatch.setattr(ms, "decide", decide)
-    monkeypatch.setattr(ms, "term_context", lambda _t: {})
+    monkeypatch.setattr(ms, "term_context", lambda _t, **k: {})
     monkeypatch.setattr(ms, "occurrences_multi", lambda *a, **k: {"results": []})
     monkeypatch.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
     seen_system: list[str] = []
@@ -104,14 +104,14 @@ def test_ontologia_ingestao_consulta_remocao_e_api(tmp_path: Path, monkeypatch):
         "question": "Quais critérios a tenepes exige na prática?",
         "stream": False,
     })
-    assert turn.status_code == 200
+    assert turn.status_code == 200, turn.text
     assert any("ONTOLOGIA VIVA" in s for s in seen_system)
     assert turn.json()["message"]["citations"] == ["T1"]
     assert turn.json()["message"]["evidenceState"] == "respondida"
 
     monkeypatch.setattr(ms, "llm", lambda *args, **kw: "A tenepes prescinde de intenção cosmoética [T1].")
 
-    def contradict(_prompt, questions):
+    def contradict(_prompt, questions, **_k):
         return [{"name": q["name"], "probabilities": [{"value": "contradicao", "probability": 1}]}
                 for q in questions if q["name"].startswith("s")]
 

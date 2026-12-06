@@ -59,8 +59,8 @@ class NeologySteps:
             for f in futs:
                 try:
                     outs.append(f.result())
-                except Exception as exc:  # noqa: BLE001
-                    log.warning("Neologia falhou", exc_info=True)
+                except Exception as exc:
+                    log.exception("Neologia falhou")
                     outs.append({"error": str(exc)[:300]})
         for t, out in zip(terms, outs):
             out["ms"] = round(1000 * (time.perf_counter() - t0))
@@ -91,8 +91,8 @@ class NeologySteps:
             return
         try:
             self.neo_future.result()
-        except Exception as exc:  # noqa: BLE001
-            log.warning("Neologia falhou", exc_info=True)
+        except Exception as exc:
+            log.exception("Neologia falhou")
             self.job.step("neologia", "error", str(exc)[:300])
 
     # ------------------------------------------------------------------------------------------------------------
@@ -122,13 +122,13 @@ class NeologySteps:
                 verbete = self.concept_verbete(term)  # type: ignore[attr-defined]  (run_multi: procurado uma vez)
             try:
                 vfull = ms.verbete_full(verbete["verbete"]) if verbete and verbete.get("verbete") else None
-            except Exception:  # noqa: BLE001
+            except ms.SERVICE_ERRORS:
                 log.warning("Neologia: verbete completo indisponível", exc_info=True)
                 vfull = None
             try:
                 fam = fam_f.result()
-            except Exception:  # noqa: BLE001
-                log.warning("Neologia: família léxica indisponível", exc_info=True)
+            except Exception:
+                log.exception("Neologia: família léxica indisponível")
                 fam = {}
             members = [m["form"] for m in fam.get("members") or [] if not m.get("head")]
             by_src = neology.counts_by_source(forms + members, srcs)
@@ -237,8 +237,8 @@ class NeologySteps:
             try:
                 neology.apply_glosses(data, gl_f.result(), forms)
                 data["defChronology"] = neology.def_chronology(data["definitions"] + rest)
-            except Exception:  # noqa: BLE001
-                log.warning("Neologia: frases das listas indisponíveis", exc_info=True)
+            except Exception:
+                log.exception("Neologia: frases das listas indisponíveis")
                 neology.apply_defs(data, {}, forms)  # sem a IA, o trecho de cada definição sai pela primeira frase
         return data
 
@@ -257,6 +257,6 @@ class NeologySteps:
             items = corpus_sense.candidates(term, [], self.label_by_index, found=rows)
             cs = corpus_sense.build(term, items)
             return [*(cs.get("items") or []), *(cs.get("more") or [])]
-        except Exception:  # noqa: BLE001
-            log.warning("Neologia: definições de %r indisponíveis", term, exc_info=True)
+        except Exception:
+            log.exception("Neologia: definições de %r indisponíveis", term)
             return []

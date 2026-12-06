@@ -76,7 +76,7 @@ def rate_and_tag(input_text: str, question: str | list[str], texts: list[str], *
         map_idx.append(u)
     try:
         answers = ms.decide(input_text, questions, timeout=ms.DECISIONS_FAST)  # no pico, a ordem BM25 decide
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Funil: notas e aspectos indisponíveis; mantida a ordem original.", exc_info=True)
         return None
     by_name = {a.get("name"): a for a in answers if isinstance(a, dict)}
@@ -142,7 +142,7 @@ def tag_aspects(input_text: str, entries: list[Entry], term: str = "") -> None:
         map_idx.append(u)
     try:
         answers = ms.decide(input_text, questions, timeout=ms.DECISIONS_FAST)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Funil: aspectos da base canônica indisponíveis.", exc_info=True)
         return
     by_name = {a.get("name"): a for a in answers if isinstance(a, dict)}
@@ -226,7 +226,7 @@ def same_idea(input_text: str, term: str, pairs: list[tuple[Entry, Entry]]) -> s
                  for n, (a, b) in enumerate(pairs)]
     try:
         answers = {x.get("name"): x for x in ms.decide(input_text, questions, timeout=ms.DECISIONS_FAST) if isinstance(x, dict)}
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Funil: conferência de mesma ideia indisponível; ficam só os repetidos de texto.", exc_info=True)
         return set()
     same = set()
@@ -309,7 +309,8 @@ def _entry_vectors(entries: list[Entry]) -> dict[int, np.ndarray]:
         return {}
     try:
         got = ms.vectors([r for _, r in refs], row_base="lexical")
-    except Exception:  # noqa: BLE001 — fallback silencioso para MMR lexical puro
+    except ms.SERVICE_ERRORS:  # sem os vetores, o MMR fica só léxico
+        log.warning("Funil: vetores indisponíveis; diversidade só pelo texto.", exc_info=True)
         return {}
     out: dict[int, np.ndarray] = {}
     if not isinstance(got, dict):
@@ -619,7 +620,7 @@ def question_map(input_text: str, questions: list[str], entries: list[Entry], id
             ref_name[(qi, ei)] = qname
     try:
         answers = ms.decide(input_text, batch, timeout=ms.DECISIONS_FAST)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Mapa de perguntas indisponível.", exc_info=True)
         return None
     by_name = {a.get("name"): a for a in answers if isinstance(a, dict)}

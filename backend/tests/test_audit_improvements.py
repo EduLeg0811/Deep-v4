@@ -593,10 +593,10 @@ def test_porteira_field_off_head_e_erro_ia(monkeypatch):
     monkeypatch.setattr(service, "current", lambda: SimpleNamespace(terms={"autofiex": {"term": "Autofiex"}}))
     monkeypatch.setattr(rare, "counts", lambda forms, sources: {"ofiex": 636, "autofiex": 151, "paraofiex": 2})
     monkeypatch.setattr(rare, "corpus_excerpts", lambda term, sources: [])
-    monkeypatch.setattr(rare.ms, "llm", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("credit_balance_exhausted")))
+    monkeypatch.setattr(rare.ms, "llm", lambda *a, **k: (_ for _ in ()).throw(rare.ms.MainServerError("credit_balance_exhausted")))
 
     from app import radical, acepcao
-    monkeypatch.setattr(radical, "options", lambda term, sources: {"root": "ofiex", "groups": []})
+    monkeypatch.setattr(radical, "options", lambda term, sources, **k: {"root": "ofiex", "groups": []})
     monkeypatch.setattr(acepcao, "sample", lambda term, sources: [])
     monkeypatch.setattr(acepcao, "propose", lambda *a, **k: None)
     from app import triagem  # ADR 0003: a triagem fica fora deste teste (sem rede)

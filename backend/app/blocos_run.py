@@ -13,10 +13,10 @@ import logging
 import re
 import threading
 import time
-from concurrent.futures import Future
+from concurrent.futures import CancelledError, Future
 from typing import TYPE_CHECKING, Any
 
-from . import bloco, funnel, planejador, schema
+from . import bloco, funnel, mainserver as ms, planejador, schema
 from . import ficha as fc
 from .catalogo import BLOCOS
 from .clusters import item_text
@@ -305,8 +305,9 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
         else:
             concept = schema.conceito(run.r, term)
             sense = plain((concept.get("definologia") or {}).get("text") or "") or (concept.get("glossary") or {}).get("context") or ""
-    except Exception:  # noqa: BLE001 — os blocos nunca derrubam a pesquisa
-        log.warning("Ficha do trecho: candidatos indisponíveis", exc_info=True)
+    except Exception:  # os blocos nunca derrubam a pesquisa: o defeito vai ao log como erro e ao resultado
+        log.exception("Ficha do trecho de %s: falha ao preparar os candidatos", term)
+        run.warnings.add(f"Blocos de «{term}»: falha interna ao preparar a ficha (ver o log do servidor).")
         _publica(run, term, None)
         return
     st = dict(run.st)
@@ -351,9 +352,12 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
                 out["blocosProducao"] = bloco.produce_new(term, sense, out["trechos"], texts, st,
                                                           lentes=lenses, principal=term == run.term,
                                                           main_term=run.term, on_nucleo=publish_core)
-            except Exception as exc:  # noqa: BLE001
+            except ms.SERVICE_ERRORS as exc:
                 log.warning("Blocos de %s indisponíveis", term, exc_info=True)
                 out["blocosProducao"] = {"erro": str(exc)[:300]}
+            except Exception as exc:  # defeito: ao log como erro; `collect` o leva aos avisos
+                log.exception("Blocos de %s: falha interna", term)
+                out["blocosProducao"] = {"erro": f"falha interna: {str(exc)[:280]}"}
             return out
         finally:
             _publica(run, term, None)  # sem núcleo (falha): quem espera não fica preso
@@ -379,9 +383,15 @@ def collect(run: "ResearchRun") -> None:
                 _merge(run, term, novos)
             elif novos:
                 out[term]["blocosErro"] = novos.get("erro")
-        except Exception as exc:  # noqa: BLE001
+        except (*ms.SERVICE_ERRORS, CancelledError) as exc:  # o prazo (TimeoutError) e a pesquisa cancelada também
             log.warning("Ficha e blocos de %s indisponíveis", term, exc_info=True)
-            out[term] = {"erro": str(exc)[:300]}
+            out[term] = {"erro": str(exc)[:300] or type(exc).__name__}
+        except Exception as exc:  # defeito: ao log como erro; a pesquisa segue sem os blocos deste conceito
+            log.exception("Ficha e blocos de %s: falha interna", term)
+            out[term] = {"erro": f"falha interna: {str(exc)[:280]}"}
+        erro = out[term].get("erro") or out[term].get("blocosErro")
+        if erro:
+            run.warnings.add(f"Blocos de «{term}» indisponíveis: {erro}")
     run.r["ficha"] = {"conceitos": out, "versao": fc.VERSAO}
 
 

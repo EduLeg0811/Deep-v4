@@ -28,7 +28,7 @@ def test_trechos_de_cada_pergunta(monkeypatch):
     assert public["questions"][0] == {"key": "p1", "text": "Como a recin antecede?", "n": 1}
     assert public["items"][0]["blocks"] == ["p1"] and public["items"][1]["blocks"] == ["x", "p2"]
     assert public["items"][2]["blocks"] == [] and public["items"][2]["blockScores"] == {"p1": 2.5, "p2": 2.5}
-    monkeypatch.setattr(ms, "decide", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("fora")))
+    monkeypatch.setattr(ms, "decide", lambda *a, **k: (_ for _ in ()).throw(funnel.ms.MainServerError("fora")))
     assert funnel.question_map("x", ["Q?"], entries, ["T1", "T2", "T3"]) is None
     assert funnel.question_map("x", [], entries, []) == []
 

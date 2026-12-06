@@ -115,7 +115,7 @@ def classify_turn(question: str, *, has_history: bool, use_ai: bool = True) -> B
             if val == "followup" and not has_history:
                 return "analitica"
             return val  # type: ignore[return-value]
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.debug("Mini-Funil: roteamento via Decisions indisponível; usando fallback", exc_info=True)
     return _classify_turn_fallback(q, has_history=has_history)
 
@@ -144,7 +144,7 @@ def _read_query_ai(question: str) -> tuple[list[str], list[str], str]:
     Retorna `(concepts, focus_terms, kind)` preservando locuções compostas e termos técnicos."""
     try:
         raw = interpret.read(question)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         raw = None
     if not isinstance(raw, dict):
         return _extract_concepts_fallback(question), [], ""
@@ -339,7 +339,7 @@ def _expand_encyclopedia_verbetes(
     for title in titles_to_fetch[:MAX_EC_ANCHOR_VERBETES]:
         try:
             full = ms.verbete_full(title)
-        except Exception:  # noqa: BLE001
+        except ms.SERVICE_ERRORS:
             continue
         if not isinstance(full, dict):
             continue
@@ -442,7 +442,7 @@ def _expand_continuity(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]
     for src_id, group in by_source.items():
         try:
             clusters.enrich_items(src_id, group, st=st_cfg)
-        except Exception:  # noqa: BLE001
+        except ms.SERVICE_ERRORS:
             log.debug("Mini-Funil: expansão de continuidade indisponível para %s", src_id, exc_info=True)
 
     entries = [
@@ -491,7 +491,7 @@ def _filter_by_relevance(
 
     try:
         answers = ms.decide(inp, questions, timeout=ms.DECISIONS_FAST)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.debug("Mini-Funil: filtro de relevância via Decisions indisponível; mantendo ordem híbrida", exc_info=True)
         return items[:max_final]
 
@@ -528,7 +528,7 @@ def _thesaurus_variants(term: str, works: list[str]) -> list[str]:
         forms = thesaurus_funnel_forms(term, works)
         tn = norm(term)
         return [f for f in forms if norm(f) != tn][:2]
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         return []
 
 
@@ -596,7 +596,7 @@ def run_mini_funnel(
                         return ""
                 txt = plain(str(ctx.get("definition") or ctx.get("text") or ctx.get("context") or "")).strip()
                 return f"**{term} (glossário):** {txt[:500]}" if txt else ""
-        except Exception:  # noqa: BLE001
+        except ms.SERVICE_ERRORS:
             return ""
         return ""
 
@@ -610,7 +610,7 @@ def run_mini_funnel(
                 if normed:
                     out.append(normed)
             return out
-        except Exception:  # noqa: BLE001
+        except ms.SERVICE_ERRORS:
             log.debug("Mini-Funil léxica indisponível para %r", term, exc_info=True)
             return []
 
@@ -651,9 +651,9 @@ def run_mini_funnel(
                         if normed:
                             out.append(normed)
                 return out
-            except Exception:  # noqa: BLE001
+            except ms.SERVICE_ERRORS:
                 return []
-        except Exception:  # noqa: BLE001
+        except ms.SERVICE_ERRORS:
             log.debug("Mini-Funil semântica indisponível", exc_info=True)
             return []
 

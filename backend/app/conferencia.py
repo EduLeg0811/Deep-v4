@@ -60,7 +60,7 @@ def _ask(inp: str, qs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     try:
         return {a.get("name"): a for a in ms.decide(inp, qs) if isinstance(a, dict)
                 and a.get("type") not in ("refusal", "unavailable")}
-    except Exception:  # noqa: BLE001 — sem a Decisions, a etapa não muda nada
+    except ms.SERVICE_ERRORS:  # sem a Decisions, a etapa não muda nada
         log.warning("Conferência dos blocos: Decisions indisponível", exc_info=True)
         return {}
 
@@ -211,7 +211,7 @@ def mover_fronteiras(term: str, store: dict[str, Any], eligible: list[tuple[str,
 def _vecs(texts: list[str]) -> np.ndarray | None:
     try:
         vs = ms.embed(texts)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Conferência dos blocos: vetores indisponíveis", exc_info=True)
         return None
     if len(vs) != len(texts):
@@ -354,8 +354,12 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
                 reg["novaRepeticao"] = repeticao(store, todos, inp)
                 revisados = _conteudo(store, refeitos)
                 reg["novoPortao"] = portao(term, store, revisados, inp)
-        except Exception:  # noqa: BLE001
+        except ms.SERVICE_ERRORS as exc:
             log.warning("Conferência: refazer %s indisponível", lote, exc_info=True)
+            reg["refazerErro"] = str(exc)[:300]
+        except Exception as exc:  # defeito: ao log como erro; a conferência segue com o que já tinha
+            log.exception("Conferência: falha ao refazer %s", lote)
+            reg["refazerErro"] = f"falha interna: {str(exc)[:280]}"
     novo_portao = reg.get("novoPortao") or {}
     for b in reprovados:
         has_items = bool((store.get(b) or {}).get("itens"))
@@ -418,7 +422,11 @@ def rodar(run: Any) -> None:
             lenses = (run.tab("blocos").get("lentes") or {}) if applies_lenses and hasattr(run, "tab") else {}
             out[term] = conferir(term, sense, store, texts, run.st, rows=(ficha.get(term) or {}).get("trechos"),
                                  lentes=lenses, principal=term == run.term, canon_ids=canon_ids)
-        except Exception:  # noqa: BLE001 — a conferência nunca derruba a pesquisa
+        except ms.SERVICE_ERRORS:  # a conferência nunca derruba a pesquisa
             log.warning("Conferência dos blocos de %s indisponível", term, exc_info=True)
+            run.warnings.add(f"Conferência dos blocos de «{term}» indisponível (serviço fora do ar).")
+        except Exception:  # defeito: ao log como erro e aviso no resultado; a pesquisa segue
+            log.exception("Conferência dos blocos de %s: falha interna", term)
+            run.warnings.add(f"Conferência dos blocos de «{term}»: falha interna (ver o log do servidor).")
     if out:
         run.r["conferencia"] = out

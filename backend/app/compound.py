@@ -54,7 +54,7 @@ def compound_parts(term: str, sources: list[str] | None = None) -> list[str] | N
     try:
         if _cohesion(term, parts, sources or [])["kind"] == "locution":
             return None
-    except Exception:  # noqa: BLE001  (sem contagem, fica a leitura pelo Thesaurus)
+    except ms.SERVICE_ERRORS:  # sem contagem, fica a leitura pelo Thesaurus
         log.warning("Coesão de %r indisponível", term, exc_info=True)
     return parts
 
@@ -83,14 +83,14 @@ def _thesaurus_parts(term: str) -> list[str] | None:
         if any(f" {normalize_for_match(h)} " not in typed for h in heads):
             return None
         parts = [th.terms[h]["term"] if h in th.terms else h for h in heads]
-    except Exception:  # noqa: BLE001  (sem Thesaurus, a pesquisa segue como antes)
+    except ms.SERVICE_ERRORS:  # sem Thesaurus, a pesquisa segue como antes
         log.warning("Thesaurus indisponível para reconhecer %r", raw, exc_info=True)
         return None
     try:  # há termos do glossário com preposição no nome: nesses, a frase é o próprio conceito
         ctx = ms.term_context(raw)
         if ctx.get("has_cons_meaning") and norm(ctx.get("matched_term") or "") == norm(raw):
             return None
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Glossário de %r indisponível (leitura da expressão)", raw, exc_info=True)
         pass
     return parts
@@ -129,7 +129,7 @@ def count(q: str, index_id: str) -> int:
     try:
         data = ms.boolean_search(q, index_id, 1) if is_boolean(q) else ms.occurrences(q, index_id, 1, "bm25")
         return int(data.get("totalFound") or 0)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Contagem de %r em %s indisponível", q, index_id, exc_info=True)
         return 0
 
@@ -234,7 +234,7 @@ def reading(term: str, sources: list[str]) -> dict[str, Any]:
         if not 2 <= len(words) <= 4:
             return {**out, "parts": parts}
         coh = _cohesion(raw, words, sources)
-    except Exception:  # noqa: BLE001  (sem contagem, fica a leitura pelo Thesaurus)
+    except ms.SERVICE_ERRORS:  # sem contagem, fica a leitura pelo Thesaurus
         log.warning("Leitura de %r indisponível", raw, exc_info=True)
         return {**out, "parts": _thesaurus_parts(raw)}
     locution = coh["kind"] == "locution"
@@ -266,7 +266,7 @@ def classify(term: str, sources: list[str], parts: list[str] | None = None) -> d
         if not 2 <= len(parts) <= 4:
             return None
         out = _cohesion(raw, parts, sources)
-    except Exception:  # noqa: BLE001  (sem contagem, a porteira segue como antes)
+    except ms.SERVICE_ERRORS:  # sem contagem, a porteira segue como antes
         log.warning("Coesão de %r indisponível", raw, exc_info=True)
         return None
     return {**out, "concepts": concepts}
@@ -318,7 +318,7 @@ def locution_forms(term: str, sources: list[str]) -> list[str]:
     ids = list(sources) or _all_ids()
     try:
         pages = ms.map_io(lambda sid: ms.boolean_search(q, sid, FORM_SAMPLE).get("results") or [], ids)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Flexões de %r indisponíveis", term, exc_info=True)
         return []
     seen: Counter[str] = Counter()
@@ -427,7 +427,7 @@ def sister_phrases(term: str, sources: list[str]) -> list[dict[str, Any]]:
     def rows(sid: str) -> list[str]:
         try:
             return [str(r.get("text") or "") for r in ms.boolean_search(stem + "*", sid, SISTER_SAMPLE).get("results") or []]
-        except Exception:  # noqa: BLE001
+        except ms.SERVICE_ERRORS:
             log.warning("Amostra de %r em %s indisponível", stem, sid, exc_info=True)
             return []
 
@@ -467,7 +467,7 @@ def phrase_display(term: str, sources: list[str]) -> tuple[str, int]:
             break
         try:
             rows = ms.occurrences(term, sid, 5, "bm25").get("results") or []
-        except Exception:  # noqa: BLE001
+        except ms.SERVICE_ERRORS:
             log.warning("Grafia de %r em %s indisponível", term, sid, exc_info=True)
             continue
         for r in rows:

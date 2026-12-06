@@ -130,7 +130,8 @@ def capture(run: "ResearchRun", term: str, key: str, payload: dict[str, Any]) ->
     try:
         valid = run.bank.ids() if getattr(run, "bank", None) is not None else None
         rows = _from_card(key, data, valid)
-    except Exception:  # noqa: BLE001 — o bloco é registro: o card já está pronto
+    except (KeyError, TypeError, ValueError, AttributeError):  # JSON do card fora do formato: o card já está pronto
+        log.warning("Blocos: JSON do card %s fora do formato; ficam só os itens anteriores", key, exc_info=True)
         return
     with run.feed_lock:
         store = run.r.setdefault("blocos", {}).setdefault(term, {})
@@ -476,7 +477,7 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
                          trace=trace, response_schema=_schema(ids_on, limit), cache=_cache_mode(st),
                          prompt_cache_key=f"bloco:{norm(term)[:40]}"[:64])
             data = json.loads(raw)
-        except Exception as exc:  # noqa: BLE001 — registro: o lote que falha fica marcado
+        except ms.SERVICE_ERRORS as exc:  # o lote que falha fica marcado (o JSON inválido é ValueError)
             falhas.append(f"{nome}: {str(exc)[:120]}")
             return
         for b in ids_on:
@@ -519,8 +520,8 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
     if on_nucleo is not None:
         try:
             on_nucleo({b: v for b, v in blocos.items() if b in dict(plan).get(planejador.NUCLEO, ())})
-        except Exception:  # noqa: BLE001 — quem lê o núcleo nunca derruba os blocos
-            pass
+        except Exception:  # quem lê o núcleo nunca derruba os blocos; o defeito vai ao log como erro
+            log.exception("Blocos de %s: falha ao publicar o núcleo", term)
     rest = [x for x in plan if x[0] != planejador.NUCLEO]
     if rest:
         with ms.ContextPool(max(1, workers)) as pool:

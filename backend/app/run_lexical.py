@@ -163,7 +163,7 @@ class LexicalSteps:
             from .thesaurus import service
 
             counts = service._corpus().scoped_counts([norm(t) for t in terms], [s["indexId"] for s in self.lex_srcs])
-        except Exception:  # noqa: BLE001
+        except ms.SERVICE_ERRORS:
             log.warning("Contagem dos termos da pesquisa indisponível", exc_info=True)
             return {}
         return {t: int(counts[norm(t)]) for t in terms if norm(t) in counts}
@@ -190,8 +190,8 @@ class LexicalSteps:
             return []
         try:
             got = self.sister_future.result()
-        except Exception:  # noqa: BLE001  (sem as irmãs, a pesquisa segue com a locução)
-            log.warning("Expressões irmãs indisponíveis", exc_info=True)
+        except Exception:  # sem as irmãs, a pesquisa segue com a locução
+            log.exception("Expressões irmãs indisponíveis")
             return []
         floor = max(compound.SISTER_MIN, math.ceil(SISTER_SHARE * int((self.read_coh or {}).get("phrase") or 0)))
         picked = {norm(f) for f in self.thesaurus_forms}
@@ -221,7 +221,7 @@ class LexicalSteps:
         try:
             data = (ms.boolean_search(q, src["indexId"], take) if is_boolean(q)
                     else ms.occurrences(q, src["indexId"], take, "bm25"))
-        except Exception:  # noqa: BLE001 — sem as formas, o funil segue com os parágrafos do termo
+        except ms.SERVICE_ERRORS:  # sem as formas, o funil segue com os parágrafos do termo
             log.warning("Formas do Thesaurus em %s indisponíveis", src["indexId"], exc_info=True)
             return []
         q_pats = term_regexes(q)
@@ -269,8 +269,8 @@ class LexicalSteps:
             return {"rare": False}
         try:
             return fut.result()
-        except Exception:  # noqa: BLE001 — sem a contagem, o funil segue como antes
-            log.warning("Termo raro: contagem indisponível", exc_info=True)
+        except Exception:  # sem a contagem, o funil segue como antes
+            log.exception("Termo raro: contagem indisponível")
             return {"rare": False}
 
 
@@ -380,8 +380,8 @@ class LexicalSteps:
         if layers is not None:
             try:
                 expanded = dict(layers.result())
-            except Exception:  # noqa: BLE001 — sem as camadas, segue o núcleo
-                log.warning("Camadas do léxico indisponíveis", exc_info=True)
+            except Exception:  # sem as camadas, segue o núcleo
+                log.exception("Camadas do léxico indisponíveis")
         info = self.rare_info()
         syn = [x["form"] for x in info.get("synonyms") or []]
         groups = self.form_groups(core, expanded, syn, self.sisters_strong() if rare.field_on(self.st) else None)
@@ -560,8 +560,8 @@ class LexicalSteps:
                 res = fut.result()
             except Cancelled:
                 raise
-            except Exception as exc:  # noqa: BLE001 — uma obra fora do ar não derruba a pesquisa
-                log.warning("Busca léxica em %s falhou", fsrc["indexId"], exc_info=True)
+            except Exception as exc:  # uma obra fora do ar não derruba a pesquisa
+                log.exception("Busca léxica em %s falhou", fsrc["indexId"])
                 failed.append(_pretty_label(fsrc["label"]))
                 if len(failed) == len(self.lex_futures):
                     raise RuntimeError(f"Busca léxica indisponível em todas as obras: {str(exc)[:200]}") from exc
@@ -608,8 +608,8 @@ class LexicalSteps:
         else:
             try:  # as camadas do léxico que o funil leu (card «Termos da pesquisa»)
                 layer_forms = {k: v for k, v in self.layer_future.result().items() if v} if self.layer_future is not None else {}
-            except Exception:  # noqa: BLE001
-                log.warning("Camadas do léxico indisponíveis", exc_info=True)
+            except Exception:
+                log.exception("Camadas do léxico indisponíveis")
                 layer_forms = {}
         sisters = self.sisters_strong()
         if sisters:  # as expressões irmãs que o funil leu, na camada da Família (Termos da pesquisa, Família Léxica)
@@ -664,7 +664,8 @@ class LexicalSteps:
                 fam_info = fam_mod.build(self.term)
                 if fam_info.get("found") and fam_info.get("rootDisplay"):
                     root_display = str(fam_info["rootDisplay"])
-            except Exception:  # noqa: BLE001
+            except Exception:
+                log.exception("Família léxica de %r indisponível", self.term)
                 pass
         others = [e for e in self.entrada if e["item"].get("via") in ("thesaurus", "sinonimo", "semantic")]
         self.r["lexical"] = {"totalFound": total_found, "sources": lex, "perSource": self.n, "ordering": self.ordering,

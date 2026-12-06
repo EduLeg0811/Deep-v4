@@ -20,7 +20,7 @@ def test_corrects_and_survives_failure(monkeypatch):
     monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: json.dumps({"termo": "moréxis", "corrigido": True, "motivo": "Acrônimo"}))
     r = speller.check("morex")
     assert r["changed"] and r["term"] == "moréxis" and r["original"] == "morex"
-    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("fora do ar")))
+    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: (_ for _ in ()).throw(speller.ms.MainServerError("fora do ar")))
     assert speller.check("morex") == {"term": "morex", "original": "morex", "changed": False, "reason": ""}
 
 
@@ -118,7 +118,7 @@ def test_glossary_silent_when_same_term_or_unknown(monkeypatch):
     assert speller.glossary_choice("proexis") is None  # só acento
     monkeypatch.setattr(speller.ms, "term_context", _ctx("", has=False))
     assert speller.glossary_choice("xyz") is None
-    monkeypatch.setattr(speller.ms, "term_context", lambda t: (_ for _ in ()).throw(RuntimeError("fora")))
+    monkeypatch.setattr(speller.ms, "term_context", lambda t, **k: (_ for _ in ()).throw(speller.ms.MainServerError("fora")))
     assert speller.glossary_choice("sursum") is None
     assert speller.glossary_choice('a AND "b"') is None
 
@@ -131,7 +131,7 @@ def test_corpus_synonyms_keep_only_terms_found_in_corpus(monkeypatch):
 
 
 def test_corpus_synonyms_fail_quiet(monkeypatch):
-    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("fora")))
+    monkeypatch.setattr(speller.ms, "llm", lambda *a, **k: (_ for _ in ()).throw(speller.ms.MainServerError("fora")))
     assert speller.corpus_synonyms("comunex") == []
     assert speller.corpus_synonyms('a AND "b"') == []
 

@@ -100,7 +100,8 @@ class SideSteps:
                     glossary = plain(raw_ctx).strip() if isinstance(raw_ctx, str) and raw_ctx else ""
                 except Cancelled:
                     raise
-                except Exception:  # noqa: BLE001
+                except Exception:
+                    log.exception("Glossário indisponível para o sentido")
                     glossary = ""
             if not glossary and not getattr(self, "corpus_only", False):
                 gl_slot = ((getattr(self, "r", None) or {}).get("glossary") or {})
@@ -247,7 +248,8 @@ class SideSteps:
         job.ended("semantica")
         try:
             sem, items = fut.result()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
+            log.exception("Busca semântica falhou")
             job.step("semantica", "error", str(exc)[:300])
             return
         durations.record(self.sem_key, 1000 * (time.perf_counter() - self.sem_t0))
@@ -302,8 +304,8 @@ class SideSteps:
                 canon = graph_mod.canon_paras({"result": {"canon": base["public"]}}) if base else []
                 return graph_mod.prepare_graph(self.term, self.works(), self.graph_phase,
                                                forms=self.sisters_strong(), canon=canon)
-            except Exception:  # noqa: BLE001  (a fase final refaz esta etapa)
-                log.warning("Grafo: fase 1 antecipada falhou", exc_info=True)
+            except Exception:  # a fase final refaz esta etapa
+                log.exception("Grafo: fase 1 antecipada falhou")
                 return None
 
         # com vários conceitos, o grafo é montado ao fim (pós-pesquisa)
@@ -353,7 +355,7 @@ class SideSteps:
             try:
                 graph = cards_mod.execute(self, "grafo",
                                           lambda: graph_mod.build_graph(snap, self.graph_phase, prepared=prepared))
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 job.step("grafo", "error", str(exc)[:200])
                 raise
             # trabalho do grafo, sem a espera pela semântica (a fase preparatória conta à parte)
@@ -385,7 +387,7 @@ class SideSteps:
             try:
                 exp = service.expand(term, True, scope, int(st.get("thesaurusRelated", DEFAULTS["thesaurusRelated"])),
                                      on_progress=lambda f: self.job.progress("tesauro", 0.05 + 0.9 * f))
-            except Exception:  # noqa: BLE001  (relações dependem do MainServer; as formas não)
+            except ms.SERVICE_ERRORS:  # relações dependem do MainServer; as formas não
                 log.warning("Mapa de relações indisponível", exc_info=True)
                 exp = service.expand(term, False)
             return {"lookup": look, "expand": exp}
@@ -400,8 +402,8 @@ class SideSteps:
         job.ended("tesauro")
         try:
             th_res = fut.result()
-        except Exception as exc:  # noqa: BLE001
-            log.warning("Thesaurus falhou", exc_info=True)
+        except Exception as exc:
+            log.exception("Thesaurus falhou")
             job.step("tesauro", "error", str(exc)[:300])
             return
         if th_res is None:
@@ -521,7 +523,7 @@ class SideSteps:
                                 ) if v not in (None, "")],
                             },
                         })
-                except Exception:  # noqa: BLE001 — sem léxica, segue com a semântica
+                except ms.SERVICE_ERRORS:  # sem léxica, segue com a semântica
                     pass
                 entries = score_candidates(
                     [*lex_entries, *semantic_entries(sem, source_id)],
@@ -608,8 +610,8 @@ class SideSteps:
                 got = fut.result()
                 r[key + "More"] = got[self.show_n:]  # a sobra alimenta o "Mostrar mais"
                 r[key] = got[:self.show_n]
-            except Exception as exc:  # noqa: BLE001
-                log.warning("Vitrine %s falhou", key, exc_info=True)
+            except Exception as exc:
+                log.exception("Vitrine %s falhou", key)
                 r[key + "More"], r[key] = [], []
                 self.warnings.add(f"Vitrine de {key}: indisponível nesta pesquisa ({str(exc)[:120]}).")
 
@@ -657,8 +659,8 @@ class SideSteps:
             if not self.parts and t == self.term:
                 try:
                     sense = self.sense_text()  # type: ignore[attr-defined]
-                except Exception:  # noqa: BLE001
-                    log.warning("Termos Associados: sentido indisponível; segue sem ele", exc_info=True)
+                except Exception:
+                    log.exception("Termos Associados: sentido indisponível; segue sem ele")
             res = associated_terms(t, self.selected, [s["indexId"] for s in self.sources], model=model, effort=effort,
                                    trace=self.tagged("associados"), warn=self.warnings.add, cache=_cache_mode(st),
                                    found=pool, exclude=shown, extra=extra, sense=sense)
@@ -668,7 +670,8 @@ class SideSteps:
                 out["note"] = (f"Poucos parágrafos com o termo ({n}) para montar a lista de termos associados." if n
                                else "Nenhum parágrafo com o termo nas obras selecionadas para montar a lista.")
             return out
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
+            log.exception("Termos Associados de %r falharam", label)
             return {"label": label, "content": "", "error": str(exc)[:300],
                     "ms": round((time.perf_counter() - t0) * 1000)}
 

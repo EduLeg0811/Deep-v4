@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from app import ficha as fc
 from app import mainserver as ms
 from app import blocos_run
+from app.rerank import Warnings
 
 
 def _e(text, row, score, via=None, pinned=False):
@@ -68,6 +69,7 @@ class _Run:
     def __init__(self, st):
         self.st, self.term, self.r = st, "termo", {}
         self.pool = ThreadPoolExecutor(2)
+        self.warnings = Warnings()
 
     def sense_text(self):
         return "sentido"
@@ -90,6 +92,8 @@ def test_falha_da_ficha_vira_registro_de_erro(monkeypatch):
     blocos_run.start(run, "termo", [_e("um", 1, 9)], ["T1"])
     blocos_run.collect(run)
     assert "caiu" in run.r["ficha"]["conceitos"]["termo"]["erro"]
+    # um defeito (não o serviço fora do ar) não some: vira aviso no resultado
+    assert any("Blocos de «termo»" in w and "caiu" in w for w in run.warnings.list())
 
 
 

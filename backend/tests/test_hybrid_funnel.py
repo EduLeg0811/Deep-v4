@@ -1,5 +1,5 @@
 """Busca híbrida: os trechos semânticos (sem o termo literal, já com nota da IA) também concorrem no funil."""
-from app import pipeline
+from app import pipeline, rare
 
 from .test_pipeline_offline import FakeMS, _run
 
@@ -8,8 +8,10 @@ class HybridMS(FakeMS):
     def install(self, mp):
         super().install(mp)
         mp.setattr(pipeline.ms, "semantic_overview", self.semantic_overview)
+        # o campo semântico do termo (rare.semantic) tem os próprios testes; aqui só a busca da aba Semântica
+        mp.setattr(rare, "semantic", lambda *a, **k: [])
 
-    def semantic_overview(self, term, n, min_score, rag, model, effort, **k):
+    def semantic_overview(self, term, n, min_score, rag=False, model="", effort="", **k):
         texts = ["Programação de vida planejada antes do renascimento, com metas evolutivas definidas no curso.",
                  "O planejamento intermissivo orienta as escolhas da conscin ao longo de toda a vida humana atual.",
                  "Completismo existencial depende de cumprir as tarefas assumidas antes de ressomar nesta dimensão."]

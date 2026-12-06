@@ -114,7 +114,7 @@ def test_decide_sem_perguntas_nao_chama_a_api(monkeypatch):
 
 def test_rate_and_tag_falha_devolve_none(monkeypatch):
     def boom(*a, **k):
-        raise RuntimeError("fora do ar")
+        raise funnel.ms.MainServerError("fora do ar")
 
     monkeypatch.setattr(funnel.ms, "decide", boom)
     assert funnel.rate_and_tag("x", "q", ["a"]) is None
@@ -347,3 +347,15 @@ def test_mesma_ideia_confirmada_sai_como_repetido():
     assert chosen == [a] and fate[id(b)] == ("repetido", a) and stats["duplicates"] == 1
     chosen, _ = funnel.build_canon([a, b], 10, 3)  # sem confirmação, ficam os dois
     assert len(chosen) == 2
+
+
+def test_defeito_nao_e_engolido_como_servico_fora_do_ar(monkeypatch):
+    """STATUS item 10: o funil tolera o serviço fora do ar (`ms.SERVICE_ERRORS`), não um defeito do Deep."""
+    import pytest
+
+    def bug(*a, **k):
+        raise KeyError("campo")
+
+    monkeypatch.setattr(funnel.ms, "decide", bug)
+    with pytest.raises(KeyError):
+        funnel.rate_and_tag("x", "q", ["a"])

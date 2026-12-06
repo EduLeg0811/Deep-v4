@@ -8,8 +8,9 @@ from pathlib import Path
 APP = Path(__file__).resolve().parents[1] / "app"
 MARCA = "noqa: BLE001"
 
-TETO_APP = 253
-TETO_CRITICO = {"funnel.py": 5, "bases.py": 0, "bloco.py": 3, "blocos_run.py": 3, "conferencia.py": 4}
+TETO_APP = 145  # meta de ≤ 150 cumprida (06/12/2026); continua só a cair
+# o caminho crítico zerou (06/12/2026): ele captura `mainserver.SERVICE_ERRORS`; o defeito vai ao log como erro
+TETO_CRITICO = {"funnel.py": 0, "bases.py": 0, "bloco.py": 0, "blocos_run.py": 0, "conferencia.py": 0}
 
 
 def _conta(f: Path) -> int:

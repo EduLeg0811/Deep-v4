@@ -66,7 +66,7 @@ def _known_spelling(raw: str) -> bool:
             return True
         words = raw.split()
         return len(words) > 1 and all(canonical(w) or is_stopword(normalize_for_match(w)) for w in words)
-    except Exception:  # noqa: BLE001  (sem tesauro, vale o caminho normal)
+    except ms.SERVICE_ERRORS:  # sem tesauro, vale o caminho normal
         return False
 
 
@@ -107,7 +107,7 @@ def _corpus_spelling(raw: str) -> str | None:
                 return None
         fixed = " ".join(out)
         return fixed if fixed.casefold() != raw.casefold() else None  # só caixa («ev» → «EV») não é correção
-    except Exception:  # noqa: BLE001  (sem tesauro, vale o caminho normal)
+    except ms.SERVICE_ERRORS:  # sem tesauro, vale o caminho normal
         return None
 
 
@@ -154,12 +154,12 @@ def _in_corpus(cand: str, version: str = "active") -> bool:
         th = service.current()
         if len(th) and th.resolve(normalize_for_match(cand)) is not None:
             return True
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         pass
     try:
         ctx = ms.term_context(cand, version=version)
         return bool(ctx.get("has_cons_meaning")) and norm(str(ctx.get("matched_term") or "")) == norm(cand)
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Glossário de %r indisponível (grafia)", cand, exc_info=True)
         return False
 
@@ -175,7 +175,7 @@ def corpus_synonyms(term: str, version: str = "active", st: dict[str, Any] | Non
         out = json.loads(ms.llm(SYN_GUIDE, raw, model=model, effort=effort, verbosity="low",
                                 max_output_tokens=200, response_schema=SYN_SCHEMA, hedge_after=5.0))
         cands = [str(x).strip().strip("\"'“”.") for x in out.get("sinonimos") or []]
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Sinônimos do corpus indisponíveis", exc_info=True)
         return []
     seen, picked = {norm(raw)}, []
@@ -221,7 +221,7 @@ def glossary_choice(term: str, synonyms: list[str] | None = None, mode: str = "c
     try:
         # os nomes das entradas valem como sugestão em qualquer modo: consulta o glossário completo
         ctx = glossary.admit(ms.term_context(raw, mode="full", version=version), "full") if mode != "off" else {}
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Glossário indisponível para a escolha do termo", exc_info=True)
         ctx = {}
     literal = glossary.literal_verified(ctx)
@@ -289,11 +289,11 @@ def _is_concept(text: str, version: str = "active") -> bool:
         th = service.current()
         if len(th) and th.resolve(normalize_for_match(text)) is not None:
             return True
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         pass
     try:
         return bool(ms.term_context(text, version=version).get("has_cons_meaning"))
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Glossário de %r indisponível (conceito)", text, exc_info=True)
         return False
 
@@ -311,8 +311,8 @@ def multi_concepts(term: str, version: str = "active") -> list[str] | None:
             known = list(ex.map(lambda p: _is_concept(p, version), parts))
             if whole.result():
                 return None
-    except Exception:  # noqa: BLE001
-        log.warning("Leitura dos conceitos de %r indisponível", term, exc_info=True)
+    except Exception:
+        log.exception("Leitura dos conceitos de %r indisponível", term)
         return None
     return parts if all(known) else None
 
@@ -336,7 +336,7 @@ def rank_choice(choice: dict[str, Any]) -> dict[str, Any]:
                              for i, o in enumerate(options)], timeout=6)
         by = {a.get("name"): a.get("probability") for a in answers if isinstance(a, dict)}
         probs = {o["term"]: float(by[f"o{i}"]) for i, o in enumerate(options) if isinstance(by.get(f"o{i}"), (int, float))}
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Escolha da forma pela Decisions API indisponível; ordem mantida", exc_info=True)
         return choice
     if not probs:
@@ -418,7 +418,7 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
                 if all_c:
                     try:
                         cnts = _counts(all_c, sources or [])
-                    except Exception:  # noqa: BLE001
+                    except ms.SERVICE_ERRORS:
                         cnts = {}
                     if cnts:
                         plan_obj["conceptDocs"] = {k: int(v[0]) for k, v in cnts.items()}
@@ -461,7 +461,7 @@ def _check(raw: str, keep: dict[str, Any], st: dict[str, Any] | None = None) -> 
         model, effort = role_model(st or {}, "corretor")
         out = json.loads(ms.llm(GUIDE, raw, model=model, effort=effort, verbosity="low",
                                 max_output_tokens=150, response_schema=SCHEMA, hedge_after=6.0))
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Porteira ortográfica indisponível; seguindo com o termo digitado", exc_info=True)
         return keep
     fixed = str(out.get("termo") or "").strip().strip("\"'“”.")
@@ -520,7 +520,7 @@ def presence(term: str, sources: list[str]) -> dict[str, Any] | None:
         return None
     try:
         docs, whole = _counts([raw], sources).get(raw, (0, 0))
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.warning("Contagem de presença indisponível para a porteira", exc_info=True)
         return None
     return {"docs": docs, "corpus": whole}
@@ -535,7 +535,7 @@ def _head_spelling(form: str) -> str:
         entry = service.current().get(normalize_for_match(form))
         if entry and norm(str(entry["term"])) == norm(form):
             return str(entry["term"])
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         pass
     return form
 
@@ -582,7 +582,7 @@ def corpus_match(term: str, sources: list[str], model: str = MATCH_MODEL, use_ai
             return
         try:
             counts = _counts([c["term"] for c in cands], sources)
-        except Exception:  # noqa: BLE001  (sem contagem não há como conferir: nada entra)
+        except ms.SERVICE_ERRORS:  # sem contagem não há como conferir: nada entra
             log.warning("Contagem dos equivalentes indisponível", exc_info=True)
             return
         for c in cands:
@@ -598,7 +598,7 @@ def corpus_match(term: str, sources: list[str], model: str = MATCH_MODEL, use_ai
         for m, e in tries:
             try:
                 found = _ai_equivalents(raw, m, effort_for(m, e))  # o sol não aceita "none"
-            except Exception:  # noqa: BLE001
+            except ms.SERVICE_ERRORS:
                 log.warning("Equivalentes por file search indisponíveis (%s)", m, exc_info=True)
                 found = []
             out["models"].append(m)
@@ -630,7 +630,7 @@ def corpus_spellings(forms: list[str], sources: list[str]) -> dict[str, str]:
         for sid in ids:
             try:
                 rows = ms.occurrences(form, sid, SPELL_PAGE, "bm25").get("results") or []
-            except Exception:  # noqa: BLE001
+            except ms.SERVICE_ERRORS:
                 log.warning("Grafias de %r em %s indisponíveis", form, sid, exc_info=True)
                 continue
             seen = Counter(m.group(0).lower() for row in rows for m in pat.finditer(str(row.get("text") or "")))
