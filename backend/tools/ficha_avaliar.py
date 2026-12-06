@@ -20,6 +20,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import ficha as fc  # noqa: E402
+from app.config import REFERENCIA_MODEL  # noqa: E402
 from app import mainserver as ms  # noqa: E402
 from app.catalogo import BLOCOS  # noqa: E402
 
@@ -164,7 +165,7 @@ def metrics(sets: list[dict[str, Any]], runs: dict[str, dict[str, Any]]) -> dict
 def report(out: Path, sets: list[dict[str, Any]], res: dict[str, dict[str, Any]], ref: str = "ia") -> None:
     lines = ["# Ficha do trecho contra a referência (ADR 0004, fase 3)", "",
              f"{sum(len(s['items']) for s in sets)} trechos de {len(sets)} conceitos "
-             f"({', '.join(s['term'] for s in sets)}); rótulos do `gpt-6.1-sol` (`reports/referencia_2026-11/*.{ref}.json`). "
+             f"({', '.join(s['term'] for s in sets)}); rótulos do `{REFERENCIA_MODEL}` (`reports/referencia_2026-11/*.{ref}.json`). "
              "Config `por_req:k_vet` = trechos por requisição : blocos pontuados (pelos vetores; `all` = todos). "
              "Cache local da Decisions desligado.", "",
              "## Visão geral", "",

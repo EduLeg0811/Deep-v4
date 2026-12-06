@@ -373,7 +373,7 @@ export interface Options {
   defaults: Partial<Settings>;
   models: string[];
   efforts: string[];
-  /** Esforços que cada modelo aceita (o gpt-6.1-sol não aceita "none"). */
+  /** Esforços que cada modelo aceita (nem todo modelo aceita "none"). */
   modelEfforts?: Record<string, string[]>;
   sources: SourceOption[];
   prices?: Prices;

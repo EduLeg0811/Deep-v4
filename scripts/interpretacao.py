@@ -79,7 +79,7 @@ def main() -> None:
     asked = [r["secs"] for r in rows if r["asked"]]
     lines = [
         f"# Leitura da consulta pela IA ({time.strftime('%d/%m/%Y')})", "",
-        "`interpret.read` (gpt-6-luna, esforço baixo, JSON) e `interpret.plan` (conferência no Thesaurus e na consulta,",
+        f"`interpret.read` ({interpret.MODEL}, esforço {interpret.EFFORT}, JSON) e `interpret.plan` (conferência no Thesaurus e na consulta,",
         "coesão do corpus) em entradas variadas. «Busca» é o que a pesquisa procura; «—» = sem plano (porteira de antes).", "",
         f"**Busca certa: {hits} de {len(rows)}** · tipo certo: {kinds} de {len(rows)} · "
         f"tempo da IA: média {sum(asked) / max(1, len(asked)):.1f} s, máximo {max(asked or [0]):.1f} s", "",

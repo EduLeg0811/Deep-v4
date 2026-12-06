@@ -18,7 +18,7 @@ from . import bloco, schema
 from . import mainserver as ms
 from .catalogo import POR_ID
 from .citations import CITE_RE, normalize_cite_punctuation, verify
-from .config import usage_cost
+from .config import SINTESE_MODEL, usage_cost
 from .textutil import norm
 
 if TYPE_CHECKING:
@@ -84,7 +84,6 @@ def declaracao() -> dict[str, Any]:
 
 
 # -- a síntese do card ---------------------------------------------------------------------------------------------
-SINTESE_MODEL = "gpt-6-luna"
 SINTESE_SYSTEM = """Você escreve a síntese de um card sobre o CONCEITO «{termo}» da Conscienciologia. A síntese lê só
 os itens dos blocos abaixo (cada um já com as citações [T#] do corpus) e os junta num texto corrido.
 

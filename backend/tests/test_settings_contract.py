@@ -26,6 +26,12 @@ def _ts_defaults() -> dict[str, str]:
     return dict(re.findall(r'^\s*(\w+): "([^"]*)"', block, re.M))
 
 
+def _ts_model_defaults() -> dict[str, str]:
+    """Os modelos padrão do DEFAULT_SETTINGS são as constantes de lib/modelos.gerado.ts (de config.modelos_ts)."""
+    block = _ts().split("export const DEFAULT_SETTINGS: Settings = {", 1)[1].split("\n};", 1)[0]
+    return dict(re.findall(r'^\s*(\w+): (MODELO_\w+),', block, re.M))
+
+
 def test_os_mesmos_papeis_nos_dois_lados():
     assert _ts_roles() == AI_ROLES
 
@@ -38,8 +44,9 @@ def test_a_pesquisa_aceita_cada_chave_dos_papeis():
 
 def test_os_padroes_do_frontend_sao_os_do_backend():
     ts = _ts_defaults()
-    for mk, ek in AI_ROLES.values():
-        assert (ts.get(mk), ts.get(ek)) == (DEFAULTS[mk], DEFAULTS[ek]), (mk, ek)
+    models = _ts_model_defaults()
+    for nivel, (mk, ek) in AI_ROLES.items():
+        assert (models.get(mk), ts.get(ek)) == (f"MODELO_{nivel.upper()}", DEFAULTS[ek]), (mk, ek)
 
 
 def test_os_cards_dos_blocos_nos_ajustes_sao_os_do_backend():

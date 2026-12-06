@@ -164,7 +164,7 @@ def infer_natureza(term: str, sense_text: str = "") -> str:
 
 
 def classify_semantics_decisions(term: str, sense_text: str, warn: Any = None) -> dict[str, Any]:
-    """Classifica semanticamente a natureza e a polaridade do conceito usando a Decisions API (gpt-6-luna),
+    """Classifica semanticamente a natureza e a polaridade do conceito usando a Decisions API (config.DECISIONS_MODEL),
     como refinamento de alta precisão sem tokens de saída gerados. Devolve {'natureza': ..., 'polaridade': ..., 'confianca': ...}."""
     if not term or not sense_text:
         return {"natureza": "", "polaridade": "", "confianca": {}}

@@ -87,6 +87,14 @@ PRICES = {
     "gpt-6.1-sol": {"input": 2.00, "cached": 0.10, "cacheWrite": 2.50, "output": 10.00},
 }
 PRICES_CHECKED = "2026-11-18"
+
+# Modelos fixos, fora dos Ajustes (calibrados na medição). Nome de modelo só aqui (STATUS, item 19;
+# tests/test_modelos_no_config.py): o resto do app lê estes nomes, MODELS e os papéis de AI_ROLES.
+DECISIONS_MODEL = "gpt-6-luna"  # o da Decisions no MainServer: a Decisions API cobra a entrada aos preços dele
+SINTESE_MODEL = "gpt-6-luna"  # a síntese de cada card a partir dos itens dos blocos (arranjos.py)
+BLOCOS_MODEL = "gpt-6.1-terra"  # a 2ª etapa da ficha: os blocos de cada trecho com a régua escrita (ficha.py)
+BLOCOS_EFFORT = "low"
+REFERENCIA_MODEL = "gpt-6.1-sol"  # o rotulador das referências de avaliação (tools/rotular_ia.py, ficha_avaliar.py)
 LONG_CONTEXT = 272_000  # tokens de entrada de uma chamada acima dos quais vale o preço de contexto longo
 TOOL_PRICES = {"webSearches": 10.00 / 1000, "fileSearches": 2.50 / 1000}  # US$ por chamada da ferramenta
 
@@ -95,7 +103,7 @@ def usage_cost(model: str, row: dict, *, one_call: bool = False) -> float:
     """US$ de uma chamada (ou da soma delas): `inputTokens` já inclui os lidos do cache e os escritos nele
     (`cacheWrite12hTokens`: a parte escrita com retenção de 12 h). `one_call`: a linha é uma chamada só, e acima de
     LONG_CONTEXT vale o preço de contexto longo (numa soma não dá para saber)."""
-    p = PRICES.get(model) or PRICES["gpt-6-luna"]
+    p = PRICES.get(model) or PRICES[DECISIONS_MODEL]
     inp = int(row.get("inputTokens") or 0)
     k_in, k_out = (2.0, 1.5) if one_call and inp > LONG_CONTEXT else (1.0, 1.0)
     cached, written = int(row.get("cachedTokens") or 0), int(row.get("cacheWriteTokens") or 0)
@@ -215,6 +223,23 @@ def role_model(st: dict, role: str) -> tuple[str, str]:
     else:
         model = st.get(mk) or DEFAULTS[mk]
     return model, effort_for(model, fixo or st.get(ek) or DEFAULTS[ek])
+
+
+MODELOS_TS = "frontend/src/lib/modelos.gerado.ts"
+
+
+def modelos_ts() -> str:
+    """Os nomes de modelo que a tela usa (lib/modelos.gerado.ts): tools/exportar_registro.py grava, e um teste confere
+    que o arquivo está em dia. Assim nenhum nome de modelo fica escrito fora deste módulo."""
+    linhas = ["// Gerado por backend/tools/exportar_registro.py a partir de backend/app/config.py: não edite à mão.", "",
+              "/** Os modelos que os Ajustes oferecem (config.MODELS). */",
+              f"export const MODELOS = [{', '.join(f'{m!r}' for m in MODELS)}] as const;".replace("'", '"'), ""]
+    for nivel, (mk, _) in AI_ROLES.items():
+        linhas += [f"/** O modelo padrão do nível «{nivel}» (config.DEFAULTS[{mk!r}]). */".replace("'", '"'),
+                   f'export const MODELO_{nivel.upper()} = "{DEFAULTS[mk]}";']
+    linhas += ["/** O modelo da Decisions no MainServer: a Decisions API cobra a entrada aos preços dele. */",
+               f'export const MODELO_DECISIONS = "{DECISIONS_MODEL}";', ""]
+    return "\n".join(linhas)
 
 
 LLM_TIMEOUT = 180

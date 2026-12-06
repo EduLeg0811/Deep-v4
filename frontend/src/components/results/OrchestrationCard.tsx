@@ -19,7 +19,7 @@ export function OrchestrationCard({ orch }: { orch: Orchestration }) {
   const secs = ai && orch.ms ? ` · ${(orch.ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s` : "";
   return (
     <ToneCard tone="indigo" title="Como a pesquisa foi organizada" icon={<Workflow size={14} />} audit="orquestracao"
-      aside={<span className="text-xs text-muted">{ai ? `Orquestrador (IA) · ${orch.modelo ?? "gpt-6.1-sol"}` : "Tabela de regras"}{secs}</span>}>
+      aside={<span className="text-xs text-muted">{ai ? `Orquestrador (IA)${orch.modelo ? ` · ${orch.modelo}` : ""}` : "Tabela de regras"}{secs}</span>}>
       {orch.erro && <p className="mb-2 text-[12.5px] text-muted">Sem a leitura da IA ({orch.erro}): valeu a tabela de regras.</p>}
       <dl className="grid gap-x-4 gap-y-2.5 text-[13px] sm:grid-cols-[10rem_1fr]">
         {TABS.map(([key, label]) => {

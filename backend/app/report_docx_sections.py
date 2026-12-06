@@ -264,7 +264,8 @@ def _orchestration_block(rep: Report, orch: dict[str, Any]) -> None:
     rep.heading("Como a Pesquisa foi Organizada", 2)
     rep.blank()
     p = rep.par()
-    src = (f"Orquestrador (IA, {orch.get('modelo') or 'gpt-6.1-sol'}) sobre a tabela de regras" if orch.get("fonte") == "diretor"
+    modelo = f", {orch['modelo']}" if orch.get("modelo") else ""
+    src = (f"Orquestrador (IA{modelo}) sobre a tabela de regras" if orch.get("fonte") == "diretor"
            else "Tabela de regras do orquestrador")
     rep.run(p, src + (f" — {orch['erro']}" if orch.get("erro") else "") + ".", italic=True, size=SMALL, color=GRAY)
     for label, what, why in orchestration_lines(orch):

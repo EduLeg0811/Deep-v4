@@ -316,7 +316,7 @@ def card_model(card: str, st: dict[str, Any]) -> tuple[str, str]:
     """(modelo, esforço) de um card."""
     if card.startswith("analogias_"):  # os quatro blocos das analogias, cada um na sua chamada
         card = "analogias"
-    if card == "especialidades":  # Relações Interdisciplinares têm modelo/esforço próprios (gpt-6.1-terra · high + web_search)
+    if card == "especialidades":  # Relações Interdisciplinares têm modelo/esforço próprios (o papel «interdisciplinar», com web_search)
         return role_model(st, "interdisciplinar")
     if card in REASONING_CARDS:
         return role_model(st, "raciocinio")

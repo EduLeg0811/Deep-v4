@@ -5,9 +5,10 @@ import { useStoredState } from "../../lib/settings";
 import type { BotSession, BotSessionSummary, BotSettings, BotStyle, Citation } from "../../lib/types";
 import { cx, Markdown } from "../ui";
 import { EditorialReport } from "./EditorialReport";
+import { MODELO_RACIOCINIO } from "../../lib/modelos.gerado";
 
 const DEFAULT_BOT_MODEL_PREFS: Pick<BotSettings, "model" | "effort"> = {
-  model: "gpt-6.1-terra",
+  model: MODELO_RACIOCINIO,
   effort: "low",
 };
 

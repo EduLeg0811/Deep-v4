@@ -34,7 +34,7 @@ from typing import Any
 
 from . import mainserver as ms
 from .associations import MIN_DF, _SENT, _WORD, _corpus_total, _key, _mine, _snippet, flawed, score_candidate, sense_block
-from .config import role_model
+from .config import DEFAULTS, role_model
 from .encyclopedia import ec_index
 from .graph_ai import (
     DESCRIBE_CHUNK,
@@ -444,7 +444,7 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
 
 
 def expand_node(label: str, existing: list[str], sources: list[str] | None = None, *,
-                model: str = "gpt-6-luna", effort: str = "low",
+                model: str = DEFAULTS["model"], effort: str = "low",
                 existing_labels: dict[str, str] | None = None,
                 canon: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Vizinhos de um nó (para expansão interativa), nos trechos da base canônica da pesquisa (`canon`; 1.4.198, ADR

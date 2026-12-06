@@ -1,6 +1,6 @@
 """Juiz cego: compara, termo a termo, os textos de duas rodadas do banco de comparação (scripts/benchmark.py).
 
-Para cada termo, o juiz (gpt-6.1-sol, esforço alto) recebe os trechos da base canônica e os dois textos, sem saber de
+Para cada termo, o juiz (config.REFERENCIA_MODEL, esforço alto) recebe os trechos da base canônica e os dois textos, sem saber de
 que rodada vem cada um, e dá nota de 1 a 10 a cada critério. Cada par é julgado duas vezes, com a ordem trocada, para
 anular a preferência pela posição; vale a média. `--what cards` julga os cards sobre o conceito juntos, não a
 compreensão.
@@ -23,6 +23,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 from app import mainserver as ms  # noqa: E402
+from app.config import REFERENCIA_MODEL  # noqa: E402
 
 OUT = ROOT / "benchmarks"
 CARDS = ("sinonimia", "desambiguacao", "especialidades", "analogias_campos", "analogias_parafatos",
@@ -78,7 +79,7 @@ def ask(term: str, base1: str, first: str, base2: str, second: str) -> dict[str,
             f"BASE DO TEXTO 2:\n{base2}\n\n=== TEXTO 2 ===\n{second}\n\nCRITÉRIOS (nota de 1 a 10 para cada texto):\n{crit}\n\n"
             'Responda só com JSON: {"texto1": {"<critério>": nota, ...}, "texto2": {...}, "melhor": "1" | "2" | '
             '"empate", "motivo": "<uma ou duas frases>"}')
-    raw = ms.llm(SYSTEM, user, model="gpt-6.1-sol", effort="high", rag=False, hedge_after=None, cache="refresh")
+    raw = ms.llm(SYSTEM, user, model=REFERENCIA_MODEL, effort="high", rag=False, hedge_after=None, cache="refresh")
     m = re.search(r"\{.*\}", raw, re.S)
     return json.loads(m.group(0)) if m else {}
 

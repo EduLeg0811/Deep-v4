@@ -1,7 +1,7 @@
 """Orquestrador: o que cada aba da pesquisa estuda, a partir da leitura da consulta confirmada na porteira (interpret.py).
 
 Duas camadas. A tabela (código, sempre) dá, para cada tipo de leitura, o alcance e o que cada aba recebe; é a rede de
-segurança. O diretor (IA, gpt-6.1-terra) detalha por cima dela as abas em que a escolha pede julgamento, numa saída de
+segurança. O diretor (IA, o papel «orquestrador» de config.PAPEIS) detalha por cima dela as abas em que a escolha pede julgamento, numa saída de
 esquema fixo que o código confere: o que não passa (vizinho fora do mapa de relações e do recorte, texto curto ou sem o
 conceito) volta ao valor da tabela. A pesquisa (research.py) só executa o que sai daqui.
 

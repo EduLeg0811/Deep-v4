@@ -347,7 +347,7 @@ def _render_assoc(rep: Report, mod: dict[str, Any], n: int | None) -> None:
 def _render_usage(rep: Report, snapshot: dict[str, Any]) -> None:
     from datetime import datetime
 
-    from .config import PRICES, usage_cost
+    from .config import DECISIONS_MODEL, PRICES, usage_cost
 
     res = snapshot.get("result") or {}
     llm = res.get("llm") or {}
@@ -385,7 +385,7 @@ def _render_usage(rep: Report, snapshot: dict[str, Any]) -> None:
                + "; ".join(f"{m} US$ {v['input']} entrada (US$ {v['cached']} do cache do prompt) / US$ {v['output']} saída"
                            for m, v in PRICES.items())
                + ". A busca na web cobra também US$ 10 por mil buscas, e uma chamada com mais de 272 mil tokens de "
-               "entrada paga o preço de contexto longo. A Decisions API cobra só a entrada, ao preço do gpt-6-luna. "
+               f"entrada paga o preço de contexto longo. A Decisions API cobra só a entrada, ao preço do {DECISIONS_MODEL}. "
                "Respostas já guardadas pelo app não custam nada. A leitura da consulta na porteira, antes da pesquisa, "
                "não entra.", italic=True, size=META, color=GRAY)
 

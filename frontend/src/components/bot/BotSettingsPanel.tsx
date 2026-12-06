@@ -6,10 +6,11 @@ import { toneVars, type Tone } from "../../lib/tones";
 import type { BotSettings, BotStyle, EncMode, Options, Settings } from "../../lib/types";
 import { cx, InfoTip, Segmented } from "../ui";
 import { BotBenchmarkModal } from "./BotBenchmarkModal";
+import { MODELO_RACIOCINIO } from "../../lib/modelos.gerado";
 
 export const DEFAULT_BOT_SETTINGS: BotSettings = {
   style: "analitico",
-  model: "gpt-6.1-terra",
+  model: MODELO_RACIOCINIO,
   effort: "medium",
   sources: ["ec_wv", "lo", "dac", "proj", "700exp", "200teat", "hsp", "hsr", "tnp", "proexis", "dupla", "temas", "ccg"],
   encMode: "wv",
@@ -19,7 +20,7 @@ export const DEFAULT_BOT_SETTINGS: BotSettings = {
   resultLimit: 34,
   minRelevance: 3,
   compareEnabled: false,
-  compareModel: "gpt-6.1-terra",
+  compareModel: MODELO_RACIOCINIO,
   compareEffort: "medium",
   compareVectorStore: "default",
   compareVectorMaxResults: 24,
@@ -111,7 +112,7 @@ export function BotSettingsPanel({
   };
 
   const restoreBot = () => {
-    const preferred = models.includes("gpt-6.1-terra") ? "gpt-6.1-terra" : (models[0] || DEFAULT_BOT_SETTINGS.model);
+    const preferred = models.includes(MODELO_RACIOCINIO) ? MODELO_RACIOCINIO : (models[0] || DEFAULT_BOT_SETTINGS.model);
     const effs = effortsFor(preferred);
     const safeEffort = effs.includes("medium") ? "medium" : (effs.includes("low") ? "low" : effs[0]);
     setBotSettings({

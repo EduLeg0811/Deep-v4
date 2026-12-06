@@ -8,6 +8,7 @@ import { AI_ROLES, allRoles, effortsFor, fitToOptions, resetRoles } from "../lib
 import { VIEW_MODES } from "../lib/viewMode";
 import { ALL_TABS, BLOCO_CARDS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type ChoiceTab } from "../lib/tabs";
 import { cx, InfoTip, Segmented } from "./ui";
+import { MODELO_RAPIDO } from "../lib/modelos.gerado";
 
 export type SettingsGroupId = "sources" | "query" | "produce" | "advanced";
 type GroupId = SettingsGroupId;
@@ -656,9 +657,9 @@ export function SettingsPanel({
         {!corpus && <>
           <SubHead title="Modelos e esforços" info="Define o modelo de IA e o nível de esforço de raciocínio para tarefas rápidas e de síntese profunda." />
           <div className="grid grid-cols-2 gap-1">
-            <button type="button" onClick={() => apply(allRoles(settings, options, "gpt-6-luna", "low"), "Modelos econômicos aplicados")}
+            <button type="button" onClick={() => apply(allRoles(settings, options, MODELO_RAPIDO, "low"), "Modelos econômicos aplicados")}
               className="min-h-7 rounded-lg border border-line px-1.5 text-[11px] text-muted hover:bg-line/50 hover:text-ink">
-              Tudo em luna · baixo
+              Tudo em {MODELO_RAPIDO.split("-").pop()} · baixo
             </button>
             <button type="button" onClick={() => apply(resetRoles(settings, options), "Modelos restaurados")}
               className="min-h-7 rounded-lg border border-line px-1.5 text-[11px] text-muted hover:bg-line/50 hover:text-ink">

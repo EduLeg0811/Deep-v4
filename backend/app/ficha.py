@@ -28,7 +28,7 @@ import numpy as np
 
 from . import mainserver as ms
 from .catalogo import BLOCOS, VERSAO
-from .config import usage_cost
+from .config import BLOCOS_EFFORT, BLOCOS_MODEL, DECISIONS_MODEL, usage_cost
 from .rerank import _excerpt
 
 REL_LEVELS = [
@@ -320,14 +320,12 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
              "perguntas": sum(c.get("n") or 0 for c in calls), "ms": round((time.perf_counter() - t0) * 1000),
              "maiorEsperaMs": max((c.get("ms") or 0 for c in calls), default=0), **tok,
              "cacheRate": round(tok["cachedTokens"] / tok["inputTokens"], 3) if tok["inputTokens"] else 0.0,
-             "custoUsd": round(usage_cost("gpt-6-luna", tok), 5),
+             "custoUsd": round(usage_cost(DECISIONS_MODEL, tok), 5),
              "versao": VERSAO}
     return {"fichas": fichas, "stats": stats}
 
 
 # -- 2ª etapa: os blocos por um LLM com a régua escrita (a Decisions não os separa bem: reports/ficha_sombra_2026-11) --
-BLOCOS_MODEL = "gpt-6.1-terra"
-BLOCOS_EFFORT = "low"
 BLOCOS_LOTE = 10
 BLOCOS_SYSTEM = """Você classifica trechos do corpus da Conscienciologia nos blocos de uma pesquisa sobre o CONCEITO
 «{termo}». Os trechos já foram julgados relevantes para o conceito. Seja estrito e fiel ao que o trecho DIZ.

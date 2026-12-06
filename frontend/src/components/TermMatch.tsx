@@ -92,7 +92,7 @@ export function TermMatch({
     const large = i === 0 && o.recommended;
     return card(i, lexical ? "sky" : o.docs ? "sage" : "amber",
       lexical ? <SpellCheck2 size={13} /> : <Sparkles size={13} />,
-      lexical ? "Grafia do corpus" : `Equivalente no corpus · ${o.model === "gpt-6.1-sol" ? "IA (sol)" : "IA"}`,
+      lexical ? "Grafia do corpus" : `Equivalente no corpus · ${o.model ? `IA (${o.model.split("-").pop()})` : "IA"}`,
       o.term, false,
       <>
         {counts(o)}

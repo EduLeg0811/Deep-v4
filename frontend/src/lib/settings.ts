@@ -3,13 +3,14 @@ import { useEffect, useState } from "react";
 import { ENC_INDEX, oneEncyclopedia } from "./config";
 import { ALL_TABS, DEFAULT_TABS, OLD_TAB_IDS, type ChoiceTab } from "./tabs";
 import type { Options, Settings } from "./types";
+import { MODELO_RACIOCINIO, MODELO_RAPIDO, MODELO_WEB } from "./modelos.gerado";
 
 export const DEFAULT_SETTINGS: Settings = {
   researchMode: "deep",
   earlyCore: true,
   lexicalPerSource: 10,
   semanticMinScore: 0.40,
-  model: "gpt-6-luna",
+  model: MODELO_RAPIDO,
   effort: "low",
   dossieEffort: "medium",
   viewMode: "lines",
@@ -39,8 +40,8 @@ export const DEFAULT_SETTINGS: Settings = {
   aiTotal: 6000,
   aiCanon: 400,
   aiCanonCut: 2,
-  reasoningModel: "gpt-6.1-terra",
-  interModel: "gpt-6.1-terra",
+  reasoningModel: MODELO_RACIOCINIO,
+  interModel: MODELO_WEB,
   interEffort: "medium",
   interWebSearch: true,
   compItems: 12,
@@ -160,7 +161,7 @@ function migrateStored(stored: Partial<Settings>): boolean {
     stored.reasoningModel = stored.model ?? DEFAULT_SETTINGS.model;
     changed = true;
   }
-  // 02/11: Desambiguação, Relação, Tabelas e Foco passam ao gpt-6.1-terra, esforço médio (indicação da OpenAI para
+  // 02/11: Desambiguação, Relação, Tabelas e Foco passam ao modelo de raciocínio, esforço médio (indicação da OpenAI para
   // escrita a partir do material dado, pela metade do preço do sol); uma vez, sem rever os demais padrões
   if (localStorage.getItem("dr.migr.terra") !== "1") {
     delete stored.reasoningModel;
@@ -248,11 +249,11 @@ export function effortsFor(o: Options | null | undefined, model: string): string
  * (config.PAPEIS) segue um nível; o orquestrador, a 2ª conferência e o corretor guardam o esforço próprio. */
 export const AI_ROLES = [
   { id: "rapido", name: "Rápido", model: "model", effort: "effort",
-    info: "Os lotes dos blocos, os cards da Terminologia e da Neologia, os Termos Associados, a porteira (leitura da consulta, corretor, 1ª conferência no corpus), a ponte, os sinônimos do conceito e o Grafo (padrão: gpt-6-luna · baixo; o corretor sem raciocínio)." },
+    info: `Os lotes dos blocos, os cards da Terminologia e da Neologia, os Termos Associados, a porteira (leitura da consulta, corretor, 1ª conferência no corpus), a ponte, os sinônimos do conceito e o Grafo (padrão: ${MODELO_RAPIDO} · baixo; o corretor sem raciocínio).` },
   { id: "raciocinio", name: "Raciocínio", model: "reasoningModel", effort: "dossieEffort",
-    info: "Foco, Relação e Tabelas comparativas; também o Orquestrador e a 2ª tentativa da conferência no corpus, com esforço baixo (padrão: gpt-6.1-terra · médio)." },
+    info: `Foco, Relação e Tabelas comparativas; também o Orquestrador e a 2ª tentativa da conferência no corpus, com esforço baixo (padrão: ${MODELO_RACIOCINIO} · médio).` },
   { id: "web", name: "Relações Interdisciplinares", model: "interModel", effort: "interEffort",
-    info: "Curadoria de 3 a 6 áreas externas e aprofundamento paralelo por área com busca na internet (padrão: gpt-6.1-terra · médio). Desligadas no padrão." },
+    info: `Curadoria de 3 a 6 áreas externas e aprofundamento paralelo por área com busca na internet (padrão: ${MODELO_WEB} · médio). Desligadas no padrão.` },
 ] as const satisfies readonly { id: string; name: string; info: string; model: keyof Settings; effort: keyof Settings }[];
 
 type ModelKey = (typeof AI_ROLES)[number]["model"];
@@ -346,7 +347,7 @@ export const PERFIS: { id: string; nome: string; info: string; aplicar: (s: Sett
   {
     id: "economico", nome: "Econômico",
     info: "4 cards principais com conferência ativa, sem busca web. Base de até 200 trechos, com Mapa e Caderno.",
-    aplicar: (s, o) => ({ ...allRoles(s, o, "gpt-6-luna", "low"), interdisciplinar: false, blocosConferencia: true,
+    aplicar: (s, o) => ({ ...allRoles(s, o, MODELO_RAPIDO, "low"), interdisciplinar: false, blocosConferencia: true,
       cardsBlocos: ["sintese", "funcionamento", "consciencia", "pratica"], tabs: [...DEFAULT_TABS], aiCanon: 200 }),
   },
   {

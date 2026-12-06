@@ -363,7 +363,7 @@ class CorpusMatchRequest(BaseModel):
 
 
 def _check_models(pairs: list[tuple[str, str]]) -> None:
-    """400 se algum modelo não existe ou não aceita o esforço pedido (o gpt-6.1-sol não aceita "none")."""
+    """400 se algum modelo não existe ou não aceita o esforço pedido (config.MODEL_EFFORTS)."""
     for model, effort in pairs:
         if model not in MODELS:
             raise HTTPException(400, f"Modelo inválido. Use: {', '.join(MODELS)}")
@@ -432,7 +432,7 @@ class FieldRequest(BaseModel):
 def term_field(payload: FieldRequest) -> dict[str, Any]:
     """Porteira, «a ideia»: o campo semântico do termo, para marcar e desmarcar antes da pesquisa: as formas do
     Thesaurus (núcleo, família, vizinhança) e os sinônimos de mesmo sentido que a IA sugere, cada um contado nas
-    obras. Os sinônimos vêm de uma chamada à LLM (gpt-6-luna com a busca nos arquivos)."""
+    obras. Os sinônimos vêm de uma chamada à LLM (o modelo do papel «conferencia», com a busca nos arquivos)."""
     from . import rare
 
     _check_roles(payload.model_dump(), ("raro",))

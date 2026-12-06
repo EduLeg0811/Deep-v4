@@ -21,13 +21,14 @@ import type { BotSessionSummary, BotSettings, GraphWatchState, HistoryItem, Opti
 const CorpusClustersView = lazy(() => import("./components/CorpusClustersView").then((m) => ({ default: m.CorpusClustersView })));
 const TecCatalogView = lazy(() => import("./components/tec/TecCatalogView").then((m) => ({ default: m.TecCatalogView })));
 import type { SettingsGroupId } from "./components/SettingsPanel";
+import { MODELO_RACIOCINIO } from "./lib/modelos.gerado";
 const SettingsPanel = lazy(() => import("./components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
 const BotSettingsPanel = lazy(() => import("./components/bot/BotSettingsPanel").then((m) => ({ default: m.BotSettingsPanel })));
 const OpenBotView = lazy(() => import("./components/bot/OpenBotView").then((m) => ({ default: m.OpenBotView })));
 
 const DEFAULT_BOT_SETTINGS: BotSettings = {
   style: "analitico",
-  model: "gpt-6.1-terra",
+  model: MODELO_RACIOCINIO,
   effort: "medium",
   sources: ["ec_wv", "lo", "dac", "proj", "700exp", "200teat", "hsp", "hsr", "tnp", "proexis", "dupla", "temas", "ccg"],
   encMode: "wv",
@@ -37,7 +38,7 @@ const DEFAULT_BOT_SETTINGS: BotSettings = {
   resultLimit: 34,
   minRelevance: 3,
   compareEnabled: false,
-  compareModel: "gpt-6.1-terra",
+  compareModel: MODELO_RACIOCINIO,
   compareEffort: "medium",
   compareVectorStore: "default",
   compareVectorMaxResults: 24,

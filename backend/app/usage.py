@@ -10,15 +10,19 @@ from typing import Any
 from . import mainserver as ms
 from .config import LLM_TIMEOUT, usage_cost
 
-# Inclui os esquemas, as rubricas, os construtores dos pedidos e os leitores da saída.
+# O registro dos prompts: cada família tem uma versão (o hash dos seus módulos), gravada em cada pesquisa
+# (`promptVersions`). Inclui os esquemas, as rubricas, os construtores dos pedidos e os leitores da saída; todo módulo
+# do app que pede à IA está numa família (tests/test_modelos_no_config.py).
 _PROMPT_FAMILIES = {
     "triagem": ("acepcao", "interpret", "radical", "rare", "sentido", "speller", "synonyms", "triagem"),
     "evidencias": ("citations", "corpus_sense", "evidence", "ficha", "funnel", "rerank", "run_common", "tematica"),
     "blocos": ("arranjos", "bloco", "blocos_run", "catalogo", "conferencia", "planejador"),
-    "focoRelacao": ("run_focus", "run_multi", "prompts_multi", "prompts_common", "evidence"),
+    "focoRelacao": ("run_focus", "run_multi", "prompts_multi", "prompts_common", "evidence", "relation_helpers"),
     "interdisciplinar": ("interdisciplinar", "mainserver", "prompts_common"),
     "planejamento": ("orchestrator", "prompts_cards", "prompts_common", "steps"),
     "grafo": ("associations", "bridge", "clusters", "graph", "graph_ai", "neology"),
+    "inventario": ("inventario",),
+    "taxonomia": ("taxonomia",),
 }
 
 

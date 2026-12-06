@@ -28,7 +28,7 @@ import numpy as np
 import requests
 from requests.adapters import HTTPAdapter
 
-from .config import (DECISIONS_MAX_CONCURRENT, HTTP_TIMEOUT, LLM_CACHE_DIR, LLM_CACHE_TTL_DAYS, LLM_MAX_CONCURRENT,
+from .config import (DECISIONS_MAX_CONCURRENT, DECISIONS_MODEL, HTTP_TIMEOUT, LLM_CACHE_DIR, LLM_CACHE_TTL_DAYS, LLM_MAX_CONCURRENT,
                      LLM_TIMEOUT, MAINSERVER_URL, VECTOR_STORE_ID, VECTOR_STORE_LABEL, usage_cost)
 from .encyclopedia import EC, EC_AUTHORS, EC_WV, in_division
 
@@ -279,7 +279,6 @@ T = TypeVar("T")
 # (~21 s cada): para o que não pode esperar, o que limita a espera é o prazo curto (`DECISIONS_FAST`).
 DECISIONS_FAST = 8.0          # prazo total para notas do funil e sentido pelo corpus
 DECISIONS_MAX = 250           # perguntas por chamada (reduz payload e latência de cauda por lote)
-DECISIONS_MODEL = "gpt-6-luna"  # o da Decisions no MainServer (preço da entrada no Relatório)
 SLOW_DECISIONS = 4.0          # o Relatório conta como lenta a chamada que passa disto
 HEDGE_LLM_AFTER = 35.0        # seções, temas, descrições: normal p50 ~14.5 s / p95 ~40.7 s; protege caudas lentas
 # ContextPool: a chamada leva o contexto da pesquisa (cancelamento, registro da Decisions); com o pool comum, o

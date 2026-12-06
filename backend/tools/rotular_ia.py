@@ -2,7 +2,7 @@
 
 Uso (com o MainServer de pé):
 
-    python -X utf8 backend/tools/rotular_ia.py reports/referencia_2026-11 [--model gpt-6.1-sol] [--effort medium]
+    python -X utf8 backend/tools/rotular_ia.py reports/referencia_2026-11 [--model MODELO] [--effort medium]
 
 Para cada <conceito>.json da pasta (backend/tools/amostrar.py), grava <conceito>.ia.json com um rótulo por trecho:
 relevância (0–4), definição, até 3 blocos, tipo de item e uma justificativa curta. O modelo vê o trecho inteiro, o
@@ -21,7 +21,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import mainserver as ms  # noqa: E402
-from app.config import PRICES  # noqa: E402
+from app.config import PRICES, REFERENCIA_MODEL  # noqa: E402
 
 BATCH = 5
 WORKERS = 6
@@ -157,7 +157,7 @@ def label_set(path: Path, model: str, effort: str, novo: bool = False, saida: st
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("folder")
-    ap.add_argument("--model", default="gpt-6.1-sol")
+    ap.add_argument("--model", default=REFERENCIA_MODEL)
     ap.add_argument("--effort", default="medium")
     ap.add_argument("--only", help="só este conceito (o nome do arquivo, sem .json)")
     ap.add_argument("--catalogo", choices=("antigo", "novo"), default="antigo")

@@ -8,6 +8,7 @@ import { MODULE_LABELS } from "./results/modules";
 import { OrchestrationCard } from "./results/OrchestrationCard";
 import { cx, InfoTip, ToneCard } from "./ui";
 import { fmt } from "../lib/text";
+import { MODELO_DECISIONS } from "../lib/modelos.gerado";
 
 const usd = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "USD", minimumFractionDigits: v < 1 ? 4 : 2 });
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 });
@@ -190,7 +191,7 @@ export function ReportView({ research, result, prices }: { research: Research; r
                 tokens de entrada paga o preço de contexto longo. A busca na web (Relações Interdisciplinares) cobra
                 também US$ 10 por mil buscas, e o texto das páginas lidas entra como tokens de entrada. A Decisions API
                 (notas do funil, conferência das citações, ficha dos trechos) cobra só a entrada, ao preço do
-                gpt-6-luna. Entram também o grafo em segundo plano, quando fica pronto, os blocos gerados depois e as
+                {MODELO_DECISIONS}. Entram também o grafo em segundo plano, quando fica pronto, os blocos gerados depois e as
                 chamadas repetidas contra a lentidão da OpenAI. Respostas já guardadas pelo app não custam nada. Fica de
                 fora a leitura da consulta na porteira, feita antes de a pesquisa começar (frações de centavo). O painel
                 da OpenAI soma tudo o que usa a mesma chave, inclusive outros apps e scripts do MainServer.
