@@ -33,18 +33,28 @@ O backend **não reimplementa** nada que o MainServer já faz; usa:
 | :-- | :-- |
 | Glossário e sentido técnico rápido | `GET /api/cons/termo_contexto` |
 | Busca léxica por obra (BM25, parágrafo completo, metadados), booleana e verbetes | `POST /api/lexical/occurrences`, `/api/lexical/search`, `/api/lexical/verbetes/search`, `/api/lexical/paragraphs` |
-| Lista de obras | `GET /api/lexical/sources` |
+| Lista de obras e índices semânticos | `GET /api/lexical/sources`, `/api/semantic/indexes` |
+| Vocabulário e contagens do corpus (Thesaurus) | `GET /api/lexical/vocab`, `POST /api/lexical/counts` |
 | Busca semântica, vetores e embeddings | `POST /api/semantic/overview`, `/api/semantic/vectors`, `/api/semantic/embed` |
-| Perguntas fechadas (notas, escolhas, sim/não), sem gerar texto | `POST /api/decisions` (OpenAI Decisions API, gpt-6-luna) |
+| Perguntas fechadas (notas, escolhas, sim/não), sem gerar texto | `POST /api/decisions` (OpenAI Decisions API) |
 | Geração de texto (com busca na web ou nos arquivos, quando pedida) | `POST /api/llm` (OpenAI Responses API) |
+
+**O contrato.** [`backend/tests/fixtures/mainserver_contrato.json`](backend/tests/fixtures/mainserver_contrato.json)
+lista cada rota acima com um pedido de exemplo e os campos da resposta que o backend lê. O teste
+`tests/test_mainserver_contrato.py` falha se o app chamar uma rota fora do contrato. Com o MainServer no ar, ele
+chama cada rota e confere os campos. As duas rotas pagas (`/api/decisions`, `/api/llm`) só rodam com
+`DEEPRESEARCH_CONTRATO_PAGO=1`. Ao passar a ler um campo novo do MainServer, acrescente-o ao contrato.
 
 ## Documentação
 
 - **[`docs/PIPELINE.md`](docs/PIPELINE.md)** — o fluxo da pesquisa, do termo às abas: porteira, busca, base de
   entrada, base canônica, os blocos da Compreensão, as abas, o Caderno e os Ajustes. É o documento
   de referência.
+- [`AGENTS.md`](AGENTS.md) — como trabalhar no repositório (regras do código, o que é «pronto», commits); o
+  `CLAUDE.md` o importa. Ative os portões locais com `git config core.hooksPath .githooks`.
 - [`CONTEXT.md`](CONTEXT.md) — o vocabulário do projeto (base de entrada, canônica, temática, bloco, card…).
-- [`docs/STATUS.md`](docs/STATUS.md) — as pendências vigentes, cada uma com o seu critério de pronto.- [`docs/adr/`](docs/adr/) — as decisões de arquitetura (0001 três bases; 0002 contrato dos cards; 0003 porteira e
+- [`docs/STATUS.md`](docs/STATUS.md) — as pendências vigentes, cada uma com o seu critério de pronto.
+- [`docs/adr/`](docs/adr/) — as decisões de arquitetura (0001 três bases; 0002 contrato dos cards; 0003 porteira e
   plano único; 0004 blocos, cards e arranjos; 0005 só os blocos).
 - [`docs/catalogo_blocos.md`](docs/catalogo_blocos.md) — o contrato de cada bloco da Compreensão.
 - [`docs/BASES_TEMATICAS.md`](docs/BASES_TEMATICAS.md) — a triagem dos blocos relacionais e das Relações

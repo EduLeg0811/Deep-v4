@@ -14,12 +14,10 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 
 | # | P | Item | Critério de pronto |
 | :-- | :-- | :-- | :-- |
-| 1 | P0 | CI verde em `main` | `.github/workflows/checks.yml` verde em 5 pushes seguidos |
-| 2 | P0 | *Hook* `pre-push` com os mesmos portões da CI | `.githooks/pre-push` no repositório e `git config core.hooksPath .githooks` nas cópias de trabalho |
-| 5 | P0 | Padrão de commit adotado | regra em `CLAUDE.md`/`AGENTS.md` e os commits seguintes no formato `tipo(escopo): …` |
+| 1 | P0 | CI verde em `main`. Pronto: `.github/workflows/checks.yml` (o ruff confere também `tools` e `scripts`), que passa num clone limpo sem MainServer (06/12: 777 testes do backend e 138 da tela). Falta: o dono conferir na aba Actions do GitHub (repositório privado) | `.github/workflows/checks.yml` verde em 5 pushes seguidos |
 | 18 | P2 | *Golden set* editorial anotado pelo dono. Pronto: o arquivo [`benchmarks/golden.json`](../benchmarks/golden.json) com os 13 termos do banco e a conferência `benchmark.py golden`, com teste. Falta: o dono anotar os trechos de cada termo e a CI (item 1) rodar a conferência | termos anotados no `golden.json` e `benchmark.py golden` na CI contra eles |
-| 20 | P2 | Contrato do MainServer | *fixture* dos campos lidos, conferida quando o servidor está no ar |
-| 21 | P2 | Fases 2 e 3 do [`PLANO_BASE_SEMANTICA.md`](PLANO_BASE_SEMANTICA.md) | mantidas ou descartadas pelo dono |
+| 22 | P2 | Classificação dos blocos pelo melhor pedaço do parágrafo (*max-pooling*), não pela média: rota no MainServer e uso em `ficha.py` (plano da base semântica, 2.1) | `benchmark.py compare` antes e depois: cobertura da canônica e notas dos blocos iguais ou maiores, menos trechos na «fronteira» |
+| 23 | P2 | Piloto do `text-embedding-3-large` (1536 dimensões) em `ec` e `dac` contra o índice atual (plano da base semântica, Fase 3) | comparação registrada (calibração dos escores e `benchmark.py compare` em 5 termos) e decisão do dono sobre reindexar as 17 obras |
 
 ## Fechados
 
@@ -48,3 +46,7 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 | 9 | Contrato tipado do resultado: `app/contrato.py` (`TypedDict`) é a fonte de `frontend/src/lib/resultado.gerado.ts` (os ~54 tipos do resultado saíram de `types.ts` escritos à mão), com teste de defasagem e conferência da pesquisa offline contra `ResearchResult`. A conferência achou ~40 chaves que o backend gravava sem estar nos tipos da tela (proveniência, uso do LLM, glossário, `ratingStatus`…) e a Etimologia, que não tem o `label` de um card: agora declaradas | Onda 2, parte 6 |
 | 16 | Padrões mudados sem registro em 05/12, decididos pelo dono: `showcaseMode` volta a `"canon"` (backend e tela); `comparisonTables=False` e `cardsBlocos=["nenhum"]` confirmados. Registrados em `PIPELINE.md` §8 | Onda 2, parte 7 |
 | 19 | Nome de modelo só em `config.py`: os fixos (Decisions, síntese, blocos da ficha, referência) saíram de `arranjos`, `ficha`, `graph`, `mainserver`, do .docx e dos scripts; a tela lê `lib/modelos.gerado.ts`, gerado do config. Registro dos prompts: `inventario`, `taxonomia` e `relation_helpers` entraram nas famílias de `usage.PROMPT_VERSIONS`. Guardião: `tests/test_modelos_no_config.py` | Onda 2, parte 8 |
+| 20 | Contrato do MainServer: `backend/tests/fixtures/mainserver_contrato.json` com as 15 rotas chamadas (as do Thesaurus incluídas), um pedido de exemplo e os campos lidos de cada resposta; `tests/test_mainserver_contrato.py` acusa rota fora do contrato e, com o servidor no ar, confere os campos (as duas pagas com `DEEPRESEARCH_CONTRATO_PAGO=1`). Conferido no ar em 06/12/2026 | Onda 2, parte 9 |
+| 2 | *Hook* `.githooks/pre-push` com os portões da CI (ruff, pytest e `npm run check`), ativado com `git config core.hooksPath .githooks` | Onda 3, parte 1 |
+| 5 | Padrão de commit e protocolo das sessões de IA em `AGENTS.md` (vocabulário, regras do código, pronto, commits, revisão), lido pelo `CLAUDE.md` | Onda 3, parte 1 |
+| 21 | Plano da base semântica encerrado pelo dono: 2.1 vira o item 22 e a Fase 3 o item 23; o resgate dos blocos fracos (2.2) é descartado por contrariar a ADR 0001; o plano foi para `historico/` | Onda 3, parte 1 |

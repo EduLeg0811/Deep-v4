@@ -1,5 +1,10 @@
 # Plano Técnico — Aproveitamento Estratégico da Base Semântica (`MainServer` ↔ `Deep-v3`)
 
+> **Encerrado em 06/12/2026 (STATUS, item 21), por decisão do dono.** A Fase 1 foi feita. Da Fase 2, o
+> *max-pooling* por pedaço (2.1) virou o item 22 do STATUS, e o MMR na borda da canônica (2.3) já estava feito. O
+> resgate semântico dos blocos fracos (2.2) foi **descartado**: ele buscaria no corpus depois de formada a base de
+> entrada, o que a ADR 0001 proíbe. A Fase 3 (piloto do `text-embedding-3-large`) virou o item 23.
+
 **Data:** 23/11/2026  
 **Status:** Implementação parcial — documento de referência técnica (confronte sempre com `backend/app/mainserver.py`, `run_side.py`, `funnel.py` e [PLANO_MESTRE_AJUSTE_INTEGRAL_2026-11-24.md](historico/PLANO_MESTRE_AJUSTE_INTEGRAL_2026-11-24.md): `ms.vectors()` com suporte a `ec_wv`/`ec_authors` e batching SQLite ativo, glossário reconectado em `run_side.py`, calibração por obra ativada no limiar padrão e MMR ativo no funil e nos blocos; `ficha.py` segue em 2 etapas sem `vetores()`).  
 **Escopo:** Otimizar o uso dos 17 índices semânticos pré-computados do `MainServer` (`83.187` parágrafos → `134.571` chunks, `394,3 MB` em `float16`) pelo `Deep-v3`, visando **maior precisão editorial, menor latência/custo e zero perda de recall na Base Canônica**.
