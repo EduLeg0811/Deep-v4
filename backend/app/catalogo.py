@@ -31,8 +31,8 @@ class Bloco:
 
 BLOCOS: tuple[Bloco, ...] = (
     Bloco("definologia", "Definologia", "O que o conceito é e para que serve?",
-          "a definição nuclear (natureza, mecanismo, finalidade) e o papel teático. Traços → caracterologia; tipos → "
-          "taxologia; o que não é → desambiguacao.",
+          "a definição nuclear (natureza, mecanismo, finalidade) e o papel teático. Traços → caracterologia; o que "
+          "não é → desambiguacao.",
           "O trecho diz o que o conceito é (natureza, finalidade, papel)?",
           "o que é {termo}: definição, natureza e finalidade"),
     Bloco("caracterologia", "Caracterologia", "Como o conceito é?",
@@ -41,13 +41,6 @@ BLOCOS: tuple[Bloco, ...] = (
           "holossomatologia.",
           "O trecho atribui ao conceito uma propriedade, qualificador ou função que lhe é própria?",
           "características, propriedades e funções de {termo}"),
-    Bloco("taxologia", "Taxologia", "Que tipos ele tem?",
-          "tipos, variantes, modalidades, graus e classificações do conceito. Quando a fonte nomeia uma classificação "
-          "ou escala, use o nome como título e reúna no mesmo item o critério e os tipos documentados; "
-          "separe classificações diferentes. Conceitos vizinhos não são tipos → "
-          "desambiguacao ou relacoes.",
-          "O trecho distingue tipos, variantes, graus ou modalidades do conceito?",
-          "tipos, modalidades e classificação de {termo}"),
     Bloco("desambiguacao", "Desambiguação", "Com o que se confunde, e o que separa?",
           "noções vizinhas com que o conceito é confundido e o critério que os separa. O oposto → antonimologia; "
           "relação sem contraste → relacoes.",
@@ -135,7 +128,6 @@ BLOCOS: tuple[Bloco, ...] = (
 _LIMITES: dict[str, tuple[int, int, str]] = {
     "definologia": (1, 30, ""),
     "caracterologia": (3, 40, "natureza: «qualificador» ou «função»"),
-    "taxologia": (0, 20, "o critério da classificação, quando dito"),
     "desambiguacao": (0, 25, "a noção vizinha"),
     "antonimologia": (0, 15, ""),
     "criteriologia": (0, 25, "sentido: «favorece», «exige» ou «impede»"),

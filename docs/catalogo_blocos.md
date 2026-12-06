@@ -57,7 +57,7 @@ de `backend/tools/rotular_ia.py`):
 **1. Definologia** — *O que o conceito é e para que serve?*
 - **Cobre:** a definição nuclear (gênero próximo, natureza, mecanismo, finalidade) e o papel teático (para que serve
   na evolução).
-- **Não cobre:** traços e funções → Caracterologia; tipos → Taxologia; o que não é → Desambiguação.
+- **Não cobre:** traços e funções → Caracterologia; tipos → aba Taxonomia; o que não é → Desambiguação.
 - **Base:** S1 (definições literais, fixas) + trechos com `definicao = true` ou relevância 4; mín. 1, teto 30.
 - **Pergunta da ficha:** `predicate` «O trecho define o PRÓPRIO conceito (diz o que ele é)? Definir um derivado, uma
   locução ou um vizinho não conta.» (na referência: 4 em 300; o aspecto «definição» de hoje marcava 113).
@@ -77,7 +77,8 @@ de `backend/tools/rotular_ia.py`):
 - **Base:** mín. 3, teto 40. **Saída:** `extra.natureza` ∈ qualificador, função.
 - **Vem de:** Características do Dossiê; Descritores qualificadores e funcionais; Caracterologia da Sistematização.
 
-**3. Taxologia** — *Que tipos ele tem?*
+**3. Taxologia** — *Que tipos ele tem?* **Retirado em 06/12/2026 (ADR 0008):** os tipos saem na aba
+Taxonomia, em grupos taxonômicos. O texto abaixo fica como registro.
 - **Cobre:** tipos, variantes, modalidades, graus, classificações do conceito.
 - **Não cobre:** conceitos vizinhos (não são tipos dele) → Desambiguação ou Relações.
 - **Pergunta:** «O trecho distingue tipos, variantes, graus ou modalidades do conceito?»
@@ -255,7 +256,7 @@ repetem):
 | Prática | Técnicas da Conscienciologia + Paratecnologia + Exemplologia + Autopesquisa |
 | Valores | Terapeuticologia + Cosmoeticologia + Interassistenciologia |
 | Fronteiras | Desambiguação + Antonimologia |
-| Isolados | Sinonimologia, Taxologia, Campos, Historiologia |
+| Isolados | Sinonimologia, Campos, Historiologia |
 
 Cada bloco do lote continua com a sua base, o seu cache e o seu refazer.
 

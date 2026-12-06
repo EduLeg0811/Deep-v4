@@ -60,7 +60,7 @@ def test_duas_etapas_e_resumo(monkeypatch):
     assert rows[1]["blocos"] == ["efeitologia", "relacoes"] and rows[2]["blocos"] is None
     res = out["resumo"]
     assert res["lidos"] == 6 and res["canonica"] == 6 and res["canonicaRelMenor2"] == 3 and "foraRel3" not in res
-    assert res["bases"]["efeitologia"] == 3 and "taxologia" in res["blocosVazios"] and res["definicoes"] == 0
+    assert res["bases"]["efeitologia"] == 3 and "criteriologia" in res["blocosVazios"] and res["definicoes"] == 0
     assert out["etapa1"]["blocos"] is False and out["etapa2"]["trechos"] == 3
 
 

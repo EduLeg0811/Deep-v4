@@ -22,10 +22,10 @@ class _Run:
 
 def test_bases_pela_ficha_so_com_T_e_relevancia_e_no_teto():
     rows = [{"T": f"T{i}", "rel": 3.0, "nota": i, "blocos": ["campos"]} for i in range(1, 20)]
-    rows += [{"T": None, "rel": 4.0, "blocos": ["taxologia"]}, {"T": "T99", "rel": 2.0, "blocos": ["taxologia"]}]
+    rows += [{"T": None, "rel": 4.0, "blocos": ["criteriologia"]}, {"T": "T99", "rel": 2.0, "blocos": ["criteriologia"]}]
     bases = bloco.bases_da_ficha(rows)
     assert len(bases["campos"]) == POR_ID["campos"].teto and bases["campos"][0] == "T19"  # empate: a nota de hoje
-    assert bases["taxologia"] == ["T99"]  # a relevância 2 completa a base que não chegou ao mínimo
+    assert bases["criteriologia"] == ["T99"]  # a relevância 2 completa a base que não chegou ao mínimo
 
 
 def test_base_fraca_completada_so_ate_o_minimo():
@@ -91,33 +91,22 @@ def test_tecnica_nomeada_entra_mesmo_sem_classificacao_do_bloco(monkeypatch, row
     assert bloco.TECNICAS in planejador.plano({"cardsBlocos": ["pratica"]})["blocos"]
 
 
-def test_cobertura_recupera_classificacao_nomeada_e_mede_omissao_do_protocolo(monkeypatch):
+def test_cobertura_pede_de_novo_a_tecnica_nomeada_e_mede_a_omissao(monkeypatch):
     calls = []
 
     def llm(system, user, **kwargs):
         bid = kwargs["response_schema"]["required"][0]
         calls.append((bid, "ATENÇÃO" in system))
-        title = "Classe A"
-        if bid == "taxologia" and "ATENÇÃO" in system:
-            title = "Classificação das projeções"
-        text = "distingue os tipos A e B [T1]" if bid == "taxologia" else "faz uma verificação [T2]"
-        return json.dumps({bid: {"itens": [{"titulo": title, "texto": text, "tipo": "descricao",
+        return json.dumps({bid: {"itens": [{"titulo": "Classe A", "texto": "faz uma verificação [T2]", "tipo": "descricao",
                                             "rotulo": ""}], "sintese": ""}})
 
     monkeypatch.setattr(ms, "llm", llm)
     rows = [{"T": "T1", "rel": 3, "blocos": ["caracterologia"]},
             {"T": "T2", "rel": 3, "blocos": ["paratecnologia"]}]
-    texts = {"T1": "A *classificação das projeções* reúne os tipos A e B.",
-             "T2": "O *protocolo de projeção* prevê uma verificação."}
-    out = bloco.produce_new("projeção", "", rows, texts, {}, ids=["taxologia", bloco.TECNICAS], pertinente=False)
-    tax = out["blocos"]["taxologia"]
-    assert tax["itens"][0]["titulo"] == "Classificação das projeções"
-    assert tax["meta"]["coberturaNomeada"]["pendentes"] == []
+    texts = {"T1": "A projeção tem tipos A e B.", "T2": "O *protocolo de projeção* prevê uma verificação."}
+    out = bloco.produce_new("projeção", "", rows, texts, {}, ids=[bloco.TECNICAS], pertinente=False)
     assert out["blocos"][bloco.TECNICAS]["meta"]["coberturaNomeada"]["pendentes"] == ["protocolo de projeção"]
-    assert calls.count(("taxologia", True)) == calls.count((bloco.TECNICAS, True)) == 1
-    tax["itens"][0]["citacoes"] = ["T2"]
-    bloco.cobertura_nomeada(tax, texts)
-    assert tax["meta"]["coberturaNomeada"]["pendentes"] == ["classificação das projeções"]
+    assert calls.count((bloco.TECNICAS, True)) == 1  # pedido de novo uma vez, com o nome que faltava
 
 
 def test_produtor_redige_so_os_lotes_com_base_e_marca_a_fraca(monkeypatch):
@@ -143,7 +132,7 @@ def test_produtor_redige_so_os_lotes_com_base_e_marca_a_fraca(monkeypatch):
     assert d["sintese"] == "o que é [T1]" and d["fraca"] is False and d["base"] == ["T1"]
     assert d["itens"][0]["citacoes"] == ["T1"]  # o [T7] não é da base do bloco
     assert sum(i["tipo"] == "interpretacao" for i in d["itens"]) == bloco.INTERPRETACAO_MAX
-    assert out["blocos"]["taxologia"]["meta"]["vazio"] == "sem base"
+    assert out["blocos"]["criteriologia"]["meta"]["vazio"] == "sem base"
     assert out["blocos"]["caracterologia"]["meta"]["vazio"] == "sem base"
 
 

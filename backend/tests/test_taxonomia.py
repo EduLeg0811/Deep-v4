@@ -130,7 +130,7 @@ def test_taxonomia_tres_etapas_dissolucao_subgrupos_e_singulares(monkeypatch):
     assert rotulos["T9"] == "Exceção Histórica"
 
 
-def test_taxonomia_termometro_saude_promove_bloco_de_singulares(monkeypatch):
+def test_taxonomia_termometro_saude_promove_grupo_de_singulares(monkeypatch):
     items = _make_items(12)
     promote_called = []
 
@@ -151,7 +151,7 @@ def test_taxonomia_termometro_saude_promove_bloco_de_singulares(monkeypatch):
                 ],
             })
         if response_schema is tax.SYNTHESIS_SCHEMA:
-            return json.dumps({"sintese": "Síntese do bloco.", "subgrupos": [], "itens": []})
+            return json.dumps({"sintese": "Síntese do grupo.", "subgrupos": [], "itens": []})
         if response_schema is tax.SINGULAR_SCHEMA:
             return json.dumps({
                 "itens": [{"id": "T11", "rotulo": "Nota Isolada", "nota": "Detalhe único."}],

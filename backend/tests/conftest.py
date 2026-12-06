@@ -7,6 +7,8 @@ import pytest
 
 # o Modo BOT sai desligado no padrão do app; os testes o ligam para que as rotas /api/bot continuem cobertas
 os.environ.setdefault("DEEPRESEARCH_BOT_ENABLED", "1")
+# o Catálogo TEC também sai desligado no padrão (ADR 0007); os testes o ligam pelo mesmo motivo
+os.environ.setdefault("DEEPRESEARCH_TEC_ENABLED", "1")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

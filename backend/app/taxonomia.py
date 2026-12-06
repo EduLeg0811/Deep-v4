@@ -1,13 +1,13 @@
 """Taxonomia emergente da Base Canônica (Deep Research, aba opcional «Taxonomia», default desligada).
 
-Estratifica a Base Canônica em blocos reais de afinidade de conteúdo em 3 movimentos auditáveis:
+Estratifica a Base Canônica em grupos reais de afinidade de conteúdo em 3 movimentos auditáveis:
 1. **Descoberta indutiva (LLM estruturado)**: lê a vista aérea dos trechos `[T#]` e propõe de 4 a 8 categorias
    específicas do tema (proibindo rótulos genéricos como «Aspectos Gerais»), adaptadas à natureza do conceito.
 2. **Estratificação fechada (Decisions API)**: classifica cada trecho `[T#]` contra as categorias descobertas mais
    a válvula de escape honesta `singular` («Aportes Singulares»). Se >25% (e ≥6 trechos) caírem em `singular`,
-   tenta promover 1–2 blocos extras a partir da sobra; blocos com ≤1 trecho são absorvidos em «Aportes Singulares».
-3. **Síntese referenciada, subgrupos e micro-rótulos**: gera síntese curta fiel a `[T#]` para cada bloco, subgrupos
-   para blocos densos (≥8 trechos ou >35% da base) e micro-rótulos individuais (2–5 palavras) para «Aportes Singulares».
+   tenta promover 1–2 grupos extras a partir da sobra; grupos com ≤1 trecho são absorvidos em «Aportes Singulares».
+3. **Síntese referenciada, subgrupos e micro-rótulos**: gera síntese curta fiel a `[T#]` para cada grupo, subgrupos
+   para grupos densos (≥8 trechos ou >35% da base) e micro-rótulos individuais (2–5 palavras) para «Aportes Singulares».
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ SINGULAR_PROMOTE_SHARE = 0.25
 SINGULAR_PROMOTE_MIN = 6
 
 DISCOVER_SYSTEM = """Você é um estrategista e taxonomista da Conscienciologia.
-Olhando de cima para a Base Canônica de trechos [T#] de um conceito, descubra os BLOCOS REAIS de afinidade de conteúdo
+Olhando de cima para a Base Canônica de trechos [T#] de um conceito, descubra os GRUPOS REAIS de afinidade de conteúdo
 deste tema específico — ou seja, agrupe os trechos que falam sobre o mesmo subassunto, categoria, tipo ou faceta.
 
 Regras estritas:
@@ -76,10 +76,10 @@ Se os trechos forem realmente isolados/heterogêneos, devolva `categorias: []` (
 Nunca crie rótulos genéricos como «Outros» ou «Aspectos Gerais»."""
 
 SYNTHESIS_SYSTEM = """Você é um pesquisador rigoroso da Conscienciologia.
-Dado um bloco taxonômico (título, critério e os trechos originais [T#] pertencentes a ele):
+Dado um grupo taxonômico (título, critério e os trechos originais [T#] pertencentes a ele):
 1. Redija uma `sintese` objetiva de 2 a 4 frases explicando o que esses trechos dizem em conjunto, citando explicitamente os marcadores [T#] que sustentam cada afirmação. Não invente nada fora dos trechos nem cite [T#] que não estejam na lista.
-2. Quando solicitado (`pedir_subgrupos = true`), agrupe os trechos deste bloco em 2 a 4 `subgrupos` coesos, cada um com `titulo` (2–5 palavras), `descricao` (1 frase curta) e `items` (lista exata dos IDs "T#" pertencentes àquele subgrupo, usando somente os IDs fornecidos). Quando não solicitado, devolva `subgrupos: []`.
-3. Em `itens`, para CADA trecho [T#] do bloco, produza:
+2. Quando solicitado (`pedir_subgrupos = true`), agrupe os trechos deste grupo em 2 a 4 `subgrupos` coesos, cada um com `titulo` (2–5 palavras), `descricao` (1 frase curta) e `items` (lista exata dos IDs "T#" pertencentes àquele subgrupo, usando somente os IDs fornecidos). Quando não solicitado, devolva `subgrupos: []`.
+3. Em `itens`, para CADA trecho [T#] do grupo, produza:
    - `id`: o identificador exato (ex.: "T1");
    - `epigrafe`: palavra-chave ou expressão sintética (1 a 4 palavras, sem ponto final) no padrão das epígrafes da Conscienciologia. Quando o trecho já trouxer uma epígrafe original (indicada no texto ou no início do parágrafo), REAPROVEITE-A;
    - `sintese`: 1 frase objetiva e fiel sintetizando a ideia central daquele trecho (sem repetir a epígrafe no início)."""
@@ -120,7 +120,7 @@ SYNTHESIS_SCHEMA: dict[str, Any] = {
 }
 
 SINGULAR_SYSTEM = """Você é um pesquisador da Conscienciologia.
-Cada trecho [T#] abaixo é um «Aporte Singular»: um recorte relevante da Base Canônica sobre um ângulo único que não formou bloco coletivo.
+Cada trecho [T#] abaixo é um «Aporte Singular»: um recorte relevante da Base Canônica sobre um ângulo único que não formou grupo coletivo.
 Para CADA trecho listado, devolva:
 - `id`: o identificador exato (ex.: "T14");
 - `rotulo`: epígrafe sintética (1 a 4 palavras, sem ponto final) nomeando o ângulo específico do trecho (ex.: "Paragenética e CI"). Se o trecho original já iniciar com epígrafe, REAPROVEITE-A;
@@ -184,7 +184,7 @@ def _is_generic_title(title: str) -> bool:
 
 
 def _sanitize_cites(text: str, valid_set: set[str]) -> str:
-    """Remove referências [T#] que não pertencem ao bloco, preservando apenas as válidas."""
+    """Remove referências [T#] que não pertencem ao grupo, preservando apenas as válidas."""
     def _repl(m: re.Match[str]) -> str:
         ids = [f"T{num}" for num in re.findall(r"T?(\d+)", m.group(1))]
         kept = [cid for cid in dict.fromkeys(ids) if cid in valid_set]
@@ -242,7 +242,7 @@ def _classify(
         {"value": c["id"], "description": f"{c['titulo']} — {c['criterio']}"}
         for c in cats
     ] + [
-        {"value": SINGULAR_ID, "description": "Aporte singular: aborda um ângulo específico/raro não coberto pelos blocos acima"},
+        {"value": SINGULAR_ID, "description": "Aporte singular: aborda um ângulo específico/raro não coberto pelos grupos acima"},
     ]
     questions = [
         {
@@ -250,8 +250,8 @@ def _classify(
             "name": f"q{i}",
             "choices": choices,
             "instructions": (
-                f"Em qual bloco taxonômico de «{term}» este trecho [{it['id']}] melhor se encaixa? "
-                f"Se tratar de um ângulo único não coberto pelos blocos listados, escolha «{SINGULAR_ID}».\n\n"
+                f"Em qual grupo taxonômico de «{term}» este trecho [{it['id']}] melhor se encaixa? "
+                f"Se tratar de um ângulo único não coberto pelos grupos listados, escolha «{SINGULAR_ID}».\n\n"
                 f"Trecho [{it['id']}]: «{plain(str(it.get('text') or ''))[:480]}»"
             ),
         }
@@ -289,7 +289,7 @@ def _promote_singulares(
     trace: Any,
     cache: Any,
 ) -> list[dict[str, str]]:
-    """Termômetro de saúde: quando >25% dos trechos caem em Aportes Singulares, verifica se há 1–2 blocos legítimos faltantes."""
+    """Termômetro de saúde: quando >25% dos trechos caem em Aportes Singulares, verifica se há 1–2 grupos legítimos faltantes."""
     model, effort = role_model(st, "raciocinio")
     existing_txt = "\n".join(f"- {c['titulo']}: {c['criterio']}" for c in existing_cats)
     user = (
@@ -384,9 +384,9 @@ def _synthesize_group(
         )
     body = "\n".join(lines)
     user = (
-        f"CONCEITO: {term}\nBLOCO: {cat['titulo']}\nCRITÉRIO: {cat['criterio']}\n"
+        f"CONCEITO: {term}\nGRUPO: {cat['titulo']}\nCRITÉRIO: {cat['criterio']}\n"
         f"pedir_subgrupos = {'true' if want_subgroups else 'false'}\n\n"
-        f"TRECHOS DO BLOCO ({len(group_items)}):\n{body}"
+        f"TRECHOS DO GRUPO ({len(group_items)}):\n{body}"
     )
     try:
         raw = ms.llm(
@@ -403,7 +403,7 @@ def _synthesize_group(
         )
         out = json.loads(raw)
     except Exception:  # noqa: BLE001
-        log.warning("Síntese do bloco taxonômico %r indisponível", cat["titulo"], exc_info=True)
+        log.warning("Síntese do grupo taxonômico %r indisponível", cat["titulo"], exc_info=True)
         fallback_notes = {
             cid: {"epigrafe": detected_ep[cid], "sintese": ""}
             for cid in valid_ids if cid in detected_ep
@@ -536,7 +536,7 @@ def build(
         else:
             singulares.append(it)
 
-    # Termômetro de saúde: se >25% (e >=6 trechos) caíram em singulares, tenta promover 1–2 blocos extras
+    # Termômetro de saúde: se >25% (e >=6 trechos) caíram em singulares, tenta promover 1–2 grupos extras
     if len(singulares) >= SINGULAR_PROMOTE_MIN and (len(singulares) / len(clean_items)) > SINGULAR_PROMOTE_SHARE:
         extra_cats = _promote_singulares(term, cats, singulares, st, trace, cache)
         if extra_cats:
@@ -553,7 +553,7 @@ def build(
                     still_singular.append(it)
             singulares = still_singular
 
-    # Saneamento: blocos vazios ou com apenas 1 trecho são absorvidos em Aportes Singulares
+    # Saneamento: grupos vazios ou com apenas 1 trecho são absorvidos em Aportes Singulares
     active_cats: list[dict[str, str]] = []
     for c in cats:
         grp = by_cat.get(c["id"]) or []
@@ -563,7 +563,7 @@ def build(
             singulares.extend(grp)
     active_cats.sort(key=lambda c: -len(by_cat[c["id"]]))
 
-    # Síntese + subgrupos em paralelo para cada bloco ativo, + micro-rótulos dos singulares
+    # Síntese + subgrupos em paralelo para cada grupo ativo, + micro-rótulos dos singulares
     n_total = len(clean_items)
     grupos_out: list[dict[str, Any]] = []
     with ms.ContextPool(max_workers=min(6, len(active_cats) + 1), thread_name_prefix="dr-tax-") as ex:

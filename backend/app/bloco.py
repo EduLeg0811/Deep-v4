@@ -57,8 +57,6 @@ _CITE = re.compile(r"\[(T\d+)\]")
 TECNICAS = "tecnicas_conscienciologia"
 _NOMEADOS = {
     TECNICAS: NAMED_TECHNIQUE,
-    "taxologia": re.compile(r"\*{1,2}((?:classificação|tipologia|taxonomia|escala)\s+[^*\n]{3,110})\*{1,2}",
-                           re.IGNORECASE),
 }
 
 
@@ -155,7 +153,7 @@ LOTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("pratica", (TECNICAS, "paratecnologia")),
     ("casos", ("exemplologia", "autopesquisa")),
     ("valores", ("terapeuticologia", "cosmoeticologia", "interassistenciologia")),
-    ("limites", ("taxologia", "desambiguacao", "antonimologia")),
+    ("limites", ("desambiguacao", "antonimologia")),
     ("ligacoes", ("campos",)),
 )
 # os blocos relacionais: a base vem das perguntas próprias na 1ª etapa da ficha (ficha.RELACIONAIS)

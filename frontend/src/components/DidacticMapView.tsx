@@ -172,7 +172,7 @@ export function mapAxes(blocos: Record<string, Bloco> | undefined, mods: Record<
       tone: "rose",
       icon: GitCompareArrows,
       tabTarget: "tipos_limites",
-      tabLabel: "Ver em Tipos e limites",
+      tabLabel: "Ver em Limites",
       items: e5,
     },
     {

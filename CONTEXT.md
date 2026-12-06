@@ -37,12 +37,20 @@ Os trechos da base de entrada escolhidos para a pesquisa, sem repetidos, redunda
 _Evitar_: pool numerado, base principal
 
 **Base temática**:
-O subconjunto da base canônica selecionado para cada card ou bloco; desde a 1.6.003, os blocos relacionais (`Desambiguação`, `Antonimologia`, `Autopesquisa`) saem da Etapa 1 da ficha (`ficha.RELACIONAIS`), os demais 16 blocos saem da Etapa 2 (`ficha.blocos_llm`) e `tematica.py` atende apenas às Relações Interdisciplinares (`especialidades`).
+O subconjunto da base canônica selecionado para cada card ou bloco; desde a 1.6.003, os blocos relacionais (`Desambiguação`, `Antonimologia`, `Autopesquisa`) saem da Etapa 1 da ficha (`ficha.RELACIONAIS`), os demais blocos saem da Etapa 2 (`ficha.blocos_llm`) e `tematica.py` atende apenas às Relações Interdisciplinares (`especialidades`).
 _Evitar_: bloco ideativo (o nome antigo, até 18/11/2026)
 
 **Bloco**:
 A unidade de conteúdo da Compreensão (ADR 0004 e 0005): os itens de um aspecto do conceito (Definologia, Atributologia, Criteriologia…), redigidos com a base que a ficha do trecho dá a ele (com diversidade MMR quando excede o teto); um card é uma receita de blocos.
-_Evitar_: bloco no sentido da triagem (isso é a base temática)
+_Evitar_: bloco no sentido da triagem (isso é a base temática); bloco no sentido da Taxonomia (isso é o grupo)
+
+**Grupo taxonômico**:
+Um dos 4 a 8 conjuntos de trechos da base canônica que a aba Taxonomia descobre por afinidade de conteúdo, com critério, síntese e, quando denso, subgrupos; o que não forma grupo vai para os Aportes Singulares. Substitui o antigo bloco Taxologia (ADR 0008).
+_Evitar_: bloco (na Taxonomia), categoria, estrato
+
+**Base da conversa**:
+Os trechos que o Modo BOT Aberto busca por conta própria no corpus para responder a uma pergunta (ADR 0006). Não é a base canônica de nenhuma pesquisa e não dá número [T#].
+_Evitar_: Mini Base Canônica, canônica do BOT
 
 **Trecho fixo**:
 Trecho do verbete ou do glossário do termo, lido pelo título; entra na base de entrada e sempre passa para a canônica.

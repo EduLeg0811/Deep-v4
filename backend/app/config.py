@@ -230,6 +230,9 @@ HTTP_TIMEOUT = 120
 # Modo BOT (PLANO_MODO_BOT_ONTOLOGICO.md): plugável e desligável sem afetar Busca Corpus nem Deep Research.
 # Desligado no padrão até a ADR do BOT ser escrita (auditoria de 06/12/2026); DEEPRESEARCH_BOT_ENABLED=1 liga.
 BOT_ENABLED = os.getenv("DEEPRESEARCH_BOT_ENABLED", "0").strip().lower() not in ("0", "false", "no", "off")
+# Catálogo Global TEC (ADR 0007): produto à parte, opcional; desligado no padrão. DEEPRESEARCH_TEC_ENABLED=1 liga
+# (as rotas /api/tec, o ícone no rodapé do painel lateral e a ingestão de cada pesquisa concluída).
+TEC_ENABLED = os.getenv("DEEPRESEARCH_TEC_ENABLED", "0").strip().lower() not in ("0", "false", "no", "off")
 BOT_CHATS_DIR = Path(os.getenv("DEEPRESEARCH_BOT_CHATS", ROOT_DIR / "data" / "chats"))
 BOT_ONTOLOGY_DB = Path(os.getenv("DEEPRESEARCH_BOT_ONTOLOGY", ROOT_DIR / "data" / "ontology-v2.sqlite3"))
 TEC_CATALOG_DB = Path(os.getenv("DEEPRESEARCH_TEC_CATALOG", ROOT_DIR / "data" / "tec_catalog.sqlite3"))

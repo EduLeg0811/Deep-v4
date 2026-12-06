@@ -29,7 +29,7 @@ export const CHOICE_TABS: { id: ChoiceTab; label: string; hint: string }[] = [
  *  sempre: a definição nuclear dele é a lente dos outros. Conferido por backend/tests/test_settings_contract.py. */
 export const BLOCO_CARDS: { id: string; label: string; hint: string; fixed?: boolean }[] = [
   { id: "sintese", label: "Síntese", hint: "Definologia, Caracterologia, Relações e a síntese", fixed: true },
-  { id: "tipos_limites", label: "Tipos e limites", hint: "Taxologia, Desambiguação, Antonimologia" },
+  { id: "tipos_limites", label: "Limites", hint: "Desambiguação, Antonimologia (os tipos estão na aba Taxonomia)" },
   { id: "funcionamento", label: "Como funciona", hint: "Criteriologia, Efeitologia" },
   { id: "manifestacao", label: "Manifestação", hint: "Holossomatologia, Parafatologia" },
   { id: "consciencia", label: "A consciência", hint: "Atributologia" },

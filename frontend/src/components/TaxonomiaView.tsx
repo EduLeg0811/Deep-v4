@@ -201,7 +201,7 @@ function EpigraphItemRow({
   );
 }
 
-/** Sub-aba de um bloco emergente: síntese + critério no topo e cada subdivisão interna como um card próprio. */
+/** Sub-aba de um grupo emergente: síntese + critério no topo e cada subdivisão interna como um card próprio. */
 function GrupoSubTab({
   grupo,
   tone,
@@ -223,13 +223,13 @@ function GrupoSubTab({
   const notes: Record<string, TaxonomiaItemNote> = grupo.itemNotes ?? {};
   const subgrupos = grupo.subgrupos ?? [];
 
-  // Garante que nenhum trecho [T#] do bloco se perca caso os subgrupos não cubram 100% dos itens
+  // Garante que nenhum trecho [T#] do grupo se perca caso os subgrupos não cubram 100% dos itens
   const covered = new Set(subgrupos.flatMap((sg) => sg.items));
   const uncovered = subgrupos.length > 0 ? grupo.items.filter((id) => !covered.has(id)) : [];
 
   return (
     <div className="space-y-4">
-      {/* Cabeçalho do bloco: critério de fronteira + síntese */}
+      {/* Cabeçalho do grupo: critério de fronteira + síntese */}
       <ToneCard
         tone={tone}
         icon={<Layers size={15} />}
@@ -296,7 +296,7 @@ function GrupoSubTab({
             <ToneCard
               tone={tone}
               icon={<Layers size={14} />}
-              title="Demais trechos do bloco"
+              title="Demais trechos do grupo"
               aside={
                 <Pill tone={tone}>
                   {uncovered.length} {uncovered.length === 1 ? "trecho" : "trechos"}
@@ -320,11 +320,11 @@ function GrupoSubTab({
           )}
         </div>
       ) : (
-        /* Bloco sem subdivisões internas: card único com os itens [T#] formatados por epígrafe */
+        /* Grupo sem subdivisões internas: card único com os itens [T#] formatados por epígrafe */
         <ToneCard
           tone={tone}
           icon={<Layers size={14} />}
-          title={`Trechos do bloco (${count})`}
+          title={`Trechos do grupo (${count})`}
         >
           <ul className="space-y-2">
             {grupo.items.map((id) => (
@@ -374,7 +374,7 @@ function SingularesSubTab({
     >
       <div className="space-y-3">
         <p className="text-[12.5px] leading-snug text-muted">
-          Trechos relevantes da Base Canônica que trazem ângulos únicos ou pouco recorrentes — sem volume suficiente para formar um bloco coletivo, preservados aqui com epígrafe e síntese próprias.
+          Trechos relevantes da Base Canônica que trazem ângulos únicos ou pouco recorrentes — sem volume suficiente para formar um grupo coletivo, preservados aqui com epígrafe e síntese próprias.
         </p>
         <ul className="space-y-2">
           {singulares.map((item) => (
@@ -424,7 +424,7 @@ export function TaxonomiaView({
   if (disabled && !taxonomia) {
     return (
       <p className="text-sm text-muted">
-        A aba <b>Taxonomia</b> estava desligada nesta pesquisa. Ative-a em <b>Ajustes › Abas › Taxonomia</b> (Deep Research) para estratificar a Base Canônica em blocos por afinidade semântica.
+        A aba <b>Taxonomia</b> estava desligada nesta pesquisa. Ative-a em <b>Ajustes › Abas › Taxonomia</b> (Deep Research) para estratificar a Base Canônica em grupos por afinidade semântica.
       </p>
     );
   }
@@ -473,7 +473,7 @@ export function TaxonomiaView({
     );
   }
 
-  // Sub-aba de um bloco emergente específico
+  // Sub-aba de um grupo emergente específico
   const groupIdx = grupos.findIndex((g) => g.id === activeSubTab);
   if (groupIdx >= 0) {
     const grupo = grupos[groupIdx];
@@ -501,7 +501,7 @@ export function TaxonomiaView({
         aside={
           <span className="flex items-center gap-2 text-[11.5px] text-muted">
             <span className="tabular-nums">
-              {total} {total === 1 ? "trecho" : "trechos"} · {grupos.length} {grupos.length === 1 ? "bloco" : "blocos"}
+              {total} {total === 1 ? "trecho" : "trechos"} · {grupos.length} {grupos.length === 1 ? "grupo" : "grupos"}
               {singulares.length > 0
                 ? ` · ${singulares.length} ${singulares.length === 1 ? "aporte singular" : "aportes singulares"}`
                 : ""}
@@ -509,7 +509,7 @@ export function TaxonomiaView({
             <InfoTip label="Como a Taxonomia é montada">
               <p className="mb-1 font-semibold">Estratificação emergente em 3 etapas</p>
               <p className="text-muted">
-                Primeiro a IA lê toda a Base Canônica para descobrir as categorias reais que emergem do material (sem rótulos fixos). Em seguida, cada trecho é classificado pela Decisions API — e os ângulos únicos vão para <b>Aportes Singulares</b>. Por fim, cada bloco ganha sub-aba própria com subdivisões em cards e epígrafes sintéticas para cada trecho [T#].
+                Primeiro a IA lê toda a Base Canônica para descobrir as categorias reais que emergem do material (sem rótulos fixos). Em seguida, cada trecho é classificado pela Decisions API — e os ângulos únicos vão para <b>Aportes Singulares</b>. Por fim, cada grupo ganha sub-aba própria com subdivisões em cards e epígrafes sintéticas para cada trecho [T#].
               </p>
             </InfoTip>
           </span>
@@ -553,7 +553,7 @@ export function TaxonomiaView({
         </div>
       </ToneCard>
 
-      {/* Índice clicável de sub-abas (cada bloco + Aportes Singulares) */}
+      {/* Índice clicável de sub-abas (cada grupo + Aportes Singulares) */}
       <div className="grid gap-3 sm:grid-cols-2">
         {grupos.map((g, i) => {
           const tone = TAXONOMIA_BLOCK_TONES[i % TAXONOMIA_BLOCK_TONES.length];

@@ -48,7 +48,7 @@ class Arranjo:
 
 CARDS: tuple[CardReceita, ...] = (
     CardReceita("sintese", "Síntese", ("definologia", "caracterologia", "relacoes"), sintese=True),
-    CardReceita("tipos_limites", "Tipos e limites", ("taxologia", "desambiguacao", "antonimologia")),
+    CardReceita("tipos_limites", "Limites", ("desambiguacao", "antonimologia")),
     CardReceita("funcionamento", "Como funciona", ("criteriologia", "efeitologia")),
     CardReceita("manifestacao", "Manifestação", ("holossomatologia", "parafatologia")),
     CardReceita("consciencia", "A consciência", ("atributologia",)),

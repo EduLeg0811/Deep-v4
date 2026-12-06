@@ -17,8 +17,6 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 | 1 | P0 | CI verde em `main` | `.github/workflows/checks.yml` verde em 5 pushes seguidos |
 | 2 | P0 | *Hook* `pre-push` com os mesmos portões da CI | `.githooks/pre-push` no repositório e `git config core.hooksPath .githooks` nas cópias de trabalho |
 | 5 | P0 | Padrão de commit adotado | regra em `CLAUDE.md`/`AGENTS.md` e os commits seguintes no formato `tipo(escopo): …` |
-| 6 | P1 | Status de BOT, TEC e Taxonomia (núcleo, experimento ou sair) | uma ADR por frente; experimentos desligados no padrão |
-| 7 | P1 | Duplo sentido de «bloco» (Taxonomia) e a «Mini Base Canônica» do BOT | termo decidido no `CONTEXT.md` e código renomeado |
 | 8 | P1 | `corpus_gate`: um módulo só lê o corpus, cada função com a sua categoria da ADR 0001 | teste: nenhum módulo fora dele chama as leituras do corpus |
 | 9 | P1 | Contrato tipado do resultado, com os tipos TS gerados | `types` do resultado gerados com teste de defasagem (padrão de `registro.gerado.ts`) |
 | 10 | P1 | Erros engolidos (catraca em `tests/test_ratchet_erros.py`: hoje 253 no app; 15 no caminho crítico) | `noqa: BLE001` ≤ 150 e 0 em `funnel`, `bases`, `bloco`, `blocos_run` e `conferencia`, com os tetos da catraca baixados |
@@ -48,3 +46,5 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 | — | `bloco.on()` e `blocos_run.on()` (sempre verdadeiros) removidos | Onda 1, parte 3 |
 | — | ESLint sem avisos (o BOT usava ajustes antigos no envio: dependências do `useCallback`) | Onda 1, parte 3 |
 | — | Catraca de `noqa: BLE001` e testes das rotas sem cobertura | Onda 1, parte 3 |
+| 6 | BOT, TEC e Taxonomia decididos: ADR 0006 (BOT à parte), 0007 (TEC opcional, desligado), 0008 (Taxonomia no lugar da Taxologia) | Onda 2, parte 1 |
+| 7 | «Grupo taxonômico» e «base da conversa» no `CONTEXT.md`, código e prompts renomeados | Onda 2, parte 1 |

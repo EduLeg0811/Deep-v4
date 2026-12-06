@@ -392,7 +392,7 @@ export const REGISTRO: CardRegistro[] = [
     "ajuste": null,
     "tom": "teal",
     "icone": "Network",
-    "resumo": "Estratificação temática emergente da Base Canônica: descobre os blocos reais de conteúdo do tema, classifica cada trecho pela Decisions API (com subgrupos para blocos densos) e reúne os achados únicos em Aportes Singulares [T#]."
+    "resumo": "Estratificação temática emergente da Base Canônica: descobre os grupos reais de conteúdo do tema, classifica cada trecho pela Decisions API (com subgrupos para grupos densos) e reúne os achados únicos em Aportes Singulares [T#]."
   },
   {
     "key": "grafo",

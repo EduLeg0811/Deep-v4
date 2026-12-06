@@ -473,6 +473,7 @@ export default function App() {
               serverOk={serverOk}
               runtime={runtime}
               botEnabled={Boolean(options?.features?.bot)}
+              tecEnabled={Boolean(options?.features?.tec)}
               botSessions={botSessions}
               activeBotId={botView ? activeBotId : null}
               onSelectBot={(id) => {
@@ -524,7 +525,7 @@ export default function App() {
                   <CorpusClustersView key="corpus-clusters" sources={options?.sources ?? []} onBack={() => setSideTab("pesquisas")} />
                 </Suspense>
               </ErrorBoundary>
-            ) : sideTab === "tec" ? (
+            ) : sideTab === "tec" && options?.features?.tec ? (
               <ErrorBoundary label="o Catálogo Global TEC">
                 <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando Catálogo Global TEC…</p>}>
                   <TecCatalogView

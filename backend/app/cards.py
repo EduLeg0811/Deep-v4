@@ -142,7 +142,7 @@ _APRESENTACAO: dict[str, dict[str, str]] = {
     "tabelas_comparativas": {"resumo": "Coteja os conceitos em 3 a 5 tabelas comparativas (natureza, características, contextos…), só com a compreensão de cada conceito e os trechos da relação, citando [T#] em cada célula."},
     "foco": {"resumo": "Responde ao foco da pesquisa (área, contexto ou pergunta): uma síntese e uma resposta por pergunta, só com os trechos; pergunta sem base recebe «Os trechos não respondem a esta pergunta»."},
     "orquestracao": {"resumo": "O Orquestrador (IA) lê a consulta e a tabela de regras e decide o que cada aba estuda: os termos, o objetivo, as perguntas e as lentes dos blocos."},
-    "taxonomia": {"tom": "teal", "icone": "Network", "resumo": "Estratificação temática emergente da Base Canônica: descobre os blocos reais de conteúdo do tema, classifica cada trecho pela Decisions API (com subgrupos para blocos densos) e reúne os achados únicos em Aportes Singulares [T#]."},
+    "taxonomia": {"tom": "teal", "icone": "Network", "resumo": "Estratificação temática emergente da Base Canônica: descobre os grupos reais de conteúdo do tema, classifica cada trecho pela Decisions API (com subgrupos para grupos densos) e reúne os achados únicos em Aportes Singulares [T#]."},
 }
 _LIST = [replace(c, **_APRESENTACAO.get(c.key, {})) for c in _LIST]
 CARDS: dict[str, Card] = {c.key: c for c in _LIST}

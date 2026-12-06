@@ -18,7 +18,7 @@ from pydantic import AfterValidator, BaseModel, Field, create_model
 from . import __version__, mainserver as ms
 from . import pipeline, schema, speller
 from .casing import normalize_term
-from .config import (AI_ROLES, BOT_ENABLED, DEFAULTS, PAPEIS, TABS_PADRAO, EFFORTS, MAINSERVER_URL, MAX_QUERY_LENGTH,
+from .config import (AI_ROLES, BOT_ENABLED, TEC_ENABLED, DEFAULTS, PAPEIS, TABS_PADRAO, EFFORTS, MAINSERVER_URL, MAX_QUERY_LENGTH,
                      MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED, REPORTS_DIR, USD_BRL, effort_ok, role_model)
 from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
 from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
@@ -89,10 +89,11 @@ if BOT_ENABLED:
     app.include_router(_bot_router)
     pipeline.AFTER_DONE.append(_ingest_ontology)
 
-from .tec import ingest_after_done as _ingest_tec, router as _tec_router  # noqa: E402
+if TEC_ENABLED:
+    from .tec import ingest_after_done as _ingest_tec, router as _tec_router
 
-app.include_router(_tec_router)
-pipeline.AFTER_DONE.append(_ingest_tec)
+    app.include_router(_tec_router)
+    pipeline.AFTER_DONE.append(_ingest_tec)
 
 
 # Id de pesquisa validado na rota: nada de "..\" chegando a caminhos de arquivo.
@@ -304,7 +305,7 @@ def options() -> dict[str, Any]:
         sources = []
     return {"defaults": DEFAULTS, "models": MODELS, "efforts": EFFORTS, "modelEfforts": MODEL_EFFORTS, "sources": sources,
             "prices": {"models": PRICES, "checked": PRICES_CHECKED, "usdBrl": USD_BRL},
-            "features": {"bot": BOT_ENABLED},
+            "features": {"bot": BOT_ENABLED, "tec": TEC_ENABLED},
             "settingsKeys": sorted(ResearchRequest.model_fields)}  # o que a pesquisa aceita (scripts/benchmark.py)
 
 
@@ -504,7 +505,7 @@ def clear_history() -> dict[str, Any]:
             ontology.clear_all()
         except Exception:  # noqa: BLE001
             log.warning("Ontologia Viva: falha ao limpar após apagar histórico", exc_info=True)
-    if out.get("deleted"):
+    if TEC_ENABLED and out.get("deleted"):
         try:
             from .tec import clear_all as _clear_tec
 
@@ -529,7 +530,7 @@ def delete(job_id: JobId) -> dict[str, Any]:
             ontology.remove_research(job_id)
         except Exception:  # noqa: BLE001
             log.warning("Ontologia Viva: falha ao remover %s", job_id, exc_info=True)
-    if ok:
+    if ok and TEC_ENABLED:
         try:
             from .tec import remove_research as _remove_tec
 
@@ -646,7 +647,8 @@ def blocos_gerar(job_id: JobId, payload: BlocosRequest) -> dict[str, Any]:
             _ingest_ontology(job_id)
         except Exception:  # noqa: BLE001
             log.warning("Ontologia Viva: falha ao reindexar após gerar blocos em %s", job_id, exc_info=True)
-    _ingest_tec(job_id)
+    if TEC_ENABLED:
+        _ingest_tec(job_id)
     if res.get("docx"):
         try:
             _refresh_outputs(job_id, data, reload=True)

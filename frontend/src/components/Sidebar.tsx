@@ -80,6 +80,7 @@ export function Sidebar({
   serverOk,
   runtime,
   botEnabled,
+  tecEnabled = false,
   botSessions = [],
   activeBotId,
   onSelectBot,
@@ -102,6 +103,8 @@ export function Sidebar({
   serverOk: boolean | null;
   runtime?: RuntimeMetrics | null;
   botEnabled?: boolean;
+  /** Catálogo Global TEC (ADR 0007): o ícone só aparece com `options.features.tec`. */
+  tecEnabled?: boolean;
   botSessions?: BotSessionSummary[];
   activeBotId?: string | null;
   onSelectBot?: (id: string) => void;
@@ -376,7 +379,7 @@ export function Sidebar({
             >
               <GitBranch size={14} />
             </button>
-            <button
+            {tecEnabled && <button
               type="button"
               onClick={() => onTab(tab === "tec" ? "pesquisas" : "tec")}
               aria-pressed={tab === "tec"}
@@ -388,7 +391,7 @@ export function Sidebar({
               aria-label="Catálogo Global TEC"
             >
               <BookOpenCheck size={14} />
-            </button>
+            </button>}
             <a
               href="/anatomia/index.html"
               target="_blank"

@@ -45,7 +45,7 @@ const SAMPLE: TaxonomiaResult = {
 };
 
 describe("TaxonomiaView", () => {
-  it("gera sub-abas dinâmicas (Mapa, blocos e Aportes Singulares) e conta corretamente", () => {
+  it("gera sub-abas dinâmicas (Mapa, grupos e Aportes Singulares) e conta corretamente", () => {
     expect(taxonomiaCount(undefined)).toBeUndefined();
     expect(taxonomiaCount(SAMPLE)).toBe(2);
     expect(taxonomiaCount({ ...SAMPLE, singulares: [] })).toBe(1);
@@ -61,7 +61,7 @@ describe("TaxonomiaView", () => {
     expect(html).toContain("Ajustes › Abas › Taxonomia");
   });
 
-  it("renderiza sub-aba Mapa com eixo organizador e índice dos blocos", () => {
+  it("renderiza sub-aba Mapa com eixo organizador e índice dos grupos", () => {
     const html = renderToStaticMarkup(
       <CitationsProvider items={CITATIONS}>
         <TaxonomiaView taxonomia={SAMPLE} canon={CANON} activeSubTab="mapa" />
@@ -74,7 +74,7 @@ describe("TaxonomiaView", () => {
     expect(html).toContain("Fase Intermissiva · Fase Intrafísica");
   });
 
-  it("renderiza sub-aba de um bloco com subdivisões como cards e itens com epígrafe em negrito terminada em ponto", () => {
+  it("renderiza sub-aba de um grupo com subdivisões como cards e itens com epígrafe em negrito terminada em ponto", () => {
     const html = renderToStaticMarkup(
       <CitationsProvider items={CITATIONS}>
         <TaxonomiaView taxonomia={SAMPLE} canon={CANON} activeSubTab="mecanismos" />

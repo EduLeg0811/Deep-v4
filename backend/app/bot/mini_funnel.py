@@ -7,7 +7,7 @@ Fluxo por turno:
 3. Busca híbrida estritamente dentro das `sources` selecionadas (nunca amplia o escopo automaticamente).
 4. Expansão de continuidade de parágrafos via `clusters.enrich_items()` + `clusters.consolidate_entries()`
    usando o Mapa de Continuidade do Corpus (`data/paragraph_links.json`).
-5. Filtro semântico de relevância via Decisions API (`bot.relevancia`) para montar uma Mini Base Canônica limpa.
+5. Filtro semântico de relevância via Decisions API (`bot.relevancia`) para montar a base da conversa (não é a base canônica de uma pesquisa: ADR 0006).
 6. Sinalização explícita de baixa cobertura (`lowCoverage`) quando o escopo selecionado traz poucos trechos.
 """
 from __future__ import annotations
@@ -749,7 +749,7 @@ def run_mini_funnel(
     if candidate_budget is not None:
         expanded = expanded[:candidate_budget]
 
-    # Filtro semântico de relevância via Decisions API (Mini Base Canônica balanceada entre obras)
+    # Filtro semântico de relevância via Decisions API (a base da conversa, balanceada entre obras)
     final_excerpts = _filter_by_relevance(
         question, expanded, max_final=max_final, glossary_notes=glossary_notes, min_relevance=eff_min_rel,
     )

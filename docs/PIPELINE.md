@@ -156,7 +156,7 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
 - **Barra de abas** (1.6.008, `results/TabBar.tsx`, `TAB_GROUPS`): dois níveis, na ordem do pipeline. A 1ª linha tem
   os grupos; a 2ª, as abas do grupo da aba ativa (voltar a um grupo volta à última aba vista nele). **Bases**: Visão
   geral, Léxica, Léxica expandida, Semântica, Canônica · **Termo**: Formas, Terminologia, Grafos · **Verpon**:
-  Neologia · **Vitrines**: Verbetes, Pensatas · **Blocos**: uma aba por card-receita (1.6.009: Síntese, Tipos e limites, Funcionamento, Manifestação, A
+  Neologia · **Vitrines**: Verbetes, Pensatas · **Blocos**: uma aba por card-receita (1.6.009: Síntese, Limites, Funcionamento, Manifestação, A
   consciência, Prática, Valores, Campos), Dimensões (1.6.011), Interrelações · **Saída**: Mapa, Relatório, Caderno. Grupo sem aba presente
   nesta pesquisa não aparece; um teste confere que toda aba está num grupo.
 - **Abas dos cards** (1.6.009, `BLOCO_TABS` em `results/shared.tsx` = `BLOCO_CARDS`; `BlocosDoCard`): a antiga
@@ -195,8 +195,8 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
   saem sempre; as Interrelações, com as Relações Interdisciplinares ligadas ou numa consulta de vários conceitos; e
   na consulta «A e B» a Relação e as Tabelas comparativas também. Ids das abas desde a 1.6.003: `compreensao`,
   `interrelacoes`, `terminologia`, `expandida` (antes `aprof`, `inter`, `cosmo`, `lexexp`; traduzidos na entrada).
-- **Cards de blocos**: são receitas (`arranjos.CARDS`), listas de blocos — «Tipos e limites» = Taxologia +
-  Desambiguação + Antonimologia. A aba Compreensão é o arranjo `compreensao_blocos`: a tela junta os blocos de cada
+- **Cards de blocos**: são receitas (`arranjos.CARDS`), listas de blocos — «Limites» = Desambiguação +
+  Antonimologia (os tipos estão na aba Taxonomia, ADR 0008). A aba Compreensão é o arranjo `compreensao_blocos`: a tela junta os blocos de cada
   receita, põe o Foco e a síntese no topo e recolhe os vazios numa linha, com o motivo e o botão «Gerar». O Mapa
   didático lê os itens dos blocos direto. O histórico abre os resultados de esquema 4 na interface atual e os
   anteriores no leitor de arquivo. O leitor mostra as seções reconhecidas e disponibiliza o JSON original e o
@@ -225,13 +225,12 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
 
 ## 9. Frentes fora do tronco (status em 06/12/2026)
 
-Entraram depois da 1.7.000 sem ADR própria. O status de cada uma é decisão do dono (`docs/STATUS.md`, item 6); até
-lá, valem as linhas abaixo.
+Entraram depois da 1.7.000. O status de cada uma foi decidido pelo dono em 06/12/2026 (ADR 0006 a 0008).
 
 | Frente | Onde | Ligada no padrão? | Status |
 | :-- | :-- | :-- | :-- |
-| Modo BOT (Mini-Funil, ontologia, conversa) | `app/bot/`, frontend `components/bot/` | não (`DEEPRESEARCH_BOT_ENABLED=1` liga) | experimento, à espera de ADR |
-| Catálogo Global TEC (técnicas das pesquisas concluídas) | `app/tec/`, `components/tec/`, rotas `/api/tec` | sim: ingere cada pesquisa ao terminar | a decidir |
-| Taxonomia (blocos de afinidade da canônica) | `taxonomia.py`, aba «Taxonomia» | não (aba opcional) | a decidir; o nome «bloco» colide com os blocos da Compreensão |
+| Modo BOT (Mini-Funil, ontologia, conversa) | `app/bot/`, frontend `components/bot/` | não (`DEEPRESEARCH_BOT_ENABLED=1` liga) | ferramenta à parte (ADR 0006); a base dela é a base da conversa |
+| Catálogo Global TEC (técnicas das pesquisas concluídas) | `app/tec/`, `components/tec/`, rotas `/api/tec` | não (`DEEPRESEARCH_TEC_ENABLED=1` liga) | produto à parte, opcional (ADR 0007) |
+| Taxonomia (grupos taxonômicos da canônica) | `taxonomia.py`, aba «Taxonomia» | não (aba opcional) | núcleo: substitui o bloco Taxologia (ADR 0008) |
 | Busca Corpus (consulta livre) | `routes_corpus.py` | sim | aceita: quarto modo da ADR 0001 (emenda de 06/12) |
 | Motor unificado da Porteira (termo raro, vetor da consulta) | `rare.py`, `semantic_query.py` | sim | aceito: leitura da língua (emenda de 06/12 à ADR 0001) |

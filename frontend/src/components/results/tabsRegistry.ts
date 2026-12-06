@@ -62,7 +62,7 @@ export const TAB_REGISTRY: Record<Tab, TabDeclaration> = {
   },
   taxonomia: {
     id: "taxonomia", label: "Taxonomia", group: "taxonomia", order: 1, tone: "teal",
-    intro: { title: "Taxonomia emergente do tema", text: "Estratificação indutiva da Base Canônica em blocos reais de afinidade de conteúdo, organizados em sub-abas com subdivisões em cards, epígrafes e Aportes Singulares." },
+    intro: { title: "Taxonomia emergente do tema", text: "Estratificação indutiva da Base Canônica em grupos reais de afinidade de conteúdo, organizados em sub-abas com subdivisões em cards, epígrafes e Aportes Singulares." },
     modes: ["deep"], citationPolicy: "bank", counted: true, step: "taxonomia",
   },
   formas: {
@@ -101,8 +101,8 @@ export const TAB_REGISTRY: Record<Tab, TabDeclaration> = {
     modes: ["deep"], citationPolicy: "bank", counted: true, step: "blocos",
   },
   tipos_limites: {
-    id: "tipos_limites", label: "Tipos e limites", group: "blocos", order: 2, tone: "lav",
-    intro: { title: "Tipos e limites", text: "As modalidades do conceito (Taxologia), o que ele não é (Desambiguação) e os opostos (Antonimologia)." },
+    id: "tipos_limites", label: "Limites", group: "blocos", order: 2, tone: "lav",
+    intro: { title: "Limites", text: "O que o conceito não é (Desambiguação) e os opostos (Antonimologia). Os tipos e modalidades estão na aba Taxonomia." },
     modes: ["deep"], citationPolicy: "bank", counted: true, step: "blocos",
   },
   funcionamento: {
