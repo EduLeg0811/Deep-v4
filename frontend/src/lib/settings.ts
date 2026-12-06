@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   blocosConferencia: false,
   interdisciplinar: false,
   showcaseTotal: 12,
-  showcaseMode: "independent",
+  showcaseMode: "canon",
   showcaseCut: 5,
   thesaurusRelated: 80,
   comparisonTables: false,
@@ -145,7 +145,8 @@ function migrateStored(stored: Partial<Settings>): boolean {
     localStorage.setItem("dr.migr.blocos_off", "1");
     changed = true;
   }
-  // Novos defaults unificados (05/12): similaridade 0.40, conferência/tabelas desligadas e vitrines independentes
+  // Novos defaults unificados (05/12): similaridade 0.40, conferência/tabelas desligadas. As vitrines voltaram a
+  // "canon" no padrão em 06/12; apagar o "canon" gravado só faz o usuário seguir o padrão
   if (localStorage.getItem("dr.migr.defaults_20261205") !== "1") {
     if (stored.semanticMinScore === 0.45 || stored.semanticMinScore === 0.38) delete stored.semanticMinScore;
     if (stored.blocosConferencia === true) delete stored.blocosConferencia;

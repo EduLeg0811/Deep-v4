@@ -47,7 +47,8 @@ cinco módulos lendo o corpus fora das categorias e o teste desta ADR vermelho.
 1. **Quarto modo, consulta livre.** A Busca Corpus (`routes_corpus.py`) é uma ferramenta à parte da pesquisa: mostra
    o que o usuário buscou (`boolean_search`, `occurrences`) e nunca cria trecho da canônica, número [T#] nem base de
    card. Fica fora das três bases de propósito.
-2. **Vitrines independentes.** Com `showcaseMode="independent"` (o padrão desde 05/12), as abas Verbetes e Pensatas
+2. **Vitrines independentes.** Com `showcaseMode="independent"` (padrão de 05/12 a 06/12; desde então, opção nos
+   Ajustes e padrão da Busca Corpus), as abas Verbetes e Pensatas
    fazem busca própria (semântica e léxica, `run_side.py`) em vez de ler a base de entrada. Elas mostram verbetes e
    pensatas e não citam [T#]; a exceção é aceita como leitura de conteúdo. `showcaseMode="canon"` continua lendo a
    base de entrada.

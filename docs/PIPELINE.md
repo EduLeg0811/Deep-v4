@@ -145,9 +145,9 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
 
 - **Neologia** (`neology.py`, `run_neology.py`): o termo no corpus — cronologia, locuções, derivados, formas,
   definições (do sentido pelo corpus), quase sem IA.
-- **Vitrines** (`showcase.py`, `run_side.py`): verbetes e pensatas. No padrão (`showcaseMode="independent"`, desde
-  05/12) fazem busca própria, semântica e léxica, sem citar [T#] (emenda de 06/12 à ADR 0001); com
-  `showcaseMode="canon"`, escolhidos da base de entrada pela nota da Decisions.
+- **Vitrines** (`showcase.py`, `run_side.py`): verbetes e pensatas. No padrão (`showcaseMode="canon"`), escolhidos
+  da base de entrada pela nota da Decisions; com `showcaseMode="independent"` (o padrão da Busca Corpus), fazem busca
+  própria, semântica e léxica, sem citar [T#] (emenda de 06/12 à ADR 0001).
 - **Thesaurus e Família Léxica**: sem IA.
 - **Grafo** (`graph.py`, aba Grafos): anéis de termos associados no corpus; o LLM só nomeia temas e descreve.
 
@@ -227,6 +227,13 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
   Orquestrador, 2ª conferência no corpus) e **web** (`interModel`/`interEffort`: Relações Interdisciplinares). Cada
   papel de IA (`config.PAPEIS`) segue um nível; o Orquestrador e a 2ª conferência guardam o esforço baixo, e o
   corretor, «sem raciocínio» (`role_model`). A ficha e a síntese dos blocos têm modelo fixo, calibrado na medição.
+- **Padrões confirmados pelo dono (06/12/2026)**, depois de mudados sem registro em 05/12:
+  - `showcaseMode="canon"`: as vitrines leem a base de entrada (a mudança para `"independent"` de 05/12 foi
+    desfeita; a busca própria continua opção nos Ajustes e é o padrão da Busca Corpus);
+  - `comparisonTables=False`: as Tabelas comparativas da consulta de vários conceitos só saem se ligadas (uma
+    chamada ao modelo de raciocínio a menos por consulta);
+  - `cardsBlocos=["nenhum"]`: os blocos de compreensão vêm desligados; a pesquisa sai mais barata e rápida, e os
+    blocos se escolhem nos Ajustes › Blocos.
 
 ## 9. Frentes fora do tronco (status em 06/12/2026)
 

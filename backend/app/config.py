@@ -161,7 +161,7 @@ DEFAULTS = {
     "blocosConferencia": False,  # a conferência dos blocos (sustentação, repetição, fronteira, portão; fase 7)
     "llmCache": True,  # reaproveita respostas já pagas do LLM (mesma pergunta, modelo e esforço); desligado = pede de novo
     "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)
-    "showcaseMode": "independent",  # canon (Base canônica) | independent (busca vetorial semântica própria)
+    "showcaseMode": "canon",  # canon (Base canônica) | independent (busca vetorial semântica própria)
     "showcaseCut": 5,  # nota mínima da IA (0–10) na Base canônica para entrar nas vitrines (5 = 0.50)
     "sources": ["ec_wv", "lo", "dac"],  # Enciclopédia WV, Léxico de Ortopensatas e Dicionário de Argumentos
 }
