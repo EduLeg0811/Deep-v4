@@ -68,7 +68,9 @@ def test_acepcao_proposta_e_lida_pelos_cards(tmp_path, monkeypatch):
     rated = []
     real_decide = fake.decide
     fake.decide = lambda input_text, questions, **k: (rated.append((input_text, questions)), real_decide(input_text, questions, **k))[1]
-    job = _run(tmp_path, monkeypatch, fake, acepcao="o ser: a conscin ou consciex", acepcaoOutras=["a lucidez"])
+    # os blocos saem desligados no padrão (cardsBlocos=["nenhum"]); aqui são eles que leem a acepção
+    job = _run(tmp_path, monkeypatch, fake, acepcao="o ser: a conscin ou consciex", acepcaoOutras=["a lucidez"],
+               cardsBlocos=[])
     assert job.status == "done", job.error
     with_acep = [c for c in calls if "ACEPÇÃO ESTUDADA" in c]
     assert with_acep  # os cards que leem o corpus (1.6.000: sem o Dossiê antigo)

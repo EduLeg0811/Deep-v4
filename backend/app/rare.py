@@ -383,7 +383,7 @@ def canonical_sinonimia(term: str, sources: list[str], have: list[str] | tuple[s
 
     # 1. Verbete da Enciclopédia (Definologia + Parafatologia) e definição do glossário
     for getter in (
-        lambda: ms.verbete_full(term),
+        lambda: __import__("app.semantic_query", fromlist=["homonymous_verbete"]).homonymous_verbete(term),
         lambda: __import__("app.thesaurus.service", fromlist=["definition"]).definition(term),
     ):
         try:
@@ -465,7 +465,8 @@ def _canonical_definition(term: str) -> str:
     from .textutil import plain
 
     try:
-        vb = ms.verbete_full(term)
+        from .semantic_query import homonymous_verbete
+        vb = homonymous_verbete(term)
         if isinstance(vb, dict):
             d = (vb.get("data") or {}).get("definicao") or vb.get("text") or ""
             txt = plain(str(d)).strip()

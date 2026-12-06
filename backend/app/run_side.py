@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from . import bases, blocos_run, cards as cards_mod, durations, funnel, semantic_query as sq
+from . import bases, blocos_run, cards as cards_mod, durations, semantic_query as sq
 from . import mainserver as ms
 from .associations import associated_terms
 from .config import DEFAULTS, role_model
@@ -17,7 +17,7 @@ from .run_common import (_Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, 
                          SEM_POOL_MAX, SEMANTIC_TYPICAL_MS, SHOWCASE_TYPICAL_MS, log)
 from .showcase import score_candidates, selected_thoughts, semantic_entries, suggested_entries
 from .encyclopedia import EC, EC_AUTHORS, EC_WV, ec_index, mode_index
-from .steps import Cancelled, EXPLAIN_Q, _cache_mode, _semantic_items, _with_rag
+from .steps import Cancelled, _cache_mode, _semantic_items, _with_rag
 from .textutil import norm, plain
 
 SHOWN_WAIT = 20  # s: o máximo que os Termos Associados esperam a lista da Neologia (derivados, locuções, formas)

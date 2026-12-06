@@ -227,8 +227,9 @@ LLM_CACHE_DIR = Path(os.getenv("DEEPRESEARCH_LLM_CACHE", ROOT_DIR / ".cache" / "
 LLM_CACHE_TTL_DAYS = int(os.getenv("DEEPRESEARCH_LLM_CACHE_DAYS", "60"))
 HTTP_TIMEOUT = 120
 
-# Modo BOT (PLANO_MODO_BOT_ONTOLOGICO.md): 100% plugável e desligável sem afetar Busca Corpus nem Deep Research.
-BOT_ENABLED = os.getenv("DEEPRESEARCH_BOT_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
+# Modo BOT (PLANO_MODO_BOT_ONTOLOGICO.md): plugável e desligável sem afetar Busca Corpus nem Deep Research.
+# Desligado no padrão até a ADR do BOT ser escrita (auditoria de 06/12/2026); DEEPRESEARCH_BOT_ENABLED=1 liga.
+BOT_ENABLED = os.getenv("DEEPRESEARCH_BOT_ENABLED", "0").strip().lower() not in ("0", "false", "no", "off")
 BOT_CHATS_DIR = Path(os.getenv("DEEPRESEARCH_BOT_CHATS", ROOT_DIR / "data" / "chats"))
 BOT_ONTOLOGY_DB = Path(os.getenv("DEEPRESEARCH_BOT_ONTOLOGY", ROOT_DIR / "data" / "ontology-v2.sqlite3"))
 TEC_CATALOG_DB = Path(os.getenv("DEEPRESEARCH_TEC_CATALOG", ROOT_DIR / "data" / "tec_catalog.sqlite3"))

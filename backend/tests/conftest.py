@@ -1,8 +1,12 @@
 """Torna o pacote `app` importável e marca os testes que dependem do MainServer."""
+import os
 import sys
 from pathlib import Path
 
 import pytest
+
+# o Modo BOT sai desligado no padrão do app; os testes o ligam para que as rotas /api/bot continuem cobertas
+os.environ.setdefault("DEEPRESEARCH_BOT_ENABLED", "1")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

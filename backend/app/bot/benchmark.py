@@ -15,7 +15,7 @@ from typing import Any
 from uuid import uuid4
 
 from .. import config
-from ..config import DEFAULTS, effort_for, role_model
+from ..config import effort_for, role_model
 from .compare import VectorStoreMode, run_compare, run_judge
 from .engine import run_turn
 from .mini_funnel import BOT_DEFAULT_SOURCES

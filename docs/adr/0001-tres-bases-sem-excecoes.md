@@ -1,6 +1,6 @@
 # 0001 — Três bases, sem exceções
 
-**Data:** 08/11/2026 · **Estado:** aceita
+**Data:** 08/11/2026 · **Estado:** aceita · emendada em 06/12/2026 (quarto modo, ver «Emenda»)
 
 ## Contexto
 
@@ -33,6 +33,29 @@ A leitura de apoio não cria trecho nem número [T#].
 
 O teste `backend/tests/test_arquitetura_bases.py` lista, por categoria, os módulos que consultam o corpus; um módulo
 novo nessa lista é uma decisão a tomar com o usuário.
+
+## Emenda (06/12/2026)
+
+Decidida pelo usuário depois da auditoria estratégica de 06/12 (`docs/auditoria-estrategica-2026-12-06.md`), que achou
+cinco módulos lendo o corpus fora das categorias e o teste desta ADR vermelho.
+
+1. **Quarto modo, consulta livre.** A Busca Corpus (`routes_corpus.py`) é uma ferramenta à parte da pesquisa: mostra
+   o que o usuário buscou (`boolean_search`, `occurrences`) e nunca cria trecho da canônica, número [T#] nem base de
+   card. Fica fora das três bases de propósito.
+2. **Vitrines independentes.** Com `showcaseMode="independent"` (o padrão desde 05/12), as abas Verbetes e Pensatas
+   fazem busca própria (semântica e léxica, `run_side.py`) em vez de ler a base de entrada. Elas mostram verbetes e
+   pensatas e não citam [T#]; a exceção é aceita como leitura de conteúdo. `showcaseMode="canon"` continua lendo a
+   base de entrada.
+3. **Motor unificado da Porteira = leitura da língua.** `semantic_query.py` lê o verbete homônimo
+   (`homonymous_verbete`, que `rare.py` usa para candidatos a sinônimo e a definição-âncora) e os parágrafos com o termo
+   (`occurrences_multi`) para montar o vetor da consulta e a âncora de sentido da Decisions. Devolvem formas, vetores e
+   decisões, nunca trechos a card, tela ou citação. `rare.py` fica só na leitura de conteúdo (um módulo, uma
+   categoria).
+4. **Modo BOT.** O Mini-Funil (`bot/mini_funnel.py`) também lê os verbetes-âncora da Enciclopédia (`verbete_full`) e
+   fica na leitura de conteúdo, como as outras consultas dele. O BOT sai **desligado no padrão**
+   (`DEEPRESEARCH_BOT_ENABLED=1` liga) até ter a sua própria ADR.
+
+A regra passa a ter quatro modos; o teste `test_arquitetura_bases.py` lista o quarto como «consulta livre».
 
 ## Consequências
 

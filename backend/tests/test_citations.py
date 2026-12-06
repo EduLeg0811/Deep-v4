@@ -139,7 +139,7 @@ def test_tabelas_conferem_citacoes(tmp_path, monkeypatch):
             return super().llm(system, user, **kw)
 
     fake = TableMS()
-    job = _run(tmp_path, monkeypatch, fake, term="Paradireito e Cosmoética", multiMode="each")
+    job = _run(tmp_path, monkeypatch, fake, term="Paradireito e Cosmoética", multiMode="each", comparisonTables=True)
     assert job.status == "done", job.error
     relation = job.result["relation"]
     assert all(table["titulo"] != "Natureza" for table in relation["tabelas"])

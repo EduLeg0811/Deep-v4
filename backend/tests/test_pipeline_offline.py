@@ -104,8 +104,10 @@ class FakeMS:
                 return json.dumps({f: [{"termo": "item", "explicacao": "explicação breve."}] for f in props})
             # a compreensão (ou uma parte dela), em JSON
             if {"definicao", "caracteristicas", "contextos", "relacoes", "distincoes"} & set(props):
+                # campos que não são listas de itens (os objetos e o estado da Relação) seguem o esquema
                 return json.dumps({f: "Texto gerado." if f in ("definicao", "papel_teatico") else [
                     {p: "pré-requisito" if p == "tipo" else f"item de {f}" for p in props[f]["items"]["properties"]}]
+                    if props[f].get("type") == "array" else _fill(props[f])
                     for f in props})
             if "tabelas" in props:
                 return '{"tabelas": []}'

@@ -346,6 +346,7 @@ def test_tabelas_leem_blocos_depois_da_conferencia(tmp_path, monkeypatch):
 
     monkeypatch.setattr(conferencia, "rodar", conference)
     monkeypatch.setattr(run_multi, "_comparison_tables", tables)
-    job = _run(tmp_path, monkeypatch, FakeMS(), term="Paradireito e Cosmoética", multiMode="each")
+    job = _run(tmp_path, monkeypatch, FakeMS(), term="Paradireito e Cosmoética", multiMode="each",
+                comparisonTables=True)
     assert job.status == "done", job.error
     assert job.result["relation"]["tabelas"][0]["titulo"] == "Verificado"

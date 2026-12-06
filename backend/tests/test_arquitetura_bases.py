@@ -1,8 +1,9 @@
 """Guarda da regra das três bases (docs/adr/0001-tres-bases-sem-excecoes.md, «A regra»).
 
-O app lê o corpus de três modos, e só três: leitura de conteúdo (só na formação da base de entrada), leitura da
-língua (vocabulário: formas, contagens, sinônimos; nunca entrega trecho a card, tela ou citação) e leitura de apoio
-(o entorno ou o verbete inteiro de um trecho da canônica). Cada módulo que consulta o corpus está numa categoria,
+O app lê o corpus de quatro modos, e só quatro: leitura de conteúdo (só na formação da base de entrada), leitura da
+língua (vocabulário: formas, contagens, sinônimos; nunca entrega trecho a card, tela ou citação), leitura de apoio
+(o entorno ou o verbete inteiro de um trecho da canônica) e consulta livre (a Busca Corpus, à parte da pesquisa;
+emenda de 06/12/2026). Cada módulo que consulta o corpus está numa categoria,
 com as consultas que faz. Um módulo novo, ou uma consulta nova num módulo da lista, faz este teste falhar: antes de
 pôr na lista, decida com o usuário em que categoria ele está.
 """
@@ -20,12 +21,15 @@ CATEGORIES: dict[str, dict[str, set[str]]] = {
     # trechos fixos, a relação, o termo raro)
     "conteúdo": {
         "run_lexical.py": {"occurrences", "boolean_search"},
-        "run_side.py": {"semantic_overview"},
+        # as vitrines independentes (showcaseMode="independent"): busca própria de verbetes e pensatas, sem [T#]
+        # (emenda de 06/12/2026 à ADR 0001)
+        "run_side.py": {"semantic_overview", "occurrences"},
         "run_multi.py": {"occurrences", "boolean_search"},  # a relação; o conceito só sem a léxica (só semântica)
         "rare.py": {"occurrences_multi", "semantic_overview"},
         "steps.py": {"occurrences", "boolean_search"},  # o verbete pelo título e os verbetes do par: fixos
         "run_context.py": {"term_context"},  # o glossário: fixo
-        "bot/mini_funnel.py": {"occurrences_multi", "semantic_overview", "term_context"},  # Mini-Funil do Modo BOT Aberto
+        # Mini-Funil do Modo BOT Aberto, com os verbetes-âncora da Enciclopédia (o BOT sai desligado no padrão)
+        "bot/mini_funnel.py": {"occurrences_multi", "semantic_overview", "term_context", "verbete_full"},
     },
     # 2. leitura da língua: formas, contagens e sinônimos (devolve formas, números, posições e decisões)
     "língua": {
@@ -40,6 +44,10 @@ CATEGORIES: dict[str, dict[str, set[str]]] = {
         "acepcao.py": {"occurrences"},
         # a família pelo radical na Porteira (1.5.000): um parágrafo por lema vai só à Decisions, para o sentido
         "radical.py": {"occurrences_multi"},
+        # o motor unificado da Porteira (06/12/2026): o verbete homônimo (homonymous_verbete, que rare.py usa) dá
+        # candidatos a sinônimo e a definição-âncora; os parágrafos com o termo dão o vetor da consulta e a âncora de
+        # sentido da Decisions. Devolvem formas, vetores e decisões, nunca trechos a card, tela ou citação.
+        "semantic_query.py": {"occurrences_multi", "verbete_full"},
     },
     # 3. leitura de apoio: o entorno e o verbete inteiro de um trecho da canônica (sem trecho nem número novos)
     "apoio": {
@@ -48,6 +56,11 @@ CATEGORIES: dict[str, dict[str, set[str]]] = {
         "showcase.py": {"verbete_full"},
         "megacons.py": {"occurrences", "verbete_full"},
         "run_neology.py": {"verbete_full"},
+    },
+    # 4. consulta livre (emenda de 06/12/2026): a Busca Corpus, ferramenta à parte da pesquisa; mostra o que o
+    # usuário buscou, sem criar trecho da canônica, número [T#] nem base de card
+    "consulta livre": {
+        "routes_corpus.py": {"boolean_search", "occurrences"},
     },
 }
 

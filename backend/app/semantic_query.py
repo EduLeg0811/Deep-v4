@@ -34,6 +34,12 @@ ANCHOR_SNIPPETS_MAX = 2 # parágrafos literais usados como âncora textual quand
 ANCHOR_CHARS = 380
 
 
+def homonymous_verbete(term: str) -> dict[str, Any] | None:
+    """O verbete homônimo da Enciclopédia, lido pela Porteira (leitura da língua, ADR 0001, emenda de 06/12/2026):
+    dá candidatos a sinônimo e a definição-âncora do sentido; nunca vira trecho de card, tela ou citação."""
+    return ms.verbete_full(term)
+
+
 def _unit(vec: np.ndarray) -> np.ndarray | None:
     arr = np.asarray(vec, dtype=np.float32)
     norm = float(np.linalg.norm(arr))
