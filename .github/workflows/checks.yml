@@ -24,7 +24,7 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: python -m pip install -r requirements-dev.txt
-      - run: python -m ruff check app tests
+      - run: python -m ruff check app tests tools ../scripts
       - run: python -m pytest -q
 
   frontend:
