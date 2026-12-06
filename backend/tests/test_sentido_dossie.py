@@ -1,7 +1,6 @@
 """1.5.005 (memorial seção 7.31): os trechos pelos sinônimos e o artigo do termo no dossiê, sem rede."""
-import inspect
 
-from app import run_concept, run_multi, sentido
+from app import sentido
 
 
 def test_trecho_com_o_termo_vai_ao_nucleo_e_o_titulo_sobe_ao_corte():
@@ -95,5 +94,3 @@ def test_nota_dos_trechos_pelos_sinonimos():
     assert note.startswith("\n\nTRECHOS PELOS SINÔNIMOS NA BASE: «depuração» (T3, T10); «extração» (T2).")
     assert "não são contextos de uso" in note and "T11" not in note
     assert sentido.synonym_note("decantação", entries[:1], ["T1"]) == ""
-    assert 'sentido.synonym_note(term' in inspect.getsource(run_concept)
-    assert "self.concept_sense(" in inspect.getsource(run_multi)

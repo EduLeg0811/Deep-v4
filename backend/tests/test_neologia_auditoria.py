@@ -98,14 +98,11 @@ def test_sinonimologia_tira_o_pedaco_da_definicao(monkeypatch):
 
 def test_pedaco_da_definicao_lido_no_sentido():
     """1.4.228: a definição vem no sentido do card (o bloco antes da base), no formato da Fonte."""
-    import inspect
 
-    from app import run_concept
 
     sense = ("Fonte: [T2] Waldo Vieira · DAC\n\n**Definição.** Paracérebro: cérebro extrafísico do psicossoma tanto da "
              "consciência que esteja dessomada")
     assert synonyms.definition_piece("Paracérebro", "Cérebro do psicossoma", "[T9] outro trecho\n\n" + sense)
-    assert '(sense or "")' in inspect.getsource(run_concept.ConceptSteps.cards)
 
 
 # --- 1.4.228: Termos Associados sem nome nem narração (memorial seção 7.15, R1 a R3) -------------------------------
@@ -210,5 +207,3 @@ def test_grafo_descreve_e_agrupa_com_o_sentido(monkeypatch):
     system, user = users[0]
     assert "SENTIDO DE «paracérebro»" in user and "O vizinho é OUTRO conceito" in system
     assert nodes[0]["description"] == "" and nodes[1]["description"].startswith("Veículo extrafísico")
-    import inspect
-    assert "sense_block(term, sense)" in inspect.getsource(graph._assign_themes)

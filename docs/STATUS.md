@@ -20,7 +20,6 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 | 8 | P1 | `corpus_gate`: um módulo só lê o corpus, cada função com a sua categoria da ADR 0001 | teste: nenhum módulo fora dele chama as leituras do corpus |
 | 9 | P1 | Contrato tipado do resultado, com os tipos TS gerados | `types` do resultado gerados com teste de defasagem (padrão de `registro.gerado.ts`) |
 | 10 | P1 | Erros engolidos (catraca em `tests/test_ratchet_erros.py`: hoje 253 no app; 15 no caminho crítico) | `noqa: BLE001` ≤ 150 e 0 em `funnel`, `bases`, `bloco`, `blocos_run` e `conferencia`, com os tetos da catraca baixados |
-| 13 | P1 | Testes que leem o código-fonte em vez do comportamento | substituídos; o *golden* da Porteira falha (não pula) sem o Thesaurus |
 | 16 | P1 | Mudanças de padrão sem registro: `showcaseMode="independent"`, `comparisonTables=False`, `cardsBlocos=["nenhum"]` | confirmadas pelo dono e registradas no `PIPELINE.md` |
 | 18 | P2 | *Golden set* editorial anotado pelo dono | `benchmark.py replay` na CI contra ele |
 | 19 | P2 | Registro de prompts (id e versão) e modelos só no `config` | nenhum nome de modelo fora de `config.py` |
@@ -48,3 +47,4 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 | 7 | «Grupo taxonômico» e «base da conversa» no `CONTEXT.md`, código e prompts renomeados | Onda 2, parte 1 |
 | 11 | `prompts.py` (reexportação) removido: imports diretos de `prompts_common`, `prompts_cards` e `prompts_multi`; `proposition_pilot.py` saiu do app para `backend/tools/` (só `scripts/evolucao.py` o usa). `graphPrefetch` não é morto: um perfil dos Ajustes, o card Grafo e as rotas do grafo o leem | Onda 2, parte 2 |
 | 14 | Teste de `POST /api/research/{id}/inventario/tecnicas` (e a rota deixa de alimentar o TEC com o catálogo desligado) | Onda 2, parte 2 |
+| 13 | Testes que procuravam texto no código (`inspect.getsource`, contagem de linhas) trocados por testes de comportamento (`tests/test_fiacao_comportamento.py`, pesquisa offline com espiões); o *golden* da Porteira falha sem o Thesaurus. Ficam os guardiões que leem o código de propósito: ADR 0001, catraca de erros, defasagem do registro e contrato dos Ajustes | Onda 2, parte 3 |

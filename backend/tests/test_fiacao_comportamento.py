@@ -1,0 +1,125 @@
+"""Fiação do pipeline conferida pelo comportamento (docs/STATUS.md, item 13).
+
+Antes, testes procuravam texto no código-fonte (`inspect.getsource`): «run_concept chama radical.family_note»,
+«run_multi grava slot["sense"]». Aqui a pesquisa roda sem rede (o FakeMS de `test_pipeline_offline`) com espiões
+nessas funções, e o que se confere é o efeito: quem é chamado, com que termo, e o que chega ao resultado e aos pedidos.
+"""
+import pytest
+
+from app import neology, pipeline, radical, schema, sentido
+from tests.test_pipeline_offline import FakeMS, FormsMS, _run
+
+MULTI = "Paradireito e Cosmoética"
+
+
+class PromptMS(FakeMS):
+    """O FakeMS guardando o pedido inteiro (o sistema e o usuário) de cada chamada à IA."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.prompts: list[tuple[str, str]] = []
+
+    def llm(self, system, user, **k):
+        with self.lock:
+            self.prompts.append((system, user))
+        return super().llm(system, user, **k)
+
+
+@pytest.fixture
+def espioes(monkeypatch):
+    """Envolve as notas e o card do sentido: cada chamada fica registrada com o termo, e a função de verdade roda."""
+    calls: dict[str, list[str]] = {}
+
+    def espiar(mod, name):
+        real = getattr(mod, name)
+
+        def spy(*a, **k):
+            calls.setdefault(name, []).append(a[0] if a else "")
+            return real(*a, **k)
+
+        monkeypatch.setattr(mod, name, spy)
+
+    for mod, name in ((radical, "family_note"), (neology, "locutions_note"), (sentido, "synonym_note"),
+                      (sentido, "payload")):
+        espiar(mod, name)
+    return calls
+
+
+def test_o_sentido_da_pesquisa_unica_le_as_notas_da_base(tmp_path, monkeypatch, espioes):
+    job = _run(tmp_path, monkeypatch, FakeMS(), term="Proéxis", cardsBlocos=[])
+    assert job.status == "done", job.error
+    for name in ("family_note", "locutions_note", "synonym_note"):
+        assert espioes[name] == ["Proéxis"], name
+    assert len(espioes["payload"]) == 1
+    assert job.result["sense"] and "origins" in job.result["sense"]
+
+
+def test_cada_conceito_tem_o_sentido_pelo_mesmo_nucleo(tmp_path, monkeypatch, espioes):
+    job = _run(tmp_path, monkeypatch, FakeMS(), term=MULTI, multiMode="each", cardsBlocos=[])
+    assert job.status == "done", job.error
+    terms = [p["term"] for p in job.result["parts"]]
+    assert terms == ["Paradireito", "Cosmoética"]
+    for name in ("family_note", "locutions_note", "synonym_note"):
+        assert sorted(espioes[name]) == sorted(terms), name
+    assert all(p.get("sense") and "origins" in p["sense"] for p in job.result["parts"])
+
+
+def test_os_dois_escritores_gravam_as_mesmas_chaves_do_conceito(tmp_path, monkeypatch):
+    """Um conceito tem o mesmo formato no topo do resultado (um termo) e em `parts[i]` (vários conceitos)."""
+    contrato = set(schema.CHAVES_CONCEITO) - {"neologia", "aviso"}  # a Neologia (aba própria) e o aviso, à parte
+    um = _run(tmp_path, monkeypatch, FakeMS(), term="Proéxis", cardsBlocos=[]).result
+    varios = _run(tmp_path, monkeypatch, FakeMS(), term=MULTI, multiMode="each", cardsBlocos=[]).result
+    assert contrato <= set(um), sorted(contrato - set(um))
+    for part in varios["parts"]:
+        assert contrato <= set(part), (part["term"], sorted(contrato - set(part)))
+
+
+def test_a_sinonimologia_le_o_sentido_do_conceito(tmp_path, monkeypatch):
+    fake = PromptMS()
+    job = _run(tmp_path, monkeypatch, fake, term="Proéxis", cardsBlocos=[])
+    assert job.status == "done", job.error
+    sistemas = [s for s, u in fake.prompts if "listar TODOS os sinônimos" in u]  # o pedido da Sinonimologia
+    assert len(sistemas) == 1
+    # o sentido (o texto e as notas, como a de natureza) vai ao sistema; a nota dos sinônimos, não (ali eles são a tarefa)
+    assert "NATUREZA DO CONCEITO («Proéxis»)" in sistemas[0]
+    assert "TRECHOS PELOS SINÔNIMOS NA BASE:" not in sistemas[0]
+
+
+def test_os_parágrafos_das_formas_entram_nos_dois_caminhos(tmp_path, monkeypatch):
+    """A busca das formas do Thesaurus (`collect_source_extras`) serve à pesquisa única e a cada conceito."""
+    from app import run_lexical, run_multi
+
+    seen: list[str] = []
+    real = run_lexical.LexicalSteps.collect_source_extras
+
+    def spy(self, src, term, *a, **k):
+        seen.append(term)
+        return real(self, src, term, *a, **k)
+
+    monkeypatch.setattr(pipeline.ResearchRun, "collect_source_extras", spy)
+    monkeypatch.setattr(run_multi, "thesaurus_funnel_forms",
+                        lambda term, ids, *a: ["paradireitologia"] if term == "Paradireito" and not a else [])
+    monkeypatch.setattr(run_lexical, "thesaurus_funnel_forms",
+                        lambda term, ids, *a: ["paradireitologia"] if not a else [], raising=False)
+    job = _run(tmp_path, monkeypatch, FormsMS(), term=MULTI, multiMode="each", cardsBlocos=[])
+    assert job.status == "done", job.error
+    assert "Paradireito" in seen
+    seen.clear()
+    job = _run(tmp_path, monkeypatch, FormsMS(), term="Paradireito", cardsBlocos=[])
+    assert job.status == "done", job.error
+    assert seen and set(seen) == {"Paradireito"}
+
+
+def test_os_temas_do_grafo_leem_o_sentido(monkeypatch):
+    from app import graph, graph_ai
+
+    users = []
+
+    def llm(system, user, **k):
+        users.append(user)
+        return '{"temas": []}'
+
+    monkeypatch.setattr(graph.ms, "llm", llm)
+    graph_ai._assign_themes("paracérebro", [{"id": "n1", "label": "psicossoma"}], "m", "low",
+                            sense="Paracérebro: cérebro extrafísico.")
+    assert "SENTIDO DE «paracérebro»" in users[0] and "cérebro extrafísico" in users[0]

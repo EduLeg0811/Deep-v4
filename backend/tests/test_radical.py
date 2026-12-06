@@ -115,9 +115,7 @@ def test_porteira_recebe_a_familia_pelo_radical(monkeypatch):
 
 def test_nota_das_formas_da_familia_na_base(monkeypatch):
     """1.5.001 (memorial seção 7.23): os cards ficam sabendo que «decantar» é a mesma ideia; a prefixada, da família."""
-    import inspect
 
-    from app import run_concept, run_multi
 
     monkeypatch.setattr(family, "_known_words", lambda: {})
     entries = [{"item": {"form": "decantar", "layer": "familia"}}, {"item": {"form": "decantar", "layer": "familia"}},
@@ -127,22 +125,17 @@ def test_nota_das_formas_da_familia_na_base(monkeypatch):
     assert note.startswith("\n\nFORMAS DA MESMA FAMÍLIA NA BASE: «decantar» (2 parágrafos): a mesma ideia")
     assert "(1 parágrafo): da mesma família, com um prefixo" in note and "depuração" not in note
     assert radical.family_note("decantação", [{"item": {"form": "decantação"}}]) == ""
-    assert "radical.family_note(term, chosen)" in inspect.getsource(run_concept)
-    assert "self.concept_sense(" in inspect.getsource(run_multi)  # 1.6.006: o mesmo núcleo do sentido
 
 
 def test_sentido_vai_ao_card_da_canonica():
     """1.5.003: o Sentido que os cards leram, as notas e quem o lê, gravados para a aba Canônica."""
-    import inspect
 
-    from app import run_concept, run_multi, sentido
+    from app import sentido
 
     got = sentido.payload("A decantação…", ["corpus", "glossario"], [("irmas", ""), ("locucoes", "\n\nLOCUÇÕES…")])
     assert [o["label"] for o in got["origins"]] == ["dos parágrafos do corpus que definem o termo", "do glossário"]
     assert got["notes"] == [{"key": "locucoes", "label": "Locuções do termo", "text": "LOCUÇÕES…"}]
     assert {g["group"] for g in got["readers"]} == {"completo", "base", "nao"}
-    assert "card = sentido.payload(" in inspect.getsource(run_concept)
-    assert 'slot["sense"] = self.concept_sense(' in inspect.getsource(run_multi)
 
 
 def test_lemmas_prioritizes_same_prefix_for_prefixed_term():
@@ -188,9 +181,7 @@ def test_trecho_sem_a_forma_no_texto_nao_conta(monkeypatch):
 
 def test_nota_das_locucoes_do_termo_na_base():
     """1.5.002 (memorial seção 7.26): a definição de «decantação de saberes» não é a de «decantação»."""
-    import inspect
 
-    from app import run_concept, run_multi
 
     keyed = [("T1", "**Definologia**. A *decantação de saberes* é o ato ou efeito de depurar, extrair ou selecionar "
                     "informações úteis."),
@@ -204,8 +195,6 @@ def test_nota_das_locucoes_do_termo_na_base():
     assert "não o termo sozinho" in note
     assert neology.locutions_note("decantação", [("T5", "Evoluir é decantar o paracérebro.")]) == ""
     assert neology.locutions_note("decantação de saberes", keyed) == ""
-    assert "neology.locutions_note(term" in inspect.getsource(run_concept)
-    assert "self.concept_sense(" in inspect.getsource(run_multi)
 
 
 def test_prefixo_latino_opaco_exige_conferencia_de_sentido():

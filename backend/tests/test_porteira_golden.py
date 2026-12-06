@@ -19,13 +19,13 @@ def _offline_thesaurus(monkeypatch):
     monkeypatch.setattr(hyphen, "table", lambda th: {})
 
 
-def _skip_if_empty():
-    if not len(service.current()):
-        pytest.skip("Thesaurus local indisponível")
+def _exige_thesaurus():
+    """O Thesaurus (`data/thesaurus.json`) é versionado: vazio é defeito, não motivo para pular (STATUS, item 13)."""
+    assert len(service.current()), f"Thesaurus local vazio ou ausente: {service.THESAURUS_PATH}"
 
 
 def test_golden_locucoes_compostas_evitam_falsos_cognatos():
-    _skip_if_empty()
+    _exige_thesaurus()
 
     ci = family.build("Curso Intermissivo")
     assert ci["found"] is True
@@ -45,7 +45,7 @@ def test_golden_locucoes_compostas_evitam_falsos_cognatos():
 
 
 def test_golden_siglas_puras_resolvem_para_conceito_canonico():
-    _skip_if_empty()
+    _exige_thesaurus()
 
     for sigla, expected_head in [
         ("CI", "curso intermissivo"),
@@ -58,7 +58,7 @@ def test_golden_siglas_puras_resolvem_para_conceito_canonico():
 
 
 def test_golden_acronimos_exis_e_prefixo_des_em_assedio():
-    _skip_if_empty()
+    _exige_thesaurus()
 
     for term, expected_root in [("Proéxis", "proex"), ("Recéxis", "recex"), ("Ofiex", "ofiex")]:
         fam = family.build(term)
