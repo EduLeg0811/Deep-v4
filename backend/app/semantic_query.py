@@ -40,6 +40,12 @@ def homonymous_verbete(term: str) -> dict[str, Any] | None:
     return ms.verbete_full(term)
 
 
+def sinonimia_page(cursor: str = "") -> dict[str, Any]:
+    """Uma página dos parágrafos de **Sinonímia** do corpus, na ordem das obras, lida pela Porteira para candidatos a
+    sinônimo (leitura da língua, ADR 0001): devolve formas, nunca trecho de card, tela ou citação."""
+    return ms.occurrences_ordered("Sinonímia", [], [], page_size=200, cursor=cursor, timeout=12)
+
+
 def _unit(vec: np.ndarray) -> np.ndarray | None:
     arr = np.asarray(vec, dtype=np.float32)
     norm = float(np.linalg.norm(arr))

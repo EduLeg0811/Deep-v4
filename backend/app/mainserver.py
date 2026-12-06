@@ -448,13 +448,16 @@ def occurrences_forms(term: str, variants: list[str], page_size: int = 100, curs
 
 
 def occurrences_ordered(term: str, variants: list[str], source_ids: list[str], page_size: int = 1,
-                        ordering: str = "source_order") -> dict[str, Any]:
-    """Parágrafos com o termo ou as variantes, na ordem da obra (o primeiro é o mais antigo nela), e o total."""
+                        ordering: str = "source_order", cursor: str = "",
+                        timeout: float | None = None) -> dict[str, Any]:
+    """Parágrafos com o termo ou as variantes, na ordem da obra (o primeiro é o mais antigo nela), e o total.
+    `source_ids` vazio é o corpus inteiro; `cursor` pede a página seguinte (`nextCursor` da anterior)."""
     actual, div = _map_ec_sources(source_ids)
     payload = {"term": term, "variants": variants, "ordering": ordering, "pageSize": max(1, min(200, page_size)),
-               "sourceIds": actual}
+               "sourceIds": actual, "cursor": cursor}
     return _filter_ec_results(
-        _check(_session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT), f"busca léxica ordenada ({term})"),
+        _check(_session.post(_url("/api/lexical/occurrences"), json=payload, timeout=timeout or HTTP_TIMEOUT),
+               f"busca léxica ordenada ({term})"),
         div,
     )
 

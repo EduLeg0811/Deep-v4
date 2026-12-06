@@ -47,7 +47,7 @@ CATEGORIES: dict[str, dict[str, set[str]]] = {
         # o motor unificado da Porteira (06/12/2026): o verbete homônimo (homonymous_verbete, que rare.py usa) dá
         # candidatos a sinônimo e a definição-âncora; os parágrafos com o termo dão o vetor da consulta e a âncora de
         # sentido da Decisions. Devolvem formas, vetores e decisões, nunca trechos a card, tela ou citação.
-        "semantic_query.py": {"occurrences_multi", "verbete_full"},
+        "semantic_query.py": {"occurrences_multi", "verbete_full", "occurrences_ordered"},  # e o índice de Sinonímia
     },
     # 3. leitura de apoio: o entorno e o verbete inteiro de um trecho da canônica (sem trecho nem número novos)
     "apoio": {
@@ -117,3 +117,12 @@ def test_nenhum_modulo_em_duas_categorias():
 def test_o_cliente_de_contagens_so_nos_lugares_previstos():
     _, client = _calls()
     assert client <= CORPUS_CLIENT, f"contagem no corpus fora de contagens.py: {sorted(client - CORPUS_CLIENT)}"
+
+
+def test_ninguem_fala_com_o_mainserver_por_fora_do_cliente():
+    """As funções internas do cliente (`ms._session`, `ms._url`, `ms._check`) escapariam da lista acima."""
+    fora = sorted(f.relative_to(APP).as_posix() for f in APP.rglob("*.py") if f.name != "mainserver.py"
+                  for n in ast.walk(ast.parse(f.read_text(encoding="utf-8")))
+                  if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "ms"
+                  and n.attr in ("_session", "_url", "_check"))
+    assert not fora, f"chamada ao MainServer por fora do cliente: {fora}"

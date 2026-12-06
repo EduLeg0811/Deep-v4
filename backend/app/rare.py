@@ -283,16 +283,11 @@ def _sinonimia_rows() -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     cur = ""
     seen_cur: set[str] = set()
+    from .semantic_query import sinonimia_page
+
     try:
         for _ in range(16):
-            data = ms._check(
-                ms._session.post(
-                    ms._url("/api/lexical/occurrences"),
-                    json={"term": "Sinonímia", "sourceIds": [], "ordering": "source_order", "pageSize": 200, "cursor": cur},
-                    timeout=12,
-                ),
-                "índice de sinonímia",
-            )
+            data = sinonimia_page(cur)
             rs = data.get("results") or []
             for r in rs:
                 items.append({
