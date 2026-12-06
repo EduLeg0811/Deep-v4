@@ -43,11 +43,21 @@ export function ConceptBlock({ term, sources, cache, initialField, defaultOpen =
   const acepText = selectedAcep ? `${selectedAcep.rotulo}: ${selectedAcep.descricao}` : "";
   const effectiveSense = [acep !== null ? acepText : "", appliedSense].filter(Boolean).join(" — ") || undefined;
 
+  // um pedido novo do campo começa carregando: ajustado no render, quando a chave muda (não dentro do efeito)
+  const skipFetch = Boolean(initialField && !effectiveSense);
+  const fetchKey = JSON.stringify([term, ids, cache, models, effectiveSense, skipFetch]);
+  const [prevFetchKey, setPrevFetchKey] = useState(fetchKey);
+  if (prevFetchKey !== fetchKey) {
+    setPrevFetchKey(fetchKey);
+    if (!skipFetch) {
+      setLoading(true);
+      setFailed(false);
+    }
+  }
+
   useEffect(() => {
     if (initialField && !effectiveSense) return;
     let live = true;
-    setLoading(true);
-    setFailed(false);
     api.termField(term, ids ? ids.split(",") : [], cache, true, models, effectiveSense ? { sense: effectiveSense } : undefined)
       .then((r) => {
         if (!live) return;

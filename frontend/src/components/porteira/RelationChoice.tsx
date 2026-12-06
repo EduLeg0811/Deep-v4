@@ -2,7 +2,7 @@
  *  Separa claramente "o que foi identificado" (conceitos + contagens) de "como pesquisar" (caminhos enxutos),
  *  mantendo o fluxo em 1 tela e 1 clique, com ajuste fino opcional de variantes da raiz e sinônimos. */
 import { Check, ChevronDown, CornerDownLeft, GitMerge, Layers, Lightbulb, PenLine, SlidersHorizontal, Sparkles } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Cohesion, ConceptAnswer, MultiMode, QueryPlan, ResearchMode } from "../../lib/types";
 import { fmt } from "../../lib/text";
 import { PorteiraShell, type FieldAnswer } from "../FieldChoice";
@@ -157,14 +157,17 @@ export function RelationChoice({
 
   const defaultIdx = Math.max(0, options.findIndex((o) => o.recommended));
   const [selectedIdx, setSelectedIdx] = useState(defaultIdx);
+  // volta à opção recomendada quando ela ou o texto digitado mudam: ajustado no render, não num efeito
+  const resetKey = `${defaultIdx}|${typed}`;
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
+    setSelectedIdx(defaultIdx);
+  }
   const activeOpt = options[Math.min(selectedIdx, Math.max(0, options.length - 1))];
   const [scope, setScope] = useState<"campo" | "literal">("campo");
   const [tuneOpen, setTuneOpen] = useState(false);
   const customConceptsRef = useRef<ConceptAnswer[] | undefined>(undefined);
-
-  useEffect(() => {
-    setSelectedIdx(defaultIdx);
-  }, [defaultIdx, typed]);
 
   const runOption = (opt: PathOption, allSources = false, overrideConcepts?: ConceptAnswer[]) => {
     const chosenConcepts = overrideConcepts ?? customConceptsRef.current;

@@ -1,0 +1,5 @@
+# Checagens (pytest, ruff), além de requirements.txt. O TestClient do Starlette 1.x usa httpx2.
+-r requirements.txt
+pytest>=8.4,<9.0
+httpx2>=2.16,<3.0
+ruff==0.15.20

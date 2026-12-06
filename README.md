@@ -44,7 +44,7 @@ O backend **não reimplementa** nada que o MainServer já faz; usa:
   entrada, base canônica, os blocos da Compreensão, as abas, o Caderno e os Ajustes. É o documento
   de referência.
 - [`CONTEXT.md`](CONTEXT.md) — o vocabulário do projeto (base de entrada, canônica, temática, bloco, card…).
-- [`docs/adr/`](docs/adr/) — as decisões de arquitetura (0001 três bases; 0002 contrato dos cards; 0003 porteira e
+- [`docs/STATUS.md`](docs/STATUS.md) — as pendências vigentes, cada uma com o seu critério de pronto.- [`docs/adr/`](docs/adr/) — as decisões de arquitetura (0001 três bases; 0002 contrato dos cards; 0003 porteira e
   plano único; 0004 blocos, cards e arranjos; 0005 só os blocos).
 - [`docs/catalogo_blocos.md`](docs/catalogo_blocos.md) — o contrato de cada bloco da Compreensão.
 - [`docs/BASES_TEMATICAS.md`](docs/BASES_TEMATICAS.md) — a triagem dos blocos relacionais e das Relações
@@ -114,8 +114,9 @@ guarda as fontes selecionadas, a impressão digital do catálogo e os modelos ef
 
 Checagens: `cd backend; python -m pytest -q; python -m ruff check app tests` (com
 `DEEPRESEARCH_CHECK_REPORTS=1`, o teste de invariantes inclui as pesquisas locais em `reports/`) e
-`cd frontend; npm run check` (tipos, ESLint e Vitest). Os testes da API pedem `pytest` e `httpx2` (o cliente
-HTTP que o `TestClient` do Starlette 1.x usa).
+`cd frontend; npm run check` (tipos, ESLint e Vitest). As ferramentas das checagens estão em
+`backend/requirements-dev.txt` (`pytest`, `httpx2`, o cliente HTTP que o `TestClient` do Starlette 1.x usa, e `ruff`).
+A CI (`.github/workflows/checks.yml`) roda as mesmas checagens a cada push na `main` e em cada pull request.
 
 Antes de publicar uma versão, execute `cd backend; python -m pytest -q tests/test_editorial_replay.py`.
 O portão editorial também faz parte da suíte normal do backend. Ele reaplica a leitura, a seleção de fontes,
