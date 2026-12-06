@@ -10,7 +10,9 @@ tudo de novo) e as pesquisas são apagadas do histórico depois de copiadas (use
     python scripts/benchmark.py run p-todos --only Proéxis Cosmoética Holomemória --porteira todos
     python scripts/benchmark.py run p-triagem --only Proéxis Cosmoética Holomemória --porteira triagem
 
-O comando run usa o backend e o MainServer. O comando replay mede arquivos existentes, sem executar IA.
+    python scripts/benchmark.py golden benchmarks/r9-final/*.json   # confere contra o golden set do dono
+
+O comando run usa o backend e o MainServer. Os comandos replay e golden medem arquivos existentes, sem executar IA.
 """
 from __future__ import annotations
 
@@ -28,6 +30,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "benchmarks"
+GOLDEN = OUT / "golden.json"  # o golden set editorial, anotado pelo dono (STATUS, item 18)
 API = os.environ.get("DEEPRESEARCH_BENCH_API", "http://127.0.0.1:8020/api")  # outra instância do backend, se preciso
 # (termo, ajustes próprios): termos simples, uma expressão composta e uma consulta de dois conceitos
 TERMS: list[tuple[str, dict[str, Any]]] = [
@@ -239,6 +242,54 @@ def cmd_replay(label: str, files: list[Path], references: dict[str, Any]) -> Non
                                       encoding="utf-8")
 
 
+def passage_key(index_id: Any, row: Any) -> str | None:
+    """«ec/101»: a obra e o parágrafo de um trecho. Nos livros, «402:0-398» vira o parágrafo 402."""
+    if not index_id or row is None:
+        return None
+    if isinstance(row, float) and row.is_integer():
+        row = int(row)
+    return f"{index_id}/{str(row).split(':')[0]}"
+
+
+def golden_check(data: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+    """O que uma pesquisa gravada perdeu do golden set: trechos anotados fora da canônica e trechos não citados."""
+    result = data.get("result") or {}
+    canons = [c["canon"] for c in result.get("parts") or [result] if c.get("canon")]
+    if relation := (result.get("relation") or {}).get("canon"):
+        canons.append(relation)
+    canon = {passage_key(it.get("indexId"), it.get("row")) for c in canons for it in c.get("items") or []}
+    cited = {passage_key(c.get("indexId"), c.get("row")) for c in result.get("citations") or []}
+    lost_canon = [k for k in entry.get("naCanonica") or [] if k not in canon]
+    lost_cited = [k for k in entry.get("citados") or [] if k not in cited]
+    return {"term": data.get("term"), "faltamNaCanonica": lost_canon, "faltamCitados": lost_cited,
+            "perdas": len(lost_canon) + len(lost_cited)}
+
+
+def cmd_golden(files: list[Path], golden: dict[str, Any], tolerance: int | None = None) -> int:
+    """Confere pesquisas gravadas contra o golden set. Devolve 1 se algum termo anotado perde mais que a tolerância."""
+    tolerance = golden.get("tolerancia", 0) if tolerance is None else tolerance
+    terms = {t: e for t, e in (golden.get("termos") or {}).items() if e.get("anotado")}
+    if not terms:
+        print("Golden set sem termo anotado: nada a conferir (benchmarks/golden.json, «anotado»: true).")
+        return 0
+    failed, seen = False, set()
+    for path in files:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        entry = terms.get(data.get("term"))
+        if entry is None:
+            continue
+        seen.add(data.get("term"))
+        row = golden_check(data, entry)
+        bad = row["perdas"] > tolerance
+        failed |= bad
+        print(f"{'FALHA' if bad else 'ok   '} {row['term']}: {row['perdas']} perda(s)"
+              + (f" · fora da canônica {row['faltamNaCanonica']}" if row["faltamNaCanonica"] else "")
+              + (f" · não citados {row['faltamCitados']}" if row["faltamCitados"] else ""))
+    for term in sorted(terms.keys() - seen):
+        print(f"aviso {term}: anotado, mas sem pesquisa gravada entre os arquivos")
+    return 1 if failed else 0
+
+
 def cmd_calibrate(file: Path, minimum: float, margin: float, validation: Path | None = None) -> None:
     """Avalia rótulos humanos e distribuições já gravadas. Não exige servidor."""
     sys.path.insert(0, str(ROOT / "backend"))
@@ -301,6 +352,10 @@ def main() -> None:
     replay.add_argument("label")
     replay.add_argument("files", nargs="+", type=Path)
     replay.add_argument("--references", type=Path)
+    gold = sub.add_parser("golden", help="confere pesquisas gravadas contra o golden set anotado pelo dono")
+    gold.add_argument("files", nargs="+", type=Path)
+    gold.add_argument("--golden", type=Path, default=GOLDEN)
+    gold.add_argument("--tolerancia", type=int, help="perdas aceitas por termo (padrão: a do arquivo)")
     c = sub.add_parser("compare")
     c.add_argument("a")
     c.add_argument("b")
@@ -316,6 +371,8 @@ def main() -> None:
         cmd_run(args.label, args.keep, args.only, parse_overrides(args.overrides), args.porteira, references)
     elif args.cmd == "replay":
         cmd_replay(args.label, args.files, references)
+    elif args.cmd == "golden":
+        sys.exit(cmd_golden(args.files, json.loads(args.golden.read_text(encoding="utf-8")), args.tolerancia))
     elif args.cmd == "calibrate":
         cmd_calibrate(args.file, args.minimum, args.margin, args.validation)
     else:

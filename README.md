@@ -88,6 +88,12 @@ O benchmark permite comparar a triagem adaptativa com a avaliação integral usa
 e `adaptiveDecisions=false`. O comando `replay` opera inteiramente sobre arquivos já gravados. A métrica de
 apoio integral por afirmação requer um resultado com a nova conferência.
 
+**Golden set editorial.** [`benchmarks/golden.json`](benchmarks/golden.json) guarda, para cada termo do banco, os
+trechos que o dono julga indispensáveis: os que a canônica tem de conter (`naCanonica`) e os que os textos têm de
+citar (`citados`), cada um como `obra/parágrafo` (`ec/101`). Só os termos com `"anotado": true` entram na conferência.
+`python scripts/benchmark.py golden benchmarks/RODADA/*.json` confere pesquisas gravadas, sem IA, e sai com erro
+quando um termo perde mais trechos que a `tolerancia` do arquivo (ou `--tolerancia N`).
+
 Para calibração offline, `python scripts/benchmark.py calibrate anotacoes.json` compara limiares e margens por
 precisão, recall, aceites indevidos e abstenções. A entrada é uma lista de exemplos com `expected` e
 `probabilities`. Os rótulos válidos são `integral`, `parcial`, `contradicao` e `sem_evidencia`.

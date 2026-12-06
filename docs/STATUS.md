@@ -17,7 +17,7 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 | 1 | P0 | CI verde em `main` | `.github/workflows/checks.yml` verde em 5 pushes seguidos |
 | 2 | P0 | *Hook* `pre-push` com os mesmos portões da CI | `.githooks/pre-push` no repositório e `git config core.hooksPath .githooks` nas cópias de trabalho |
 | 5 | P0 | Padrão de commit adotado | regra em `CLAUDE.md`/`AGENTS.md` e os commits seguintes no formato `tipo(escopo): …` |
-| 18 | P2 | *Golden set* editorial anotado pelo dono | `benchmark.py replay` na CI contra ele |
+| 18 | P2 | *Golden set* editorial anotado pelo dono. Pronto: o arquivo [`benchmarks/golden.json`](../benchmarks/golden.json) com os 13 termos do banco e a conferência `benchmark.py golden`, com teste. Falta: o dono anotar os trechos de cada termo e a CI (item 1) rodar a conferência | termos anotados no `golden.json` e `benchmark.py golden` na CI contra eles |
 | 19 | P2 | Registro de prompts (id e versão) e modelos só no `config` | nenhum nome de modelo fora de `config.py` |
 | 20 | P2 | Contrato do MainServer | *fixture* dos campos lidos, conferida quando o servidor está no ar |
 | 21 | P2 | Fases 2 e 3 do [`PLANO_BASE_SEMANTICA.md`](PLANO_BASE_SEMANTICA.md) | mantidas ou descartadas pelo dono |

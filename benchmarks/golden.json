@@ -1,0 +1,91 @@
+{
+ "_leia": [
+  "Golden set editorial (STATUS, item 18): o que o dono julga que cada termo do banco precisa trazer.",
+  "Cada trecho é «obra/parágrafo», como «ec/101» (a obra é o indexId; nos livros, só o número do parágrafo).",
+  "naCanonica: trechos que a base canônica tem de conter. citados: trechos que os textos têm de citar como [T#].",
+  "Marque «anotado»: true quando o termo estiver pronto; termos não anotados ficam fora da conferência.",
+  "tolerancia: quantos trechos anotados um termo pode perder antes de a conferência falhar.",
+  "Conferir: python scripts/benchmark.py golden benchmarks/<rodada>/*.json"
+ ],
+ "tolerancia": 0,
+ "termos": {
+  "Paradireito": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Paracérebro": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Proéxis": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Tenepes": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Cosmoética": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Autopesquisa": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Holomemória": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Consciência": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Encapsulamento energético": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Personalidade antigargalo": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Recin e Reurbex": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Comunex de Paraprocedência": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  },
+  "Paradireito e Cosmoética": {
+   "anotado": false,
+   "naCanonica": [],
+   "citados": [],
+   "nota": ""
+  }
+ }
+}
