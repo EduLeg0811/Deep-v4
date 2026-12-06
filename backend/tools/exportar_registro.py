@@ -1,4 +1,5 @@
-"""Grava o registro dos cards para a tela (frontend/src/lib/registro.gerado.ts), a partir de app/cards.py.
+"""Grava os arquivos que a tela lê do backend: o registro dos cards (frontend/src/lib/registro.gerado.ts, de
+app/cards.py) e o contrato do resultado (frontend/src/lib/resultado.gerado.ts, de app/contrato.py).
 
 Uso (na pasta backend): python -m tools.exportar_registro
 """
@@ -6,9 +7,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app import cards
+from app import cards, contrato
 
 if __name__ == "__main__":
-    out = Path(__file__).resolve().parents[2] / cards.REGISTRO_TS
-    out.write_text(cards.registro_ts(), encoding="utf-8", newline="\n")
-    print(f"gravado: {out}")
+    raiz = Path(__file__).resolve().parents[2]
+    for destino, texto in ((cards.REGISTRO_TS, cards.registro_ts()), (contrato.RESULTADO_TS, contrato.resultado_ts())):
+        out = raiz / destino
+        out.write_text(texto, encoding="utf-8", newline="\n")
+        print(f"gravado: {out}")

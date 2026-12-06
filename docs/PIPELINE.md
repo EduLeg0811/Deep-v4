@@ -187,6 +187,11 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
   relação «A e B» não tem). Saiu da Canônica: é a lente montada antes dela (nota da léxica, seleção da semântica,
   repetidos) e lida depois pelos blocos, pela ficha e pela conferência. A lista de quem o lê é `sentido.READERS`.
 
+- **Contrato do resultado** (`contrato.py`): os tipos do `result` que o backend grava e a tela lê, em `TypedDict`.
+  É a fonte única: `python -m tools.exportar_registro` grava deles `frontend/src/lib/resultado.gerado.ts`, que
+  `lib/types.ts` reexporta; um teste falha se o arquivo ficar para trás, e outro roda a pesquisa offline (um termo,
+  «cada um» e relação) e falha com chave que o backend grave sem declarar, chave obrigatória ausente ou tipo trocado.
+
 - **Cards do registro** (`cards.py`): cada card declara aba, tipo, o que lê, a seleção, o executor, as conferências
   e o Ajuste, e (1.6.005) a apresentação: título, tom, ícone e o resumo do pedido. É a fonte única: a ordem dos cards
   de seção (`MODULOS`), os rótulos do Caderno e a tela saem dele. A tela lê `frontend/src/lib/registro.gerado.ts`,
