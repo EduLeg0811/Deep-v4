@@ -299,7 +299,7 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
 
 def sintetizar(run: "ResearchRun") -> None:
     """No fim da pesquisa (com `blocosNovos`): a síntese dos cards que a pedem, por conceito, em `result.sinteses`."""
-    if not bloco.on(run.st) or run.pool is None:
+    if run.pool is None:
         return
     todos = run.r.get("blocos") or {}
     jobs = [(term, c) for term in todos for c in CARDS if c.sintese]

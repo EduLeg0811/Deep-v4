@@ -93,7 +93,7 @@ export const REGISTRO: CardRegistro[] = [
     "ajuste": null,
     "tom": null,
     "icone": null,
-    "resumo": "O diretor (IA) lê a consulta e a tabela de regras e decide o que cada aba estuda: os termos, o objetivo, as perguntas e as lentes dos blocos."
+    "resumo": "O Orquestrador (IA) lê a consulta e a tabela de regras e decide o que cada aba estuda: os termos, o objetivo, as perguntas e as lentes dos blocos."
   },
   {
     "key": "definologia",

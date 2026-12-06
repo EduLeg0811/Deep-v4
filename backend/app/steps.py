@@ -302,7 +302,7 @@ def _cache_mode(st: dict[str, Any]) -> str:
     return "use" if st.get("llmCache", DEFAULTS["llmCache"]) else "refresh"
 
 
-NO_EVIDENCE_NOTE = ("Sem evidência no corpus para esta seção: como o dossiê, ela não foi redigida "
+NO_EVIDENCE_NOTE = ("Sem evidência no corpus para esta seção: ela não foi redigida "
                     "para não inventar.")
 
 

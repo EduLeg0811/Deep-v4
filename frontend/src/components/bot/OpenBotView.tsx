@@ -256,7 +256,7 @@ export function OpenBotView({
       setStatus("");
       abortRef.current = null;
     }
-  }, [input, busy, ensureSession, style, botSettings.model, botSettings.effort, onSessionChange, compareOpen, runCompare]);
+  }, [input, busy, ensureSession, style, botSettings.model, botSettings.effort, botSettings.candidateBudget, botSettings.lexLimit, botSettings.minRelevance, botSettings.resultLimit, botSettings.semLimit, onSessionChange, compareOpen, runCompare]);
 
   // Se o usuário digitou direto no Composer da Home em modo BOT, envia automaticamente ao abrir (seguro com StrictMode)
   useEffect(() => {

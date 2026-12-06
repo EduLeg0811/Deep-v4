@@ -132,7 +132,7 @@ function makeAuditInner(x: AuditInput): (key: string) => CardAudit | null {
       }
       case "orquestracao":
         return { base: "A leitura da consulta pela Porteira (tipo, conceitos, foco) e a tabela de regras de cada aba.",
-          selection: [rAll.orchestration?.fonte === "diretor" ? "o diretor de IA detalhou a tabela" : "valeu a tabela de regras (sem o diretor)"],
+          selection: [rAll.orchestration?.fonte === "diretor" ? "o Orquestrador (IA) detalhou a tabela" : "valeu a tabela de regras (sem a IA)"],
           prompt: PROMPT_SUMMARY.orquestracao, steps: ["orquestrador"], part: "", ms: rAll.orchestration?.ms ?? null, settings: ["llmCache"] };
       case "termos":
         return { base: "A leitura da consulta (Porteira) e o Thesaurus: o termo, as formas que entram na busca e as do funil.",

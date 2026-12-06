@@ -291,7 +291,7 @@ export function CorpusClustersView({ sources, onBack }: { sources: SourceOption[
               <div className="space-y-2.5">
                 <ToggleRow
                   label="Usar continuidade nas pesquisas"
-                  hint="Une parágrafos vizinhos vinculados ao avaliar notas na Decisions API e ao citar no Dossiê/Cards (mantém a Busca léxica limpa)."
+                  hint="Une parágrafos vizinhos vinculados ao avaliar notas na Decisions API e ao citar nos cards (mantém a Busca léxica limpa)."
                   checked={cfg.enabled}
                   onChange={(v) => patch({ enabled: v })}
                 />

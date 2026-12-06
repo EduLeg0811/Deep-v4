@@ -51,7 +51,7 @@ export function EditorialReport({ chatId, index, message }: {
             </select>
           </label>
           <label className="block">
-            Passagem alternativa (opcional)
+            Trecho alternativo (opcional)
             <textarea className="mt-1 block w-full rounded border border-line bg-paper p-1.5" rows={2} maxLength={4000}
               value={alternative} disabled={busy} onChange={(e) => setAlternative(e.target.value)} />
           </label>

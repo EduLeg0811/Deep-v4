@@ -93,8 +93,8 @@ def test_word_traz_a_organizacao(tmp_path, monkeypatch):
     job = _run(tmp_path, monkeypatch, DirectorMS(REPLY), term="Recin", queryPlan=AREA)
     texts = [p.text for p in docx.Document(str(tmp_path / job.id / job.result["docx"])).paragraphs]
     i = texts.index("Como a Pesquisa foi Organizada")
-    assert any(t.startswith("Diretor de IA (gpt-6.1-terra)") for t in texts[i:i + 3])
-    assert any(t.startswith("Busca semântica: recin como mudança psicológica íntima (diretor)") for t in texts[i:i + 20])
+    assert any(t.startswith("Orquestrador (IA, gpt-6.1-terra)") for t in texts[i:i + 3])
+    assert any(t.startswith("Busca semântica: recin como mudança psicológica íntima (IA)") for t in texts[i:i + 20])
 
 
 def test_perguntas_e_lentes_do_diretor(monkeypatch):

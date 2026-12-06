@@ -560,7 +560,7 @@ export function CanonView({ canon: canonIn, modules, relacao, llm, running, re }
           repetidos (também a mesma ideia com outra redação), até {canon.max} trechos, com um mínimo por obra e por aspecto. O verbete e as definições literais do glossário
           entram fixos, primeiro; depois, as fórmulas curtas «{canon.term}: …», com qualquer nota (a escala pune a
           brevidade). {thematic
-            ? "Depois, a triagem das bases temáticas: cada card (Desambiguação, Parafatos, Casuística…) faz a sua pergunta a todos os trechos da base, e a IA dá a cada um uma nota de 0 a 10. A base temática do card são os fixos mais os trechos no corte dele ou acima, até o teto; se faltarem trechos para o mínimo, entram os logo abaixo do corte. O Dossiê lê a base canônica geral (ver «O que cada card leu»)."
+            ? "Depois, a triagem das bases temáticas: cada card (Desambiguação, Parafatos, Casuística…) faz a sua pergunta a todos os trechos da base, e a IA dá a cada um uma nota de 0 a 10. A base temática do card são os fixos mais os trechos no corte dele ou acima, até o teto; se faltarem trechos para o mínimo, entram os logo abaixo do corte. A Síntese lê a base canônica geral (ver «O que cada card leu»)."
             : "Sem a triagem das bases temáticas, todos os cards sobre o conceito leram esta mesma base."}</>}
         </InfoTip>}>
         <FlowDiagram titles={["Base de entrada", "Avaliação", "Destino", "Quem lê"]}

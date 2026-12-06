@@ -43,11 +43,6 @@ _REL_TIPOS = (("parte de", "parte de"), ("inclui", "inclui"), ("hiperônimo", "h
               ("causa", "causa"), ("efeito", "efeito"))
 
 
-def on(st: dict[str, Any]) -> bool:  # noqa: ARG001
-    """A ficha e os blocos saem sempre (1.6.000)."""
-    return True
-
-
 def _ranks(xs: list[float]) -> list[float]:
     order = sorted(range(len(xs)), key=lambda i: xs[i])
     r = [0.0] * len(xs)

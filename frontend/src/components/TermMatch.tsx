@@ -145,7 +145,7 @@ export function TermMatch({
                 <Loader2 size={15} className="animate-spin" />
                 {ai ? "Procurando equivalentes no corpus…" : "Conferindo as variações…"}
               </div>
-              {ai && <p className="text-[12px] leading-snug text-muted">A IA lê o acervo e cada sugestão é contada nas obras. Pode levar de 5 a 30 segundos.</p>}
+              {ai && <p className="text-[12px] leading-snug text-muted">A IA lê o corpus e cada sugestão é contada nas obras. Pode levar de 5 a 30 segundos.</p>}
             </div>
           )}
           {typedCard}

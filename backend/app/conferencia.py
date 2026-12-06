@@ -401,9 +401,7 @@ def textos(run: Any) -> dict[str, str]:
 
 def rodar(run: Any) -> None:
     """No fim da pesquisa (com os blocos novos): a conferência de cada conceito em `result.conferencia`."""
-    from . import bloco
-
-    if not bloco.on(run.st) or not run.st.get("blocosConferencia", True):  # Ajustes › Redação › Conferência
+    if not run.st.get("blocosConferencia", True):  # Ajustes › Redação › Conferência
         return
     todos = run.r.get("blocos") or {}
     texts = textos(run)

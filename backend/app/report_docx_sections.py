@@ -254,16 +254,16 @@ def orchestration_lines(orch: dict[str, Any]) -> list[tuple[str, str, str]]:
                 or ", ".join(t.get("prioridades") or []) or "")
         scope = t.get("escopo") or ""
         line = f"{scope}: {what}" if scope and what else scope or what
-        out.append((ORCH_LABELS[key], line + (" (diretor)" if t.get("origem") == "diretor" else ""), t.get("porque") or ""))
+        out.append((ORCH_LABELS[key], line + (" (IA)" if t.get("origem") == "diretor" else ""), t.get("porque") or ""))
     return out
 
 
 def _orchestration_block(rep: Report, orch: dict[str, Any]) -> None:
-    """O card «Como a pesquisa foi organizada»: o que cada aba estudou, e se foi o diretor de IA ou a tabela."""
+    """O card «Como a pesquisa foi organizada»: o que cada aba estudou, e se foi a leitura da IA ou a tabela."""
     rep.heading("Como a Pesquisa foi Organizada", 2)
     rep.blank()
     p = rep.par()
-    src = (f"Diretor de IA ({orch.get('modelo') or 'gpt-6.1-sol'}) sobre a tabela de regras" if orch.get("fonte") == "diretor"
+    src = (f"Orquestrador (IA, {orch.get('modelo') or 'gpt-6.1-sol'}) sobre a tabela de regras" if orch.get("fonte") == "diretor"
            else "Tabela de regras do orquestrador")
     rep.run(p, src + (f" — {orch['erro']}" if orch.get("erro") else "") + ".", italic=True, size=SMALL, color=GRAY)
     for label, what, why in orchestration_lines(orch):
@@ -324,7 +324,7 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
 
     orch = res.get("orchestration") or {}
     if orch.get("tipo") not in (None, "conceito"):  # o que cada aba estudou, quando a leitura da consulta muda algo
-        add("orquestracao", "Como a Pesquisa foi Organizada", "geral", "diretor de IA" if orch.get("fonte") == "diretor" else "tabela")
+        add("orquestracao", "Como a Pesquisa foi Organizada", "geral", "Orquestrador (IA)" if orch.get("fonte") == "diretor" else "tabela")
     if multi.get("parts"):
         panorama()
         if multi.get("mode") == "each":

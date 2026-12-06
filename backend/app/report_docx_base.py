@@ -61,7 +61,7 @@ SOLO_TABS = {"lexica", "expandida", "semantica", "citados", "verbetes", "pensata
 NEO_MODULES = tuple(k for k in MODULOS if CARDS[k].aba == "neo" and CARDS[k].le == "tematica")
 INTER_MODULES = tuple(k for k in MODULOS if CARDS[k].aba == "interrelacoes")
 STEP_LABELS = {
-    "dossie": "Dossiê", "associados": "Termos Associados", "neologia": "Neologia (etimologia)", "relacao": "Relação entre os conceitos",
+    "dossie": "Síntese (antiga)", "associados": "Termos Associados", "neologia": "Neologia (etimologia)", "relacao": "Relação entre os conceitos",
     "tabelas": "Tabelas comparativas", "semantica": "Busca semântica (expansão)", "outros": "Outras chamadas",
     "decisoes": "Decisions API (notas e conferências)", "grafo": "Grafo relacional",
     "ficha": "Ficha do trecho (blocos)", "blocos": "Blocos (lotes)", "sintese": "Síntese dos cards", "revisao": "Revisão",

@@ -60,7 +60,7 @@ export const SETTING_LABELS: Partial<Record<keyof Settings, string>> = {
   aiPool: "Base de entrada: trechos por obra",
   aiTotal: "Base de entrada: teto somadas as obras",
   comparisonTables: "Tabelas comparativas",
-  orchestratorReview: "Revisão do Orquestrador",
+  orchestratorReview: "Conferência antiga (até a 1.6.000)",
   compItems: "Itens por lista",
   model: "Modelo das seções",
   effort: "Esforço das seções",

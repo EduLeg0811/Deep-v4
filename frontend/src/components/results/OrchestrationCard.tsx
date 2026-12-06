@@ -13,14 +13,14 @@ const BLOCKS: Record<string, string> = {
   especialidades: "Especialidades",
 };
 
-/** Visão geral: o que cada aba estudou, segundo o orquestrador (a tabela de regras e, por cima, o diretor de IA). */
+/** Visão geral: o que cada aba estudou, segundo o Orquestrador (a tabela de regras e, por cima, a leitura da IA). */
 export function OrchestrationCard({ orch }: { orch: Orchestration }) {
   const ai = orch.fonte === "diretor";
   const secs = ai && orch.ms ? ` · ${(orch.ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s` : "";
   return (
     <ToneCard tone="indigo" title="Como a pesquisa foi organizada" icon={<Workflow size={14} />} audit="orquestracao"
-      aside={<span className="text-xs text-muted">{ai ? `Diretor de IA · ${orch.modelo ?? "gpt-6.1-sol"}` : "Tabela de regras"}{secs}</span>}>
-      {orch.erro && <p className="mb-2 text-[12.5px] text-muted">Sem o diretor ({orch.erro}): valeu a tabela de regras.</p>}
+      aside={<span className="text-xs text-muted">{ai ? `Orquestrador (IA) · ${orch.modelo ?? "gpt-6.1-sol"}` : "Tabela de regras"}{secs}</span>}>
+      {orch.erro && <p className="mb-2 text-[12.5px] text-muted">Sem a leitura da IA ({orch.erro}): valeu a tabela de regras.</p>}
       <dl className="grid gap-x-4 gap-y-2.5 text-[13px] sm:grid-cols-[10rem_1fr]">
         {TABS.map(([key, label]) => {
           const t = orch.abas[key];

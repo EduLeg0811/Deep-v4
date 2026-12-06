@@ -170,7 +170,7 @@ function SourceChips({ research, allSources }: { research: Research; allSources:
     return <p className="text-[12px] text-muted">Nenhuma obra selecionada nesta pesquisa.</p>;
   }
   const ids = picked.length ? picked : allSources.map((s) => s.indexId);
-  if (!ids.length) return <p className="text-[12px] text-muted">Todas as obras do acervo.</p>;
+  if (!ids.length) return <p className="text-[12px] text-muted">Todas as obras do corpus.</p>;
   const label = (id: string) => allSources.find((s) => s.indexId === id)?.label ?? id.toUpperCase();
   const visible = showAll || ids.length <= COLLAPSE_SOURCES_AT ? ids : ids.slice(0, COLLAPSE_SOURCES_AT);
   return (

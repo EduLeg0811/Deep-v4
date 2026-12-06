@@ -411,7 +411,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
                 log.warning("Orquestrador sem resposta a tempo; segue a tabela", exc_info=True)
         if self.orch_fallback is None:
             self.orch_fallback = orchestrator.table(self.plan, self.term, self.parts or [])
-            self.orch_fallback["erro"] = "o diretor não respondeu a tempo"
+            self.orch_fallback["erro"] = "a IA do Orquestrador não respondeu a tempo"
             self.r["orchestration"] = self.orch_fallback
         return self.orch_fallback
 

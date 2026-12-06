@@ -62,11 +62,6 @@ _NOMEADOS = {
 }
 
 
-def on(st: dict[str, Any]) -> bool:  # noqa: ARG001 — mantido para quem pergunta
-    """Os blocos saem sempre (1.6.000, ADR 0005)."""
-    return True
-
-
 def _cap(s: Any) -> str:
     s = str(s or "").strip().rstrip(":")
     return s[:1].upper() + s[1:]

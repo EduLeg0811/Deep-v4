@@ -17,7 +17,7 @@ const lidos = (n: number) => `${fmt(n)} ${n === 1 ? "lido" : "lidos"}`;
 const secs = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s` : `${(ms / 1000).toFixed(1).replace(".", ",")} s`);
 
 const STEP_LABELS: Record<string, string> = {
-  dossie: "Dossiê", associados: "Termos Associados", neologia: "Neologia (etimologia)", relacao: "Relação entre os conceitos",
+  dossie: "Síntese (antiga)", associados: "Termos Associados", neologia: "Neologia (etimologia)", relacao: "Relação entre os conceitos",
   tabelas: "Tabelas comparativas", semantica: "Busca semântica (expansão)", outros: "Outras chamadas",
   decisoes: "Decisions API", decisoesTardias: "Decisions API · respostas tardias", grafo: "Grafo relacional",
   responsesConciliadas: "Responses · consumo adicional", decisoesConciliadas: "Decisions · consumo adicional",
@@ -242,7 +242,7 @@ export function ReportView({ research, result, prices }: { research: Research; r
                 { label: "Na base canônica", value: reading.canon, tone: "lav", note: "Lidos por todos os cards sobre o conceito" },
               ]} />
               <div className="mt-4 flex flex-wrap gap-2 text-[12px]">
-                {!!cited && <Chip tone="sage">{fmt(cited)} trechos citados no dossiê e nas seções</Chip>}
+                {!!cited && <Chip tone="sage">{fmt(cited)} trechos citados na síntese e nas seções</Chip>}
                 {!!weak && <Chip tone="rose">{fmt(weak)} {weak === 1 ? "citação retirada" : "citações retiradas"} por falta de apoio</Chip>}
                 {!!extra?.thesaurusExtra && <Chip tone="indigo">{fmt(extra.thesaurusExtra)} trechos via Thesaurus · {lidos(extra.thesaurusExtraRead ?? 0)}</Chip>}
                 {!!extra?.beyondTop && <Chip tone="amber">{fmt(extra.beyondTop)} além do topo · {lidos(extra.beyondTopRead ?? 0)}</Chip>}
