@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, HTTPException, Path
 from pydantic import BaseModel, Field
 
-from . import mainserver as ms, pipeline, schema
+from . import config, mainserver as ms, pipeline, schema
 from .config import REPORTS_DIR
 from .mainserver import cache_decisions as _decisions_cache
 
@@ -64,9 +64,10 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
                 save_revision(job_id, data, expected=revision)
                 if data["result"].get("docx"):
                     (_reports_dir() / job_id / docx_stale_name).touch()
-        from .tec import ingest_after_done as _ingest_tec
+        if config.TEC_ENABLED:  # ADR 0007: o catálogo TEC é opcional
+            from .tec import ingest_after_done as _ingest_tec
 
-        _ingest_tec(job_id)
+            _ingest_tec(job_id)
         return {"inventory": inventory, "citations": citations}
 
     @router.get("/api/research/{job_id}/comparar/{other_id}")

@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from . import evidence, mainserver as ms
 from .citations import CITE_RE, ids_in, normalize_cite_punctuation, verify
-from .prompts import relacao_blocos, relacao_definition
+from .prompts_multi import relacao_blocos, relacao_definition
 from .prompts_multi import RELACAO_BLOCOS, _first_sentence
 from .thesaurus.text import is_stopword
 from .textutil import norm, plain

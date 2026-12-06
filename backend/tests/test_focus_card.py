@@ -2,7 +2,7 @@
 import json
 
 from app import interpret
-from app.prompts import FOCO_SCHEMA
+from app.prompts_multi import FOCO_SCHEMA
 from app.run_focus import render_focus
 
 from .test_pipeline_offline import FakeMS, _run

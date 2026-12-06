@@ -43,7 +43,7 @@ def test_triagem_vale_a_maior_nota_e_falha_devolve_none(monkeypatch, tematicas_d
 
 def test_registro_cobre_todos_os_cards():
     from app import cards
-    from app.prompts import MODULE_ORDER, MODULES
+    from app.prompts_cards import MODULE_ORDER, MODULES
 
     produz = [k for k in MODULE_ORDER if k in cards.CARDS]  # a ordem lista também os que saíram (pesquisas antigas)
     assert set(produz) <= set(tematica.CARDS)

@@ -109,7 +109,7 @@ def test_recover_interrupted_jobs_e_telemetria(tmp_path, monkeypatch):
 
 
 def test_artigo_das_definicoes_respeita_o_genero():
-    from app import prompts
+    from app import prompts_common
 
-    assert prompts.fix_article("O *decantação* é o processo depurador.", "decantação").startswith("A *decantação*")
-    assert prompts.fix_article("A *paracérebro* é o cérebro extrafísico.", "paracérebro").startswith("O *paracérebro*")
+    assert prompts_common.fix_article("O *decantação* é o processo depurador.", "decantação").startswith("A *decantação*")
+    assert prompts_common.fix_article("A *paracérebro* é o cérebro extrafísico.", "paracérebro").startswith("O *paracérebro*")

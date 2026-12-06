@@ -1,6 +1,7 @@
 """Auditoria de 03/11: especialidade principal, Sinonimologia conferida, Relações Interdisciplinares e epígrafes."""
 from app import synonyms
-from app.prompts import JSON_CARDS, specialty_line
+from app.prompts_common import specialty_line
+from app.prompts_cards import JSON_CARDS
 from app.steps import main_specialty
 
 
@@ -180,11 +181,11 @@ def test_card_de_conteudo_vazio_leva_aviso():
 def test_lote_c_uma_persona_e_limpeza():
     """1.4.216 (auditoria dos prompts, achados 6 a 8): o card do conceito começa pela tarefa (a persona é a da base);
     sem a chave "rag" sem uso; a Etimologia conscienciológica só cita data quando a formação precisa."""
-    from app import neology, prompts
+    from app import neology, prompts_cards
 
-    for key, spec in prompts.MODULES.items():
+    for key, spec in prompts_cards.MODULES.items():
         assert "rag" not in spec
         if spec.get("cite"):
             assert not str(spec["system"]).startswith("Você é"), key
-    assert prompts.MODULES["cognatos"]["markdown"].count("Formato de saída") == 1
+    assert prompts_cards.MODULES["cognatos"]["markdown"].count("Formato de saída") == 1
     assert "cautela" not in neology.ETYM_SYSTEM and "não narre a trajetória" in neology.ETYM_SYSTEM

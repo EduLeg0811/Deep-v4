@@ -363,7 +363,7 @@ def test_specialty_form_consistente_para_especialista_feminino_e_masculino(monke
 
 
 def test_cognatos_sem_forcar_e_com_foco():
-    from app.prompts import JSON_CARDS, MODULES, _cognatos_md, cognatos_focus
+    from app.prompts_cards import JSON_CARDS, MODULES, _cognatos_md, cognatos_focus
 
     sys_prompt = str(MODULES["cognatos"]["system"])
     fields_prompt = str(JSON_CARDS["cognatos"]["fields"])

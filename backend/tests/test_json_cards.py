@@ -3,7 +3,8 @@ os itens da Sistematização). A IA preenche os campos; o código monta o Markdo
 import json
 
 from app import mainserver as ms
-from app.prompts import JSON_CARDS, blocos_markdown, module_task, relacao_blocos
+from app.prompts_cards import JSON_CARDS, module_task
+from app.prompts_multi import blocos_markdown, relacao_blocos
 from app.steps import _module_payload
 
 
@@ -55,7 +56,7 @@ def test_relacao_em_blocos_a_partir_do_json():
 
 
 def test_relacao_abre_com_a_definicao():
-    from app.prompts import RELACAO_SCHEMA, relacao_definition
+    from app.prompts_multi import RELACAO_SCHEMA, relacao_definition
     assert RELACAO_SCHEMA["required"][0] == "definologia"
     d = relacao_definition({"definologia": {"relacao": "a interação recin–recéxis é o encadeamento [T7]",
                                             "conceitos": [{"conceito": "**Recin**", "texto": "a reciclagem íntima [T9]"},

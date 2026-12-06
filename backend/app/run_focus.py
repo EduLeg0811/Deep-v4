@@ -12,7 +12,8 @@ from . import bloco, cards as cards_mod, evidence
 from . import mainserver as ms
 from .catalogo import POR_ID
 from .citations import CITE_RE, ids_in, normalize_cite_punctuation
-from .prompts import FOCO_SCHEMA, FOCO_SYSTEM, foco_user, plan_focus, with_citations
+from .prompts_common import with_citations
+from .prompts_multi import FOCO_SCHEMA, FOCO_SYSTEM, foco_user, plan_focus
 from .run_common import FOCUS_KINDS, log
 from .steps import _cache_mode, Cancelled, card_model
 from .textutil import norm, plain, term_regexes

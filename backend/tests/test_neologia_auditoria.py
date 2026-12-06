@@ -1,7 +1,7 @@
 """1.4.226: as correções da auditoria da aba Neologia («Paracérebro», memorial seção 7.11), sem rede."""
 from app import neology, synonyms
 from app.associations import SYSTEM as ASSOC_SYSTEM
-from app.prompts import MODULES
+from app.prompts_cards import MODULES
 
 
 def test_termos_associados_nao_fazem_sinonimia():
@@ -150,7 +150,7 @@ def test_associados_conferem_nome_e_narracao(monkeypatch):
 def test_tesauro_aponta_o_trecho_confirma(monkeypatch):
     """1.4.229 (memorial seção 7.17, decisão do usuário): o equivalente do tesauro só fica se um trecho da base usar a
     forma inteira; o registrado sem trecho sai sem a pergunta."""
-    from app.prompts import MODULES
+    from app.prompts_cards import MODULES
 
     base = ("[T1] **Definição.** O paracérebro é o cérebro extrafísico do psicossoma da consciência. "
             "[T3] **Definição.** Paracérebro: cérebro extrafísico do psicossoma tanto da consciência")

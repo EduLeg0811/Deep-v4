@@ -116,3 +116,65 @@ def test_comparar_pede_duas_pesquisas_concluidas(client, monkeypatch):
     monkeypatch.setattr(pipeline, "load_saved", lambda _id: {"status": "done"} if _id == JOB else None)
     assert client.get(f"/api/research/{JOB}/comparar/{OTHER}").status_code == 404
     assert client.get(f"/api/research/{JOB}/comparar/nao-e-id").status_code == 422
+
+
+def _inventario(monkeypatch, *, tec_enabled):
+    """A rota do inventário com a pesquisa, o serviço e a gravação simulados; devolve o que cada um recebeu."""
+    from app import config, inventario, tec
+
+    seen = {"saved": [], "ingest": []}
+    data = {"id": JOB, "term": "recin", "status": "done", "revision": 3, "settings": {},
+            "result": {"schema": main.schema.VERSAO}, "caderno": {"sections": ["visao"]}}
+    monkeypatch.setattr(pipeline, "read_snapshot", lambda _id: data if _id == JOB else None)
+
+    class Store:
+        def save(self, job_id, payload, expected=None):
+            seen["saved"].append((job_id, expected, list(payload["caderno"]["sections"])))
+
+    monkeypatch.setattr(pipeline, "research_store", lambda: Store())
+
+    def advance(d, term, *, tec, restart, scope):
+        seen.update(term=term, tec=tec, restart=restart, scope=scope)
+        return {"itens": []}, [{"id": "T1"}]
+
+    monkeypatch.setattr(inventario, "advance", advance)
+    monkeypatch.setattr(config, "TEC_ENABLED", tec_enabled)
+    monkeypatch.setattr(tec, "ingest_after_done", lambda job_id: seen["ingest"].append(job_id))
+    return seen
+
+
+def test_inventario_de_tecnicas_avanca_e_grava_a_secao_do_caderno(client, monkeypatch):
+    seen = _inventario(monkeypatch, tec_enabled=True)
+    url = f"/api/research/{JOB}/inventario/tecnicas"
+    got = client.post(url, json={"term": "recin", "tec": True, "scope": "canon"}).json()
+    assert got == {"inventory": {"itens": []}, "citations": [{"id": "T1"}]}
+    assert (seen["term"], seen["tec"], seen["restart"], seen["scope"]) == ("recin", True, False, "canon")
+    assert seen["saved"] == [(JOB, 3, ["visao", "inventario:tecnicas@recin"])]
+    assert seen["ingest"] == [JOB]
+
+
+def test_inventario_de_tecnicas_sem_catalogo_tec_nao_o_alimenta(client, monkeypatch):
+    seen = _inventario(monkeypatch, tec_enabled=False)
+    assert client.post(f"/api/research/{JOB}/inventario/tecnicas", json={"term": "recin"}).status_code == 200
+    assert seen["ingest"] == []
+
+
+def test_inventario_de_tecnicas_valida_a_entrada(client, monkeypatch):
+    _inventario(monkeypatch, tec_enabled=False)
+    url = f"/api/research/{JOB}/inventario/tecnicas"
+    assert client.post(url, json={"term": "outro"}).status_code == 400
+    assert client.post(url, json={"term": "recin", "scope": "tudo"}).status_code == 422
+    assert client.post(f"/api/research/{OTHER}/inventario/tecnicas", json={"term": "recin"}).status_code == 404
+
+
+def test_inventario_de_tecnicas_em_conflito_de_identidade_e_409(client, monkeypatch):
+    from app import inventario
+
+    _inventario(monkeypatch, tec_enabled=False)
+
+    def conflito(*_a, **_k):
+        raise inventario.InventoryIdentityConflict("acepção mudou", {"campo": "acepcao"})
+
+    monkeypatch.setattr(inventario, "advance", conflito)
+    r = client.post(f"/api/research/{JOB}/inventario/tecnicas", json={"term": "recin"})
+    assert r.status_code == 409 and r.json()["detail"] == {"message": "acepção mudou", "campo": "acepcao"}

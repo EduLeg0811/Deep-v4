@@ -43,7 +43,7 @@ def test_lista_de_cada_conceito_por_obra():
 
 
 def test_relacao_inferida_no_pedido():
-    from app.prompts import RELACAO_SYSTEM, relacao_user
+    from app.prompts_multi import RELACAO_SYSTEM, relacao_user
 
     txt = relacao_user(["Seriedade", "Leveza"], "", "", definitions="[T1] …", inferred=True)
     assert "inferência sustentada" in txt and "estado insuficiente" in txt

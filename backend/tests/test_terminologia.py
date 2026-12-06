@@ -1,7 +1,7 @@
 """Terminologia (1.4.56): análise linguística pura do termo, sem o corpus; a Sinonimologia (corpus) vai à Compreensão."""
 from app import tematica
 from app import mainserver as ms
-from app.prompts import MODULES
+from app.prompts_cards import MODULES
 from app.steps import _module_payload
 
 WORD = ("definicao_lexicografica", "etimologia", "sinonimia", "traducao", "cognatos")

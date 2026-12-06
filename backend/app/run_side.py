@@ -11,7 +11,7 @@ from . import bases, blocos_run, cards as cards_mod, durations, semantic_query a
 from . import mainserver as ms
 from .associations import associated_terms
 from .config import DEFAULTS, role_model
-from .prompts import MODULES
+from .prompts_cards import MODULES
 from .rerank import sense_input
 from .run_common import (_Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, PENSATAS_POOL, REL_TERMS, REL_WAIT,
                          SEM_POOL_MAX, SEMANTIC_TYPICAL_MS, SHOWCASE_TYPICAL_MS, log)

@@ -8,10 +8,6 @@ from app import (
     config,
     mainserver as ms,
     pipeline,
-    prompts,
-    prompts_cards,
-    prompts_common,
-    prompts_multi,
     research,
     run_state,
     steps,
@@ -20,23 +16,11 @@ from app import (
 from app.config import DEFAULTS
 
 
-def test_prompts_facade_reexports_all_submodules():
-    extra_internal = {"_obj", "_near_line", "_desambiguacao_md", "_descritores_md", "_especialidades_md", "_traducao_md", "_cognatos_md"}
-    for mod in (prompts_common, prompts_cards, prompts_multi):
-        for name, val in vars(mod).items():
-            if name in {"Any", "Callable", "annotations"} or isinstance(val, type(prompts)):
-                continue
-            if name.startswith("_") and name not in extra_internal:
-                continue
-            assert hasattr(prompts, name), f"{mod.__name__}.{name} ausente da fachada prompts.py"
-            assert getattr(prompts, name) is val
-
-
 def test_prompts_version_unificada_e_inclui_submodulos():
     assert steps.PROMPTS_VERSION is usage.PROMPTS_VERSION
     assert len(usage.PROMPTS_VERSION) == 10
     files = {name for family in usage._PROMPT_FAMILIES.values() for name in family}
-    assert {"prompts", "prompts_common", "prompts_cards", "prompts_multi", "ficha", "bloco",
+    assert {"prompts_common", "prompts_cards", "prompts_multi", "ficha", "bloco",
             "conferencia", "evidence", "interdisciplinar"} <= files
     assert set(usage.PROMPT_VERSIONS) == set(usage._PROMPT_FAMILIES)
     assert all(len(version) == 10 for version in usage.PROMPT_VERSIONS.values())

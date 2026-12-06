@@ -11,7 +11,8 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 from .neology import def_chronology, split_etymology
-from .prompts import MODULE_ORDER, blocos_markdown
+from .prompts_cards import MODULE_ORDER
+from .prompts_multi import blocos_markdown
 from .report_docx_base import (
     BLUE,
     COSMO_LABELS,

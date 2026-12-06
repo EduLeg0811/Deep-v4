@@ -17,7 +17,7 @@ _PROMPT_FAMILIES = {
     "blocos": ("arranjos", "bloco", "blocos_run", "catalogo", "conferencia", "planejador"),
     "focoRelacao": ("run_focus", "run_multi", "prompts_multi", "prompts_common", "evidence"),
     "interdisciplinar": ("interdisciplinar", "mainserver", "prompts_common"),
-    "planejamento": ("orchestrator", "prompts", "prompts_cards", "prompts_common", "steps"),
+    "planejamento": ("orchestrator", "prompts_cards", "prompts_common", "steps"),
     "grafo": ("associations", "bridge", "clusters", "graph", "graph_ai", "neology"),
 }
 

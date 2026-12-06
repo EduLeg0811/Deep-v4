@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from app import cards
 from app.main import ResearchRequest
-from app.prompts import MODULE_ORDER
+from app.prompts_cards import MODULE_ORDER
 
 
 def test_sem_tabs_valem_as_do_padrao():

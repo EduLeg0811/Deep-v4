@@ -11,8 +11,8 @@ from . import bases, bloco, blocos_run, tematica, bridge, cards as cards_mod, cl
 from . import interpret, mainserver as ms
 from .citations import prompt_ids
 from .config import DEFAULTS
-from .prompts import (FOCO_SCHEMA, RELACAO_SCHEMA, RELACAO_SYSTEM, blocos_markdown, canon_system, plan_focus,
-                      relacao_user, with_citations)
+from .prompts_common import canon_system, with_citations
+from .prompts_multi import FOCO_SCHEMA, RELACAO_SCHEMA, RELACAO_SYSTEM, blocos_markdown, plan_focus, relacao_user
 from .encyclopedia import ec_index
 from .rerank import _concept_blocks, sense_input
 from .run_concept import public_base

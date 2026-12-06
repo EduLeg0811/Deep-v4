@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 from . import arranjos, bases, conferencia, bloco, cards as cards_mod, durations, glossary, interpret, orchestrator, planejador, rare, blocos_run, schema, taxonomia
-from .prompts import MODULE_ORDER
+from .prompts_cards import MODULE_ORDER
 from . import mainserver as ms
 from .citations import CitationBank
 from .compound import reading as compound_reading

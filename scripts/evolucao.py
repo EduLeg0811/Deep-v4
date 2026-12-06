@@ -12,7 +12,8 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app import config, pipeline, proposition_pilot  # noqa: E402
+from app import config, pipeline  # noqa: E402
+from tools import proposition_pilot  # noqa: E402
 from app.bot import ontology  # noqa: E402
 
 

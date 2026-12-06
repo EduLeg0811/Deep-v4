@@ -9,7 +9,8 @@ from typing import Any
 
 from . import acepcao as acepcao_mod, bases, bloco, tematica, bridge, cards as cards_mod, durations, funnel, interdisciplinar, neology, radical, sentido, synonyms
 from . import mainserver as ms
-from .prompts import MODULES, canon_system, cognatos_focus, remember_article, specialty_line
+from .prompts_common import canon_system, remember_article, specialty_line
+from .prompts_cards import MODULES, cognatos_focus
 from .rerank import sense_input
 from .run_common import (CANON_TEXT, LAYER_FORMS, LAYER_KINDS, RATED_TEXT,
                          SECTIONS_TYPICAL_MS, SYNONYMS_NONE_NOTE,

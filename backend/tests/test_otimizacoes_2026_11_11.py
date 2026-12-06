@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 
-from app import tematica, funnel, mainserver as ms, prompts, sentido, steps, usage
+from app import tematica, funnel, mainserver as ms, prompts_common, sentido, steps, usage
 from app.storage import write_json_atomic
 
 
@@ -83,8 +83,8 @@ def test_etapa6_prefixo_invariante_no_canon_system_e_cache_sqlite(tmp_path, monk
     """Etapa 6: o prefixo de canon_system até o fim do SENTIDO DO TERMO é idêntico entre a base canônica e as bases
     temáticas (favorecendo o Prompt Caching da OpenAI), e o cache do LLM grava em SQLite WAL com migração de .json."""
     sense = "A proéxis é a programação existencial."
-    sys_canon = prompts.canon_system("Proéxis", sense, "[T1]\nTexto 1", 1, True, thematic=False)
-    sys_them = prompts.canon_system("Proéxis", sense, "[T2]\nTexto 2", 1, True, thematic=True, weak=True)
+    sys_canon = prompts_common.canon_system("Proéxis", sense, "[T1]\nTexto 1", 1, True, thematic=False)
+    sys_them = prompts_common.canon_system("Proéxis", sense, "[T2]\nTexto 2", 1, True, thematic=True, weak=True)
     cut = sys_canon.index(sense) + len(sense)
     assert sys_canon[:cut] == sys_them[:cut]
 

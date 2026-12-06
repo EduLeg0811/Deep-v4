@@ -22,8 +22,9 @@ from .usage import (  # noqa: F401
     _usage_totals,
     add_graph_usage,
 )
-from .prompts import (JSON_CARDS, MODULES, TABELAS_CITE, TABELAS_COMPARA_SYSTEM, TABELAS_SCHEMA, TABELAS_SYSTEM,
-                      blocos_markdown, module_task, module_user, plan_focus, tabelas_user, task_text)
+from .prompts_cards import JSON_CARDS, MODULES, module_task, module_user, task_text
+from .prompts_multi import (TABELAS_CITE, TABELAS_COMPARA_SYSTEM, TABELAS_SCHEMA, TABELAS_SYSTEM, blocos_markdown,
+    plan_focus, tabelas_user)
 from . import clusters, funnel
 from .textutil import contains_term, is_boolean, norm, plain, trim_list_paragraph
 

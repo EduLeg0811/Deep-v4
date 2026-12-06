@@ -2,7 +2,7 @@
 import json
 
 from app import bridge
-from app.prompts import module_user
+from app.prompts_cards import module_user
 
 
 def test_common_word_has_no_bridge():

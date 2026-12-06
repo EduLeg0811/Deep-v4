@@ -160,7 +160,8 @@ def test_word_traz_citacoes_e_trechos(tmp_path, monkeypatch):
 
 
 def test_pedido_dos_cards_lembra_a_citacao_so_com_citacoes():
-    from app.prompts import CITE_REMINDER, CITE_REMINDER_JSON, module_task
+    from app.prompts_common import CITE_REMINDER, CITE_REMINDER_JSON
+    from app.prompts_cards import module_task
 
     assert CITE_REMINDER in module_task("sinonimologia", "moréxis", cite=True)
     assert CITE_REMINDER not in module_task("sinonimologia", "moréxis")
@@ -209,15 +210,15 @@ def test_recortes_do_mesmo_paragrafo_preservam_texto_do_prompt_e_da_fonte():
 def test_teto_e_limite_e_citacao_so_do_que_vem_da_base():
     """1.4.214 (auditoria dos prompts, achados 1 e 2): nenhum pedido manda chegar ao teto, e o lembrete de citação
     deixa sem citação o que vem do conhecimento geral."""
-    from app import prompts
+    from app import prompts_cards, prompts_common
 
-    texts = [prompts.CANON_SYSTEM, prompts.COVERAGE_RULE,
-             *(prompts.task_text(k, k in prompts.JSON_CARDS) for k in prompts.MODULES if prompts.MODULES[k].get("system"))]
+    texts = [prompts_common.CANON_SYSTEM, prompts_common.COVERAGE_RULE,
+             *(prompts_cards.task_text(k, k in prompts_cards.JSON_CARDS) for k in prompts_cards.MODULES if prompts_cards.MODULES[k].get("system"))]
     assert not any("chegue perto" in t or "o ideal são" in t or "deve render um item" in t for t in texts)
-    assert "limites, não metas" in prompts.CANON_SYSTEM
-    for rem in (prompts.CITE_REMINDER, prompts.CITE_REMINDER_JSON):
+    assert "limites, não metas" in prompts_common.CANON_SYSTEM
+    for rem in (prompts_common.CITE_REMINDER, prompts_common.CITE_REMINDER_JSON):
         assert "que vem da base" in rem and "fica sem citação" in rem
-    assert "1 a 10 itens" in prompts.JSON_CARDS["especialidades"]["fields"]
+    assert "1 a 10 itens" in prompts_cards.JSON_CARDS["especialidades"]["fields"]
 
 
 def test_snapshot_exporta_os_trechos_citados_so_pelos_blocos():

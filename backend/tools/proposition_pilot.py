@@ -1,4 +1,4 @@
-"""Piloto offline de proposições. Recebe passagens e vetores já produzidos para a mesma revisão."""
+"""Piloto offline de proposições (ferramenta de `scripts/evolucao.py`; não faz parte do app). Recebe passagens e vetores já produzidos para a mesma revisão."""
 from __future__ import annotations
 
 import math

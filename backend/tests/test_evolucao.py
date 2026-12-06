@@ -1,7 +1,8 @@
 """Regressões determinísticas da entrega de evolução."""
 from copy import deepcopy
 
-from app import config, corpus_integrity, proposition_pilot, research_compare
+from app import config, corpus_integrity, research_compare
+from tools import proposition_pilot
 from app.bot import editorial
 from app.bot.mini_funnel import fuse_candidates
 

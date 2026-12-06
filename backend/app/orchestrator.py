@@ -32,7 +32,8 @@ from . import interpret
 from .interpret import _clean
 from . import mainserver as ms
 from .config import role_model
-from .prompts import _obj, plan_objective
+from .prompts_common import _obj
+from .prompts_multi import plan_objective
 from .textutil import norm
 
 log = logging.getLogger("deepresearch.orchestrator")

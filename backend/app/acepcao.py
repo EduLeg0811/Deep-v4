@@ -11,7 +11,7 @@ from typing import Any
 
 from . import mainserver as ms
 from .config import role_model
-from .prompts import _obj
+from .prompts_common import _obj
 
 log = logging.getLogger("deepresearch.acepcao")
 

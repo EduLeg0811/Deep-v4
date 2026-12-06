@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import tematica, cards
-from app.prompts import MODULE_ORDER
+from app.prompts_cards import MODULE_ORDER
 
 FRONT = Path(__file__).resolve().parents[2] / "frontend" / "src"
 
@@ -49,7 +49,7 @@ def test_os_cards_de_secao_tem_apresentacao():
     for k in cards.MODULOS:
         c = cards.CARDS[k]
         assert c.tom and c.icone and c.resumo, k
-    from app.prompts import MODULE_ORDER
+    from app.prompts_cards import MODULE_ORDER
     from app.report_docx_base import COSMO_LABELS, INTER_MODULES, NEO_MODULES
     assert MODULE_ORDER == list(cards.MODULOS) and NEO_MODULES == ("sinonimologia",) and INTER_MODULES == ("especialidades",)
     assert COSMO_LABELS["especialidades"] == "Relações Interdisciplinares"

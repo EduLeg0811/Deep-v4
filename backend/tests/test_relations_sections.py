@@ -1,5 +1,5 @@
 """Mapa de relações do Thesaurus nas seções que situam o conceito entre outros."""
-from app.prompts import MODULES
+from app.prompts_cards import MODULES
 from app.thesaurus import service as th_service
 
 from .test_pipeline_offline import FakeMS

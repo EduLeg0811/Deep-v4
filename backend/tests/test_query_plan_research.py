@@ -1,7 +1,7 @@
 """Etapa 2 da leitura da consulta: a pesquisa usa o plano confirmado na porteira (funil e texto da relação, busca
 semântica) e lê primeiro os verbetes da Enciclopédia cujo título reúne os conceitos. Sem rede."""
 from app import pipeline
-from app.prompts import plan_focus, plan_objective
+from app.prompts_multi import plan_focus, plan_objective
 
 from .test_pipeline_offline import SOURCES, FakeMS, _row, _run
 
