@@ -1,0 +1,222 @@
+{
+ "_leia": [
+  "Contrato do MainServer (STATUS, item 20): os endpoints que o DeepResearch chama e os campos da resposta que ele lê.",
+  "Campo «a[].b»: a chave b em cada item da lista a (a lista do exemplo não pode vir vazia). Só se confere a presença da chave.",
+  "«pedido» é um exemplo barato; «pago»: true chama a OpenAI e só roda com DEEPRESEARCH_CONTRATO_PAGO=1.",
+  "«@DECISIONS_MODEL» no pedido vira config.DECISIONS_MODEL (nome de modelo só no config).",
+  "Offline, tests/test_mainserver_contrato.py confere que todo endpoint chamado pelo app está aqui; com o MainServer no ar, confere cada campo.",
+  "Ao passar a ler um campo novo do MainServer, acrescente-o aqui."
+ ],
+ "endpoints": {
+  "GET /api/health": {
+   "pedido": {},
+   "campos": []
+  },
+  "GET /api/semantic/indexes": {
+   "pedido": {},
+   "campos": [
+    "indexes[].id",
+    "indexes[].label"
+   ]
+  },
+  "GET /api/lexical/sources": {
+   "pedido": {},
+   "campos": [
+    "sources[].id",
+    "sources[].label",
+    "sources[].indexId",
+    "sources[].fileStem",
+    "sources[].recordCount"
+   ]
+  },
+  "GET /api/cons/termo_contexto": {
+   "pedido": {
+    "term": "Proéxis",
+    "mode": "full",
+    "version": "active"
+   },
+   "campos": [
+    "term",
+    "has_cons_meaning",
+    "matched_term",
+    "context"
+   ]
+  },
+  "POST /api/lexical/occurrences": {
+   "pedido": {
+    "term": "Proéxis",
+    "sourceIds": [
+     "lo"
+    ],
+    "ordering": "bm25",
+    "pageSize": 2
+   },
+   "campos": [
+    "totalFound",
+    "nextCursor",
+    "results[].id",
+    "results[].sourceId",
+    "results[].row",
+    "results[].title",
+    "results[].page",
+    "results[].text",
+    "results[].score",
+    "results[].metadata"
+   ]
+  },
+  "POST /api/lexical/search": {
+   "pedido": {
+    "book": "lo",
+    "term": "proéxis",
+    "limit": 2
+   },
+   "campos": [
+    "totalFound",
+    "results[].row",
+    "results[].title",
+    "results[].text",
+    "results[].data"
+   ]
+  },
+  "GET /api/lexical/paragraphs": {
+   "pedido": {
+    "sourceIds": "lo",
+    "afterId": 0,
+    "limit": 2
+   },
+   "campos": [
+    "nextAfterId",
+    "results[].id",
+    "results[].sourceId",
+    "results[].paragraph",
+    "results[].title",
+    "results[].text"
+   ]
+  },
+  "POST /api/lexical/verbetes/search": {
+   "pedido": {
+    "title": "Proéxis",
+    "limit": 5
+   },
+   "campos": [
+    "results[].title",
+    "results[].text",
+    "results[].data"
+   ]
+  },
+  "GET /api/lexical/vocab": {
+   "pedido": {
+    "after": "",
+    "limit": 3
+   },
+   "campos": [
+    "words",
+    "nextAfter"
+   ]
+  },
+  "POST /api/lexical/counts": {
+   "pedido": {
+    "forms": [
+     "proéxis"
+    ]
+   },
+   "campos": [
+    "counts"
+   ]
+  },
+  "POST /api/semantic/overview": {
+   "pedido": {
+    "term": "Proéxis",
+    "limit": 2,
+    "minScore": 0.3,
+    "ignoreBaseCalibration": true,
+    "excludeLexicalDuplicates": true,
+    "useRagContext": false,
+    "vectorStoreIds": [],
+    "sourceIds": [
+     "lo"
+    ]
+   },
+   "campos": [
+    "groups[].indexId",
+    "groups[].matches[].index_id",
+    "groups[].matches[].index_label",
+    "groups[].matches[].row",
+    "groups[].matches[].lexical_row",
+    "groups[].matches[].text",
+    "groups[].matches[].metadata",
+    "groups[].matches[].score",
+    "groups[].matches[].semantic_score"
+   ]
+  },
+  "POST /api/semantic/vectors": {
+   "pedido": {
+    "items": [
+     {
+      "sourceId": "lo",
+      "row": 20024
+     }
+    ],
+    "rowBase": "lexical"
+   },
+   "campos": [
+    "items[].vector"
+   ]
+  },
+  "POST /api/semantic/embed": {
+   "pedido": {
+    "texts": [
+     "proéxis"
+    ]
+   },
+   "campos": [
+    "vectors"
+   ]
+  },
+  "POST /api/decisions": {
+   "pago": true,
+   "pedido": {
+    "input": "Proéxis é a programação existencial.",
+    "app": "deepresearch",
+    "action": "contrato",
+    "maxRetries": 0,
+    "questions": [
+     {
+      "name": "q",
+      "type": "predicate",
+      "instructions": "O texto define proéxis?"
+     }
+    ],
+    "timeout": 60
+   },
+   "campos": [
+    "model",
+    "usage",
+    "answers[].name",
+    "answers[].type",
+    "answers[].probability"
+   ]
+  },
+  "POST /api/llm": {
+   "pago": true,
+   "pedido": {
+    "model": "@DECISIONS_MODEL",
+    "systemPrompt": "Responda só: ok",
+    "messages": [
+     {
+      "role": "user",
+      "content": "ok?"
+     }
+    ],
+    "reasoningEffort": "low",
+    "app": "deepresearch",
+    "timeout": 60
+   },
+   "campos": [
+    "content",
+    "model",
+    "usage"
+   ]
+  }
+ }
+}

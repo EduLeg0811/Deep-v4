@@ -1,0 +1,15 @@
+#!/bin/sh
+# Os mesmos portões da CI (.github/workflows/checks.yml) antes de cada push (docs/STATUS.md, item 2).
+# Ative uma vez em cada cópia de trabalho:  git config core.hooksPath .githooks
+# Numa emergência, `git push --no-verify` pula o hook; diga no commit seguinte por quê.
+set -e
+raiz=$(git rev-parse --show-toplevel)
+
+echo "pre-push: backend (ruff e pytest)"
+cd "$raiz/backend"
+python -m ruff check app tests tools ../scripts
+python -m pytest -q
+
+echo "pre-push: frontend (tsc, eslint e vitest)"
+cd "$raiz/frontend"
+npm run check
