@@ -1,6 +1,7 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 19/11/2026, versão 1.7.000. Este é o documento de referência do fluxo; quando ele e o código divergirem,
+**Estado:** 06/12/2026, versão 1.7.032 (o corpo descreve a 1.7.000; o que mudou depois está em «Frentes fora do
+tronco» e em `docs/STATUS.md`). Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões e motivos: `docs/adr/`. Vocabulário: `CONTEXT.md`.
 
 Há um tronco comum até a base canônica e, depois dela, os blocos (ADR 0004; desde a 1.6.000, ADR 0005, o único
@@ -144,7 +145,9 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
 
 - **Neologia** (`neology.py`, `run_neology.py`): o termo no corpus — cronologia, locuções, derivados, formas,
   definições (do sentido pelo corpus), quase sem IA.
-- **Vitrines** (`showcase.py`): verbetes e pensatas escolhidos da base de entrada pela nota da Decisions.
+- **Vitrines** (`showcase.py`, `run_side.py`): verbetes e pensatas. No padrão (`showcaseMode="independent"`, desde
+  05/12) fazem busca própria, semântica e léxica, sem citar [T#] (emenda de 06/12 à ADR 0001); com
+  `showcaseMode="canon"`, escolhidos da base de entrada pela nota da Decisions.
 - **Thesaurus e Família Léxica**: sem IA.
 - **Grafo** (`graph.py`, aba Grafos): anéis de termos associados no corpus; o LLM só nomeia temas e descreve.
 
@@ -219,3 +222,16 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
   Orquestrador, 2ª conferência no corpus) e **web** (`interModel`/`interEffort`: Relações Interdisciplinares). Cada
   papel de IA (`config.PAPEIS`) segue um nível; o Orquestrador e a 2ª conferência guardam o esforço baixo, e o
   corretor, «sem raciocínio» (`role_model`). A ficha e a síntese dos blocos têm modelo fixo, calibrado na medição.
+
+## 9. Frentes fora do tronco (status em 06/12/2026)
+
+Entraram depois da 1.7.000 sem ADR própria. O status de cada uma é decisão do dono (`docs/STATUS.md`, item 6); até
+lá, valem as linhas abaixo.
+
+| Frente | Onde | Ligada no padrão? | Status |
+| :-- | :-- | :-- | :-- |
+| Modo BOT (Mini-Funil, ontologia, conversa) | `app/bot/`, frontend `components/bot/` | não (`DEEPRESEARCH_BOT_ENABLED=1` liga) | experimento, à espera de ADR |
+| Catálogo Global TEC (técnicas das pesquisas concluídas) | `app/tec/`, `components/tec/`, rotas `/api/tec` | sim: ingere cada pesquisa ao terminar | a decidir |
+| Taxonomia (blocos de afinidade da canônica) | `taxonomia.py`, aba «Taxonomia» | não (aba opcional) | a decidir; o nome «bloco» colide com os blocos da Compreensão |
+| Busca Corpus (consulta livre) | `routes_corpus.py` | sim | aceita: quarto modo da ADR 0001 (emenda de 06/12) |
+| Motor unificado da Porteira (termo raro, vetor da consulta) | `rare.py`, `semantic_query.py` | sim | aceito: leitura da língua (emenda de 06/12 à ADR 0001) |

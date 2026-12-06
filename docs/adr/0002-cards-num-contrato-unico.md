@@ -1,6 +1,7 @@
 # 0002 — Cards num contrato único, sob o Orquestrador
 
-**Data:** 09/11/2026 · **Estado:** aceita (rodadas 1 e 2)
+**Data:** 09/11/2026 · **Estado:** aceita (rodadas 1 e 2) · em parte substituída pela ADR 0005 (06/12/2026: `review.py` e o Lote 4 saíram na
+1.6.000; o contrato dos cards segue)
 
 ## Contexto
 

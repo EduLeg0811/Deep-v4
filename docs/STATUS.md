@@ -1,0 +1,50 @@
+# STATUS — pendências vigentes
+
+O registro único do que falta. Origem: a auditoria estratégica de 06/12/2026
+([`auditoria-estrategica-2026-12-06.md`](auditoria-estrategica-2026-12-06.md)), que substitui os planos e auditorias
+anteriores (hoje em [`historico/`](historico/)).
+
+**Regras.** Cada item tem um critério verificável. Ele só sai daqui com o commit que cumpre o critério. Um achado
+novo entra aqui como item, não como documento de auditoria. Enquanto houver item **P0** aberto, não se encomenda
+auditoria nova nem se abre frente nova de produto.
+
+Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
+
+## Abertos
+
+| # | P | Item | Critério de pronto |
+| :-- | :-- | :-- | :-- |
+| 1 | P0 | CI verde em `main` | `.github/workflows/checks.yml` verde em 5 pushes seguidos |
+| 2 | P0 | *Hook* `pre-push` com os mesmos portões da CI | `.githooks/pre-push` no repositório e `git config core.hooksPath .githooks` nas cópias de trabalho |
+| 5 | P0 | Padrão de commit adotado | regra em `CLAUDE.md`/`AGENTS.md` e os commits seguintes no formato `tipo(escopo): …` |
+| 6 | P1 | Status de BOT, TEC e Taxonomia (núcleo, experimento ou sair) | uma ADR por frente; experimentos desligados no padrão |
+| 7 | P1 | Duplo sentido de «bloco» (Taxonomia) e a «Mini Base Canônica» do BOT | termo decidido no `CONTEXT.md` e código renomeado |
+| 8 | P1 | `corpus_gate`: um módulo só lê o corpus, cada função com a sua categoria da ADR 0001 | teste: nenhum módulo fora dele chama as leituras do corpus |
+| 9 | P1 | Contrato tipado do resultado, com os tipos TS gerados | `types` do resultado gerados com teste de defasagem (padrão de `registro.gerado.ts`) |
+| 10 | P1 | Erros engolidos (catraca em `tests/test_ratchet_erros.py`: hoje 253 no app; 15 no caminho crítico) | `noqa: BLE001` ≤ 150 e 0 em `funnel`, `bases`, `bloco`, `blocos_run` e `conferencia`, com os tetos da catraca baixados |
+| 11 | P1 | Código morto que resta | `prompts.py` (reexportação, importada por 20 módulos) substituída pelos imports diretos; `proposition_pilot.py` decidido. `graphPrefetch` não é morto: um perfil dos Ajustes, o card Grafo e as rotas do grafo o leem |
+| 13 | P1 | Testes que leem o código-fonte em vez do comportamento | substituídos; o *golden* da Porteira falha (não pula) sem o Thesaurus |
+| 14 | P1 | Rota HTTP sem teste: `POST /api/research/{id}/inventario/tecnicas` | um teste dela (as demais estão em `test_rotas_http.py` e nos testes por aba) |
+| 16 | P1 | Mudanças de padrão sem registro: `showcaseMode="independent"`, `comparisonTables=False`, `cardsBlocos=["nenhum"]` | confirmadas pelo dono e registradas no `PIPELINE.md` |
+| 18 | P2 | *Golden set* editorial anotado pelo dono | `benchmark.py replay` na CI contra ele |
+| 19 | P2 | Registro de prompts (id e versão) e modelos só no `config` | nenhum nome de modelo fora de `config.py` |
+| 20 | P2 | Contrato do MainServer | *fixture* dos campos lidos, conferida quando o servidor está no ar |
+| 21 | P2 | Fases 2 e 3 do [`PLANO_BASE_SEMANTICA.md`](PLANO_BASE_SEMANTICA.md) | mantidas ou descartadas pelo dono |
+
+## Fechados
+
+| # | Item | Commit |
+| :-- | :-- | :-- |
+| — | Suíte do backend verde (5 falhas) e `ruff` sem erros (4 F401) | `824bd7f` |
+| — | ADR 0001: os 5 módulos fora das categorias decididos (emenda de 06/12/2026) | `824bd7f` |
+| — | BOT desligado no padrão até a sua ADR | `824bd7f` |
+| — | `rare.py` sem chamada ao MainServer por fora do cliente (`ms._session`), com teste-guardião | Onda 1, parte 2 |
+| — | `npm run check` verde (2 erros de `react-hooks/set-state-in-effect` na Porteira) | Onda 1, parte 2 |
+| — | Planos e auditorias substituídos movidos para `historico/` | Onda 1, parte 2 |
+| — | Uma única pasta canônica: `Deep-v4` (o `Deep-v3` foi arquivado fora de `D:\APPS\SIMPLE` pelo dono, 06/12) | — |
+| — | `PIPELINE.md` na 1.7.032, com a seção 9 (status de BOT, TEC, Taxonomia, Busca Corpus e motor da Porteira) | Onda 1, parte 2 |
+| — | Vocabulário a evitar nos textos visíveis da UI e do .docx (os valores da API, `"diretor"` e `"dossie"`, ficam: os resultados salvos os usam) | Onda 1, parte 3 |
+| — | ADR 0001 com os padrões vigentes dos tetos; ADR 0002 marcada como em parte substituída pela 0005 | Onda 1, parte 3 |
+| — | `bloco.on()` e `blocos_run.on()` (sempre verdadeiros) removidos | Onda 1, parte 3 |
+| — | ESLint sem avisos (o BOT usava ajustes antigos no envio: dependências do `useCallback`) | Onda 1, parte 3 |
+| — | Catraca de `noqa: BLE001` e testes das rotas sem cobertura | Onda 1, parte 3 |

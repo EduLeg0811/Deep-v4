@@ -78,6 +78,10 @@ A regra passa a ter quatro modos; o teste `test_arquitetura_bases.py` lista o qu
 
 ## Limites (rodada 3)
 
+> **Padrões vigentes (calibrados em 11/11, `config.DEFAULTS`):** 1000 trechos por obra, 6000 na base de entrada, 400
+> na canônica, corte 2. Os máximos dos Ajustes continuam os abaixo (5000, 30000, 2000). Onde esta ADR fala em «800»
+> na canônica, leia o padrão vigente; a regra (o teto é do usuário, não do Orquestrador) não mudou.
+
 - Base de entrada: até 2000 trechos por obra (máximo 5000 nos Ajustes) e 15000 no total (vira Ajuste, máximo 30000).
   A busca semântica fica em 200, o teto do MainServer.
 - Base canônica: até 800 trechos (máximo 2000), corte 3.

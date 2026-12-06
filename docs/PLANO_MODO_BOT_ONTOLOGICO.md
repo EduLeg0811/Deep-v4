@@ -1,7 +1,7 @@
 # Plano Arquitetural — Modo BOT e Ontologia Viva (`Deep-v3`)
 
 **Data:** 23/11/2026  
-**Status:** Implementação parcial — documento de referência histórica/proposta (confronte sempre com `backend/app/bot/` e [PLANO_MESTRE_AJUSTE_INTEGRAL_2026-11-24.md](PLANO_MESTRE_AJUSTE_INTEGRAL_2026-11-24.md): `promptCacheKey` ativo em `ms.llm`, Ontologia em `data/ontology-v2.sqlite3` com WAL e match exato por `term_key`, `edges` ainda sem travessia multi-hop, histórico em `data/chats/` com janela deslizante, sem tool-loop).  
+**Status:** Implementação parcial — documento de referência histórica/proposta (confronte sempre com `backend/app/bot/` e [PLANO_MESTRE_AJUSTE_INTEGRAL_2026-11-24.md](historico/PLANO_MESTRE_AJUSTE_INTEGRAL_2026-11-24.md): `promptCacheKey` ativo em `ms.llm`, Ontologia em `data/ontology-v2.sqlite3` com WAL e match exato por `term_key`, `edges` ainda sem travessia multi-hop, histórico em `data/chats/` com janela deslizante, sem tool-loop).  
 **Escopo:** Evolução do DeepResearch (`Deep-v3`) para incluir um **Modo BOT Analítico/Ontológico** (além de *Busca Corpus* e *Deep Research*), reaproveitando a infraestrutura de bases, citações verificadas (`[T#]`), blocos conscienciológicos e grafo já existentes.  
 **Plano complementar:** [PLANO_BASE_SEMANTICA.md](PLANO_BASE_SEMANTICA.md) (otimização dos índices vetoriais do `MainServer`, `/api/semantic/vectors` e preservação integral de recall nas Bases Canônicas).
 
