@@ -1,0 +1,143 @@
+# Decisões vigentes
+
+As regras de arquitetura que valem hoje: o que o sistema nunca deve fazer, com o motivo e o teste que o garante. O
+*como* fica em [`PIPELINE.md`](PIPELINE.md); a história de cada decisão, em [`historico/adr/`](historico/adr/) e no git.
+
+Os grupos mantêm o número da ADR de origem, porque o código cita «ADR 0001», «ADR 0005» etc.
+
+**Como usar.** Uma decisão nova entra aqui como item: a regra, o porquê e o guardião. Mudar uma regra é decisão do
+dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali que a revisão precisa olhar.
+
+## Princípios
+
+1. **O MainServer é o único cliente de corpus e de IA.** O backend não lê arquivo do corpus, não chama provedor de
+   IA direto e não reimplementa o que o MainServer já faz.
+   *Por quê:* um lugar só para índices, modelos, custo e cache; o DeepResearch é o orquestrador.
+   *Guardião:* `test_mainserver_contrato.py` (as rotas chamadas e os campos lidos), `test_arquitetura_bases.py` (as
+   leituras do corpus). Chamada direta a um provedor de IA: sem guardião.
+2. **Decisions para perguntas fechadas, LLM para redação.** Notas, escolhas e sim/não vão à Decisions; o texto, ao
+   LLM.
+   *Por quê:* a Decisions cobra só a entrada, responde centenas de perguntas sobre a mesma entrada e devolve
+   probabilidades, que viram cortes calibrados.
+   *Sem guardião.*
+3. **O padrão é barato; o caro é opcional.** Blocos, Relações Interdisciplinares, Tabelas comparativas, Modo BOT e
+   Catálogo TEC vêm desligados. Ligar é escolha do usuário, nos Ajustes ou por variável de ambiente.
+   *Por quê:* a busca na web e os blocos são a maior parte do custo e do tempo; a pesquisa padrão entrega as bases,
+   as vitrines e as abas do termo.
+   *Guardião:* `test_settings_contract.py`, só para os modelos e a conferência. Os demais padrões: sem guardião.
+
+## 0001 · Bases e leitura do corpus
+
+4. **Três bases, nessa ordem.** A base canônica sai só da base de entrada; cada base temática, só da canônica. A nota
+   e o aspecto de cada trecho são dados uma vez, na base de entrada.
+   *Por quê:* antes, cards buscavam no corpus por conta própria, com notas em escalas diferentes e trechos fora da
+   canônica.
+   *Guardião:* `test_bases.py`.
+5. **O [T#] é sempre o da canônica.** Um card sem o trecho de que precisa fica sem ele; a saída é refazer a pesquisa.
+   *Por quê:* toda citação tem de abrir o trecho certo, na tela e no Word.
+   *Guardião:* `test_bases.py` (o banco selado recusa trecho de fora).
+6. **Quatro modos de ler o corpus.**
+   - *Conteúdo:* o que um card redige, mostra ou cita.
+   - *Língua:* formas, contagens, posições e juízo de sinônimos. Nunca entrega trecho a card, tela ou citação.
+   - *Apoio:* o entorno ou o verbete inteiro de um trecho que já está na canônica. Não cria trecho nem [T#].
+   - *Consulta livre:* ferramentas fora da pesquisa (Busca Corpus, Modo BOT), que não gravam nada nela.
+
+   *Por quê:* a fronteira é de propósito, não de origem: trazer conteúdo «como vocabulário» viola a regra.
+7. **Uma porta só.** Toda leitura do corpus pelo cliente do MainServer passa por `backend/app/corpus_gate.py`, que só
+   expõe a cada categoria as leituras que ela permite. A exceção é o cliente de contagens do Thesaurus local
+   (`thesaurus.service._corpus`): leitura da língua, com a lista dos módulos que o usam no mesmo guardião. O Mini-Funil
+   do BOT usa a porta de conteúdo, que tem as leituras de que ele precisa; o que o separa da pesquisa é a regra 22.
+   Um módulo novo que lê o corpus é decisão do dono.
+   *Por quê:* a regra 6 só vale se a categoria estiver na chamada, e não num comentário.
+   *Guardião:* `test_arquitetura_bases.py`.
+8. **Os limites das bases são do usuário**, nos Ajustes (padrões em `config.DEFAULTS`). O Orquestrador nunca decide o
+   tamanho nem o corte.
+   *Por quê:* a mesma consulta dá as mesmas bases, e o custo fica previsível.
+   *Sem guardião.*
+9. **Vários conceitos.** Cada conceito tem a sua base de entrada e a cota inteira da canônica; a canônica da consulta
+   é a união. Um trecho que serve a mais de um conceito tem um [T#] só e a marca de todos.
+   A base de entrada de um conceito deve ser a que ele teria sozinho, mas hoje ela tem dois construtores
+   (`run_lexical` para um termo, `run_multi.form_entrada` para cada conceito); unificá-los muda a canônica e espera
+   medição (STATUS, item 24).
+   *Por quê:* comparar conceitos exige que cada um seja pesquisado como seria sozinho.
+   *Guardião:* `test_bases.py` (um número, as marcas de todos), `test_conceito.py` (o mesmo formato nos dois
+   caminhos), `test_fiacao_comportamento.py` (as formas entram nos dois caminhos).
+10. **Exceção aceita:** as Vitrines independentes (`showcaseMode="independent"`, opção nos Ajustes e padrão da Busca
+    Corpus) fazem busca própria. Mostram verbetes e pensatas e não citam [T#].
+    *Guardião:* `test_arquitetura_bases.py`, `test_showcase.py`.
+
+## 0003 · Porteira
+
+11. **Plano único para qualquer entrada.** Termo, relação ou pergunta: entender a consulta numa chamada, expandir cada
+    conceito pela mesma função, com triagem na Decisions (mesmo, vizinho, fora, incerto), e confirmar numa tela só. A
+    pessoa confirma o que estudar; não monta a busca.
+    *Por quê:* antes eram até oito telas, e a escolha nas órbitas mudava pouco ou nada na busca.
+    *Guardião:* `test_triagem.py`, `test_porteira_golden.py`.
+12. **Contrato por conceito:** `{termo, acepção, apoio, fora}`. A pesquisa não pede sinônimos de novo quando a
+    porteira os deu. A triagem é leitura da língua.
+    *Por quê:* o que a pessoa confirmou é o que a pesquisa usa.
+    *Sem guardião dedicado.*
+
+## 0004 + 0005 · Blocos
+
+Opcionais e desligados no padrão (regra 3). Quando ligados:
+
+13. **Bloco, card, arranjo.** O bloco é a unidade de produção, cache e conferência, com fronteira declarada. O card é
+    uma receita de blocos; a síntese dele só cita os [T#] desses blocos. O arranjo (abas, Caderno) é uma lista de
+    cards. O registro dos cards (`cards.py`) é a fonte que a tela e o Caderno leem.
+    *Por quê:* uma regra ou correção vale no bloco, e todo card que o usa a recebe; mudar um card de aba é
+    configuração.
+    *Guardião:* `test_cards_registro.py`, `test_arranjos.py`.
+14. **Os blocos leem a canônica só pela ficha do trecho** (`ficha.py`). Uma passada classifica cada trecho; cada bloco
+    redige com a base que a ficha lhe dá.
+    *Por quê:* antes, o mesmo trecho era julgado em até cinco rodadas.
+    *Guardião:* `test_ficha.py`.
+15. **A conferência segue os blocos.** Sempre que há blocos, a conferência roda: sustentação das citações,
+    repetição, fronteira e portão, com o bloco reprovado refeito uma vez. Não é Ajuste da tela. Vazio é melhor que
+    fraco.
+    *Por quê:* é a única camada que impede um item de chegar à tela com uma citação que não o sustenta.
+    *Guardião:* `test_arranjos.py`, `test_auditoria_integral.py`, `test_settings_contract.py` (ligada no padrão).
+16. **O Orquestrador só dá lentes.** Não pula cards nem define tamanhos.
+    *Por quê:* um plano só; o que roda é o que a pessoa pediu.
+    *Guardião:* `test_orchestrator.py`, para as lentes. Que ele não pule cards nem mude tamanhos: sem guardião.
+
+## 0002 + 0005 · Contrato e modelos
+
+17. **Um contrato do resultado**, em `backend/app/contrato.py`, com a versão do esquema em `schema.VERSAO`. A tela lê
+    `frontend/src/lib/resultado.gerado.ts`. Pesquisas de esquema anterior abrem só em leitura legada.
+    *Por quê:* o backend e a tela divergiam em silêncio, com dezenas de chaves gravadas sem tipo na tela.
+    *Guardião:* `test_contrato.py`.
+18. **Nome de modelo só em `config.py`.** Os papéis de IA seguem três níveis escolhidos nos Ajustes (rápido,
+    raciocínio, web). Os modelos calibrados por medição são fixos e não seguem os Ajustes: o da Decisions, o da
+    síntese, o da 2ª etapa da ficha (`BLOCOS_MODEL`) e o rotulador das referências.
+    *Por quê:* trocar um modelo calibrado muda os cortes medidos; trocá-lo é refazer a medição.
+    *Guardião:* `test_modelos_no_config.py`, `test_settings_contract.py`.
+19. **Relações Interdisciplinares:** opcionais, até 6 áreas, com busca na web.
+    *Por quê:* eram de 50% a 70% do custo de cada pesquisa.
+    *Sem guardião.*
+
+## 0006 · Modo BOT
+
+20. **Ferramenta à parte, de consulta livre.** A base que o Mini-Funil monta é a *base da conversa*, não uma
+    canônica, e as respostas não são citáveis como a pesquisa.
+    *Por quê:* evita uma terceira «canônica» concorrendo com a da pesquisa.
+    *Guardião:* `test_bot_phase1.py`, `test_bot_phase2.py`, `test_bot_ontology.py` (o comportamento do BOT).
+21. **Desligado no padrão** (`DEEPRESEARCH_BOT_ENABLED=1` liga as rotas, a Ontologia Viva e a tela).
+    *Sem guardião.*
+22. **Sobre pesquisas anexadas, só leitura.** O BOT não cria trecho, [T#], base temática nem item de bloco da
+    pesquisa.
+    *Sem guardião dedicado.*
+
+## 0007 · Catálogo TEC
+
+23. **Produto opcional, desligado no padrão** (`DEEPRESEARCH_TEC_ENABLED=1`). Lê as pesquisas concluídas e não
+    altera nada nelas. A aba TEC de cada pesquisa é da pesquisa e fica como está.
+    *Por quê:* antes, toda pesquisa gravava no catálogo, e apagar uma pesquisa mexia nele.
+    *Guardião:* `test_rotas_http.py` (desligado, o inventário não alimenta o catálogo), `test_tec_catalog.py`.
+
+## 0008 · Taxonomia
+
+24. **A Taxonomia substitui o bloco Taxologia.** Os agrupamentos dela são *grupos taxonômicos* (e subgrupos), não
+    blocos. O aspecto `taxologia` dos trechos continua na nota da base de entrada.
+    *Por quê:* dois caminhos diziam «que tipos o conceito tem», e a Taxonomia responde melhor.
+    *Guardião:* `test_taxonomia.py`.

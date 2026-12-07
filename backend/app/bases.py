@@ -1,4 +1,4 @@
-"""As três bases de trechos (CONTEXT.md; docs/adr/0001-tres-bases-sem-excecoes.md).
+"""As três bases de trechos (CONTEXT.md; docs/DECISOES.md, 0001).
 
 base de entrada → base canônica → base temática de cada card.
 

@@ -1,4 +1,4 @@
-"""Guarda da regra das três bases (docs/adr/0001-tres-bases-sem-excecoes.md, «A regra»).
+"""Guarda da regra das três bases (docs/DECISOES.md, 0001).
 
 O app lê o corpus de quatro modos, e só quatro: leitura de conteúdo (só na formação da base de entrada), leitura da
 língua (vocabulário: formas, contagens, sinônimos; nunca entrega trecho a card, tela ou citação), leitura de apoio

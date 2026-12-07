@@ -54,8 +54,7 @@ chama cada rota e confere os campos. As duas rotas pagas (`/api/decisions`, `/ap
   `CLAUDE.md` o importa. Ative os portões locais com `git config core.hooksPath .githooks`.
 - [`CONTEXT.md`](CONTEXT.md) — o vocabulário do projeto (base de entrada, canônica, temática, bloco, card…).
 - [`docs/STATUS.md`](docs/STATUS.md) — as pendências vigentes, cada uma com o seu critério de pronto.
-- [`docs/adr/`](docs/adr/) — as decisões de arquitetura (0001 três bases; 0002 contrato dos cards; 0003 porteira e
-  plano único; 0004 blocos, cards e arranjos; 0005 só os blocos).
+- [`docs/DECISOES.md`](docs/DECISOES.md) — as decisões de arquitetura vigentes (ADRs 0001 a 0008, consolidadas).
 - [`docs/catalogo_blocos.md`](docs/catalogo_blocos.md) — o contrato de cada bloco da Compreensão.
 - [`docs/BASES_TEMATICAS.md`](docs/BASES_TEMATICAS.md) — a triagem dos blocos relacionais e das Relações
   Interdisciplinares.

@@ -7,7 +7,7 @@ O que vale hoje:
 
 - `docs/PIPELINE.md` — o fluxo da pesquisa, do termo às abas;
 - `CONTEXT.md` — o vocabulário;
-- `docs/adr/` — as decisões e os motivos;
+- `docs/DECISOES.md` — as decisões de arquitetura vigentes;
 - `docs/catalogo_blocos.md` e `docs/BASES_TEMATICAS.md` — os blocos e as bases temáticas;
 - `docs/STATUS.md` — as pendências vigentes.
 
@@ -22,3 +22,7 @@ citam: `auditoria_bases_2026-11-08.md`, `design_2026-11-08.md`, `piloto_compreen
 
 `blocos_ideativos_2026-10.md` é o antigo `docs/BLOCOS_IDEATIVOS.md` (as bases temáticas, quando se chamavam blocos
 ideativos).
+
+`adr/` guarda o texto completo das ADRs 0001 a 0008 (contexto, rodadas, medições), consolidadas em 07/12/2026 em
+`docs/DECISOES.md`, que é o que vale. `PLANO_MODO_BOT_ONTOLOGICO.md` é o plano de origem do Modo BOT, decidido na ADR
+0006.

@@ -1,4 +1,4 @@
-"""As três bases (app/bases.py; docs/adr/0001-tres-bases-sem-excecoes.md), sem rede."""
+"""As três bases (app/bases.py; docs/DECISOES.md, 0001), sem rede."""
 import re
 
 from app import bases, funnel, pipeline, steps

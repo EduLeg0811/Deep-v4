@@ -2,7 +2,7 @@
 
 **Estado:** 06/12/2026, versão 1.7.032 (o corpo descreve a 1.7.000; o que mudou depois está em «Frentes fora do
 tronco» e em `docs/STATUS.md`). Este é o documento de referência do fluxo; quando ele e o código divergirem,
-vale o código (os arquivos estão citados em cada etapa). Decisões e motivos: `docs/adr/`. Vocabulário: `CONTEXT.md`.
+vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
 Há um tronco comum até a base canônica e, depois dela, os blocos (ADR 0004; desde a 1.6.000, ADR 0005, o único
 caminho da Compreensão).

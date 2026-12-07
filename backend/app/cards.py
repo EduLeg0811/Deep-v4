@@ -1,4 +1,4 @@
-"""O registro dos cards (docs/adr/0002-cards-num-contrato-unico.md; CONTEXT.md, «Cards»).
+"""O registro dos cards (docs/DECISOES.md, 0002 + 0005; CONTEXT.md, «Cards»).
 
 Card é o que aparece na tela, numa aba, como resultado da pesquisa; etapa é o que alimenta os cards (Sentido pelo
 corpus, ponte, notas, triagem) e não está aqui. Cada card declara o seu contrato: a aba, a categoria, o que lê, como

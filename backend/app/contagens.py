@@ -1,4 +1,4 @@
-"""As contagens da base de entrada (docs/adr/0001-tres-bases-sem-excecoes.md, rodada 5).
+"""As contagens da base de entrada (docs/DECISOES.md, 0001, leitura da língua).
 
 A formação da base de entrada é o único lugar que lê o corpus. Além dos trechos (bases.py e as etapas de busca), ela
 conta, em cada obra, as formas que a pesquisa precisa (termo, variantes, família, derivados) e acha a posição do

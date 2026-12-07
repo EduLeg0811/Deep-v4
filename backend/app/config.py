@@ -255,7 +255,7 @@ LLM_CACHE_DIR = Path(os.getenv("DEEPRESEARCH_LLM_CACHE", ROOT_DIR / ".cache" / "
 LLM_CACHE_TTL_DAYS = int(os.getenv("DEEPRESEARCH_LLM_CACHE_DAYS", "60"))
 HTTP_TIMEOUT = 120
 
-# Modo BOT (PLANO_MODO_BOT_ONTOLOGICO.md): plugável e desligável sem afetar Busca Corpus nem Deep Research.
+# Modo BOT (docs/DECISOES.md, 0006): plugável e desligável sem afetar Busca Corpus nem Deep Research.
 # Desligado no padrão até a ADR do BOT ser escrita (auditoria de 06/12/2026); DEEPRESEARCH_BOT_ENABLED=1 liga.
 BOT_ENABLED = os.getenv("DEEPRESEARCH_BOT_ENABLED", "0").strip().lower() not in ("0", "false", "no", "off")
 # Catálogo Global TEC (ADR 0007): produto à parte, opcional; desligado no padrão. DEEPRESEARCH_TEC_ENABLED=1 liga

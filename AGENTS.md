@@ -8,15 +8,8 @@ DeepResearch: pesquisa no corpus da Conscienciologia. Backend FastAPI em `backen
 - [`CONTEXT.md`](CONTEXT.md): o vocabulário. Os termos «a evitar» não entram em texto visível.
 - [`docs/PIPELINE.md`](docs/PIPELINE.md): o fluxo da pesquisa, do termo às abas.
 - [`docs/STATUS.md`](docs/STATUS.md): as pendências. Uma sessão trabalha num item dele, não em «melhore o sistema».
-- As ADRs em [`docs/adr/`](docs/adr/):
-  - 0001: três bases, sem exceções;
-  - 0002: cards num contrato único;
-  - 0003: porteira de plano único;
-  - 0004: blocos, cards e arranjos;
-  - 0005: só os blocos;
-  - 0006: Modo BOT à parte;
-  - 0007: TEC opcional;
-  - 0008: Taxonomia no lugar da Taxologia.
+- [`docs/DECISOES.md`](docs/DECISOES.md): as decisões de arquitetura vigentes, agrupadas pelo número da ADR de origem
+  (0001 a 0008). O texto completo das ADRs fica em `docs/historico/adr/`, só como registro.
 
 ## Regras do código
 
@@ -29,7 +22,7 @@ DeepResearch: pesquisa no corpus da Conscienciologia. Backend FastAPI em `backen
 - Um campo novo lido do MainServer entra em `backend/tests/fixtures/mainserver_contrato.json`.
 - Sem `except Exception` novo nem `# noqa: BLE001` novo (há uma catraca). A falha do serviço é
   `mainserver.SERVICE_ERRORS`.
-- Comentário diz o que o código faz, não a história das versões: a história fica no git e nas ADRs.
+- Comentário diz o que o código faz, não a história das versões: a história fica no git e no histórico das ADRs.
 
 ## Pronto
 
@@ -38,7 +31,7 @@ Um trabalho só está pronto com:
 - `python -m ruff check app tests tools ../scripts` e `python -m pytest -q` verdes, em `backend`;
 - `npm run check` verde, em `frontend`, se a tela foi tocada;
 - `docs/PIPELINE.md` em dia, se mudou etapa, aba ou ajuste;
-- ADR nova ou emenda, se mudou regra de ADR;
+- `docs/DECISOES.md` em dia, se mudou ou entrou uma decisão de arquitetura;
 - o item do `STATUS.md` fechado com o critério dele cumprido.
 
 O hook `.githooks/pre-push` roda os mesmos portões da CI. Ative-o uma vez por cópia de trabalho:
@@ -63,5 +56,5 @@ git config core.hooksPath .githooks
 ## Revisão e auditorias
 
 - Mudança em `mainserver.py`, `bases.py`, `funnel.py`, `cards.py` ou `config.DEFAULTS` passa por uma segunda sessão,
-  de outro modelo, que lê só o diff, o `CONTEXT.md` e as ADRs. Uma sessão não revisa o que ela mesma fez.
+  de outro modelo, que lê só o diff, o `CONTEXT.md` e o `docs/DECISOES.md`. Uma sessão não revisa o que ela mesma fez.
 - Não se escreve documento novo de auditoria. Um achado entra no `STATUS.md` como item, com critério verificável.
