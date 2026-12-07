@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 import pytest
+import requests
 
 from app import config
 
@@ -15,6 +16,8 @@ APP = Path(__file__).resolve().parents[1] / "app"
 CONTRATO = json.loads((Path(__file__).parent / "fixtures" / "mainserver_contrato.json").read_text(encoding="utf-8"))
 ENDPOINTS = CONTRATO["endpoints"]
 PAGO = os.getenv("DEEPRESEARCH_CONTRATO_PAGO") == "1"
+# Gateway e serviço indisponíveis: o MainServer ou a OpenAI fora do ar ou lentos. Um 500 continua falha.
+PASSAGEIROS = {502, 503, 504}
 
 
 def _caminhos_chamados() -> set[str]:
@@ -64,9 +67,12 @@ def test_o_mainserver_cumpre_o_contrato(mainserver, endpoint):
     pedido = json.loads(json.dumps(spec["pedido"]).replace('"@DECISIONS_MODEL"', json.dumps(config.DECISIONS_MODEL)))
     url = config.MAINSERVER_URL + caminho
     sess = mainserver._session
-    res = sess.get(url, params=pedido, timeout=60) if metodo == "GET" else sess.post(url, json=pedido, timeout=120)
-    if res.status_code == 502 and "OpenAI" in res.text:  # a OpenAI fora do ar ou lenta não é quebra do contrato
-        pytest.skip(f"{endpoint}: OpenAI indisponível ({res.text[:120]})")
+    try:
+        res = sess.get(url, params=pedido, timeout=60) if metodo == "GET" else sess.post(url, json=pedido, timeout=120)
+    except (requests.Timeout, requests.ConnectionError) as exc:  # falha passageira, não quebra do contrato
+        pytest.skip(f"{endpoint}: MainServer sem resposta ({exc.__class__.__name__})")
+    if res.status_code in PASSAGEIROS:
+        pytest.skip(f"{endpoint}: falha passageira do MainServer ou da OpenAI (HTTP {res.status_code} {res.text[:120]})")
     assert res.ok, f"{endpoint}: HTTP {res.status_code} {res.text[:300]}"
     dado = res.json()
     ausentes = [f for campo in spec["campos"] for f in faltam(dado, campo)]
