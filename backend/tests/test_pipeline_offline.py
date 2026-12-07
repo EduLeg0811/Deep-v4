@@ -34,6 +34,7 @@ class FakeMS:
         mp.setattr(ms, "boolean_search", self.boolean_search)
         mp.setattr(ms, "occurrences_multi", self.occurrences_multi)
         mp.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
+        mp.setattr(ms, "semantic_indexes", lambda: [])
         mp.setattr(ms, "llm", self.llm)
         mp.setattr(ms, "decide", self.decide)
         # sem rede: as contagens do corpus (thesaurus/corpus_stats) respondem como o MainServer fora do ar; com ele no
