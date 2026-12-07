@@ -110,7 +110,7 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
 6. **Fontes sem chamada nova**: os cards de língua, a Sinonimologia, a Etimologia conscienciológica (Neologia) e as
    vitrines viram blocos em Markdown. Com as Relações Interdisciplinares ligadas, os itens delas vão ao bloco Campos,
    como externos.
-7. **Conferência dos blocos** (Ajuste ligado no padrão): a Decisions classifica o apoio de cada citação a cada
+7. **Conferência dos blocos** (roda sempre que há blocos; sem Ajuste próprio desde 07/12/2026): a Decisions classifica o apoio de cada citação a cada
    afirmação. Só trechos com apoio integral passam às sínteses. Os repetidos entre blocos saem do bloco de depois e o item de outro bloco fica marcado
    «fronteira?», e cada bloco recebe uma nota. Um bloco reprovado pode ser refeito uma vez e passa novamente pela
    conferência. A interface e o Caderno indicam quais verificações ficaram incompletas.
@@ -216,8 +216,8 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
 
 - **Perfis** (topo dos Ajustes): Econômico, Padrão e Profundo ajustam de uma vez os cards, as abas, os modelos e os
   esforços.
-- **Compreensão**: os cards um a um, as Relações Interdisciplinares (desligadas no padrão) e a conferência dos
-  blocos.
+- **Compreensão**: os cards um a um e as Relações Interdisciplinares (desligadas no padrão). A conferência dos
+  blocos não é Ajuste: segue os blocos.
 - **Abas**: o que mais é produzido (Mapa, Caderno, Neologia, Terminologia, Verbetes, Pensatas, Grafos).
 - **O que estudar**, **Fontes**, **Tipo de busca**: o que entra na base de entrada.
 - **Base canônica**: `aiPool`, `aiTotal`, `aiCanonCut`, `aiCanon`.

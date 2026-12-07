@@ -293,8 +293,6 @@ export interface Settings {
   tabs?: ChoiceTab[];
   /** Os cards da Compreensão escolhidos (lib/tabs.ts BLOCO_CARDS); vazio = todos. */
   cardsBlocos?: string[];
-  /** A conferência dos blocos: sustentação, repetição, fronteira e portão (ADR 0004, fase 7). */
-  blocosConferencia?: boolean;
   showcaseTotal: number;
   /** Origem das vitrines (Verbetes e Pensatas): Base canônica ou busca vetorial semântica dedicada. */
   showcaseMode?: ShowcaseMode;

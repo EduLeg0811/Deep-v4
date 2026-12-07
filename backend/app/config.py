@@ -166,7 +166,9 @@ DEFAULTS = {
     "termScope": "ask",
     "compItems": 12,  # teto de itens por lista do dossiê e por bloco das analogias (aba Compreensão)
     "cardsBlocos": ["nenhum"],  # produção dos blocos de compreensão desligada por padrão (["nenhum"] = off; [] = todos)
-    "blocosConferencia": False,  # a conferência dos blocos (sustentação, repetição, fronteira, portão; fase 7)
+    # a conferência dos blocos (sustentação, repetição, fronteira, portão) segue os blocos: roda sempre que eles são
+    # produzidos; não é Ajuste e `research_settings` ignora o valor do pedido (False só em testes que montam o `st`)
+    "blocosConferencia": True,
     "llmCache": True,  # reaproveita respostas já pagas do LLM (mesma pergunta, modelo e esforço); desligado = pede de novo
     "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)
     "showcaseMode": "canon",  # canon (Base canônica) | independent (busca vetorial semântica própria)
@@ -178,6 +180,7 @@ DEFAULTS = {
 def research_settings(settings: dict) -> dict:
     """Resolve os ajustes efetivos, inclusive para chamadas diretas à API."""
     st = {**DEFAULTS, **{k: v for k, v in settings.items() if v not in (None, "")}}
+    st["blocosConferencia"] = True  # segue os blocos (DECISOES, regra 15): o pedido não a desliga
     if st["researchMode"] == "corpus":
         st.update(
             queryPlan=None,

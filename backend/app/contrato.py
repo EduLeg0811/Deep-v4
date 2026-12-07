@@ -1266,6 +1266,9 @@ class ResearchResult(TypedDict):
     #: Esquema do result.json (2 = 1.6.000).
     schema: NotRequired[float]
     sinteses: NotRequired[dict[str, dict[str, CardSintese]]]
+    #: A conferência dos blocos de cada conceito (`conferencia.rodar`): sustentação, fronteira, repetição, portão e o
+    #: que foi refeito; `sobDemanda` guarda a de cada produção depois da pesquisa. Registro: a tela não o lê.
+    conferencia: NotRequired[dict[str, dict[str, Any]]]
     #: O registro de cada card (1.4.202): tempo, estado, conferências e, desde a 1.4.205, o veredito da revisão.
     cardRuns: NotRequired[dict[str, CardRun]]
     #: As revisões do Orquestrador (uma por conceito e uma da relação).

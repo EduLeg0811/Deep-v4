@@ -6,7 +6,7 @@ pesquisa usa um padrão que a tela não mostra (docs/historico/design_2026-11-08
 import re
 from pathlib import Path
 
-from app.config import AI_ROLES, DEFAULTS
+from app.config import AI_ROLES, DEFAULTS, research_settings
 from app.main import ResearchRequest
 
 SETTINGS_TS = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "settings.ts"
@@ -56,4 +56,10 @@ def test_os_cards_dos_blocos_nos_ajustes_sao_os_do_backend():
     block = tabs_ts.split("export const BLOCO_CARDS", 1)[1].split("];", 1)[0]
     assert re.findall(r'id: "(\w+)"', block) == [c.id for c in CARDS if c.id not in SEM_PRODUCAO]
     fields = ResearchRequest.model_fields
-    assert fields["blocosConferencia"].default is False and "cardsBlocos" in fields
+    assert fields["blocosConferencia"].default is True and "cardsBlocos" in fields
+
+
+def test_a_conferencia_segue_os_blocos_e_o_pedido_nao_a_desliga():
+    """DECISOES, regra 15: com blocos, a conferência roda; só o modo corpus (sem blocos) a desliga."""
+    assert research_settings({"blocosConferencia": False, "cardsBlocos": []})["blocosConferencia"] is True
+    assert research_settings({"researchMode": "corpus"})["blocosConferencia"] is False

@@ -1219,6 +1219,8 @@ export interface ResearchResult {
   /** Esquema do result.json (2 = 1.6.000). */
   schema?: number;
   sinteses?: Record<string, Record<string, CardSintese>>;
+  /** A conferência dos blocos de cada conceito (`conferencia.rodar`): sustentação, fronteira, repetição, portão e o que foi refeito; `sobDemanda` guarda a de cada produção depois da pesquisa. Registro: a tela não o lê. */
+  conferencia?: Record<string, Record<string, unknown>>;
   /** O registro de cada card (1.4.202): tempo, estado, conferências e, desde a 1.4.205, o veredito da revisão. */
   cardRuns?: Record<string, CardRun>;
   /** As revisões do Orquestrador (uma por conceito e uma da relação). */

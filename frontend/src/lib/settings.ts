@@ -24,7 +24,6 @@ export const DEFAULT_SETTINGS: Settings = {
   encMode: "wv",
   tabs: [...DEFAULT_TABS],
   cardsBlocos: ["nenhum"],
-  blocosConferencia: false,
   interdisciplinar: false,
   showcaseTotal: 12,
   showcaseMode: "canon",
@@ -61,7 +60,6 @@ export const CORPUS_SETTINGS: Settings = {
   cardsBlocos: ["nenhum"],
   earlyCore: false,
   comparisonTables: false,
-  blocosConferencia: false,
   graphPrefetch: false,
   interWebSearch: false,
   showcaseMode: "independent",
@@ -123,7 +121,9 @@ function migrateStored(stored: Partial<Settings>): boolean {
     // 1.6.006: os pares por papel viraram três níveis (rápido, raciocínio, web: AI_ROLES)
     "porteiraMatchModel", "porteiraMatchEffort", "matchFallbackModel", "matchFallbackEffort", "orchestratorModel",
     "orchestratorEffort", "interpretModel", "interpretEffort", "spellModel", "spellEffort", "bridgeModel", "bridgeEffort",
-    "rareModel", "rareEffort", "graphModel", "graphEffort"]) {
+    "rareModel", "rareEffort", "graphModel", "graphEffort",
+    // 07/12: a conferência dos blocos segue os blocos (roda sempre que eles são produzidos), sem Ajuste próprio
+    "blocosConferencia"]) {
     if (k in stored) {
       delete (stored as Record<string, unknown>)[k];
       changed = true;
@@ -150,7 +150,6 @@ function migrateStored(stored: Partial<Settings>): boolean {
   // "canon" no padrão em 06/12; apagar o "canon" gravado só faz o usuário seguir o padrão
   if (localStorage.getItem("dr.migr.defaults_20261205") !== "1") {
     if (stored.semanticMinScore === 0.45 || stored.semanticMinScore === 0.38) delete stored.semanticMinScore;
-    if (stored.blocosConferencia === true) delete stored.blocosConferencia;
     if (stored.comparisonTables === true) delete stored.comparisonTables;
     if (stored.showcaseMode === "canon") delete stored.showcaseMode;
     localStorage.setItem("dr.migr.defaults_20261205", "1");
@@ -347,19 +346,19 @@ export const PERFIS: { id: string; nome: string; info: string; aplicar: (s: Sett
   {
     id: "economico", nome: "Econômico",
     info: "4 cards principais com conferência ativa, sem busca web. Base de até 200 trechos, com Mapa e Caderno.",
-    aplicar: (s, o) => ({ ...allRoles(s, o, MODELO_RAPIDO, "low"), interdisciplinar: false, blocosConferencia: true,
+    aplicar: (s, o) => ({ ...allRoles(s, o, MODELO_RAPIDO, "low"), interdisciplinar: false,
       cardsBlocos: ["sintese", "funcionamento", "consciencia", "pratica"], tabs: [...DEFAULT_TABS], aiCanon: 200 }),
   },
   {
     id: "padrao", nome: "Equilibrado",
     info: "Todos os cards com conferência. Base de até 400 trechos, com Mapa e Caderno.",
-    aplicar: (s, o) => ({ ...resetRoles(s, o), interdisciplinar: false, blocosConferencia: true, cardsBlocos: [],
+    aplicar: (s, o) => ({ ...resetRoles(s, o), interdisciplinar: false, cardsBlocos: [],
       tabs: [...DEFAULT_TABS], aiCanon: DEFAULT_SETTINGS.aiCanon }),
   },
   {
     id: "profundo", nome: "Profundo",
     info: "Todos os cards e abas, com conferência e pesquisa interdisciplinar na web. Maior custo e tempo.",
-    aplicar: (s, o) => ({ ...resetRoles(s, o), interdisciplinar: true, interWebSearch: true, blocosConferencia: true,
+    aplicar: (s, o) => ({ ...resetRoles(s, o), interdisciplinar: true, interWebSearch: true,
       cardsBlocos: [], tabs: [...ALL_TABS], aiCanon: DEFAULT_SETTINGS.aiCanon }),
   },
 ];

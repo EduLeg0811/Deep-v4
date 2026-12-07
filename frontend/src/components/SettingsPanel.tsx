@@ -28,7 +28,7 @@ const GROUP_KEYS: Record<GroupId, [keyof Settings, string][]> = {
     ["glossaryMode", "glossário"], ["familyMax", "família"], ["lexicalStem", "prefixo"],
     ["semanticMinScore", "similaridade"], ["semanticGlossaryContext", "glossário semântico"],
     ["aiPool", "avaliados por obra"], ["aiTotal", "teto somado"], ["aiCanonCut", "corte"], ["aiCanon", "trechos na base"],
-    ["compItems", "itens por lista"], ["comparisonTables", "tabelas"], ["blocosConferencia", "conferência"],
+    ["compItems", "itens por lista"], ["comparisonTables", "tabelas"],
     ["earlyCore", "definição antecipada"], ["showcaseTotal", "vitrines"], ["showcaseMode", "origem das vitrines"],
     ["showcaseCut", "corte das vitrines"], ["thesaurusRelated", "Thesaurus"], ["llmCache", "cache"],
     ...AI_ROLES.flatMap((r): [keyof Settings, string][] => [[r.model, r.name], [r.effort, r.name]]),
@@ -634,7 +634,6 @@ export function SettingsPanel({
 
           <SubHead title="Redação e Conferência" info="Ajustes de extensão, revisão e recursos extras da redação por IA." />
           <Row label="Itens por lista" info="Quantidade alvo de itens nas listas estruturadas dos blocos de compreensão."><Stepper label="Itens por lista" value={settings.compItems ?? 12} min={4} max={30} onChange={(v) => set("compItems", v)} /></Row>
-          <Switch label="Conferência dos blocos" info="Executa uma etapa extra de verificação para checar citações [T#] e aderência factual dos blocos ao corpus." checked={settings.blocosConferencia ?? true} onChange={(v) => set("blocosConferencia", v)} />
           <Switch label="Definição antecipada" info="Exibe uma prévia da definição do termo na Visão geral enquanto os demais cards ainda estão sendo gerados." checked={settings.earlyCore ?? true} onChange={(v) => set("earlyCore", v)} />
           <Switch label="Tabelas comparativas («A e B»)" info="Gera tabelas cotejando os conceitos lado a lado quando a consulta envolve relação entre dois ou mais termos." checked={settings.comparisonTables ?? true} onChange={(v) => set("comparisonTables", v)} />
 
