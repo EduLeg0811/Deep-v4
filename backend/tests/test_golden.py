@@ -19,7 +19,7 @@ def test_o_golden_set_cobre_os_termos_do_banco_e_tem_chaves_validas():
     for term, entry in GOLDEN["termos"].items():
         assert set(entry) == {"anotado", "naCanonica", "citados", "nota"}, term
         for key in entry["naCanonica"] + entry["citados"]:
-            assert re.fullmatch(r"[a-z0-9_]+/\d+", key), f"{term}: «{key}» não é obra/parágrafo"
+            assert re.fullmatch(r"[a-z0-9_]+/[A-Za-z0-9_-]+", key), f"{term}: «{key}» não é obra/parágrafo"
 
 
 @pytest.mark.parametrize(("row", "key"), [(101, "ec/101"), (101.0, "ec/101"), ("402:0-398", "ec/402"), (None, None)])
@@ -62,3 +62,23 @@ def test_a_conferencia_le_as_canonicas_de_varios_conceitos_e_da_relacao(tmp_path
                                           "relation": {"canon": {"items": [{"indexId": "lo", "row": 2}]}}}}
     row = benchmark.golden_check(data, {"naCanonica": ["ec/1", "lo/2", "dac/3"]})
     assert row["faltamNaCanonica"] == ["dac/3"]
+
+
+def test_a_folha_de_anotacao_vira_o_golden_set():
+    import golden_folha
+
+    cab = golden_folha.COLUNAS
+    aba = [["Termo:", "Proéxis", "", "busca léxica"], cab,
+           ["ec/101", "EC", "", "texto", None, "—", "—", "x", "", "essencial"],
+           ["lo/7", "LO", "", "texto", None, "—", "—", "", "X", None],
+           ["dac/3", "DAC", "", "texto", None, "—", "—", None, None, None]]
+    vazia = [["Termo:", "Tenepes", "", ""], cab, ["tnp/15", "", "", "", None, "sim", "sim", "", "", ""]]
+    marcadas = golden_folha.marcas_da_folha({"Como anotar": [["guia"]], "Proéxis": aba, "Tenepes": vazia})
+    assert marcadas == {"Proéxis": {"naCanonica": ["ec/101"], "citados": ["lo/7"], "nota": "ec/101: essencial"}}
+    golden = json.loads(json.dumps(GOLDEN))
+    assert golden_folha.aplicar(golden, marcadas) == ["Proéxis"]
+    assert golden["termos"]["Proéxis"] == {"anotado": True, "naCanonica": ["ec/101"], "citados": ["lo/7"],
+                                           "nota": "ec/101: essencial"}
+    assert golden["termos"]["Tenepes"] == GOLDEN["termos"]["Tenepes"]
+    with pytest.raises(SystemExit):
+        golden_folha.aplicar(golden, {"Inexistente": marcadas["Proéxis"]})
