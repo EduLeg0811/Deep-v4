@@ -123,3 +123,33 @@ def test_os_temas_do_grafo_leem_o_sentido(monkeypatch):
     graph_ai._assign_themes("paracérebro", [{"id": "n1", "label": "psicossoma"}], "m", "low",
                             sense="Paracérebro: cérebro extrafísico.")
     assert "SENTIDO DE «paracérebro»" in users[0] and "cérebro extrafísico" in users[0]
+
+
+class SemanticMS(FakeMS):
+    """O FakeMS com a busca semântica devolvendo trechos que não citam o termo (o conceito dito com outras palavras),
+    até o limite pedido: a do conceito raro (`rare.semantic`) pede menos que a etapa semântica da pesquisa."""
+
+    def install(self, mp):
+        super().install(mp)
+        rows = [{"index_id": "lo", "score": 0.95 - i / 200, "text": f"Trecho semântico {i}: o tema dito com outras "
+                 "palavras, sem a forma literal, com texto suficiente para a nota.", "metadata": {"number": 100 + i,
+                 "title": f"Semântico {i}"}} for i in range(1, 61)]
+        mp.setattr(pipeline.ms, "semantic_overview", lambda q, limit, *a, **k: {"groups": [{"matches": rows[:limit]}]})
+
+
+def _semanticos(canon: dict) -> set[str]:
+    return {x["text"] for x in [*(canon.get("items") or []), *(canon.get("rated") or [])]
+            if x.get("via") == "semantic" and x.get("text")}
+
+
+def test_o_conceito_de_cada_um_recebe_a_semantica_que_teria_sozinho(tmp_path, monkeypatch):
+    """DECISOES, regra 9: a busca semântica do conceito entra na base de entrada dele, como na pesquisa do termo
+    sozinho; a da consulta inteira só lhe dava os trechos que citam a forma dele."""
+    so = _run(tmp_path, monkeypatch, SemanticMS(), term="Paradireito", cardsBlocos=[], searchType="hybrid")
+    assert so.status == "done", so.error
+    esperado = _semanticos(so.result["canon"])
+    assert esperado
+    varios = _run(tmp_path, monkeypatch, SemanticMS(), term=MULTI, multiMode="each", cardsBlocos=[], searchType="hybrid")
+    assert varios.status == "done", varios.error
+    parte = next(p for p in varios.result["parts"] if p["term"] == "Paradireito")
+    assert _semanticos(parte["canon"]) == esperado

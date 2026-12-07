@@ -20,7 +20,7 @@ from .run_common import (CARD_PART, _form_pats, by_source as concept_sources, _m
                          REL_DEF_ASPECTS, REL_DEF_PREF_MIN, REL_DEF_Q, REL_Q, REL_Q_PLAN, REL_SEM_WAIT, SECTIONS_MULTI_TYPICAL_MS, TABLES_SHARE, bank_entries, definologia_entry,
                          log, reading_of, thesaurus_funnel_forms)
 from .steps import (_cache_mode, _comparison_tables, _entries_text, _find_definologia, _lexical_item,
-                    _module_payload, _pretty_label, _semantic_as_sources, Cancelled, card_model,
+                    _module_payload, _pretty_label, _semantic_as_sources, _semantic_items, Cancelled, card_model,
                     lexical_query, pair_verbetes)
 from .textutil import contains_term, is_boolean, norm, plain, term_regexes
 
@@ -197,7 +197,7 @@ class MultiSteps:
         # léxica não trouxe
         sem = self.semantic_entries(rare_mod.semantic(part, (self.plan or {}).get("intencao") or "", ids), part, part) if field else []
         sem += self.relation_semantic({p: self.relation_forms(p) for p in self.parts})[1].get(part, [])
-        candidates = self.merge_concept_candidates(entries, more, sem)
+        candidates = self.merge_concept_candidates(entries, more, sem, self.concept_semantic(part, part_q, [*entries, *more]))
         self.rate_concept_items(part, [e["item"] for e in candidates
                                        if e["item"].get("relevance") is None and "aspects" not in e["item"]
                                        and not e["item"].get("ratingStatus")])
@@ -410,6 +410,38 @@ class MultiSteps:
             have = {norm(f) for f in forms[p]}
             out[p] = [x for x in self.concept_synonyms(p) if norm(x["form"]) not in have]
         return out, rare
+
+
+    def concept_semantic(self, part: str, part_q: str, lexical: list[funnel.Entry]) -> list[funnel.Entry]:
+        """A etapa semântica do conceito, como a do termo sozinho (`start_semantic` e `semantic_finish`): o vetor do
+        conceito, a busca, sem os trechos que a léxica dele já trouxe nem os que citam o termo, e a nota da IA. A
+        semântica da pesquisa busca a consulta inteira, e dela só chegam ao conceito os trechos que citam a forma dele
+        (`relation_semantic`)."""
+        if not self.do_sem or self.corpus_only:
+            return []
+        from . import acepcao, semantic_query as sq
+
+        by_src: dict[str, list[dict[str, Any]]] = {}
+        for e in lexical:
+            if "row" in e["item"] and e["item"].get("text"):
+                by_src.setdefault(e["indexId"], []).append(e["item"])
+        refs = [(idx, it["row"]) for idx, items in by_src.items() for it in items[:3]
+                if isinstance(it.get("row"), int) and it["row"] > 0]
+        verb = self.concept_verbete(part) or {}
+        try:
+            spec = sq.build_semantic_query(part, part, self.works(),
+                                           acepcao=acepcao.resolved_sense(part, self.st, main_term=self.term) or "",
+                                           definologia_text=plain(str(verb.get("text") or "")), lex_refs=refs or None)
+            raw = self.deep_semantic_query(part, max(10, self.sem_want), spec)
+        except ms.SERVICE_ERRORS:
+            log.warning("Busca semântica de %r indisponível", part, exc_info=True)
+            return []
+        items = _semantic_items(raw, [{"indexId": k, "items": v} for k, v in by_src.items()], term_regexes(part_q),
+                                self.m_total, self.label_by_index, self.focused(self.sense_ready()), part,
+                                warn=self.warnings.add, min_relevance=bases.floor(self.st) / 10.0,
+                                cand_factor=self.cand_factor, pool_max=self.sem_want)
+        return [{"source": s["label"], "indexId": s["indexId"], "item": {**it, "via": "semantic"}}
+                for s in _semantic_as_sources({"items": items.get("pool") or items["items"]}) for it in s["items"]]
 
 
     def semantic_entries(self, rows: list[dict[str, Any]], part: str, group: str) -> list[funnel.Entry]:

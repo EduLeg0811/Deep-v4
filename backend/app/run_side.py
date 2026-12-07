@@ -136,11 +136,12 @@ class SideSteps:
         cache[key] = spec
         return spec
 
-    def deep_semantic_query(self, query: str, limit: int) -> dict[str, Any]:
+    def deep_semantic_query(self, query: str, limit: int, spec: dict[str, Any] | None = None) -> dict[str, Any]:
         """Busca semântica do Deep Research usando o motor unificado (centróide real do corpus + sentido declarativo),
-        sem disparar LLM + file_search remoto (`use_rag=True`) no MainServer."""
+        sem disparar LLM + file_search remoto (`use_rag=True`) no MainServer. `spec`: o vetor de outro termo (um
+        conceito de «cada um»); sem ele, o do termo da pesquisa."""
         st = self.st
-        spec = self._semantic_spec(query, include_glossary=True)
+        spec = spec or self._semantic_spec(query, include_glossary=True)
         vector = spec["vector"]
         raw_min = float(st["semanticMinScore"])
         use_calibrated = raw_min == float(DEFAULTS["semanticMinScore"])
