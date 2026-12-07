@@ -91,7 +91,8 @@ def test_semantica_busca_pelo_objetivo(tmp_path, monkeypatch):
     fake = PairMS()
     job = _go(tmp_path, monkeypatch, fake, queryPlan=PLAN, searchType="hybrid")
     assert job.status == "done", job.error
-    assert fake.semantic and fake.semantic[0] == "Recin e Recéxis. " + PLAN["intencao"]
+    # as buscas de cada conceito correm em paralelo à do objetivo: vale a presença, não a ordem
+    assert "Recin e Recéxis. " + PLAN["intencao"] in fake.semantic
 
 
 def test_textos_do_foco():
