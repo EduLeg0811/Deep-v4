@@ -58,6 +58,14 @@ def test_a_conferencia_dos_campos():
     assert faltam({}, "x") == ["x"]
 
 
+def _vetor(sess) -> str:
+    """O vetor de um parágrafo, já no índice: a busca semântica o usa sem chamar a OpenAI."""
+    res = sess.post(config.MAINSERVER_URL + "/api/semantic/vectors", timeout=60,
+                    json={"items": [{"sourceId": "lo", "row": 20049}], "rowBase": "lexical"})
+    assert res.ok, f"vetor do pedido: HTTP {res.status_code} {res.text[:200]}"
+    return res.json()["items"][0]["vector"]
+
+
 @pytest.mark.parametrize("endpoint", sorted(ENDPOINTS))
 def test_o_mainserver_cumpre_o_contrato(mainserver, endpoint):
     spec = ENDPOINTS[endpoint]
@@ -67,6 +75,8 @@ def test_o_mainserver_cumpre_o_contrato(mainserver, endpoint):
     pedido = json.loads(json.dumps(spec["pedido"]).replace('"@DECISIONS_MODEL"', json.dumps(config.DECISIONS_MODEL)))
     url = config.MAINSERVER_URL + caminho
     sess = mainserver._session
+    if pedido.get("vector") == "@VETOR":
+        pedido["vector"] = _vetor(sess)
     try:
         res = sess.get(url, params=pedido, timeout=60) if metodo == "GET" else sess.post(url, json=pedido, timeout=120)
     except (requests.Timeout, requests.ConnectionError) as exc:  # falha passageira, não quebra do contrato

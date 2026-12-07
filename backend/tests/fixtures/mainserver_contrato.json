@@ -5,7 +5,8 @@
   "«pedido» é um exemplo barato; «pago»: true chama a OpenAI e só roda com DEEPRESEARCH_CONTRATO_PAGO=1.",
   "«@DECISIONS_MODEL» no pedido vira config.DECISIONS_MODEL (nome de modelo só no config).",
   "Offline, tests/test_mainserver_contrato.py confere que todo endpoint chamado pelo app está aqui; com o MainServer no ar, confere cada campo.",
-  "Ao passar a ler um campo novo do MainServer, acrescente-o aqui."
+  "Ao passar a ler um campo novo do MainServer, acrescente-o aqui.",
+  "«@VETOR» no pedido: o vetor de um parágrafo (lo/20049, de /api/semantic/vectors), para a busca semântica não depender da OpenAI."
  ],
  "endpoints": {
   "GET /api/health": {
@@ -135,7 +136,8 @@
     "vectorStoreIds": [],
     "sourceIds": [
      "lo"
-    ]
+    ],
+    "vector": "@VETOR"
    },
    "campos": [
     "groups[].indexId",
