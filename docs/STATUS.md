@@ -1,8 +1,8 @@
 # STATUS — pendências vigentes
 
-O registro único do que falta. Origem: a auditoria estratégica de 06/12/2026
-([`auditoria-estrategica-2026-12-06.md`](auditoria-estrategica-2026-12-06.md)), que substitui os planos e auditorias
-anteriores (hoje em [`historico/`](historico/)).
+O registro único do que falta. Origem: a auditoria estratégica de 06/12/2026, fechada em 07/12 (os achados ainda
+abertos são os itens daqui; o documento está em [`historico/`](historico/auditoria-estrategica-2026-12-06.md), com os
+planos e auditorias anteriores).
 
 **Regras.** Cada item tem um critério verificável. Ele só sai daqui com o commit que cumpre o critério. Um achado
 novo entra aqui como item, não como documento de auditoria. Enquanto houver item **P0** aberto, não se encomenda
@@ -19,6 +19,14 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 | 22 | P2 | Classificação dos blocos pelo melhor pedaço do parágrafo (*max-pooling*), não pela média: rota no MainServer e uso em `ficha.py` (plano da base semântica, 2.1) | `benchmark.py compare` antes e depois: cobertura da canônica e notas dos blocos iguais ou maiores, menos trechos na «fronteira» |
 | 23 | P2 | Piloto do `text-embedding-3-large` (1536 dimensões) em `ec` e `dac` contra o índice atual (plano da base semântica, Fase 3) | comparação registrada (calibração dos escores e `benchmark.py compare` em 5 termos) e decisão do dono sobre reindexar as 17 obras |
 | 24 | P2 | Um construtor só para a base de entrada: hoje `run_lexical` forma a de um termo e `run_multi.form_entrada` a de cada conceito de vários, e a paridade da regra 9 do `DECISOES.md` é intenção, não fato. Unificar muda o que entra na canônica. Medido em 07/12 (Recin e Reurbex, Paradireito e Cosmoética, Proéxis e Tenepes): faltava ao conceito a etapa semântica do termo sozinho, agora em `run_multi.concept_semantic`. Falta: o vetor semântico e a pergunta da nota diferem dos do termo sozinho (o mesmo parágrafo muda ~0,4 de nota), e num termo muito frequente (Cosmoética) cada caminho lê outro recorte da léxica | `benchmark.py compare` em 3 consultas de vários conceitos antes e depois, com as diferenças da canônica explicadas, e decisão do dono |
+| 25 | P1 | O glossário lido direto do disco do MainServer: `glossary.py` abre `thesaurus/config.GLOSSARY_PATH` (`D:\APPS\SIMPLE\MainServer\data\glossary\…`), contra a regra 1 do `DECISOES.md` | o glossário vem por uma rota do MainServer (em `mainserver_contrato.json`), ou o dono registra a exceção na regra 1 |
+| 26 | P1 | Duas escritas não atômicas: `durations.py` e `thesaurus/hyphen.py` gravam com `write_text` direto, e uma queda no meio deixa o JSON truncado | as duas gravam pelo caminho atômico de `storage.py`, com teste |
+| 27 | P2 | A Porteira tem três telas de confirmação (`TermChoice.tsx`: `RelationChoice`, `TermOrbit`, `TermTree`), e a regra 11 diz «confirmar numa tela só» | o dono decide: a regra passa a descrever as três formas, ou elas viram uma |
+| 28 | P2 | Duplicações: `card_units` e `group_members` em `cards.py` e `tematica.py`; `JobId` em 4 arquivos de rotas; `_connection`, `clear_all` e `remove_research` quase iguais em `bot/ontology.py` e `tec/catalog.py`; dois registros chamados `CARDS` (`cards.py`, `arranjos.py`) | uma definição de cada (o segundo `CARDS` com outro nome) e a suíte verde |
+| 29 | P2 | Ciclo de imports: `cards → research` virou só tipo (`TYPE_CHECKING`), mas `report_docx ↔ megacons` continua (com import dentro de função), e o tamanho do ciclo (47 módulos em 06/12) não foi medido de novo | o tamanho do ciclo medido e registrado aqui; `report_docx ↔ megacons` sem a aresta de volta |
+| 30 | P2 | Histórico de versões em comentário: 211 marcas `1.x.yyy` no backend e 151 na tela (194 e 158 em 06/12); o `AGENTS.md` proíbe novas, mas nada confere | catraca como a do `noqa: BLE001`: um teste com o teto, que só pode baixar |
+| 31 | P2 | Os limiares da conferência (0,70 de apoio, margem 0,10) nunca foram calibrados; a ferramenta existe (`benchmark.py calibrate`) e espera amostras anotadas pelo dono | amostras anotadas, `calibrate` com validação separada e os limiares escolhidos registrados no `config.py` |
+| 32 | P2 | Duas perguntas da auditoria sem resposta: o teto de custo por pesquisa (perfil Padrão) que vira alerta no Relatório; e se a numeração 1.7.0xx significa algo ou vira tag git de release | as duas respondidas pelo dono e registradas no `DECISOES.md` ou no `PIPELINE.md` |
 
 ## Fechados
 
@@ -51,3 +59,4 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 | 2 | *Hook* `.githooks/pre-push` com os portões da CI (ruff, pytest e `npm run check`), ativado com `git config core.hooksPath .githooks` | Onda 3, parte 1 |
 | 5 | Padrão de commit e protocolo das sessões de IA em `AGENTS.md` (vocabulário, regras do código, pronto, commits, revisão), lido pelo `CLAUDE.md` | Onda 3, parte 1 |
 | 21 | Plano da base semântica encerrado pelo dono: 2.1 vira o item 22 e a Fase 3 o item 23; o resgate dos blocos fracos (2.2) é descartado por contrariar a ADR 0001; o plano foi para `historico/` | Onda 3, parte 1 |
+| — | Auditoria estratégica de 06/12 fechada: cada achado conferido no código; os resolvidos estão acima, os abertos viraram os itens 25 a 32, e o documento foi para `historico/` | — |

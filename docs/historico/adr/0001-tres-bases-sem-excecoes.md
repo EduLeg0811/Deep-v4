@@ -41,7 +41,7 @@ porta chamar as leituras do cliente do MainServer.
 
 ## Emenda (06/12/2026)
 
-Decidida pelo usuário depois da auditoria estratégica de 06/12 (`docs/auditoria-estrategica-2026-12-06.md`), que achou
+Decidida pelo usuário depois da auditoria estratégica de 06/12 (`docs/historico/auditoria-estrategica-2026-12-06.md`), que achou
 cinco módulos lendo o corpus fora das categorias e o teste desta ADR vermelho.
 
 1. **Quarto modo, consulta livre.** A Busca Corpus (`routes_corpus.py`) é uma ferramenta à parte da pesquisa: mostra

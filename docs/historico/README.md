@@ -11,7 +11,7 @@ O que vale hoje:
 - `docs/catalogo_blocos.md` e `docs/BASES_TEMATICAS.md` — os blocos e as bases temáticas;
 - `docs/STATUS.md` — as pendências vigentes.
 
-A auditoria estratégica de 06/12/2026 (`docs/auditoria-estrategica-2026-12-06.md`) substituiu como plano vigente a
+A auditoria estratégica de 06/12/2026 (`auditoria-estrategica-2026-12-06.md`, aqui desde o seu fechamento em 07/12) substituiu como plano vigente a
 auditoria de 23/11 e os seus planos de implementação e operação, o Plano Mestre de 24/11 e o plano de evolução do
 Deep-v3.
 
