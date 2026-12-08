@@ -2,6 +2,7 @@
  "_leia": [
   "Contrato do MainServer (STATUS, item 20): os endpoints que o DeepResearch chama e os campos da resposta que ele lê.",
   "Campo «a[].b»: a chave b em cada item da lista a (a lista do exemplo não pode vir vazia). Só se confere a presença da chave.",
+  "Campo «a[x].b»: a chave b no item da lista a cujo «name» é x (respostas de tipos diferentes na mesma lista, como as da Decisions).",
   "«pedido» é um exemplo barato; «pago»: true chama a OpenAI e só roda com DEEPRESEARCH_CONTRATO_PAGO=1.",
   "«@DECISIONS_MODEL» no pedido vira config.DECISIONS_MODEL (nome de modelo só no config).",
   "Offline, tests/test_mainserver_contrato.py confere que todo endpoint chamado pelo app está aqui; com o MainServer no ar, confere cada campo.",
@@ -192,6 +193,36 @@
       "name": "q",
       "type": "predicate",
       "instructions": "O texto define proéxis?"
+     },
+     {
+      "name": "s",
+      "type": "score",
+      "levels": [
+       {
+        "label": "1",
+        "description": "não fala do conceito"
+       },
+       {
+        "label": "2",
+        "description": "define o conceito"
+       }
+      ],
+      "instructions": "Quanto o texto explica o conceito de proéxis?"
+     },
+     {
+      "name": "c",
+      "type": "choice",
+      "choices": [
+       {
+        "value": "definicao",
+        "description": "diz o que é o conceito"
+       },
+       {
+        "value": "exemplo",
+        "description": "dá um exemplo"
+       }
+      ],
+      "instructions": "Que aspecto o texto aborda?"
      }
     ],
     "timeout": 60
@@ -201,7 +232,11 @@
     "usage",
     "answers[].name",
     "answers[].type",
-    "answers[].probability"
+    "answers[q].probability",
+    "answers[s].score",
+    "answers[c].choice",
+    "answers[c].probabilities[].value",
+    "answers[c].probabilities[].probability"
    ]
   },
   "POST /api/llm": {

@@ -28,8 +28,15 @@ def _caminhos_chamados() -> set[str]:
 
 
 def faltam(dado, campo: str) -> list[str]:
-    """Os pedaços de `campo` («a[].b») ausentes em `dado`."""
+    """Os pedaços de `campo` («a[].b», ou «a[x].b» para o item de «name» x) ausentes em `dado`."""
     cabeca, _, resto = campo.partition(".")
+    if m := re.fullmatch(r"(\w+)\[(\w+)\]", cabeca):  # o item da lista com esse nome
+        chave, nome = m.groups()
+        itens = dado.get(chave) if isinstance(dado, dict) else None
+        item = next((x for x in itens or [] if isinstance(x, dict) and x.get("name") == nome), None)
+        if item is None:
+            return [f"{chave}[{nome}]"]
+        return [f"{chave}[{nome}].{f}" for f in faltam(item, resto)] if resto else []
     lista = cabeca.endswith("[]")
     chave = cabeca[:-2] if lista else cabeca
     if not isinstance(dado, dict) or chave not in dado:
@@ -56,6 +63,24 @@ def test_a_conferencia_dos_campos():
     assert faltam(dado, "a[].c.d") == ["a[1].c.d"]
     assert faltam({"a": []}, "a[].b") == ["a[] (lista vazia ou ausente)"]
     assert faltam({}, "x") == ["x"]
+    respostas = {"answers": [{"name": "q", "probability": 0.9}, {"name": "c", "choice": "a",
+                                                                 "probabilities": [{"value": "a"}]}]}
+    assert faltam(respostas, "answers[q].probability") == []
+    assert faltam(respostas, "answers[c].probabilities[].value") == []
+    assert faltam(respostas, "answers[c].probabilities[].probability") == ["answers[c].probabilities[0].probability"]
+    assert faltam(respostas, "answers[s].score") == ["answers[s]"]
+
+
+def test_a_decisions_do_contrato_cobre_os_tres_tipos_de_pergunta():
+    """O app pergunta `predicate`, `score` (as notas da base de entrada) e `choice` (o aspecto) à Decisions, e lê os
+    campos de cada uma: o contrato pede as três e confere cada campo (STATUS, item 35)."""
+    spec = ENDPOINTS["POST /api/decisions"]
+    tipos = {q["name"]: q["type"] for q in spec["pedido"]["questions"]}
+    assert set(tipos.values()) == {"predicate", "score", "choice"}
+    lidos = {"predicate": "probability", "score": "score", "choice": "choice"}
+    for nome, tipo in tipos.items():
+        assert f"answers[{nome}].{lidos[tipo]}" in spec["campos"], (nome, tipo)
+    assert "answers[c].probabilities[].probability" in spec["campos"]
 
 
 def _vetor(sess) -> str:
