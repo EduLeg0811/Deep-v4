@@ -35,7 +35,8 @@ leem a base de entrada).
 
 ## 2. Lançamento da pesquisa
 
-`pipeline.py` (a fila, as etapas puladas pelos Ajustes) e `research.py` (`ResearchRun.run`, a ordem de tudo).
+`pipeline.py` (a fila), `puladas.py` (as etapas que os Ajustes desligam: mostradas puladas na criação e consultadas por
+cada `start_*` com `ResearchRun.pula`) e `research.py` (`ResearchRun.run`, a ordem de tudo).
 
 - O **Orquestrador** (`orchestrator.py`, gpt-6.1-terra) corre logo no início, em paralelo. Ele decide **o que** cada
   aba estuda, nunca **quais** abas existem: o objetivo que serve de lente às notas, a frase da busca semântica, as

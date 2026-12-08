@@ -51,12 +51,9 @@ class LexicalSteps:
 
     def start_lexical(self) -> None:
         st = self.st
-        if self.do_lex:
-            self.job.step("lexica", "running", "Varrendo as obras…")
-        elif self.read_lex:
-            self.job.step("lexica", "running", "Lendo os parágrafos com o termo para a base canônica (sem lista)…")
-        else:
-            self.job.step("lexica", "skipped", "Tipo de pesquisa: semântica")
+        if not self.pula("lexica"):
+            self.job.step("lexica", "running", "Varrendo as obras…" if self.do_lex
+                          else "Lendo os parágrafos com o termo para a base canônica (sem lista)…")
         # funil: a IA avalia os parágrafos do termo em cada obra (funnel.py): todos, se a obra tem até `aiPool`;
         # senão, os `aiPool` primeiros por BM25 e, mais fundo, os que definem o termo. Com muitas obras, o total também
         # tem teto (aiTotal): cada obra fica com a sua parte, e a pesquisa avisa quando isso deixa parágrafos de fora

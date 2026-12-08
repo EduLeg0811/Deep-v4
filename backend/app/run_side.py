@@ -45,15 +45,13 @@ class SideSteps:
             return self.deep_semantic_query(query, max(10, self.sem_want))
 
         self.sem_raw_future: Future | None = None
-        if self.do_sem:
+        if not self.pula("semantica"):
             self.job.step("semantica", "running", "Calculando similaridade nas obras selecionadas…")
             # uma chamada ao MainServer, sem andamento por dentro: estimada pela duração aprendida nestes Ajustes
             self.sem_key = f"semantica:vec:{st['model']}:{st.get('effort') or 'low'}"
             self.sem_t0 = time.perf_counter()
             self.job.estimate("semantica", 0.0, durations.typical(self.sem_key, SEMANTIC_TYPICAL_MS))
             self.sem_raw_future = self.pool.submit(semantic_raw)
-        else:
-            self.job.step("semantica", "skipped", "Tipo de pesquisa: léxica")
 
     @staticmethod
     def _compose_query_vector(query: str, context: str) -> np.ndarray:
@@ -277,10 +275,8 @@ class SideSteps:
     # -- grafo (em segundo plano) ---------------------------------------------
     def start_graph_prepare(self) -> None:
         """Fase 1 (parágrafos do termo e associações do anel 1): só depende do termo e das obras."""
-        st = self.st
-        self.graph_on = cards_mod.enabled("grafo", st) and "__none__" not in self.selected
+        self.graph_on = not self.pula("grafo")
         if not self.graph_on:
-            self.job.step("grafo", "skipped", "Desativado nos Ajustes (Avançado › Grafo)")
             return
         if self.parts:
             # com vários conceitos, o grafo só começa no pós-pesquisa (AFTER_DONE); não marca «running» antes da hora
@@ -432,11 +428,7 @@ class SideSteps:
         """Verbetes Sugeridos / Pensatas Selecionadas (showcase.py): na origem `canon`, escolhe na base canônica
         com corte configurável (`showcaseCut`); na origem `independent`, faz busca vetorial semântica dedicada na
         Enciclopédia (sempre na divisão escolhida: WV / autores / inteira) e no Léxico de Ortopensatas."""
-        if self.show_n <= 0:
-            self.job.step("vitrines", "skipped", "Desativado nos Ajustes")
-            return
-        if not (cards_mod.tab_on("verbetes", self.st) or cards_mod.tab_on("pensatas", self.st)):
-            self.job.step("vitrines", "skipped", "Aba fora de foco nos Ajustes")
+        if self.pula("vitrines"):
             self.show_n = 0
             return
         mode = str(self.st.get("showcaseMode") or DEFAULTS["showcaseMode"])

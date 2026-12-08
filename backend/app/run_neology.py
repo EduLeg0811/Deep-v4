@@ -44,8 +44,7 @@ class NeologySteps:
             self.handoffs.close(bases.CANONICA)
 
     def start_neology(self) -> None:
-        if not cards_mod.tab_on("neo", self.st):  # Ajuste «Aba em foco»: outra aba em foco
-            self.job.step("neologia", "skipped", "Aba fora de foco nos Ajustes")
+        if self.pula("neologia"):
             return
         self.job.step("neologia", "running", "Lendo o termo no corpus: cronologia, locuções e derivados…")
         self.neo_future = self.pool.submit(self.neology_all)

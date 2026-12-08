@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import bases, cards as cards_mod, compreensao, durations, glossary, interpret, orchestrator, rare, schema, taxonomia
 from .prompts_cards import MODULE_ORDER
+from .puladas import puladas
 from . import mainserver as ms
 from .citations import CitationBank
 from .compound import reading as compound_reading
@@ -244,6 +245,13 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         return q, forms
 
 
+    def pula(self, sid: str) -> bool:
+        """A etapa que os Ajustes desligam (`puladas.py`) fica pulada no Painel, com o motivo."""
+        why = puladas(self.st).get(sid)
+        if why:
+            self.job.step(sid, "skipped", why[:1].upper() + why[1:])
+        return bool(why)
+
     def alive(self) -> None:
         """Quem espera uma entrega desiste: a pesquisa foi cancelada (Cancelled) ou terminou com erro."""
         self.job.check()
@@ -386,7 +394,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     def start_taxonomia(self) -> None:
         """Estratificação temática emergente da Base Canônica (aba «Taxonomia», opcional no Deep Research)."""
         self.tax_future = None
-        if self.corpus_only or not cards_mod.tab_on("taxonomia", self.st):
+        if self.pula("taxonomia"):
             return
         canon_items: list[dict[str, Any]] = []
         seen_ids: set[str] = set()
