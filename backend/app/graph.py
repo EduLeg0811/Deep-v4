@@ -119,7 +119,7 @@ log = logging.getLogger("deepresearch.graph")
 def _corpus_total_docs() -> int:
     from .thesaurus import service as th_service
 
-    return th_service._corpus().total_docs
+    return th_service.corpus_stats().total_docs
 
 
 @metered

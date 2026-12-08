@@ -23,6 +23,7 @@ from .config import (AI_ROLES, BOT_ENABLED, TEC_ENABLED, DEFAULTS, PAPEIS, TABS_
 from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
 from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
 from .routes_common import JobId
+from .steps import pretty_label
 
 # o termo de cada pedido: todo em maiúsculas, a sigla fica e o resto vai para minúsculas (casing.py)
 Term = Annotated[str, AfterValidator(normalize_term)]
@@ -293,7 +294,7 @@ def metrics() -> dict[str, Any]:
 def options() -> dict[str, Any]:
     try:
         sources = [
-            {"indexId": s["indexId"], "code": s["id"], "label": pipeline._pretty_label(s["label"]),
+            {"indexId": s["indexId"], "code": s["id"], "label": pretty_label(s["label"]),
              "records": s.get("recordCount")}
             for s in ms.lexical_sources()
         ]

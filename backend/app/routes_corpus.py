@@ -261,18 +261,18 @@ def build_router() -> APIRouter:
                     res["glossary"] = run.r["glossary"]
 
             step_by_id = {s["id"]: s for s in temp_job.steps}
-            steps = list(snapshot.get("steps") or [])
+            etapas = list(snapshot.get("steps") or [])
             for sid, updated in (("lexica", need_lex), ("semantica", need_sem)):
                 if updated and sid in step_by_id:
                     replaced = False
-                    for idx, st_row in enumerate(steps):
+                    for idx, st_row in enumerate(etapas):
                         if st_row.get("id") == sid:
-                            steps[idx] = step_by_id[sid]
+                            etapas[idx] = step_by_id[sid]
                             replaced = True
                             break
                     if not replaced:
-                        steps.append(step_by_id[sid])
-            snapshot["steps"] = steps
+                        etapas.append(step_by_id[sid])
+            snapshot["steps"] = etapas
 
         snapshot["settings"] = new_st
         snapshot["result"] = res

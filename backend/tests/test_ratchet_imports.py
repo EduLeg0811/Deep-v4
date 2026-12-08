@@ -7,6 +7,7 @@ módulo de origem.
 from __future__ import annotations
 
 import ast
+import importlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,3 +42,37 @@ def test_noqa_f401_so_nas_fachadas():
 def test_as_fachadas_sao_as_do_ruff_toml():
     toml = (ROOT / "ruff.toml").read_text(encoding="utf-8")
     assert all(f'"{f}" = ["F401"]' in toml for f in FACHADAS)
+
+
+def _modulos_importados(rel: str, tree: ast.AST) -> dict[str, object]:
+    """Os nomes do arquivo que são módulos do app (`from . import x as y`, `from app import x`, `import app.x as y`)."""
+    pkg = ".".join(Path(rel).with_suffix("").parts[:-1])
+    out: dict[str, object] = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom):
+            base = n.module or ""
+            if n.level:
+                parts = pkg.split(".")
+                base = ".".join([*parts[:len(parts) - (n.level - 1)], *([n.module] if n.module else [])])
+            if not base.startswith("app"):
+                continue
+            for a in n.names:
+                try:
+                    out[a.asname or a.name] = importlib.import_module(f"{base}.{a.name}")
+                except ImportError:
+                    pass  # um nome do módulo, não um submódulo
+        elif isinstance(n, ast.Import):
+            out.update({a.asname: importlib.import_module(a.name) for a in n.names if a.name.startswith("app.") and a.asname})
+    return out
+
+
+def test_nenhum_acesso_a_nome_que_o_modulo_nao_tem():
+    """`modulo.nome` lido de um módulo do app que não o tem: o `except` em volta esconderia o AttributeError."""
+    achados = []
+    for rel, txt in _arquivos():
+        tree = ast.parse(txt)
+        mods = _modulos_importados(rel, tree)
+        achados += [f"{rel}:{n.lineno} {n.value.id}.{n.attr}" for n in ast.walk(tree)
+                    if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name)
+                    and n.value.id in mods and not hasattr(mods[n.value.id], n.attr)]
+    assert not achados, "nome que o módulo não tem:\n" + "\n".join(achados)
