@@ -1,0 +1,1 @@
+{"endpoint": "GET /api/health", "resposta": {"status": "ok", "message": "Server is running", "ok": true, "openaiConfigured": true}}

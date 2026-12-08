@@ -11,6 +11,7 @@ import pytest
 import requests
 
 from app import config
+from tools.gravar_respostas import faltam
 
 APP = Path(__file__).resolve().parents[1] / "app"
 CONTRATO = json.loads((Path(__file__).parent / "fixtures" / "mainserver_contrato.json").read_text(encoding="utf-8"))
@@ -25,28 +26,6 @@ def _caminhos_chamados() -> set[str]:
     fontes = [APP / "mainserver.py", APP / "thesaurus" / "corpus_stats.py"]
     texto = "\n".join(p.read_text(encoding="utf-8") for p in fontes)
     return set(re.findall(r"""["'](?:\{self\.base\})?(/api/[a-z_/]+)["']""", texto))
-
-
-def faltam(dado, campo: str) -> list[str]:
-    """Os pedaços de `campo` («a[].b», ou «a[x].b» para o item de «name» x) ausentes em `dado`."""
-    cabeca, _, resto = campo.partition(".")
-    if m := re.fullmatch(r"(\w+)\[(\w+)\]", cabeca):  # o item da lista com esse nome
-        chave, nome = m.groups()
-        itens = dado.get(chave) if isinstance(dado, dict) else None
-        item = next((x for x in itens or [] if isinstance(x, dict) and x.get("name") == nome), None)
-        if item is None:
-            return [f"{chave}[{nome}]"]
-        return [f"{chave}[{nome}].{f}" for f in faltam(item, resto)] if resto else []
-    lista = cabeca.endswith("[]")
-    chave = cabeca[:-2] if lista else cabeca
-    if not isinstance(dado, dict) or chave not in dado:
-        return [campo]
-    valor = dado[chave]
-    if not lista:
-        return faltam(valor, resto) if resto else []
-    if not isinstance(valor, list) or not valor:
-        return [f"{chave}[] (lista vazia ou ausente)"]
-    return [f"{chave}[{i}].{f}" for i, item in enumerate(valor) for f in (faltam(item, resto) if resto else [])]
 
 
 def test_todo_endpoint_chamado_esta_no_contrato():

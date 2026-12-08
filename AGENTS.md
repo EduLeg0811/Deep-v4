@@ -19,7 +19,8 @@ DeepResearch: pesquisa no corpus da Conscienciologia. Backend FastAPI em `backen
 - O resultado da pesquisa é declarado em `backend/app/contrato.py`. A tela lê `frontend/src/lib/resultado.gerado.ts`.
   Depois de mudar o contrato, o registro dos cards ou os modelos, rode `python -m tools.exportar_registro` (em
   `backend`).
-- Um campo novo lido do MainServer entra em `backend/tests/fixtures/mainserver_contrato.json`.
+- Um campo novo lido do MainServer entra em `backend/tests/fixtures/mainserver_contrato.json`; com o MainServer no
+  ar, regrave as respostas: `python -m tools.gravar_respostas` (em `backend`).
 - Sem `except Exception` novo nem `# noqa: BLE001` novo (há uma catraca). A falha do serviço é
   `mainserver.SERVICE_ERRORS`.
 - Comentário diz o que o código faz, não a história das versões: a história fica no git e no histórico das ADRs.
