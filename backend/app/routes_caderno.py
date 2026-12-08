@@ -9,16 +9,15 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from . import config, mainserver as ms, pipeline, schema
-from .config import REPORTS_DIR
 from .mainserver_cache import cache_decisions as _decisions_cache
 from .routes_common import JobId
 
 
 
 def _reports_dir():
-    from . import main as _main
+    from . import routes_research
 
-    return getattr(_main, "REPORTS_DIR", REPORTS_DIR)
+    return routes_research.REPORTS_DIR
 
 
 class InventarioRequest(BaseModel):

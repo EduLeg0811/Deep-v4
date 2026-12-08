@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import clusters, family, graph, main, mainserver as ms, pipeline
-from app import corpus_context
+from app import corpus_context, schema
 from app.thesaurus import hyphen, service
 
 JOB = "20261206-120000-abcdef"
@@ -124,7 +124,7 @@ def _inventario(monkeypatch, *, tec_enabled):
 
     seen = {"saved": [], "ingest": []}
     data = {"id": JOB, "term": "recin", "status": "done", "revision": 3, "settings": {},
-            "result": {"schema": main.schema.VERSAO}, "caderno": {"sections": ["visao"]}}
+            "result": {"schema": schema.VERSAO}, "caderno": {"sections": ["visao"]}}
     monkeypatch.setattr(pipeline, "read_snapshot", lambda _id: data if _id == JOB else None)
 
     class Store:

@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from . import cards as cards_mod, mainserver as ms, pipeline, usage as usage_mod
-from .config import DEFAULTS, REPORTS_DIR, role_model
+from .config import DEFAULTS, role_model
 from .routes_common import JobId
 from .storage import write_json_atomic
 
@@ -40,9 +40,9 @@ class GraphSaveRequest(BaseModel):
 
 
 def graph_file(job_id: str):
-    from . import main as _main
+    from . import routes_research
 
-    return getattr(_main, "REPORTS_DIR", REPORTS_DIR) / job_id / "graph.json"
+    return routes_research.REPORTS_DIR / job_id / "graph.json"
 
 
 def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
@@ -85,9 +85,9 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
                 write_json_atomic(path, graph)
                 _mark_graph_step(path.parent / "result.json", len(graph.get("nodes") or []), graph.get("usage"))
             try:
-                from . import main as _main
+                from . import routes_research
 
-                getattr(_main, "_refresh_outputs", refresh_outputs)(job_id, data, graph, reload=True)
+                routes_research.refresh_outputs(job_id, data, graph, reload=True)
             except Exception:  # noqa: BLE001
                 log.warning("Falha ao atualizar imagem/relatório do grafo %s", job_id, exc_info=True)
                 with file_lock(job_id):

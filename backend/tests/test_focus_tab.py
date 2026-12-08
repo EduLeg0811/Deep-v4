@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from app import cards
-from app.main import ResearchRequest
+from app.routes_research import ResearchRequest
 from app.prompts_cards import MODULE_ORDER
 
 

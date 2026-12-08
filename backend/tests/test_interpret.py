@@ -54,7 +54,7 @@ def test_referencia_a_verbete_preserva_comparacao_explicita(monkeypatch):
 
 
 def test_subperguntas_conservam_a_uniao_de_alvos_e_resolvem_referencia(monkeypatch):
-    from app.main import ResearchRequest
+    from app.routes_research import ResearchRequest
 
     _th(monkeypatch)
     typed = "Como Recin e Recéxis se relacionam na Dupla Evolutiva? Compare Tenepes e Proéxis. A segunda relação é mútua?"
@@ -200,7 +200,7 @@ def test_porteira_devolve_o_plano(monkeypatch):
 
 
 def test_pesquisa_recebe_a_leitura_confirmada(monkeypatch):
-    from app.main import ResearchRequest
+    from app.routes_research import ResearchRequest
 
     _th(monkeypatch)
     plan = interpret.plan(_ai(), "interação recin-recéxis")

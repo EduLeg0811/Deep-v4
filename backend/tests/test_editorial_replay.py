@@ -8,7 +8,7 @@ from docx import Document
 
 from app import funnel, interpret, mainserver as ms, pipeline, report_docx
 from app.citations import CITE_RE, ids_in, normalize_cite_punctuation
-from app.main import ResearchRequest
+from app.routes_research import ResearchRequest
 from app.prompts_multi import FOCO_SCHEMA
 from app.prompts_multi import TABELAS_SCHEMA
 from app.run_focus import REVIEW_SYSTEM, render_focus

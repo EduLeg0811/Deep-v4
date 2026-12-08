@@ -6,7 +6,7 @@ import docx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, main, pipeline, routes_template
+from app import config, main, pipeline, routes_research, routes_template
 
 JOB = "20261023-120000-abcdef"
 
@@ -19,7 +19,7 @@ def _data():
 
 
 def test_caderno_roundtrip(tmp_path, monkeypatch):
-    monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(routes_research, "REPORTS_DIR", tmp_path)
     monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
     (tmp_path / JOB).mkdir()
     (tmp_path / JOB / "result.json").write_text(json.dumps(_data()), encoding="utf-8")
@@ -52,7 +52,7 @@ def test_template_mantem_nome_anterior_se_a_troca_falhar(tmp_path, monkeypatch):
     document = docx.Document(str(config.TEMPLATE_DOCX))
     old = io.BytesIO()
     document.save(old)
-    assert main.publish_template("caderno", old.getvalue(), "anterior.docx")["name"] == "anterior.docx"
+    assert routes_template.publish_template("caderno", old.getvalue(), "anterior.docx")["name"] == "anterior.docx"
     document.add_paragraph("Conteúdo novo")
     new = io.BytesIO()
     document.save(new)
@@ -62,14 +62,14 @@ def test_template_mantem_nome_anterior_se_a_troca_falhar(tmp_path, monkeypatch):
 
     monkeypatch.setattr(routes_template, "replace_atomic", blocked)
     with pytest.raises(PermissionError):
-        main.publish_template("caderno", new.getvalue(), "novo.docx")
+        routes_template.publish_template("caderno", new.getvalue(), "novo.docx")
     assert custom.read_bytes() == old.getvalue()
-    assert main.template_info()["name"] == "anterior.docx"
+    assert routes_template.template_info()["name"] == "anterior.docx"
     assert not list(tmp_path.glob(".*.tmp"))
 
 
 def test_caderno_inclui_lexexp_e_verbetes_do_par(tmp_path, monkeypatch):
-    monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(routes_research, "REPORTS_DIR", tmp_path)
     monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
     (tmp_path / JOB).mkdir()
     snap = {

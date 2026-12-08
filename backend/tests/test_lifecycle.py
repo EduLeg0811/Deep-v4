@@ -74,7 +74,7 @@ def test_snapshot_serializado_e_reaproveitado_ate_mudar():
 
 
 def test_sse_entrega_resultado_se_pesquisa_terminar_durante_evento_de_etapas(monkeypatch):
-    from app.main import events
+    from app.routes_research import events
 
     job = pipeline.Job("Proéxis", {})
     monkeypatch.setitem(pipeline.JOBS, job.id, job)

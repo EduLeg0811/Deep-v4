@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main
+from app import main, mainserver as ms, routes_research
 
 client = TestClient(main.app)
 JOB = "20261020-120000-abcdef"
@@ -44,7 +44,7 @@ def test_regeneration_serializes_snapshot_updates(tmp_path, monkeypatch):
     from app import arranjos, pipeline, schema
 
     monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
-    monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(routes_research, "REPORTS_DIR", tmp_path)
     folder = tmp_path / JOB
     folder.mkdir()
     path = folder / "result.json"
@@ -60,7 +60,7 @@ def test_regeneration_serializes_snapshot_updates(tmp_path, monkeypatch):
 
     monkeypatch.setattr(arranjos, "gerar", generate)
     with ThreadPoolExecutor(2) as pool:
-        responses = [pool.submit(main.blocos_gerar, JOB, main.BlocosRequest(term="t", blocos=[bid]))
+        responses = [pool.submit(routes_research.blocos_gerar, JOB, routes_research.BlocosRequest(term="t", blocos=[bid]))
                      for bid in ("definologia", "caracterologia")]
         for response in responses:
             response.result(timeout=5)
@@ -82,7 +82,7 @@ def test_origem_local_passa(origin):
 
 @pytest.fixture()
 def report_dir(tmp_path, monkeypatch):
-    monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(routes_research, "REPORTS_DIR", tmp_path)
     (tmp_path / JOB).mkdir()
     return tmp_path / JOB
 
@@ -97,12 +97,12 @@ def test_word_aberto_adia_e_depois_atualiza(report_dir, monkeypatch):
         raise PermissionError(13, "arquivo em uso")
 
     monkeypatch.setattr(rd, "build_report", locked)
-    assert main._refresh_outputs(JOB, DATA) is False
-    assert (report_dir / main.DOCX_STALE).exists()
+    assert routes_research.refresh_outputs(JOB, DATA) is False
+    assert (report_dir / routes_research.DOCX_STALE).exists()
 
     monkeypatch.setattr(rd, "build_report", lambda _data, path: path.write_bytes(b"ok"))
-    assert main._refresh_outputs(JOB, DATA) is True
-    assert not (report_dir / main.DOCX_STALE).exists()
+    assert routes_research.refresh_outputs(JOB, DATA) is True
+    assert not (report_dir / routes_research.DOCX_STALE).exists()
     assert (report_dir / "Caderno.docx").read_bytes() == b"ok"
 
 
@@ -118,7 +118,7 @@ def test_gravacoes_da_mesma_pesquisa_em_serie(report_dir, monkeypatch):
         active[0] -= 1
 
     monkeypatch.setattr(rd, "build_report", slow)
-    threads = [threading.Thread(target=main._refresh_outputs, args=(JOB, DATA)) for _ in range(4)]
+    threads = [threading.Thread(target=routes_research.refresh_outputs, args=(JOB, DATA)) for _ in range(4)]
     for t in threads:
         t.start()
     for t in threads:
@@ -142,7 +142,7 @@ def test_termos_associados_nao_apaga_gravacao_concorrente(tmp_path, monkeypatch)
 
     from app import associations, pipeline
 
-    monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(routes_research, "REPORTS_DIR", tmp_path)
     monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
     (tmp_path / JOB).mkdir()
     path = tmp_path / JOB / "result.json"
@@ -157,8 +157,8 @@ def test_termos_associados_nao_apaga_gravacao_concorrente(tmp_path, monkeypatch)
         return {"content": "novo", "items": []}
 
     monkeypatch.setattr(associations, "associated_terms", fake_terms)
-    monkeypatch.setattr(main.ms, "lexical_sources", lambda: [{"indexId": "a"}])
-    monkeypatch.setattr(main, "_refresh_outputs", lambda *a, **k: True)
+    monkeypatch.setattr(ms, "lexical_sources", lambda: [{"indexId": "a"}])
+    monkeypatch.setattr(routes_research, "refresh_outputs", lambda *a, **k: True)
     assert client.post(f"/api/research/{JOB}/associated").status_code == 200
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert saved["steps"][0]["status"] == "done"
@@ -174,8 +174,8 @@ def test_exclusao_durante_recalculo_nao_recria_pesquisa(tmp_path, monkeypatch):
     write_json_atomic(target, {"id": jid, "term": "Exemplo", "status": "done", "settings": {},
                                "result": {"schema": schema.VERSAO, "modules": {}}})
     monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
-    monkeypatch.setattr(main, "REPORTS_DIR", tmp_path)
-    monkeypatch.setattr(main.ms, "lexical_sources", lambda: [])
+    monkeypatch.setattr(routes_research, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(ms, "lexical_sources", lambda: [])
 
     def generate(*args, **kwargs):
         assert pipeline.delete_saved(jid)

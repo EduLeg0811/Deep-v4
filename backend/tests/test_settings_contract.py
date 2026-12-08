@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from app.config import AI_ROLES, DEFAULTS, research_settings
-from app.main import ResearchRequest
+from app.routes_research import ResearchRequest
 
 SETTINGS_TS = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "settings.ts"
 

@@ -2,7 +2,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.config import DEFAULTS, MODEL_EFFORTS, MODELS, PRICES, effort_for
-from app.main import _check_models
+from app.routes_research import check_models
 
 
 def test_cada_modelo_tem_esforcos_e_preco():
@@ -18,11 +18,11 @@ def test_esforco_mais_proximo():
 
 
 def test_validacao_por_modelo():
-    _check_models([(DEFAULTS["reasoningModel"], DEFAULTS["dossieEffort"]), ("gpt-6-luna", "none")])
+    check_models([(DEFAULTS["reasoningModel"], DEFAULTS["dossieEffort"]), ("gpt-6-luna", "none")])
     with pytest.raises(HTTPException):
-        _check_models([("gpt-6.1-sol", "none")])
+        check_models([("gpt-6.1-sol", "none")])
     with pytest.raises(HTTPException):
-        _check_models([("gpt-7", "low")])
+        check_models([("gpt-7", "low")])
 
 
 def test_papeis_de_ia_seguem_os_ajustes():
@@ -40,13 +40,13 @@ def test_papeis_de_ia_seguem_os_ajustes():
 
 
 def test_pesquisa_recusa_modelo_invalido_em_qualquer_papel():
-    from app.main import _check_roles
+    from app.routes_research import check_roles
 
-    _check_roles(dict(DEFAULTS))
+    check_roles(dict(DEFAULTS))
     with pytest.raises(HTTPException):
-        _check_roles({**DEFAULTS, "model": "gpt-inexistente"})
+        check_roles({**DEFAULTS, "model": "gpt-inexistente"})
     with pytest.raises(HTTPException):
-        _check_roles({**DEFAULTS, "reasoningModel": "gpt-6.1-sol", "dossieEffort": "none"})
+        check_roles({**DEFAULTS, "reasoningModel": "gpt-6.1-sol", "dossieEffort": "none"})
 
 
 def test_o_mesmo_do_raciocinio_e_o_modelo_das_secoes():

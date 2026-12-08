@@ -21,7 +21,7 @@ def test_normalize_term(typed, expected):
 
 
 def test_requests_normalize_the_term():
-    from app.main import CheckTermRequest, FieldRequest, ResearchRequest
+    from app.routes_research import CheckTermRequest, FieldRequest, ResearchRequest
 
     assert CheckTermRequest(term="PROÉXIS").term == "Proéxis"
     assert FieldRequest(term="ESTADO MUNDIAL").term == "Estado mundial"
