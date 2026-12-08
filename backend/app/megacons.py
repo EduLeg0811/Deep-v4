@@ -25,8 +25,10 @@ from docx.shared import Pt, RGBColor
 from . import corpus_gate
 from .config import MEGACONS_TEMPLATE, active_template
 from .encyclopedia import ec_index
-from .report_docx import (BLOCK_TITLES, Report, _block, _display_term, _lex_items, _lexexp_map, _render_definologia,
-                          _render_panorama, render_item)
+from .report_docx_base import BLOCK_TITLES, Report
+from .report_docx_item import render_item
+from .report_docx_renders import _block, _lex_items, _lexexp_map, _render_panorama
+from .report_docx_sections import _display_term, _render_definologia
 from .textutil import inline_runs, norm, plain
 
 log = logging.getLogger("deepresearch.megacons")
