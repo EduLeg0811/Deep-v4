@@ -24,7 +24,7 @@ BLOCOS = {
 
 
 def test_declaracao_cobre_so_blocos_do_catalogo_e_a_rota_a_serve():
-    for c in arranjos.CARDS:
+    for c in arranjos.RECEITAS:
         assert all(b in POR_ID or b in bloco.EXTRA for b in c.blocos), c.id
     for a in arranjos.ARRANJOS:
         if a.tipo != "megacons":
@@ -211,7 +211,7 @@ def test_planejador_parte_das_abas_e_poe_o_nucleo_primeiro():
     from app import planejador
 
     full = planejador.plano({})  # 1.6.000: todos os cards, sem depender de aba
-    assert full["cards"][0] == "sintese" and len(full["cards"]) == len(arranjos.CARDS)
+    assert full["cards"][0] == "sintese" and len(full["cards"]) == len(arranjos.RECEITAS)
     assert "remissiologia" in full["cards"] and "verbetes_afins" not in full["blocos"]  # apoio: sem produção
     assert planejador.plano({"cardsBlocos": ["valores", "x"]})["blocos"] == [  # o Dossiê (núcleo) sempre
         "definologia", "caracterologia", "relacoes", "terapeuticologia", "cosmoeticologia", "interassistenciologia"]

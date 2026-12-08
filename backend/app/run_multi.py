@@ -273,8 +273,8 @@ class MultiSteps:
         if norm(part) not in wanted:  # o orquestrador deixou este conceito fora da Terminologia
             slot["skipped"] = True
             return
-        keys = [k for k in tematica.card_units(self.order)
-                if not tematica.group_members(k, self.order) and tematica.CARDS.get(k, {}).get("reads") == "word"]
+        keys = [k for k in cards_mod.card_units(self.order)
+                if not cards_mod.group_members(k, self.order) and tematica.CARDS.get(k, {}).get("reads") == "word"]
         try:
             b: dict[str, str] | None = None
             if self.st.get("termBridge", True):

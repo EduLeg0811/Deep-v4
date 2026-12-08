@@ -5,18 +5,18 @@ import contextlib
 import json
 import logging
 import time
-from typing import Annotated, Any
+from typing import Any
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from . import cards as cards_mod, mainserver as ms, pipeline
 from .config import DEFAULTS, REPORTS_DIR, role_model
+from .routes_common import JobId
 from .storage import write_json_atomic
 
 log = logging.getLogger("deepresearch.api")
 
-JobId = Annotated[str, Path(pattern=pipeline.JOB_ID_PATTERN)]
 
 _NODE_KEYS = ("id", "label", "level", "kind", "cluster", "corpusTotal", "cooccurrences", "degree",
               "snippet", "ref", "description", "parent", "expandedFrom", "poolCount", "aliases")

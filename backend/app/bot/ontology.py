@@ -8,14 +8,14 @@ import sqlite3
 import threading
 import time
 from collections import Counter
-from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
 from .. import acepcao, config, corpus_integrity, pipeline, schema
 from ..citations import CITE_RE, ids_in
+from ..sqlite_db import Banco
 from ..textutil import norm, plain
 
 log = logging.getLogger("deepresearch.bot.ontology")
@@ -83,21 +83,6 @@ class SchemaMismatch(ValueError):
     pass
 
 
-@contextmanager
-def _connection(db: Path, *, create: bool = False) -> Iterator[sqlite3.Connection]:
-    with closing(sqlite3.connect(db, timeout=5.0)) as con:
-        con.row_factory = sqlite3.Row
-        con.execute("PRAGMA foreign_keys=ON")
-        con.execute("PRAGMA journal_mode=WAL")
-        con.execute("PRAGMA synchronous=NORMAL")
-        version = con.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0 and create and not con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
-            con.executescript(f"BEGIN;{SCHEMA_SQL}PRAGMA user_version={VERSION};COMMIT;")
-        elif version != VERSION:
-            raise SchemaMismatch(f"Esquema de memória {version} incompatível. Reconstrua o índice.")
-        yield con
-
-
 def _db_path(path: Path | None) -> Path:
     return path if path is not None else config.BOT_ONTOLOGY_DB
 
@@ -108,21 +93,17 @@ def _remove(con: sqlite3.Connection, job_id: str) -> None:
                 "WHERE a.term_key = concepts.term_key AND a.sense_key = concepts.sense_key)")
 
 
+_BANCO = Banco(SCHEMA_SQL, VERSION, lambda v: SchemaMismatch(f"Esquema de memória {v} incompatível. Reconstrua o índice."),
+               _LOCK, ("researches", "concepts"), _remove)
+_connection = _BANCO.connection
+
+
 def clear_all(*, db_path: Path | None = None) -> None:
-    db = _db_path(db_path)
-    with _LOCK:
-        if db.is_file():
-            with _connection(db) as con, con:
-                con.execute("DELETE FROM researches")
-                con.execute("DELETE FROM concepts")
+    _BANCO.clear_all(_db_path(db_path))
 
 
 def remove_research(job_id: str, *, db_path: Path | None = None) -> None:
-    db = _db_path(db_path)
-    with _LOCK:
-        if db.is_file():
-            with _connection(db) as con, con:
-                _remove(con, job_id)
+    _BANCO.remove_research(_db_path(db_path), job_id)
 
 
 def _citation(raw: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:

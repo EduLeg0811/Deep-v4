@@ -10,7 +10,7 @@ import threading
 from collections.abc import Iterable
 from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException, Path, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import AfterValidator, BaseModel, Field, create_model
@@ -22,6 +22,7 @@ from .config import (AI_ROLES, BOT_ENABLED, TEC_ENABLED, DEFAULTS, PAPEIS, TABS_
                      MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED, REPORTS_DIR, USD_BRL, effort_ok, role_model)
 from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
 from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
+from .routes_common import JobId
 from .storage import replace_atomic  # noqa: F401 — mantido para compatibilidade com rotas extraídas e testes
 
 # o termo de cada pedido: todo em maiúsculas, a sigla fica e o resto vai para minúsculas (casing.py)
@@ -97,7 +98,6 @@ if TEC_ENABLED:
 
 
 # Id de pesquisa validado na rota: nada de "..\" chegando a caminhos de arquivo.
-JobId = Annotated[str, Path(pattern=pipeline.JOB_ID_PATTERN)]
 
 DOCX_STALE = ".docx_desatualizado"  # marca: o Word estava aberto quando o grafo mudou
 DOCX_LOCKED = "O relatório está aberto no Word; feche-o para que seja atualizado (o grafo já foi salvo)."

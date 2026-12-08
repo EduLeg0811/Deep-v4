@@ -8,17 +8,17 @@ import json
 import logging
 import os
 import threading
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Path, UploadFile
+from fastapi import APIRouter, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from . import pipeline, storage
+from .routes_common import JobId
 from .storage import temp_beside, write_json_atomic
 
 log = logging.getLogger("deepresearch.api")
 
-JobId = Annotated[str, Path(pattern=pipeline.JOB_ID_PATTERN)]
 TEMPLATE_MAX = 15 * 1024 * 1024
 TEMPLATE_STYLES = ("Heading 1", "Heading 2")
 TemplateKind = Literal["caderno", "megacons"]

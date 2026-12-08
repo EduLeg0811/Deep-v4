@@ -77,20 +77,6 @@ CARDS: dict[str, dict[str, Any]] = {
 }
 
 
-def card_units(order: list[str]) -> list[str]:
-    """As unidades de trabalho na ordem dada: cada card sozinho, e cada grupo uma vez só (no lugar do primeiro)."""
-    units: list[str] = []
-    for k in order:
-        unit = CARDS.get(k, {}).get("group") or k
-        if unit not in units:
-            units.append(unit)
-    return units
-
-
-def group_members(group: str, order: list[str]) -> list[str]:
-    return [k for k in order if CARDS.get(k, {}).get("group") == group]
-
-
 def accepted_layers(key: str) -> tuple[str, ...]:
     """Camadas do léxico aceitas pela base temática do card `key` (em `thematic` e `triagem`)."""
     accepted = tuple(TEMATICAS[key].get("layers") or ("nucleo",))

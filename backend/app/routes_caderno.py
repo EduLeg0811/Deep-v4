@@ -5,14 +5,14 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from . import config, mainserver as ms, pipeline, schema
 from .config import REPORTS_DIR
 from .mainserver import cache_decisions as _decisions_cache
+from .routes_common import JobId
 
-JobId = Annotated[str, Path(pattern=pipeline.JOB_ID_PATTERN)]
 
 
 def _reports_dir():

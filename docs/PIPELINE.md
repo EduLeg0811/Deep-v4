@@ -200,7 +200,7 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
   saem sempre; as Interrelações, com as Relações Interdisciplinares ligadas ou numa consulta de vários conceitos; e
   na consulta «A e B» a Relação e as Tabelas comparativas também. Ids das abas desde a 1.6.003: `compreensao`,
   `interrelacoes`, `terminologia`, `expandida` (antes `aprof`, `inter`, `cosmo`, `lexexp`; traduzidos na entrada).
-- **Cards de blocos**: são receitas (`arranjos.CARDS`), listas de blocos — «Limites» = Desambiguação +
+- **Cards de blocos**: são receitas (`arranjos.RECEITAS`), listas de blocos — «Limites» = Desambiguação +
   Antonimologia (os tipos estão na aba Taxonomia, ADR 0008). A aba Compreensão é o arranjo `compreensao_blocos`: a tela junta os blocos de cada
   receita, põe o Foco e a síntese no topo e recolhe os vazios numa linha, com o motivo e o botão «Gerar». O Mapa
   didático lê os itens dos blocos direto. O histórico abre os resultados de esquema 4 na interface atual e os

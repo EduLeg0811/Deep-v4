@@ -12,14 +12,13 @@ import logging
 import sqlite3
 import threading
 import time
-from collections.abc import Iterator
-from contextlib import closing, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
 from .. import acepcao, config, pipeline, schema
 from ..inventario import FUNCTIONS as TEC_FUNCTIONS
+from ..sqlite_db import Banco
 from ..textutil import norm, plain
 
 log = logging.getLogger("deepresearch.tec.catalog")
@@ -93,21 +92,6 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-@contextmanager
-def _connection(db: Path, *, create: bool = False) -> Iterator[sqlite3.Connection]:
-    with closing(sqlite3.connect(db, timeout=5.0)) as con:
-        con.row_factory = sqlite3.Row
-        con.execute("PRAGMA foreign_keys=ON")
-        con.execute("PRAGMA journal_mode=WAL")
-        con.execute("PRAGMA synchronous=NORMAL")
-        version = con.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0 and create and not con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
-            con.executescript(f"BEGIN;{SCHEMA_SQL}PRAGMA user_version={VERSION};COMMIT;")
-        elif version != VERSION:
-            raise ValueError(f"Esquema TEC {version} incompatível.")
-        yield con
-
-
 def _prune_orphans(con: sqlite3.Connection) -> None:
     con.execute(
         "DELETE FROM techniques WHERE NOT EXISTS ("
@@ -123,21 +107,17 @@ def _remove(con: sqlite3.Connection, job_id: str) -> None:
     _prune_orphans(con)
 
 
+_BANCO = Banco(SCHEMA_SQL, VERSION, lambda v: ValueError(f"Esquema TEC {v} incompatível."),
+               _LOCK, ("researches", "techniques"), _remove)
+_connection = _BANCO.connection
+
+
 def clear_all(*, db_path: Path | None = None) -> None:
-    db = _db_path(db_path)
-    with _LOCK:
-        if db.is_file():
-            with _connection(db) as con, con:
-                con.execute("DELETE FROM researches")
-                con.execute("DELETE FROM techniques")
+    _BANCO.clear_all(_db_path(db_path))
 
 
 def remove_research(job_id: str, *, db_path: Path | None = None) -> None:
-    db = _db_path(db_path)
-    with _LOCK:
-        if db.is_file():
-            with _connection(db) as con, con:
-                _remove(con, job_id)
+    _BANCO.remove_research(_db_path(db_path), job_id)
 
 
 def _tech_state(label: dict[str, Any]) -> str:

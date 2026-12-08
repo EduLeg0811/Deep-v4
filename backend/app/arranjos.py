@@ -46,7 +46,7 @@ class Arranjo:
     tipo: str = "aba"  # aba, caderno, megacons
 
 
-CARDS: tuple[CardReceita, ...] = (
+RECEITAS: tuple[CardReceita, ...] = (
     CardReceita("sintese", "Síntese", ("definologia", "caracterologia", "relacoes"), sintese=True),
     CardReceita("tipos_limites", "Limites", ("desambiguacao", "antonimologia")),
     CardReceita("funcionamento", "Como funciona", ("criteriologia", "efeitologia")),
@@ -63,8 +63,8 @@ CARDS: tuple[CardReceita, ...] = (
 )
 # os cards que leem só o que a pesquisa já tem (nenhum lote, nenhum plano)
 SEM_PRODUCAO = frozenset({"etimologia_blocos", "sinonimos_blocos", "terminologia_blocos", "remissiologia"})
-POR_CARD: dict[str, CardReceita] = {c.id: c for c in CARDS}
-_TODOS = tuple(c.id for c in CARDS)
+POR_CARD: dict[str, CardReceita] = {c.id: c for c in RECEITAS}
+_TODOS = tuple(c.id for c in RECEITAS)
 
 ARRANJOS: tuple[Arranjo, ...] = (
     Arranjo("compreensao_blocos", "Compreensão", _TODOS),
@@ -77,10 +77,10 @@ POR_ARRANJO: dict[str, Arranjo] = {a.id: a for a in ARRANJOS}
 
 def declaracao() -> dict[str, Any]:
     """O que a tela lê: os cards, os arranjos e o nome de cada bloco."""
-    return {"versao": VERSAO, "cards": [asdict(c) for c in CARDS], "arranjos": [asdict(a) for a in ARRANJOS],
+    return {"versao": VERSAO, "cards": [asdict(c) for c in RECEITAS], "arranjos": [asdict(a) for a in ARRANJOS],
             "blocos": {b: ({"nome": POR_ID[b].nome, "responde": POR_ID[b].responde} if b in POR_ID
                            else {"nome": bloco.EXTRA[b][0], "responde": "", "tipo": bloco.EXTRA[b][1]})
-                       for c in CARDS for b in c.blocos}}
+                       for c in RECEITAS for b in c.blocos}}
 
 
 # -- a síntese do card ---------------------------------------------------------------------------------------------
@@ -301,7 +301,7 @@ def sintetizar(run: "ResearchRun") -> None:
     if run.pool is None:
         return
     todos = run.r.get("blocos") or {}
-    jobs = [(term, c) for term in todos for c in CARDS if c.sintese]
+    jobs = [(term, c) for term in todos for c in RECEITAS if c.sintese]
     if not jobs:
         return
     from . import conferencia
@@ -493,7 +493,7 @@ def _gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
         res.setdefault("conferencia", {}).setdefault(term, {}).setdefault("sobDemanda", []).append(conf)
     sints = res.setdefault("sinteses", {}).setdefault(term, {})
     refeitas = []
-    for c in CARDS:
+    for c in RECEITAS:
         if c.sintese and set((*c.blocos, *SINTESE_USOS) if c.id == "sintese" else c.blocos) & set(ids):
             got = sintese(term, store, c, st, texts=texts if st.get("blocosConferencia", True) else None,
                          principal=principal)

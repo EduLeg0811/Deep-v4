@@ -47,7 +47,7 @@ def test_registro_cobre_todos_os_cards():
 
     produz = [k for k in MODULE_ORDER if k in cards.CARDS]  # a ordem lista também os que saíram (pesquisas antigas)
     assert set(produz) <= set(tematica.CARDS)
-    assert tematica.card_units(produz) == produz  # 1.6.000: sem grupos (as analogias saíram)
+    assert cards.card_units(produz) == produz  # 1.6.000: sem grupos (as analogias saíram)
     for k, c in tematica.CARDS.items():  # quem cita lê a base (temática ou inteira); quem não cita, o termo ou o corpus
         if k in MODULES and not c.get("group"):
             assert (c["reads"] in ("thematic", "base")) == bool(MODULES[k].get("cite")), k
