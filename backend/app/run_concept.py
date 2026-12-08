@@ -7,15 +7,16 @@ import time
 from concurrent.futures import as_completed
 from typing import Any
 
-from . import acepcao as acepcao_mod, bases, bloco, tematica, bridge, cards as cards_mod, durations, funnel, interdisciplinar, neology, radical, sentido, synonyms
+from . import acepcao as acepcao_mod, bases, bloco, blocos_run, tematica, bridge, cards as cards_mod, durations, funnel, interdisciplinar, neology, radical, sentido, synonyms
 from . import mainserver as ms
 from .prompts_common import canon_system, remember_article, specialty_line
 from .prompts_cards import MODULES, cognatos_focus
 from .rerank import sense_input
-from .run_common import (CANON_TEXT, LAYER_FORMS, LAYER_KINDS, RATED_TEXT,
+from .run_common import (LAYER_FORMS, LAYER_KINDS,
                          SECTIONS_TYPICAL_MS, SYNONYMS_NONE_NOTE,
                          definologia_entry, log, reading_of, thesaurus_funnel_forms)
-from .steps import (_cache_mode, _entries_text, _module_payload,
+from .citations import entries_text
+from .steps import (_cache_mode, _module_payload,
                     _semantic_as_sources, card_model, equivalents_line, main_specialty, thesaurus_equivalents)
 from .textutil import contains_term, norm, plain, term_regexes
 
@@ -28,65 +29,24 @@ SYN_DEFS = 20  # vagas dos que definem o termo, depois dos que trazem um outro n
 SYN_FORM_MIN = 4  # letras mínimas de uma forma candidata (as curtas, como «ser», casam com quase tudo)
 
 
-def public_base(term: str, chosen: list[funnel.Entry], ids: list[str], entries: list[funnel.Entry],
-                fate: dict[int, tuple[str, funnel.Entry | None]], fixed: set[int], formulas: set[int],
-                stats: dict[str, int], max_n: int, numbered: bool, cut: int | None = None,
-                **extra: Any) -> dict[str, Any]:
-    """A base como a aba Canônica a mostra: os trechos dela (com o número [T#]) e todos os avaliados, com o destino
-    de cada um. `cut` None: a base não tem corte de nota (a da relação). `extra`: campos a mais (kind…)."""
-    cid = {id(e): c for e, c in zip(chosen, ids)}
-
-    def public(e: funnel.Entry, chars: int) -> dict[str, Any]:
-        it = e["item"]
-        meta = {m.get("label"): m.get("value") for m in it.get("meta") or []}
-        raw = str(it.get("text") or "")
-        crows = it.get("contextRows")
-        return {"source": e["source"], "indexId": e.get("indexId") or "", "row": it.get("row"),
-                "title": plain(str(it.get("title") or "")), "page": meta.get("Pág.") or "",
-                "number": meta.get("Nº") or "", "text": raw[:chars], "trimmed": len(raw) > chars,
-                "level": funnel.level(e), "aspect": funnel.main_aspect(e),
-                **({"ratingStatus": it["ratingStatus"]} if it.get("ratingStatus") else {}),
-                "via": it.get("via") or ("semantic" if e.get("via") == "semantic" else "lexical"),
-                **({"contextRows": [int(x) for x in crows]} if isinstance(crows, list) and len(crows) > 1 else {}),
-                **({"leadRow": int(it["leadRow"])} if it.get("leadRow") is not None else {}),
-                **({"layer": it["layer"]} if it.get("layer") else {}),
-                **({"form": it["form"]} if it.get("form") else {}),
-                **({"concept": it["concept"]} if it.get("concept") else {}),
-                **({"pair": True} if it.get("pair") else {}),
-                **({"deep": True} if it.get("beyondTop") else {}),
-                # a nota contínua da Decisions (média dos 5 níveis pela probabilidade), de 0 a 10
-                **({"score": round(float(rel) * 10, 1)} if isinstance(rel := it.get("relevance"), (int, float)) else {})}
-
-    items = []
-    for e, c in zip(chosen, ids):
-        it = e["item"]
-        items.append({"id": c, **public(e, CANON_TEXT),
-                      **({"pinned": True} if id(e) in fixed else {}),
-                      **({"formula": True} if id(e) in formulas else {}),
-                      **({"link": it["link"]} if it.get("link") else {})})
-    # todos os parágrafos avaliados, com o destino de cada um (aba Canônica, painel lateral): os da base só
-    # apontam o trecho; os demais levam o texto encurtado (a pesquisa salva não cresce demais)
-    rated = []
-    for e in entries:
-        status, twin = fate.get(id(e), ("fora", None))
-        if status == "base":
-            rated.append({"status": status, "ref": cid[id(e)]})
-        else:
-            # o trecho que ficou no lugar: o número, se está na base; senão (ficou fora do teto), obra e título
-            rated.append({"status": status, **public(e, RATED_TEXT),
-                          **({} if twin is None else {"twin": cid[id(twin)]} if id(twin) in cid else
-                             {"twinOut": {"source": twin["source"],
-                                          "title": plain(str(twin["item"].get("title") or ""))}})})
-    return {"term": term, "items": items, "rated": rated, "stats": stats, "max": max_n,
-            **({"cut": cut} if cut is not None else {}), "numbered": numbered, **extra}
-
-
 class ConceptSteps:
     """Etapas da `ResearchRun` (research.py); o estado é o dela."""
 
     def canon(self, term: str, entries: list[funnel.Entry], pinned: list[funnel.Entry]) -> bases.Canonica:
-        """A base canônica de um conceito (bases.build_canonica), a partir da base de entrada dele."""
-        return bases.build_canonica(self, bases.Entrada(term, list(entries), list(pinned)))  # type: ignore[arg-type]
+        """A base canônica de um conceito (bases.canonica) e o que a pesquisa faz com ela: entrega `ENTRADA` antes
+        do cálculo (as vitrines e a Remissiologia a leem) e `CANONICA` depois, publica a definição cedo, sela o banco
+        quando todas as canônicas estão numeradas e dispara os blocos."""
+        entrada = bases.Entrada(term, list(entries), list(pinned))
+        self.handoffs.put(bases.ENTRADA, term, entrada)
+        out = bases.canonica(entrada, self.st, self.bank, self.sense_text() if term == self.term else "")
+        first = out["public"]["items"][0] if out["public"]["items"] else {}
+        if (self.st.get("earlyCore", True) and first.get("pinned") and first.get("id") and first.get("text")
+                and not (term == self.term and self.st.get("acepcao"))):
+            self.job.publish_definition(term, f"{first['text']} [{first['id']}]", "corpus")
+        self.handoffs.put(bases.CANONICA, term, out)
+        self.canon_numbered()
+        blocos_run.start(self, term, out["entries"], out["ids"])  # a ficha do trecho e os blocos, em segundo plano
+        return out
 
 
     def themes(self, term: str, sense: str, base: dict[str, Any]) -> dict[str, dict[str, Any]] | None:
@@ -122,7 +82,7 @@ class ConceptSteps:
             spec = tematica.TEMATICAS[k]
             read = fixed + chosen
             out[k] = {"ids": [cid[id(e)] for e in chosen], "read": len(read), "weak": weak,
-                      "text": _entries_text(read, bank), **({"widened": True} if widened else {})}
+                      "text": entries_text(read, bank), **({"widened": True} if widened else {})}
             for e in chosen:
                 if cid[id(e)] in tags:
                     tags[cid[id(e)]]["blocks"].append(k)
@@ -147,7 +107,7 @@ class ConceptSteps:
         chosen, weak = tematica.thematic(raw["found"], raw["scores"][key], key, raw["skip"], cut=bases.cut(self.st))
         read = raw["fixed"] + chosen
         return {"ids": [raw["cid"][id(e)] for e in chosen], "read": len(read), "weak": weak,
-                "text": _entries_text(read, self.bank), "widened": True}
+                "text": entries_text(read, self.bank), "widened": True}
 
 
     def term_expansion(self, term: str) -> str:
@@ -237,7 +197,7 @@ class ConceptSteps:
         chosen = (marked[:SYN_MARKED_PRIORITY] + named_only + marked[SYN_MARKED_PRIORITY:] + defs)[:SYN_MAX]
         read = fixed + chosen
         return {"ids": [cid[id(e)] for e in chosen], "read": len(read), "weak": not (named or marked),
-                "text": _entries_text(read, self.bank), "named": len(named)}
+                "text": entries_text(read, self.bank), "named": len(named)}
 
 
     def cards(self, term: str, prefix: str, sense: str, base: dict[str, Any], put, *, no_evidence: bool,
@@ -377,7 +337,7 @@ class ConceptSteps:
                 term, st, self.tagged(f"secao:{unit}"),
                 canon=prefix, sense=sense, extra=extras(unit),
                 focus=f_ids, bank=bank, no_evidence=no_evidence,
-                th_text=base.get("text") or (_entries_text(base["entries"], bank) if bank is not None else ""),
+                th_text=base.get("text") or (entries_text(base["entries"], bank) if bank is not None else ""),
                 thematic_meta={"focus": f_ids} if f_ids else None,
             )
 

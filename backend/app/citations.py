@@ -297,3 +297,31 @@ def verify(text: str, valid: set[str]) -> tuple[str, list[str], int]:
     out = re.sub(r"[ \t]+([.,;:!?])", r"\1", out) if removed else out  # espaço que sobrou antes da pontuação
     out = re.sub(r"[ \t]{2,}", " ", out) if removed else out
     return out, cited, removed
+
+
+def entries_text(entries: list[dict[str, Any]], bank: CitationBank | None, chars: int = 2200,
+                  ids_out: list[str] | None = None) -> str:
+    """Trechos escolhidos pelo funil (funnel.Entry) no formato que o modelo lê; com `bank`, numerados [T#]."""
+    chunks: list[str] = []
+    for e in entries:
+        it = e["item"]
+        body = item_text(it)
+        if bank is not None:
+            # trecho já numerado (definição literal do glossário): o mesmo número, qualquer que seja a chave do banco
+            cid = it["cid"] if it.get("cid") and bank.get(it["cid"]) else bank.add(e["source"], it, e.get("indexId") or "")
+            if ids_out is not None:
+                ids_out.append(cid or "")  # "" mantém o alinhamento com `entries`
+            if not cid:  # depois das canônicas, trecho de fora delas não tem número nem vai ao modelo (ADR 0001)
+                continue
+            source = bank.get(cid)
+            assert source is not None
+            label = head(source)
+            body = source["text"]
+        else:
+            loc = ", ".join(f"{m['label']} {m['value']}" for m in it.get("meta") or [] if m["label"] in ("Pág.", "Nº"))
+            label = f"[{e['source']} — {plain(it.get('title') or '')}{(' — ' + loc) if loc else ''}]"
+        body = plain(body).replace(" | ", " / ")
+        if len(body) > chars:
+            body = body[:chars].rsplit(" ", 1)[0] + " […]"
+        chunks.append(f"{label}\n{body}")
+    return "\n\n".join(chunks)

@@ -10,7 +10,6 @@ from typing import Any
 
 from . import corpus_gate, mainserver as ms
 from .citations import CitationBank
-from .citations import head as cite_head
 from .config import DEFAULTS, effort_for, role_model
 from .usage import (  # noqa: F401
     PROMPTS_VERSION,
@@ -433,34 +432,6 @@ def equivalents_line(term: str, candidates: list[str] | tuple[str, ...] = ()) ->
     return ("\n\nEQUIVALENTES REGISTRADOS NO TESAURO DO CORPUS E CANDIDATOS DA PORTEIRA (sem acentos: escreva-os com a "
             "grafia correta; valem só os que passam no teste da substituição e que algum trecho da base usa; sem trecho, "
             "não entram): " + "; ".join(eq)) if eq else ""
-
-
-def _entries_text(entries: list[dict[str, Any]], bank: CitationBank | None, chars: int = 2200,
-                  ids_out: list[str] | None = None) -> str:
-    """Trechos escolhidos pelo funil (funnel.Entry) no formato que o modelo lê; com `bank`, numerados [T#]."""
-    chunks: list[str] = []
-    for e in entries:
-        it = e["item"]
-        body = clusters.item_text(it)
-        if bank is not None:
-            # trecho já numerado (definição literal do glossário): o mesmo número, qualquer que seja a chave do banco
-            cid = it["cid"] if it.get("cid") and bank.get(it["cid"]) else bank.add(e["source"], it, e.get("indexId") or "")
-            if ids_out is not None:
-                ids_out.append(cid or "")  # "" mantém o alinhamento com `entries`
-            if not cid:  # depois das canônicas, trecho de fora delas não tem número nem vai ao modelo (ADR 0001)
-                continue
-            source = bank.get(cid)
-            assert source is not None
-            head = cite_head(source)
-            body = source["text"]
-        else:
-            loc = ", ".join(f"{m['label']} {m['value']}" for m in it.get("meta") or [] if m["label"] in ("Pág.", "Nº"))
-            head = f"[{e['source']} — {plain(it.get('title') or '')}{(' — ' + loc) if loc else ''}]"
-        body = plain(body).replace(" | ", " / ")
-        if len(body) > chars:
-            body = body[:chars].rsplit(" ", 1)[0] + " […]"
-        chunks.append(f"{head}\n{body}")
-    return "\n\n".join(chunks)
 
 
 def _checked(text: str, bank: CitationBank | None) -> tuple[str, dict[str, Any]]:

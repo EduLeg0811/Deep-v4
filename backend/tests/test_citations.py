@@ -189,22 +189,22 @@ def test_mesmo_paragrafo_com_posicoes_diferentes_tem_um_numero():
 
 
 def test_recortes_do_mesmo_paragrafo_preservam_texto_do_prompt_e_da_fonte():
-    from app.steps import _entries_text
+    from app.citations import entries_text
 
     bank = CitationBank()
     entries = [{"source": "Manual", "indexId": "ob", "item": {"row": 15, "text": text}}
                for text in ("Introdução. […] A oficina fecha aos sábados. […]",
                             "Introdução. […] A biblioteca abre aos sábados. […]")]
     ids = []
-    prompt = _entries_text(entries, bank, ids_out=ids)
+    prompt = entries_text(entries, bank, ids_out=ids)
     assert ids == ["T1", "T2"]
     assert [ref["text"] for ref in bank.export()] == [entry["item"]["text"] for entry in entries]
     assert "fecha aos sábados" in prompt and "abre aos sábados" in prompt
     bank.seal()
     assert bank.find("Manual", entries[1]["item"], "ob") == "T2"
     reused = {**entries[1], "item": {**entries[1]["item"], "cid": "T1"}}
-    assert "fecha aos sábados" in _entries_text([reused], bank)
-    assert "abre aos sábados" not in _entries_text([reused], bank)
+    assert "fecha aos sábados" in entries_text([reused], bank)
+    assert "abre aos sábados" not in entries_text([reused], bank)
 
 
 def test_teto_e_limite_e_citacao_so_do_que_vem_da_base():

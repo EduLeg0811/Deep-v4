@@ -277,14 +277,14 @@ def test_definicao_do_glossario_mantem_o_numero_na_base():
     chave (ex.: campo de origem ou posição da citação)."""
     from app.citations import CitationBank
     from app.research import bank_entries
-    from app.steps import _entries_text
+    from app.citations import entries_text
 
     bank = CitationBank()
     cid = bank.add("Obra — Autora", {"text": "Definição literal.", "row": 5, "provenance": {"unit_id": "u:5:a"}}, "ec")
     pinned = bank_entries(f"Definição literal.\nFonte: [{cid}] Autora", bank)
     pinned[0]["item"]["row"] = "outra-chave"  # o banco a numeraria de novo
     ids: list[str] = []
-    _entries_text(pinned, bank, ids_out=ids)
+    entries_text(pinned, bank, ids_out=ids)
     assert ids == [cid] and len(bank.export()) == 1
 
 

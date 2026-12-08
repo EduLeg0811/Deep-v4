@@ -663,7 +663,7 @@ def test_synonym_base_inclui_marcadores_de_sinonimia_e_prompts_fortalecidos(monk
         {"item": {"id": "p2", "title": "Sinonímia", "text": "Paradireito, também chamado Direito Cósmico."}, "aspects": {"relacoes": 0.9}},
     ]
     base = {"entries": entries, "ids": ["T1", "T2", "T3"], "public": {"stats": {"pinned": 1}}}
-    monkeypatch.setattr(run_concept, "_entries_text", lambda read, bank: "\n".join(e["item"]["text"] for e in read))
+    monkeypatch.setattr(run_concept, "entries_text", lambda read, bank: "\n".join(e["item"]["text"] for e in read))
     out = run_concept.ConceptSteps.synonym_base(fake, "Paradireito", base)
     assert "T3" in out["ids"]
     assert out["weak"] is False

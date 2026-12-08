@@ -67,13 +67,13 @@ def test_listagem_multiparagrafo_une_apenas_enunciado_e_itens_da_busca(tmp_path,
     assert merged[0]["item"]["contextText"].count("Eis 4 sinais") == 1
 
     # Consolidação dentro de `build_canon` + `public_base` atualiza `fate` sem causar `KeyError(id(e))`
-    from app import funnel, run_concept
+    from app import bases, funnel
     c1 = {"indexId": "tnp", "source": "Manual da Tenepes", "item": {**item_c, "relevance": 0.9, "aspects": {"definicao": 0.9}}}
     c2 = {"indexId": "tnp", "source": "Manual da Tenepes", "item": {**item_d, "relevance": 0.8, "aspects": {"contextos": 0.9}}}
     fate: dict[int, tuple[str, dict | None]] = {}
     chosen, stats = funnel.build_canon([c1, c2], 10, 2, [], "depuração", fate)
     chosen = clusters.consolidate_entries(chosen, fate=fate)
-    pub = run_concept.public_base("depuração", chosen, [f"T{i + 1}" for i in range(len(chosen))], [c1, c2], fate, set(), set(), stats, 10, True, 2)
+    pub = bases.public_base("depuração", chosen, [f"T{i + 1}" for i in range(len(chosen))], [c1, c2], fate, set(), set(), stats, 10, True, 2)
     assert len(pub["items"]) == 1
     assert [r["status"] for r in pub["rated"]] == ["base", "repetido"]
     assert pub["rated"][1]["twin"] == "T1"

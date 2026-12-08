@@ -1,6 +1,6 @@
 """A produção dos blocos de cada conceito (ADR 0004 e 0005; até a 1.5.052, `sombra.py`).
 
-Cada base canônica que fecha (`bases.build_canonica`) dispara, em segundo plano: a ficha do trecho em duas etapas
+Cada base canônica que fecha (`run_concept.canon`) dispara, em segundo plano: a ficha do trecho em duas etapas
 sobre os trechos da canônica (1.6.001: só eles podem entrar na base de um bloco; 1: a Decisions pontua os blocos
 relacionais `ficha.RELACIONAIS` e a relevância quando ainda não avaliada na Entrada; 2: um LLM diz a que blocos servem
 os de relevância ≥ `REL_MIN`) e os lotes (`bloco.produce_new`). No fim da pesquisa, `collect` grava

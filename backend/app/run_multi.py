@@ -15,12 +15,13 @@ from .prompts_common import canon_system, with_citations
 from .prompts_multi import FOCO_SCHEMA, RELACAO_SCHEMA, RELACAO_SYSTEM, blocos_markdown, plan_focus, relacao_user
 from .encyclopedia import ec_index
 from .rerank import _concept_blocks, sense_input
-from .run_concept import public_base
+from .bases import public_base
 from .run_common import (CARD_PART, _form_pats, by_source as concept_sources, _matched_form, _unlabeled, EC_INDEXES, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
                          REL_DEF_ASPECTS, REL_DEF_PREF_MIN, REL_DEF_Q, REL_Q, REL_Q_PLAN, REL_SEM_WAIT, SECTIONS_MULTI_TYPICAL_MS, TABLES_SHARE, bank_entries, definologia_entry,
                          log, reading_of, thesaurus_funnel_forms)
 from .tabelas import _comparison_tables
-from .steps import (_cache_mode, _entries_text, _find_definologia, _lexical_item,
+from .citations import entries_text
+from .steps import (_cache_mode, _find_definologia, _lexical_item,
                     _module_payload, _pretty_label, _semantic_as_sources, _semantic_items, Cancelled, card_model,
                     lexical_query, pair_verbetes)
 from .textutil import contains_term, is_boolean, norm, plain, term_regexes
@@ -771,12 +772,12 @@ class MultiSteps:
             scoped_rows = self.question_sources([*group_queries.values(), *(q for queries in specific.values() for q in queries)])
             omitted = {cid: row["omitidos"] for cid, row in question_scopes.items() if row["omitidos"]}
             ids: list[str] = []
-            def_text = _entries_text(pinned + defs, bank, ids_out=ids)
+            def_text = entries_text(pinned + defs, bank, ids_out=ids)
             nucleo_text = "\n\n".join(f"«{p}» (núcleo dos blocos):\n{blocos_run.nucleo_material(nuc[p])}"
                                       for p in parts) if usa_nucleo else ""
             defs_llm = "\n\n".join(x for x in (def_text, nucleo_text) if x)
-            rel_text = _entries_text(relation, bank, ids_out=ids)
-            _entries_text(rest, bank, ids_out=ids)  # o resto da canônica da relação: numerado, fora da base do card
+            rel_text = entries_text(relation, bank, ids_out=ids)
+            entries_text(rest, bank, ids_out=ids)  # o resto da canônica da relação: numerado, fora da base do card
             known_rows = {self.row_key(e): cid for e, cid in zip(chosen + rest, ids)}
             extra_entries: list[funnel.Entry] = []
             scoped_ids: dict[str, set[str]] = {}
@@ -796,7 +797,7 @@ class MultiSteps:
                     key_row = self.row_key(entry)
                     if key_row not in known_rows:
                         extra_entries.append(entry)
-                        _entries_text([entry], bank, ids_out=ids)
+                        entries_text([entry], bank, ids_out=ids)
                         known_rows[key_row] = ids[-1]
                     selected.append(known_rows[key_row])
                 scoped_ids[key] = set(filter(None, selected)) | prompt_ids("\n".join(gl.get(p, "") for p in group))

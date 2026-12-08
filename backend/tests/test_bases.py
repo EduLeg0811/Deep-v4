@@ -1,7 +1,7 @@
 """As três bases (app/bases.py; docs/DECISOES.md, 0001), sem rede."""
 import re
 
-from app import bases, funnel, pipeline, steps
+from app import bases, citations, funnel, pipeline, steps
 from app.citations import CitationBank
 
 from .test_funnel import ManyMS
@@ -30,22 +30,50 @@ def test_compreensao_le_a_tematica_geral_e_a_sinonimologia_a_sua(tmp_path, monke
 
 
 def test_entregas_da_base_de_entrada_e_da_canonica(tmp_path, monkeypatch):
-    seen = {}
-    real = bases.build_canonica
+    from app.run_concept import ConceptSteps
 
-    def spy(run, entrada):
-        out = real(run, entrada)
-        seen["entrada"] = run.handoffs.get(bases.ENTRADA, entrada.term)
-        seen["keyed"] = bases.keyed_of(run, entrada.term)
+    seen = {}
+    real = ConceptSteps.canon
+
+    def spy(self, term, entries, pinned):
+        out = real(self, term, entries, pinned)
+        seen["entrada"] = self.handoffs.get(bases.ENTRADA, term)
+        seen["keyed"] = bases.keyed_of(self, term)
         return out
 
-    monkeypatch.setattr(bases, "build_canonica", spy)
+    monkeypatch.setattr(ConceptSteps, "canon", spy)
     job = _run(tmp_path, monkeypatch, ManyMS(), aiCanon=12)
     assert job.status == "done", job.error
     assert isinstance(seen["entrada"], bases.Entrada) and len(seen["entrada"].entries) == 60
     # ([T#], texto): só os trechos da canônica (1.4.197)
     keys = [k for k, _t in seen["keyed"]]
     assert len(keys) == 12 and all(k.startswith("T") for k in keys)
+
+
+def test_a_canonica_so_calcula(monkeypatch):
+    """`bases.canonica` sem pesquisa: numera no banco que recebe, corta pela nota e não entrega nem sela nada."""
+    monkeypatch.setattr(funnel, "tag_aspects", lambda *a, **k: None)
+    monkeypatch.setattr(funnel, "same_idea", lambda *a, **k: set())
+    entries = [{"source": "LO", "indexId": "lo",
+                "item": {"rank": i, "row": i, "text": f"A proéxis número {i} tem um traço próprio de número {i}.",
+                         "relevance": 0.9 if i < 6 else 0.1, "aspects": {"definicao": 0.8}}} for i in range(10)]
+    bank = CitationBank()
+    out = bases.canonica(bases.Entrada("proéxis", entries, []), {"aiCanon": 4}, bank)
+    assert len(out["ids"]) == len(out["entries"]) == 4 and all(i.startswith("T") for i in out["ids"])
+    assert [x["id"] for x in out["public"]["items"]] == out["ids"]
+    assert all(e["item"]["relevance"] == 0.9 for e in out["entries"])
+    assert not bank._sealed and set(out["ids"]) <= bank.ids()
+
+
+def test_bases_nao_importa_as_etapas():
+    import ast
+    from pathlib import Path
+
+    src = (Path(bases.__file__)).read_text(encoding="utf-8")
+    alvos = {n.module for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom) and n.level and n.module}
+    alvos |= {a.name for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom) and n.level and not n.module
+              for a in n.names}
+    assert not alvos & {"run_concept", "blocos_run", "steps"}, alvos
 
 
 def test_banco_selado_recusa_os_de_fora():
@@ -60,7 +88,7 @@ def test_banco_selado_recusa_os_de_fora():
     assert cited == [t1] and removed == 1 and "[T2]" not in out
     assert bank.stats["outsideCanon"] == 1
     # o texto que o modelo lê não traz o trecho de fora
-    text = steps._entries_text([{"source": "DAC", "indexId": "", "item": {"row": 9, "text": "trecho de fora"}},
+    text = citations.entries_text([{"source": "DAC", "indexId": "", "item": {"row": 9, "text": "trecho de fora"}},
                                 {"source": "LO", "indexId": "", "item": {"row": 1, "text": "um trecho da canônica"}}],
                                bank, ids_out=(ids := []))
     assert ids == ["", t1] and "trecho de fora" not in text

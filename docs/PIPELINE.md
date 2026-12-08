@@ -69,7 +69,8 @@ bloco dele no glossário.
 
 ## 4. Notas da Decisions e base canônica
 
-`run_lexical.py` (as notas), `funnel.py` e `bases.build_canonica` (a canônica).
+`run_lexical.py` (as notas), `funnel.py` e `bases.canonica` (a canônica, só o cálculo; as entregas ficam em
+`run_concept.canon`).
 
 1. **Nota**: cada trecho selecionado para avaliação recebe da Decisions API uma nota contínua de 0 a 10 (quanto acrescenta
    sobre o conceito), com o objetivo do Orquestrador como lente. Teto: `aiPool` = 1.000 trechos por obra e
