@@ -194,15 +194,15 @@ CITE_REMINDER_JSON = ("\n\nCITAÇÕES: ponha no fim do texto de cada campo que v
 
 
 
-def _items(props: dict[str, Any]) -> dict[str, Any]:
+def schema_items(props: dict[str, Any]) -> dict[str, Any]:
     return {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": list(props),
                                        "properties": props}}
 
 
-_TEXT = {"type": "string"}
+TEXT = {"type": "string"}
 
 
-def _cap(s: str) -> str:
+def cap_first(s: str) -> str:
     s = s.strip()
     return s[:1].upper() + s[1:]
 
@@ -215,27 +215,27 @@ _LOWER_STARTS = {"a", "o", "as", "os", "um", "uma", "uns", "umas", "no", "na", "
                  "mesma", "quando", "como", "não", "é", "são", "permite", "funciona", "indica", "designa"}
 
 
-def _lower_start(s: str) -> str:
+def lower_start(s: str) -> str:
     m = re.match(r"(\w+)", s)
     return s[:1].lower() + s[1:] if m and m[1].lower() in _LOWER_STARTS and m[1][:1].isupper() else s
 
 
 
 
-def _obj(props: dict[str, Any]) -> dict[str, Any]:
+def schema_obj(props: dict[str, Any]) -> dict[str, Any]:
     return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
 
 
-def _num(i: int) -> str:
+def num_label(i: int) -> str:
     return f"**{i:02d}.** "
 
 
-def _sentence(s: Any) -> str:
+def sentence(s: Any) -> str:
     """O texto sem o ponto final (o formato o põe), preservando a citação [T#] no fim."""
     return str(s or "").strip().rstrip(".").strip()
 
 
-def _norm_word(value: Any) -> str:
+def norm_word(value: Any) -> str:
     from .textutil import norm
 
     return norm(str(value or "")).strip()
@@ -250,10 +250,10 @@ def with_bridge(text: str, ctx: str) -> str:
 
 
 
-def _bold_line(head: Any, body: Any, bullet: str = "- ") -> str:
+def bold_line(head: Any, body: Any, bullet: str = "- ") -> str:
     """«- **Síntese:** texto», o formato dos itens com síntese; vazio se faltar uma das partes."""
     h = str(head or "").strip().strip("*").rstrip(":").strip()
-    b = _lower_start(str(body or "").strip())
-    return f"{bullet}**{_cap(h)}:** {b}" if h and b else ""
+    b = lower_start(str(body or "").strip())
+    return f"{bullet}**{cap_first(h)}:** {b}" if h and b else ""
 
 

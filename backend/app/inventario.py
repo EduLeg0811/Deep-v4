@@ -11,7 +11,7 @@ from typing import Any
 
 from . import acepcao, corpus_integrity, evidence, mainserver as ms, schema
 from .config import DEFAULTS, INVENTORY_MAX_SECONDS, INVENTORY_MAX_USD, LLM_TIMEOUT, role_model, usage_cost
-from .prompts_common import _obj
+from .prompts_common import schema_obj
 from .textutil import norm, plain
 
 log = logging.getLogger("deepresearch.inventario")
@@ -162,17 +162,17 @@ def candidates(
 def _response_schema(tec: bool) -> dict[str, Any]:
     fields = dict(_FIELDS)
     fields.pop("id")
-    fields["nomesEquivalentes"] = {"type": "array", "items": _obj({
+    fields["nomesEquivalentes"] = {"type": "array", "items": schema_obj({
         "nome": {"type": "string"}, "excerto": {"type": "string"},
     })}
     if tec:
-        fields["tec"] = {"type": "array", "items": _obj({
+        fields["tec"] = {"type": "array", "items": schema_obj({
             "funcao": {"type": "string", "enum": list(FUNCTIONS)},
             "excerto": {"type": "string"},
             "incerto": {"type": "boolean"},
         })}
-    return _obj({"leituras": {"type": "array", "items": _obj({
-        "id": _FIELDS["id"], "itens": {"type": "array", "items": _obj(fields)},
+    return schema_obj({"leituras": {"type": "array", "items": schema_obj({
+        "id": _FIELDS["id"], "itens": {"type": "array", "items": schema_obj(fields)},
     })}})
 
 

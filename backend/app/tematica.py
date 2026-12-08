@@ -20,7 +20,7 @@ from typing import Any, Iterable
 
 from . import mainserver as ms
 from .clusters import item_text
-from .rerank import _excerpt
+from .rerank import passage_excerpt
 from .textutil import norm
 
 log = logging.getLogger("deepresearch.blocks")
@@ -103,7 +103,7 @@ def triagem(input_text: str, term: str, entries: list[Entry],
     keys = [k for k in (keys or list(TEMATICAS)) if k in TEMATICAS]
     if not entries or not keys:
         return {k: [] for k in keys}
-    excerpts = [_excerpt(item_text(e["item"]), term) for e in entries]
+    excerpts = [passage_excerpt(item_text(e["item"]), term) for e in entries]
     norm_keys = [norm(ex)[:300] or ex for ex in excerpts]
     layers = [e["item"].get("layer") or "nucleo" for e in entries]
     use_aspect_filter = len(entries) > ASPECT_FILTER_MIN_ENTRIES

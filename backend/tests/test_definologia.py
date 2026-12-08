@@ -28,7 +28,7 @@ def test_definologia_pelo_termo_cabeca(monkeypatch):
     asked: list[str] = []
     monkeypatch.setattr(th_service, "current", lambda: FakeTh())
     monkeypatch.setattr(steps.ms, "occurrences", _ec(asked))
-    d = steps._find_definologia("Proex", "Proex")
+    d = steps.find_definologia("Proex", "Proex")
     assert d and d["numero"] == 77 and d["matchedTitle"] == "Proéxis" and d["text"].startswith("A proéxis")
     assert asked[0] == "Proex"  # o próprio termo primeiro
 
@@ -36,7 +36,7 @@ def test_definologia_pelo_termo_cabeca(monkeypatch):
 def test_definologia_do_proprio_termo_sem_marca(monkeypatch):
     monkeypatch.setattr(th_service, "current", lambda: FakeTh())
     monkeypatch.setattr(steps.ms, "occurrences", _ec([]))
-    d = steps._find_definologia("Proéxis", "Proéxis")
+    d = steps.find_definologia("Proéxis", "Proéxis")
     assert d and "matchedTitle" not in d
 
 

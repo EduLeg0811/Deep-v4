@@ -35,7 +35,7 @@ def test_concepts_from_thesaurus(monkeypatch):
         "As dívidas do livro dos credores e o banco de dados pessoal. Você revisa.",
         "Uma dívida antiga no livro dos credores.",
     )
-    out = graph._concepts("livro dos credores", paras, set())
+    out = graph.thesaurus_concepts("livro dos credores", paras, set())
     labels = [c["term"] for c in out]
     assert "Banco de Dados" in labels  # n-grama inteiro, não «banco» e «dados»
     assert sum(1 for t in labels if t.startswith("Dív")) == 1  # flexões viram um só conceito
@@ -47,16 +47,16 @@ def test_concepts_from_thesaurus(monkeypatch):
 
 def test_evidence_prefers_sentence_with_both():
     paras = _paras("Primeira frase sem nada. A tenepes ajuda o livro dos credores. Outra frase.")
-    pool = [(p, graph._keystr(p["text"])) for p in paras]
-    ev = graph._evidence(["livr d credor"], ["tenep"], pool)
+    pool = [(p, graph.keystr(p["text"])) for p in paras]
+    ev = graph.pair_evidence(["livr d credor"], ["tenep"], pool)
     assert ev["text"] == "A tenepes ajuda o livro dos credores."
     assert ev["ref"]["title"] == "T0"
 
 
 def test_evidence_joins_nearest_sentences():
     paras = _paras("O livro dos credores é pessoal. Nada aqui. A tenepes é diária.")
-    pool = [(p, graph._keystr(p["text"])) for p in paras]
-    ev = graph._evidence(["livr d credor"], ["tenep"], pool)
+    pool = [(p, graph.keystr(p["text"])) for p in paras]
+    ev = graph.pair_evidence(["livr d credor"], ["tenep"], pool)
     assert "[…]" in ev["text"] and "tenepes" in ev["text"]
 
 
@@ -69,13 +69,13 @@ def test_name_relations(monkeypatch):
 
     monkeypatch.setattr(graph.ms, "decide", decide)
     paras = _paras("A tenepes ajuda o livro dos credores e o grupocarma.", "Sem relação.")
-    pool = [(p, graph._keystr(p["text"])) for p in paras]
+    pool = [(p, graph.keystr(p["text"])) for p in paras]
     links = [{"source": "livr d credor", "target": "tenep", "weight": 1, "type": "árvore"},
              {"source": "livr d credor", "target": "grupocarm", "weight": 1, "type": "árvore"},
              {"source": "livr d credor", "target": "ofiex", "weight": 1, "type": "árvore"}]  # sem trecho: não pergunta
     labels = {"livr d credor": "livro dos credores", "tenep": "Tenepes", "grupocarm": "Grupocarma", "ofiex": "Ofiex"}
     forms = {k: [k] for k in labels}
-    graph._name_relations("livro dos credores", "", links, labels, forms, pool)
+    graph.name_relations("livro dos credores", "", links, labels, forms, pool)
     assert len(asked["q"]) == 2
     assert "«Tenepes» é meio, técnica ou recurso para «livro dos credores»" in [
         c["description"] for c in asked["q"][0]["choices"]]
@@ -95,7 +95,7 @@ def test_name_relations_reaproveita_relacoes_do_dossie(monkeypatch):
     links = [{"source": "paracerebro", "target": "psicossoma"}]
     labels = {"paracerebro": "Paracérebro", "psicossoma": "Psicossoma"}
     forms = {"paracerebro": ["paracerebro"], "psicossoma": ["psicossoma"]}
-    graph._name_relations("paracérebro", "", links, labels, forms, [], root_key="paracerebro", dossie=dossie_md)
+    graph.name_relations("paracérebro", "", links, labels, forms, [], root_key="paracerebro", dossie=dossie_md)
     assert called == []  # não gastou Decisions API porque já veio tipado do Dossiê
     assert links[0]["relation"] == "parte"
     assert links[0]["evidence"]["ref"]["source"] == "Dossiê"

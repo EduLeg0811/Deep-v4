@@ -103,7 +103,7 @@ def _accent(form: str) -> str:
     """A grafia com os acentos das palavras que o tesauro conhece, parte a parte («conscin-lider» → «conscin-líder»)."""
     from .. import family
 
-    known = family._known_words()
+    known = family.known_words()
 
     def word(w: str) -> str:
         v = known.get(w) or (known[w[:-1]] + "s" if w.endswith("s") and w[:-1] in known else w)
@@ -140,12 +140,12 @@ def _signature(th: Any) -> str:
 
 def build_table(th: Any) -> dict[str, dict[str, str]]:
     """{forma: {"form": grafia que busca, "display": grafia exibida}} de todas as formas simples do tesauro."""
-    from .service import _corpus
+    from .service import corpus_stats
 
     known = _known(th)
     forms = sorted({f["form"] for e in th.terms.values() for f in e.get("forms") or []
                     if f.get("form") and " " not in f["form"] and "-" not in f["form"]})
-    joined = _decide(forms, known, _corpus().doc_counts)
+    joined = _decide(forms, known, corpus_stats().doc_counts)
     gender = _gender([f for f in forms if f not in joined], known)
     table: dict[str, dict[str, str]] = {}
     for f, h in joined.items():
@@ -195,7 +195,7 @@ def table(th: Any) -> dict[str, dict[str, str]]:
 def rejoin(forms: Iterable[str], th: Any) -> dict[str, str]:
     """Forma colada → «a-b», para as que são junção por hífen. A tabela do tesauro primeiro; o que não estiver nela
     (forma de fora do tesauro) é decidido agora, com a mesma regra."""
-    from .service import _corpus
+    from .service import corpus_stats
 
     forms = list(dict.fromkeys(forms))
     tab = table(th)
@@ -203,7 +203,7 @@ def rejoin(forms: Iterable[str], th: Any) -> dict[str, str]:
     todo = [f for f in forms if f and f not in tab and " " not in f and "-" not in f and f not in _done]
     if todo:
         try:
-            fix = _decide(todo, _known(th), _corpus().doc_counts)
+            fix = _decide(todo, _known(th), corpus_stats().doc_counts)
         except Exception:  # noqa: BLE001  (sem a contagem, as formas seguem como vieram)
             log.warning("Formas com hífen: contagem indisponível", exc_info=True)
             fix = None

@@ -2,7 +2,7 @@
 from app import tematica
 from app import mainserver as ms
 from app.prompts_cards import MODULES
-from app.steps import _module_payload
+from app.steps import module_payload
 
 WORD = ("definicao_lexicografica", "etimologia", "sinonimia", "traducao", "cognatos")
 
@@ -23,7 +23,7 @@ def test_chamada_sem_sentido_do_corpus_nem_busca_de_arquivos(monkeypatch):
         return "01. Equivalente"
 
     monkeypatch.setattr(ms, "llm", llm)
-    out = _module_payload("sinonimia", "Livro dos Credores", {"model": "m"}, [], sense="Sentido técnico.",
+    out = module_payload("sinonimia", "Livro dos Credores", {"model": "m"}, [], sense="Sentido técnico.",
                           no_evidence=True)
     assert out["content"] == "01. Equivalente" and "citations" not in out
     system, user, k = calls[0]

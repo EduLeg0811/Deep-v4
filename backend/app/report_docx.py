@@ -37,54 +37,54 @@ from .report_docx_base import (
     THESAURUS_KINDS,
     VIA_PT,
     Report,
-    _meta_parts,
+    meta_parts,
     log,
 )
 from .report_docx_renders import (
-    _NEO_VIA,
-    _block,
-    _lex_items,
-    _lexexp_map,
-    _neo_row,
-    _neo_where,
-    _render_assoc,
-    _render_canon,
-    _render_cited,
-    _render_entries,
-    _render_module,
-    _render_neo,
-    _render_pair_verbetes,
-    _render_panorama,
-    _render_semantic,
-    _render_source,
-    _render_thesaurus,
-    _render_thoughts,
-    _render_usage,
-    _shown,
+    NEO_VIA,
+    docx_block,
+    caderno_lex_items,
+    lexexp_map,
+    neo_row,
+    neo_where,
+    render_assoc,
+    render_canon,
+    render_cited,
+    render_entries,
+    render_module,
+    render_neo,
+    render_pair_verbetes,
+    render_panorama,
+    render_semantic,
+    render_source,
+    render_thesaurus,
+    render_thoughts,
+    render_usage,
+    showcase_shown,
 )
 from .report_docx_sections import (
-    _assoc_lines,
-    _borders,
-    _canon_bases,
-    _comparison_table,
-    _concept_block,
-    _cover,
-    _display_term,
-    _focus_block,
-    _graph_section,
-    _one_definition,
-    _orchestration_block,
-    _relation_block,
-    _render_definologia,
-    _render_editorial,
-    _sem_by_source,
-    _shade,
-    _terms_block,
+    assoc_lines,
+    borders,
+    canon_bases,
+    comparison_table,
+    concept_block,
+    docx_cover,
+    display_term,
+    focus_block,
+    graph_section,
+    one_definition,
+    orchestration_block,
+    relation_block,
+    render_definologia,
+    render_editorial,
+    sem_by_source,
+    shade,
+    terms_block,
     catalog,
     orchestration_lines,
     resolve_count,
 )
-from .report_docx_item import _render_inventory, render_item
+from .report_docx_item import render_inventory, render_item
 
 
 def default_plan(items: list[dict[str, Any]]) -> list[str]:
@@ -109,7 +109,7 @@ def build_report(snapshot: dict[str, Any], out_path: Path, plan: list[str] | Non
     salva na aba Caderno (`caderno.sections`) ou, sem ela, todas as seções na ordem padrão. As quantidades
     vêm de `caderno.counts` (o padrão de cada seção, sem escolha)."""
     res = snapshot.get("result") or {}
-    term = _display_term(snapshot)
+    term = display_term(snapshot)
     folder = Path(out_path).parent
     items = {c["id"]: c for c in catalog(snapshot, folder)}
     caderno = snapshot.get("caderno") or {}
@@ -123,22 +123,22 @@ def build_report(snapshot: dict[str, Any], out_path: Path, plan: list[str] | Non
         return megacons.build(snapshot, out_path, plan, settings, items=items, counts=counts, chosen=chosen)
     rep = Report()
 
-    _cover(rep, snapshot, term)
+    docx_cover(rep, snapshot, term)
     if "sumario" in plan:
         rep.toc()
     rep.section_break(cover=True)
 
     sources = {s["indexId"]: s for s in (res.get("lexical") or {}).get("sources") or []}
-    lex_items = {sid[4:]: _lex_items(res, settings, sources[sid[4:]], counts[sid])
+    lex_items = {sid[4:]: caderno_lex_items(res, settings, sources[sid[4:]], counts[sid])
                  for sid in plan if sid.startswith("lex:")}
-    also_sources, lexexp_items = _lexexp_map(res, settings, plan, counts)
+    also_sources, lexexp_items = lexexp_map(res, settings, plan, counts)
     modules = res.get("modules") or {}
     block = None
     for sid in plan:
         if sid == "sumario":
             continue
         it = items[sid]
-        key, title = _block(it)
+        key, title = docx_block(it)
         if key != block:
             if block is not None:  # fecha o bloco anterior: 3 linhas em branco e seção nova (página nova)
                 rep.trim()

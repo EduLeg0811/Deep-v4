@@ -102,7 +102,7 @@ def _content_words(term: str) -> list[str]:
     return [w for w in term.split() if len(w) > 2 and not is_stopword(normalize_for_match(w))]
 
 
-def _piece(p: str, prefix: bool = False) -> str:
+def piece(p: str, prefix: bool = False) -> str:
     if " " in p:
         return f'"{p}"'  # frase não aceita curinga
     return p if not prefix or p.endswith("*") else p + "*"
@@ -116,8 +116,8 @@ def ladder(term: str, base_q: str, parts: list[str] | None) -> list[tuple[str, s
     pieces = parts or _content_words(term)
     if len(pieces) < 2:
         return steps
-    together = " & ".join(_piece(p) for p in pieces)
-    prefixed = " & ".join(_piece(p, prefix=True) for p in pieces)
+    together = " & ".join(piece(p) for p in pieces)
+    prefixed = " & ".join(piece(p, prefix=True) for p in pieces)
     steps.append(("together", together))
     if prefixed != together:
         steps.append(("together_prefix", prefixed))
@@ -187,7 +187,7 @@ def _cohesion(term: str, parts: list[str], sources: list[str]) -> dict[str, Any]
     """Contagens nas obras (vazio = todas): a frase exata, as partes juntas no parágrafo e cada parte; e a leitura
     delas: locução (a frase é a unidade), conceitos (só andam juntos) ou ambíguo."""
     ids = list(sources) or _all_ids()
-    queries = ['"' + term.strip() + '"', " & ".join(_piece(p) for p in parts), *(_piece(p) for p in parts)]
+    queries = ['"' + term.strip() + '"', " & ".join(piece(p) for p in parts), *(piece(p) for p in parts)]
     totals = [sum(ms.map_io(lambda sid, q=q: count(q, sid), ids)) for q in queries]
     phrase, together, each = totals[0], totals[1], totals[2:]
     together = max(together, phrase)  # a frase já é um parágrafo com as partes juntas

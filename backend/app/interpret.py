@@ -219,7 +219,7 @@ def _focus_terms(terms: Any, concepts: list[str]) -> list[str]:
     out: list[str] = []
     skip = {norm(c) for c in concepts}
     for t in terms or []:
-        t = _clean(t, 40).strip(" .,;:«»\"'").lower()
+        t = clean(t, 40).strip(" .,;:«»\"'").lower()
         if t and len(t) > 2 and len(t.split()) <= 3 and norm(t) not in skip and norm(t) not in {norm(x) for x in out}:
             out.append(t)
     return out[:MAX_FOCUS_TERMS]
@@ -268,15 +268,15 @@ def _clean_suggestions(raw: Any) -> list[dict[str, Any]]:
         if key in seen:
             continue
         seen.add(key)
-        titulo = _clean(item.get("titulo"), 80) or (" + ".join(cs) if modo == "relation" else cs[0])
-        motivo = _clean(item.get("motivo"), 220)
+        titulo = clean(item.get("titulo"), 80) or (" + ".join(cs) if modo == "relation" else cs[0])
+        motivo = clean(item.get("motivo"), 220)
         out.append({"titulo": titulo, "conceitos": cs, "modo": modo, "motivo": motivo})
         if len(out) >= 3:
             break
     return out
 
 
-def _clean(text: Any, limit: int) -> str:
+def clean(text: Any, limit: int) -> str:
     return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
 
 
@@ -318,7 +318,7 @@ def plan(data: dict[str, Any] | None, typed: str, cohesion: dict[str, Any] | Non
         name = _canonical(str(c))
         if name and _anchored(str(c), typed, known) and norm(name) not in {norm(x) for x in concepts}:
             concepts.append(name)
-    glued = [c for c in _glued(_clean(data.get("intencao"), 300), typed, concepts) if norm(c) not in scoped_out]
+    glued = [c for c in _glued(clean(data.get("intencao"), 300), typed, concepts) if norm(c) not in scoped_out]
     if glued:  # citado na intenção e escrito colado na consulta («interaçãorecin»): volta, na ordem digitada
         flat = norm(typed).replace(" ", "")
 
@@ -340,7 +340,7 @@ def plan(data: dict[str, Any] | None, typed: str, cohesion: dict[str, Any] | Non
     requested: dict[str, list[str]] = {}
     dropped_questions: list[str] = []
     for raw in raw_questions:
-        question = _clean(raw.get("texto") if isinstance(raw, dict) else raw, MAX_QUERY_LENGTH)
+        question = clean(raw.get("texto") if isinstance(raw, dict) else raw, MAX_QUERY_LENGTH)
         if not question or question in questions:
             continue
         if len(questions) >= MAX_QUESTIONS:
@@ -390,8 +390,8 @@ def plan(data: dict[str, Any] | None, typed: str, cohesion: dict[str, Any] | Non
             scopes[key] = {"alvos": use, "omitidos": missing}
     return {
         "tipo": kind, "conceitos": active,
-        "moldura": _clean(data.get("moldura"), 60), "sentido": _clean(data.get("sentido"), 200),
-        "recorte": _clean(data.get("recorte"), 120), "intencao": _clean(data.get("intencao"), 300),
+        "moldura": clean(data.get("moldura"), 60), "sentido": clean(data.get("sentido"), 200),
+        "recorte": clean(data.get("recorte"), 120), "intencao": clean(data.get("intencao"), 300),
         "perguntas": questions,
         **({"escopos": scopes} if scopes else {}),
         **({"alvosOmitidos": omitted} if omitted else {}),
@@ -412,7 +412,7 @@ def together(concepts: list[str], sources: list[str]) -> int | None:
     from . import compound
 
     try:
-        q = " & ".join(compound._piece(c, prefix=True) for c in concepts)
+        q = " & ".join(compound.piece(c, prefix=True) for c in concepts)
         ids = list(sources) or compound._all_ids()
         with ms.ContextPool(max_workers=16) as ex:
             return sum(ex.map(lambda sid: compound.count(q, sid), ids))

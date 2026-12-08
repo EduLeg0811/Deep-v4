@@ -117,7 +117,7 @@ def test_associados_conferem_nome_e_narracao(monkeypatch):
     assert a.flawed("o trecho apresenta a centralização neste") and a.flawed("Parafenômeno, segundo o trecho, raro")
     assert not a.flawed("Ocorre de paracérebro a paracérebro.") and "sem narrar a fonte" in a.SYSTEM
 
-    cands = [{"term": t, "key": a._key(t.lower()), "cooccurrences": 3, "corpusTotal": 9, "score": s, "kinds": ["ênfase"],
+    cands = [{"term": t, "key": a.inflection_key(t.lower()), "cooccurrences": 3, "corpusTotal": 9, "score": s, "kinds": ["ênfase"],
               "snippet": "", "hits": ["T1"]} for t, s in (("holossoma", 2.0), ("mentalsoma", 1.5), ("paratelepatia", 1.0))]
     monkeypatch.setattr(a, "rank_candidates", lambda *x, **k: {"scope": "s", "paragraphs": 9, "candidates": list(cands),
                                                                  "hitRefs": {c["key"]: ["T1"] for c in cands}})
@@ -172,7 +172,7 @@ def test_associados_recebem_o_sentido(monkeypatch):
     from app import associations as a, rerank
     from app import synonyms as syn_mod
 
-    cands = [{"term": "holossoma", "key": a._key("holossoma"), "cooccurrences": 3, "corpusTotal": 9, "score": 1.0,
+    cands = [{"term": "holossoma", "key": a.inflection_key("holossoma"), "cooccurrences": 3, "corpusTotal": 9, "score": 1.0,
               "kinds": ["ênfase"], "snippet": "", "hits": ["T1"]}]
     monkeypatch.setattr(a, "rank_candidates", lambda *x, **k: {"scope": "s", "paragraphs": 9, "candidates": list(cands),
                                                                  "hitRefs": {cands[0]["key"]: ["T1"]}})
@@ -203,7 +203,7 @@ def test_grafo_descreve_e_agrupa_com_o_sentido(monkeypatch):
 
     monkeypatch.setattr(graph.ms, "llm", llm)
     nodes = [{"label": "holossoma", "snippet": "acaba no mentalsoma"}, {"label": "psicossoma"}]
-    graph._describe("paracérebro", nodes, "m", "low", sense=SENSE)
+    graph.describe("paracérebro", nodes, "m", "low", sense=SENSE)
     system, user = users[0]
     assert "SENTIDO DE «paracérebro»" in user and "O vizinho é OUTRO conceito" in system
     assert nodes[0]["description"] == "" and nodes[1]["description"].startswith("Veículo extrafísico")

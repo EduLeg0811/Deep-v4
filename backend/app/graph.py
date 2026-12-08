@@ -33,7 +33,7 @@ from collections import Counter
 from typing import Any
 
 from . import mainserver as ms
-from .associations import MIN_DF, _SENT, _WORD, _corpus_total, _key, _mine, _snippet, flawed, score_candidate, sense_block
+from .associations import MIN_DF, SENT, WORD, form_corpus_total, inflection_key, mine, sentence_snippet, flawed, score_candidate, sense_block
 from .config import DEFAULTS, role_model
 from .encyclopedia import ec_index
 from .graph_ai import (
@@ -46,14 +46,14 @@ from .graph_ai import (
     SYNONYMS_OFF,
     THEMES_SCHEMA,
     THEMES_SYSTEM,
-    _DOSSIE_REL_LINE,
-    _DOSSIE_TO_GRAPH_REL,
-    _assign_themes,
-    _describe,
-    _evidence,
-    _has,
-    _name_relations,
-    _themes,
+    DOSSIE_REL_LINE,
+    DOSSIE_TO_GRAPH_REL,
+    assign_themes,
+    describe,
+    pair_evidence,
+    has,
+    name_relations,
+    themes_and_descriptions,
     dossie_relations,
 )
 from .graph_extract import (
@@ -81,32 +81,32 @@ from .graph_extract import (
     TOTALS_TOP,
     VERIFY_TOP,
     WEAK_CONCEPT,
-    _CANON,
-    _LOCUCAO_VERB_NOISE,
-    _Totals,
-    _concept_hits,
-    _concepts,
-    _is_noisy_locucao,
-    _keep,
-    _keystr,
-    _kind,
-    _merge_nodes,
-    _metering,
-    _para,
-    _paragraphs,
-    _rank,
-    _thesaurus_docs,
-    _verbetes,
+    CANON,
+    LOCUCAO_VERB_NOISE,
+    Totals,
+    concept_hits,
+    thesaurus_concepts,
+    is_noisy_locucao,
+    keep_graph_terms,
+    keystr,
+    node_kind,
+    merge_nodes,
+    metering,
+    para_of_row,
+    term_paragraphs,
+    rank,
+    thesaurus_docs,
+    term_verbetes,
     canon_paras,
     graph_scope,
     metered,
 )
 from .graph_multi import (
-    _build_multi,
-    _joint_paragraphs,
-    _lift_terms,
-    _relation_integrate,
-    _relation_prepare,
+    build_multi,
+    joint_paragraphs,
+    lift_terms,
+    relation_integrate,
+    relation_prepare,
 )
 from .rerank import NOISE_FILTER_OFF, TERM_MIN, Warnings, concept_terms, keep_relevant, parallel, relevant_terms, sense_input
 from .synonyms import find_synonyms
@@ -128,37 +128,37 @@ def prepare_graph(term: str, sources: list[str], progress=lambda msg: None, wide
     anel 1. O pipeline a roda em paralelo ao dossiê e aos módulos. `forms`: outras formas que a pesquisa usou para o
     mesmo conceito (as expressões irmãs de uma locução, como «Enciclopédia dos Credores»), lidas junto com o termo."""
     if canon is not None:
-        _CANON.set(canon)
+        CANON.set(canon)
     t0 = time.perf_counter()
     term = term.strip()
     wide = False
     scope = graph_scope(sources, wide) or [x["indexId"] for x in ms.lexical_sources()]
-    totals = _Totals(sources or ())
+    totals = Totals(sources or ())
     progress("Lendo os parágrafos do termo…")
-    root_paras = _paragraphs(term, scope)
+    root_paras = term_paragraphs(term, scope)
     if forms:
         seen = {norm(p["text"])[:300] for p in root_paras}
         for f in forms:
-            for p in _paragraphs(f, scope):
+            for p in term_paragraphs(f, scope):
                 if norm(p["text"])[:300] not in seen:
                     seen.add(norm(p["text"])[:300])
                     root_paras.append(p)
     progress("Medindo associações do primeiro anel…")
-    ranked = _rank(term, root_paras, totals, 70)
+    ranked = rank(term, root_paras, totals, 70)
     return {"term": term, "sources": sources, "wide": wide, "scope": scope, "rootParas": root_paras,
-            "ranked": ranked, "totals": totals, "verbetes": _verbetes(term, root_paras, scope),
+            "ranked": ranked, "totals": totals, "verbetes": term_verbetes(term, root_paras, scope),
             "seconds": time.perf_counter() - t0}
 
 
 @metered
 def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
                 prepared: dict[str, Any] | None = None, wide: bool = False) -> dict[str, Any]:
-    if _CANON.get() is None:  # a base canônica gravada (1.4.198, ADR 0001)
-        _CANON.set(canon_paras(snapshot))
+    if CANON.get() is None:  # a base canônica gravada (1.4.198, ADR 0001)
+        CANON.set(canon_paras(snapshot))
     wide = False
     mparts = ((snapshot.get("result") or {}).get("multi") or {}).get("parts") or []
     if len(mparts) >= 2:  # consulta com vários conceitos: um grafo por conceito, fundidos num só
-        return _build_multi(snapshot, mparts, progress, wide)
+        return build_multi(snapshot, mparts, progress, wide)
     t0 = time.perf_counter()
     term = snapshot["term"].strip()
     st = snapshot.get("settings") or {}
@@ -166,7 +166,7 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
     model, effort = role_model(st, "grafo")
     ms.cache_decisions("use" if st.get("llmCache", True) else "refresh")  # o Ajuste da pesquisa, também na Decisions
     sources = st.get("sources") or []
-    root_key = _key(norm(term))
+    root_key = inflection_key(norm(term))
 
     if not prepared or prepared["term"] != term or prepared["sources"] != sources or prepared["wide"] != wide:
         prepared = prepare_graph(term, sources, progress, wide,
@@ -184,15 +184,15 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
         if title and len(title) <= 40 and not re.match(r"^\d", title):
             sem_terms.append(title)
     sem_terms += [t for t in ((sem.get("ragContext") or {}).get("relatedTerms") or [])]
-    sem_terms = [t for t in dict.fromkeys(sem_terms) if _key(norm(t)) != root_key][:15]
+    sem_terms = [t for t in dict.fromkeys(sem_terms) if inflection_key(norm(t)) != root_key][:15]
     sem_totals = totals.get_many(sem_terms)
     sem_terms = [t for t in sem_terms if sem_totals.get(t, 0) <= GENERIC_TOTAL]
 
     # sinônimos estritos (Decisions API): o mesmo conceito não ocupa duas vagas; em paralelo, a
     # mesma API descarta o ruído (palavras comuns, genéricas demais ou fora do tema)
     progress("Verificando sinônimos e relevância dos termos…")
-    lexical = [c for c in ranked if _kind(c["kinds"]) != "conceito"][:VERIFY_TOP]
-    concepts = [c for c in ranked if _kind(c["kinds"]) == "conceito"]
+    lexical = [c for c in ranked if node_kind(c["kinds"]) != "conceito"][:VERIFY_TOP]
+    concepts = [c for c in ranked if node_kind(c["kinds"]) == "conceito"]
     pool_labels = [term] + [c["term"] for c in lexical + concepts] + sem_terms
     weight = {c["term"]: c["corpusTotal"] for c in ranked} | {t: sem_totals.get(t, 0) for t in sem_terms}
     from . import corpus_sense
@@ -224,7 +224,7 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
 
     ring1, per_kind = [], Counter()
     for c in ranked:  # melhores por pontuação, respeitando a cota de cada tipo
-        k = _kind(c["kinds"])
+        k = node_kind(c["kinds"])
         if per_kind[k] < KIND_CAP[k] and len(ring1) < RING1:
             ring1.append(c)
             per_kind[k] += 1
@@ -252,14 +252,14 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
                        **({"polaridade": root_polaridade} if root_polaridade else {})}
     max_score = max((c["score"] for c in ring1), default=1) or 1
     for c in ring1:
-        add_node(c["key"], c["term"], 1, kind=_kind(c["kinds"]), corpusTotal=c["corpusTotal"],
+        add_node(c["key"], c["term"], 1, kind=node_kind(c["kinds"]), corpusTotal=c["corpusTotal"],
                  cooccurrences=c["cooccurrences"], snippet=c["snippet"], ref=c.get("ref"),
                  aliases=c.get("aliases") or [])
         add_link(root_key, c["key"], 0.35 + 0.65 * c["score"] / max_score, "árvore")
 
     added_sem = 0
     for t in sem_terms:
-        k = _key(norm(t))
+        k = inflection_key(norm(t))
         if k and k not in nodes and k != root_key and added_sem < RING1_SEMANTIC:
             add_node(k, t, 1, kind="semântico", corpusTotal=sem_totals.get(t) or None, cooccurrences=None,
                      snippet="", aliases=alias_map.get(t, []))
@@ -269,13 +269,13 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
     # verbetes da Enciclopédia que tratam do termo (o do próprio termo não; um que já é nó ganha a marca)
     verbetes = prepared.get("verbetes")
     if verbetes is None:
-        verbetes = _verbetes(term, root_paras, scope_ids)
-    th_docs = _thesaurus_docs()
-    noise_keys = {_key(norm(t)) for t in noise}
+        verbetes = term_verbetes(term, root_paras, scope_ids)
+    th_docs = thesaurus_docs()
+    noise_keys = {inflection_key(norm(t)) for t in noise}
     added_vb = 0
     vb_max = max((v["n"] for v in verbetes[:RING1_VERBETES]), default=1) or 1
     for v in verbetes:
-        k = _key(norm(v["title"]))
+        k = inflection_key(norm(v["title"]))
         if not k or k == root_key or k in noise_keys:
             continue
         if k in nodes:
@@ -285,7 +285,7 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
             continue
         p = v["para"]
         add_node(k, v["title"], 1, kind="verbete", verbete=v["title"], corpusTotal=th_docs(v["title"]),
-                 cooccurrences=v["n"], snippet=_snippet(p["text"], norm(term)) or plain(p["text"])[:240],
+                 cooccurrences=v["n"], snippet=sentence_snippet(p["text"], norm(term)) or plain(p["text"])[:240],
                  ref=p.get("ref"), aliases=[])
         add_link(root_key, k, 0.3 + 0.4 * min(v["n"], vb_max) / vb_max, "árvore")
         added_vb += 1
@@ -296,9 +296,9 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
     dmap = dossie_relations(dossie_text) if dossie_text else {}
     if dmap:
         ranked_by_key = {c["key"]: c for c in ranked}
-        root_alias_keys = {_key(norm(a)) for a in root_aliases}
+        root_alias_keys = {inflection_key(norm(a)) for a in root_aliases}
         for _dnorm, (d_label, _d_rel, d_expl, d_flip) in dmap.items():
-            dk = _key(norm(d_label))
+            dk = inflection_key(norm(d_label))
             if not dk or dk == root_key or dk in root_alias_keys or dk in noise_keys:
                 continue
             if dk not in nodes:
@@ -307,7 +307,7 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
                     dk,
                     rc["term"] if rc else d_label,
                     1,
-                    kind=_kind(rc["kinds"]) if rc else "conceito",
+                    kind=node_kind(rc["kinds"]) if rc else "conceito",
                     corpusTotal=(rc["corpusTotal"] if rc else th_docs(d_label)) or None,
                     cooccurrences=rc["cooccurrences"] if rc else None,
                     snippet=(rc["snippet"] if rc and rc.get("snippet") else d_expl[:240]),
@@ -325,14 +325,14 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
                     links[pair]["weight"] = 0.85
 
     # anel 2 -----------------------------------------------------------------
-    expand = sorted((c for c in ring1 if c["key"] in nodes), key=lambda c: (_kind(c["kinds"]) == "locução", -c["score"]))[:EXPAND_TOP]
+    expand = sorted((c for c in ring1 if c["key"] in nodes), key=lambda c: (node_kind(c["kinds"]) == "locução", -c["score"]))[:EXPAND_TOP]
     node_paras: dict[str, list[dict[str, Any]]] = {root_key: root_paras}
     root_words = set(root_key.split())
     ring2_sense = f"Vizinho do termo central «{term}» num mapa de ideias." + (f" Sentido de «{term}»: {sense[:600]}" if sense else "")
 
     def expand_one(c: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
-        paras = _paragraphs(c["term"], scope_ids)
-        return c, paras, _keep(c["term"], _rank(c["term"], paras, totals, RING2_TOTALS_TOP), warnings.add, sense=ring2_sense)
+        paras = term_paragraphs(c["term"], scope_ids)
+        return c, paras, keep_graph_terms(c["term"], rank(c["term"], paras, totals, RING2_TOTALS_TOP), warnings.add, sense=ring2_sense)
 
     progress(f"Expandindo {len(expand)} termos para o segundo anel…")
     with ms.ContextPool(max_workers=EXPAND_TOP) as ex:  # todos de uma vez: cada um é quase só espera de rede
@@ -348,7 +348,7 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
                     continue
                 if added >= RING2_PER_NODE:
                     continue
-                add_node(s["key"], s["term"], 2, kind=_kind(s["kinds"]), corpusTotal=s["corpusTotal"],
+                add_node(s["key"], s["term"], 2, kind=node_kind(s["kinds"]), corpusTotal=s["corpusTotal"],
                          cooccurrences=s["cooccurrences"], snippet=s["snippet"], ref=s.get("ref"), parent=c["key"])
                 add_link(c["key"], s["key"], 0.25 + 0.6 * s["score"] / sub_max, "árvore")
                 added += 1
@@ -365,7 +365,7 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
         by_label = {n["label"]: n["id"] for n in nodes.values()}
         for alias, head in syn2["canonical"].items():
             if alias != head and alias in by_label and head in by_label:
-                _merge_nodes(nodes, links, by_label[alias], by_label[head])
+                merge_nodes(nodes, links, by_label[alias], by_label[head])
 
     # arestas cruzadas por coocorrência --------------------------------------
     progress("Calculando coocorrências entre os termos…")
@@ -376,12 +376,12 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
             pid = p.get("id") or p["text"][:80]
             if pid not in seen_ids:
                 seen_ids.add(pid)
-                pool_paras.append((p, _keystr(p["text"])))
+                pool_paras.append((p, keystr(p["text"])))
     pool = [ks for _, ks in pool_paras]
     keys = list(nodes)
     # um nó está presente no parágrafo se aparecer por qualquer um dos seus nomes (a raiz também pelas expressões irmãs)
-    forms = {k: [k] + [_key(norm(a)) for a in nodes[k].get("aliases") or []] for k in keys}
-    forms[root_key] += [_key(norm(x["term"])) for x in res.get("sisters") or [] if x.get("used")]
+    forms = {k: [k] + [inflection_key(norm(a)) for a in nodes[k].get("aliases") or []] for k in keys}
+    forms[root_key] += [inflection_key(norm(x["term"])) for x in res.get("sisters") or [] if x.get("used")]
     df: Counter = Counter()
     co: Counter = Counter()
     for ks in pool:
@@ -408,8 +408,8 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
     progress("Organizando os termos em temas e nomeando as ligações…")
     labels = {k: n["label"] for k, n in nodes.items()}
     (clusters, descr), _ = parallel(
-        (lambda: _themes(term, [n for n in nodes.values() if n["level"] > 0], model, effort, warnings.add, sense),),
-        (lambda: _name_relations(term, sense, list(links.values()), labels, forms, pool_paras, warnings.add,
+        (lambda: themes_and_descriptions(term, [n for n in nodes.values() if n["level"] > 0], model, effort, warnings.add, sense),),
+        (lambda: name_relations(term, sense, list(links.values()), labels, forms, pool_paras, warnings.add,
                                  root_key=root_key, dossie=dossie_text),),
     )
     for n in nodes.values():
@@ -450,12 +450,12 @@ def expand_node(label: str, existing: list[str], sources: list[str] | None = Non
     """Vizinhos de um nó (para expansão interativa), nos trechos da base canônica da pesquisa (`canon`; 1.4.198, ADR
     0001): o termo que não aparece nela volta sem vizinhos e com `outside`. Nós já existentes viram ligações."""
     if canon is not None:
-        _CANON.set(canon)
+        CANON.set(canon)
     warnings = Warnings()
-    totals = _Totals(sources or ())
-    key = _key(norm(label))
-    paras = _paragraphs(label, sources)
-    ranked = _keep(label, _rank(label, paras, totals, TOTALS_TOP), warnings.add, limit=16)
+    totals = Totals(sources or ())
+    key = inflection_key(norm(label))
+    paras = term_paragraphs(label, sources)
+    ranked = keep_graph_terms(label, rank(label, paras, totals, TOTALS_TOP), warnings.add, limit=16)
     existing_set = set(existing)
     sub_max = max((s["score"] for s in ranked), default=1) or 1
     nodes, links = [], []
@@ -468,7 +468,7 @@ def expand_node(label: str, existing: list[str], sources: list[str] | None = Non
             continue
         if len(nodes) >= 6:
             continue
-        nodes.append({"id": s["key"], "label": s["term"], "level": 3, "kind": _kind(s["kinds"]),
+        nodes.append({"id": s["key"], "label": s["term"], "level": 3, "kind": node_kind(s["kinds"]),
                       "corpusTotal": s["corpusTotal"], "cooccurrences": s["cooccurrences"],
                       "snippet": s["snippet"], "ref": s.get("ref"), "parent": key, "description": "",
                       "expandedFrom": label})
@@ -494,9 +494,9 @@ def expand_node(label: str, existing: list[str], sources: list[str] | None = Non
         nodes = kept
     labels = (existing_labels or {}) | {n["id"]: n["label"] for n in nodes} | {key: label}
     forms = {k: [k] for k in labels}
-    pool = [(p, _keystr(p["text"])) for p in paras]
-    parallel((lambda: _describe(label, nodes, model, effort, warnings.add),),
-             (lambda: _name_relations(label, "", links, labels, forms, pool, warnings.add),))
+    pool = [(p, keystr(p["text"])) for p in paras]
+    parallel((lambda: describe(label, nodes, model, effort, warnings.add),),
+             (lambda: name_relations(label, "", links, labels, forms, pool, warnings.add),))
     if not paras:
         warnings.add(f"«{label}» não aparece na base canônica desta pesquisa: fora desta pesquisa.")
     return {"nodes": nodes, "links": links, "paragraphs": len(paras), "aliasesFor": aliases_for,

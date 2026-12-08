@@ -23,7 +23,6 @@ from .config import (AI_ROLES, BOT_ENABLED, TEC_ENABLED, DEFAULTS, PAPEIS, TABS_
 from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
 from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
 from .routes_common import JobId
-from .storage import replace_atomic  # noqa: F401 — mantido para compatibilidade com rotas extraídas e testes
 
 # o termo de cada pedido: todo em maiúsculas, a sigla fica e o resto vai para minúsculas (casing.py)
 Term = Annotated[str, AfterValidator(normalize_term)]
@@ -311,8 +310,8 @@ from .routes_corpus import (  # noqa: E402, F401
     ClusterBuildRequest,
     ClusterConfigRequest,
     ThesaurusParagraphs,
-    _form_display,
-    _spelled,
+    form_display,
+    spelled,
     build_router as _build_corpus_router,
 )
 
@@ -435,7 +434,7 @@ def term_field(payload: FieldRequest) -> dict[str, Any]:
 
     _check_roles(payload.model_dump(), ("raro",))
     with _decisions_cache(payload.llmCache):
-        return _spelled(rare.field_preview(payload.term.strip(), payload.sources,
+        return spelled(rare.field_preview(payload.term.strip(), payload.sources,
                                            cache="use" if payload.llmCache else "refresh", ai=payload.ai,
                                            st=payload.model_dump()))
 
@@ -470,7 +469,7 @@ def get(job_id: JobId) -> dict[str, Any]:
         # a grafia de exibição das formas coladas, lida da tabela do tesauro a cada abertura: as pesquisas antigas
         # (sem ela, de antes da 1.4.137) e as gravadas antes de uma correção da tabela (1.4.191: as de 3 e 4 partes)
         res = data["result"]
-        res["formDisplay"] = {**(res.get("formDisplay") or {}), **_form_display(res)}
+        res["formDisplay"] = {**(res.get("formDisplay") or {}), **form_display(res)}
     return data
 
 
@@ -673,11 +672,11 @@ from .routes_template import (  # noqa: E402, F401
     TEMPLATE_MAX,
     TEMPLATE_STYLES,
     TemplateKind,
-    _custom_template,
-    _publish_template,
-    _template_info,
-    _template_lock,
-    _template_name,
+    custom_template,
+    publish_template,
+    template_info,
+    template_lock,
+    template_name,
     build_router as _build_template_router,
 )
 
@@ -686,8 +685,8 @@ app.include_router(_build_template_router(docx_ready=_docx_ready))
 from .routes_graph import (  # noqa: E402, F401
     ExpandRequest,
     GraphSaveRequest,
-    _NODE_KEYS,
-    _graph_file,
+    NODE_KEYS,
+    graph_file,
     build_router as _build_graph_router,
 )
 

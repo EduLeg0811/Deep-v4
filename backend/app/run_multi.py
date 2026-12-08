@@ -14,27 +14,23 @@ from .config import DEFAULTS
 from .prompts_common import canon_system, with_citations
 from .prompts_multi import FOCO_SCHEMA, RELACAO_SCHEMA, RELACAO_SYSTEM, blocos_markdown, plan_focus, relacao_user
 from .encyclopedia import ec_index
-from .rerank import _concept_blocks, sense_input
+from .rerank import concept_blocks, sense_input
 from .bases import public_base
-from .run_common import (CARD_PART, _form_pats, by_source as concept_sources, _matched_form, _unlabeled, EC_INDEXES, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
+from .run_common import (CARD_PART, form_pats, by_source as concept_sources, matched_form, unlabeled, EC_INDEXES, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
                          REL_DEF_ASPECTS, REL_DEF_PREF_MIN, REL_DEF_Q, REL_Q, REL_Q_PLAN, REL_SEM_WAIT, SECTIONS_MULTI_TYPICAL_MS, TABLES_SHARE, bank_entries, definologia_entry,
                          log, reading_of, thesaurus_funnel_forms)
-from .tabelas import _comparison_tables
+from .tabelas import comparison_tables
 from .citations import entries_text
-from .steps import (_cache_mode, _find_definologia, _lexical_item,
-                    _module_payload, _pretty_label, _semantic_as_sources, _semantic_items, Cancelled, card_model,
+from .steps import (cache_mode, find_definologia, lexical_item,
+                    module_payload, pretty_label, semantic_as_sources, semantic_items, Cancelled, card_model,
                     lexical_query, pair_verbetes)
 from .textutil import contains_term, is_boolean, norm, plain, term_regexes
 from .handoff import NOTAS, SEMANTICA
 
 
-from .relation_helpers import (  # noqa: F401 — re-exportados para compatibilidade com testes e chamadores
-    AnswerReview,
-    _answer_coverage,
-    _checked_answers,
-    _question_queries,
-    _relacao_verificada,
-    _relation_answers,
+from .relation_helpers import (
+    question_queries,
+    relacao_verificada,
     derived_definologia,
     shared_canon,
 )
@@ -84,7 +80,7 @@ class MultiSteps:
             mine = given.get(norm(p))
             syn = [] if mine is not None else rare_mod.field_synonyms(
                 p, ctx, ids, [p, *thesaurus_funnel_forms(p, ids)], {**self.st, "fieldForms": None},
-                trace=self.tagged("sinonimos"), cache=_cache_mode(self.st))
+                trace=self.tagged("sinonimos"), cache=cache_mode(self.st))
             try:
                 resolved = acepcao.resolved_sense(p, self.st, main_term=self.term)
                 got = triagem.concept_field(p, syn, ids, sense=resolved or ctx, given=mine)
@@ -133,13 +129,13 @@ class MultiSteps:
 
     def concept_verbete(self, part: str) -> dict[str, Any] | None:
         """O verbete homônimo do conceito, procurado uma vez na pesquisa (o conceito, a relação e a Neologia o leem)."""
-        return self.once(self.verbete_cache, norm(part), lambda: _find_definologia(part, part, ec_index(self.selected)))
+        return self.once(self.verbete_cache, norm(part), lambda: find_definologia(part, part, ec_index(self.selected)))
 
 
     def concept_glossary(self, part: str) -> str:
         """O bloco do conceito no glossário da consulta («Conceito: …»); vazio sem ele."""
         self.ctx_future.result()
-        return dict(_concept_blocks((self.r.get("glossary") or {}).get("context") or "", self.parts)).get(part, "")
+        return dict(concept_blocks((self.r.get("glossary") or {}).get("context") or "", self.parts)).get(part, "")
 
 
     def concept_rate_input(self, part: str) -> str:
@@ -180,7 +176,7 @@ class MultiSteps:
             except ms.SERVICE_ERRORS:  # o dossiê segue com as demais obras
                 log.warning("Trechos de %r em %s indisponíveis", part, src["indexId"], exc_info=True)
                 return []
-            label = _pretty_label(src["label"])
+            label = pretty_label(src["label"])
             return [{"source": label, "indexId": src["indexId"], "item": it} for it in items]
 
         if lexical or self.lex_srcs:
@@ -210,7 +206,7 @@ class MultiSteps:
         if any(fs for _, fs, _ in groups):
             def extra(src: dict[str, Any]) -> list[funnel.Entry]:
                 seen = {e["item"]["row"] for e in entries if e["indexId"] == src["indexId"]}
-                label = _pretty_label(src["label"])
+                label = pretty_label(src["label"])
                 rows = self.collect_source_extras(src, part, groups, seen)
                 return [{"source": label, "indexId": src["indexId"], "item": it} for it in rows]
 
@@ -308,14 +304,14 @@ class MultiSteps:
                     full_ctx = self.full_glossary_context(part)
                     verb_sense = str(full_ctx.get("context") or "").strip()
                 if verb_sense:
-                    b = bridge.find(part, verb_sense, self.st, self.tagged("secao:ponte"), _cache_mode(self.st))
+                    b = bridge.find(part, verb_sense, self.st, self.tagged("secao:ponte"), cache_mode(self.st))
                 full = self.term_expansion(part)
                 parens = [p.strip() for p in re.findall(r"\(([^()]{3,80})\)", verb_sense)] if verb_sense else []
                 b = bridge.with_expansion(b, part, ([full] if full else []) + parens)
             with ms.ContextPool(max_workers=len(keys) or 1, thread_name_prefix=f"dr-terms-{i}") as ex:
                 futs = {
                     k: ex.submit(
-                        _module_payload, k, part, self.st, self.tagged(f"secao:{k}"),
+                        module_payload, k, part, self.st, self.tagged(f"secao:{k}"),
                         extra=bridge.line(k, b, part),
                     )
                     for k in keys
@@ -395,7 +391,7 @@ class MultiSteps:
             return [], one
         keys = {p: [norm(f) for f in fs] + [norm(p)[:5]] for p, fs in forms.items()}
         out: list[funnel.Entry] = []
-        for s in _semantic_as_sources({"items": items.get("pool") or items.get("items") or []}):
+        for s in semantic_as_sources({"items": items.get("pool") or items.get("items") or []}):
             for it in s["items"]:
                 t = norm(plain(it.get("text") or ""))
                 cited = [p for p, ks in keys.items() if any(k and k in t for k in ks)]
@@ -465,12 +461,12 @@ class MultiSteps:
         # como no termo sozinho: na híbrida saem os trechos que a léxica já trouxe e os que citam o termo; na só
         # semântica, eles ficam
         lex_seen = [{"indexId": k, "items": v} for k, v in by_src.items()] if self.dedupe else []
-        items = _semantic_items(raw, lex_seen, term_regexes(part_q) if self.drop_literal else [],
+        items = semantic_items(raw, lex_seen, term_regexes(part_q) if self.drop_literal else [],
                                 self.m_total, self.label_by_index, self.concept_rate_input(part), part,
                                 warn=self.warnings.add, min_relevance=bases.floor(self.st) / 10.0,
                                 cand_factor=self.cand_factor, pool_max=self.sem_want)
         return [{"source": s["label"], "indexId": s["indexId"], "item": {**it, "via": "semantic"}}
-                for s in _semantic_as_sources({"items": items.get("pool") or items["items"]}) for it in s["items"]]
+                for s in semantic_as_sources({"items": items.get("pool") or items["items"]}) for it in s["items"]]
 
 
     def semantic_entries(self, rows: list[dict[str, Any]], part: str, group: str) -> list[funnel.Entry]:
@@ -481,9 +477,9 @@ class MultiSteps:
             idx = str(row.get("sourceId") or row.get("index_id") or row.get("indexId") or "").lower()
             if not idx:
                 continue
-            it = _lexical_item(row, k, pats)
+            it = lexical_item(row, k, pats)
             it.update(via="semantic", form=part, relevance=None)
-            out.append({"source": _pretty_label(self.label_by_index.get(idx, idx.upper())), "indexId": idx, "item": it})
+            out.append({"source": pretty_label(self.label_by_index.get(idx, idx.upper())), "indexId": idx, "item": it})
         return out
 
 
@@ -499,16 +495,16 @@ class MultiSteps:
                 rows = corpus_gate.conteudo.boolean_search(query, src["indexId"], 4).get("results") or []
             except ms.SERVICE_ERRORS:
                 ms.check_cancelled()
-                self.warnings.add(f"Busca por subpergunta indisponível em {_pretty_label(src['label'])}.")
+                self.warnings.add(f"Busca por subpergunta indisponível em {pretty_label(src['label'])}.")
                 return []
             except Exception:
                 ms.check_cancelled()
                 log.exception("Busca por subpergunta em %s falhou", src["indexId"])
-                self.warnings.add(f"Busca por subpergunta indisponível em {_pretty_label(src['label'])}.")
+                self.warnings.add(f"Busca por subpergunta indisponível em {pretty_label(src['label'])}.")
                 return []
             pats = term_regexes(query)
-            return [{"source": _pretty_label(src["label"]), "indexId": src["indexId"],
-                     "item": _lexical_item(row, i, pats)} for i, row in enumerate(rows, 1)]
+            return [{"source": pretty_label(src["label"]), "indexId": src["indexId"],
+                     "item": lexical_item(row, i, pats)} for i, row in enumerate(rows, 1)]
 
         tasks = [(query, src) for query in queries for src in self.search_ids]
         with ms.ContextPool(max_workers=6) as pool:
@@ -564,13 +560,13 @@ class MultiSteps:
                     except ms.SERVICE_ERRORS:  # a definição do conceito segue com as demais obras
                         log.warning("Parágrafos de %r em %s indisponíveis", p, src["indexId"], exc_info=True)
                         continue
-                    pats = _form_pats(forms[p])
+                    pats = form_pats(forms[p])
                     raw_items: list[dict[str, Any]] = []
                     for k, row in enumerate(rows, start=1):
-                        it = _lexical_item(row, k, term_regexes(groups[p]))
+                        it = lexical_item(row, k, term_regexes(groups[p]))
                         if it["row"] in both:
                             continue
-                        it["form"] = _matched_form(it, pats)
+                        it["form"] = matched_form(it, pats)
                         if norm(it["form"]) != norm(p):
                             it["via"] = "sinonimo" if norm(it["form"]) in syn_forms.get(p, ()) else "thesaurus"
                         raw_items.append(it)
@@ -580,7 +576,7 @@ class MultiSteps:
                         singles[p].extend(items)
 
             def one(src: dict[str, Any]) -> dict[str, Any] | None:
-                label = _pretty_label(src["label"])
+                label = pretty_label(src["label"])
                 if scoped_only:
                     if self.multi_mode != "each":
                         alone(src, label, set())
@@ -591,7 +587,7 @@ class MultiSteps:
                     log.warning("Parágrafos conjuntos em %s indisponíveis", src["indexId"], exc_info=True)
                     self.warnings.add(f"Relação: {label} indisponível agora — seguiu sem essa obra.")
                     return None
-                rated = [tag(_lexical_item(row, k, rel_pats)) for k, row in enumerate(data.get("results") or [], start=1)]
+                rated = [tag(lexical_item(row, k, rel_pats)) for k, row in enumerate(data.get("results") or [], start=1)]
                 clusters.enrich_items(src["indexId"], rated, st=st)
                 if self.multi_mode != "each":  # «cada um»: a definição de cada conceito sai da base de entrada dele
                     alone(src, label, {it["row"] for it in rated})
@@ -631,9 +627,9 @@ class MultiSteps:
             job._touch()
             self.ctx_future.result()
             # os verbetes do par («Ciclo Recéxis-Recin») concorrem com nota, como os demais parágrafos da relação
-            ec_label = _pretty_label(next((x["label"] for x in self.search_ids if x["indexId"] == ec),
+            ec_label = pretty_label(next((x["label"] for x in self.search_ids if x["indexId"] == ec),
                                           "Enciclopédia da Conscienciologia"))
-            pair = [{"source": ec_label, "indexId": ec, "item": {**_lexical_item(row, k, rel_pats), "pair": True}}
+            pair = [{"source": ec_label, "indexId": ec, "item": {**lexical_item(row, k, rel_pats), "pair": True}}
                     for k, row in enumerate(pair_rows, start=1)]
             pair_ids = {e["item"]["id"] for e in pair}
             pair_rowset = {(e["indexId"], e["item"]["row"]) for e in pair}
@@ -659,7 +655,7 @@ class MultiSteps:
                         singles[p].append(e)
             # o sentido de cada conceito: o verbete homônimo ou, sem ele, o bloco dele no glossário
             gl_ctx = r["glossary"]["context"]
-            gl_blocks = dict(_concept_blocks(gl_ctx, parts))
+            gl_blocks = dict(concept_blocks(gl_ctx, parts))
             sense_of = {p: plain(v["text"]) if v else gl_blocks.get(p, "") for p, v in zip(parts, verbs)}
             # notas: a relação com a pergunta da relação (pela leitura da consulta, quando há); cada conceito, com a
             # pergunta de um conceito só (nota e aspecto), para a definição e as características dele
@@ -769,7 +765,7 @@ class MultiSteps:
             anchors = {cid: tuple(p for p in parts if p in spec["alvos"]) for cid, spec in question_scopes.items()
                        if question_groups and cid in requested}
             group_queries = {group: " & ".join(groups[p] for p in group) for group in question_groups if len(group) > 1}
-            specific = {cid: _question_queries(group, requested[cid], groups) for cid, group in anchors.items()}
+            specific = {cid: question_queries(group, requested[cid], groups) for cid, group in anchors.items()}
             scoped_rows = self.question_sources([*group_queries.values(), *(q for queries in specific.values() for q in queries)])
             omitted = {cid: row["omitidos"] for cid, row in question_scopes.items() if row["omitidos"]}
             ids: list[str] = []
@@ -782,7 +778,7 @@ class MultiSteps:
             known_rows = {self.row_key(e): cid for e, cid in zip(chosen + rest, ids)}
             extra_entries: list[funnel.Entry] = []
             scoped_ids: dict[str, set[str]] = {}
-            gl = dict(_concept_blocks(r["glossary"]["context"], parts))
+            gl = dict(concept_blocks(r["glossary"]["context"], parts))
             for key, group in anchors.items():
                 if not group:
                     continue
@@ -839,7 +835,7 @@ class MultiSteps:
             pair = pair_in
             # a definição literal de cada conceito: o verbete homônimo ou, sem ele, a principal do glossário
             gl_parts = {norm(x["term"]): x.get("primary") for x in r["glossary"].get("parts") or []}
-            literal = [{"term": p, "definologia": v, "glossary": None if v else _unlabeled(gl_parts.get(norm(p)))}
+            literal = [{"term": p, "definologia": v, "glossary": None if v else unlabeled(gl_parts.get(norm(p)))}
                        for p, v in zip(parts, verbs)]
             rel["definologia"] = {"text": "", "parts": [], "literal": literal,
                                   "pair": [e["item"]["title"] for e in pair], "composite": not pair}
@@ -854,7 +850,7 @@ class MultiSteps:
             if not excerpts and not inferred and not scoped_texts:
                 rel["aviso"] = ("Nenhum parágrafo das obras selecionadas reúne " + names
                                      + ". Os conceitos aparecem separados; veja o que cada um diz nas abas ao lado.")
-                _, rel["blocos"], _ = _relacao_verificada({}, [], set(), {}, requested, omitted=omitted)
+                _, rel["blocos"], _ = relacao_verificada({}, [], set(), {}, requested, omitted=omitted)
             else:
                 n_def = len(pinned) + len(defs)
                 rel_ids = ids[n_def:n_def + len(relation)]
@@ -889,7 +885,7 @@ class MultiSteps:
                                      ) + (f"\n\nINSTRUÇÃO: {instr}" if instr else ""),
                         model=model, effort=effort, verbosity="medium",
                         rag=False, trace=self.tagged("relacao"), hedge_after=60, response_schema=RELACAO_SCHEMA,
-                        cache=_cache_mode(st))
+                        cache=cache_mode(st))
                     individuais = set(ids[:n_def]) | prompt_ids("\n".join([defs_llm, dossie_defs, r["glossary"]["context"]]))
                     texts = {item["id"]: item["text"] for item in bank.export(individuais | set(rel_ids))
                              if item.get("text")}
@@ -917,7 +913,7 @@ class MultiSteps:
                                 "será preservada, portanto entregue só o que falta. "
                                 "Cite os IDs apenas no campo fontes. Use lista vazia quando as fontes não respondem ao pedido.",
                                 "\n\n".join(packet), model=model, effort=effort, verbosity="low", rag=False,
-                                trace=self.tagged("relacao"), hedge_after=None, response_schema=FOCO_SCHEMA, cache=_cache_mode(st),
+                                trace=self.tagged("relacao"), hedge_after=None, response_schema=FOCO_SCHEMA, cache=cache_mode(st),
                             )
                             return json.loads(revised).get("respostas") or []
                         except Cancelled:
@@ -931,7 +927,7 @@ class MultiSteps:
                             log.exception("Revisão das respostas da Relação falhou")
                             return []
 
-                    estado, blocks, definitions = _relacao_verificada(
+                    estado, blocks, definitions = relacao_verificada(
                         json.loads(text), rel_ids, individuais, texts, requested,
                         scoped=offered, omitted=omitted, review=review if question_scopes else None)
                     rel.update(estado=estado, inferred=estado == "inferida", blocos=blocks)
@@ -1016,7 +1012,7 @@ class MultiSteps:
             t_tables = time.perf_counter()
             r["relation"].update(cards_mod.execute(
                 self, "tabelas_comparativas",
-                lambda: _comparison_tables(parts, r, self.rel_excerpts, st, self.tagged("tabelas"), self.bank,
+                lambda: comparison_tables(parts, r, self.rel_excerpts, st, self.tagged("tabelas"), self.bank,
                                            nucleos=r.get("blocos")),
                 view=lambda res: {"content": json.dumps(res.get("tabelas") or "", ensure_ascii=False)
                                   if res.get("tabelas") else "", "note": res.get("tabelasNote") or "",

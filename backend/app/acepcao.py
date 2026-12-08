@@ -11,7 +11,7 @@ from typing import Any
 
 from . import corpus_gate, mainserver as ms
 from .config import role_model
-from .prompts_common import _obj
+from .prompts_common import schema_obj
 
 log = logging.getLogger("deepresearch.acepcao")
 
@@ -31,7 +31,7 @@ objetos diferentes NÃO são acepções distintas: nesses casos, devolva «acepc
   indicação, deve estudar.
 Apoie-se nos trechos e no uso do termo na Conscienciologia; não invente acepções que o corpus não usa."""
 
-SCHEMA = _obj({"acepcoes": {"type": "array", "items": _obj({"rotulo": {"type": "string"},
+SCHEMA = schema_obj({"acepcoes": {"type": "array", "items": schema_obj({"rotulo": {"type": "string"},
                                                             "descricao": {"type": "string"}})},
                "estudada": {"type": "integer"}})
 

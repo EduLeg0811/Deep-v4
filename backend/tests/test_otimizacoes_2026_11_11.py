@@ -5,11 +5,10 @@ from __future__ import annotations
 from app import tematica, funnel, mainserver as ms, prompts_common, sentido, steps, usage
 
 
-def test_etapa1_modulo_usage_desacoplado_e_reexportado():
-    """Etapa 1: a contabilização de uso/custos vive em usage.py e continua acessível por steps.py."""
-    assert steps._llm_summary is usage._llm_summary
-    assert steps._by_card is usage._by_card
-    assert steps.add_graph_usage is usage.add_graph_usage
+def test_etapa1_modulo_usage_desacoplado():
+    """Etapa 1: a contabilização de uso/custos vive em usage.py, e steps.py não a reexporta."""
+    assert callable(usage.add_graph_usage)
+    assert not hasattr(steps, "add_graph_usage")
 
 
 def test_etapa2_natureza_ontologica_generalista_pelo_sentido():

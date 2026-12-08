@@ -67,9 +67,9 @@ def cited_context(ctx: dict[str, Any], bank=None) -> str:
         s = d["source"]
         # 1.4.219: o nome da obra como a busca léxica o dá («Dicionário de Argumentos da Conscienciologia»), para a
         # mesma obra não aparecer com dois nomes (e duas contagens) na base; o autor vai aos dados do trecho
-        from .steps import _pretty_label
+        from .steps import pretty_label
 
-        label = _pretty_label(s.get("work_title") or ctx.get("source_name") or "Corpus")
+        label = pretty_label(s.get("work_title") or ctx.get("source_name") or "Corpus")
         cite = d.get("citation") or (label + (" — " + s["author"] if s.get("author") else ""))
         if bank is not None:
             # a origem exata: campos distintos do mesmo verbete e trechos distintos do mesmo registro têm cada um o seu número

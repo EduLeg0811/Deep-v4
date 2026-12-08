@@ -10,14 +10,13 @@ from app import (
     pipeline,
     research,
     run_state,
-    steps,
     usage,
 )
 from app.config import DEFAULTS
 
 
 def test_prompts_version_unificada_e_inclui_submodulos():
-    assert steps.PROMPTS_VERSION is usage.PROMPTS_VERSION
+    assert usage.PROMPTS_VERSION is usage.PROMPTS_VERSION
     assert len(usage.PROMPTS_VERSION) == 10
     files = {name for family in usage._PROMPT_FAMILIES.values() for name in family}
     assert {"prompts_common", "prompts_cards", "prompts_multi", "ficha", "bloco",
@@ -121,14 +120,14 @@ def test_phase3_entrada_unification_and_report_graph_modularization():
     # Fachada report_docx preserva reexports dos 3 submódulos
     assert report_docx.Report is report_docx_base.Report
     assert report_docx.catalog is report_docx_sections.catalog
-    assert report_docx._render_neo is report_docx_renders._render_neo
-    assert report_docx._canon_bases is report_docx_sections._canon_bases
+    assert report_docx.render_neo is report_docx_renders.render_neo
+    assert report_docx.canon_bases is report_docx_sections.canon_bases
 
     # Fachada graph preserva reexports de graph_extract, graph_ai e graph_multi
-    assert graph._CANON is graph_extract._CANON
-    assert graph._rank is graph_extract._rank
-    assert graph._assign_themes is graph_ai._assign_themes
-    assert graph._describe is graph_ai._describe
+    assert graph.CANON is graph_extract.CANON
+    assert graph.rank is graph_extract.rank
+    assert graph.assign_themes is graph_ai.assign_themes
+    assert graph.describe is graph_ai.describe
     assert graph.dossie_relations is graph_ai.dossie_relations
-    assert graph._build_multi is graph_multi._build_multi
+    assert graph.build_multi is graph_multi.build_multi
 

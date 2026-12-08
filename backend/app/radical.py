@@ -39,7 +39,7 @@ def lemmas(term: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Os membros da família agrupados por lema: as flexões juntas (decantada, decantados → decantad-), cada grupo
     com a forma de mais parágrafos à frente e as demais em `variants`. Fora: a cabeça, as flexões do próprio termo e as
     junções com outra palavra (compostos)."""
-    from .family import _stem
+    from .family import derivative_stem
 
     head = norm(term)
     head_pre = next((tuple(m.get("prefixes") or ()) for m in members if m.get("head") or m.get("form") == head), ())
@@ -48,10 +48,10 @@ def lemmas(term: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
         f = str(m.get("form") or "")
         if not f or m.get("head") or f == head or is_inflection(head, f) or m.get("kind") == "composto":
             continue
-        key = _stem(f)
+        key = derivative_stem(f)
         if f[len(key):] not in _TAILS:  # «decantare» (latim) não é flexão de «decantar»: grupo próprio
             key = f
-        if key == _stem(head):
+        if key == derivative_stem(head):
             continue
         pre = tuple(m.get("prefixes") or ())
         same_pre = bool(head_pre) and pre[:len(head_pre)] == head_pre
@@ -222,7 +222,7 @@ def family_note(term: str, entries: list[dict[str, Any]]) -> str:
     radical) é a mesma ideia; a prefixada é da mesma família, mas o prefixo muda o alcance, e a diferença se diz."""
     from collections import Counter
 
-    from .family import _morph_base, parse_prefixes, root_of
+    from .family import morph_base, parse_prefixes, root_of
 
     got: Counter = Counter()
     shown: dict[str, str] = {}
@@ -235,9 +235,9 @@ def family_note(term: str, entries: list[dict[str, Any]]) -> str:
     if not got:
         return ""
     try:  # a grafia com acento (as formas do tesauro vêm sem: «autodecantacao» → «autodecantação»)
-        from .family import _known_words, display
+        from .family import known_words, display
 
-        known = _known_words()
+        known = known_words()
         shown = {k: display(k, norm(term), term.lower(), known) if v == k else v for k, v in shown.items()}
     except Exception:  # noqa: BLE001
         pass
@@ -248,7 +248,7 @@ def family_note(term: str, entries: list[dict[str, Any]]) -> str:
         from .thesaurus import service
 
         if head_w:
-            base_w = _morph_base(head_w, service.current())
+            base_w = morph_base(head_w, service.current())
     except Exception:  # noqa: BLE001
         pass
     root = root_of(base_w, []) if base_w else ""

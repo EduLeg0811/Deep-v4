@@ -9,7 +9,7 @@ from typing import Any
 
 from . import mainserver as ms
 from .citations import CITE_RE, verify
-from .rerank import _excerpt
+from .rerank import passage_excerpt
 
 log = logging.getLogger("deepresearch.evidence")
 
@@ -88,7 +88,7 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
             parts.append((fragment, claim, groups, prompt))
             for group in groups:
                 if all(texts.get(cid) for cid in group) and (claim, group, prompt) not in questions:
-                    source = "\n".join(f"[{cid}] «{_excerpt(texts[cid], claim)}»" for cid in group)
+                    source = "\n".join(f"[{cid}] «{passage_excerpt(texts[cid], claim)}»" for cid in group)
                     questions[(claim, group, prompt)] = {
                         "type": "choice", "name": f"s{len(questions)}", "choices": CHOICES,
                         "instructions": ((f"Pergunta da pesquisa: «{prompt}»\n" if prompt else "")

@@ -2,7 +2,7 @@
 registra um aviso. Sem rede: a Decisions API e o LLM são substituídos por versões que falham."""
 import pytest
 
-from app import associations, graph, mainserver as ms, pipeline, rerank, synonyms
+from app import associations, graph, mainserver as ms, rerank, steps, synonyms
 from app.rerank import Warnings
 
 
@@ -40,7 +40,7 @@ def test_semantica_sem_filtro_avisa(no_ai):
                                             "evolutivas da conscin.", "score": 0.6, "index_id": "lo",
                                     "metadata": {"title": "T"}}]}]}
     w = Warnings()
-    out = pipeline._semantic_items(sem, [], [], 10, {}, rate_input="ctx", term="Proéxis", warn=w.add)
+    out = steps.semantic_items(sem, [], [], 10, {}, rate_input="ctx", term="Proéxis", warn=w.add)
     assert len(out["items"]) == 1 and out["discardedByAI"] == 0
     assert any("Busca semântica" in m for m in w.list())
 
@@ -60,7 +60,7 @@ def test_termos_associados_avisam(no_ai, monkeypatch):
 def test_temas_e_descricoes_do_grafo_avisam(no_ai):
     nodes = [{"id": "a", "label": "maxiproéxis", "kind": "família"}, {"id": "b", "label": "tenepes", "kind": "ênfase"}]
     w = Warnings()
-    clusters, descr = graph._themes("Proéxis", nodes, "m", "low", w.add)
+    clusters, descr = graph.themes_and_descriptions("Proéxis", nodes, "m", "low", w.add)
     assert clusters and set(descr) == {"a", "b"}  # agrupados por tipo
     assert any("temas" in m for m in w.list())
     assert any("descrições" in m for m in w.list())

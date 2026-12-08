@@ -12,8 +12,8 @@ from app.main import ResearchRequest
 from app.prompts_multi import FOCO_SCHEMA
 from app.prompts_multi import TABELAS_SCHEMA
 from app.run_focus import REVIEW_SYSTEM, render_focus
-from app.run_multi import _question_queries, _relacao_verificada
-from app.tabelas import _comparison_tables
+from app.relation_helpers import question_queries, relacao_verificada
+from app.tabelas import comparison_tables
 from app.textutil import norm, plain
 
 FIXTURES = Path(__file__).parent / "fixtures" / "editorial"
@@ -84,7 +84,7 @@ class Replay:
             revised = (case["revisao"] or {}).get("respostas", [])
             return [row for row in revised if row["id"] in missing] if revise else []
 
-        status, blocks, definitions = _relacao_verificada(
+        status, blocks, definitions = relacao_verificada(
             case["rascunho"] if draft is None else draft, case["conjuntas"], set(case["individuais"]),
             self.texts, questions, scoped=scoped, review=review)
         return {"estado": status, "blocos": blocks, "definologia": definitions, "done": True}
@@ -137,7 +137,7 @@ def test_cinco_alvos_e_fontes_por_subpergunta(monkeypatch, tmp_path):
     run = pipeline.ResearchRun(pipeline.Job(settings["term"], settings))
     assert run.parts == plan["conceitos"] and " | " in run.lex_query
     anchors = tuple(plan["escopos"]["q3"]["alvos"])
-    variants = _question_queries(anchors, plan["perguntas"][2], {term: norm(term) for term in anchors})
+    variants = question_queries(anchors, plan["perguntas"][2], {term: norm(term) for term in anchors})
     assert any("classi* & dimens*" in variant for variant in variants)
 
     relation = replay.verify_relation(plan)
@@ -212,7 +212,7 @@ def test_comparacao_explicita_e_tabelas_no_word(monkeypatch, tmp_path):
     assert relation["estado"] == "documentada"
     assert relation["blocos"]["perguntas"]["itens"] == expected_with_current_punctuation(replay.data["esperado"])
     excerpts = "\n".join(f"[{cid}] {replay.texts[cid]}" for cid in replay.data["escopo_tabelas"])
-    relation.update(_comparison_tables(parts, {"relation": relation}, excerpts, settings, [], replay))
+    relation.update(comparison_tables(parts, {"relation": relation}, excerpts, settings, [], replay))
     expected = [
         {**table, "linhas": [{**row, "celulas": [normalize_cite_punctuation(cell) for cell in row["celulas"]]}
                              for row in table["linhas"]]}

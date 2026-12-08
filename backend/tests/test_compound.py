@@ -1,6 +1,6 @@
 """Expressão composta («Comunex de Paraprocedência») e alternativas da busca léxica, sem rede."""
 from app import compound, pipeline, research
-from app.steps import NO_EVIDENCE_NOTE, _module_payload
+from app.steps import NO_EVIDENCE_NOTE, module_payload
 
 from .test_pipeline_offline import FakeMS, _row, _run
 
@@ -50,7 +50,7 @@ def test_secao_sobre_o_conceito_sem_evidencia_nao_e_redigida(monkeypatch):
         return "—"
 
     monkeypatch.setattr(pipeline.ms, "llm", only_editorial)
-    out = _module_payload("sinonimologia", "x", {"model": "m"}, [], no_evidence=True)
+    out = module_payload("sinonimologia", "x", {"model": "m"}, [], no_evidence=True)
     assert out["content"] == "" and out["note"] == NO_EVIDENCE_NOTE and not out["error"] and "editorial" not in out
 
 

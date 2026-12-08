@@ -159,7 +159,7 @@ def test_paragraphs_pair_filter(monkeypatch):
 
 
 def test_lexical_query_match_modes():
-    from app.pipeline import lexical_query
+    from app.steps import lexical_query
 
     assert lexical_query("projeção astral", "projeção astral", {})[0] == "projeção astral"
     assert lexical_query("projeção astral", "projeção astral", {"lexicalMatch": "all"})[0] == "projeção & astral"
@@ -171,7 +171,7 @@ def test_lexical_query_match_modes():
 
 
 def test_lexical_query_stem():
-    from app.pipeline import lexical_query
+    from app.steps import lexical_query
 
     assert lexical_query("projeção astral", "projeção astral", {"lexicalStem": True})[0] == "projeção* & astral*"
     assert lexical_query("projeção astral", "projeção astral", {"lexicalStem": True, "lexicalMatch": "any"})[0] == "projeção* | astral*"
@@ -185,7 +185,7 @@ def test_scope_concept_hides_forms_without_occurrence(monkeypatch):
         def scoped_counts(self, forms, scope):
             return {f: (3 if f in ("a", "b") else 0) for f in forms}
 
-    monkeypatch.setattr(service, "_corpus", lambda: FakeStats())
+    monkeypatch.setattr(service, "corpus_stats", lambda: FakeStats())
     c = {"known": True, "layers": [
         {"kind": "exact", "default": True, "weight": 1, "forms": [{"form": "a", "docs": 99, "on": True}]},
         {"kind": "variant", "default": True, "weight": 1, "forms": [{"form": "b", "docs": 50, "on": True}, {"form": "z", "docs": 40, "on": True}]},
@@ -210,7 +210,7 @@ def test_scope_concept_reorders_by_scoped_counts(monkeypatch):
         def scoped_counts(self, forms, scope):
             return {f: scoped.get(f, 0) for f in forms}
 
-    monkeypatch.setattr(service, "_corpus", lambda: FakeStats())
+    monkeypatch.setattr(service, "corpus_stats", lambda: FakeStats())
     c = {"known": True, "layers": [
         {"kind": "exact", "default": True, "weight": 1,
          "forms": [{"form": "cosmoética", "docs": 900, "on": True}, {"form": "Cosmoética", "docs": 100, "on": True}]},

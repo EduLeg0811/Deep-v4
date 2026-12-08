@@ -14,7 +14,7 @@ from .config import DEFAULTS
 log = logging.getLogger("deepresearch.api")
 
 
-def _form_display(data: Any) -> dict[str, str]:
+def form_display(data: Any) -> dict[str, str]:
     """{forma: grafia exibida} das formas que o vocabulário do MainServer colou (thesaurus/hyphen.py)."""
     from .thesaurus import hyphen
 
@@ -25,9 +25,9 @@ def _form_display(data: Any) -> dict[str, str]:
         return {}
 
 
-def _spelled(data: Any) -> Any:
+def spelled(data: Any) -> Any:
     if isinstance(data, dict):
-        data["formDisplay"] = {**(data.get("formDisplay") or {}), **_form_display(data)}
+        data["formDisplay"] = {**(data.get("formDisplay") or {}), **form_display(data)}
     return data
 
 
@@ -85,7 +85,7 @@ def build_router() -> APIRouter:
         from .thesaurus import service
 
         try:
-            return _spelled(service.lookup(term[:300], [s for s in sources.split(",")[:40] if s.strip()]))
+            return spelled(service.lookup(term[:300], [s for s in sources.split(",")[:40] if s.strip()]))
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Contagem por obra indisponível: {exc}") from exc
 
@@ -113,7 +113,7 @@ def build_router() -> APIRouter:
         from .thesaurus import service
 
         try:
-            return _spelled(service.expand(q[:300], related, [s for s in sources.split(",")[:40] if s.strip()],
+            return spelled(service.expand(q[:300], related, [s for s in sources.split(",")[:40] if s.strip()],
                                            max(10, min(limit, 200))))
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Mapa de relações indisponível: {exc}") from exc
@@ -204,7 +204,7 @@ def build_router() -> APIRouter:
         label = (payload.term or payload.query).strip()
         items: list[dict[str, Any]] = []
         for rank, row in enumerate(data.get("results") or [], start=1):
-            it = steps._lexical_item(row, rank, q_pats)
+            it = steps.lexical_item(row, rank, q_pats)
             if it["row"] in seen:
                 continue
             seen.add(it["row"])

@@ -1,11 +1,11 @@
 """Testes sem rede: normalização, mineração de candidatos, recorte de parágrafos, sintaxe booleana."""
-from app.associations import _balanced, _key, _mine
+from app.associations import _balanced, inflection_key, mine
 from app.synonyms import _is_derivation, paren_pairs
 from app.textutil import contains_term, is_boolean, norm, plain, term_regexes, to_engine_syntax, trim_list_paragraph
 
 
 def key(text: str) -> str:
-    return _key(norm(text))
+    return inflection_key(norm(text))
 
 
 def test_flexoes_agrupadas():
@@ -36,7 +36,7 @@ def test_mineracao_tipos():
         "Toda proéxis grupal exige maxiproéxis e **recéxis**.",
         "A proéxis deve ser cumprida; a recéxis ajuda.",
     ]
-    df, forms, kinds, _snips = _mine(paras, "proéxis")
+    df, forms, kinds, _snips = mine(paras, "proéxis")
     assert df[key("maxiproéxis")] == 2 and "família" in kinds[key("maxiproéxis")]
     assert df[key("proéxis grupal")] == 2 and "locução" in kinds[key("proéxis grupal")]
     assert "ênfase" in kinds[key("recéxis")]

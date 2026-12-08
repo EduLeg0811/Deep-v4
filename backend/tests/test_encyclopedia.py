@@ -34,5 +34,5 @@ def test_grafo_le_os_verbetes_da_divisao(monkeypatch):
     """Os verbetes do grafo saem dos trechos que ele já tem (a base canônica), sem buscar a Enciclopédia (1.4.198)."""
     monkeypatch.setattr(graph.ms, "occurrences", lambda *a, **k: (_ for _ in ()).throw(AssertionError("buscou")))
     para = {"ref": {"sourceId": "ec_wv", "title": "Recin"}, "text": "recin"}
-    assert [v["title"] for v in graph._verbetes("recin", [para], ["ec_wv", "lo"])] == ["Recin"]
-    assert graph._verbetes("recin", [para], ["lo"]) == []  # a Enciclopédia fora das obras: nada a buscar
+    assert [v["title"] for v in graph.term_verbetes("recin", [para], ["ec_wv", "lo"])] == ["Recin"]
+    assert graph.term_verbetes("recin", [para], ["lo"]) == []  # a Enciclopédia fora das obras: nada a buscar

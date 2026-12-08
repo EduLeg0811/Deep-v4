@@ -102,8 +102,8 @@ def test_palavras_comuns_saem_dos_relacionados(monkeypatch):
 
 
 def test_grafo_hifen_conta_as_partes():
-    from app.graph import _keystr
-    ks = _keystr("O ciclo recéxis-recin acelera a evolução.")
+    from app.graph import keystr
+    ks = keystr("O ciclo recéxis-recin acelera a evolução.")
     assert " recexis-recin " in ks and " recin " in ks and " recexi" in ks
 
 
@@ -134,7 +134,7 @@ def test_relacao_le_os_trechos_semanticos_com_os_dois_conceitos():
 def test_base_da_relacao_na_aba_canonica():
     from types import SimpleNamespace
 
-    from app.report_docx import _canon_bases
+    from app.report_docx import canon_bases
     from app.run_multi import MultiSteps
 
     def e(row, rel=None, title="T"):
@@ -157,7 +157,7 @@ def test_base_da_relacao_na_aba_canonica():
     # abaixo do corte (nota 1,0 < 3): «abaixo»; acima, mas sem vaga: «fora»
     assert [r["status"] for r in base["rated"]] == ["base", "base", "abaixo", "fora"] and base["rated"][0]["ref"] == "T2"
     res = {"relation": {"canon": base}, "parts": [{"term": "Recin"}]}
-    assert _canon_bases(res) == [("Recin e Recéxis", base)]  # o Word também a traz
+    assert canon_bases(res) == [("Recin e Recéxis", base)]  # o Word também a traz
 
 
 def test_card_de_conteudo_vazio_leva_aviso():

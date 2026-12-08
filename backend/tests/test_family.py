@@ -172,7 +172,7 @@ def test_morph_base_avoids_opaque_false_positives(monkeypatch):
     })
     family._rev_pref_cache = None
     for w in ("contudo", "contexto", "procura", "projecao", "paradigma", "unidade", "interacao", "influencia", "impacto"):
-        assert family._morph_base(w, th) == w
+        assert family.morph_base(w, th) == w
 
 
 def test_morph_base_secondary_fallback(monkeypatch):

@@ -33,7 +33,8 @@ from .run_neology import NeologySteps
 from .run_side import SideSteps
 from .run_state import ConceptState, ContextState, LexicalState, MultiState, RunStateField, SideState, Tamanhos
 from .speller import split_concepts
-from .steps import _cache_mode, _llm_summary, _multi_query, lexical_query, or_forms
+from .steps import cache_mode, lexical_query, multi_query, or_forms
+from .usage import llm_summary
 from .textutil import is_boolean, is_inflection, norm, term_regexes
 
 if TYPE_CHECKING:
@@ -174,11 +175,11 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         lst = {**st, "lexicalStem": False} if self.locution else st
         self.part_query: dict[str, str] = {}  # «cada um»: a consulta léxica de cada conceito
         if parts and mode == "relation" and interpret.scoped_only(self.plan or {}):
-            searches = [_multi_query(list(group), st, "relation") for group in interpret.question_groups(self.plan or {})]
+            searches = [multi_query(list(group), st, "relation") for group in interpret.question_groups(self.plan or {})]
             self.lex_query = " | ".join(f"({query})" for query, _ in searches)
             self.thesaurus_forms = list(dict.fromkeys(form for _, forms in searches for form in forms))
         elif parts and mode == "relation":
-            self.lex_query, self.thesaurus_forms = _multi_query(parts, st, "relation")
+            self.lex_query, self.thesaurus_forms = multi_query(parts, st, "relation")
         elif parts:  # «cada um»: cada conceito busca o que buscaria sozinho; a lista da consulta é a união
             self.part_query = {p: self.term_query(p, p, st, srcs)[0] for p in parts}
             self.lex_query = " | ".join(f"({q})" if is_boolean(q) else (f'"{q}"' if " " in q else q)
@@ -258,7 +259,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         decisions: list[dict[str, Any]] = []
         ms.track_decisions(decisions)
         ms.sink_llm(self.trace)
-        ms.cache_decisions(_cache_mode(self.st))
+        ms.cache_decisions(cache_mode(self.st))
         ms.set_cancel_check(job.check)
         self.pool = job.pool = ms.ContextPool(max_workers=workers, thread_name_prefix=f"{prefix}-{job.id[-6:]}")
         return decisions
@@ -331,7 +332,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         if self.reading:  # quantos trechos o funil avaliou e quantos cada card leu
             self.r["reading"] = self.reading
         decisions = ms.snapshot_decisions(decisions)
-        self.r["llm"] = _llm_summary(self.trace, self.st, ms.decisions_usage(decisions), attempts=decisions)
+        self.r["llm"] = llm_summary(self.trace, self.st, ms.decisions_usage(decisions), attempts=decisions)
         if provenance := self.r.get("provenance"):
             usage = self.r["llm"]
             provenance.update(models=usage["models"], stepModels=usage["stepModels"],
@@ -374,7 +375,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.ctx_future.result()
         self.pool.shutdown(wait=False)
         records = ms.snapshot_decisions(decisions)
-        self.r["llm"] = _llm_summary(self.trace, self.st, ms.decisions_usage(records), attempts=records)
+        self.r["llm"] = llm_summary(self.trace, self.st, ms.decisions_usage(records), attempts=records)
         self.r["warnings"] = self.warnings.list()
         self.job.check()
 
@@ -436,7 +437,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
                 sense,
                 self.st,
                 trace=self.tagged("taxonomia"),
-                cache=_cache_mode(self.st),
+                cache=cache_mode(self.st),
             ),
         )
 
@@ -469,7 +470,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
             t0 = time.perf_counter()
             model, effort = role_model(self.st, "orquestrador")
             out = orchestrator.direct(self.plan, self.st.get("porteiraTyped") or self.term, base, pair,
-                                      trace=self.tagged("orquestrador"), cache=_cache_mode(self.st),
+                                      trace=self.tagged("orquestrador"), cache=cache_mode(self.st),
                                       model=model, effort=effort)
             out["ms"] = round(1000 * (time.perf_counter() - t0))
         if self.orch_fallback is not None:  # chegou depois do prazo: as abas já seguiram a tabela, e é ela que vale

@@ -416,7 +416,7 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
                 ]))
                 if all_c:
                     try:
-                        cnts = _counts(all_c, sources or [])
+                        cnts = form_counts(all_c, sources or [])
                     except ms.SERVICE_ERRORS:
                         cnts = {}
                     if cnts:
@@ -498,12 +498,12 @@ MATCH_SCHEMA = {
 }
 
 
-def _counts(forms: list[str], sources: list[str]) -> dict[str, tuple[int, int]]:
+def form_counts(forms: list[str], sources: list[str]) -> dict[str, tuple[int, int]]:
     """(parágrafos nas obras dadas, parágrafos no corpus todo) de cada forma; a contagem casa sem acento nem caixa."""
     from .thesaurus import service
     from .thesaurus.text import normalize_for_match
 
-    corpus = service._corpus()
+    corpus = service.corpus_stats()
     keys = {f: normalize_for_match(f) for f in forms}
     uniq = [k for k in dict.fromkeys(keys.values()) if k]
     whole = corpus.doc_counts(uniq)
@@ -518,7 +518,7 @@ def presence(term: str, sources: list[str]) -> dict[str, Any] | None:
     if not raw or is_boolean(raw) or len(raw.split()) > MAX_WORDS:
         return None
     try:
-        docs, whole = _counts([raw], sources).get(raw, (0, 0))
+        docs, whole = form_counts([raw], sources).get(raw, (0, 0))
     except ms.SERVICE_ERRORS:
         log.warning("Contagem de presença indisponível para a porteira", exc_info=True)
         return None
@@ -580,7 +580,7 @@ def corpus_match(term: str, sources: list[str], model: str = MATCH_MODEL, use_ai
         if not cands:
             return
         try:
-            counts = _counts([c["term"] for c in cands], sources)
+            counts = form_counts([c["term"] for c in cands], sources)
         except ms.SERVICE_ERRORS:  # sem contagem não há como conferir: nada entra
             log.warning("Contagem dos equivalentes indisponível", exc_info=True)
             return

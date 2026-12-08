@@ -10,7 +10,7 @@ import threading
 from typing import Any
 
 from .clusters import item_text
-from .rerank import _excerpt
+from .rerank import passage_excerpt
 from .textutil import norm, plain
 
 log = logging.getLogger("deepresearch.citations")
@@ -109,7 +109,7 @@ class CitationBank:
             pending_keys.append(ckey)
             questions.append({
                 "type": "predicate", "name": f"c{i}",
-                "instructions": f"{SUPPORT_Q}\nAfirmação: «{claim}»\nTrecho: «{_excerpt(self.get(cid)['text'], claim)}»",
+                "instructions": f"{SUPPORT_Q}\nAfirmação: «{claim}»\nTrecho: «{passage_excerpt(self.get(cid)['text'], claim)}»",
             })
         if questions:
             from . import mainserver as ms  # tardio: o banco não depende do servidor para numerar

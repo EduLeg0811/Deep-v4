@@ -11,13 +11,13 @@ from . import blocos_run, evidence, mainserver as ms
 from .citations import CitationBank, ids_in, normalize_cite_punctuation, prompt_ids, verify
 from .prompts_multi import (TABELAS_CITE, TABELAS_COMPARA_SYSTEM, TABELAS_SCHEMA, TABELAS_SYSTEM, blocos_markdown,
                             plan_focus, tabelas_user)
-from .steps import Cancelled, _cache_mode, card_model
+from .steps import Cancelled, cache_mode, card_model
 from .textutil import norm, plain
 
 log = logging.getLogger("deepresearch.pipeline")
 
 
-def _comparison_tables(parts: list[str], r: dict[str, Any], excerpts: str, st: dict[str, Any],
+def comparison_tables(parts: list[str], r: dict[str, Any], excerpts: str, st: dict[str, Any],
                        llm_trace: list[dict[str, Any]], bank: CitationBank | None = None,
                        nucleos: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     """Tabelas comparativas entre os conceitos (aba Relação). `nucleos`: os blocos do núcleo de cada conceito
@@ -74,7 +74,7 @@ def _comparison_tables(parts: list[str], r: dict[str, Any], excerpts: str, st: d
             system = f"{base_system}\n\n{TABELAS_CITE}"
             model, effort = card_model("tabelas", st)
             raw = ms.llm(system, user, model=model, effort=effort, verbosity="medium", rag=False,
-                         trace=llm_trace, response_schema=TABELAS_SCHEMA, hedge_after=60, cache=_cache_mode(st))
+                         trace=llm_trace, response_schema=TABELAS_SCHEMA, hedge_after=60, cache=cache_mode(st))
             generated = json.loads(raw).get("tabelas") or []
         except Cancelled:
             raise

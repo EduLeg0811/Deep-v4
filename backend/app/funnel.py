@@ -19,7 +19,7 @@ import numpy as np
 
 from . import mainserver as ms
 from .clusters import item_text, same_chapter
-from .rerank import CONTRIB_LEVELS, LEVELS, PASSAGE_CHARS, _excerpt, input_term
+from .rerank import CONTRIB_LEVELS, LEVELS, PASSAGE_CHARS, passage_excerpt, input_term
 from .textutil import NAMED_TECHNIQUE, name_mentions, norm, plain
 
 log = logging.getLogger("deepresearch.funnel")
@@ -62,7 +62,7 @@ def rate_and_tag(input_text: str, question: str | list[str], texts: list[str], *
     uniq_idx: dict[tuple[str, str], int] = {}
     map_idx: list[int] = []
     for i, t in enumerate(texts):
-        ex = _excerpt(t, anchor)
+        ex = passage_excerpt(t, anchor)
         q = question[i] if isinstance(question, list) else question
         key = (q, norm(ex) or ex)
         u = uniq_idx.get(key)
@@ -131,7 +131,7 @@ def tag_aspects(input_text: str, entries: list[Entry], term: str = "") -> None:
     uniq_idx: dict[str, int] = {}
     map_idx: list[int] = []
     for e in pending:
-        ex = _excerpt(item_text(e["item"]), anchor)
+        ex = passage_excerpt(item_text(e["item"]), anchor)
         key = norm(ex)[:300] or ex
         u = uniq_idx.get(key)
         if u is None:
@@ -221,8 +221,8 @@ def same_idea(input_text: str, term: str, pairs: list[tuple[Entry, Entry]]) -> s
     if not pairs:
         return set()
     questions = [{"type": "predicate", "name": f"i{n}",
-                  "instructions": f"{IDEA_Q.format(term=term)}\nTrecho A: «{_excerpt(item_text(a['item']), term)}»\n"
-                                  f"Trecho B: «{_excerpt(item_text(b['item']), term)}»"}
+                  "instructions": f"{IDEA_Q.format(term=term)}\nTrecho A: «{passage_excerpt(item_text(a['item']), term)}»\n"
+                                  f"Trecho B: «{passage_excerpt(item_text(b['item']), term)}»"}
                  for n, (a, b) in enumerate(pairs)]
     try:
         answers = {x.get("name"): x for x in ms.decide(input_text, questions, timeout=ms.DECISIONS_FAST) if isinstance(x, dict)}
@@ -600,7 +600,7 @@ def question_map(input_text: str, questions: list[str], entries: list[Entry], id
     if not entries:
         return [{"pergunta": q, "ids": [], "scores": {}} for q in questions]
     anchor = input_term(input_text)
-    excerpts = [_excerpt(item_text(e["item"]), anchor) for e in entries]
+    excerpts = [passage_excerpt(item_text(e["item"]), anchor) for e in entries]
     norm_keys = [norm(ex)[:300] or ex for ex in excerpts]
     batch: list[dict[str, Any]] = []
     uniq_name: dict[tuple[int, str], str] = {}

@@ -15,7 +15,7 @@ from typing import Any
 from . import mainserver as ms
 from .receitas import POR_ARRANJO, POR_CARD
 from .catalogo import POR_ID
-from .rerank import _excerpt
+from .rerank import passage_excerpt
 
 log = logging.getLogger("deepresearch.planejador")
 
@@ -111,7 +111,7 @@ def pertinencia(term: str, sense: str, bases: dict[str, list[str]], texts: dict[
     qs = []
     for i, b in enumerate(to_ask):
         bl = POR_ID[b]
-        ex = "\n".join(f"- «{_excerpt(texts.get(t, ''), term)[:PERT_CHARS]}»" for t in bases[b][:PERT_TRECHOS])
+        ex = "\n".join(f"- «{passage_excerpt(texts.get(t, ''), term)[:PERT_CHARS]}»" for t in bases[b][:PERT_TRECHOS])
         qs.append({"type": "predicate", "name": f"p{i}",
                    "instructions": (f"Aspecto «{bl.nome}»: {bl.responde} Fronteira: {bl.fronteira}\n"
                                     f"A base do aspecto tem {len(bases[b])} trechos; os primeiros:\n{ex}\n"

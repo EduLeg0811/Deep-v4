@@ -6,7 +6,7 @@ import docx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, main, pipeline
+from app import config, main, pipeline, routes_template
 
 JOB = "20261023-120000-abcdef"
 
@@ -52,7 +52,7 @@ def test_template_mantem_nome_anterior_se_a_troca_falhar(tmp_path, monkeypatch):
     document = docx.Document(str(config.TEMPLATE_DOCX))
     old = io.BytesIO()
     document.save(old)
-    assert main._publish_template("caderno", old.getvalue(), "anterior.docx")["name"] == "anterior.docx"
+    assert main.publish_template("caderno", old.getvalue(), "anterior.docx")["name"] == "anterior.docx"
     document.add_paragraph("Conteúdo novo")
     new = io.BytesIO()
     document.save(new)
@@ -60,11 +60,11 @@ def test_template_mantem_nome_anterior_se_a_troca_falhar(tmp_path, monkeypatch):
     def blocked(tmp, path):
         raise PermissionError("template em uso")
 
-    monkeypatch.setattr(main, "replace_atomic", blocked)
+    monkeypatch.setattr(routes_template, "replace_atomic", blocked)
     with pytest.raises(PermissionError):
-        main._publish_template("caderno", new.getvalue(), "novo.docx")
+        main.publish_template("caderno", new.getvalue(), "novo.docx")
     assert custom.read_bytes() == old.getvalue()
-    assert main._template_info()["name"] == "anterior.docx"
+    assert main.template_info()["name"] == "anterior.docx"
     assert not list(tmp_path.glob(".*.tmp"))
 
 

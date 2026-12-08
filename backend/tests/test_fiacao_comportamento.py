@@ -120,7 +120,7 @@ def test_os_temas_do_grafo_leem_o_sentido(monkeypatch):
         return '{"temas": []}'
 
     monkeypatch.setattr(graph.ms, "llm", llm)
-    graph_ai._assign_themes("paracérebro", [{"id": "n1", "label": "psicossoma"}], "m", "low",
+    graph_ai.assign_themes("paracérebro", [{"id": "n1", "label": "psicossoma"}], "m", "low",
                             sense="Paracérebro: cérebro extrafísico.")
     assert "SENTIDO DE «paracérebro»" in users[0] and "cérebro extrafísico" in users[0]
 

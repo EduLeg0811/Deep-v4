@@ -27,7 +27,7 @@ import numpy as np
 from . import evidence, mainserver as ms, schema
 from .catalogo import BLOCOS, POR_ID
 from .citations import normalize_cite_punctuation, verify
-from .rerank import _excerpt
+from .rerank import passage_excerpt
 
 if TYPE_CHECKING:
     from .etapa import EtapaRun
@@ -177,7 +177,7 @@ def mover_fronteiras(term: str, store: dict[str, Any], eligible: list[tuple[str,
         missing = set(refs) - base
         if missing and (not set(refs) <= canon or len(base | missing) > definition.teto):
             continue
-        excerpts = "\n".join(f"[{ref}] {_excerpt(texts[ref], it['texto'])}" for ref in refs)
+        excerpts = "\n".join(f"[{ref}] {passage_excerpt(texts[ref], it['texto'])}" for ref in refs)
         qs.append({"type": "predicate", "name": f"m{len(qs)}",
                    "instructions": f"Conceito: «{term}». Destino: {definition.nome} — {definition.responde} "
                                    f"{definition.fronteira}\nItem: {it['titulo']}: {it['texto']}\nTrechos:\n{excerpts}\n"

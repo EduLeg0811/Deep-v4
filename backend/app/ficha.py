@@ -22,7 +22,7 @@ from typing import Any
 from . import mainserver as ms
 from .catalogo import BLOCOS, VERSAO
 from .config import BLOCOS_EFFORT, BLOCOS_MODEL, DECISIONS_MODEL, usage_cost
-from .rerank import _excerpt
+from .rerank import passage_excerpt
 
 REL_LEVELS = [
     {"label": "0", "description": "não fala do conceito"},
@@ -163,14 +163,14 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
         user = "\n\n".join(
             f"TRECHO [n={t['n']}]" + (f" ({' · '.join(str(x) for x in (t.get('source'), t.get('title')) if x)})"
                                       if t.get("source") or t.get("title") else "")
-            + f"\n{_excerpt(str(t.get('text') or ''), termo)}" for t in grupo)
+            + f"\n{passage_excerpt(str(t.get('text') or ''), termo)}" for t in grupo)
         qs = []
         passages = {}
         for t in grupo:
             local = _perguntas(t["n"], (relac or {}).get(t["n"]) or (),
                                termo, lentes, definicao=definicao, incluir_rel=t["n"] not in skip_rel)
             if entrada_estavel:
-                extract = _excerpt(str(t.get("text") or ""), termo)
+                extract = passage_excerpt(str(t.get("text") or ""), termo)
                 for q in local:
                     q["instructions"] = q["instructions"].partition(": ")[2]
                     passages[q["name"]] = extract
@@ -276,7 +276,7 @@ def blocos_llm(termo: str, sentido: str, trechos: list[dict[str, Any]], *, model
     trace: list[dict[str, Any]] = ms.LocalTrace("ficha")
 
     def um(grupo: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
-        user = "\n\n".join(f"[n={t['n']}]\n{_excerpt(str(t.get('text') or ''), termo)}" for t in grupo)
+        user = "\n\n".join(f"[n={t['n']}]\n{passage_excerpt(str(t.get('text') or ''), termo)}" for t in grupo)
         try:
             raw = ms.llm(system, f"CONCEITO: «{termo}»\n\nTRECHOS:\n\n{user}", model=model, effort=effort,
                          response_schema=schema, trace=trace, max_output_tokens=4000, cache=cache,

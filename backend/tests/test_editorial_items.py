@@ -2,7 +2,7 @@
 ainda mostra a interpretação das pesquisas antigas que a têm."""
 from app import report_docx
 from app import steps as steps_mod
-from app.steps import NO_EVIDENCE_NOTE, _module_payload
+from app.steps import NO_EVIDENCE_NOTE, module_payload
 
 
 def _no_llm(*a, **k):
@@ -11,7 +11,7 @@ def _no_llm(*a, **k):
 
 def test_card_sem_evidencia_fica_so_com_o_aviso(monkeypatch):
     monkeypatch.setattr(steps_mod.ms, "llm", _no_llm)
-    out = _module_payload("sinonimologia", "Proéxis", {"model": "m"}, [], no_evidence=True, sense="Programação existencial.")
+    out = module_payload("sinonimologia", "Proéxis", {"model": "m"}, [], no_evidence=True, sense="Programação existencial.")
     assert out["note"] == NO_EVIDENCE_NOTE and out["content"] == "" and "editorial" not in out and not out["error"]
 
 

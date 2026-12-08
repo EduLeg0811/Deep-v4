@@ -45,8 +45,8 @@ durante onde outra outro outros outras pois porque pode podem quanto seja sendo 
 tão tendo toda tudo vai vem via deste desta destes destas neste nesta nestes nestas daquele daquela isso aquilo
 """.split())
 
-_WORD = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ-]+")
-_SENT = re.compile(r"(?<=[.!?…])\s+")
+WORD = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ-]+")
+SENT = re.compile(r"(?<=[.!?…])\s+")
 # Locução = termo + adjetivo (proéxis grupal, maxiproéxis avançada…): sufixos adjetivais comuns,
 # sobre o texto sem acentos. Evita "proexista deve", "reproéxis altera", "proexista cujo".
 _ADJ = re.compile(
@@ -58,7 +58,7 @@ quando enquanto contra ante perante desde jamais demais apenas idade verdade""".
 _CLAUSE = re.compile(r"[.,;:!?…()\[\]\"“”«»—–|/]+")
 
 
-def _key(folded: str) -> str:
+def inflection_key(folded: str) -> str:
     """Chave de agrupamento de flexões (gênero/número), palavra a palavra."""
     def one(w: str) -> str:
         w = re.sub(r"ais$", "al", w)
@@ -76,21 +76,21 @@ def _stem(folded_term: str) -> str | None:
     return folded_term[: max(4, len(folded_term) - 2)]
 
 
-def _snippet(paragraph: str, folded_cand: str) -> str:
-    for sent in _SENT.split(plain(paragraph).replace(" | ", ". ")):
+def sentence_snippet(paragraph: str, folded_cand: str) -> str:
+    for sent in SENT.split(plain(paragraph).replace(" | ", ". ")):
         if folded_cand in norm(sent):
             s = sent.strip()
             return s if len(s) <= 240 else s[:237].rsplit(" ", 1)[0] + "…"
     return ""
 
 
-def _mine(paragraphs: list[str], term: str, refs: list[Any] | None = None,
+def mine(paragraphs: list[str], term: str, refs: list[Any] | None = None,
           snippet_refs: dict[str, Any] | None = None,
           hit_refs: dict[str, list] | None = None) -> tuple[Counter, dict, dict, dict]:
     """`refs` (paralela a `paragraphs`) e `snippet_refs` (saída) registram de que parágrafo veio cada trecho;
     `hit_refs` (saída), todos os parágrafos em que cada candidato aparece."""
     fterm = norm(term)
-    tkey = _key(fterm)
+    tkey = inflection_key(fterm)
     stem = _stem(fterm)
     df: Counter = Counter()
     forms: dict[str, Counter] = defaultdict(Counter)
@@ -101,7 +101,7 @@ def _mine(paragraphs: list[str], term: str, refs: list[Any] | None = None,
         f = norm(display)
         if not f or len(f) < 4 or len(f) > 48:
             return
-        k = _key(f)
+        k = inflection_key(f)
         if k == tkey or all(w in STOP for w in f.split()):
             return
         found.setdefault(k, (display, f))
@@ -114,10 +114,10 @@ def _mine(paragraphs: list[str], term: str, refs: list[Any] | None = None,
 
         # família morfológica e locuções (locução nunca atravessa pontuação)
         for clause in _CLAUSE.split(plain(text)):
-            words = _WORD.findall(clause)
+            words = WORD.findall(clause)
             fwords = [norm(w) for w in words]
             for i, fw in enumerate(fwords):
-                is_term = fw == fterm or _key(fw) == tkey
+                is_term = fw == fterm or inflection_key(fw) == tkey
                 in_family = bool(stem and stem in fw)
                 if in_family and not is_term:
                     add(found, words[i].lower(), "família")
@@ -152,7 +152,7 @@ def _mine(paragraphs: list[str], term: str, refs: list[Any] | None = None,
                 hit_refs.setdefault(k, []).append(refs[pidx])
             forms[k][display] += 1
             if k not in snippets:
-                sn = _snippet(para, f)
+                sn = sentence_snippet(para, f)
                 if sn:
                     snippets[k] = sn
                     if snippet_refs is not None and refs is not None:
@@ -163,7 +163,7 @@ def _mine(paragraphs: list[str], term: str, refs: list[Any] | None = None,
 # Totais no corpus inteiro. O MainServer atende essas consultas em fila (~35 ms cada, sem ganho com
 # paralelismo), e Termos Associados, anel 1 e anel 2 pedem muitos totais repetidos: o cache vale para
 # todo o processo (o corpus não muda com o backend no ar). Falhas não entram no cache.
-def _corpus_total(form: str, sources: tuple[str, ...] = ()) -> int:
+def form_corpus_total(form: str, sources: tuple[str, ...] = ()) -> int:
     """Parágrafos com `form` nas obras `sources`: as contagens da base de entrada (contagens.py; 1.4.198 sem a sessão
     privada do cliente, A20)."""
     from . import contagens
@@ -195,14 +195,14 @@ def rank_candidates(term: str, selected: list[str], all_ids: list[str],
     candidato (a medida do genérico) é contado nas obras selecionadas (contagens.py)."""
     hit_refs: dict[str, list] = {}
     paras = [t for _k, t in found or []]
-    df, forms, kinds, snippets = (_mine(paras, term, [k for k, _t in found], hit_refs=hit_refs) if found
+    df, forms, kinds, snippets = (mine(paras, term, [k for k, _t in found], hit_refs=hit_refs) if found
                                   else ({}, {}, {}, {}))
     pool = [(k, c) for k, c in df.items() if c >= MIN_DF]
     pool.sort(key=lambda x: -x[1])
     pool = pool[:TOP_FOR_TOTALS]
     displays = {k: forms[k].most_common(1)[0][0] for k, _ in pool}
     scope_ids = () if not selected or set(selected) >= set(all_ids) else tuple(sorted(selected))
-    totals = dict(zip([k for k, _ in pool], ms.map_io(lambda f: _corpus_total(f, scope_ids), [displays[k] for k, _ in pool])))
+    totals = dict(zip([k for k, _ in pool], ms.map_io(lambda f: form_corpus_total(f, scope_ids), [displays[k] for k, _ in pool])))
 
     ranked = [score_candidate(k, displays[k], c, totals.get(k) or 0, kinds[k], snippets.get(k, "")) for k, c in pool]
     if hit_refs:
@@ -420,14 +420,14 @@ def associated_terms(term: str, selected: list[str], all_ids: list[str], *, mode
         name = str(it.get("termo") or "").strip()
         if not name:
             continue
-        cand = by_key.get(_key(norm(name))) or next(
+        cand = by_key.get(inflection_key(norm(name))) or next(
             (c for c in cands if norm(c["term"]) in norm(name) or norm(name) in norm(c["term"])), None
         )
         if not cand:
             continue
         aliases = alias_map.get(cand["term"], [])
         hits: list = []
-        for k in [cand["key"]] + [_key(norm(a)) for a in aliases]:
+        for k in [cand["key"]] + [inflection_key(norm(a)) for a in aliases]:
             hits += [h for h in refs.get(k, []) if h not in hits]
         items.append({
             "term": cand["term"],

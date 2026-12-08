@@ -15,7 +15,7 @@ from .citations import CITE_RE, ids_in, normalize_cite_punctuation
 from .prompts_common import with_citations
 from .prompts_multi import FOCO_SCHEMA, FOCO_SYSTEM, foco_user, plan_focus
 from .run_common import FOCUS_KINDS, log
-from .steps import _cache_mode, Cancelled, card_model
+from .steps import cache_mode, Cancelled, card_model
 from .textutil import norm, plain, term_regexes
 
 FOCO_ITENS_POR_BLOCO = 8  # itens de cada bloco que o Foco lê (os primeiros, na ordem do bloco)
@@ -181,7 +181,7 @@ def _review(term: str, sense: str, questions: dict[str, str], confirmed: dict[st
     try:
         raw = ms.llm(REVIEW_SYSTEM, foco_user(term, sense, prior, "", sources, fixed=fixed),
                      model=model, effort=effort, verbosity="low", rag=False, trace=trace, hedge_after=None,
-                     response_schema=FOCO_SCHEMA, cache=_cache_mode(st))
+                     response_schema=FOCO_SCHEMA, cache=cache_mode(st))
         data = json.loads(raw)
         entries = {}
         duplicates = set()
@@ -427,7 +427,7 @@ def render_focus(term: str, sense: str, plan: dict[str, Any], st: dict[str, Any]
                                st.get("porteiraTyped") or "")
             raw = ms.llm(with_citations(FOCO_SYSTEM, True), foco_user(term, sense, focus, texto, sources, fixed=fixed),
                          model=model, effort=effort, verbosity="medium", rag=False, trace=trace,
-                         hedge_after=60, response_schema=FOCO_SCHEMA, cache=_cache_mode(st))
+                         hedge_after=60, response_schema=FOCO_SCHEMA, cache=cache_mode(st))
             decoded = json.loads(raw)
             if not isinstance(decoded, dict):
                 raise ValueError("Formato inesperado na resposta ao foco.")

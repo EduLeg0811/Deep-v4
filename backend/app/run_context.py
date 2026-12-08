@@ -12,7 +12,7 @@ from . import corpus_gate, mainserver as ms
 from .rerank import sense_input
 from .run_common import bank_entries, definologia_entry, glossary_primary, log
 from .encyclopedia import ec_index
-from .steps import _find_definologia
+from .steps import find_definologia
 from .textutil import norm, plain
 from .handoff import LEXICA, LEXICA_CONCEITO
 
@@ -189,7 +189,7 @@ class ContextSteps:
                 r["definologia"] = None
                 job.step("definologia", "done", "Um verbete por conceito")
                 return
-            r["definologia"] = _find_definologia(term, self.query, ec_index(self.selected))
+            r["definologia"] = find_definologia(term, self.query, ec_index(self.selected))
             job.step("definologia", "done",
                      f"Verbete nº {r['definologia']['numero']}" if r["definologia"] else "Sem verbete homônimo na Enciclopédia")
 

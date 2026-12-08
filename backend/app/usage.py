@@ -75,10 +75,10 @@ def merge_attempts(result: dict[str, Any], rows: list[dict[str, Any]]) -> None:
                        for state in ("started", "paid", "failed")}
     llm["attempts"]["started"] -= unresolved
     llm["attempts"]["unknown"] = unresolved
-    _usage_totals(llm)
+    usage_totals(llm)
 
 
-def _llm_summary(trace: list[dict[str, Any]], st: dict[str, Any],
+def llm_summary(trace: list[dict[str, Any]], st: dict[str, Any],
                  decisions: dict[str, int] | None = None,
                  attempts: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Modelos e esforços que o MainServer confirmou ter usado nas chamadas desta pesquisa, com os tokens e o custo.
@@ -97,10 +97,10 @@ def _llm_summary(trace: list[dict[str, Any]], st: dict[str, Any],
         "mismatch": any(t["model"] != t["requested"] for t in trace),
         "downgraded": any(t["downgraded"] for t in trace),
         # Relatório: tokens e custo por etapa e por modelo (preços em config.PRICES)
-        "byStep": _tally(trace, "step"),
-        "byModel": _tally(trace, "model"),
+        "byStep": tally(trace, "step"),
+        "byModel": tally(trace, "model"),
         # verso de cada card: as chamadas de cada etapa (e conceito), com modelo, esforço e tempo
-        "byCard": _by_card(trace),
+        "byCard": by_card(trace),
         # modelo de cada etapa (a aba Base canônica mostra que card usou qual)
         "stepModels": {str(t.get("step") or "outros"): t["model"] for t in trace},
     }
@@ -109,10 +109,10 @@ def _llm_summary(trace: list[dict[str, Any]], st: dict[str, Any],
         row["cost"] = round(usage_cost(ms.DECISIONS_MODEL, row), 6)
         out["byStep"]["decisoes"] = row
         out["stepModels"]["decisoes"] = ms.DECISIONS_MODEL
-    return _usage_totals(out)
+    return usage_totals(out)
 
 
-def _usage_totals(llm: dict[str, Any]) -> dict[str, Any]:
+def usage_totals(llm: dict[str, Any]) -> dict[str, Any]:
     """Totais de tokens e custo a partir das etapas (a Decisions e o grafo inclusos; as chamadas são as do LLM)."""
     rows = list((llm.get("byStep") or {}).values())
     for k in USAGE_KEYS:
@@ -121,7 +121,7 @@ def _usage_totals(llm: dict[str, Any]) -> dict[str, Any]:
     return llm
 
 
-def _tally(trace: list[dict[str, Any]], key: str) -> dict[str, dict[str, Any]]:
+def tally(trace: list[dict[str, Any]], key: str) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for t in trace:
         row = out.setdefault(str(t.get(key) or "outros"),
@@ -136,7 +136,7 @@ def _tally(trace: list[dict[str, Any]], key: str) -> dict[str, dict[str, Any]]:
     return out
 
 
-def _by_card(trace: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def by_card(trace: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """As chamadas de cada card, por conceito («conceito|card»; num conceito só, «|card»; o card é a etapa, salvo onde
     uma etapa tem vários, como as analogias): quantas, do cache,
     tokens, custo, modelos e esforços usados e o tempo (a mais demorada e a soma: as do mesmo card correm em paralelo)."""
@@ -164,7 +164,7 @@ def add_graph_usage(llm: dict[str, Any], usage: dict[str, Any]) -> dict[str, Any
     """Soma ao resumo da pesquisa o que o grafo gastou (`usage` de graph.metered), como a etapa «grafo». Um grafo
     refeito substitui o anterior: a conta é a do grafo atual."""
     by_step = llm.setdefault("byStep", {})
-    trace_row = _tally(usage.get("trace") or [], "step").get("outros") or {}
+    trace_row = tally(usage.get("trace") or [], "step").get("outros") or {}
     dec = usage.get("decisions") or {}
     row = {"calls": int(trace_row.get("calls") or 0) + int(dec.get("calls") or 0),
            "cachedCalls": int(trace_row.get("cachedCalls") or 0),
@@ -173,7 +173,7 @@ def add_graph_usage(llm: dict[str, Any], usage: dict[str, Any]) -> dict[str, Any
     if row["calls"]:
         by_step["grafo"] = row
         llm["graphAttemptIds"] = usage.get("attemptIds") or []
-    return _usage_totals(llm)
+    return usage_totals(llm)
 
 
 def add_step_usage(llm: dict[str, Any], step: str, trace: list[dict[str, Any]],
@@ -185,7 +185,7 @@ def add_step_usage(llm: dict[str, Any], step: str, trace: list[dict[str, Any]],
     llm["attemptIds"] = sorted(set(llm.get("attemptIds") or []) | set(attempt_ids(trace, decisions)))
     by_step = llm.setdefault("byStep", {})
     row = by_step.setdefault(step, {"calls": 0, "cachedCalls": 0, **dict.fromkeys(USAGE_KEYS, 0), "cost": 0.0})
-    for r in [*_tally(trace, "x").values()]:
+    for r in [*tally(trace, "x").values()]:
         for k in ("calls", "cachedCalls", *USAGE_KEYS):
             row[k] = int(row.get(k) or 0) + int(r.get(k) or 0)
         row["cost"] = float(row.get("cost") or 0) + float(r["cost"])
@@ -197,8 +197,8 @@ def add_step_usage(llm: dict[str, Any], step: str, trace: list[dict[str, Any]],
         row["cost"] += usage_cost(ms.DECISIONS_MODEL, dec)
     row["cost"] = round(row["cost"], 6)
     llm["calls"] = int(llm.get("calls") or 0) + sum(1 for _ in trace)
-    return _usage_totals(llm)
+    return usage_totals(llm)
 
 
-def _safe_filename(value: str) -> str:
+def safe_filename(value: str) -> str:
     return re.sub(r'[<>:"/\\|?*]+', "", value).strip()[:80] or "Pesquisa"

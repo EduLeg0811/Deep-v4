@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import cards as cards_mod, mainserver as ms, pipeline
+from . import cards as cards_mod, mainserver as ms, pipeline, usage as usage_mod
 from .config import DEFAULTS, REPORTS_DIR, role_model
 from .routes_common import JobId
 from .storage import write_json_atomic
@@ -18,7 +18,7 @@ from .storage import write_json_atomic
 log = logging.getLogger("deepresearch.api")
 
 
-_NODE_KEYS = ("id", "label", "level", "kind", "cluster", "corpusTotal", "cooccurrences", "degree",
+NODE_KEYS = ("id", "label", "level", "kind", "cluster", "corpusTotal", "cooccurrences", "degree",
               "snippet", "ref", "description", "parent", "expandedFrom", "poolCount", "aliases")
 
 
@@ -39,7 +39,7 @@ class GraphSaveRequest(BaseModel):
     meta: dict[str, Any] = {}
 
 
-def _graph_file(job_id: str):
+def graph_file(job_id: str):
     from . import main as _main
 
     return getattr(_main, "REPORTS_DIR", REPORTS_DIR) / job_id / "graph.json"
@@ -59,7 +59,7 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
                     changed = True
             llm = (data.get("result") or {}).get("llm")
             if usage and isinstance(llm, dict) and "cost" in llm:
-                pipeline.add_graph_usage(llm, usage)
+                usage_mod.add_graph_usage(llm, usage)
                 changed = True
             if changed:
                 save_revision(result_file.parent.name, data)
@@ -67,7 +67,7 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
             log.warning("Não foi possível atualizar a etapa do grafo", exc_info=True)
 
     def _graph_saver(job_id: str, data: dict[str, Any]):
-        path = _graph_file(job_id)
+        path = graph_file(job_id)
 
         def stamp() -> tuple[int, int] | None:
             try:
@@ -101,7 +101,7 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
 
         early = pipeline.EARLY_GRAPHS.pop(job_id, None)
         data = pipeline.load_saved(job_id)
-        if not data or data.get("status") != "done" or _graph_file(job_id).is_file():
+        if not data or data.get("status") != "done" or graph_file(job_id).is_file():
             return
         if not (data.get("settings") or {}).get("graphPrefetch", DEFAULTS["graphPrefetch"]) or not cards_mod.tab_on("grafo", data.get("settings") or {}):
             return
@@ -119,7 +119,7 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
         state = graph_mod.graph_job_status(job_id)
         if state and state["status"] in ("running", "error"):
             return state
-        path = _graph_file(job_id)
+        path = graph_file(job_id)
         if path.is_file():
             return {"status": "done", "graph": json.loads(path.read_text(encoding="utf-8")),
                     "docxStale": (path.parent / docx_stale_name).exists()}
@@ -133,7 +133,7 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
         data = pipeline.load_saved(job_id)
         if not data or data.get("status") != "done":
             raise HTTPException(404, "Pesquisa concluída não encontrada.")
-        path = _graph_file(job_id)
+        path = graph_file(job_id)
         if path.is_file() and not rebuild:
             return {"status": "done", "graph": json.loads(path.read_text(encoding="utf-8"))}
 
@@ -191,14 +191,14 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
         data = pipeline.load_saved(job_id)
         if not data or data.get("status") != "done":
             raise HTTPException(404, "Pesquisa concluída não encontrada.")
-        nodes = [{k: n.get(k) for k in _NODE_KEYS if k in n} for n in payload.nodes if n.get("id")]
+        nodes = [{k: n.get(k) for k in NODE_KEYS if k in n} for n in payload.nodes if n.get("id")]
         ids = {n["id"] for n in nodes}
         links = [
             {"source": str(l.get("source")), "target": str(l.get("target")),
              "weight": float(l.get("weight") or 0.5), "type": l.get("type") or "árvore"}
             for l in payload.links if str(l.get("source")) in ids and str(l.get("target")) in ids
         ]
-        path = _graph_file(job_id)
+        path = graph_file(job_id)
         graph = {"term": payload.term, "nodes": nodes, "links": links, "clusters": payload.clusters, "meta": payload.meta}
         with file_lock(job_id):
             saved_for_update(job_id)

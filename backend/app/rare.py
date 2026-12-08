@@ -48,10 +48,10 @@ SYN_SCHEMA: dict[str, Any] = {
 
 def counts(forms: list[str], sources: list[str]) -> dict[str, int]:
     """Parágrafos de cada forma nas obras dadas (contagem do Thesaurus, sem acento nem caixa); {} se falhar."""
-    from .speller import _counts
+    from .speller import form_counts
 
     try:
-        return {f: c[0] for f, c in _counts(forms, sources).items()}
+        return {f: c[0] for f, c in form_counts(forms, sources).items()}
     except ms.SERVICE_ERRORS:
         log.warning("Contagem das formas %r indisponível", forms, exc_info=True)
         return {}
@@ -59,10 +59,10 @@ def counts(forms: list[str], sources: list[str]) -> dict[str, int]:
 
 def presence(forms: list[str], sources: list[str]) -> tuple[int, int] | None:
     """(parágrafos nas obras dadas, no corpus todo), somadas as formas; None se a contagem falhar."""
-    from .speller import _counts
+    from .speller import form_counts
 
     try:
-        got = _counts(forms, sources)
+        got = form_counts(forms, sources)
     except ms.SERVICE_ERRORS:
         log.warning("Contagem das formas %r indisponível", forms, exc_info=True)
         return None
@@ -656,7 +656,7 @@ def _accented(term: str, forms: list[dict[str, Any]]) -> dict[str, str]:
     from . import family
 
     try:
-        known = family._known_words()
+        known = family.known_words()
     except ms.SERVICE_ERRORS:  # sem o tesauro, as formas aparecem como vieram
         return {}
     own, head = norm(term), term.lower()

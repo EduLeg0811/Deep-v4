@@ -29,10 +29,10 @@ import time
 from typing import Any
 
 from . import interpret
-from .interpret import _clean
+from .interpret import clean
 from . import mainserver as ms
 from .config import role_model
-from .prompts_common import _obj
+from .prompts_common import schema_obj
 from .prompts_multi import plan_objective
 from .textutil import norm
 
@@ -67,7 +67,7 @@ def table(plan: dict[str, Any] | None, term: str, parts: list[str]) -> dict[str,
     recorte = (plan or {}).get("recorte") or ""
     names = " e ".join(f"«{c}»" for c in concepts)
     frame = (plan or {}).get("moldura") or ""
-    questions = [q for q in (_clean(x, 300) for x in (plan or {}).get("perguntas") or []) if len(q) >= 8][:MAX_QUESTIONS]
+    questions = [q for q in (clean(x, 300) for x in (plan or {}).get("perguntas") or []) if len(q) >= 8][:MAX_QUESTIONS]
     t = {
         "terminologia": {"escopo": "cada conceito" if pair else "o conceito", "termos": concepts,
                          "porque": "A Terminologia analisa a palavra: no par, a de cada conceito." if pair
@@ -154,13 +154,13 @@ estuda depois da definição, sem excluí-la.
 Responda só o JSON do esquema."""
 
 _TAB = {"porque": {"type": "string"}}
-SCHEMA = _obj({
-    "compreensao": _obj({"objetivo": {"type": "string"}, **_TAB}),
-    "interrelacoes": _obj({"prioridades": {"type": "array", "items": {"type": "string"}}, **_TAB}),
-    "semantica": _obj({"consulta": {"type": "string"}, **_TAB}),
-    "vitrines": _obj({"foco": {"type": "string"}, **_TAB}),
-    "perguntas": _obj({"lista": {"type": "array", "items": {"type": "string"}}, **_TAB}),
-    "blocos": _obj({**{k: {"type": "string"} for k in LENS_BLOCKS}, **_TAB}),
+SCHEMA = schema_obj({
+    "compreensao": schema_obj({"objetivo": {"type": "string"}, **_TAB}),
+    "interrelacoes": schema_obj({"prioridades": {"type": "array", "items": {"type": "string"}}, **_TAB}),
+    "semantica": schema_obj({"consulta": {"type": "string"}, **_TAB}),
+    "vitrines": schema_obj({"foco": {"type": "string"}, **_TAB}),
+    "perguntas": schema_obj({"lista": {"type": "array", "items": {"type": "string"}}, **_TAB}),
+    "blocos": schema_obj({**{k: {"type": "string"} for k in LENS_BLOCKS}, **_TAB}),
 })
 DIRECTED = tuple(SCHEMA["properties"])  # as abas em que o diretor decide
 
@@ -212,7 +212,7 @@ def _terms(raw: Any, allowed: list[str], limit: int) -> list[str]:
     by_key = {norm(a): a for a in allowed}
     out: list[str] = []
     for x in raw if isinstance(raw, list) else []:
-        hit = by_key.get(norm(_clean(x, 80))) or by_key.get(norm(interpret._canonical(_clean(x, 80))))
+        hit = by_key.get(norm(clean(x, 80))) or by_key.get(norm(interpret._canonical(clean(x, 80))))
         if hit and hit not in out:
             out.append(hit)
     return out[:limit]
@@ -242,12 +242,12 @@ def review(data: dict[str, Any] | None, base: dict[str, Any], plan: dict[str, An
         nonlocal accepted
         if not ok:
             return
-        why = _clean((data.get(tab) or {}).get("porque"), 240)
+        why = clean((data.get(tab) or {}).get("porque"), 240)
         out["abas"][tab].update({field: value, "origem": "diretor", **({"porque": why} if why else {})})
         accepted += 1
 
     # os textos têm que citar um conceito: um objetivo genérico guiaria o funil para qualquer coisa
-    obj = _clean((data.get("compreensao") or {}).get("objetivo"), 500)
+    obj = clean((data.get("compreensao") or {}).get("objetivo"), 500)
     take("compreensao", "objetivo", obj, len(obj) >= 20 and _mentions(obj, concepts))
     # vizinhos: só os do mapa de relações e os do recorte (área, contexto); nunca os conceitos nem a moldura
     pool = [x for rows in near.values() for x in rows]
@@ -257,20 +257,20 @@ def review(data: dict[str, Any] | None, base: dict[str, Any], plan: dict[str, An
     pri = [x for x in _terms((data.get("interrelacoes") or {}).get("prioridades"), pool, MAX_PRIORITIES + 4)
            if norm(x) not in own][:MAX_PRIORITIES]
     take("interrelacoes", "prioridades", pri, bool(pri))
-    q = _clean((data.get("semantica") or {}).get("consulta"), 300)
+    q = clean((data.get("semantica") or {}).get("consulta"), 300)
     take("semantica", "consulta", q, len(q) >= 3 and _mentions(q, concepts))
-    foco = _clean((data.get("vitrines") or {}).get("foco"), 400)
+    foco = clean((data.get("vitrines") or {}).get("foco"), 400)
     take("vitrines", "foco", foco, len(foco) >= 20 and _mentions(foco, concepts))
     # perguntas: de 2 a 4, cada uma com um conceito (uma pergunta genérica escolheria qualquer trecho)
     raw_q = (data.get("perguntas") or {}).get("lista")
-    qs = [q for q in (_clean(x, 300) for x in (raw_q if isinstance(raw_q, list) else [])) if len(q) >= 12
+    qs = [q for q in (clean(x, 300) for x in (raw_q if isinstance(raw_q, list) else [])) if len(q) >= 12
           and _mentions(q, concepts)]
     qs = list(dict.fromkeys(qs))[:MAX_QUESTIONS]
     take("perguntas", "lista", qs, len(qs) >= 2)
     # lentes: só num conceito com recorte (área, contexto, pergunta); vazias, os blocos seguem como sempre
     if plan.get("tipo") in LENS_KINDS and not pair_parts:
         raw_b = data.get("blocos") or {}
-        lenses = {k: v for k in LENS_BLOCKS if 15 <= len(v := _clean(raw_b.get(k), 300))}
+        lenses = {k: v for k in LENS_BLOCKS if 15 <= len(v := clean(raw_b.get(k), 300))}
         take("blocos", "lentes", lenses, bool(lenses))
     if accepted:
         out["fonte"] = "diretor"

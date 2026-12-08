@@ -23,10 +23,8 @@ from .citations import CitationBank, ids_in
 from .config import DEFAULTS, MAX_CONCURRENT_JOBS, REPORTS_DIR, research_settings
 from .research import EARLY_GRAPHS, ResearchRun
 from .run_common import REPORT_TYPICAL_MS
-from .steps import (  # noqa: F401  (reexportados: main.py, graph.py e os testes usam pipeline.<nome>)
-    META_FIELDS, PROMPTS_VERSION, Cancelled, add_graph_usage, _find_definologia, _lexical_item,
-    _llm_summary, _module_payload, _multi_query, _pretty_label, _safe_filename, _semantic_items,
-    lexical_query)
+from .steps import Cancelled
+from .usage import safe_filename
 from .research_store import JOB_ID_PATTERN, ResearchStore, lock as research_lock
 from .storage import write_json_atomic
 from .textutil import to_engine_syntax
@@ -453,7 +451,7 @@ def _run(job: Job) -> None:
 
 
 def docx_name(term: str) -> str:
-    return f"Caderno de Estudos ({_safe_filename(term)}).docx"
+    return f"Caderno de Estudos ({safe_filename(term)}).docx"
 
 
 def _pipeline(job: Job) -> None:

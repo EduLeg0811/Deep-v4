@@ -27,8 +27,8 @@ from .config import MEGACONS_TEMPLATE, active_template
 from .encyclopedia import ec_index
 from .report_docx_base import BLOCK_TITLES, Report
 from .report_docx_item import render_item
-from .report_docx_renders import _block, _lex_items, _lexexp_map, _render_panorama
-from .report_docx_sections import _display_term, _render_definologia
+from .report_docx_renders import docx_block, caderno_lex_items, lexexp_map, render_panorama
+from .report_docx_sections import display_term, render_definologia
 from .textutil import inline_runs, norm, plain
 
 log = logging.getLogger("deepresearch.megacons")
@@ -308,7 +308,7 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
     picked = [sid[4:] for sid in plan if sid.startswith("lex:") and sid[4:] in sources]
 
     def take(sid: str, n: int) -> list[dict[str, Any]]:
-        return _lex_items(res, order, sources[sid], n)
+        return caderno_lex_items(res, order, sources[sid], n)
 
     def vitrine(key: str) -> list[dict[str, Any]]:
         """A vitrine inteira (os exibidos e o «Mostrar mais»), na ordem da afinidade."""
@@ -339,7 +339,7 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
         rep.heading(title, 2)
         rep.blank()
 
-    _title(rep, _display_term(snapshot), tpl)
+    _title(rep, display_term(snapshot), tpl)
     rep.blank()
     _cover_table(rep, tpl if tpl.tables else docx.Document(str(MEGACONS_TEMPLATE)))  # sem quadro no enviado: o padrão
     if "sumario" in plan:
@@ -347,7 +347,7 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
         rep.toc()
     if "definologia" in plan:
         block("Definologia Conscienciológica")
-        _render_definologia(rep, res, _display_term(snapshot))
+        render_definologia(rep, res, display_term(snapshot))
     if "panorama" in plan:
         block("Estatística das Fontes", new_page=False)
         # o que a Busca léxica rende em cada obra e quantos itens dela entram aqui; a EC e o LO pela vitrine, à parte
@@ -355,7 +355,7 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
                   ((ec, ec_n, ec_lex), (DAC, dac_n, DAC in picked), (LO, lo_n, lo_lex)) if on}
         listed.update({sid: int(sources[sid].get("total") or 0) for sid, on in ((ec, bool(verbetes)), (LO, bool(pensatas)))
                        if on and sid in sources})
-        _render_panorama(rep, res, listed)
+        render_panorama(rep, res, listed)
         if verbetes:
             n_v = min(ec_n, len({norm(v.get("title") or "") for v in verbetes}))
             rep.list_item("Verbetes Sugeridos", f": {n_v} listados")
@@ -410,8 +410,8 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
     # as demais seções marcadas na aba, na ordem dela, cada bloco do caderno em Heading 2
     extra = [sid for sid in plan if sid not in OWN and not sid.startswith("lex:") and sid in (items or {})]
     if extra and items:
-        also_sources, lexexp_items = _lexexp_map(res, settings, extra, counts or {})
-        ctx = {"snapshot": snapshot, "res": res, "term": _display_term(snapshot), "folder": Path(out_path).parent,
+        also_sources, lexexp_items = lexexp_map(res, settings, extra, counts or {})
+        ctx = {"snapshot": snapshot, "res": res, "term": display_term(snapshot), "folder": Path(out_path).parent,
                "sources": sources, "lex_items": {}, "also_sources": also_sources, "lexexp_items": lexexp_items,
                "modules": res.get("modules") or {}, "counts": counts or {}}
         h3 = _style(rep, "Heading 3")
@@ -426,7 +426,7 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
         current = None
         for sid in extra:
             it = items[sid]
-            key, title = _block(it)
+            key, title = docx_block(it)
             if key != current:
                 block(BLOCK_TITLES.get(it["tab"], title))
                 current = key

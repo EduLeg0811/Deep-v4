@@ -52,7 +52,7 @@ def lookup(term: str, source_ids: list[str] | None = None) -> dict[str, Any]:
     scope = list(source_ids or [])
     docs, hidden = entry["docs"], 0
     if scope:
-        counts = _corpus().scoped_counts([head] + [f["form"] for fs in groups.values() for f in fs], scope)
+        counts = corpus_stats().scoped_counts([head] + [f["form"] for fs in groups.values() for f in fs], scope)
         docs = counts.get(head, 0)
         for k, fs in groups.items():
             kept = [{**f, "docs": counts.get(f["form"], 0)} for f in fs]
@@ -69,7 +69,7 @@ def lookup(term: str, source_ids: list[str] | None = None) -> dict[str, Any]:
 _stats = None
 
 
-def _corpus():
+def corpus_stats():
     global _stats
     if _stats is None:
         from .corpus_stats import CorpusStats
@@ -89,7 +89,7 @@ def related_for(head: str, source_ids: list[str] | None = None,
     th = current()
     scope = list(source_ids or [])
     forms = [f for f, _ in active_forms({"concepts": [expand_concept(head, th)]})]
-    stats = _corpus()
+    stats = corpus_stats()
     fetched = (lambda f: on_progress(FETCH_SHARE * f)) if on_progress else None
     scanned = (lambda f: on_progress(FETCH_SHARE + (1 - FETCH_SHARE) * f)) if on_progress else None
     if hasattr(stats, "matching_texts_with_total"):
@@ -215,7 +215,7 @@ def _scope_concept(c: dict[str, Any], scope: list[str]) -> None:
     """Recontagem do conceito nas obras dadas: formas sem ocorrência nelas somem e as contagens passam a valer
     só para essas obras (a estrutura do tesauro, de que forma é de que tipo, segue sendo a do corpus inteiro)."""
     layers = [l for l in c["layers"] if l["kind"] != "related"]  # as relacionadas já vêm contadas nas obras
-    counts = _corpus().scoped_counts(sorted({f["form"] for l in layers for f in l["forms"]}), scope)
+    counts = corpus_stats().scoped_counts(sorted({f["form"] for l in layers for f in l["forms"]}), scope)
     # o próprio termo (1ª forma exata) antes de reordenar: a reordenação pode pôr outra grafia na frente
     head = next((l["forms"][0]["form"] for l in layers if l["kind"] == "exact" and l["forms"]), None)
     c["inScope"] = counts.get(head, 0) if head else 0

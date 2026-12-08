@@ -14,7 +14,7 @@ from . import bases, cards as cards_mod, corpus_sense, family, neology
 from . import corpus_gate, mainserver as ms
 from .encyclopedia import ec_index
 from .run_common import definologia_entry, log, thesaurus_funnel_forms
-from .steps import _cache_mode, _checked, card_model
+from .steps import cache_mode, checked_citations, card_model
 from .textutil import is_inflection, norm
 from .handoff import MOSTRADOS, NUMERADA
 
@@ -231,9 +231,9 @@ class NeologySteps:
         with ms.ContextPool(max_workers=2, thread_name_prefix="neo-ia") as ex:
             et_f = ex.submit(neology.etymology_card, term, data, [d for d in defs if d.get("cid")] or defs, verbete,
                              model=model, effort=effort, trace=self.tagged("neologia", "neo:etimologia"),
-                             cache=_cache_mode(st), checked=lambda text: _checked(text, bank))
+                             cache=cache_mode(st), checked=lambda text: checked_citations(text, bank))
             gl_f = ex.submit(neology.glosses, term, data, defs, texts, model=model, effort=effort,
-                             trace=self.tagged("neologia", "neo:glosas"), cache=_cache_mode(st))
+                             trace=self.tagged("neologia", "neo:glosas"), cache=cache_mode(st))
             data["etymology"] = et_f.result()
             try:
                 neology.apply_glosses(data, gl_f.result(), forms)

@@ -5,7 +5,7 @@ COUNTS = {"personalidade antigargalo": (6, 12), "antigargalo": (7, 15), "gargalo
 
 
 def _fake(monkeypatch, answers, calls):
-    monkeypatch.setattr(speller, "_counts", lambda forms, sources: {f: COUNTS.get(f.lower().replace("ô", "o"), (0, 0)) for f in forms})
+    monkeypatch.setattr(speller, "form_counts", lambda forms, sources: {f: COUNTS.get(f.lower().replace("ô", "o"), (0, 0)) for f in forms})
     monkeypatch.setattr(speller, "_head_spelling", lambda f: f)
     monkeypatch.setattr(speller, "_ai_equivalents", lambda raw, m, effort="low": calls.append(m) or [{"term": t, "reason": ""} for t in answers.get(m, [])])
 

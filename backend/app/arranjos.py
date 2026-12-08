@@ -156,7 +156,7 @@ def _completa_foco(text: str, cited: list[str], items: list[tuple[str, list[str]
 def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, Any], *,
             texts: dict[str, str] | None = None, principal: bool = True) -> dict[str, Any] | None:
     """A síntese de um card (None se os blocos dele não têm item). Só cita [T#] dos itens do card."""
-    from .steps import _cache_mode
+    from .steps import cache_mode
 
     if texts is not None:
         blocos = {b: {**value, "itens": [it for it in value.get("itens") or []
@@ -193,7 +193,7 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
         parts.insert(1, "## Evidência a priorizar se responder à consulta\n" + "\n".join(text for text, _ in focus_items))
     cache_key = f"sintese:{VERSAO}:{norm(term)[:36]}"[:64]
     raw = ms.llm(system, "\n\n".join(parts), model=SINTESE_MODEL, effort="low", verbosity="medium", rag=False,
-                 trace=trace, cache=_cache_mode(st), prompt_cache_key=cache_key)
+                 trace=trace, cache=cache_mode(st), prompt_cache_key=cache_key)
     text, cited, removed = verify(str(raw or "").strip(), valid)
     support = {}
     if cited and texts is not None:
@@ -213,7 +213,7 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
                              "restaurando os sujeitos e a fluidez. Preserve cada afirmação aprovada. "
                              "Não acrescente fatos e não recupere afirmações ausentes.",
                              approved, model=SINTESE_MODEL, effort="low", verbosity="medium", rag=False,
-                             trace=trace, cache=_cache_mode(st), prompt_cache_key=cache_key)
+                             trace=trace, cache=cache_mode(st), prompt_cache_key=cache_key)
             except Exception:  # noqa: BLE001 — uma revisão editorial indisponível omite só a síntese
                 ms.check_cancelled()
                 log.warning("Reescrita da síntese de %s indisponível", term, exc_info=True)
@@ -397,14 +397,14 @@ def _gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
         pending = [b for b in ids if b not in classified]
         if pending:
             from .blocos_run import run_ficha
-            from .steps import _cache_mode
+            from .steps import cache_mode
 
             by_id = {c["id"]: c for c in canon if c.get("id")}
             candidates = [{"source": c.get("source"), "title": c.get("title"), "n": row["n"],
                            "text": texts[c["id"]], "_ref": row}
                           for row in rows if (c := by_id.get(row.get("T"))) and texts.get(c["id"])]
             extra = run_ficha(term, sense, candidates, [b for b in pending if b not in bloco.RELACIONAIS],
-                              [b for b in pending if b in bloco.RELACIONAIS], lenses, cache=_cache_mode(st))
+                              [b for b in pending if b in bloco.RELACIONAIS], lenses, cache=cache_mode(st))
             by_number = {row["n"]: row for row in extra["trechos"]}
             for row in rows:
                 new = by_number.get(row["n"], {})

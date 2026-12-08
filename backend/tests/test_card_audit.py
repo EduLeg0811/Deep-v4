@@ -29,9 +29,9 @@ def test_chamada_leva_o_conceito_e_o_pedido():
 
 
 def test_uso_por_card():
-    from app.steps import _by_card
+    from app.usage import by_card
 
-    got = _by_card([_call(step="secao:analogias", part="A"), _call(step="secao:analogias", part="A", ms=3000,
+    got = by_card([_call(step="secao:analogias", part="A"), _call(step="secao:analogias", part="A", ms=3000,
                                                                      effort="medium", cached=True),
                     _call(step="relacao")])
     a = got["A|secao:analogias"]

@@ -11,16 +11,6 @@ from typing import Any
 from . import corpus_gate, mainserver as ms
 from .citations import CitationBank
 from .config import DEFAULTS, effort_for, role_model
-from .usage import (  # noqa: F401
-    PROMPTS_VERSION,
-    USAGE_KEYS,
-    _by_card,
-    _llm_summary,
-    _safe_filename,
-    _tally,
-    _usage_totals,
-    add_graph_usage,
-)
 from .prompts_cards import JSON_CARDS, MODULES, module_task, module_user, task_text
 from . import clusters, funnel
 from .textutil import contains_term, is_boolean, norm, plain, trim_list_paragraph
@@ -106,7 +96,7 @@ def or_forms(q: str, forms: list[str]) -> str:
     return f'"{q}" | {extra}' if " " in q else f"{q} | {extra}"
 
 
-def _with_rag(sem: dict[str, Any], items: dict[str, Any]) -> dict[str, Any]:
+def with_rag(sem: dict[str, Any], items: dict[str, Any]) -> dict[str, Any]:
     """Trechos semânticos + a consulta expandida pela IA (cópia: o grafo lê em paralelo). Sem o `pool` (os aprovados
     que vão à base canônica): o resultado guarda só a lista exibida e a reserva."""
     rc = sem.get("ragContext") or {}
@@ -114,7 +104,7 @@ def _with_rag(sem: dict[str, Any], items: dict[str, Any]) -> dict[str, Any]:
     return {**{k: v for k, v in items.items() if k != "pool"}, "ragContext": rag}
 
 
-def _semantic_as_sources(sem_result: dict[str, Any]) -> list[dict[str, Any]]:
+def semantic_as_sources(sem_result: dict[str, Any]) -> list[dict[str, Any]]:
     """Trechos semânticos no formato das obras léxicas, para o dossiê quando não há busca léxica."""
     by_src: dict[str, dict[str, Any]] = {}
     for rank, it in enumerate(sem_result.get("items") or [], start=1):
@@ -134,7 +124,7 @@ def _capitalize_items(text: str) -> str:
     return re.sub(r"^(\s*\**\s*\d{1,2}[.)]\s*\**\s*)(.*)$", fix, text, flags=re.M)
 
 
-def _pretty_label(label: str) -> str:
+def pretty_label(label: str) -> str:
     fixes = {
         "Dicionario de Argumentos da Conscienciologia": "Dicionário de Argumentos da Conscienciologia",
         "Enciclopedia da Conscienciologia": "Enciclopédia da Conscienciologia",
@@ -159,7 +149,7 @@ def _meta(md: dict[str, Any]) -> list[dict[str, str]]:
     return out
 
 
-def _lexical_item(row: dict[str, Any], rank: int, pats) -> dict[str, Any]:
+def lexical_item(row: dict[str, Any], rank: int, pats) -> dict[str, Any]:
     md = row.get("metadata") or {}
     full = str(row.get("text") or md.get("text") or "")
     text, trimmed = trim_list_paragraph(full, pats)
@@ -202,7 +192,7 @@ def _definologia_titles(term: str) -> list[str]:
     return titles
 
 
-def _find_definologia(term: str, query: str, ec: str = "ec") -> dict[str, Any] | None:
+def find_definologia(term: str, query: str, ec: str = "ec") -> dict[str, Any] | None:
     """O verbete homônimo do termo (ou de uma expansão dele) na divisão `ec` da Enciclopédia."""
     for title in _definologia_titles(term):
         found = _find_definologia_title(title, query if title == term else title, ec)
@@ -260,7 +250,7 @@ def pair_verbetes(parts: list[str], ec: str = "ec") -> list[dict[str, Any]]:
     uma palavra só (a busca E não o acha por «recin*»)."""
     from itertools import permutations
 
-    from .compound import _piece
+    from .compound import piece
     from .thesaurus.text import is_stopword
 
     stems = [_title_stem(w) for p in parts for w in re.findall(r"[^\W\d_]+", p)
@@ -269,7 +259,7 @@ def pair_verbetes(parts: list[str], ec: str = "ec") -> list[dict[str, Any]]:
         return []
     rows: list[dict[str, Any]] = []
     try:
-        rows += corpus_gate.conteudo.boolean_search(" & ".join(_piece(p, prefix=True) for p in parts), ec, 200).get("results") or []
+        rows += corpus_gate.conteudo.boolean_search(" & ".join(piece(p, prefix=True) for p in parts), ec, 200).get("results") or []
         for seq in permutations(parts) if len(parts) <= 3 else [parts]:
             rows += corpus_gate.conteudo.occurrences("-".join(seq), ec, 20, "bm25").get("results") or []
     except ms.SERVICE_ERRORS:
@@ -285,7 +275,7 @@ def pair_verbetes(parts: list[str], ec: str = "ec") -> list[dict[str, Any]]:
     return out[:PAIR_MAX]
 
 
-def _multi_query(parts: list[str], st: dict[str, Any], mode: str) -> tuple[str, list[str]]:
+def multi_query(parts: list[str], st: dict[str, Any], mode: str) -> tuple[str, list[str]]:
     """Consulta léxica de uma pergunta com vários conceitos: cada conceito entra como o seu próprio termo
     (o «e» da frase não faz parte de nenhum). `each`: qualquer um deles (OU); `relation`: todos no mesmo parágrafo (E)."""
     pieces, forms = [], []
@@ -296,7 +286,7 @@ def _multi_query(parts: list[str], st: dict[str, Any], mode: str) -> tuple[str, 
     return (" & " if mode == "relation" else " | ").join(pieces), forms
 
 
-def _cache_mode(st: dict[str, Any]) -> str:
+def cache_mode(st: dict[str, Any]) -> str:
     """Respostas do LLM guardadas: com o cache desligado nos Ajustes, a pesquisa pede tudo de novo
     (e renova o que está guardado)."""
     return "use" if st.get("llmCache", DEFAULTS["llmCache"]) else "refresh"
@@ -330,7 +320,7 @@ def comp_items(st: dict[str, Any]) -> int:
         return int(DEFAULTS["compItems"])
 
 
-def _module_payload(key: str, term: str, st: dict[str, Any], llm_trace: list[dict[str, Any]], *, canon: str = "",
+def module_payload(key: str, term: str, st: dict[str, Any], llm_trace: list[dict[str, Any]], *, canon: str = "",
                     sense: str = "", extra: str = "", focus: list[str] | None = None, bank: CitationBank | None = None,
                     no_evidence: bool = False) -> dict[str, Any]:
     """Uma seção (abas Compreensão, Interrelações e Terminologia). As que falam do conceito (spec["cite"]) leem a base canônica (`canon`, a instrução
@@ -354,7 +344,7 @@ def _module_payload(key: str, term: str, st: dict[str, Any], llm_trace: list[dic
             system, user = task_text(key, key in JSON_CARDS), module_user(key, term, extra)
         jc = JSON_CARDS.get(key)
         content = ms.llm(system, user, model=model, effort=effort, verbosity="medium", rag=False, trace=llm_trace,
-                         cache=_cache_mode(st), **({"response_schema": jc["schema"]} if jc else {}))
+                         cache=cache_mode(st), **({"response_schema": jc["schema"]} if jc else {}))
         meta: dict[str, Any] = {}
         if jc:  # saída estruturada: o código monta o Markdown no formato do card
             data = json.loads(content)
@@ -362,7 +352,7 @@ def _module_payload(key: str, term: str, st: dict[str, Any], llm_trace: list[dic
             meta = jc["meta"](data) if "meta" in jc else {}
         elif key in ("sinonimia", "sinonimologia"):
             content = _capitalize_items(content)
-        content, cites = _checked(content, bank if concept else None)
+        content, cites = checked_citations(content, bank if concept else None)
         return {"label": spec["label"], "content": content, "error": None, "ms": round((time.perf_counter() - t0) * 1000),
                 **({"focus": focus} if concept and focus else {}), **cites, **meta,
                 # ADR 0004, fase 4a: o JSON vira bloco (bloco.capture o tira do payload antes da tela)
@@ -436,7 +426,7 @@ def equivalents_line(term: str, candidates: list[str] | tuple[str, ...] = ()) ->
             "não entram): " + "; ".join(eq)) if eq else ""
 
 
-def _checked(text: str, bank: CitationBank | None) -> tuple[str, dict[str, Any]]:
+def checked_citations(text: str, bank: CitationBank | None) -> tuple[str, dict[str, Any]]:
     """Texto com as citações conferidas e o registro (números citados, quantos saíram)."""
     if bank is None or not text:
         return text, {}
@@ -447,7 +437,7 @@ def _checked(text: str, bank: CitationBank | None) -> tuple[str, dict[str, Any]]
                  **({"citationsWeak": weak} if weak else {})}
 
 
-def _semantic_items(sem, lex_sources, pats, m_total: int, label_by_index, rate_input: str = "",
+def semantic_items(sem, lex_sources, pats, m_total: int, label_by_index, rate_input: str = "",
                     term: str = "", warn=lambda _msg: None, min_relevance: float = SEMANTIC_MIN,
                     cand_factor: int = 2, pool_max: int = 0) -> dict[str, Any]:
     """Os trechos semânticos aprovados pela nota da IA: `items` (os `m_total` exibidos), `more` (a reserva do
@@ -478,7 +468,7 @@ def _semantic_items(sem, lex_sources, pats, m_total: int, label_by_index, rate_i
             break
         out.append({
             "indexId": idx,
-            "source": _pretty_label(label_by_index.get(idx, m.get("index_label") or idx.upper())),
+            "source": pretty_label(label_by_index.get(idx, m.get("index_label") or idx.upper())),
             "row": int(num) if num is not None and str(num).isdigit() else None,
             "title": str(md.get("title") or ""),
             "text": text,

@@ -25,7 +25,7 @@ import re
 from typing import Any
 
 from . import corpus_gate, mainserver as ms
-from .associations import _key
+from .associations import inflection_key
 from .textutil import norm, plain
 
 log = logging.getLogger("deepresearch.synonyms")
@@ -85,7 +85,7 @@ def _stage1(labels: list[str], targets: list[str] | None = None) -> set[tuple[st
 def _is_derivation(a: str, b: str) -> bool:
     """Um termo contém o outro inteiro (autoproéxis ⊃ proéxis, evoluciólogo extrafísico ⊃ evoluciólogo):
     é derivação ou especificação, nunca sinônimo. Plural e caixa já foram tratados pelo agrupamento."""
-    fa, fb = _key(norm(a)), _key(norm(b))
+    fa, fb = inflection_key(norm(a)), inflection_key(norm(b))
     return fa != fb and (fa in fb or fb in fa)
 
 
@@ -213,20 +213,20 @@ def find_synonyms(labels: list[str], *, root: str | None = None, weight: dict[st
     # quem for derivação de outro membro do grupo sai dele e fica sozinho
     for gid, members in list(groups.items()):
         derived = [m for m in members if any(_is_derivation(m, o) for o in members if o != m)
-                   and any(_key(norm(o)) in _key(norm(m)) for o in members if o != m)]
+                   and any(inflection_key(norm(o)) in inflection_key(norm(m)) for o in members if o != m)]
         if derived:
             groups[gid] = [m for m in members if m not in derived]
             for m in derived:
                 groups[f"solo:{m}"] = [m]
 
     w = weight or {}
-    rk = _key(norm(root)) if root else None
+    rk = inflection_key(norm(root)) if root else None
     canonical, aliases = {}, {}
     for members in groups.values():
         if len(members) == 1:
             canonical[members[0]] = members[0]
             continue
-        rooted = [m for m in members if rk and _key(norm(m)) == rk]
+        rooted = [m for m in members if rk and inflection_key(norm(m)) == rk]
         head = rooted[0] if rooted else max(members, key=lambda m: (w.get(m, 0), -len(m)))
         for m in members:
             canonical[m] = head

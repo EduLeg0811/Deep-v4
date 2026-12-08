@@ -27,8 +27,8 @@ from lxml import html
 from . import evidence, mainserver as ms
 from .citations import CITE_RE, CitationBank, ids_in, normalize_cite_punctuation, prompt_ids, verify
 from .config import DEFAULTS, role_model
-from .prompts_common import _TEXT, _items, focus_line
-from .steps import NO_EVIDENCE_NOTE, _cache_mode
+from .prompts_common import TEXT, schema_items, focus_line
+from .steps import NO_EVIDENCE_NOTE, cache_mode
 
 log = logging.getLogger("deepresearch.interdisciplinar")
 
@@ -149,12 +149,12 @@ MAP_SCHEMA: dict[str, Any] = {
 }
 
 AREA_FIELDS = ("conceitos_analogos", "convergencias", "divergencias", "pontes")
-AREA_CLAIMS = _items({
+AREA_CLAIMS = schema_items({
     "campo": {"type": "string", "enum": list(AREA_FIELDS)},
-    "texto": _TEXT,
-    "fonte": _TEXT,
-    "excerto_fonte": _TEXT,
-    "fontes_corpus": {"type": "array", "items": _TEXT},
+    "texto": TEXT,
+    "fonte": TEXT,
+    "excerto_fonte": TEXT,
+    "fontes_corpus": {"type": "array", "items": TEXT},
 })
 
 AREA_SCHEMA: dict[str, Any] = {
@@ -479,7 +479,7 @@ def run(
     if not use_web:
         return {"label": label, "content": "", "note": "A busca externa está desativada nos Ajustes.",
                 "interAreas": [], "webSearch": False, "error": None, "ms": 0}
-    cache = _cache_mode(st)
+    cache = cache_mode(st)
     mark = {
         k: v for k, v in (thematic_meta or {}).items()
         if k in ("thematic", "focus", "thematicWeak", "widened")

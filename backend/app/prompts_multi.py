@@ -5,9 +5,9 @@ import re
 from typing import Any, Callable
 
 from . import citations
-from .prompts_common import _TEXT, _cap, _items, _obj
+from .prompts_common import TEXT, cap_first, schema_items, schema_obj
 
-_AFIRMACOES = _items({"texto": _TEXT, "fontes": {"type": "array", "items": _TEXT}})
+_AFIRMACOES = schema_items({"texto": TEXT, "fontes": {"type": "array", "items": TEXT}})
 
 # ---------------------------------------------------------------------------
 # Consulta com mais de um conceito («Paradireito e Cosmoética»): a relação entre eles
@@ -38,21 +38,21 @@ O sistema formata os títulos. Use títulos descritivos e não os repita no camp
 Regras: português culto; sem preâmbulos; sem marcadores 【...】; não invente obras, citações nem números."""
 
 # A relação sai em JSON e o código a grava em blocos (o formato da Compreensão: result.relation.blocos)
-_SINTESE_ITEM = _items({"sintese": _TEXT, "texto": _TEXT})
+_SINTESE_ITEM = schema_items({"sintese": TEXT, "texto": TEXT})
 RELACAO_SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False,
     "required": ["definologia", "estado", "natureza", "contatos", "distincoes", "estudo", "respostas"],
     "properties": {
         "estado": {"type": "string", "enum": ["documentada", "inferida", "insuficiente"]},
         "definologia": {"type": "object", "additionalProperties": False, "required": ["relacao", "nomes", "conceitos"],
-                        "properties": {"relacao": _TEXT, "nomes": _TEXT,
-                                       "conceitos": _items({"conceito": _TEXT, "texto": _TEXT})}},
+                        "properties": {"relacao": TEXT, "nomes": TEXT,
+                                       "conceitos": schema_items({"conceito": TEXT, "texto": TEXT})}},
         "natureza": {"type": "object", "additionalProperties": False, "required": ["sintese", "texto"],
-                     "properties": {"sintese": _TEXT, "texto": _TEXT}},
+                     "properties": {"sintese": TEXT, "texto": TEXT}},
         "contatos": _SINTESE_ITEM,
-        "distincoes": _items({"conceito": _TEXT, "texto": _TEXT}),
+        "distincoes": schema_items({"conceito": TEXT, "texto": TEXT}),
         "estudo": _SINTESE_ITEM,
-        "respostas": _items({"id": _TEXT, "afirmacoes": _AFIRMACOES}),
+        "respostas": schema_items({"id": TEXT, "afirmacoes": _AFIRMACOES}),
     },
 }
 
@@ -76,7 +76,7 @@ def relacao_blocos(data: dict[str, Any], check: Callable[[str], str] = lambda s:
         itens = []
         scope = bases.get(bid, []) if bases is not None else base
         for it in [raw] if isinstance(raw, dict) else raw:
-            titulo = _cap(str(it.get(campo) or "").strip().strip("*"))
+            titulo = cap_first(str(it.get(campo) or "").strip().strip("*"))
             texto = check(str(it.get("texto") or "").strip())
             texto, refs, _ = citations.verify(texto, citations.ids_in(texto) if scope is None else set(scope))
             if texto and refs:
@@ -104,12 +104,12 @@ def relacao_definition(data: dict[str, Any]) -> dict[str, Any] | None:
     frase, com as citações dela: o que vem depois é comentário, e a natureza da relação já o traz), os nomes que o
     corpus dá à relação e a definição de cada conceito."""
     d = data.get("definologia") or {}
-    rel = _first_sentence(str(d.get("relacao") or "").strip())
+    rel = first_sentence(str(d.get("relacao") or "").strip())
     names = str(d.get("nomes") or "").strip()
-    parts = [{"term": str(it.get("conceito") or "").strip().strip("*"), "text": _cap(str(it.get("texto") or "").strip())}
+    parts = [{"term": str(it.get("conceito") or "").strip().strip("*"), "text": cap_first(str(it.get("texto") or "").strip())}
              for it in d.get("conceitos") or []]
     parts = [p for p in parts if p["term"] and p["text"]]
-    return {"text": _cap(rel), "parts": parts, **({"names": _cap(names)} if names else {})} if rel or parts else None
+    return {"text": cap_first(rel), "parts": parts, **({"names": cap_first(names)} if names else {})} if rel or parts else None
 
 
 _SENTENCE_END = re.compile(r"(?<=[.!?»])(\s*\[T\d+(?:,\s*T\d+)*\])?\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÀÇ*«])")
@@ -118,7 +118,7 @@ _SENTENCE_END = re.compile(r"(?<=[.!?»])(\s*\[T\d+(?:,\s*T\d+)*\])?\s+(?=[A-ZÁ
 _ABBREV = {"cf", "p", "pp", "ex", "n", "nº", "v", "vol", "cap", "etc", "sr", "sra", "dr", "dra", "prof", "obs"}
 
 
-def _first_sentence(text: str) -> str:
+def first_sentence(text: str) -> str:
     """A primeira frase do texto, com as citações [T#] que a fecham (o ponto de «cf.», «p.» não fecha a frase)."""
     for m in _SENTENCE_END.finditer(text):
         word = re.split(r"[\s(*«]", text[:m.start()].rstrip(".!?»*"))[-1].lower()
@@ -147,9 +147,9 @@ Campos da resposta (JSON), na ordem de leitura:
 
 Regras: português culto; sem preâmbulos; sem marcadores 【...】; não invente obras, citações nem números."""
 
-FOCO_SCHEMA: dict[str, Any] = _obj({
+FOCO_SCHEMA: dict[str, Any] = schema_obj({
     "sintese": _AFIRMACOES,
-    "respostas": _items({"id": _TEXT, "afirmacoes": _AFIRMACOES}),
+    "respostas": schema_items({"id": TEXT, "afirmacoes": _AFIRMACOES}),
 })
 
 

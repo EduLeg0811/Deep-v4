@@ -8,15 +8,15 @@ from .cards import MODULOS as _MODULOS
 from .prompts_common import (
     CITE_REMINDER,
     CITE_REMINDER_JSON,
-    _TEXT,
-    _bold_line,
-    _cap,
-    _items,
-    _lower_start,
-    _norm_word,
-    _num,
-    _obj,
-    _sentence,
+    TEXT,
+    bold_line,
+    cap_first,
+    schema_items,
+    lower_start,
+    norm_word,
+    num_label,
+    schema_obj,
+    sentence,
     focus_line,
     with_bridge,
     with_context,
@@ -229,7 +229,7 @@ INTERDISCIPLINARY_MAX = 10
 def _especialidades_md(data: dict[str, Any]) -> str:
     lines = []
     for it in (data.get("areas") or [])[:INTERDISCIPLINARY_MAX]:
-        area, expl = str(it.get("area") or "").strip().rstrip(":"), _sentence(it.get("explicacao"))
+        area, expl = str(it.get("area") or "").strip().rstrip(":"), sentence(it.get("explicacao"))
         if not area or not expl:
             continue
         eq = str(it.get("equivalente") or "").strip().strip("()").strip()
@@ -237,7 +237,7 @@ def _especialidades_md(data: dict[str, Any]) -> str:
             area = f"{area} ({eq})"
         autor, obra = str(it.get("autor") or "").strip(), str(it.get("obra") or "").strip().strip("*_").strip()
         ex = f" **Exemplo:** {autor} - *{obra}*." if autor and obra else ""
-        lines.append(f"{_num(len(lines) + 1)}**{_cap(area)}:** {_lower_start(expl)}.{ex}")
+        lines.append(f"{num_label(len(lines) + 1)}**{cap_first(area)}:** {lower_start(expl)}.{ex}")
     return "\n".join(lines)
 
 
@@ -251,7 +251,7 @@ def _traducao_md(data: dict[str, Any]) -> str:
         tr = str(v.get("transliteracao") or "").strip().strip("()")
         if key in _SCRIPT_LANGS and tr and tr != text and f"({tr})" not in text and tr.lower() not in text.lower():
             text += f" ({tr})"
-        lines.append(f"{_num(len(lines) + 1)}**{name}:** {text}")
+        lines.append(f"{num_label(len(lines) + 1)}**{name}:** {text}")
     return "\n".join(lines)
 
 
@@ -259,7 +259,7 @@ def cognatos_focus(term: str, *, query: str = "", plan: dict[str, Any] | None = 
     """Foco da pesquisa para o card Cognatos: evita listar cognatos genéricos ou artificiais fora do eixo estudado."""
     bits: list[str] = []
     q = str(query or "").strip()
-    if q and _norm_word(q) != _norm_word(term):
+    if q and norm_word(q) != norm_word(term):
         bits.append(f"Consulta: «{q}»")
     if isinstance(plan, dict):
         if intent := str(plan.get("intencao") or "").strip():
@@ -284,31 +284,31 @@ def cognatos_focus(term: str, *, query: str = "", plan: dict[str, Any] | None = 
 def _cognatos_md(data: dict[str, Any]) -> str:
     lines = []
     for it in (data.get("cognatos") or [])[:10]:
-        line = _bold_line(it.get("vocabulo"), it.get("nota"), "")
+        line = bold_line(it.get("vocabulo"), it.get("nota"), "")
         if line:
-            lines.append(_num(len(lines) + 1) + line)
+            lines.append(num_label(len(lines) + 1) + line)
     return "\n".join(lines)
 
 
-_TRANSLATION = _obj({"traducao": _TEXT, "transliteracao": _TEXT})
+_TRANSLATION = schema_obj({"traducao": TEXT, "transliteracao": TEXT})
 JSON_CARDS: dict[str, dict[str, Any]] = {
     "especialidades": {
         "fields": """Campos da resposta (JSON):
 "areas": 1 a 10 itens, na ordem pedida {"area": nome da área (a primeira, «Conscienciologia — especialidade»); "equivalente": o nome do conceito na área, ou vazio; "explicacao": explicação substantiva e concisa, sem ponto final; "autor": o autor da obra seminal; "obra": o título da obra, sem aspas nem itálico}
 A "explicacao" começa com letra minúscula (salvo nome próprio ou sigla). Só a da Conscienciologia leva as citações [T#], no fim; as das áreas de fora do corpus ficam sem citação.""",
-        "schema": _obj({"areas": _items({"area": _TEXT, "equivalente": _TEXT, "explicacao": _TEXT, "autor": _TEXT,
-                                         "obra": _TEXT})}),
+        "schema": schema_obj({"areas": schema_items({"area": TEXT, "equivalente": TEXT, "explicacao": TEXT, "autor": TEXT,
+                                         "obra": TEXT})}),
         "render": _especialidades_md,
     },
     "traducao": {
         "fields": """Campos da resposta (JSON): um por idioma (""" + ", ".join(k for k, _ in TRANSLATION_LANGS) + """), cada um {"traducao": a tradução, na escrita da língua (hanzi no chinês; alfabeto grego; devanágari no sânscrito); "transliteracao": no chinês, o pinyin; no grego e no sânscrito, a transliteração; nas demais línguas, vazio}""",
-        "schema": _obj({k: _TRANSLATION for k, _ in TRANSLATION_LANGS}),
+        "schema": schema_obj({k: _TRANSLATION for k, _ in TRANSLATION_LANGS}),
         "render": _traducao_md,
     },
     "cognatos": {
         "fields": """Campos da resposta (JSON):
 "cognatos": até 10 itens (somente cognatos reais e pertinentes ao foco da pesquisa; nunca force nem preencha cota — devolva lista vazia se nenhum passar no filtro) {"vocabulo": o cognato, com letra maiúscula inicial; "nota": nota breve sobre o radical comum e sua pertinência ao foco, começando com letra minúscula}""",
-        "schema": _obj({"cognatos": _items({"vocabulo": _TEXT, "nota": _TEXT})}),
+        "schema": schema_obj({"cognatos": schema_items({"vocabulo": TEXT, "nota": TEXT})}),
         "render": _cognatos_md,
     },
 }

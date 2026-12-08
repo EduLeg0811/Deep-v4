@@ -3,7 +3,7 @@ import threading
 import time
 
 from app import mainserver as ms
-from app import pipeline
+from app import pipeline, usage
 
 
 def _wait(job, timeout=5.0):
@@ -98,6 +98,6 @@ def test_resumo_soma_tokens():
               "inputTokens": 100, "outputTokens": 20},
              {"requested": "m", "model": "m", "effort": "low", "downgraded": False, "cached": True,
               "inputTokens": 0, "outputTokens": 0}]
-    s = pipeline._llm_summary(trace, {"model": "m"})
+    s = usage.llm_summary(trace, {"model": "m"})
     assert (s["calls"], s["cachedCalls"], s["inputTokens"], s["outputTokens"]) == (2, 1, 100, 20)
     assert len(s["promptsVersion"]) == 10

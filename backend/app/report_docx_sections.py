@@ -30,7 +30,7 @@ from .report_docx_base import (
 from .textutil import norm
 
 
-def _graph_section(rep: Report, graph: dict[str, Any], png: Path) -> None:
+def graph_section(rep: Report, graph: dict[str, Any], png: Path) -> None:
     """Imagem do grafo + temas com seus termos e descrições (o título vem de quem chama)."""
     from .graph_image import TONES
 
@@ -75,7 +75,7 @@ def _graph_section(rep: Report, graph: dict[str, Any], png: Path) -> None:
             rep.run(q, "  (" + " · ".join(x for x in stats if x) + ")", size=META, color=GRAY)
 
 
-def _display_term(snapshot: dict[str, Any]) -> str:
+def display_term(snapshot: dict[str, Any]) -> str:
     res = snapshot.get("result") or {}
     defin = res.get("definologia") or {}
     gl = res.get("glossary") or {}
@@ -85,7 +85,7 @@ def _display_term(snapshot: dict[str, Any]) -> str:
     return term[:1].upper() + term[1:]
 
 
-def _module_content(mod: dict[str, Any]) -> str:
+def module_content(mod: dict[str, Any]) -> str:
     if areas := mod.get("interAreas"):
         from .interdisciplinar import render_areas_md
 
@@ -93,7 +93,7 @@ def _module_content(mod: dict[str, Any]) -> str:
     return mod.get("content") or ""
 
 
-def _concept_block(rep: Report, snapshot: dict[str, Any], res: dict[str, Any], term: str) -> None:
+def concept_block(rep: Report, snapshot: dict[str, Any], res: dict[str, Any], term: str) -> None:
     """Um conceito no caderno: definologia, síntese conceitual e Terminologia."""
     rep.heading(f"{term} no Corpus da Conscienciologia", 2)
     rep.blank()
@@ -119,7 +119,7 @@ def _concept_block(rep: Report, snapshot: dict[str, Any], res: dict[str, Any], t
         rep.blank()
         rep.label_value("Fonte", defin.get("fonte") or "Enciclopédia da Conscienciologia")  # depois da definição
     else:
-        _one_definition(rep, res, "Não há verbete homônimo na Enciclopédia da Conscienciologia.", SMALL)
+        one_definition(rep, res, "Não há verbete homônimo na Enciclopédia da Conscienciologia.", SMALL)
     rep.blank(2)
 
     if res.get("aviso"):  # sem evidência no corpus
@@ -140,32 +140,32 @@ def _concept_block(rep: Report, snapshot: dict[str, Any], res: dict[str, Any], t
         rep.blank()
         rep.label_only(COSMO_LABELS[key])
         mod = modules.get(key) or {}
-        if content := _module_content(mod):
+        if content := module_content(mod):
             rep.markdown_block(content)
         elif mod.get("note"):  # seção não redigida por falta de evidência
             p = rep.par()
             rep.run(p, mod["note"], italic=True, size=SMALL, color=GRAY)
-            _render_editorial(rep, mod)
+            render_editorial(rep, mod)
         else:
             p = rep.par()
             rep.run(p, f"(indisponível{': ' + mod['error'] if mod.get('error') else ''})", italic=True, size=SMALL, color=GRAY)
 
 
-def _terms_block(rep: Report, part: dict[str, Any]) -> None:
+def terms_block(rep: Report, part: dict[str, Any]) -> None:
     """Pesquisa só da relação: a Terminologia de um conceito (as seções que leem só a palavra)."""
     term = part["term"][:1].upper() + part["term"][1:]
     rep.heading(f"{term}: Terminologia", 2)
     modules = part.get("modules") or {}
     for key in MODULE_ORDER:
         mod = modules.get(key) or {}
-        if not (content := _module_content(mod)):
+        if not (content := module_content(mod)):
             continue
         rep.blank()
         rep.label_only(COSMO_LABELS[key])
         rep.markdown_block(content)
 
 
-def _shade(cell, fill: str) -> None:
+def shade(cell, fill: str) -> None:
     pr = cell._tc.get_or_add_tcPr()
     sh = OxmlElement("w:shd")
     sh.set(qn("w:val"), "clear")
@@ -174,7 +174,7 @@ def _shade(cell, fill: str) -> None:
     pr.append(sh)
 
 
-def _borders(table, color: str = "D5DAE3") -> None:
+def borders(table, color: str = "D5DAE3") -> None:
     pr = table._tbl.tblPr
     b = OxmlElement("w:tblBorders")
     for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
@@ -187,23 +187,23 @@ def _borders(table, color: str = "D5DAE3") -> None:
     pr.append(b)
 
 
-def _comparison_table(rep: Report, parts: list[str], table: dict[str, Any]) -> None:
+def comparison_table(rep: Report, parts: list[str], table: dict[str, Any]) -> None:
     """Tabela comparativa: critério na 1ª coluna, um conceito por coluna."""
     p = rep.par()
     p.paragraph_format.space_before = Pt(8)
     p.paragraph_format.keep_with_next = True
     rep.run(p, table["titulo"], bold=True, size=SMALL, color=BLUE)
     t = rep.doc.add_table(rows=1, cols=len(parts) + 1)
-    _borders(t)
+    borders(t)
     heads = ["Critério", *parts]
     for i, text in enumerate(heads):
         c = t.rows[0].cells[i]
-        _shade(c, "E8EEF7")
+        shade(c, "E8EEF7")
         cp = c.paragraphs[0]
         rep.run(cp, text[:1].upper() + text[1:], bold=True, size=SMALL)
     for row in table["linhas"]:
         cells = t.add_row().cells
-        _shade(cells[0], "F5F7FA")
+        shade(cells[0], "F5F7FA")
         rep.run(cells[0].paragraphs[0], row["criterio"], bold=True, size=SMALL)
         for i, text in enumerate(row["celulas"]):
             rep.md_runs(cells[i + 1].paragraphs[0], text, size=SMALL)
@@ -212,7 +212,7 @@ def _comparison_table(rep: Report, parts: list[str], table: dict[str, Any]) -> N
     rep.blank()
 
 
-def _relation_block(rep: Report, parts: list[str], relation: dict[str, Any]) -> None:
+def relation_block(rep: Report, parts: list[str], relation: dict[str, Any]) -> None:
     """Consulta com vários conceitos: a relação entre eles, a partir dos parágrafos em que aparecem juntos."""
     rep.heading("Relação entre " + " e ".join(parts), 2)
     rep.blank()
@@ -231,10 +231,10 @@ def _relation_block(rep: Report, parts: list[str], relation: dict[str, Any]) -> 
         rep.blank()
         rep.markdown_block(blocos_markdown(relation["blocos"]))
     for tb in relation.get("tabelas") or []:
-        _comparison_table(rep, parts, tb)
+        comparison_table(rep, parts, tb)
 
 
-def _focus_block(rep: Report, focus: dict[str, Any]) -> None:
+def focus_block(rep: Report, focus: dict[str, Any]) -> None:
     """O card «Foco da pesquisa»: a intenção da consulta e a resposta pelo corpus."""
     rep.heading("Foco da Pesquisa", 2)
     rep.blank()
@@ -259,7 +259,7 @@ def orchestration_lines(orch: dict[str, Any]) -> list[tuple[str, str, str]]:
     return out
 
 
-def _orchestration_block(rep: Report, orch: dict[str, Any]) -> None:
+def orchestration_block(rep: Report, orch: dict[str, Any]) -> None:
     """O card «Como a pesquisa foi organizada»: o que cada aba estudou, e se foi a leitura da IA ou a tabela."""
     rep.heading("Como a Pesquisa foi Organizada", 2)
     rep.blank()
@@ -275,7 +275,7 @@ def _orchestration_block(rep: Report, orch: dict[str, Any]) -> None:
             rep.run(q, why, italic=True, size=SMALL, color=GRAY)
 
 
-def _sem_by_source(res: dict[str, Any]) -> list[tuple[str, int]]:
+def sem_by_source(res: dict[str, Any]) -> list[tuple[str, int]]:
     """Trechos aprovados da busca semântica (a lista e a reserva) por obra, da que tem mais à que tem menos."""
     sem = res.get("semantic") or {}
     by: dict[str, int] = {}
@@ -284,7 +284,7 @@ def _sem_by_source(res: dict[str, Any]) -> list[tuple[str, int]]:
     return sorted(by.items(), key=lambda x: (-x[1], x[0]))
 
 
-def _canon_bases(res: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+def canon_bases(res: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
     """[(conceito, base canônica)]: a da pesquisa ou a de cada conceito e, na relação, a que ela leu."""
     if (res.get("canon") or {}).get("items"):
         return [("", res["canon"])]
@@ -293,7 +293,7 @@ def _canon_bases(res: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
         (p["term"], p["canon"]) for p in res.get("parts") or [] if (p.get("canon") or {}).get("items")]
 
 
-def _assoc_lines(mod: dict[str, Any]) -> list[str]:
+def assoc_lines(mod: dict[str, Any]) -> list[str]:
     """Termos Associados: os itens numerados (os descritos pela IA e, depois, os candidatos seguintes)."""
     lines = [x.strip() for x in f"{mod.get('content') or ''}\n{mod.get('contentMore') or ''}".splitlines()]
     return [x for x in lines if re.match(r"^\**\s*\d", x)]
@@ -320,9 +320,9 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
     def panorama() -> None:  # a Visão geral do app: a estatística das fontes
         if lexical.get("sources") or lexical.get("zeroSources"):
             add("panorama", "Estatística das Fontes", "geral", f"{lexical.get('totalFound', 0)} parágrafos")
-        elif lexical.get("skipped") and _sem_by_source(res):  # só semântica: os trechos dela por obra
+        elif lexical.get("skipped") and sem_by_source(res):  # só semântica: os trechos dela por obra
             add("panorama", "Estatística das Fontes", "geral",
-                f"{sum(n for _l, n in _sem_by_source(res))} trechos da busca semântica")
+                f"{sum(n for _l, n in sem_by_source(res))} trechos da busca semântica")
 
     orch = res.get("orchestration") or {}
     if orch.get("tipo") not in (None, "conceito"):  # o que cada aba estudou, quando a leitura da consulta muda algo
@@ -381,7 +381,7 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
             add("neo:locucoes", "Locuções Conscienciológicas", "neo", f"{neo['locutions']['total']} locuções")
         assoc = modules.get("termos_associados") or {}
         if assoc.get("content"):
-            n = len(_assoc_lines(assoc))
+            n = len(assoc_lines(assoc))
             add("mod:termos_associados", "Termos Associados", "neo", "", (20, n, n))
     blocos_sections(res, add, optional=False)  # 1.6.000: a Compreensão é a dos blocos
     for term, inventory in (res.get("inventarios") or {}).items():
@@ -413,7 +413,7 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
             (n, n, n) if n else None)
     if folder is not None and (folder / "graph.png").is_file() and (folder / "graph.json").is_file():
         add("grafo", "Grafo Relacional", "grafo", "imagem e temas")
-    bases = _canon_bases(res)
+    bases = canon_bases(res)
     if bases:
         add("base", "Canônica", "base", f"{sum(len(b['items']) for _, b in bases)} trechos lidos pelos cards")
     if res.get("llm"):
@@ -448,7 +448,7 @@ def resolve_count(info: dict[str, Any] | None, value: Any) -> int | None:
     return int(info["default"])
 
 
-def _cover(rep: Report, snapshot: dict[str, Any], term: str) -> None:
+def docx_cover(rep: Report, snapshot: dict[str, Any], term: str) -> None:
     """Abertura: o termo, a data do caderno e os dados gerais da pesquisa, em lista."""
     from datetime import datetime
 
@@ -501,7 +501,7 @@ def _cover(rep: Report, snapshot: dict[str, Any], term: str) -> None:
     rep.blank(2)
 
 
-def _render_definologia(rep: Report, res: dict[str, Any], term: str) -> None:
+def render_definologia(rep: Report, res: dict[str, Any], term: str) -> None:
     defin = res.get("definologia")
     if defin:
         for label, key in (("Verbete", "verbete"), ("Especialidade", "especialidade"),
@@ -515,10 +515,10 @@ def _render_definologia(rep: Report, res: dict[str, Any], term: str) -> None:
             rep.blank()
             rep.label_value("Fonte", str(defin["fonte"]))
         return
-    _one_definition(rep, res, f"Não há verbete homônimo de «{term}» na Enciclopédia da Conscienciologia.")
+    one_definition(rep, res, f"Não há verbete homônimo de «{term}» na Enciclopédia da Conscienciologia.")
 
 
-def _one_definition(rep: Report, res: dict[str, Any], no_verbete: str, size: Any = None) -> None:
+def one_definition(rep: Report, res: dict[str, Any], no_verbete: str, size: Any = None) -> None:
     """Sem verbete, uma definição só: a principal do glossário ou, sem ele, o parágrafo do corpus que melhor
     define o termo (sentido pelo corpus)."""
     gl = res.get("glossary") or {}
@@ -543,7 +543,7 @@ def _one_definition(rep: Report, res: dict[str, Any], no_verbete: str, size: Any
     rep.run(rep.par(), where, size=META, color=GRAY)
 
 
-def _render_editorial(rep: Report, mod: dict[str, Any]) -> None:
+def render_editorial(rep: Report, mod: dict[str, Any]) -> None:
     """Card sem base: a interpretação editorial, uma linha em branco abaixo do aviso."""
     if mod.get("editorial"):
         rep.blank()

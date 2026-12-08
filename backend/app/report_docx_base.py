@@ -340,7 +340,7 @@ class Report:
         replace_atomic(tmp, path)
 
 
-def _meta_parts(source: str, title: str, meta: list[dict[str, str]], extra: list[str] | None = None) -> list[str]:
+def meta_parts(source: str, title: str, meta: list[dict[str, str]], extra: list[str] | None = None) -> list[str]:
     parts = [source]
     if title:
         parts.append(re.sub(r"\*+", "", title))

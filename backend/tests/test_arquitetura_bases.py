@@ -72,7 +72,7 @@ CATEGORIES: dict[str, dict[str, set[str]]] = {
     },
 }
 
-# o cliente de contagens do tesauro local (thesaurus.service._corpus): leitura da língua, e a formação da base de
+# o cliente de contagens do tesauro local (thesaurus.service.corpus_stats): leitura da língua, e a formação da base de
 # entrada (as contagens do Panorama) e o total de registros do corpus (metadado, no grafo)
 CORPUS_CLIENT = {"contagens.py", "speller.py", "run_lexical.py", "graph.py", "thesaurus/service.py",
                  "thesaurus/hyphen.py"}
@@ -106,7 +106,7 @@ def _calls() -> tuple[dict[str, dict[str, set[str]]], set[str]]:
             cat = n.func.value
             if (isinstance(cat, ast.Attribute) and isinstance(cat.value, ast.Name) and cat.value.id == "corpus_gate"):
                 found.setdefault(rel, {}).setdefault(cat.attr, set()).add(n.func.attr)
-            if n.func.attr == "_corpus":
+            if n.func.attr == "corpus_stats":
                 client.add(rel)
     return found, client
 
@@ -163,6 +163,7 @@ def test_nenhum_modulo_em_duas_categorias():
 
 def test_o_cliente_de_contagens_so_nos_lugares_previstos():
     _, client = _calls()
+    assert client, "nenhum uso de thesaurus.service.corpus_stats achado: o nome mudou?"
     assert client <= CORPUS_CLIENT, f"contagem no corpus fora de contagens.py: {sorted(client - CORPUS_CLIENT)}"
 
 

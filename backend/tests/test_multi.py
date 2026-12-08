@@ -1,5 +1,5 @@
 """Consulta com vários conceitos («Paradireito e Cosmoética») e a trava contra dossiê sem evidência."""
-from app import pipeline, speller, tabelas
+from app import pipeline, speller, steps, tabelas
 
 
 def test_split_concepts_by_connector():
@@ -23,9 +23,9 @@ def test_multi_only_when_each_part_is_known_and_whole_is_not(monkeypatch):
 
 def test_multi_query_modes():
     st = {}
-    assert pipeline._multi_query(["Paradireito", "Cosmoética"], st, "each")[0] == "Paradireito | Cosmoética"
-    assert pipeline._multi_query(["Paradireito", "Cosmoética"], st, "relation")[0] == "Paradireito & Cosmoética"
-    assert pipeline._multi_query(["projeção consciente", "ev"], st, "each")[0] == '"projeção consciente" | ev'
+    assert steps.multi_query(["Paradireito", "Cosmoética"], st, "each")[0] == "Paradireito | Cosmoética"
+    assert steps.multi_query(["Paradireito", "Cosmoética"], st, "relation")[0] == "Paradireito & Cosmoética"
+    assert steps.multi_query(["projeção consciente", "ev"], st, "each")[0] == '"projeção consciente" | ev'
 
 
 
@@ -62,7 +62,7 @@ def test_comparison_tables_normalised(monkeypatch):
     ]})
     monkeypatch.setattr(pipeline.ms, "llm", lambda *a, **k: raw)
     r = {"parts": [{"term": "A"}, {"term": "B"}], "relation": {"blocos": {"natureza": {"nome": "Natureza da relação", "itens": [{"titulo": "Ligação", "texto": "rel"}]}}}}
-    out = tabelas._comparison_tables(["A", "B"], r, "trechos [T1, T2]", {"model": "m"}, [], bank=_comparison_bank(monkeypatch))
+    out = tabelas.comparison_tables(["A", "B"], r, "trechos [T1, T2]", {"model": "m"}, [], bank=_comparison_bank(monkeypatch))
     assert [t["titulo"] for t in out["tabelas"]] == ["Natureza"]
     assert out["tabelas"][0]["linhas"] == [
         {"criterio": "Campo", "celulas": ["Direito [T1]", "Ética [T2]"]},
@@ -85,7 +85,7 @@ def test_tabelas_com_blocos_lado_a_lado_pelo_codigo_e_comparacao_pela_ia(monkeyp
            "B": {"definologia": {"itens": [{"titulo": "Def", "texto": "B é a reciclagem existencial [T3].",
                                             "citacoes": ["T3"]}]}}}
     r = {"parts": [{"term": "A", "definologia": {"text": "velho A"}}, {"term": "B"}], "relation": {"blocos": {"natureza": {"nome": "Natureza da relação", "itens": [{"titulo": "Ligação", "texto": "rel"}]}}}}
-    out = tabelas._comparison_tables(["A", "B"], r, "trechos", {"model": "m"}, [],
+    out = tabelas.comparison_tables(["A", "B"], r, "trechos", {"model": "m"}, [],
                                       bank=_comparison_bank(monkeypatch), nucleos=nuc)
     lado, comp = out["tabelas"]
     assert lado == {"titulo": "Os conceitos lado a lado", "origem": "blocos", "linhas": [
@@ -116,7 +116,7 @@ def test_tabela_reutiliza_texto_conferido_da_relacao_em_ordem(monkeypatch):
                                           {"term": "A", "text": "A é renovação íntima [T1]."}]},
                 "blocos": {"distincoes": {"itens": [{"titulo": "A", "texto": "A tem natureza íntima [T2]."},
                                                      {"titulo": "B", "texto": "B atua na existência [T3]."}]}}}
-    out = tabelas._comparison_tables(["A", "B"], {"relation": relation}, "", {}, [], bank=bank)
+    out = tabelas.comparison_tables(["A", "B"], {"relation": relation}, "", {}, [], bank=bank)
     assert out["tabelas"][0]["linhas"] == [
         {"criterio": "Definição", "celulas": ["A é renovação íntima [T1].", "B é a reciclagem existencial [T3]."]},
         {"criterio": "Papel distintivo", "celulas": ["A tem natureza íntima [T2].", "B atua na existência [T3]."]},
@@ -124,7 +124,7 @@ def test_tabela_reutiliza_texto_conferido_da_relacao_em_ordem(monkeypatch):
 
 
 def test_relacao_cobre_ids_originais_e_expoe_lacunas(monkeypatch):
-    from app.run_multi import _relacao_verificada
+    from app.relation_helpers import relacao_verificada
 
     def decide(_, questions):
         return [{"name": question["name"], "type": "choice", "probabilities": [
@@ -140,7 +140,7 @@ def test_relacao_cobre_ids_originais_e_expoe_lacunas(monkeypatch):
         {"id": "q3", "afirmacoes": [{"texto": "Outra resposta repetida", "fontes": ["T1"]}]},
         {"id": "q4", "afirmacoes": [{"texto": "Pergunta inventada", "fontes": ["T1"]}]},
     ]}
-    _, blocks, _ = _relacao_verificada(data, ["T1"], set(), {"T1": "A condição inicial pode coexistir com a outra."}, questions)
+    _, blocks, _ = relacao_verificada(data, ["T1"], set(), {"T1": "A condição inicial pode coexistir com a outra."}, questions)
     rows = blocks["perguntas"]["itens"]
     assert [row["titulo"] for row in rows] == list(questions.values())
     assert rows[0]["citacoes"] == ["T1"] and "coexistir" in rows[0]["texto"]
@@ -149,7 +149,7 @@ def test_relacao_cobre_ids_originais_e_expoe_lacunas(monkeypatch):
 
 
 def test_respostas_restringem_as_fontes_e_sinalizam_cobertura_parcial(monkeypatch):
-    from app.run_multi import _relacao_verificada
+    from app.relation_helpers import relacao_verificada
 
     def decide(_, questions):
         return [{"name": q["name"], "type": "predicate", "probability": 0.04}
@@ -162,7 +162,7 @@ def test_respostas_restringem_as_fontes_e_sinalizam_cobertura_parcial(monkeypatc
                                    {"texto": "A taxa é anual.", "fontes": ["T2"]}]},
         {"id": "q2", "afirmacoes": [{"texto": "A taxa é anual.", "fontes": ["T2"]}]},
     ]}
-    _, blocks, _ = _relacao_verificada(
+    _, blocks, _ = relacao_verificada(
         data, [], set(), {"T1": "O evento ocorre em maio.", "T2": "A taxa é anual."},
         {"q1": "Quando e onde ocorre?", "q2": "Qual a periodicidade?"},
         scoped={"q1": {"T1"}, "q2": {"T2"}}, omitted={"q2": ["Taxa extraordinária"]},
@@ -174,7 +174,7 @@ def test_respostas_restringem_as_fontes_e_sinalizam_cobertura_parcial(monkeypatc
 
 
 def test_revisao_da_relacao_completa_sem_trocar_fontes_entre_perguntas(monkeypatch):
-    from app.run_multi import _relacao_verificada
+    from app.relation_helpers import relacao_verificada
 
     def decide(_, questions):
         return [{"name": q["name"], "type": "predicate",
@@ -188,7 +188,7 @@ def test_revisao_da_relacao_completa_sem_trocar_fontes_entre_perguntas(monkeypat
                                             {"texto": "A taxa é anual.", "fontes": ["T3"]}]}]
 
     monkeypatch.setattr(pipeline.ms, "decide", decide)
-    _, blocks, _ = _relacao_verificada(
+    _, blocks, _ = relacao_verificada(
         {"respostas": [{"id": "q1", "afirmacoes": [{"texto": "O evento ocorre em maio.", "fontes": ["T1"]}]}]},
         [], set(), {"T1": "O evento ocorre em maio.", "T2": "O evento ocorre no Recife.", "T3": "A taxa é anual."},
         {"q1": "Quando e onde ocorre o evento?"}, scoped={"q1": {"T1", "T2"}}, review=review,
@@ -199,9 +199,9 @@ def test_revisao_da_relacao_completa_sem_trocar_fontes_entre_perguntas(monkeypat
 
 
 def test_busca_da_pergunta_conserva_grupo_e_qualificadores():
-    from app.run_multi import _question_queries
+    from app.relation_helpers import question_queries
 
-    queries = _question_queries(("Conscin", "Consciex"), "Distinção entre conscin e consciex por dimensão ou lucidez?",
+    queries = question_queries(("Conscin", "Consciex"), "Distinção entre conscin e consciex por dimensão ou lucidez?",
                                 {"Conscin": "(conscin | conscins)", "Consciex": "(consciex)"})
     assert all(q.startswith("(conscin | conscins) & (consciex) & ") for q in queries)
     assert any(q.endswith("dimens* & lucide*") for q in queries[:-1])
@@ -345,7 +345,7 @@ def test_tabelas_leem_blocos_depois_da_conferencia(tmp_path, monkeypatch):
         return {"tabelas": [{"titulo": "Verificado", "linhas": []}], "tabelasMs": 1}
 
     monkeypatch.setattr(conferencia, "rodar", conference)
-    monkeypatch.setattr(run_multi, "_comparison_tables", tables)
+    monkeypatch.setattr(run_multi, "comparison_tables", tables)
     job = _run(tmp_path, monkeypatch, FakeMS(), term="Paradireito e Cosmoética", multiMode="each",
                 comparisonTables=True)
     assert job.status == "done", job.error

@@ -107,7 +107,7 @@ def test_semantica_tem_a_nota_e_o_aspecto_da_lexica(monkeypatch):
     sem = {"groups": [{"matches": [
         {"text": f"Trecho semântico número {i} que fala do conceito com outras palavras e algum contexto.",
          "score": 1 - i / 10, "index_id": "lo", "metadata": {"number": i}} for i in range(6)]}]}
-    got = steps._semantic_items(sem, [], [], 2, {"lo": "LO"}, "entrada", "proéxis", min_relevance=0.4,
+    got = steps.semantic_items(sem, [], [], 2, {"lo": "LO"}, "entrada", "proéxis", min_relevance=0.4,
                                 cand_factor=3, pool_max=10)
     assert asked["q"] == steps.EXPLAIN_Q.format(term="proéxis")
     assert len(got["pool"]) == 6 and all(it["aspects"] == {"definicao": 0.8} for it in got["pool"])

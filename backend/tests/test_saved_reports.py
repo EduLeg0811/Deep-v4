@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from app.associations import _key
+from app.associations import inflection_key
 from app.config import REPORTS_DIR
 from app.textutil import contains_term, norm, term_regexes
 
@@ -36,7 +36,7 @@ def test_grafo_consistente(path):
     names: dict[str, str] = {}
     for n in g["nodes"]:
         for name in [n["label"]] + (n.get("aliases") or []):
-            k = _key(norm(name))
+            k = inflection_key(norm(name))
             assert k not in names or names[k] == n["id"], f"conceito em dois nós: {name} ({names.get(k)}, {n['id']})"
             names[k] = n["id"]
     idset = set(ids)

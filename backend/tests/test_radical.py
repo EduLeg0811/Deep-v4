@@ -117,7 +117,7 @@ def test_nota_das_formas_da_familia_na_base(monkeypatch):
     """1.5.001 (memorial seção 7.23): os cards ficam sabendo que «decantar» é a mesma ideia; a prefixada, da família."""
 
 
-    monkeypatch.setattr(family, "_known_words", lambda: {})
+    monkeypatch.setattr(family, "known_words", lambda: {})
     entries = [{"item": {"form": "decantar", "layer": "familia"}}, {"item": {"form": "decantar", "layer": "familia"}},
                {"item": {"form": "autodecantacao", "layer": "familia"}}, {"item": {"form": "decantação"}},
                {"item": {"form": "depuração", "layer": "sinonimos"}}]
@@ -159,7 +159,7 @@ def test_nota_para_termo_prefixado(monkeypatch):
     })
     family._rev_pref_cache = None
     monkeypatch.setattr(service, "current", lambda: th)
-    monkeypatch.setattr(family, "_known_words", lambda: {})
+    monkeypatch.setattr(family, "known_words", lambda: {})
     entries = [
         {"item": {"form": "autorganizada", "layer": "familia"}},
         {"item": {"form": "organizacao", "layer": "familia"}},

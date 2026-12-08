@@ -4,7 +4,7 @@ import pytest
 from app import mainserver as ms
 from app.config import usage_cost
 from app.research import StepTrace
-from app.steps import _llm_summary, add_graph_usage
+from app.usage import llm_summary, add_graph_usage
 
 
 def _call(model="gpt-6-luna", inp=100, out=10, cached=False):
@@ -22,7 +22,7 @@ def test_step_trace_tags_and_keeps_base():
 def test_summary_by_step_and_model():
     trace = [{**_call(), "step": "dossie"}, {**_call(inp=0, out=0, cached=True), "step": "dossie"},
              {**_call("gpt-6.1-sol", 200, 20), "step": "tabelas"}, _call(inp=1, out=1)]
-    s = _llm_summary(trace, {"model": "gpt-6-luna"})
+    s = llm_summary(trace, {"model": "gpt-6-luna"})
     dossie = s["byStep"]["dossie"]
     assert (dossie["calls"], dossie["cachedCalls"], dossie["inputTokens"], dossie["outputTokens"]) == (2, 1, 100, 10)
     assert s["byStep"]["outros"]["calls"] == 1  # chamada sem etapa (pesquisas antigas, grafo)
@@ -42,7 +42,7 @@ def test_usage_cost_uses_cache_prices():
 def test_decisions_enter_the_cost():
     calls = [{"n": 10, "ms": 900, "openaiMs": 800, "tokens": {"paid": 2, "inputTokens": 1_000_000, "cachedTokens": 0,
                                                               "cacheWriteTokens": 0}}]
-    s = _llm_summary([{**_call(), "step": "dossie"}], {"model": "gpt-6-luna"}, ms.decisions_usage(calls))
+    s = llm_summary([{**_call(), "step": "dossie"}], {"model": "gpt-6-luna"}, ms.decisions_usage(calls))
     assert s["byStep"]["decisoes"]["calls"] == 2  # a cópia do hedging também foi paga
     assert s["byStep"]["decisoes"]["cost"] == pytest.approx(0.10)  # US$ 0,10 por 1M de entrada; saída não é cobrada
     assert s["calls"] == 1  # «Chamadas à IA» segue contando o LLM
@@ -50,7 +50,7 @@ def test_decisions_enter_the_cost():
 
 
 def test_graph_usage_is_added_once():
-    s = _llm_summary([{**_call(), "step": "dossie"}], {"model": "gpt-6-luna"})
+    s = llm_summary([{**_call(), "step": "dossie"}], {"model": "gpt-6-luna"})
     usage = {"trace": [_call(inp=1000, out=100)], "decisions": {"calls": 1, "inputTokens": 5000}}
     add_graph_usage(s, usage)
     add_graph_usage(s, usage)  # grafo refeito: substitui, não soma de novo

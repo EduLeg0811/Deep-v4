@@ -13,11 +13,11 @@ from .associations import associated_terms
 from .config import DEFAULTS, role_model
 from .prompts_cards import MODULES
 from .rerank import sense_input
-from .run_common import (_Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, PENSATAS_POOL, REL_TERMS, REL_WAIT,
+from .run_common import (Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, PENSATAS_POOL, REL_TERMS, REL_WAIT,
                          SEM_POOL_MAX, SEMANTIC_TYPICAL_MS, SHOWCASE_TYPICAL_MS, log)
 from .showcase import score_candidates, selected_thoughts, semantic_entries, suggested_entries
 from .encyclopedia import EC, EC_AUTHORS, EC_WV, ec_index, mode_index
-from .steps import Cancelled, _cache_mode, _semantic_items, _with_rag
+from .steps import Cancelled, cache_mode, semantic_items, with_rag
 from .textutil import norm, plain
 from .handoff import MOSTRADOS, SEMANTICA
 
@@ -219,7 +219,7 @@ class SideSteps:
                 else self.focused(self.sense_ready())
             )
             # só semântica: trechos com o termo literal também valem (na híbrida, a léxica já os trouxe)
-            items = _semantic_items(sem, self.lex_sources if self.dedupe else [], self.pats if self.drop_literal else [],
+            items = semantic_items(sem, self.lex_sources if self.dedupe else [], self.pats if self.drop_literal else [],
                                     self.m_total, self.label_by_index,
                                     rate_input, self.term,
                                     warn=self.warnings.add,
@@ -248,7 +248,7 @@ class SideSteps:
             job.step("semantica", "error", str(exc)[:300])
             return
         durations.record(self.sem_key, 1000 * (time.perf_counter() - self.sem_t0))
-        self.sem_payload = _with_rag(sem, items)
+        self.sem_payload = with_rag(sem, items)
         job.step("semantica", "done", f"{len(self.sem_payload['items'])} trechos inéditos selecionados"
                  + (f" · {self.sem_payload['discardedByAI']} descartados pela IA" if self.sem_payload.get("discardedByAI") else ""))
 
@@ -257,17 +257,17 @@ class SideSteps:
         job, r = self.job, self.r
         try:
             if self.sem_future is None:
-                raise _Skipped
+                raise Skipped
             if self.corpus_only:
                 self.semantic_finished(self.sem_future)
             sem, items = self.sem_future.result()
             # a etapa já foi fechada ao terminar (semantic_finished); aqui só se guarda o resultado
-            r["semantic"] = self.sem_payload or _with_rag(sem, items)
+            r["semantic"] = self.sem_payload or with_rag(sem, items)
             rc = sem.get("ragContext") or {}
             if rc.get("model"):  # chamada de expansão feita dentro do MainServer
                 self.trace.append({"requested": self.st["model"], "model": rc["model"], "step": "semantica",
                                    "effort": rc.get("effort") or self.st.get("effort") or "low", "downgraded": False})
-        except _Skipped:
+        except Skipped:
             r["semantic"] = {"items": [], "skipped": True}
         except Exception as exc:  # noqa: BLE001  (o erro já foi registrado na etapa, ao terminar)
             r["semantic"] = {"items": [], "error": str(exc)}
@@ -337,7 +337,7 @@ class SideSteps:
             semantic: dict[str, Any] = {}
             if self.sem_future is not None:
                 try:
-                    semantic = _with_rag(*self.sem_future.result())
+                    semantic = with_rag(*self.sem_future.result())
                 except Exception:  # noqa: BLE001  (o erro é registrado na coleta da semântica)
                     semantic = {}
             snap = {"term": self.term, "settings": self.st,
@@ -656,7 +656,7 @@ class SideSteps:
                 except Exception:
                     log.exception("Termos Associados: sentido indisponível; segue sem ele")
             res = associated_terms(t, self.selected, [s["indexId"] for s in self.sources], model=model, effort=effort,
-                                   trace=self.tagged("associados"), warn=self.warnings.add, cache=_cache_mode(st),
+                                   trace=self.tagged("associados"), warn=self.warnings.add, cache=cache_mode(st),
                                    found=pool, exclude=shown, extra=extra, sense=sense)
             out = {"label": label, "error": None, "ms": round((time.perf_counter() - t0) * 1000), **res}
             if not out.get("content") and not out.get("note"):  # sem candidatos: o card fecha com o aviso

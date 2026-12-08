@@ -77,7 +77,7 @@ def sense_input(term: str, sense: str = "", parts: list[str] | tuple[str, ...] =
     inteiro (SENSE_CHARS): dividido, 750 caracteres cortavam a Definologia de cada um no meio."""
     head = f"Pesquisa terminológica no corpus da Conscienciologia, considerando todos os autores. Termo pesquisado: «{term}»."
     sense = _SOURCE_LINE.sub("", sense or "")
-    blocks = _concept_blocks(sense, parts)
+    blocks = concept_blocks(sense, parts)
     if blocks:
         text = " ".join(f"{p}: {_cut(plain(b), SENSE_CHARS)}" for p, b in blocks)
     else:
@@ -88,7 +88,7 @@ def sense_input(term: str, sense: str = "", parts: list[str] | tuple[str, ...] =
 _SOURCE_LINE = re.compile(r"^[ \t]*Fonte:.*(?:\n|$)", re.M)  # «Fonte: [T1] autor · obra · …»
 
 
-def _concept_blocks(sense: str, parts: list[str] | tuple[str, ...]) -> list[tuple[str, str]]:
+def concept_blocks(sense: str, parts: list[str] | tuple[str, ...]) -> list[tuple[str, str]]:
     """O sentido de vários conceitos («Conceito: …», um bloco por conceito) em blocos; vazio se não tiver
     o bloco de pelo menos dois deles."""
     if len(parts) < 2:
@@ -140,7 +140,7 @@ def _find_anchor(text: str, term: str) -> int | None:
     return None
 
 
-def _excerpt(text: str, term: str = "") -> str:
+def passage_excerpt(text: str, term: str = "") -> str:
     """Recorte para a Decisions API: preserva até PASSAGE_CHARS; se passar disso e o termo estiver adiante,
     mantém o cabeçalho inicial (ex.: Taxologia., Escala…) + janela centrada na ocorrência do termo."""
     t = plain(text).replace(" | ", " / ").strip()
@@ -174,7 +174,7 @@ def rate_passages(input_text: str, question: str, texts: list[str], *,
     lv = levels or LEVELS
     anchor = term or input_term(input_text)
     questions = [{"type": "score", "name": f"s{i}", "levels": lv,
-                  "instructions": f"{question}\nTrecho: «{_excerpt(t, anchor)}»"} for i, t in enumerate(texts)]
+                  "instructions": f"{question}\nTrecho: «{passage_excerpt(t, anchor)}»"} for i, t in enumerate(texts)]
     try:
         answers = ms.decide(input_text, questions)
     except Exception:  # noqa: BLE001

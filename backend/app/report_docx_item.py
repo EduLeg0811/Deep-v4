@@ -17,32 +17,32 @@ from .report_docx_base import (
     Report,
 )
 from .report_docx_renders import (
-    _render_assoc,
-    _render_canon,
-    _render_cited,
-    _render_entries,
-    _render_module,
-    _render_neo,
-    _render_pair_verbetes,
-    _render_panorama,
-    _render_semantic,
-    _render_source,
-    _render_thesaurus,
-    _render_thoughts,
-    _render_usage,
+    render_assoc,
+    render_canon,
+    render_cited,
+    render_entries,
+    render_module,
+    render_neo,
+    render_pair_verbetes,
+    render_panorama,
+    render_semantic,
+    render_source,
+    render_thesaurus,
+    render_thoughts,
+    render_usage,
 )
 from .report_docx_sections import (
-    _concept_block,
-    _focus_block,
-    _graph_section,
-    _orchestration_block,
-    _relation_block,
-    _render_definologia,
-    _terms_block,
+    concept_block,
+    focus_block,
+    graph_section,
+    orchestration_block,
+    relation_block,
+    render_definologia,
+    terms_block,
 )
 
 
-def _render_inventory(rep: Report, inventory: dict[str, Any], section: str) -> None:
+def render_inventory(rep: Report, inventory: dict[str, Any], section: str) -> None:
     from .corpus_integrity import UNKNOWN_REVISION
 
     state = "Levantamento parcial" if inventory["state"] == "parcial" else "Levantamento concluído"
@@ -97,35 +97,35 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
 
     if sid.startswith("parte:"):
         part = (res.get("parts") or [])[int(sid[6:])]
-        _concept_block(rep, {"term": part["term"], "query": part["term"]}, part, part["term"][:1].upper() + part["term"][1:])
+        concept_block(rep, {"term": part["term"], "query": part["term"]}, part, part["term"][:1].upper() + part["term"][1:])
         return
     if sid.startswith("termos:"):
         part = (res.get("parts") or [])[int(sid[7:])]
-        _terms_block(rep, part)
+        terms_block(rep, part)
         return
     if sid == "relacao":
-        _relation_block(rep, (res.get("multi") or {}).get("parts") or [], res.get("relation") or {})
+        relation_block(rep, (res.get("multi") or {}).get("parts") or [], res.get("relation") or {})
         return
     if sid == "foco":
-        _focus_block(rep, res.get("focus") or {})
+        focus_block(rep, res.get("focus") or {})
         return
     if sid == "orquestracao":
-        _orchestration_block(rep, res.get("orchestration") or {})
+        orchestration_block(rep, res.get("orchestration") or {})
         return
     if it["tab"] not in SOLO_TABS:
         sub(it["label"] + (":" if it["tab"] == "terminologia" else ""))
 
     if sid == "grafo":
-        _graph_section(rep, json.loads((folder / "graph.json").read_text(encoding="utf-8")), folder / "graph.png")
+        graph_section(rep, json.loads((folder / "graph.json").read_text(encoding="utf-8")), folder / "graph.png")
     elif sid in ("definologia", "definologia:cosmo"):
-        _render_definologia(rep, res, term)  # 1.4.224: a Definição nuclear foi para o bloco Dossiê
+        render_definologia(rep, res, term)  # 1.4.224: a Definição nuclear foi para o bloco Dossiê
     elif sid == "aviso":
         p = rep.par()
         rep.run(p, res.get("aviso") or "", italic=True, size=SMALL, color=GRAY)
     elif sid.startswith("neo:"):
-        _render_neo(rep, sid[4:], res.get("neologia") or {})
+        render_neo(rep, sid[4:], res.get("neologia") or {})
     elif sid == "mod:termos_associados":
-        _render_assoc(rep, modules.get("termos_associados") or {}, counts[sid])
+        render_assoc(rep, modules.get("termos_associados") or {}, counts[sid])
     elif sid.startswith("bl:"):
         from .arranjos import markdown
         from .receitas import POR_CARD
@@ -134,30 +134,30 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
         rep.markdown_block(markdown(POR_CARD[cid], (res.get("blocos") or {}).get(bterm) or {},
                                     ((res.get("sinteses") or {}).get(bterm) or {}).get(cid)), size=None)
     elif sid.startswith("inventario:tecnicas@"):
-        _render_inventory(rep, res["inventarios"][sid.split("@", 1)[1]], sid)
+        render_inventory(rep, res["inventarios"][sid.split("@", 1)[1]], sid)
     elif sid.startswith("mod:"):
-        _render_module(rep, modules.get(sid[4:]) or {})
+        render_module(rep, modules.get(sid[4:]) or {})
     elif sid == "panorama":
         listed = {k: len(v) for k, v in lex_items.items()}
         listed.update({k[4:]: n for k, n in counts.items() if k.startswith("lex:") and k[4:] not in listed and n})
-        _render_panorama(rep, res, listed)
+        render_panorama(rep, res, listed)
     elif sid == "rel:verbetes":
-        _render_pair_verbetes(rep, (res.get("relation") or {}).get("pairVerbetes") or [])
+        render_pair_verbetes(rep, (res.get("relation") or {}).get("pairVerbetes") or [])
     elif sid.startswith("lex:"):
-        _render_source(rep, sources[sid[4:]], lex_items[sid[4:]])
+        render_source(rep, sources[sid[4:]], lex_items[sid[4:]])
     elif sid.startswith("lexexp:"):
-        _render_source(rep, c["also_sources"][sid[7:]], c["lexexp_items"][sid[7:]])
+        render_source(rep, c["also_sources"][sid[7:]], c["lexexp_items"][sid[7:]])
     elif sid == "semantica":
-        _render_semantic(rep, res, counts[sid])
+        render_semantic(rep, res, counts[sid])
     elif sid == "citados":
-        _render_cited(rep, res)
+        render_cited(rep, res)
     elif sid == "base":
-        _render_canon(rep, res)
+        render_canon(rep, res)
     elif sid == "verbetes":
-        _render_entries(rep, res, counts[sid])
+        render_entries(rep, res, counts[sid])
     elif sid == "pensatas":
-        _render_thoughts(rep, res, counts[sid])
+        render_thoughts(rep, res, counts[sid])
     elif sid == "thesaurus":
-        _render_thesaurus(rep, res, counts[sid])
+        render_thesaurus(rep, res, counts[sid])
     elif sid == "relatorio":
-        _render_usage(rep, snapshot)
+        render_usage(rep, snapshot)

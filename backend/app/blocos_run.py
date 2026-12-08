@@ -34,7 +34,7 @@ BLOCOS_WAIT = 240.0  # espera máxima no fim da pesquisa (s)
 NUCLEO_WAIT = 120.0  # espera máxima pelo núcleo (Definologia, Caracterologia, Relações) de um conceito (s)
 NUCLEO = ("definologia", "caracterologia", "relacoes")
 _CITE = re.compile(r"\s*\[T\d+\](?:\s*\[T\d+\])*")
-# o tipo da relação (rótulo do item do bloco Relações) → o tipo que o Grafo entende (graph_ai._DOSSIE_TO_GRAPH_REL)
+# o tipo da relação (rótulo do item do bloco Relações) → o tipo que o Grafo entende (graph_ai.DOSSIE_TO_GRAPH_REL)
 _REL_TIPOS = (("parte de", "parte de"), ("inclui", "inclui"), ("hiperônimo", "hiperônimo"), ("gênero", "hiperônimo"),
               ("hipônimo", "hipônimo"), ("espécie", "hipônimo"), ("pré-requisito", "pré-requisito"),
               ("requisito", "pré-requisito"), ("condição", "condição"), ("instrumento", "veículo/instrumento"),
@@ -324,10 +324,10 @@ def start(run: "EtapaRun", term: str, chosen: list[funnel.Entry], ids: list[str]
                 run.job.publish_definition(term, items[0]["texto"], "bloco", provisional=True)
 
     def job() -> dict[str, Any]:
-        from .steps import _cache_mode
+        from .steps import cache_mode
 
         try:
-            out = run_ficha(term, sense, trechos, ficha_ids, relacionais, lenses, cache=_cache_mode(st))
+            out = run_ficha(term, sense, trechos, ficha_ids, relacionais, lenses, cache=cache_mode(st))
             out["plano"] = plano
             try:
                 out["blocosProducao"] = bloco.produce_new(term, sense, out["trechos"], texts, st,

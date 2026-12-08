@@ -16,8 +16,8 @@ from .run_common import (LAYER_FORMS, LAYER_KINDS,
                          SECTIONS_TYPICAL_MS, SYNONYMS_NONE_NOTE,
                          definologia_entry, log, reading_of, thesaurus_funnel_forms)
 from .citations import entries_text
-from .steps import (_cache_mode, _module_payload,
-                    _semantic_as_sources, card_model, equivalents_line, main_specialty, thesaurus_equivalents)
+from .steps import (cache_mode, module_payload,
+                    semantic_as_sources, card_model, equivalents_line, main_specialty, thesaurus_equivalents)
 from .textutil import contains_term, norm, plain, term_regexes
 
 
@@ -217,7 +217,7 @@ class ConceptSteps:
         # a triagem roda à parte: as seções sobre a palavra (e os termos associados) não a esperam
         tx = ms.ContextPool(max_workers=2, thread_name_prefix=f"dr-themes-{self.job.id[-6:]}")
         # 1.4.161: neologismo ou sigla: a ponte para o português comum, que os cards linguísticos leem
-        bridge_fut = (tx.submit(bridge.find, term, sense, st, self.tagged("secao:ponte"), _cache_mode(st))
+        bridge_fut = (tx.submit(bridge.find, term, sense, st, self.tagged("secao:ponte"), cache_mode(st))
                       if st.get("termBridge", True) and cards_mod.tab_on("terminologia", st) else None)
         has_tematicas = any(k in tematica.TEMATICAS for k in self.order)
         themes_fut = tx.submit(self.themes, term, sense, base) if (not no_evidence and has_tematicas) else None
@@ -287,7 +287,7 @@ class ConceptSteps:
                         sense=raw_sense,
                     )
                 payload = cards_mod.execute(
-                    self, unit, lambda: _module_payload(unit, term, st, self.tagged(f"secao:{unit}"),
+                    self, unit, lambda: module_payload(unit, term, st, self.tagged(f"secao:{unit}"),
                                                         extra=extras(unit) + bridge.line(unit, b, term) + focus_ctx),
                     part=term if self.parts else "")
                 if (sh := bridge.shown(unit, b)) and not payload.get("error"):
@@ -312,7 +312,7 @@ class ConceptSteps:
                     if "\n\n" in tail:
                         sense_syn += "\n\n" + tail.split("\n\n", 1)[1]
                 system = canon_system(term, sense_syn, syn["text"], syn["read"], True, thematic=True, weak=syn["weak"])
-                payload = {**_module_payload(unit, term, st, self.tagged(f"secao:{unit}"), canon=system,
+                payload = {**module_payload(unit, term, st, self.tagged(f"secao:{unit}"), canon=system,
                                              extra=extras(unit), bank=bank,
                                              no_evidence=no_evidence, sense=sense_syn),
                            "thematic": True, "focus": syn["ids"], "selection": "formas", "named": syn["named"]}
@@ -406,7 +406,7 @@ class ConceptSteps:
             # léxica, também concorrem à base — o conceito dito com outras palavras
             try:
                 sem_items = self.sem_future.result()[1]
-                for s in _semantic_as_sources({"items": sem_items.get("pool") or sem_items["items"]}):
+                for s in semantic_as_sources({"items": sem_items.get("pool") or sem_items["items"]}):
                     for it in s["items"]:
                         it["via"] = "semantic"
                     semantic.extend({"source": s["label"], "indexId": s["indexId"], "item": it} for it in s["items"])

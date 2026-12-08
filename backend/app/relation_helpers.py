@@ -10,7 +10,7 @@ from typing import Any, Callable
 from . import evidence, mainserver as ms
 from .citations import CITE_RE, ids_in, normalize_cite_punctuation, verify
 from .prompts_multi import relacao_blocos, relacao_definition
-from .prompts_multi import RELACAO_BLOCOS, _first_sentence
+from .prompts_multi import RELACAO_BLOCOS, first_sentence
 from .thesaurus.text import is_stopword
 from .textutil import norm, plain
 
@@ -18,7 +18,7 @@ AnswerReview = Callable[[dict[str, str], dict[str, str]], list[dict[str, Any]]]
 log = logging.getLogger("deepresearch.relacao")
 
 
-def _question_queries(anchors: tuple[str, ...], question: str, forms: dict[str, str]) -> list[str]:
+def question_queries(anchors: tuple[str, ...], question: str, forms: dict[str, str]) -> list[str]:
     own = set(norm(" ".join(anchors)).split())
     words = re.findall(r"[^\W\d_]+", norm(question))
     stems = list(dict.fromkeys(word[:6] + "*" for word in words
@@ -30,7 +30,7 @@ def _question_queries(anchors: tuple[str, ...], question: str, forms: dict[str, 
     return [*pairs, prefix + "(" + " | ".join(stems) + ")"]
 
 
-def _checked_answers(raw: list[dict[str, Any]], questions: dict[str, str], scope: set[str], texts: dict[str, str],
+def checked_answers(raw: list[dict[str, Any]], questions: dict[str, str], scope: set[str], texts: dict[str, str],
                      scoped: dict[str, set[str]]) -> dict[str, list[dict[str, Any]]]:
     answers: dict[str, list[list[dict[str, Any]]]] = {}
     for item in raw:
@@ -55,7 +55,7 @@ def _checked_answers(raw: list[dict[str, Any]], questions: dict[str, str], scope
     return {cid: checked[span] for cid, span in groups.items()}
 
 
-def _answer_coverage(questions: dict[str, str], bodies: dict[str, str], assessed: set[str]) -> dict[str, bool]:
+def answer_coverage(questions: dict[str, str], bodies: dict[str, str], assessed: set[str]) -> dict[str, bool]:
     checks = [{"type": "predicate", "name": cid, "instructions": f"Pergunta: {questions[cid]}\nResposta: {bodies[cid]}"}
               for cid in questions if cid in assessed and bodies.get(cid)]
     if not checks:
@@ -77,18 +77,18 @@ def _answer_coverage(questions: dict[str, str], bodies: dict[str, str], assessed
             and (v["probability"] >= 0.8 or v["probability"] <= 0.2)}
 
 
-def _relation_answers(raw: list[dict[str, Any]], questions: dict[str, str], scope: set[str],
+def relation_answers(raw: list[dict[str, Any]], questions: dict[str, str], scope: set[str],
                       texts: dict[str, str], *, scoped: dict[str, set[str]] | None = None,
                       omitted: dict[str, list[str]] | None = None, review: AnswerReview | None = None) -> dict[str, Any]:
     scoped = scoped or {}
-    units_by_q = _checked_answers(raw, questions, scope, texts, scoped)
+    units_by_q = checked_answers(raw, questions, scope, texts, scoped)
     bodies = {cid: " ".join(row["text"] for row in units if row["text"]) for cid, units in units_by_q.items()}
     assessed = {cid for cid in questions if review is not None or cid in scoped}
-    coverage = _answer_coverage(questions, bodies, assessed)
+    coverage = answer_coverage(questions, bodies, assessed)
     retry = {cid: question for cid, question in questions.items()
              if review is not None and scoped.get(cid, scope) and coverage.get(cid) is not True}
     if retry and review is not None:
-        with_candidates = _checked_answers(review(retry, bodies), retry, scope, texts, scoped)
+        with_candidates = checked_answers(review(retry, bodies), retry, scope, texts, scoped)
         combined = {}
         for cid, rows in with_candidates.items():
             existing = {norm(CITE_RE.sub("", row["text"])) for row in units_by_q[cid] if row["text"]}
@@ -102,7 +102,7 @@ def _relation_answers(raw: list[dict[str, Any]], questions: dict[str, str], scop
                 units_by_q[cid] = [*added, *units_by_q[cid]]
                 combined[cid] = " ".join(row["text"] for row in units_by_q[cid] if row["text"])
         bodies.update(combined)
-        coverage.update(_answer_coverage(questions, combined, set(combined)))
+        coverage.update(answer_coverage(questions, combined, set(combined)))
     items = []
     for cid, question in questions.items():
         units = units_by_q[cid]
@@ -128,7 +128,7 @@ def _relation_answers(raw: list[dict[str, Any]], questions: dict[str, str], scop
             "base": sorted(scope), "fraca": False, "origens": ["relacao"], "meta": {}}
 
 
-def _relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: set[str],
+def relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: set[str],
                         texts: dict[str, str], questions: dict[str, str] | None = None, *,
                         scoped: dict[str, set[str]] | None = None,
                         omitted: dict[str, list[str]] | None = None,
@@ -181,10 +181,10 @@ def _relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: s
         vetted["definologia"]["nomes"] = ""
     editorial = relacao_definition(vetted) or {"text": "", "parts": []}
     if estado == "documentada" and not editorial["text"] and blocks.get("natureza"):
-        editorial["resumo"] = _first_sentence(blocks["natureza"]["itens"][0]["texto"])
+        editorial["resumo"] = first_sentence(blocks["natureza"]["itens"][0]["texto"])
     if questions:
         scope = individuais | diretos | set().union(*(scoped or {}).values())
-        answers = _relation_answers(data.get("respostas") or [], questions, scope, texts, scoped=scoped, omitted=omitted,
+        answers = relation_answers(data.get("respostas") or [], questions, scope, texts, scoped=scoped, omitted=omitted,
                                     review=review)
         blocks = {"perguntas": answers, **blocks}
     return estado, blocks, editorial

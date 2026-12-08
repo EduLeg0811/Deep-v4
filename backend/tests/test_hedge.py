@@ -172,7 +172,7 @@ def test_responses_tardia_reconcilia_consumo_sem_duplicar(tmp_path, monkeypatch)
     try:
         with ms.attempt_scope(record):
             ms.llm("Sistema", "Entrada", model="gpt-6-luna", trace=trace, cache="off", hedge_after=0.01)
-        store.save(jid, {"status": "done", "result": {"schema": schema.VERSAO, "llm": usage._llm_summary(trace, {})}})
+        store.save(jid, {"status": "done", "result": {"schema": schema.VERSAO, "llm": usage.llm_summary(trace, {})}})
         assert pipeline.load_saved(jid)["result"]["llm"]["inputTokens"] == 200
         release.set()
         assert persisted.wait(5)

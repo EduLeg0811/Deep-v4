@@ -276,7 +276,7 @@ def test_graph_dossie_relations_direcao_e_ruido_locucao():
         {"source": "paradireit", "target": "paradev", "weight": 0.8, "type": "árvore"},
     ]
     labels = {"paradireit": "paradireito", "paradireitolog": "Paradireitologia", "paradev": "Paradever"}
-    graph._name_relations("paradireito", "", links, labels, {}, [], root_key="paradireit", dossie=dossie)
+    graph.name_relations("paradireito", "", links, labels, {}, [], root_key="paradireit", dossie=dossie)
     # "parte de" -> target=paradireit, source=paradireitolog ("paradireito é parte de Paradireitologia")
     assert links[0]["source"] == "paradireitolog" and links[0]["target"] == "paradireit"
     assert links[0]["relation"] == "parte"
@@ -284,9 +284,9 @@ def test_graph_dossie_relations_direcao_e_ruido_locucao():
     assert links[1]["source"] == "paradireit" and links[1]["target"] == "paradev"
     assert links[1]["relation"] == "parte"
 
-    assert graph._is_noisy_locucao("paradireito significa", ["locução"]) is True
-    assert graph._is_noisy_locucao("direito cósmico", ["locução"]) is False
-    assert graph._is_noisy_locucao("paradireito significa", ["conceito"]) is False
+    assert graph.is_noisy_locucao("paradireito significa", ["locução"]) is True
+    assert graph.is_noisy_locucao("direito cósmico", ["locução"]) is False
+    assert graph.is_noisy_locucao("paradireito significa", ["conceito"]) is False
 
 
 def test_mainserver_occurrences_nao_entra_em_loop_e_filtra_ec_wv(monkeypatch):

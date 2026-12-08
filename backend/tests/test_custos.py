@@ -5,7 +5,7 @@ import pytest
 
 from app import mainserver as ms
 from app.config import usage_cost
-from app.usage import _llm_summary, add_step_usage
+from app.usage import llm_summary, add_step_usage
 
 
 def test_preco_por_chamada_com_ferramentas_cache_de_12h_e_contexto_longo():
@@ -54,7 +54,7 @@ def test_chamada_com_ferramenta_nao_tem_copia(monkeypatch):
 
 
 def test_sob_demanda_soma_no_relatorio():
-    llm = _llm_summary([{"model": "gpt-6-luna", "requested": "gpt-6-luna", "effort": "low", "downgraded": False,
+    llm = llm_summary([{"model": "gpt-6-luna", "requested": "gpt-6-luna", "effort": "low", "downgraded": False,
                          "step": "dossie", "inputTokens": 100_000}], {})
     add_step_usage(llm, "sobDemanda", [{"model": "gpt-6-luna", "inputTokens": 100_000, "webSearches": 1}],
                    [{"tokens": {"paid": 1, "inputTokens": 1_000_000}}])

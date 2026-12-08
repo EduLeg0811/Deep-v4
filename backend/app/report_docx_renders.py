@@ -20,24 +20,24 @@ from .report_docx_base import (
     THESAURUS_KINDS,
     VIA_PT,
     Report,
-    _meta_parts,
+    meta_parts,
 )
 from .report_docx_sections import (
-    _assoc_lines,
-    _canon_bases,
-    _module_content,
-    _render_editorial,
-    _sem_by_source,
+    assoc_lines,
+    canon_bases,
+    module_content,
+    render_editorial,
+    sem_by_source,
 )
 
 
-def _neo_where(x: dict[str, Any]) -> str:
+def neo_where(x: dict[str, Any]) -> str:
     return " · ".join(v for v in (x.get("source"), x.get("title") if x.get("title") != x.get("source") else "",
                                   f"nº {x['number']}" if x.get("number") else "", f"p. {x['page']}" if x.get("page") else "",
                                   x.get("date") or "") if v)
 
 
-def _render_neo(rep: Report, what: str, neo: dict[str, Any]) -> None:
+def render_neo(rep: Report, what: str, neo: dict[str, Any]) -> None:
     """Os cards da aba Neologia: definições do corpus, etimologia, cronologia do termo, locuções e derivados."""
     if what == "definicoes":
         for i, d in enumerate(neo.get("definitions") or [], 1):
@@ -45,7 +45,7 @@ def _render_neo(rep: Report, what: str, neo: dict[str, Any]) -> None:
             rep.markdown_block(f"**{i:02d}.** {text}" + (f" [{d['cid']}]" if d.get("cid") else ""))
             p = rep.par()
             rep.run(p, ("verbete da Enciclopédia · " if d.get("verbete") else "formulação por traço · " if d.get("trait") else "")
-                    + _neo_where(d), italic=True,
+                    + neo_where(d), italic=True,
                     size=META, color=GRAY)
     elif what == "etimologia":
         etym = split_etymology((neo.get("etymology") or {}).get("content") or "")[0]
@@ -64,7 +64,7 @@ def _render_neo(rep: Report, what: str, neo: dict[str, Any]) -> None:
             else:  # 1.4.197 (ADR 0001): o primeiro parágrafo fora da canônica vem sem o texto (só obra, ano e total)
                 rep.markdown_block("*O primeiro parágrafo desta obra não está na base canônica.*")
             p = rep.par()
-            rep.run(p, _neo_where(oldest) + (f" · texto da {oldest['edition']}" if oldest.get("edition") else ""),
+            rep.run(p, neo_where(oldest) + (f" · texto da {oldest['edition']}" if oldest.get("edition") else ""),
                     italic=True, size=META, color=GRAY)
         if rows:
             rep.label_only("Nas obras, pela 1ª publicação (" + ("parágrafos que definem o termo)" if dc else "parágrafos com o termo)"))
@@ -81,14 +81,14 @@ def _render_neo(rep: Report, what: str, neo: dict[str, Any]) -> None:
         for g in (neo.get("locutions") or {}).get("groups") or []:
             rep.label_only(g["label"])
             for x in g["items"]:
-                _neo_row(rep, x["form"], "", x.get("gloss") or "expressão " + ", ".join(_NEO_VIA[v] for v in x["via"]),
+                neo_row(rep, x["form"], "", x.get("gloss") or "expressão " + ", ".join(NEO_VIA[v] for v in x["via"]),
                          x.get("docs") or 0)
 
 
-_NEO_VIA = {"verbete": "da Fatologia do verbete", "tesauro": "do Thesaurus", "corpus": "repetida nos trechos"}
+NEO_VIA = {"verbete": "da Fatologia do verbete", "tesauro": "do Thesaurus", "corpus": "repetida nos trechos"}
 
 
-def _neo_row(rep: Report, head: str, extra: str, gloss: str, docs: int) -> None:
+def neo_row(rep: Report, head: str, extra: str, gloss: str, docs: int) -> None:
     """Um item das listas da Neologia: o termo em negrito, a frase e quantos trechos dos encontrados o trazem."""
     gloss = gloss.strip().rstrip(".")
     gloss = gloss[:1].lower() + gloss[1:]
@@ -96,21 +96,21 @@ def _neo_row(rep: Report, head: str, extra: str, gloss: str, docs: int) -> None:
     rep.markdown_block(f"- **{head}**{extra}: {gloss}.{n}")
 
 
-def _render_module(rep: Report, mod: dict[str, Any]) -> None:
-    if content := _module_content(mod):
+def render_module(rep: Report, mod: dict[str, Any]) -> None:
+    if content := module_content(mod):
         rep.markdown_block(content)
     else:
         p = rep.par()
         rep.run(p, mod.get("note") or f"(indisponível{': ' + mod['error'] if mod.get('error') else ''})",
                 italic=True, size=SMALL, color=GRAY)
         if mod.get("note"):
-            _render_editorial(rep, mod)
+            render_editorial(rep, mod)
 
 
-def _render_panorama(rep: Report, res: dict[str, Any], listed: dict[str, int]) -> None:
+def render_panorama(rep: Report, res: dict[str, Any], listed: dict[str, int]) -> None:
     lexical = res.get("lexical") or {}
     if lexical.get("skipped"):  # só semântica: não há lista léxica, e a estatística é a dos trechos semânticos
-        by = _sem_by_source(res)
+        by = sem_by_source(res)
         for label, n in by:
             rep.list_item(label, f": {n}")
         p = rep.par()
@@ -144,7 +144,7 @@ def _render_panorama(rep: Report, res: dict[str, Any], listed: dict[str, int]) -
         rep.run(q, f"{len(sem.get('items') or [])} trechos inéditos de maior similaridade", size=SMALL)
 
 
-def _lex_items(res: dict[str, Any], settings: dict[str, Any], s: dict[str, Any], n: int) -> list[dict[str, Any]]:
+def caderno_lex_items(res: dict[str, Any], settings: dict[str, Any], s: dict[str, Any], n: int) -> list[dict[str, Any]]:
     """Os `n` parágrafos da obra no caderno: os guardados pela pesquisa (exibidos e reserva, na ordem da nota), como a
     aba Busca léxica os mostra. 1.4.197 (ADR 0001): sem busca extra no MainServer (antes, completava a obra com
     parágrafos sem nota que a pesquisa nunca leu)."""
@@ -155,7 +155,7 @@ def _lex_items(res: dict[str, Any], settings: dict[str, Any], s: dict[str, Any],
     return out
 
 
-def _render_source(rep: Report, s: dict[str, Any], items: list[dict[str, Any]]) -> None:
+def render_source(rep: Report, s: dict[str, Any], items: list[dict[str, Any]]) -> None:
     """Uma obra da busca léxica: o título de cada item (verbete, capítulo, argumento) em Heading 2; no Léxico de
     Ortopensatas, as pensatas seguidas, com o verbete de abertura em azul."""
     is_lo = s.get("code") == "LO"
@@ -173,7 +173,7 @@ def _render_source(rep: Report, s: dict[str, Any], items: list[dict[str, Any]]) 
             last_title = heading
         rep.corpus_paragraph(it["text"], lead_color=BLUE if is_lo else None, space=Pt(6) if is_lo else None)
         extra = ["(parágrafo resumido aos itens com o termo)"] if it.get("trimmed") else []
-        meta = rep.meta_line(_meta_parts(s["label"], "" if not is_lo and heading else title,
+        meta = rep.meta_line(meta_parts(s["label"], "" if not is_lo and heading else title,
                                          [m for m in it["meta"] if m["key"] != "argumento"], extra))
         if is_lo:
             meta.paragraph_format.space_after = Pt(6)
@@ -181,7 +181,7 @@ def _render_source(rep: Report, s: dict[str, Any], items: list[dict[str, Any]]) 
             rep.blank()
 
 
-def _render_semantic(rep: Report, res: dict[str, Any], n: int | None) -> None:
+def render_semantic(rep: Report, res: dict[str, Any], n: int | None) -> None:
     sem = res.get("semantic") or {}
     p = rep.par()
     rep.run(p, "Trechos das obras selecionadas que tratam do conceito sem conter o termo literal, ordenados pela relevância "
@@ -197,12 +197,12 @@ def _render_semantic(rep: Report, res: dict[str, Any], n: int | None) -> None:
             q = rep.par()
             q.paragraph_format.left_indent = Pt(14)
             rep.md_runs(q, extra, size=SMALL)
-        rep.meta_line(_meta_parts(it["source"], it.get("title") or "", it.get("meta") or [],
+        rep.meta_line(meta_parts(it["source"], it.get("title") or "", it.get("meta") or [],
                                   [f"Similaridade {it['score']:.3f}"]))
         rep.blank()
 
 
-def _render_cited(rep: Report, res: dict[str, Any]) -> None:
+def render_cited(rep: Report, res: dict[str, Any]) -> None:
     p = rep.par()
     rep.run(p, "Parágrafos do corpus que sustentam as afirmações das seções geradas pela IA, na numeração "
                "das citações (ex.: 3) usadas no texto.", italic=True, size=SMALL, color=GRAY)
@@ -218,10 +218,10 @@ def _render_cited(rep: Report, res: dict[str, Any]) -> None:
         rep.blank()
 
 
-def _render_canon(rep: Report, res: dict[str, Any]) -> None:
+def render_canon(rep: Report, res: dict[str, Any]) -> None:
     """Apêndice: todos os trechos que os cards leram, com a nota da IA; os citados no texto vêm marcados."""
     cited = {c["id"] for c in res.get("citations") or []}
-    for term, base in _canon_bases(res):
+    for term, base in canon_bases(res):
         st = base.get("stats") or {}
         if term:
             rep.heading(term[:1].upper() + term[1:], 2)
@@ -266,15 +266,15 @@ def _render_canon(rep: Report, res: dict[str, Any]) -> None:
             rep.blank()
 
 
-def _shown(res: dict[str, Any], key: str, n: int | None) -> list[dict[str, Any]]:
+def showcase_shown(res: dict[str, Any], key: str, n: int | None) -> list[dict[str, Any]]:
     """A vitrine (verbetes ou pensatas) com os `n` primeiros, a reserva do «Mostrar mais» incluída."""
     pool = [*(res.get(key) or []), *(res.get(key + "More") or [])]
     return pool[:n or len(res.get(key) or [])]
 
 
-def _render_entries(rep: Report, res: dict[str, Any], n: int | None = None) -> None:
+def render_entries(rep: Report, res: dict[str, Any], n: int | None = None) -> None:
     color = RGBColor.from_string(GROUP_COLORS["selecoes"])
-    for i, v in enumerate(_shown(res, "verbetes", n), start=1):
+    for i, v in enumerate(showcase_shown(res, "verbetes", n), start=1):
         p = rep.par()
         p.paragraph_format.keep_with_next = True
         rep.run(p, f"{i:02d}. ", bold=True, color=color)
@@ -290,9 +290,9 @@ def _render_entries(rep: Report, res: dict[str, Any], n: int | None = None) -> N
         rep.blank()
 
 
-def _render_thoughts(rep: Report, res: dict[str, Any], n: int | None = None) -> None:
+def render_thoughts(rep: Report, res: dict[str, Any], n: int | None = None) -> None:
     color = RGBColor.from_string(GROUP_COLORS["selecoes"])
-    for i, t in enumerate(_shown(res, "pensatas", n), start=1):
+    for i, t in enumerate(showcase_shown(res, "pensatas", n), start=1):
         p = rep.par()
         rep.run(p, f"{i:02d}. ", bold=True, color=color)
         rep.md_runs(p, t.get("text") or "")
@@ -301,7 +301,7 @@ def _render_thoughts(rep: Report, res: dict[str, Any], n: int | None = None) -> 
         rep.blank()
 
 
-def _render_thesaurus(rep: Report, res: dict[str, Any], n: int | None = None) -> None:
+def render_thesaurus(rep: Report, res: dict[str, Any], n: int | None = None) -> None:
     concepts = [c for c in ((res.get("thesaurus") or {}).get("expand") or {}).get("concepts") or [] if c.get("known")]
     color = RGBColor.from_string(GROUP_COLORS["explorar"])
     for c in concepts:
@@ -330,10 +330,10 @@ def _render_thesaurus(rep: Report, res: dict[str, Any], n: int | None = None) ->
         rep.blank()
 
 
-def _render_assoc(rep: Report, mod: dict[str, Any], n: int | None) -> None:
+def render_assoc(rep: Report, mod: dict[str, Any], n: int | None) -> None:
     """Termos Associados: os `n` primeiros (os descritos pela IA e, depois, os candidatos seguintes) e as notas."""
     notes = [x for x in (mod.get("content") or "").splitlines() if x.strip() and not re.match(r"^\**\s*\d", x.strip())]
-    lines = _assoc_lines(mod)[:n or 20]
+    lines = assoc_lines(mod)[:n or 20]
     hits = mod.get("hits")
     if hits is not None:  # desde a 1.4.143: quantos trechos dos encontrados trazem o termo (o pill do card)
         def with_n(line: str) -> str:
@@ -344,7 +344,7 @@ def _render_assoc(rep: Report, mod: dict[str, Any], n: int | None) -> None:
     rep.markdown_block("\n".join(lines + notes))
 
 
-def _render_usage(rep: Report, snapshot: dict[str, Any]) -> None:
+def render_usage(rep: Report, snapshot: dict[str, Any]) -> None:
     from datetime import datetime
 
     from .config import DECISIONS_MODEL, PRICES, usage_cost
@@ -390,7 +390,7 @@ def _render_usage(rep: Report, snapshot: dict[str, Any]) -> None:
                "não entra.", italic=True, size=META, color=GRAY)
 
 
-def _render_pair_verbetes(rep: Report, verbetes: list[dict[str, Any]]) -> None:
+def render_pair_verbetes(rep: Report, verbetes: list[dict[str, Any]]) -> None:
     """Consulta de relação: verbetes cujo título reúne os conceitos."""
     for v in verbetes:
         line = f"- **{v.get('title') or ''}**"
@@ -399,16 +399,16 @@ def _render_pair_verbetes(rep: Report, verbetes: list[dict[str, Any]]) -> None:
         rep.markdown_block(line)
 
 
-def _lexexp_map(res: dict[str, Any], settings: dict[str, Any], plan: list[str],
+def lexexp_map(res: dict[str, Any], settings: dict[str, Any], plan: list[str],
                 counts: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
     """Fontes e parágrafos selecionados da aba Léxica expandida (`lexical.alsoRead`)."""
     also = {s["indexId"]: s for s in (res.get("lexical") or {}).get("alsoRead") or []}
-    lexexp_items = {sid[7:]: _lex_items(res, settings, also[sid[7:]], counts[sid])
+    lexexp_items = {sid[7:]: caderno_lex_items(res, settings, also[sid[7:]], counts[sid])
                     for sid in plan if sid.startswith("lexexp:") and sid[7:] in also}
     return also, lexexp_items
 
 
-def _block(it: dict[str, Any]) -> tuple[str, str]:
+def docx_block(it: dict[str, Any]) -> tuple[str, str]:
     """(chave, título em Heading 1) do bloco do .docx em que a seção entra."""
     if it["tab"] == "lexica":
         return it["id"], it["label"]

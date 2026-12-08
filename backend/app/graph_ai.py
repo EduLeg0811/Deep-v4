@@ -7,8 +7,8 @@ import math
 import re
 from typing import Any
 
-from .associations import _SENT, _key, flawed, sense_block
-from .graph_extract import _keystr
+from .associations import SENT, inflection_key, flawed, sense_block
+from .graph_extract import keystr
 from .rerank import sense_input
 from .textutil import norm, plain
 
@@ -52,16 +52,16 @@ RELATIONS_OFF = "Grafo: tipos de ligação indisponíveis — as ligações apar
 EVIDENCE_MAX = 420  # caracteres do trecho que justifica o tipo da ligação
 
 
-def _themes(term: str, nodes: list[dict[str, Any]], model: str, effort: str, warn=lambda _msg: None, sense: str = ""):
+def themes_and_descriptions(term: str, nodes: list[dict[str, Any]], model: str, effort: str, warn=lambda _msg: None, sense: str = ""):
     """Temas e descrições ao mesmo tempo. Temas: o LLM só nomeia (saída curta, sem acervo) e a
     Decisions API põe cada termo no seu tema (~0,5 s). Descrições: lotes paralelos, pelos trechos do corpus."""
     from . import graph as _g
 
-    copies = [dict(n) for n in nodes]  # _describe escreve em `description`
+    copies = [dict(n) for n in nodes]  # describe escreve em `description`
     with _g.ms.ContextPool(max_workers=1 + math.ceil(len(copies) / DESCRIBE_CHUNK)) as ex:
-        described = [ex.submit(_g._describe, term, copies[i:i + DESCRIBE_CHUNK], model, effort, warn, sense)
+        described = [ex.submit(_g.describe, term, copies[i:i + DESCRIBE_CHUNK], model, effort, warn, sense)
                      for i in range(0, len(copies), DESCRIBE_CHUNK)]
-        clusters, assigned = _g._assign_themes(term, nodes, model, effort, warn, sense)
+        clusters, assigned = _g.assign_themes(term, nodes, model, effort, warn, sense)
         for f in described:
             f.result()
     descr = {c["id"]: {"cluster": assigned[c["id"]], "description": c.get("description") or ""}
@@ -69,7 +69,7 @@ def _themes(term: str, nodes: list[dict[str, Any]], model: str, effort: str, war
     return clusters, descr
 
 
-def _assign_themes(term: str, nodes: list[dict[str, Any]], model: str, effort: str, warn=lambda _msg: None,
+def assign_themes(term: str, nodes: list[dict[str, Any]], model: str, effort: str, warn=lambda _msg: None,
                    sense: str = ""):
     from . import graph as _g
 
@@ -108,25 +108,25 @@ def _assign_themes(term: str, nodes: list[dict[str, Any]], model: str, effort: s
     return clusters, {n["id"]: idx[n.get("kind") or "ênfase"] for n in nodes}
 
 
-def _has(ks: str, forms: list[str]) -> bool:
+def has(ks: str, forms: list[str]) -> bool:
     return any(f" {f} " in ks for f in forms)
 
 
-def _evidence(fa: list[str], fb: list[str], pool_paras: list[tuple[dict[str, Any], str]]) -> dict[str, Any] | None:
+def pair_evidence(fa: list[str], fb: list[str], pool_paras: list[tuple[dict[str, Any], str]]) -> dict[str, Any] | None:
     """Trecho em que os dois termos aparecem juntos: a frase que tem os dois ou, sem ela, as duas frases mais próximas
     (uma de cada) do primeiro parágrafo com ambos."""
     fallback = None
     for p, ks in pool_paras:
-        if not (_has(ks, fa) and _has(ks, fb)):
+        if not (has(ks, fa) and has(ks, fb)):
             continue
-        sents = [s.strip() for s in _SENT.split(plain(p["text"]).replace(" | ", ". ")) if s.strip()]
-        keyed = [_keystr(s) for s in sents]
+        sents = [s.strip() for s in SENT.split(plain(p["text"]).replace(" | ", ". ")) if s.strip()]
+        keyed = [keystr(s) for s in sents]
         for s, sk in zip(sents, keyed):
-            if _has(sk, fa) and _has(sk, fb) and len(s) <= EVIDENCE_MAX:
+            if has(sk, fa) and has(sk, fb) and len(s) <= EVIDENCE_MAX:
                 return {"text": s, "ref": p.get("ref")}
         if fallback is None:
-            ia = [i for i, sk in enumerate(keyed) if _has(sk, fa)]
-            ib = [i for i, sk in enumerate(keyed) if _has(sk, fb)]
+            ia = [i for i, sk in enumerate(keyed) if has(sk, fa)]
+            ib = [i for i, sk in enumerate(keyed) if has(sk, fb)]
             if ia and ib:
                 i, j = min(((i, j) for i in ia for j in ib), key=lambda x: abs(x[0] - x[1]))
                 a, b = sents[min(i, j)][:EVIDENCE_MAX // 2], sents[max(i, j)][:EVIDENCE_MAX // 2]
@@ -137,7 +137,7 @@ def _evidence(fa: list[str], fb: list[str], pool_paras: list[tuple[dict[str, Any
 # Mapeamento de `### Relações conceituais` do Dossiê → (tipo_grafo, inverter_direcao).
 # Na UI, toda aresta é lida como «target <verbo> source». Quando `flip=True`, o termo-raiz é o sujeito (target)
 # e o termo relacionado é o objeto (source); quando `flip=False`, o termo relacionado é o sujeito (target).
-_DOSSIE_TO_GRAPH_REL: dict[str, tuple[str, bool]] = {
+DOSSIE_TO_GRAPH_REL: dict[str, tuple[str, bool]] = {
     "parte de": ("parte", True),          # raiz é parte de termo → target=raiz, source=termo
     "inclui": ("parte", False),           # raiz inclui termo → termo é parte de raiz
     "hiperônimo": ("gênero", False),      # termo é gênero de raiz
@@ -150,7 +150,7 @@ _DOSSIE_TO_GRAPH_REL: dict[str, tuple[str, bool]] = {
     "pré-requisito": ("afinidade", False),
     "condição": ("afinidade", False),
 }
-_DOSSIE_REL_LINE = re.compile(r"^\s*[-*•]\s+\*\*(.+?):\*\*\s+\*\*([^*]+?)\*\*\s+[—–-]\s+(.+)$")
+DOSSIE_REL_LINE = re.compile(r"^\s*[-*•]\s+\*\*(.+?):\*\*\s+\*\*([^*]+?)\*\*\s+[—–-]\s+(.+)$")
 
 
 def dossie_relations(dossie_md: str) -> dict[str, tuple[str, str, str, bool]]:
@@ -164,17 +164,17 @@ def dossie_relations(dossie_md: str) -> dict[str, tuple[str, str, str, bool]]:
             continue
         if not in_rel:
             continue
-        m = _DOSSIE_REL_LINE.match(line)
+        m = DOSSIE_REL_LINE.match(line)
         if not m:
             continue
         termo, raw_type, expl = m.group(1).strip(), m.group(2).strip().lower(), m.group(3).strip()
-        mapped = _DOSSIE_TO_GRAPH_REL.get(raw_type)
+        mapped = DOSSIE_TO_GRAPH_REL.get(raw_type)
         if termo and mapped:
             out[norm(termo)] = (termo, mapped[0], expl, mapped[1])
     return out
 
 
-def _name_relations(term: str, sense: str, links: list[dict[str, Any]], labels: dict[str, str],
+def name_relations(term: str, sense: str, links: list[dict[str, Any]], labels: dict[str, str],
                     forms: dict[str, list[str]], pool_paras: list[tuple[dict[str, Any], str]], warn=lambda _msg: None,
                     *, root_key: str = "", dossie: str = "") -> None:
     """Grava em cada ligação o tipo de relação (`relation`) e o trecho que o mostra (`evidence`), aproveitando as
@@ -182,7 +182,7 @@ def _name_relations(term: str, sense: str, links: list[dict[str, Any]], labels: 
     from . import graph as _g
 
     dossie_map = _g.dossie_relations(dossie) if dossie else {}
-    dossie_by_key = {_key(norm(v[0])): v for v in dossie_map.values()}
+    dossie_by_key = {inflection_key(norm(v[0])): v for v in dossie_map.values()}
     asked: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for lk in links:
         a, b = lk["source"], lk["target"]
@@ -190,7 +190,7 @@ def _name_relations(term: str, sense: str, links: list[dict[str, Any]], labels: 
         hit = None
         if other and dossie_map:
             hit = dossie_map.get(norm(labels.get(other, ""))) or dossie_by_key.get(other)
-        ev = _g._evidence(forms[a], forms[b], pool_paras) if a in forms and b in forms else None
+        ev = _g.pair_evidence(forms[a], forms[b], pool_paras) if a in forms and b in forms else None
         if hit:
             _d_label, rel, expl, flip = hit
             lk["source"] = other if flip else root_key
@@ -244,7 +244,7 @@ DESCRIBE_SCHEMA = {
 }
 
 
-def _describe(origin: str, nodes: list[dict[str, Any]], model: str, effort: str, warn=lambda _msg: None,
+def describe(origin: str, nodes: list[dict[str, Any]], model: str, effort: str, warn=lambda _msg: None,
               sense: str = "") -> None:
     """Preenche `description` dos nós com uma única chamada ao LLM (na falha, avisa por `warn`). 1.4.230: com o sentido
     do termo de origem; a descrição que faz do vizinho um nome do termo, ou narra a fonte (`flawed`), fica vazia."""
@@ -257,9 +257,9 @@ def _describe(origin: str, nodes: list[dict[str, Any]], model: str, effort: str,
         user = f"TERMO DE ORIGEM: {origin}\n\n" + sense_block(origin, sense) + "TERMOS VIZINHOS:\n" + "\n".join(lines)
         raw = _g.ms.llm(DESCRIBE_SYSTEM, user,
                         model=model, effort=effort, verbosity="low", response_schema=DESCRIBE_SCHEMA)  # sem vector store
-        by_key = {_key(norm(n["label"])): n for n in nodes}
+        by_key = {inflection_key(norm(n["label"])): n for n in nodes}
         for t in json.loads(raw).get("termos") or []:
-            n = by_key.get(_key(norm(str(t.get("termo") or ""))))
+            n = by_key.get(inflection_key(norm(str(t.get("termo") or ""))))
             if n is not None:
                 d = str(t.get("descricao") or "").strip()
                 n["description"] = "" if flawed(d) else d

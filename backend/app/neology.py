@@ -657,7 +657,7 @@ def spellings(term: str, sources: list[str]) -> list[dict[str, Any]]:
         return []
     if not look.get("found"):
         return []
-    known = family._known_words()
+    known = family.known_words()
     head = norm(term)
 
     def word(w: str) -> str:

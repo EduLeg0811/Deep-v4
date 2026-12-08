@@ -27,7 +27,7 @@ from concurrent.futures import Future
 from typing import Any, Callable
 
 from . import mainserver as ms
-from .rerank import _excerpt
+from .rerank import passage_excerpt
 from .textutil import is_inflection, norm, plain
 
 log = logging.getLogger("deepresearch.corpus_sense")
@@ -164,11 +164,11 @@ def build(term: str, items: list[dict[str, Any]], glossary_text: str = "") -> di
     head = f"Pesquisa terminológica no corpus da Conscienciologia, com todos os seus autores. Termo pesquisado: «{term}»."
     rate_qs: list[dict[str, Any]] = []
     for i, it in enumerate(items):
-        ex = _excerpt(it["text"])
+        ex = passage_excerpt(it["text"])
         rate_qs.append({"type": "predicate", "name": f"d{i}", "instructions": f"{_def_q(term)}\nParágrafo: «{ex}»"})
         rate_qs.append({"type": "score", "name": f"e{i}", "levels": DEF_LEVELS,
                         "instructions": f"Quão explícita é a definição ou caracterização positiva de «{term}» neste parágrafo? Se o trecho define apenas o VÁCUO, a AUSÊNCIA, a FALTA, a CARÊNCIA, a NEGAÇÃO ou o OPOSTO de «{term}» (ex.: «o vácuo de {term} é…»), ou apenas outro conceito, atribua nível 1.\nParágrafo: «{ex}»"})
-    sup_qs = [{"type": "predicate", "name": f"g{i}", "instructions": f"{_support_q(term)}\nTrecho: «{_excerpt(it['text'])}»"}
+    sup_qs = [{"type": "predicate", "name": f"g{i}", "instructions": f"{_support_q(term)}\nTrecho: «{passage_excerpt(it['text'])}»"}
               for i, it in enumerate(items)] if glossary_text else []
     # as duas rodadas em paralelo: a da conferência leva a definição do glossário no texto comum
     with ms.ContextPool(max_workers=2, thread_name_prefix="sense") as ex:

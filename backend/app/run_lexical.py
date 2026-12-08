@@ -9,10 +9,10 @@ from . import clusters, compound, funnel, rare
 from . import corpus_gate, mainserver as ms
 from .compound import locution_forms, sister_phrases
 from .config import DEFAULTS
-from .run_common import (_defines, by_source, _form_pats, _matched_form, BEYOND_MAX, BEYOND_TAKE, EXTRA_RANK,
+from .run_common import (defines, by_source, form_pats, matched_form, BEYOND_MAX, BEYOND_TAKE, EXTRA_RANK,
                          FUNNEL_EXTRA, LAYER_EXTRA, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, NOTES_SHARE, SISTER_SHARE, log,
                          own_term, thesaurus_funnel_forms)
-from .steps import _cache_mode, _lexical_item, _pretty_label, Cancelled, EXPLAIN_POOL, EXPLAIN_Q, explain_questions, lexical_query, or_forms
+from .steps import cache_mode, lexical_item, pretty_label, Cancelled, EXPLAIN_POOL, EXPLAIN_Q, explain_questions, lexical_query, or_forms
 from .textutil import is_boolean, is_inflection, norm, term_regexes
 from .handoff import LEXICA, LEXICA_CONCEITO, NOTAS
 
@@ -189,7 +189,7 @@ class LexicalSteps:
         try:
             from .thesaurus import service
 
-            counts = service._corpus().scoped_counts([norm(t) for t in terms], [s["indexId"] for s in self.lex_srcs])
+            counts = service.corpus_stats().scoped_counts([norm(t) for t in terms], [s["indexId"] for s in self.lex_srcs])
         except ms.SERVICE_ERRORS:
             log.warning("Contagem dos termos da pesquisa indisponível", exc_info=True)
             return {}
@@ -244,7 +244,7 @@ class LexicalSteps:
         if not forms:
             return []
         q = " | ".join(f'"{f}"' if " " in f else f for f in forms)
-        pats = _form_pats(forms)
+        pats = form_pats(forms)
         try:
             data = (corpus_gate.conteudo.boolean_search(q, src["indexId"], take) if is_boolean(q)
                     else corpus_gate.conteudo.occurrences(q, src["indexId"], take, "bm25"))
@@ -254,12 +254,12 @@ class LexicalSteps:
         q_pats = term_regexes(q)
         items: list[dict[str, Any]] = []
         for k, row in enumerate(data.get("results") or [], start=1):
-            it = _lexical_item(row, EXTRA_RANK + k, q_pats)
+            it = lexical_item(row, EXTRA_RANK + k, q_pats)
             if it["row"] in seen:
                 continue
             seen.add(it["row"])
             it["via"] = "thesaurus"
-            it["form"] = _matched_form(it, pats)
+            it["form"] = matched_form(it, pats)
             if layer != "nucleo":
                 it["layer"] = layer
             items.append(it)
@@ -280,7 +280,7 @@ class LexicalSteps:
             ctx = (self.plan or {}).get("intencao") or ""
             out["field"] = True
             out["synonyms"] = rare.field_synonyms(self.term, ctx, ids, forms, self.st, trace=self.tagged("sinonimos"),
-                                                  cache=_cache_mode(self.st))
+                                                  cache=cache_mode(self.st))
             if self.sem_raw_future is not None:
                 try:
                     self.sem_raw_future.result()
@@ -346,7 +346,7 @@ class LexicalSteps:
             for k, row in enumerate(sem_rows, start=1):
                 if rare.row_index(row) != src["indexId"]:
                     continue
-                it = _lexical_item(row, EXTRA_RANK + 500 + k, use_pats)
+                it = lexical_item(row, EXTRA_RANK + 500 + k, use_pats)
                 key = rare.text_key(it["text"])
                 if (it["row"] and it["row"] in seen) or key in texts:
                     continue
@@ -437,14 +437,14 @@ class LexicalSteps:
         whole = total <= self.fetch_n
         if not self.corpus_only and total > self.ai_pool_n and self.ai_pool_n < self.ai_pool_want:
             with self.feed_lock:
-                self.capped.append(_pretty_label(src["label"]))
+                self.capped.append(pretty_label(src["label"]))
         if searched:  # a busca do termo ou do conceito: os parágrafos vão ao Sentido pelo corpus antes da nota
             rows = [{**row, "sourceId": src["indexId"]} for row in data.get("results") or []]
             with self.feed_lock:
                 (self.part_raw.setdefault(label, []) if label in (self.parts or ()) else self.entrada_raw).extend(rows)
             searched()
         q_pats = term_regexes(q)
-        items = [_lexical_item(row, rank, q_pats) for rank, row in enumerate(data.get("results") or [], start=1)]
+        items = [lexical_item(row, rank, q_pats) for rank, row in enumerate(data.get("results") or [], start=1)]
         for it in items:
             it["form"] = label  # o termo (ou o conceito) pesquisado: o núcleo do léxico
         if self.corpus_only:
@@ -456,7 +456,7 @@ class LexicalSteps:
                     it["rank"] = rank
             return data, items[:take], items[take:take * 3], []
         if not whole:
-            deep = [it for it in items[self.fetch_n:] if _defines(it, q_pats)][:BEYOND_TAKE]
+            deep = [it for it in items[self.fetch_n:] if defines(it, q_pats)][:BEYOND_TAKE]
             for it in deep:
                 it["beyondTop"] = True
             items = items[:self.fetch_n] + deep
@@ -466,7 +466,7 @@ class LexicalSteps:
         )
         anchor_items: list[dict[str, Any]] = []
         for k, arow in enumerate(anchor_raw, start=1):
-            ait = _lexical_item(arow, EXTRA_RANK + 700 + k, q_pats)
+            ait = lexical_item(arow, EXTRA_RANK + 700 + k, q_pats)
             ait.update(form=label, via="capitulo_ancora", beyondTop=True, anchorChapter=True)
             anchor_items.append(ait)
         all_items = [*items, *anchor_items]
@@ -536,7 +536,7 @@ class LexicalSteps:
                 data, part_items, part_reserve, rated = self.run_query(
                     src, q, part, per, None if self.corpus_only else lambda part=part: self.part_searched(part, src["indexId"]))
                 part_totals[part] = int(data.get("totalFound") or 0)
-                label = _pretty_label(src["label"])
+                label = pretty_label(src["label"])
                 with self.feed_lock:  # a base de entrada do conceito (part_job): sem nova busca nem nova nota
                     self.part_rated.setdefault(part, []).extend(
                         {"source": label, "indexId": src["indexId"], "item": dict(it)} for it in rated)
@@ -564,7 +564,7 @@ class LexicalSteps:
             if self.corpus_expand_view == "separated" and getattr(self, "_corpus_expanded", None):
                 extra = self.corpus_extra_items(src, {it["row"] for it in items + reserve})
                 if extra:
-                    label = _pretty_label(src["label"])
+                    label = pretty_label(src["label"])
                     with self.feed_lock:
                         self.entrada += [{"source": label, "indexId": src["indexId"], "item": dict(it)} for it in extra]
                         self.forms_extra += len(extra)
@@ -576,7 +576,7 @@ class LexicalSteps:
             return {"src": src, "data": data, "items": items, "reserve": reserve}
         extra = self.form_items(src, {it["row"] for it in rated})
         self.lex_tick()
-        label = _pretty_label(src["label"])
+        label = pretty_label(src["label"])
         with self.feed_lock:  # candidatos do funil: o dossiê e as seções escolhem entre eles (cópia isolada da lista léxica)
             self.entrada += [{"source": label, "indexId": src["indexId"], "item": dict(it)} for it in rated + extra]
             self.forms_extra += len(extra)
@@ -594,7 +594,7 @@ class LexicalSteps:
                 raise
             except Exception as exc:  # uma obra fora do ar não derruba a pesquisa
                 log.exception("Busca léxica em %s falhou", fsrc["indexId"])
-                failed.append(_pretty_label(fsrc["label"]))
+                failed.append(pretty_label(fsrc["label"]))
                 if len(failed) == len(self.lex_futures):
                     raise RuntimeError(f"Busca léxica indisponível em todas as obras: {str(exc)[:200]}") from exc
                 continue
@@ -605,7 +605,7 @@ class LexicalSteps:
                 job.detail("lexica", f"{done_count}/{len(self.lex_futures)} obras · {src['label']}")
             total = int(data.get("totalFound") or 0)
             if total <= 0:
-                zero.append({"indexId": src["indexId"], "label": _pretty_label(src["label"])})
+                zero.append({"indexId": src["indexId"], "label": pretty_label(src["label"])})
                 continue
             items = res["items"]
             if st.get("displayOrder", "source") == "source":
@@ -613,7 +613,7 @@ class LexicalSteps:
             self.lex_sources.append({
                 "indexId": src["indexId"],
                 "code": src["id"],
-                "label": _pretty_label(src["label"]),
+                "label": pretty_label(src["label"]),
                 "total": total,
                 "shown": len(items),
                 "items": items,

@@ -91,7 +91,7 @@ SYNONYMS_NONE_NOTE = ("Nenhum dos nomes que a base trouxe é outro nome do mesmo
 _BOLD = re.compile(r"\*\*([^*]+)\*\*")
 
 
-def _defines(it: dict[str, Any], pats) -> bool:
+def defines(it: dict[str, Any], pats) -> bool:
     """Sinal de que o parágrafo define o termo: ele no título ou em negrito, ou a seção Definologia."""
     text = it.get("text") or ""
     return (contains_term(plain(it.get("title") or ""), pats)
@@ -99,11 +99,11 @@ def _defines(it: dict[str, Any], pats) -> bool:
             or plain(text).lstrip().lower().startswith("definologia"))
 
 
-def _form_pats(forms: list[str]) -> list[tuple[str, list[Any]]]:
+def form_pats(forms: list[str]) -> list[tuple[str, list[Any]]]:
     return [(f, term_regexes(f'"{f}"' if " " in f else f)) for f in forms]
 
 
-def _matched_form(it: dict[str, Any], pats: list[tuple[str, list[Any]]]) -> str:
+def matched_form(it: dict[str, Any], pats: list[tuple[str, list[Any]]]) -> str:
     """A forma do léxico que trouxe o parágrafo (a primeira que ocorre no título ou no texto; a busca as junta num OU)."""
     t = norm(plain(f"{it.get('title') or ''} {it.get('text') or ''}"))
     return next((f for f, ps in pats if any(p.search(t) for p in ps)), pats[0][0] if pats else "")
@@ -188,7 +188,7 @@ def structured_about(it: dict[str, Any], term: str) -> bool:
     return any(w == own or is_inflection(term, w) for w in (norm(x) for x in _WORDS.findall(head)))
 
 
-class _Skipped(Exception):
+class Skipped(Exception):
     pass
 
 
@@ -309,17 +309,17 @@ def glossary_primary(ctx: dict[str, Any]) -> dict[str, str] | None:
         return None
     if not glossary.literal_verified(ctx):
         return {"text": str(ctx.get("context") or ""), "source": str(ctx.get("source_name") or ""), "citation": ""}
-    from .steps import _pretty_label
+    from .steps import pretty_label
 
     d = ctx["definitions"][0]
     s = d["source"]
-    label = _pretty_label(s.get("work_title") or ctx.get("source_name") or "Corpus")
+    label = pretty_label(s.get("work_title") or ctx.get("source_name") or "Corpus")
     if s.get("author"):
         label += " — " + s["author"]
     return {"text": d["text"], "source": label, "citation": d.get("citation") or ""}
 
 
-def _unlabeled(d: dict[str, str] | None) -> dict[str, str] | None:
+def unlabeled(d: dict[str, str] | None) -> dict[str, str] | None:
     """A definição do glossário sem o rótulo da seção («**Definição.**», «**Definologia**.»), como o verbete."""
     if not d:
         return d

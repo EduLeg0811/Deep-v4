@@ -5,7 +5,7 @@ import json
 from app import mainserver as ms
 from app.prompts_cards import JSON_CARDS, module_task
 from app.prompts_multi import blocos_markdown, relacao_blocos
-from app.steps import _module_payload
+from app.steps import module_payload
 
 
 def test_card_em_json_pede_o_esquema_e_grava_o_markdown(monkeypatch):
@@ -17,7 +17,7 @@ def test_card_em_json_pede_o_esquema_e_grava_o_markdown(monkeypatch):
                                         {"vocabulo": "", "nota": "vazio sai"}]})
 
     monkeypatch.setattr(ms, "llm", llm)
-    out = _module_payload("cognatos", "autocrítica", {"model": "m"}, [])
+    out = module_payload("cognatos", "autocrítica", {"model": "m"}, [])
     assert seen["response_schema"] is JSON_CARDS["cognatos"]["schema"] and "Campos da resposta (JSON)" in seen["system"]
     assert out["content"] == "**01.** **Crítico:** do mesmo radical"
 
@@ -74,7 +74,7 @@ def test_relacao_abre_com_a_definicao():
 
 
 def test_relacao_preserva_estado_e_separa_bases(monkeypatch):
-    from app.run_multi import _relacao_verificada
+    from app.relation_helpers import relacao_verificada
 
     calls = []
 
@@ -90,16 +90,16 @@ def test_relacao_preserva_estado_e_separa_bases(monkeypatch):
             "definologia": {"relacao": "A relação é explícita [T3]", "nomes": "Nome sem base",
                             "conceitos": [{"conceito": "A", "texto": "A tem um traço [T1]"}]},
             "contatos": [{"sintese": "Escopo errado", "texto": "A ligação é explícita [T1]"}]}
-    state, blocks, definitions = _relacao_verificada(data, ["T3"], {"T1", "T2"}, texts)
+    state, blocks, definitions = relacao_verificada(data, ["T3"], {"T1", "T2"}, texts)
     assert state == "documentada" and not blocks
     assert definitions["text"].endswith("[T3]") and definitions["parts"][0]["text"].endswith("[T1]")
     assert "names" not in definitions
 
     data.update(estado="inferida", contatos=[{"sintese": "Hipótese", "texto": "Pode haver relação [T1, T2]"}])
-    state, blocks, definitions = _relacao_verificada(data, [], {"T1", "T2"}, texts)
+    state, blocks, definitions = relacao_verificada(data, [], {"T1", "T2"}, texts)
     assert state == "inferida" and not definitions["text"]
     assert blocks["contatos"]["itens"][0]["citacoes"] == ["T1", "T2"]
     assert "hipótese" in calls[-1][0]
     data["contatos"][0]["texto"] = "Pode haver relação [T1]"
-    state, blocks, _ = _relacao_verificada(data, [], {"T1", "T2"}, texts)
+    state, blocks, _ = relacao_verificada(data, [], {"T1", "T2"}, texts)
     assert state == "insuficiente" and not blocks

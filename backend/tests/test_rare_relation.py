@@ -55,7 +55,7 @@ def test_relacao_inferida_no_pedido():
 def test_presenca_nas_obras_e_no_corpus(monkeypatch):
     from app import rare, speller
 
-    monkeypatch.setattr(speller, "_counts", lambda forms, sources: {f: (3, 10) for f in forms})
+    monkeypatch.setattr(speller, "form_counts", lambda forms, sources: {f: (3, 10) for f in forms})
     assert rare.presence(["leveza", "levezas"], ["lo"]) == (6, 20)
 
 

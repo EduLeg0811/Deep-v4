@@ -219,7 +219,7 @@ def _prefix_splits(p: str, acc: tuple[str, ...] = ()) -> list[tuple[tuple[str, .
     return out
 
 
-def _morph_base(word: str, th) -> str:
+def morph_base(word: str, th) -> str:
     """Resolve a base morfológica de palavra prefixada no tesauro, filtrando prefixos opacos ou ruído."""
     if " " in word or len(word) < ROOT_MIN + 2:
         return word
@@ -274,7 +274,7 @@ def _singular(w: str) -> str:
     return w[:-1] if len(w) > 3 and w.endswith("s") else w
 
 
-def _stem(w: str) -> str:
+def derivative_stem(w: str) -> str:
     """A forma sem a vogal final e o plural: flexões do mesmo derivado têm o mesmo (assediador, assediadores)."""
     return re.sub(r"(?:[aeiou]+s?|s)$", "", w) or w
 
@@ -396,8 +396,8 @@ def _vocab() -> tuple[set[str], set[str]]:
 
     th = service.current()
     if _vocab_cache is None or _vocab_cache[0] != id(th):
-        words = {k for k in th.terms if " " not in k} | {k for k in th.head_of if " " not in k} | set(_known_words())
-        stems = {st for st in map(_stem, words) if len(st) >= 4}
+        words = {k for k in th.terms if " " not in k} | {k for k in th.head_of if " " not in k} | set(known_words())
+        stems = {st for st in map(derivative_stem, words) if len(st) >= 4}
         _vocab_cache = (id(th), (words, stems))
     return _vocab_cache[1]
 
@@ -443,7 +443,7 @@ def joins_word(before: str, after: str, vocab: tuple[set[str], set[str]], whole:
     return False
 
 
-def _known_words() -> dict[str, str]:
+def known_words() -> dict[str, str]:
     """Palavra normalizada → grafia com acento, tiradas dos termos-cabeça do tesauro."""
     global _words
     from .thesaurus import service
@@ -494,7 +494,7 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
     # num termo de várias palavras, escolhe a palavra de maior especificidade conceitual (ex.: «curso intermissivo» → «intermissivo»,
     # «comunidade extrafísica» → «comunidade»); se nenhuma palavra for específica («dupla evolutiva»), mantém apenas locuções
     word, allow_word_derivs = _pick_head_word(head, th)
-    base_word = _morph_base(word, th)
+    base_word = morph_base(word, th)
     base_entry = th.terms.get(base_word) or entry
     base_term = str(base_entry["term"]) if base_word != word and base_word in th.terms else head_term
     base_forms = base_entry.get("forms") or []
@@ -548,7 +548,7 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
         counts = contagens.scoped_counts(words + top_phrases + pref_keys, sources)
     else:  # corpus inteiro: as contagens do tesauro
         counts = {**phrases, **{k: prefixed[k][1] for k in pref_keys}, **{w: cand[w]["corpus"] for w in words}}
-    known = _known_words()
+    known = known_words()
     vocab = _vocab()
 
     members: list[dict[str, Any]] = []
@@ -695,10 +695,10 @@ def _link(members: list[dict[str, Any]]) -> None:
 
 def _derived_from(m: dict[str, Any], pool: list[dict[str, Any]]) -> dict[str, Any] | None:
     """O derivado mais longo de que `m` parte (o radical dele começa `m`, com um sufixo de que `m` pode sair)."""
-    stem = _stem(m["form"])
+    stem = derivative_stem(m["form"])
     best, best_len = None, -1
     for o in pool:
-        s = _stem(o["form"])
+        s = derivative_stem(o["form"])
         if len(s) >= len(stem) or not stem.startswith(s):
             continue
         if o["suffix"] and o["suffix"] not in DERIVES.get(m["suffix"] or "", ()):

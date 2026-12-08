@@ -32,11 +32,11 @@ def test_paragraphs_le_a_base_canonica_sem_buscar(monkeypatch):
     canon = [{"text": "A recin muda a vida.", "ref": {"sourceId": "lo"}},
              {"text": "Outro assunto.", "ref": {"sourceId": "lo"}},
              {"text": "Recin e reurbex.", "ref": {"sourceId": "dac"}}]
-    tok = graph._CANON.set(canon)
+    tok = graph.CANON.set(canon)
     try:
-        assert len(graph._paragraphs("recin")) == 2
-        assert len(graph._paragraphs("recin", ["dac"])) == 1
-        assert graph._paragraphs("proéxis") == []
-        assert len(graph._joint_paragraphs({}, ["recin", "reurbex"], [])) == 1
+        assert len(graph.term_paragraphs("recin")) == 2
+        assert len(graph.term_paragraphs("recin", ["dac"])) == 1
+        assert graph.term_paragraphs("proéxis") == []
+        assert len(graph.joint_paragraphs({}, ["recin", "reurbex"], [])) == 1
     finally:
-        graph._CANON.reset(tok)
+        graph.CANON.reset(tok)
