@@ -43,7 +43,7 @@ class LexicalState:
     sister_future: Future[Any] | None = None
     forms_extra: int = 0
     lex_halves: int = 0
-    lex_searched_n: int = 0
+    lex_searched_ids: set[str] = field(default_factory=set)
     notes_n: int = 0
     writing: bool = False
 
@@ -57,7 +57,7 @@ class MultiState:
     rel_excerpts: str = ""
     part_rated: dict[str, list[funnel.Entry]] = field(default_factory=dict)
     part_raw: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
-    part_searched_n: dict[str, int] = field(default_factory=dict)
+    part_searched_ids: dict[str, set[str]] = field(default_factory=dict)
     part_syn: dict[str, Future[Any]] = field(default_factory=dict)
     entrada_cache: dict[str, Future[Any]] = field(default_factory=dict)
     search_ids: list[dict[str, Any]] = field(default_factory=list)

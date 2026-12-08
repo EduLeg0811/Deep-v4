@@ -68,7 +68,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     sister_future = RunStateField("lexical", "sister_future")
     forms_extra = RunStateField("lexical", "forms_extra")
     lex_halves = RunStateField("lexical", "lex_halves")
-    lex_searched_n = RunStateField("lexical", "lex_searched_n")
+    lex_searched_ids = RunStateField("lexical", "lex_searched_ids")
     notes_n = RunStateField("lexical", "notes_n")
     writing = RunStateField("lexical", "writing")
 
@@ -77,7 +77,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     rel_excerpts = RunStateField("multi", "rel_excerpts")
     part_rated = RunStateField("multi", "part_rated")
     part_raw = RunStateField("multi", "part_raw")
-    part_searched_n = RunStateField("multi", "part_searched_n")
+    part_searched_ids = RunStateField("multi", "part_searched_ids")
     part_syn = RunStateField("multi", "part_syn")
     entrada_cache = RunStateField("multi", "entrada_cache")
     search_ids = RunStateField("multi", "search_ids")

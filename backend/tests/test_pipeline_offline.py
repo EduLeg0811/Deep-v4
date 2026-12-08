@@ -506,6 +506,33 @@ def test_obra_fora_do_ar_vira_aviso(tmp_path, monkeypatch):
     assert any("Dicionário de Argumentos" in w for w in job.result["warnings"])
 
 
+@pytest.mark.parametrize("term,kw", [("Proéxis", {}), ("Paradireito e Cosmoética", {"multiMode": "each"})],
+                         ids=["um", "each"])
+def test_a_obra_fora_do_ar_nao_segura_o_sentido_pelo_corpus(tmp_path, monkeypatch, term, kw):
+    """STATUS, item 36: a obra que falha conta como buscada, e as entregas da léxica (a do termo e a de cada
+    conceito) saem sem esperar o prazo do Sentido pelo corpus."""
+    import time
+
+    from app import handoff, run_context
+
+    monkeypatch.setattr(run_context, "SENSE_LEX_WAIT", 60.0)
+    entregas: list[tuple[str, str]] = []
+    real = handoff.Handoffs.put
+
+    def put(self, name, key, value):
+        entregas.append((name, key))
+        return real(self, name, key, value)
+
+    monkeypatch.setattr(handoff.Handoffs, "put", put)
+    t0 = time.perf_counter()
+    job = _run(tmp_path, monkeypatch, FakeMS(down={"dac"}), term=term, **kw)
+    assert job.status == "done", job.error
+    assert time.perf_counter() - t0 < 10  # bem abaixo do prazo de 60 s
+    assert ("lexica", "") in entregas
+    if kw:
+        assert {k for n, k in entregas if n == "lexica_conceito"} == {"Paradireito", "Cosmoética"}
+
+
 def test_todas_as_obras_fora_do_ar_e_erro(tmp_path, monkeypatch):
     job = _run(tmp_path, monkeypatch, FakeMS(down={"lo", "dac"}))
     assert job.status == "error" and "todas as obras" in job.error

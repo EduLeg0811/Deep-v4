@@ -106,7 +106,7 @@ class LexicalSteps:
                 ids = [s["indexId"] for s in self.lex_srcs]
                 self.layer_future = self.pool.submit(lambda: {x: self.layer_forms(x, ids) for x in layers})
         self.lex_halves = 0  # metades de obra prontas: o Painel enche o pill da léxica
-        self.lex_searched_n = 0  # obras com a busca pronta (as notas da IA vêm depois, no pill da Compreensão)
+        self.lex_searched_ids = set()  # obras com a busca pronta ou falha (as notas da IA vêm depois, no pill da Compreensão)
         self.notes_n = 0  # obras com as notas da IA prontas: a primeira faixa do pill da Compreensão
         self.writing = False  # a redação da compreensão começou (dali o pill é estimado)
         # os Encontrados de cada obra, antes da nota: o Sentido pelo corpus escolhe entre eles os que definem o termo
@@ -118,7 +118,7 @@ class LexicalSteps:
         if self.parts and self.multi_mode == "each" and not self.corpus_only:
             # o Sentido pelo corpus de cada conceito, antes das buscas na fila: a nota do conceito em cada obra o espera
             self.part_sense = {p: self.pool.submit(self.concept_corpus_sense, p) for p in self.parts}
-        self.lex_futures = [self.pool.submit(self.fetch, s) for s in self.lex_srcs]
+        self.lex_futures = [self.pool.submit(self.fetch_counted, s) for s in self.lex_srcs]
         if not self.corpus_only:
             for fut in self.lex_futures:
                 fut.add_done_callback(self.notes_finished)
@@ -138,12 +138,14 @@ class LexicalSteps:
                 self.job.progress("canonica", NOTES_SHARE * self.notes_n / len(self.lex_srcs))
 
 
-    def lex_searched(self) -> None:
-        """Busca pronta numa obra. Com todas prontas, a etapa léxica termina; as notas da IA seguem e o tempo
-        delas aparece na Compreensão profunda, que espera por elas."""
+    def lex_searched(self, sid: str) -> None:
+        """Busca pronta (ou falha) numa obra. Com todas, a etapa léxica termina; as notas da IA seguem e o tempo
+        delas aparece na Compreensão profunda, que espera por elas. Contar a mesma obra de novo não muda nada."""
         with self.feed_lock:
-            self.lex_searched_n += 1
-            if self.lex_searched_n != len(self.lex_srcs):
+            if sid in self.lex_searched_ids:
+                return
+            self.lex_searched_ids.add(sid)
+            if len(self.lex_searched_ids) != len(self.lex_srcs):
                 return
             self.handoffs.put("lexica", "", True)
             self.job.ended("lexica")
@@ -153,12 +155,28 @@ class LexicalSteps:
                 self.job.progress("canonica", NOTES_SHARE * self.notes_n / len(self.lex_srcs))
 
 
-    def part_searched(self, part: str) -> None:
-        """Busca do conceito pronta numa obra. Com todas prontas, o Sentido pelo corpus do conceito segue."""
+    def part_searched(self, part: str, sid: str) -> None:
+        """Busca do conceito pronta (ou falha) numa obra. Com todas, o Sentido pelo corpus do conceito segue."""
         with self.feed_lock:
-            self.part_searched_n[part] = self.part_searched_n.get(part, 0) + 1
-            if self.part_searched_n[part] == len(self.lex_srcs):
+            done = self.part_searched_ids.setdefault(part, set())
+            if sid in done:
+                return
+            done.add(sid)
+            if len(done) == len(self.lex_srcs):
                 self.handoffs.put("lexica_conceito", part, True)
+
+
+    def fetch_counted(self, src: dict[str, Any]) -> dict[str, Any]:
+        """A busca numa obra; a que falha também conta como pronta, para o Sentido pelo corpus (o do termo e o de
+        cada conceito) não esperar pela obra fora do ar."""
+        try:
+            return self.fetch(src)
+        finally:
+            if not self.corpus_only:
+                if self.parts and self.multi_mode == "each":
+                    for part in self.parts:
+                        self.part_searched(part, src["indexId"])
+                self.lex_searched(src["indexId"])
 
 
     def lex_tick(self, halves: int = 1) -> None:
@@ -520,7 +538,7 @@ class LexicalSteps:
             for part in self.parts:
                 q = self.part_query.get(part) or lexical_query(part, part, self.st)[0]
                 data, part_items, part_reserve, rated = self.run_query(
-                    src, q, part, per, None if self.corpus_only else lambda part=part: self.part_searched(part))
+                    src, q, part, per, None if self.corpus_only else lambda part=part: self.part_searched(part, src["indexId"]))
                 part_totals[part] = int(data.get("totalFound") or 0)
                 label = _pretty_label(src["label"])
                 with self.feed_lock:  # a base de entrada do conceito (part_job): sem nova busca nem nova nota
@@ -541,10 +559,10 @@ class LexicalSteps:
                 it["rank"] = k
             total_data = corpus_gate.conteudo.boolean_search(self.lex_query, src["indexId"], 1)  # só o total da união
             if not self.corpus_only:
-                self.lex_searched()
+                self.lex_searched(src["indexId"])
             self.lex_tick(2)
             return {"src": src, "data": total_data, "items": picked, "reserve": reserve, "partTotals": part_totals}
-        searched = None if self.corpus_only else self.lex_searched
+        searched = None if self.corpus_only else lambda: self.lex_searched(src["indexId"])
         data, items, reserve, rated = self.run_query(src, self.lex_query, self.term, self.n, searched)
         if self.corpus_only:
             if self.corpus_expand_view == "separated" and getattr(self, "_corpus_expanded", None):
@@ -585,7 +603,7 @@ class LexicalSteps:
                     raise RuntimeError(f"Busca léxica indisponível em todas as obras: {str(exc)[:200]}") from exc
                 continue
             src, data = res["src"], res["data"]
-            if self.lex_searched_n == len(self.lex_srcs) and not self.parts:  # a léxica já terminou: o andamento é das notas
+            if len(self.lex_searched_ids) == len(self.lex_srcs) and not self.parts:  # a léxica já terminou: o andamento é das notas
                 job.detail("canonica", f"Avaliando os trechos (notas da IA): {done_count}/{len(self.lex_futures)} obras")
             else:
                 job.detail("lexica", f"{done_count}/{len(self.lex_futures)} obras · {src['label']}")
