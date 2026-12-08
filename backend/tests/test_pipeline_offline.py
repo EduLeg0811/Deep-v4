@@ -1,6 +1,8 @@
 """Pesquisa inteira sem rede: o MainServer é simulado. Garante que uma obra (ou o glossário) fora do ar
 vira aviso em vez de derrubar a pesquisa, e serve de rede de segurança para refatorações do pipeline."""
+import hashlib
 import json
+import re
 import threading
 
 import pytest
@@ -59,6 +61,7 @@ class FakeMS:
         mp.setattr(ms, "occurrences_ordered", lambda *a, **k: {"totalFound": 0, "results": []})
         from app.thesaurus import hyphen
         mp.setattr(hyphen, "table", lambda th: {})  # a tabela de grafias lê o corpus
+        mp.setattr(ms, "embed", lambda texts: [_vec(t) for t in texts])  # a repetição entre blocos (conferência)
 
     def term_context(self, t, **kwargs):
         if self.glossary_down:
@@ -85,6 +88,10 @@ class FakeMS:
         for q in questions:
             if q["type"] == "score":
                 out.append({"name": q["name"], "type": "score", "score": 3})
+            elif q["type"] == "choice" and SEM_APOIO in str(q.get("instructions") or ""):
+                out.append({"name": q["name"], "type": "choice", "choice": "sem_evidencia",
+                            "probabilities": [{"value": c["value"], "probability": 0.9 if c["value"] == "sem_evidencia"
+                                               else 0.01} for c in q["choices"]]})
             elif q["type"] == "choice":
                 i = int(q["name"][1:])
                 top = ("integral" if any(c["value"] == "integral" for c in q["choices"])
@@ -101,6 +108,13 @@ class FakeMS:
             self.llm_calls.append(system[:40])
         if k.get("response_schema"):
             props = k["response_schema"].get("properties") or {}
+            item = ((props.get("itens") or {}).get("items") or {}).get("properties") or {}
+            if {"n", "blocos", "tipo"} <= set(item):  # a 2ª etapa da ficha: um bloco do catálogo para cada trecho
+                ids = item["blocos"]["items"]["enum"]
+                return json.dumps({"itens": [{"n": int(n), "blocos": [ids[int(n) % len(ids)]], "tipo": item["tipo"]["enum"][0]}
+                                             for n in re.findall(r"\[n=(\d+)\]", user)]})
+            if props and all({"itens", "sintese"} <= set(v.get("properties") or {}) for v in props.values()):
+                return json.dumps({b: _bloco(b, user) for b in props})  # a redação dos blocos
             if "campos" in props:  # as quatro analogias numa chamada
                 return json.dumps({f: [{"termo": "item", "explicacao": "explicação breve."}] for f in props})
             # a compreensão (ou uma parte dela), em JSON
@@ -118,7 +132,29 @@ class FakeMS:
                 for it in out.get("itens") or []:  # um termo por bloco (o repetido entre blocos sai)
                     it["termo"] = f"Item {it['tipo']}"
             return json.dumps(out)
+        if "escreve a síntese de um card" in system:  # cita um [T#] dos itens e um que o card não tem
+            cites = re.findall(r"\[T\d+\]", user)
+            return f"A síntese do conceito {cites[0]}. Uma frase de fora [T999]." if cites else "Sem citação."
         return "### Definição nuclear\nTexto gerado."
+
+
+SEM_APOIO = "SEM APOIO"  # a afirmação de bloco que a conferência (a Decisions) não sustenta
+
+
+def _vec(text: str) -> list[float]:
+    """Um vetor estável por texto: textos diferentes ficam longe (nada se repete entre blocos)."""
+    h = hashlib.sha256(text.encode("utf-8")).digest()
+    return [b / 255 - 0.5 for b in h[:16]]
+
+
+def _bloco(bloco: str, user: str) -> dict:
+    """Os itens de um bloco, os dois citando o primeiro [T#] da base dele: um sustentado e um que a conferência
+    reprova (SEM_APOIO)."""
+    sec = user.split(f"BLOCO {bloco} ", 1)[1].split("\nBLOCO ", 1)[0] if f"BLOCO {bloco} " in user else ""
+    cites = re.findall(r"\[T\d+\]", sec)[:1]
+    itens = [{"titulo": f"Item {bloco} {k}", "texto": f"{texto} do bloco {bloco} {c}.", "tipo": "descricao", "rotulo": ""}
+             for c in cites for k, texto in enumerate(("afirmação sustentada", f"afirmação {SEM_APOIO}"))]
+    return {"itens": itens, "sintese": f"Síntese da {bloco} {cites[0]}." if bloco == "definologia" and cites else ""}
 
 
 def _fill(schema):
@@ -143,6 +179,29 @@ def _run(tmp_path, monkeypatch, fake: FakeMS, term="Proéxis", **extra):
     job = pipeline.Job(term, {**SETTINGS, **extra})
     pipeline._run(job)
     return job
+
+
+def test_os_blocos_citam_so_a_canonica_e_a_conferencia_tira_o_sem_apoio(tmp_path, monkeypatch):
+    """DECISOES, regras 5, 13, 14 e 15, de ponta a ponta (STATUS, item 34): com os blocos ligados, os itens saem; todo
+    [T#] dos itens e das sínteses é da base canônica; a afirmação que a Decisions não sustenta não chega ao resultado;
+    a síntese não cita o que os blocos dela não citam; e o resultado cumpre o contrato."""
+    from app import contrato
+
+    job = _run(tmp_path, monkeypatch, FakeMS(), cardsBlocos=[], blocosConferencia=True)
+    assert job.status == "done", job.error
+    r = job.result
+    canon = {x["id"] for x in [*(r["canon"].get("items") or []), *(r["canon"].get("rated") or [])] if x.get("id")}
+    blocos = r["blocos"]["Proéxis"]
+    itens = [it["texto"] for b in blocos.values() for it in b.get("itens") or []]
+    assert itens, "nenhum bloco com itens: o FakeMS deixou de responder à 2ª etapa da ficha ou à redação"
+    sinteses = [s["texto"] for s in (r.get("sinteses") or {}).get("Proéxis", {}).values() if s.get("texto")]
+    assert sinteses
+    textos = [*itens, *sinteses, *(b.get("sintese") or "" for b in blocos.values())]
+    citados = {c for t in textos for c in re.findall(r"T\d+", t)}
+    assert citados and citados <= canon, sorted(citados - canon)
+    assert not any(SEM_APOIO in t for t in itens)
+    assert r["conferencia"]["Proéxis"]["sustentacao"]["afirmacoes"].get("sem_evidencia")
+    assert not contrato.conferir(r), contrato.conferir(r)
 
 
 def test_pesquisa_completa_sem_rede(tmp_path, monkeypatch):

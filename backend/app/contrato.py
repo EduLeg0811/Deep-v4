@@ -917,6 +917,7 @@ class BlocoItem(TypedDict):
     fronteira: NotRequired[str]
     enquadramento: NotRequired[Literal["nuclear", "complementar"]]
     sustentacao: NotRequired[Literal["conferida", "parcial", "indisponivel"]]
+    sustentacaoMetodo: NotRequired[str]
 
 
 class BlocoMeta(TypedDict):
@@ -952,6 +953,15 @@ class CardSintese(TypedDict):
     nota: NotRequired[str]
     erro: NotRequired[str]
     custoUsd: NotRequired[float]
+    modelo: NotRequired[str]
+    ms: NotRequired[float]
+    #: A conferência do texto: quantas afirmações em cada veredito, a versão da régua e o que ela mudou (a reescrita, as
+    #: frases aprovadas no lugar dela, as afirmações do foco da consulta recuperadas).
+    sustentacao: NotRequired[dict[str, float]]
+    sustentacaoVersao: NotRequired[float]
+    reescrita: NotRequired[bool]
+    fallbackFrasesAprovadas: NotRequired[bool]
+    afirmacoesDeFocoRecuperadas: NotRequired[float]
 
 
 class ResearchResultProvenanceSources(TypedDict):
@@ -1269,6 +1279,9 @@ class ResearchResult(TypedDict):
     #: A conferência dos blocos de cada conceito (`conferencia.rodar`): sustentação, fronteira, repetição, portão e o
     #: que foi refeito; `sobDemanda` guarda a de cada produção depois da pesquisa. Registro: a tela não o lê.
     conferencia: NotRequired[dict[str, dict[str, Any]]]
+    #: A produção dos blocos de cada conceito (lotes, falhas, modelo, tempo e custo; `sobDemanda`, as feitas depois
+    #: da pesquisa). Registro: a tela não o lê.
+    blocosProducao: NotRequired[dict[str, dict[str, Any]]]
     #: O registro de cada card (1.4.202): tempo, estado, conferências e, desde a 1.4.205, o veredito da revisão.
     cardRuns: NotRequired[dict[str, CardRun]]
     #: As revisões do Orquestrador (uma por conceito e uma da relação).

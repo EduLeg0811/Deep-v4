@@ -874,6 +874,7 @@ export interface BlocoItem {
   fronteira?: string;
   enquadramento?: "nuclear" | "complementar";
   sustentacao?: "conferida" | "parcial" | "indisponivel";
+  sustentacaoMetodo?: string;
 }
 
 export interface BlocoMeta {
@@ -908,6 +909,14 @@ export interface CardSintese {
   nota?: string;
   erro?: string;
   custoUsd?: number;
+  modelo?: string;
+  ms?: number;
+  /** A conferência do texto: quantas afirmações em cada veredito, a versão da régua e o que ela mudou (a reescrita, as frases aprovadas no lugar dela, as afirmações do foco da consulta recuperadas). */
+  sustentacao?: Record<string, number>;
+  sustentacaoVersao?: number;
+  reescrita?: boolean;
+  fallbackFrasesAprovadas?: boolean;
+  afirmacoesDeFocoRecuperadas?: number;
 }
 
 export interface ResearchResultProvenanceSources {
@@ -1221,6 +1230,8 @@ export interface ResearchResult {
   sinteses?: Record<string, Record<string, CardSintese>>;
   /** A conferência dos blocos de cada conceito (`conferencia.rodar`): sustentação, fronteira, repetição, portão e o que foi refeito; `sobDemanda` guarda a de cada produção depois da pesquisa. Registro: a tela não o lê. */
   conferencia?: Record<string, Record<string, unknown>>;
+  /** A produção dos blocos de cada conceito (lotes, falhas, modelo, tempo e custo; `sobDemanda`, as feitas depois da pesquisa). Registro: a tela não o lê. */
+  blocosProducao?: Record<string, Record<string, unknown>>;
   /** O registro de cada card (1.4.202): tempo, estado, conferências e, desde a 1.4.205, o veredito da revisão. */
   cardRuns?: Record<string, CardRun>;
   /** As revisões do Orquestrador (uma por conceito e uma da relação). */
