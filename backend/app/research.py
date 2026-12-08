@@ -54,6 +54,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     gl_pinned = RunStateField("context", "gl_pinned")
     sense_future = RunStateField("context", "sense_future")
     part_ctx = RunStateField("context", "part_ctx")
+    part_sense = RunStateField("context", "part_sense")
     verbete_cache = RunStateField("context", "verbete_cache")
     expansion_cache = RunStateField("context", "expansion_cache")
 
@@ -75,6 +76,8 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     rel_fut = RunStateField("multi", "rel_fut")
     rel_excerpts = RunStateField("multi", "rel_excerpts")
     part_rated = RunStateField("multi", "part_rated")
+    part_raw = RunStateField("multi", "part_raw")
+    part_searched_n = RunStateField("multi", "part_searched_n")
     part_syn = RunStateField("multi", "part_syn")
     entrada_cache = RunStateField("multi", "entrada_cache")
     search_ids = RunStateField("multi", "search_ids")
@@ -135,24 +138,20 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.compound = read.get("parts") if self.search_type != "semantic" else None
         # a locução segue como frase: os prefixos (lexicalStem) a desfariam em palavras soltas (livro* & dos* & …)
         lst = {**st, "lexicalStem": False} if self.locution else st
+        self.part_query: dict[str, str] = {}  # «cada um»: a consulta léxica de cada conceito
         if parts and mode == "relation" and interpret.scoped_only(self.plan or {}):
             searches = [_multi_query(list(group), st, "relation") for group in interpret.question_groups(self.plan or {})]
             self.lex_query = " | ".join(f"({query})" for query, _ in searches)
             self.thesaurus_forms = list(dict.fromkeys(form for _, forms in searches for form in forms))
-        elif parts:
-            self.lex_query, self.thesaurus_forms = _multi_query(parts, st, "relation" if mode == "relation" else "each")
+        elif parts and mode == "relation":
+            self.lex_query, self.thesaurus_forms = _multi_query(parts, st, "relation")
+        elif parts:  # «cada um»: cada conceito busca o que buscaria sozinho; a lista da consulta é a união
+            self.part_query = {p: self.term_query(p, p, st, srcs)[0] for p in parts}
+            self.lex_query = " | ".join(f"({q})" if is_boolean(q) else (f'"{q}"' if " " in q else q)
+                                        for q in self.part_query.values())
+            self.thesaurus_forms = []
         else:
-            self.lex_query, self.thesaurus_forms = lexical_query(self.term, self.query, lst)
-            # a Busca léxica é do termo literal com as variantes dele (plural, gênero, grau: as do Thesaurus com
-            # ocorrência nas obras); siglas, compostos e sinônimos vão à Léxica expandida (o funil da base)
-            if (len(self.term.split()) == 1 and not self.thesaurus_forms and not st.get("lexicalQuery")
-                    and not st.get("lexicalStem") and not is_boolean(self.query)
-                    and (not self.corpus_only or rare.field_on(st) or st.get("porteiraMode") != "off")):
-                off = rare.off_forms(st)
-                variants = [f for f in thesaurus_funnel_forms(self.term, srcs, ("variant",))
-                            if is_inflection(self.term, f) and norm(f) not in off]
-                if variants:
-                    self.lex_query, self.thesaurus_forms = or_forms(self.lex_query, variants), variants
+            self.lex_query, self.thesaurus_forms = self.term_query(self.term, self.query, lst, srcs)
         self.lex_fallback: dict[str, Any] | None = None  # consulta alternativa, se a frase exata não ocorre
         self.pats = term_regexes(self.lex_query)
         self.r = job.result
@@ -191,6 +190,22 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         # Termos Associados tiram antes de a IA escolher (1.4.155). «lexica»: a busca léxica
         # terminou (o Sentido pelo corpus espera). «semantica»: o future da etapa final da semântica (a relação espera).
         self.handoffs = Handoffs(self.alive)
+
+
+    def term_query(self, term: str, query: str, st: dict[str, Any], srcs: list[str]) -> tuple[str, list[str]]:
+        """A consulta léxica de um termo (o da pesquisa ou um conceito de «cada um») e as formas somadas a ela."""
+        q, forms = lexical_query(term, query, st)
+        # a Busca léxica é do termo literal com as variantes dele (plural, gênero, grau: as do Thesaurus com
+        # ocorrência nas obras); siglas, compostos e sinônimos vão à Léxica expandida (o funil da base)
+        if (len(term.split()) == 1 and not forms and not st.get("lexicalQuery")
+                and not st.get("lexicalStem") and not is_boolean(query)
+                and (not self.corpus_only or rare.field_on(st) or st.get("porteiraMode") != "off")):
+            off = rare.off_forms(st)
+            variants = [f for f in thesaurus_funnel_forms(term, srcs, ("variant",))
+                        if is_inflection(term, f) and norm(f) not in off]
+            if variants:
+                return or_forms(q, variants), variants
+        return q, forms
 
 
     def alive(self) -> None:

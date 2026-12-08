@@ -8,7 +8,7 @@ from concurrent.futures import Future
 from typing import Any
 
 from . import bases, bloco, blocos_run, tematica, bridge, cards as cards_mod, clusters, durations, funnel, orchestrator, rare as rare_mod
-from . import interpret, corpus_gate, mainserver as ms
+from . import interpret, corpus_gate, corpus_sense, mainserver as ms
 from .citations import prompt_ids
 from .config import DEFAULTS
 from .prompts_common import canon_system, with_citations
@@ -131,6 +131,26 @@ class MultiSteps:
     def concept_verbete(self, part: str) -> dict[str, Any] | None:
         """O verbete homônimo do conceito, procurado uma vez na pesquisa (o conceito, a relação e a Neologia o leem)."""
         return self.once(self.verbete_cache, norm(part), lambda: _find_definologia(part, part, ec_index(self.selected)))
+
+
+    def concept_glossary(self, part: str) -> str:
+        """O bloco do conceito no glossário da consulta («Conceito: …»); vazio sem ele."""
+        self.ctx_future.result()
+        return dict(_concept_blocks((self.r.get("glossary") or {}).get("context") or "", self.parts)).get(part, "")
+
+
+    def concept_rate_input(self, part: str) -> str:
+        """O texto-base das notas da IA para a base de entrada do conceito, como o do termo sozinho (`sense_ready`): o
+        termo e o sentido dele (o verbete homônimo ou, sem ele, o Sentido pelo corpus dele e o bloco dele no glossário),
+        sem o outro conceito."""
+        self.def_future.result()
+        verb = self.concept_verbete(part)
+        if verb:
+            return sense_input(part, plain(str(verb.get("text") or "")))
+        gl = self.concept_glossary(part)
+        fut = self.part_sense.get(part)
+        corpus = corpus_sense.sense_text(fut.result(), has_glossary=bool(gl)) if fut else ""
+        return sense_input(part, "\n".join(x for x in (corpus, gl) if x))
 
 
     def concept_entrada(self, part: str) -> dict[str, Any]:
@@ -431,13 +451,15 @@ class MultiSteps:
         try:
             spec = sq.build_semantic_query(part, part, self.works(),
                                            acepcao=acepcao.resolved_sense(part, self.st, main_term=self.term) or "",
-                                           definologia_text=plain(str(verb.get("text") or "")), lex_refs=refs or None)
+                                           glossary_text=plain(self.concept_glossary(part))[:2000],
+                                           definologia_text=plain(str(verb.get("text") or ""))[:1200],
+                                           lex_refs=refs or None, use_corpus_centroid=True)
             raw = self.deep_semantic_query(part, max(10, self.sem_want), spec)
         except ms.SERVICE_ERRORS:
             log.warning("Busca semântica de %r indisponível", part, exc_info=True)
             return []
         items = _semantic_items(raw, [{"indexId": k, "items": v} for k, v in by_src.items()], term_regexes(part_q),
-                                self.m_total, self.label_by_index, self.focused(self.sense_ready()), part,
+                                self.m_total, self.label_by_index, self.concept_rate_input(part), part,
                                 warn=self.warnings.add, min_relevance=bases.floor(self.st) / 10.0,
                                 cand_factor=self.cand_factor, pool_max=self.sem_want)
         return [{"source": s["label"], "indexId": s["indexId"], "item": {**it, "via": "semantic"}}

@@ -204,3 +204,17 @@ def test_corpus_sense_candidates_skip_unscored_found(monkeypatch):
                for i in range(2)])
     items = corpus_sense.candidates("cosmoética", ["lo", "proj"], {}, found=flat)
     assert [it["indexId"] for it in items[:4]] == ["lo", "proj", "lo", "proj"] and len(items) == 7
+
+
+def test_corpus_sense_candidates_nao_dependem_da_ordem_de_chegada_das_obras():
+    """As buscas das obras chegam em qualquer ordem; os candidatos (e os empates de nota) seguem a ordem das obras."""
+    def linhas(obra: str, nota: float) -> list[dict]:
+        return [{"sourceId": obra, "score": nota, "row": k, "text": f"Parágrafo {k} da obra {obra}, com texto suficiente."}
+                for k in range(3)]
+
+    obras, rotulos = ["lo", "dac"], {"lo": "LO", "dac": "DAC"}
+    for nota in (1.0, 0.0):  # empate de BM25 e a busca booleana (nota 0, revezamento das obras)
+        a = corpus_sense.candidates("x", obras, rotulos, found=linhas("lo", nota) + linhas("dac", nota))
+        b = corpus_sense.candidates("x", obras, rotulos, found=linhas("dac", nota) + linhas("lo", nota))
+        assert [it["text"] for it in a] == [it["text"] for it in b]
+        assert a[0]["indexId"] == "lo"

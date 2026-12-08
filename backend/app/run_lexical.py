@@ -41,7 +41,7 @@ class LexicalSteps:
     def rate_concept_items(self, term: str, items: list[dict[str, Any]]) -> None:
         if not items:
             return
-        sense = self.focused(self.sense_ready())
+        sense = self.concept_rate_input(term) if term in (self.parts or ()) else self.focused(self.sense_ready())
         ratings = funnel.rate_and_tag(sense, explain_questions(term, items),
                                      [clusters.item_text(it) for it in items], aspects=False)
         if ratings is None or any(r.get("ratingStatus") == "indisponivel" for r in ratings):
@@ -114,6 +114,10 @@ class LexicalSteps:
         if not self.lex_srcs:
             self.handoffs.put("lexica", "", True)  # sem obras na léxica: o Sentido pelo corpus não espera
             self.handoffs.put("notas", "", True)  # nem os conceitos de «cada um»
+            self.handoffs.close("lexica_conceito")
+        if self.parts and self.multi_mode == "each" and not self.corpus_only:
+            # o Sentido pelo corpus de cada conceito, antes das buscas na fila: a nota do conceito em cada obra o espera
+            self.part_sense = {p: self.pool.submit(self.concept_corpus_sense, p) for p in self.parts}
         self.lex_futures = [self.pool.submit(self.fetch, s) for s in self.lex_srcs]
         if not self.corpus_only:
             for fut in self.lex_futures:
@@ -127,6 +131,7 @@ class LexicalSteps:
             if self.notes_n >= len(self.lex_srcs):  # todas terminaram (inclusive com erro): o Sentido não espera mais
                 self.handoffs.put("lexica", "", True)
                 self.handoffs.put("notas", "", True)  # «cada um»: a base de entrada de cada conceito está pronta
+                self.handoffs.close("lexica_conceito")  # a obra que falhou antes da busca não conta mais
             # a etapa só aceita andamento em curso: o que chega antes entra ao começar (lex_searched); o aviso que
             # chega atrasado, com a redação já estimada, não a desfaz
             if not self.parts and not self.writing:
@@ -146,6 +151,14 @@ class LexicalSteps:
             if not self.parts:
                 self.job.step("canonica", "running", "Avaliando os trechos (notas da IA)…")
                 self.job.progress("canonica", NOTES_SHARE * self.notes_n / len(self.lex_srcs))
+
+
+    def part_searched(self, part: str) -> None:
+        """Busca do conceito pronta numa obra. Com todas prontas, o Sentido pelo corpus do conceito segue."""
+        with self.feed_lock:
+            self.part_searched_n[part] = self.part_searched_n.get(part, 0) + 1
+            if self.part_searched_n[part] == len(self.lex_srcs):
+                self.handoffs.put("lexica_conceito", part, True)
 
 
     def lex_tick(self, halves: int = 1) -> None:
@@ -411,9 +424,10 @@ class LexicalSteps:
         if not self.corpus_only and total > self.ai_pool_n and self.ai_pool_n < self.ai_pool_want:
             with self.feed_lock:
                 self.capped.append(_pretty_label(src["label"]))
-        if searched:  # a busca do termo (um conceito só): os parágrafos vão ao Sentido pelo corpus antes da nota
+        if searched:  # a busca do termo ou do conceito: os parágrafos vão ao Sentido pelo corpus antes da nota
+            rows = [{**row, "sourceId": src["indexId"]} for row in data.get("results") or []]
             with self.feed_lock:
-                self.entrada_raw += [{**row, "sourceId": src["indexId"]} for row in data.get("results") or []]
+                (self.part_raw.setdefault(label, []) if label in (self.parts or ()) else self.entrada_raw).extend(rows)
             searched()
         q_pats = term_regexes(q)
         items = [_lexical_item(row, rank, q_pats) for rank, row in enumerate(data.get("results") or [], start=1)]
@@ -443,11 +457,13 @@ class LexicalSteps:
             anchor_items.append(ait)
         all_items = [*items, *anchor_items]
         clusters.enrich_items(src["indexId"], all_items, st=self.st)
-        # a base da Compreensão pelo objetivo da consulta (orquestrador); com vários conceitos, cada lista é do seu
-        rate_base = self.sense_ready() if self.parts else self.focused(self.sense_ready())
+        # a base da Compreensão pelo objetivo da consulta (orquestrador); com vários conceitos, cada conceito com a
+        # pergunta que teria sozinho (o termo e o sentido dele)
+        rate = bool(all_items) and not (self.parts and self.multi_mode == "relation")
+        rate_base = ((self.concept_rate_input(label) if label in (self.parts or ()) else self.focused(self.sense_ready()))
+                     if rate else "")
         # 1.4.196: na relação, a base de entrada é a da relação (relation_job): a lista da aba fica na ordem da busca,
         # sem pagar a Decisions por notas que ninguém lê
-        rate = bool(all_items) and not (self.parts and self.multi_mode == "relation")
         if rate:
             all_items = self.rate_source_candidates(all_items, rate_base, label, take)
         # A aba «Busca léxica» mantém apenas os trechos literais; os parágrafos do capítulo-âncora seguem na Base Canônica (4º retorno)
@@ -465,7 +481,7 @@ class LexicalSteps:
         """Avalia a primeira faixa BM25 e os destaques. Amplia só quando a obra ficou pouco coberta."""
         if not items:
             return []
-        goal = max(take * 3, math.ceil(int(self.st.get("aiCanon", DEFAULTS["aiCanon"])) / max(1, len(self.lex_srcs))))
+        goal = max(max(take, self.n) * 3, math.ceil(int(self.st.get("aiCanon", DEFAULTS["aiCanon"])) / max(1, len(self.lex_srcs))))
         size = max(40, min(120, goal * 2)) if self.st.get("adaptiveDecisions", True) else len(items)
         cut = max(float(self.st.get("aiCanonCut", DEFAULTS["aiCanonCut"])), funnel.MENTION_FLOOR) / 10
         known_rows = set()
@@ -502,7 +518,9 @@ class LexicalSteps:
             seen: set[int] = set()
             part_totals: dict[str, int] = {}
             for part in self.parts:
-                data, part_items, part_reserve, rated = self.run_query(src, lexical_query(part, part, self.st)[0], part, per)
+                q = self.part_query.get(part) or lexical_query(part, part, self.st)[0]
+                data, part_items, part_reserve, rated = self.run_query(
+                    src, q, part, per, None if self.corpus_only else lambda part=part: self.part_searched(part))
                 part_totals[part] = int(data.get("totalFound") or 0)
                 label = _pretty_label(src["label"])
                 with self.feed_lock:  # a base de entrada do conceito (part_job): sem nova busca nem nova nota

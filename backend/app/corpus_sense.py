@@ -116,6 +116,10 @@ def candidates(term: str, source_ids: list[str], label_by_index: dict[str, str],
             seen.add(key)
             out.append(it)
 
+    # a ordem das obras, não a de chegada das buscas (paralelas): empates de nota e o revezamento das obras dão sempre
+    # os mesmos candidatos, ao termo sozinho e ao mesmo termo como conceito de vários
+    order = {s: i for i, s in enumerate(source_ids)}
+    found = sorted(found or [], key=lambda r: order.get(str(r.get("sourceId") or ""), len(order)))
     if found and not any(float(r.get("score") or 0) > 0 for r in found):
         # a busca booleana (o núcleo em várias formas, «a | b | c») devolve nota 0 e a ordem do livro: as obras se
         # alternam, para os primeiros não serem só o começo das primeiras obras (antes, uma busca própria)

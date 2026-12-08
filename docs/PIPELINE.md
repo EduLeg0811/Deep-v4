@@ -61,6 +61,12 @@ Na busca **híbrida** (o padrão), entram só os trechos **sem** o termo literal
 
 Tudo isso, mais os **trechos fixos** (o verbete e o glossário), forma a **base de entrada** (`bases.Entrada`).
 
+**Vários conceitos, «cada um»** (regra 9 do `DECISOES.md`): cada conceito é buscado e avaliado como seria sozinho. Ele
+busca a mesma consulta, com as variantes (`ResearchRun.term_query`), e tem o seu sentido pelo corpus, tirado dos
+Encontrados dele (`concept_corpus_sense`; com verbete homônimo, não é calculado). A nota dos trechos dele usa a pergunta
+que ele teria sozinho (`concept_rate_input`): o termo e o verbete dele, ou, sem verbete, o sentido pelo corpus e o
+bloco dele no glossário.
+
 ## 4. Notas da Decisions e base canônica
 
 `run_lexical.py` (as notas), `funnel.py` e `bases.build_canonica` (a canônica).

@@ -47,6 +47,7 @@ TERMS: list[tuple[str, dict[str, Any]]] = [
     ("Recin e Reurbex", {"multiMode": "each"}),
     ("Comunex de Paraprocedência", {}),
     ("Paradireito e Cosmoética", {"multiMode": "each"}),
+    ("Proéxis e Tenepes", {"multiMode": "each"}),
 ]
 BASE_SETTINGS = {"llmCache": False}
 PARALLEL = 2  # o backend roda 2 pesquisas por vez; as demais esperariam na fila

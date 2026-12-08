@@ -60,12 +60,14 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
    das lentes é ignorado).
 9. **Vários conceitos.** Cada conceito tem a sua base de entrada e a cota inteira da canônica; a canônica da consulta
    é a união. Um trecho que serve a mais de um conceito tem um [T#] só e a marca de todos.
-   A base de entrada de um conceito deve ser a que ele teria sozinho, mas hoje ela tem dois construtores
-   (`run_lexical` para um termo, `run_multi.form_entrada` para cada conceito); unificá-los muda a canônica e espera
-   medição (STATUS, item 24).
+   Em «cada um», cada conceito é buscado e avaliado como seria sozinho: a mesma consulta léxica (com as variantes),
+   o seu sentido pelo corpus quando não tem verbete homônimo, e a pergunta das notas do termo sozinho. A base de entrada
+   ainda tem dois construtores (`run_lexical` para um termo, `run_multi.form_entrada` para cada conceito); a nota e
+   os parágrafos da léxica são os mesmos, e o que difere vem da semântica (medido em 08/12, STATUS item 24).
    *Por quê:* comparar conceitos exige que cada um seja pesquisado como seria sozinho.
    *Guardião:* `test_bases.py` (um número, as marcas de todos), `test_conceito.py` (o mesmo formato nos dois
-   caminhos), `test_fiacao_comportamento.py` (as formas entram nos dois caminhos).
+   caminhos), `test_fiacao_comportamento.py` (as formas entram nos dois caminhos; a pergunta das notas e a consulta
+   do conceito são as do termo sozinho).
 10. **Exceção aceita:** as Vitrines independentes (`showcaseMode="independent"`, opção nos Ajustes e padrão da Busca
     Corpus) fazem busca própria. Mostram verbetes e pensatas e não citam [T#].
     *Guardião:* `test_arquitetura_bases.py`, `test_showcase.py`.

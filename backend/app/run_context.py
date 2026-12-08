@@ -202,7 +202,7 @@ class ContextSteps:
     def start_corpus_sense(self) -> None:
         """Sentido pelo corpus: os parágrafos que definem o termo (Decisions sobre até 200) e a conferência da
         definição do glossário com eles. Roda já, em paralelo; o funil espera por ele (`sense_ready`)."""
-        if self.parts:  # vários conceitos: cada um segue com o seu verbete/glossário
+        if self.parts:  # vários conceitos: em «cada um», cada conceito tem o seu (`concept_corpus_sense`)
             return
         term = self.term
 
@@ -256,6 +256,24 @@ class ContextSteps:
                 self.sense_future.result()
             except Exception:  # noqa: BLE001  (refinamento: sem ele, vale o glossário como antes)
                 log.warning("Sentido pelo corpus falhou", exc_info=True)
+
+
+    def concept_corpus_sense(self, part: str) -> dict[str, Any]:
+        """O Sentido pelo corpus de um conceito de «cada um»: os parágrafos que o definem entre os Encontrados dele,
+        como o do termo sozinho (`start_corpus_sense`), sem a semântica (a do conceito espera por este sentido). Com
+        verbete homônimo, nada: o sentido do conceito é o verbete (`concept_rate_input`)."""
+        self.def_future.result()
+        if self.concept_verbete(part):
+            return {}
+        try:
+            self.handoffs.get("lexica_conceito", part, timeout=SENSE_LEX_WAIT)
+        except TimeoutError:
+            log.warning("Sentido pelo corpus de «%s»: busca léxica incompleta após %s s; segue com as obras prontas",
+                        part, SENSE_LEX_WAIT)
+        with self.feed_lock:
+            found = list(self.part_raw.get(part) or [])
+        items = corpus_sense.candidates(part, self.works(), self.label_by_index, None, found)
+        return corpus_sense.build(part, items)  # sem a conferência do glossário: a da consulta não muda por conceito
 
 
     def sense_ready(self) -> str:

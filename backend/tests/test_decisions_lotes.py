@@ -73,7 +73,7 @@ def test_busca_avalia_em_faixas_e_preserva_definicao_fora_do_topo(monkeypatch):
         return [{"relevance": .8 if len(sizes) > 1 else .1, "ratingStatus": "avaliado"} for _ in texts]
 
     monkeypatch.setattr(funnel, "rate_and_tag", grade)
-    run = SimpleNamespace(st={"aiCanon": 10}, lex_srcs=["obra"], warnings=set())
+    run = SimpleNamespace(st={"aiCanon": 10}, lex_srcs=["obra"], warnings=set(), n=3)
     items = [{"row": i, "rank": i, "text": f"Parágrafo {i}."} for i in range(1, 150)]
     items.append({"row": 150, "rank": 150, "text": "Termo: definição curta.", "beyondTop": True})
     selected = LexicalSteps.rate_source_candidates(run, items, "sentido", "Termo", 3)

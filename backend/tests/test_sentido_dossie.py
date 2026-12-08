@@ -63,7 +63,8 @@ def test_pergunta_do_sinonimo_diz_a_palavra(monkeypatch):
     assert "«depuração»" in sent["q"][0]["instructions"] and "«depuração»" not in sent["q"][1]["instructions"]
     inputs = [dict(item, text="Texto.") for item in items]
     for parts in ([], ["decantação", "depuração"]):
-        run = SimpleNamespace(parts=parts, warnings=set(), sense_ready=lambda: "base", focused=lambda base: base)
+        run = SimpleNamespace(parts=parts, warnings=set(), sense_ready=lambda: "base", focused=lambda base: base,
+                              concept_rate_input=lambda part: "base")
         sent.clear()
         run_lexical.LexicalSteps.rate_concept_items(run, "decantação", inputs)
         assert "«depuração»" in sent["q"][0]["instructions"]

@@ -24,6 +24,7 @@ class ContextState:
     gl_pinned: list[funnel.Entry] = field(default_factory=list)
     sense_future: Future[Any] | None = None
     part_ctx: dict[str, Future[Any]] = field(default_factory=dict)
+    part_sense: dict[str, Future[Any]] = field(default_factory=dict)
     verbete_cache: dict[str, Future[Any]] = field(default_factory=dict)
     expansion_cache: dict[str, Future[Any]] = field(default_factory=dict)
 
@@ -55,6 +56,8 @@ class MultiState:
     rel_fut: Future[Any] | None = None
     rel_excerpts: str = ""
     part_rated: dict[str, list[funnel.Entry]] = field(default_factory=dict)
+    part_raw: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    part_searched_n: dict[str, int] = field(default_factory=dict)
     part_syn: dict[str, Future[Any]] = field(default_factory=dict)
     entrada_cache: dict[str, Future[Any]] = field(default_factory=dict)
     search_ids: list[dict[str, Any]] = field(default_factory=list)

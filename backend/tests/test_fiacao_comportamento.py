@@ -153,3 +153,64 @@ def test_o_conceito_de_cada_um_recebe_a_semantica_que_teria_sozinho(tmp_path, mo
     assert varios.status == "done", varios.error
     parte = next(p for p in varios.result["parts"] if p["term"] == "Paradireito")
     assert _semanticos(parte["canon"]) == esperado
+
+
+def test_o_conceito_de_cada_um_e_avaliado_com_a_pergunta_que_teria_sozinho(tmp_path, monkeypatch):
+    """DECISOES, regra 9 (STATUS, item 24): as notas da base de entrada do conceito usam o texto-base do termo
+    sozinho (o termo e o sentido dele, que sem verbete homônimo vem do Sentido pelo corpus do conceito), não o da
+    consulta inteira com o sentido dos dois conceitos."""
+    from app import funnel
+
+    pedidos: list[tuple[str, str]] = []
+    real = funnel.rate_and_tag
+
+    def espiao(sense, question, *a, **k):
+        pedidos.append((sense, str(question)))
+        return real(sense, question, *a, **k)
+
+    monkeypatch.setattr(funnel, "rate_and_tag", espiao)
+
+    def textos_do_conceito() -> set[str]:
+        return {s for s, q in pedidos if "Paradireito" in q and "Cosmoética" not in q}
+
+    so = _run(tmp_path, monkeypatch, SemanticMS(), term="Paradireito", cardsBlocos=[], searchType="hybrid")
+    assert so.status == "done", so.error
+    sozinho = textos_do_conceito()
+    assert sozinho
+    pedidos.clear()
+    varios = _run(tmp_path, monkeypatch, SemanticMS(), term=MULTI, multiMode="each", cardsBlocos=[], searchType="hybrid")
+    assert varios.status == "done", varios.error
+    no_conceito = textos_do_conceito()
+    assert no_conceito and all("«Paradireito»" in s and "Cosmoética" not in s for s in no_conceito), no_conceito
+    # sem verbete homônimo, o sentido é o do corpus (os parágrafos que definem o conceito), como o do termo sozinho
+    assert no_conceito == sozinho, (sozinho, no_conceito)
+    assert all("[Lexico de Ortopensatas, p. 1]" in t for t in no_conceito)
+
+
+class QueryMS(FakeMS):
+    """O FakeMS guardando as consultas léxicas pedidas às obras."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.queries: list[str] = []
+
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+        with self.lock:
+            self.queries.append(term)
+        return super().occurrences(term, sid, size, ordering)
+
+
+def test_o_conceito_de_cada_um_busca_com_as_variantes_que_teria_sozinho(tmp_path, monkeypatch):
+    """DECISOES, regra 9 (STATUS, item 24): o conceito busca nas obras a mesma consulta do termo sozinho, com as
+    variantes do Thesaurus (plural, gênero, grau); antes buscava só a palavra, e os Encontrados dele eram outros."""
+    from app import research
+
+    monkeypatch.setattr(research, "thesaurus_funnel_forms",
+                        lambda term, ids, kinds=(): ["cosmoeticos"] if term == "Cosmoética" and kinds == ("variant",) else [])
+    so = QueryMS()
+    assert _run(tmp_path, monkeypatch, so, term="Cosmoética", cardsBlocos=[]).status == "done"
+    sozinho = {q for q in so.queries if "cosmoeticos" in q}
+    assert sozinho
+    varios = QueryMS()
+    assert _run(tmp_path, monkeypatch, varios, term=MULTI, multiMode="each", cardsBlocos=[]).status == "done"
+    assert sozinho <= set(varios.queries), (sozinho, varios.queries)
