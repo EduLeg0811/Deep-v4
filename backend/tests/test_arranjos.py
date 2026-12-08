@@ -1,6 +1,5 @@
 """Cards como receitas e arranjos (ADR 0004, fase 5): a declaração, a síntese (só com as citações dos blocos do card)
 e as seções do Caderno, sem rede."""
-import threading
 
 from fastapi.testclient import TestClient
 
@@ -9,6 +8,7 @@ from app import mainserver as ms
 from app.catalogo import POR_ID
 from app.main import app
 from app.report_docx import catalog, default_plan
+from tests.test_etapa import etapa_falsa
 
 
 def _it(titulo, texto, cit, rotulo=""):
@@ -183,15 +183,10 @@ def test_sintese_completa_foco_documentado_ausente_do_primeiro_texto(monkeypatch
 def test_sintetizar_grava_por_conceito(monkeypatch):
     monkeypatch.setattr(ms, "llm", lambda *a, **k: "Síntese [T1].")
 
-    class Run:
-        st = {"blocosNovos": True}
-        r = {"blocos": {"holomemória": BLOCOS}}
-        feed_lock = threading.Lock()
-        pool = ms.ContextPool(2)
-
-    arranjos.sintetizar(Run)
-    assert Run.r["sinteses"]["holomemória"]["sintese"]["texto"] == "Síntese [T1]."
-    Run.pool.shutdown()
+    run = etapa_falsa(st={"blocosNovos": True}, r={"blocos": {"holomemória": BLOCOS}}, pool=ms.ContextPool(2))
+    arranjos.sintetizar(run)
+    assert run.r["sinteses"]["holomemória"]["sintese"]["texto"] == "Síntese [T1]."
+    run.pool.shutdown()
 
 
 def test_markdown_do_card_e_secoes_opcionais_no_caderno():
@@ -322,16 +317,13 @@ def test_nenhum_desliga_os_blocos_menos_na_relacao():
 
 
 def test_sem_blocos_nao_roda_a_ficha_e_libera_quem_espera_o_nucleo():
-    from types import SimpleNamespace
 
     from app import blocos_run
-    from app.handoff import Handoffs
 
     class Pool:
         def submit(self, fn):
             raise AssertionError("a ficha não deveria rodar")
 
-    run = SimpleNamespace(pool=Pool(), st={"cardsBlocos": ["nenhum"]}, term="x", sense_text=lambda: "s",
-                          handoffs=Handoffs())
+    run = etapa_falsa(pool=Pool(), st={"cardsBlocos": ["nenhum"]}, term="x")
     blocos_run.start(run, "x", [], [])
-    assert blocos_run.nucleo(run, "x", timeout=0.01) is None and not run.__dict__.get("blocos_futures")
+    assert blocos_run.nucleo(run, "x", timeout=0.01) is None and not run.blocos_futures

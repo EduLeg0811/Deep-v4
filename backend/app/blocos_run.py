@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import re
 import time
-from concurrent.futures import CancelledError, Future
+from concurrent.futures import CancelledError
 from typing import TYPE_CHECKING, Any
 
 from . import bloco, funnel, mainserver as ms, planejador, schema
@@ -23,7 +23,7 @@ from .handoff import CANONICA, NUCLEO as ENTREGA_NUCLEO
 from .textutil import plain
 
 if TYPE_CHECKING:
-    from .research import ResearchRun
+    from .etapa import EtapaRun
 
 log = logging.getLogger("deepresearch.blocos")
 
@@ -185,11 +185,11 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 # -- o núcleo de cada conceito, para quem o lê durante a pesquisa (a Relação, as Tabelas e o Grafo; 1.6.002) ---------
-def _publica(run: Any, term: str, blocos: dict[str, Any] | None) -> None:
+def _publica(run: "EtapaRun", term: str, blocos: dict[str, Any] | None) -> None:
     run.handoffs.put(ENTREGA_NUCLEO, term, blocos)  # a primeira vale: o None do `finally` não apaga o núcleo entregue
 
 
-def nucleo(run: Any, term: str, timeout: float = NUCLEO_WAIT) -> dict[str, Any] | None:
+def nucleo(run: "EtapaRun", term: str, timeout: float = NUCLEO_WAIT) -> dict[str, Any] | None:
     """Os blocos do núcleo do conceito, assim que o lote do núcleo volta (espera até `timeout`); None sem eles.
     Sem a canônica do conceito (erro, relação), não espera os blocos: eles não vêm."""
     try:
@@ -274,7 +274,7 @@ def nucleo_material(blocos: dict[str, Any]) -> str:
     return "\n\n".join(out)
 
 
-def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[str]) -> None:
+def start(run: "EtapaRun", term: str, chosen: list[funnel.Entry], ids: list[str]) -> None:
     """Dispara a ficha e os blocos do conceito (em segundo plano, no pool da pesquisa)."""
     if run.pool is None:
         _publica(run, term, None)
@@ -301,14 +301,14 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
     # a 2ª etapa da ficha classifica os blocos do plano; os relacionais têm as perguntas deles na 1ª
     ficha_ids = [b for b in plano["blocos"] if b not in bloco.RELACIONAIS]
     relacionais = [b for b in plano["blocos"] if b in bloco.RELACIONAIS]
-    is_part = term in (getattr(run, "parts", None) or ())
-    lenses = (run.tab("blocos").get("lentes") or {}) if (term == run.term or is_part) and hasattr(run, "tab") else {}
+    is_part = term in (run.parts or ())
+    lenses = (run.tab("blocos").get("lentes") or {}) if term == run.term or is_part else {}
 
     def publish_core(blocks: dict[str, Any]) -> None:
         _publica(run, term, blocks)
         if not st.get("earlyCore", True) or not st.get("blocosConferencia", True):
             return
-        if not hasattr(getattr(run, "job", None), "publish_definition") or (run.r.get("definitionsPreview") or {}).get(term):
+        if not hasattr(run.job, "publish_definition") or (run.r.get("definitionsPreview") or {}).get(term):
             return
         from copy import deepcopy
         from .conferencia import sustentacao
@@ -343,15 +343,12 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
         finally:
             _publica(run, term, None)  # sem núcleo (falha): quem espera não fica preso
 
-    futs = getattr(run, "blocos_futures", None)
-    if not isinstance(futs, list):
-        futs = run.__dict__.setdefault("blocos_futures", [])
-    futs.append((term, run.pool.submit(job)))
+    run.blocos_futures.append((term, run.pool.submit(job)))
 
 
-def collect(run: "ResearchRun") -> None:
+def collect(run: "EtapaRun") -> None:
     """Espera a ficha e os blocos de cada conceito (até BLOCOS_WAIT) e grava `result["ficha"]`."""
-    futs: list[tuple[str, Future]] = getattr(run, "blocos_futures", None) or run.__dict__.get("blocos_futures") or []
+    futs = run.blocos_futures
     run.handoffs.close(ENTREGA_NUCLEO)  # quem ainda espera o núcleo de um conceito sem blocos não espera mais
     if not futs:
         return
@@ -377,7 +374,7 @@ def collect(run: "ResearchRun") -> None:
     run.r["ficha"] = {"conceitos": out, "versao": fc.VERSAO}
 
 
-def _merge(run: "ResearchRun", term: str, novos: dict[str, Any]) -> None:
+def _merge(run: "EtapaRun", term: str, novos: dict[str, Any]) -> None:
     """Os blocos em `result.blocos[conceito]`, ao lado dos que vieram dos cards (os itens ficam com a origem); o custo
     e o tempo em `result.blocosProducao[conceito]`."""
     store = run.r.setdefault("blocos", {}).setdefault(term, {})

@@ -20,7 +20,7 @@ import logging
 import re
 import time
 from collections import Counter
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -28,6 +28,9 @@ from . import evidence, mainserver as ms, schema
 from .catalogo import BLOCOS, POR_ID
 from .citations import normalize_cite_punctuation, verify
 from .rerank import _excerpt
+
+if TYPE_CHECKING:
+    from .etapa import EtapaRun
 
 log = logging.getLogger("deepresearch.conferencia")
 
@@ -389,9 +392,9 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
     return reg
 
 
-def textos(run: Any) -> dict[str, str]:
+def textos(run: "EtapaRun") -> dict[str, str]:
     """[T#] → texto, do banco de citações da pesquisa."""
-    bank = getattr(run, "bank", None)
+    bank = run.bank
     if bank is None:
         return {}
     out = {}
@@ -402,7 +405,7 @@ def textos(run: Any) -> dict[str, str]:
     return out
 
 
-def rodar(run: Any) -> None:
+def rodar(run: "EtapaRun") -> None:
     """No fim da pesquisa (com os blocos novos): a conferência de cada conceito em `result.conferencia`."""
     if not run.st.get("blocosConferencia", True):  # False só no modo corpus e em testes
         return
@@ -417,8 +420,8 @@ def rodar(run: Any) -> None:
         if not sense and term == run.term:
             sense = run.sense_text()
         try:  # no fim da pesquisa: os cards já gravaram os seus blocos
-            applies_lenses = term == run.term or term in (getattr(run, "parts", None) or ())
-            lenses = (run.tab("blocos").get("lentes") or {}) if applies_lenses and hasattr(run, "tab") else {}
+            applies_lenses = term == run.term or term in (run.parts or ())
+            lenses = (run.tab("blocos").get("lentes") or {}) if applies_lenses else {}
             out[term] = conferir(term, sense, store, texts, run.st, rows=(ficha.get(term) or {}).get("trechos"),
                                  lentes=lenses, principal=term == run.term, canon_ids=canon_ids)
         except ms.SERVICE_ERRORS:  # a conferência nunca derruba a pesquisa

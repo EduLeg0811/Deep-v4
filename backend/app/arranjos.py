@@ -23,7 +23,7 @@ from .receitas import ARRANJOS, RECEITAS, CardReceita
 from .textutil import norm
 
 if TYPE_CHECKING:
-    from .research import ResearchRun
+    from .etapa import EtapaRun
 
 log = logging.getLogger("deepresearch.arranjos")
 
@@ -247,7 +247,7 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
             "ms": round((time.perf_counter() - t0) * 1000), "custoUsd": round(usage_cost(SINTESE_MODEL, tok), 5)}
 
 
-def sintetizar(run: "ResearchRun") -> None:
+def sintetizar(run: "EtapaRun") -> None:
     """No fim da pesquisa (com `blocosNovos`): a síntese dos cards que a pedem, por conceito, em `result.sinteses`."""
     if run.pool is None:
         return
@@ -257,12 +257,12 @@ def sintetizar(run: "ResearchRun") -> None:
         return
     from . import conferencia
 
-    texts = conferencia.textos(run) if run.st.get("blocosConferencia", True) and getattr(run, "bank", None) else None
+    texts = conferencia.textos(run) if run.st.get("blocosConferencia", True) and run.bank else None
 
     def one(job: tuple[str, CardReceita]) -> tuple[str, str, dict[str, Any] | None]:
         term, c = job
         try:
-            principal = term == getattr(run, "term", term) and not getattr(run, "parts", [])
+            principal = term == run.term and not run.parts
             return term, c.id, sintese(term, todos[term], c, run.st, texts=texts, principal=principal)
         except Exception as exc:  # noqa: BLE001 — a síntese nunca derruba a pesquisa
             log.warning("Síntese de %s (%s) indisponível", c.id, term, exc_info=True)

@@ -31,7 +31,7 @@ from .config import DEFAULTS, effort_for, usage_cost
 from .textutil import NAMED_TECHNIQUE, name_mentions, norm
 
 if TYPE_CHECKING:
-    from .research import ResearchRun
+    from .etapa import EtapaRun
 
 
 class ProducaoBlocos(TypedDict):
@@ -118,7 +118,7 @@ def _md_slot(store: dict[str, Any], bid: str, text: str, origem: str) -> None:
                   "fraca": False, "origens": [origem], "meta": {}}
 
 
-def capture(run: "ResearchRun", term: str, key: str, payload: dict[str, Any]) -> None:
+def capture(run: "EtapaRun", term: str, key: str, payload: dict[str, Any]) -> None:
     """4a: tira o JSON do payload do card (`_json`, que não vai para a tela) e o junta aos blocos do conceito. 6d: os
     cards de língua (e a Sinonimologia) entram como bloco em Markdown."""
     if key in MD_BLOCOS and not payload.get("error") and str(payload.get("content") or "").strip():
@@ -128,7 +128,7 @@ def capture(run: "ResearchRun", term: str, key: str, payload: dict[str, Any]) ->
     if not isinstance(data, dict) or payload.get("error"):
         return
     try:
-        valid = run.bank.ids() if getattr(run, "bank", None) is not None else None
+        valid = run.bank.ids() if run.bank is not None else None
         rows = _from_card(key, data, valid)
     except (KeyError, TypeError, ValueError, AttributeError):  # JSON do card fora do formato: o card já está pronto
         log.warning("Blocos: JSON do card %s fora do formato; ficam só os itens anteriores", key, exc_info=True)
@@ -587,7 +587,7 @@ def _pensatas_md(items: list[dict[str, Any]]) -> str:
     return "\n".join(out)
 
 
-def capture_finais(run: "ResearchRun") -> None:
+def capture_finais(run: "EtapaRun") -> None:
     """6d, no fim da pesquisa: a Etimologia conscienciológica (da Neologia) e o apoio (S2 verbetes afins, S3 pensatas
     afins, das vitrines) como blocos de cada conceito."""
     from .neology import split_etymology

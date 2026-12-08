@@ -7,8 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from app import ficha as fc
 from app import mainserver as ms
 from app import blocos_run
-from app.handoff import Handoffs
-from app.rerank import Warnings
+from tests.test_etapa import etapa_falsa
 
 
 def _e(text, row, score, via=None, pinned=False):
@@ -66,15 +65,8 @@ def test_duas_etapas_e_resumo(monkeypatch):
     assert out["etapa2"]["trechos"] == 3
 
 
-class _Run:
-    def __init__(self, st):
-        self.st, self.term, self.r = st, "termo", {}
-        self.pool = ThreadPoolExecutor(2)
-        self.warnings = Warnings()
-        self.handoffs = Handoffs()
-
-    def sense_text(self):
-        return "sentido"
+def _Run(st):
+    return etapa_falsa(st=st, pool=ThreadPoolExecutor(2))
 
 
 def test_grava_a_ficha_no_result(monkeypatch):
