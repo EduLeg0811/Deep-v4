@@ -8,19 +8,22 @@ from __future__ import annotations
 
 import ast
 import importlib
+import os
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app"
-PASTAS = ("app", "tests", "tools")
+PASTAS = ("app", "tests", "tools", "../scripts")
 FACHADAS = {"app/graph.py", "app/report_docx.py"}
-MARCA = "noqa: " + "F401"
+# a marca sozinha ou junto de outras (E402 e ela, na mesma linha); escrita em partes para este arquivo não a conter
+MARCA = re.compile(r"noqa:[^#\n]*\b" + "F4" + r"01\b")
 
 
 def _arquivos():
     for pasta in PASTAS:
-        for f in sorted((ROOT / pasta).rglob("*.py")):
-            yield f.relative_to(ROOT).as_posix(), f.read_text(encoding="utf-8")
+        for f in sorted((ROOT / pasta).resolve().rglob("*.py")):
+            yield Path(os.path.relpath(f, ROOT)).as_posix(), f.read_text(encoding="utf-8")
 
 
 def _do_app(n: ast.ImportFrom) -> bool:
@@ -35,7 +38,7 @@ def test_nenhum_import_de_nome_privado_entre_modulos():
 
 
 def test_noqa_f401_so_nas_fachadas():
-    fora = sorted(rel for rel, txt in _arquivos() if MARCA in txt and rel not in FACHADAS)
+    fora = sorted(rel for rel, txt in _arquivos() if MARCA.search(txt) and rel not in FACHADAS)
     assert not fora, f"reexport fora das fachadas do ruff.toml (importe do módulo de origem): {fora}"
 
 

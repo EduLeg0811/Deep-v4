@@ -174,3 +174,43 @@ def test_ninguem_fala_com_o_mainserver_por_fora_do_cliente():
                   if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "ms"
                   and n.attr in ("_session", "_url", "_check"))
     assert not fora, f"chamada ao MainServer por fora do cliente: {fora}"
+
+
+# Regra 1 do DECISOES.md: o app fala com o corpus e com a IA só pelo MainServer. Um cliente de rede ou de provedor de
+# IA importado fora destes módulos faz o teste falhar.
+CLIENTES_DE_REDE = ("requests", "httpx", "urllib.request", "urllib3", "aiohttp", "http.client", "openai", "anthropic")
+CLIENTES_PERMITIDOS = {
+    "mainserver.py": {"requests"},  # o cliente do MainServer
+    "thesaurus/corpus_stats.py": {"requests"},  # as contagens do corpus para o construtor do tesauro
+    "interdisciplinar.py": {"http.client"},  # confere o trecho na página web que a IA citou; não chama IA
+}
+
+
+def _clientes(tree: ast.AST) -> set[str]:
+    nomes = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            mods = [a.name for a in n.names]
+        elif isinstance(n, ast.ImportFrom) and not n.level and n.module:
+            mods = [n.module, *(f"{n.module}.{a.name}" for a in n.names)]  # também `from urllib import request`
+        else:
+            continue
+        for m in mods:
+            nomes |= {c for c in CLIENTES_DE_REDE if m == c or m.startswith(c + ".")}
+    return nomes
+
+
+def test_nenhum_cliente_de_rede_ou_de_ia_fora_do_mainserver():
+    achados = {}
+    for f in sorted(APP.rglob("*.py")):
+        rel = f.relative_to(APP).as_posix()
+        fora = _clientes(ast.parse(f.read_text(encoding="utf-8"))) - CLIENTES_PERMITIDOS.get(rel, set())
+        if fora:
+            achados[rel] = sorted(fora)
+    assert not achados, f"cliente de rede ou de IA fora do MainServer (regra 1 do DECISOES.md): {achados}"
+
+
+def test_o_guardiao_da_regra_1_acusa_um_cliente_novo():
+    assert _clientes(ast.parse("import openai\nfrom httpx import Client\nfrom urllib import request")) == \
+        {"openai", "httpx", "urllib.request"}
+    assert not _clientes(ast.parse("from urllib.parse import quote\nfrom .requests import x"))

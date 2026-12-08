@@ -14,7 +14,8 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
    IA direto e não reimplementa o que o MainServer já faz.
    *Por quê:* um lugar só para índices, modelos, custo e cache; o DeepResearch é o orquestrador.
    *Guardião:* `test_mainserver_contrato.py` (as rotas chamadas e os campos lidos), `test_arquitetura_bases.py` (as
-   leituras do corpus). Chamada direta a um provedor de IA: sem guardião.
+   leituras do corpus e, em `test_nenhum_cliente_de_rede_ou_de_ia_fora_do_mainserver`, o cliente de rede ou de
+   provedor de IA importado fora do `mainserver.py`).
 2. **Decisions para perguntas fechadas, LLM para redação.** Notas, escolhas e sim/não vão à Decisions; o texto, ao
    LLM.
    *Por quê:* a Decisions cobra só a entrada, responde centenas de perguntas sobre a mesma entrada e devolve
