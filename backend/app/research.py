@@ -14,7 +14,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
-from . import arranjos, bases, conferencia, bloco, cards as cards_mod, durations, glossary, interpret, orchestrator, planejador, rare, blocos_run, schema, taxonomia
+from . import bases, cards as cards_mod, compreensao, durations, glossary, interpret, orchestrator, rare, schema, taxonomia
 from .prompts_cards import MODULE_ORDER
 from . import mainserver as ms
 from .citations import CitationBank
@@ -300,24 +300,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.handoffs.close(bases.CANONICA)
         self.handoffs.close(MOSTRADOS)
         self.collect_neology()
-        if self.r.get("blocos") is not None or self.blocos_futures:
-            self.job.step("blocos", "running", "Redigindo e conferindo os blocos…")
-        blocos_run.collect(self)  # a ficha do trecho e os blocos de cada conceito (ADR 0004, 0005)
-        conferencia.rodar(self)  # sustentação, repetição, fronteira e portão dos blocos
-        arranjos.sintetizar(self)  # a síntese dos cards que a pedem
-        if self.parts:
-            self.tables_job()
-        self.focus_job()  # o Foco da pesquisa: uma síntese sobre os blocos (1.6.003)
-        self.collect_taxonomia()
-        if self.blocos_futures:
-            cheios = sum(1 for bs in (self.r.get("blocos") or {}).values() for b in bs.values()
-                         if b.get("itens") or b.get("markdown"))
-            self.job.step("blocos", "done", f"{cheios} blocos com conteúdo")
-        elif not any(s["id"] == "blocos" and s["status"] != "pending" for s in self.job.steps):
-            self.job.step("blocos", "skipped", "Desligados nos Ajustes (Blocos › Nenhum)" if not planejador.plano(self.st)["blocos"]
-                          else "Sem base canônica para os blocos")
-        bloco.capture_finais(self)  # fase 6d: a Etimologia conscienciológica e o apoio (vitrines) como blocos
-        bloco.scrub(self.r)  # fase 4a: o JSON dos cards fica só em result.blocos
+        compreensao.finalizar(self)  # blocos, conferência, síntese, tabelas, Foco e captura, nessa ordem
         self.pool.shutdown(wait=False)
         self.job.step("relatorio", "running", "Consolidando termos e grafias…")
         self.job.estimate("relatorio", 0.0, durations.typical("relatorio", REPORT_TYPICAL_MS))

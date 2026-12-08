@@ -91,7 +91,9 @@ bloco dele no glossário.
 ## 5. Compreensão: os blocos (ADR 0004 e 0005)
 
 `blocos_run.py`, `ficha.py`, `planejador.py`, `bloco.py`, `tematica.py`, `conferencia.py`, `arranjos.py` (as
-receitas dos cards em `receitas.py`); contrato de cada bloco em `docs/catalogo_blocos.md`. Desde a 1.6.000 é o único caminho: não há mais Dossiê redigido à parte,
+receitas dos cards em `receitas.py`); contrato de cada bloco em `docs/catalogo_blocos.md`. Depois da canônica,
+`compreensao.finalizar` declara a ordem: blocos, conferência, síntese, tabelas (vários conceitos), Foco, Taxonomia,
+captura final e limpeza. Desde a 1.6.000 é o único caminho: não há mais Dossiê redigido à parte,
 Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrador. A etapa da base é `canonica` (até a
 1.6.002, `dossie`).
 
