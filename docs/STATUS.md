@@ -22,7 +22,6 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 | 27 | P2 | A Porteira tem três telas de confirmação (`TermChoice.tsx`: `RelationChoice`, `TermOrbit`, `TermTree`), e a regra 11 diz «confirmar numa tela só» | o dono decide: a regra passa a descrever as três formas, ou elas viram uma |
 | 28 | P2 | Duplicações: `card_units` e `group_members` em `cards.py` e `tematica.py`; `JobId` em 4 arquivos de rotas; `_connection`, `clear_all` e `remove_research` quase iguais em `bot/ontology.py` e `tec/catalog.py`; dois registros chamados `CARDS` (`cards.py`, `arranjos.py`) | uma definição de cada (o segundo `CARDS` com outro nome) e a suíte verde |
 | 29 | P2 | Ciclo de imports: `cards → research` virou só tipo (`TYPE_CHECKING`), mas `report_docx ↔ megacons` continua (com import dentro de função), e o tamanho do ciclo (47 módulos em 06/12) não foi medido de novo | o tamanho do ciclo medido e registrado aqui; `report_docx ↔ megacons` sem a aresta de volta |
-| 30 | P2 | Histórico de versões em comentário: 211 marcas `1.x.yyy` no backend e 151 na tela (194 e 158 em 06/12); o `AGENTS.md` proíbe novas, mas nada confere | catraca como a do `noqa: BLE001`: um teste com o teto, que só pode baixar |
 | 31 | P2 | Os limiares da conferência (0,70 de apoio, margem 0,10) nunca foram calibrados; a ferramenta existe (`benchmark.py calibrate`) e espera amostras anotadas pelo dono | amostras anotadas, `calibrate` com validação separada e os limiares escolhidos registrados no `config.py` |
 | 32 | P2 | Duas perguntas da auditoria sem resposta: o teto de custo por pesquisa (perfil Padrão) que vira alerta no Relatório; e se a numeração 1.7.0xx significa algo ou vira tag git de release | as duas respondidas pelo dono e registradas no `DECISOES.md` ou no `PIPELINE.md` |
 
@@ -30,6 +29,7 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 
 | # | Item | Commit |
 | :-- | :-- | :-- |
+| 30 | Catraca das marcas de versão `1.x.yyy`: `tests/test_ratchet_versoes.py`, com teto de 216 no `backend/app` e 159 no `frontend/src` (08/12) | — |
 | 25 | O tipo da entrada do glossário vem do campo `kind` de `/api/cons/termo_contexto`; `glossary.py` não abre mais o disco do MainServer, e o campo entrou em `mainserver_contrato.json` | — |
 | 26 | `durations.py` e `thesaurus/hyphen.py` gravam por `storage.write_text_atomic`; teste em `test_durations.py` | — |
 | — | Suíte do backend verde (5 falhas) e `ruff` sem erros (4 F401) | `824bd7f` |
