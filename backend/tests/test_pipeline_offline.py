@@ -685,3 +685,36 @@ def test_so_vitrines_e_sem_blocos_nao_marca_erro(tmp_path, monkeypatch):
     assert st["modulos"]["status"] == "skipped", st["modulos"]
     assert st["blocos"]["status"] == "skipped" and "Nenhum" in st["blocos"]["detail"]
     assert not any((job.result.get("blocos") or {}).values())
+
+
+def test_a_rota_de_refinar_nao_monta_as_etapas_a_mao():
+    import ast
+    import inspect
+    import textwrap
+    from app import routes_corpus
+
+    src = textwrap.dedent(inspect.getsource(routes_corpus.build_router))
+    rota = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "corpus_refine")
+    chamadas = {n.func.attr for n in ast.walk(rota) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
+    assert "rebuscar" in chamadas
+    assert not {c for c in chamadas if c.startswith(("start_", "collect_"))}
+
+
+def test_refinar_respeita_o_cache_desligado_dos_ajustes(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    modos: list[str] = []
+
+    class CacheMS(FakeMS):
+        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0):
+            modos.append(pipeline.ms._decisions_cache.get())
+            return super().occurrences(term, source_id, page_size, ordering, whole)
+
+    job = _run(tmp_path, monkeypatch, CacheMS(), researchMode="corpus", searchType="lexical", llmCache=False)
+    assert modos and set(modos) == {"refresh"}
+    modos.clear()
+    pipeline.ms.cache_decisions("use")  # o modo que a pesquisa deixou não vale para a rota
+    r = TestClient(app).post(f"/api/research/{job.id}/corpus-refine", json={"lexicalStem": True})
+    assert r.status_code == 200, r.text
+    assert modos and set(modos) == {"refresh"}

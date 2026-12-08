@@ -216,14 +216,21 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
 
 
     # ------------------------------------------------------------------
-    def run(self) -> None:
+    def _servicos(self, workers: int, prefix: str) -> list[dict[str, Any]]:
+        """Liga a pesquisa ao cliente do MainServer: as threads do `pool` herdam o registro das chamadas à Decisions,
+        o custo das contas próprias, o cache das respostas (o Ajuste «Respostas em cache») e o cancelamento."""
         job = self.job
         decisions: list[dict[str, Any]] = []
-        ms.track_decisions(decisions)  # as threads da pesquisa (ContextPool) herdam o registro
-        ms.sink_llm(self.trace)  # e o custo das contas próprias (ficha, lotes dos blocos, síntese dos cards)
-        ms.cache_decisions(_cache_mode(self.st))  # e o cache das respostas (o Ajuste «Respostas em cache»)
-        ms.set_cancel_check(job.check)  # propagado via ContextPool aos lotes da Decisions e chamadas LLM
-        self.pool = job.pool = ms.ContextPool(max_workers=20, thread_name_prefix=f"dr-{job.id[-6:]}")
+        ms.track_decisions(decisions)
+        ms.sink_llm(self.trace)
+        ms.cache_decisions(_cache_mode(self.st))
+        ms.set_cancel_check(job.check)
+        self.pool = job.pool = ms.ContextPool(max_workers=workers, thread_name_prefix=f"{prefix}-{job.id[-6:]}")
+        return decisions
+
+    def run(self) -> None:
+        job = self.job
+        decisions = self._servicos(20, "dr")
         if self.corpus_only:
             self.run_corpus(decisions)
             return
@@ -335,6 +342,26 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.r["warnings"] = self.warnings.list()
         self.job.check()
 
+
+    def rebuscar(self, lexica: bool, semantica: bool, lex_sources: list[str] | None = None) -> None:
+        """Refaz só a busca léxica e/ou a semântica da Busca Corpus (o refinamento), com o cache e o cancelamento da
+        pesquisa. `lex_sources`: as obras da léxica já feita, que a semântica usa quando a léxica não se refaz."""
+        self._servicos(12, "dr-ref")
+        try:
+            self.start_context()
+            if lex_sources is not None:
+                self.lex_sources = list(lex_sources)
+            if semantica:
+                self.start_semantic()
+            if lexica:
+                self.start_lexical()
+                self.collect_lexical()
+            if semantica:
+                self.start_semantic_finish()
+                self.collect_semantic()
+            self.ctx_future.result()
+        finally:
+            self.pool.shutdown(wait=False)
 
     def start_taxonomia(self) -> None:
         """Estratificação temática emergente da Base Canônica (aba «Taxonomia», opcional no Deep Research)."""

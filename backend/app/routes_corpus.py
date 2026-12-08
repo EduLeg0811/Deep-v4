@@ -249,31 +249,16 @@ def build_router() -> APIRouter:
         if need_lex or need_sem:
             temp_job = pipeline.Job(snapshot["term"], new_st)
             run = ResearchRun(temp_job)
-            decisions: list[dict[str, Any]] = []
-            ms.track_decisions(decisions)
-            ms.sink_llm(run.trace)
-            run.pool = temp_job.pool = ms.ContextPool(max_workers=12, thread_name_prefix=f"dr-ref-{job_id[-6:]}")
-            try:
-                run.start_context()
-                if need_sem and not need_lex and want_lex and has_lex:
-                    run.lex_sources = list(lex_existing.get("sources") or [])
-                if need_sem:
-                    run.start_semantic()
-                if need_lex:
-                    run.start_lexical()
-                    run.collect_lexical()
-                    res["lexical"] = run.r["lexical"]
-                    res["stats"] = run.r["stats"]
-                    snapshot["query"] = temp_job.query
-                if need_sem:
-                    run.start_semantic_finish()
-                    run.collect_semantic()
-                    res["semantic"] = run.r["semantic"]
-                    if run.r.get("glossary") and not (res.get("glossary") or {}).get("found"):
-                        res["glossary"] = run.r["glossary"]
-                run.ctx_future.result()
-            finally:
-                run.pool.shutdown(wait=False)
+            keep_lex = need_sem and not need_lex and want_lex and has_lex
+            run.rebuscar(need_lex, need_sem, list(lex_existing.get("sources") or []) if keep_lex else None)
+            if need_lex:
+                res["lexical"] = run.r["lexical"]
+                res["stats"] = run.r["stats"]
+                snapshot["query"] = temp_job.query
+            if need_sem:
+                res["semantic"] = run.r["semantic"]
+                if run.r.get("glossary") and not (res.get("glossary") or {}).get("found"):
+                    res["glossary"] = run.r["glossary"]
 
             step_by_id = {s["id"]: s for s in temp_job.steps}
             steps = list(snapshot.get("steps") or [])
