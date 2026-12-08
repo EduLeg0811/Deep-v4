@@ -24,7 +24,8 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
    Catálogo TEC vêm desligados. Ligar é escolha do usuário, nos Ajustes ou por variável de ambiente.
    *Por quê:* a busca na web e os blocos são a maior parte do custo e do tempo; a pesquisa padrão entrega as bases,
    as vitrines e as abas do termo.
-   *Guardião:* `test_settings_contract.py`, só para os modelos e a conferência. Os demais padrões: sem guardião.
+   *Guardião:* `test_decisoes_guardioes.py` (blocos, Relações Interdisciplinares, Tabelas comparativas, BOT e TEC),
+   `test_settings_contract.py` (os padrões da tela iguais aos do backend).
 
 ## 0001 · Bases e leitura do corpus
 
@@ -53,7 +54,8 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
 8. **Os limites das bases são do usuário**, nos Ajustes (padrões em `config.DEFAULTS`). O Orquestrador nunca decide o
    tamanho nem o corte.
    *Por quê:* a mesma consulta dá as mesmas bases, e o custo fica previsível.
-   *Sem guardião.*
+   *Guardião:* `test_decisoes_guardioes.py` (o diretor do Orquestrador não tem tamanho nem corte no esquema, e o que manda além
+   das lentes é ignorado).
 9. **Vários conceitos.** Cada conceito tem a sua base de entrada e a cota inteira da canônica; a canônica da consulta
    é a união. Um trecho que serve a mais de um conceito tem um [T#] só e a marca de todos.
    A base de entrada de um conceito deve ser a que ele teria sozinho, mas hoje ela tem dois construtores
@@ -99,7 +101,7 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     *Guardião:* `test_arranjos.py`, `test_auditoria_integral.py`, `test_settings_contract.py` (ligada no padrão).
 16. **O Orquestrador só dá lentes.** Não pula cards nem define tamanhos.
     *Por quê:* um plano só; o que roda é o que a pessoa pediu.
-    *Guardião:* `test_orchestrator.py`, para as lentes. Que ele não pule cards nem mude tamanhos: sem guardião.
+    *Guardião:* `test_orchestrator.py` (as lentes), `test_decisoes_guardioes.py` (nem card nem tamanho).
 
 ## 0002 + 0005 · Contrato e modelos
 
@@ -114,7 +116,7 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     *Guardião:* `test_modelos_no_config.py`, `test_settings_contract.py`.
 19. **Relações Interdisciplinares:** opcionais, até 6 áreas, com busca na web.
     *Por quê:* eram de 50% a 70% do custo de cada pesquisa.
-    *Sem guardião.*
+    *Guardião:* `test_decisoes_guardioes.py` (desligadas no padrão; um plano de 10 áreas vira 6 buscas).
 
 ## 0006 · Modo BOT
 
@@ -123,17 +125,18 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     *Por quê:* evita uma terceira «canônica» concorrendo com a da pesquisa.
     *Guardião:* `test_bot_phase1.py`, `test_bot_phase2.py`, `test_bot_ontology.py` (o comportamento do BOT).
 21. **Desligado no padrão** (`DEEPRESEARCH_BOT_ENABLED=1` liga as rotas, a Ontologia Viva e a tela).
-    *Sem guardião.*
+    *Guardião:* `test_decisoes_guardioes.py` (sem a variável, as rotas não existem).
 22. **Sobre pesquisas anexadas, só leitura.** O BOT não cria trecho, [T#], base temática nem item de bloco da
     pesquisa.
-    *Sem guardião dedicado.*
+    *Guardião:* `test_decisoes_guardioes.py` (uma conversa sobre a pesquisa anexada não altera nenhum arquivo dela).
 
 ## 0007 · Catálogo TEC
 
 23. **Produto opcional, desligado no padrão** (`DEEPRESEARCH_TEC_ENABLED=1`). Lê as pesquisas concluídas e não
     altera nada nelas. A aba TEC de cada pesquisa é da pesquisa e fica como está.
     *Por quê:* antes, toda pesquisa gravava no catálogo, e apagar uma pesquisa mexia nele.
-    *Guardião:* `test_rotas_http.py` (desligado, o inventário não alimenta o catálogo), `test_tec_catalog.py`.
+    *Guardião:* `test_decisoes_guardioes.py` (sem a variável, as rotas não existem), `test_rotas_http.py` (desligado, o
+    inventário não alimenta o catálogo), `test_tec_catalog.py`.
 
 ## 0008 · Taxonomia
 
