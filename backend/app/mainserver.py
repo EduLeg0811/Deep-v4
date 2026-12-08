@@ -342,7 +342,7 @@ def _check(res: requests.Response, what: str) -> Any:
     if not res.ok:
         try:
             detail = res.json().get("detail")
-        except Exception:
+        except (ValueError, AttributeError):  # o corpo não é JSON, ou não é um objeto
             detail = res.text[:300]
         raise MainServerError(f"{what}: HTTP {res.status_code} — {detail}")
     return res.json()
@@ -992,8 +992,11 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
                 chunk = pending.pop(fut)
                 try:
                     payload = fut.result()
-                except Exception as exc:  # respostas das outras partições continuam válidas
+                except SERVICE_ERRORS as exc:  # respostas das outras partições continuam válidas
                     log.debug("Lote da Decisions indisponível: %s", exc)
+                    continue
+                except Exception:
+                    log.exception("Lote da Decisions falhou")
                     continue
                 answers: dict[str, list[dict[str, Any]]] = {}
                 for a in payload.get("answers") or []:

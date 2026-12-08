@@ -494,8 +494,13 @@ class MultiSteps:
             query, src = task
             try:
                 rows = corpus_gate.conteudo.boolean_search(query, src["indexId"], 4).get("results") or []
+            except ms.SERVICE_ERRORS:
+                ms.check_cancelled()
+                self.warnings.add(f"Busca por subpergunta indisponível em {_pretty_label(src['label'])}.")
+                return []
             except Exception:
                 ms.check_cancelled()
+                log.exception("Busca por subpergunta em %s falhou", src["indexId"])
                 self.warnings.add(f"Busca por subpergunta indisponível em {_pretty_label(src['label'])}.")
                 return []
             pats = term_regexes(query)
@@ -914,9 +919,13 @@ class MultiSteps:
                             return json.loads(revised).get("respostas") or []
                         except Cancelled:
                             raise
-                        except Exception:
+                        except ms.SERVICE_ERRORS:
                             ms.check_cancelled()
                             log.warning("Revisão das respostas da Relação indisponível.", exc_info=True)
+                            return []
+                        except Exception:
+                            ms.check_cancelled()
+                            log.exception("Revisão das respostas da Relação falhou")
                             return []
 
                     estado, blocks, definitions = _relacao_verificada(

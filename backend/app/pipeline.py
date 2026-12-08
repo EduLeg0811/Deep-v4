@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import cards as cards_mod, durations, schema
-from . import mainserver as ms  # noqa: F401  (testes e módulos antigos acessam pipeline.ms)
+from . import mainserver as ms
 from .citations import CitationBank, ids_in
 from .config import DEFAULTS, MAX_CONCURRENT_JOBS, REPORTS_DIR, research_settings
 from .research import EARLY_GRAPHS, ResearchRun

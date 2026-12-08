@@ -62,7 +62,7 @@ def _publish_template(kind: str, raw: bytes, filename: str | None) -> dict[str, 
 
     try:
         doc = docx.Document(io.BytesIO(raw))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(400, "O arquivo não é um .docx válido.") from exc
     names = {s.name for s in doc.styles}
     missing = [s for s in TEMPLATE_STYLES if s not in names]

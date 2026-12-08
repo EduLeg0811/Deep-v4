@@ -33,7 +33,7 @@ def main() -> None:
     if not args.rebuild:
         wanted = [s for s in wanted if s not in mapped]
     for sid in wanted:
-        rows = clusters._read_all_paragraphs(sid)  # noqa: SLF001
+        rows = clusters._read_all_paragraphs(sid)
         links, summary = clusters.analyze_source(sid, rows, cfg)
         store.setdefault("links", {})[sid] = links
         store.setdefault("meta", {}).setdefault("sources", {})[sid] = summary

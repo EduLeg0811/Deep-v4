@@ -2,6 +2,11 @@ line-length = 140
 target-version = "py311"
 
 [lint]
+# BLE001: o `except Exception` cego precisa da marca `# noqa: BLE001` com o motivo (a catraca em
+# tests/test_ratchet_erros.py conta as marcas); RUF100: a marca que não silencia nada sai.
+extend-select = ["BLE001", "RUF100"]
+# o `log` que os passos da pesquisa importam de run_common: `log.exception` conta como erro registrado
+logger-objects = ["app.run_common.log"]
 # `l` é o nome usual de ligação (grafo) e camada (tesauro) nas compreensões; não confunde no contexto.
 ignore = ["E741"]
 

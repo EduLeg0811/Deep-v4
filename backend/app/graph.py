@@ -118,7 +118,7 @@ log = logging.getLogger("deepresearch.graph")
 def _corpus_total_docs() -> int:
     from .thesaurus import service as th_service
 
-    return th_service._corpus().total_docs  # noqa: SLF001
+    return th_service._corpus().total_docs
 
 
 @metered
@@ -553,7 +553,7 @@ def start_graph_job(job_id: str, snapshot: dict[str, Any], on_done, wide: bool =
             graph = build_graph(snapshot, progress=progress, wide=wide)
             on_done(graph)
             _finish_graph_job(job_id, state)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             log.error("Grafo %s falhou", job_id, exc_info=True)
             _finish_graph_job(job_id, state, exc)
 
@@ -586,7 +586,7 @@ def adopt_graph_job(job_id: str, future, on_done, fallback) -> dict[str, Any]:
         try:
             on_done(graph)
             _finish_graph_job(job_id, state)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             log.error("Grafo %s: falha ao gravar", job_id, exc_info=True)
             _finish_graph_job(job_id, state, exc)
 

@@ -20,8 +20,8 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import mainserver as ms  # noqa: E402
-from app.config import PRICES, REFERENCIA_MODEL  # noqa: E402
+from app import mainserver as ms
+from app.config import PRICES, REFERENCIA_MODEL
 
 BATCH = 5
 WORKERS = 6

@@ -43,7 +43,7 @@ def make_handler(folder: Path) -> type[BaseHTTPRequestHandler]:
             slug = unquote(slug)
             return slug if SLUG.match(slug) else None
 
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             if self.path in ("/", "/index.html"):
                 self._send(200, (HERE / "rotular.html").read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/api/conjuntos":
@@ -75,7 +75,7 @@ def make_handler(folder: Path) -> type[BaseHTTPRequestHandler]:
             else:
                 self._json({"error": "não encontrado"}, 404)
 
-        def do_PUT(self) -> None:  # noqa: N802
+        def do_PUT(self) -> None:
             if not self.path.startswith("/api/rotulos/"):
                 return self._json({"error": "não encontrado"}, 404)
             slug = self._slug("/api/rotulos/")

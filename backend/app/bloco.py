@@ -343,9 +343,13 @@ def _trechos_da_acepcao(term: str, recorte: str, candidates: set[str], texts: di
                   "instructions": f"Trecho: «{_excerpt(texts[cid], term)}»"} for cid in ids]
     try:
         answers = ms.decide(context, questions)
-    except Exception:
+    except ms.SERVICE_ERRORS:
         ms.check_cancelled()
         log.warning("Classificação da acepção indisponível", exc_info=True)
+        return set()
+    except Exception:
+        ms.check_cancelled()
+        log.exception("Classificação da acepção falhou")
         return set()
     return {a["name"] for a in answers if isinstance(a, dict) and a.get("name") in candidates
             and a.get("type") == "predicate" and isinstance(a.get("probability"), (int, float))

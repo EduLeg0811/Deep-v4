@@ -25,14 +25,14 @@ def scoped_counts(forms: list[str], sources: list[str]) -> dict[str, int]:
     """Parágrafos com cada forma, somadas as obras dadas (o tesauro local pergunta ao MainServer)."""
     from .thesaurus import service
 
-    return service._corpus().scoped_counts(forms, sources)  # noqa: SLF001
+    return service._corpus().scoped_counts(forms, sources)
 
 
 def warm_vocab() -> None:
     """Carrega o vocabulário do corpus (em cache no tesauro): a família pelo radical o lê (1.5.000)."""
     from .thesaurus import service
 
-    service._corpus().vocab()  # noqa: SLF001
+    service._corpus().vocab()
 
 
 def words_with_root(root: str, prefixed=lambda before: False) -> dict[str, int]:
@@ -40,7 +40,7 @@ def words_with_root(root: str, prefixed=lambda before: False) -> dict[str, int]:
     radical ou que o têm depois de um prefixo (`prefixed(o que vem antes)`), com os parágrafos de cada uma."""
     from .thesaurus import service
 
-    stats = service._corpus()  # noqa: SLF001
+    stats = service._corpus()
     vocab = stats.vocab()
     out = {w: vocab[w] for w in stats.words_with_prefix(root)}
     for w, n in vocab.items():
@@ -55,7 +55,7 @@ def words_with_suffix(ends: set[str], prefixed) -> dict[str, int]:
     prefixo é validado por `prefixed(antes, fim)` — usado para cabeças curtas de 4 letras (ex.: «soma», «foco»)."""
     from .thesaurus import service
 
-    vocab = service._corpus().vocab()  # noqa: SLF001
+    vocab = service._corpus().vocab()
     return {
         w: n for w, n in vocab.items()
         if any(w.endswith(t) and len(w) > len(t) and prefixed(w[:-len(t)], t) is not None for t in ends)

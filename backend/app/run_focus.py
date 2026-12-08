@@ -136,8 +136,12 @@ def _coverage(perguntas: dict[str, str], grounded: dict[str, list[dict[str, Any]
                                 "Responda sim apenas para uma candidata autossuficiente que acrescente um fato central "
                                 "novo e responda diretamente à pergunta. Exclua exemplos periféricos, inferências e ambiguidades.",
                                 questions)
+    except ms.SERVICE_ERRORS:  # sem a Decisions, nenhuma candidata entra
+        ms.check_cancelled()
+        answers = []
     except Exception:
         ms.check_cancelled()
+        log.exception("Cobertura do foco falhou")
         answers = []
     for cid, *_ in slots.values():
         audit[cid]["estado"] = "indisponivel"
@@ -205,9 +209,13 @@ def _review(term: str, sense: str, questions: dict[str, str], confirmed: dict[st
                                        stage="foco.revisao.sustentacao")
     except Cancelled:
         raise
-    except Exception:
+    except ms.SERVICE_ERRORS:
         ms.check_cancelled()
         log.warning("Revisão do foco de %r indisponível", term, exc_info=True)
+        return {}, {}
+    except Exception:
+        ms.check_cancelled()
+        log.exception("Revisão do foco de %r falhou", term)
         return {}, {}
     reviewed: dict[str, list[dict[str, Any]]] = {}
     for (cid, _, _), check in zip(rows, checked):
@@ -234,7 +242,11 @@ def _review(term: str, sense: str, questions: dict[str, str], confirmed: dict[st
                                 "Desconsidere detalhes laterais. A sustentação foi conferida separadamente.", checks)
     except Cancelled:
         raise
+    except ms.SERVICE_ERRORS:  # sem a Decisions, ficam os pontos já sustentados
+        ms.check_cancelled()
+        return {}, supported
     except Exception:
+        log.exception("Completude da revisão do foco falhou")
         ms.check_cancelled()
         return {}, supported
     return ({a["name"]: combined[a["name"]] for a in answers if a.get("name") in combined

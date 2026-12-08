@@ -88,7 +88,7 @@ def test_avaliacao_auditoria_offline_separa_modalidades_cache_e_portoes():
 
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "scripts"))
-    import evolucao  # noqa: E402
+    import evolucao
 
     capture = json.loads((root / "backend/tests/fixtures/editorial/avaliacao_auditoria.json").read_text(encoding="utf-8"))
     report = evolucao.compare_variants(capture)

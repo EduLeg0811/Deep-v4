@@ -86,7 +86,7 @@ def build_router() -> APIRouter:
 
         try:
             return _spelled(service.lookup(term[:300], [s for s in sources.split(",")[:40] if s.strip()]))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Contagem por obra indisponível: {exc}") from exc
 
     @router.get("/api/family")
@@ -95,7 +95,7 @@ def build_router() -> APIRouter:
 
         try:
             return family.build(term[:300], [s for s in sources.split(",")[:40] if s.strip()])
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Família léxica indisponível: {exc}") from exc
 
     @router.post("/api/thesaurus/paragraphs")
@@ -105,7 +105,7 @@ def build_router() -> APIRouter:
         try:
             return service.paragraphs([f[:100] for f in payload.forms], [f[:100] for f in payload.withForms], payload.limit,
                                        [s[:40] for s in payload.sourceIds], [f[:100] for f in payload.alsoForms])
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Busca indisponível: {exc}") from exc
 
     @router.get("/api/thesaurus/expand")
@@ -115,7 +115,7 @@ def build_router() -> APIRouter:
         try:
             return _spelled(service.expand(q[:300], related, [s for s in sources.split(",")[:40] if s.strip()],
                                            max(10, min(limit, 200))))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Mapa de relações indisponível: {exc}") from exc
 
     @router.get("/api/corpus-context")

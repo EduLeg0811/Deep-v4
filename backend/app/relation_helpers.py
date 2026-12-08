@@ -3,6 +3,7 @@ preparação de consultas por subpergunta, seleção/conferência de evidências
 """
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any, Callable
 
@@ -14,6 +15,7 @@ from .thesaurus.text import is_stopword
 from .textutil import norm, plain
 
 AnswerReview = Callable[[dict[str, str], dict[str, str]], list[dict[str, Any]]]
+log = logging.getLogger("deepresearch.relacao")
 
 
 def _question_queries(anchors: tuple[str, ...], question: str, forms: dict[str, str]) -> list[str]:
@@ -63,8 +65,12 @@ def _answer_coverage(questions: dict[str, str], bodies: dict[str, str], assessed
             verdicts = ms.decide("Responda sim se a resposta cobre todas as partes expressas da pergunta. "
                                  "Dê atenção à conclusão pedida, aos lados da comparação e às condições. "
                                  "Ignore detalhes que não foram solicitados. A sustentação foi verificada.", checks)
+    except ms.SERVICE_ERRORS:  # sem a Decisions, nenhuma resposta conta como completa
+        ms.check_cancelled()
+        return {}
     except Exception:
         ms.check_cancelled()
+        log.exception("Cobertura das respostas da Relação falhou")
         return {}
     return {v["name"]: v["probability"] >= 0.8 for v in verdicts if v.get("type") == "predicate"
             and v.get("name") in assessed and isinstance(v.get("probability"), (int, float))

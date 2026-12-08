@@ -293,7 +293,7 @@ async def post_compare(payload: CompareRequest) -> dict[str, Any]:
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(502, f"Falha na Responses API: {exc}") from exc
 
 
@@ -313,7 +313,7 @@ async def post_judge(payload: JudgeRequest) -> dict[str, Any]:
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(502, f"Falha ao avaliar respostas: {exc}") from exc
 
 
@@ -397,7 +397,7 @@ async def send_message(chat_id: ChatId, payload: SendMessageRequest) -> Any:
             )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise HTTPException(502, f"Falha ao responder: {exc}") from exc
 
     events_q: queue.Queue[tuple[str, Any] | None] = queue.Queue()
