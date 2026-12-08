@@ -749,7 +749,6 @@ def verbete_full(title: str) -> dict[str, Any] | None:
 
 _decision_stage: contextvars.ContextVar[str] = contextvars.ContextVar("decision_stage", default="outros")
 _decision_deadline: contextvars.ContextVar[float] = contextvars.ContextVar("decision_deadline", default=float("inf"))
-_late_decision_sink: contextvars.ContextVar[Any] = contextvars.ContextVar("late_decision_sink", default=None)
 
 
 @contextmanager
@@ -799,15 +798,6 @@ def _record_attempt(row: dict[str, Any]) -> None:
             log.warning("Não foi possível registrar a tentativa de IA", exc_info=True)
 
 
-@contextmanager
-def late_decision_scope(sink: Callable[[dict[str, Any]], None]):
-    token = _late_decision_sink.set(sink)
-    try:
-        yield
-    finally:
-        _late_decision_sink.reset(token)
-
-
 def _bounded_number(value: Any, high: float) -> bool:
     return type(value) in (int, float) and math.isfinite(value) and 0 <= value <= high
 
@@ -854,7 +844,6 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
     start = time.perf_counter()
     deadline = min(start + timeout, _decision_deadline.get())
     stage = _decision_stage.get()
-    late_sink = _late_decision_sink.get()
     mode = _normalize_cache_mode(_decisions_cache.get())
     model = _decisions_model() if mode != "off" else DECISIONS_MODEL
     passages = passages or {}
@@ -961,11 +950,6 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
                 duration = data.get("durationMs")
                 if _bounded_number(duration, float("inf")):
                     row["openaiMs"] = max(row["openaiMs"], duration)
-        if late and late_sink and _attempt_sink.get() is None:
-            try:
-                late_sink({"stage": stage, "paid": 1, **usage})
-            except OSError:
-                log.warning("Não foi possível registrar consumo tardio da Decisions", exc_info=True)
         if mode != "off":
             _saw_model(data.get("model"))
         if late:

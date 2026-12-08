@@ -1182,11 +1182,6 @@ export interface ResearchResultDecisionsByStage {
   refused: number;
 }
 
-export interface ResearchResultDecisionsLateByStage {
-  cost: number;
-  paidResponses: number;
-}
-
 export interface ResearchResultDecisions {
   calls: number;
   waitMs: number;
@@ -1201,7 +1196,6 @@ export interface ResearchResultDecisions {
   unavailable?: number;
   refused?: number;
   byStage?: Record<string, ResearchResultDecisionsByStage>;
-  lateByStage?: Record<string, ResearchResultDecisionsLateByStage>;
 }
 
 /** A triagem do campo de um conceito: de onde vieram os sinônimos (porteira, triagem ou «sem triagem»), as formas deixadas fora da busca e quantas a IA julgou. (`from` é palavra reservada no Python: daí a forma funcional.) */

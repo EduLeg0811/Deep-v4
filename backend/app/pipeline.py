@@ -603,19 +603,6 @@ def load_saved(job_id: str) -> dict[str, Any] | None:
     return None
 
 
-_late_decisions_lock = threading.Lock()
-
-
-def record_late_decision(job_id: str, row: dict[str, Any]) -> None:
-    folder = REPORTS_DIR / job_id
-    with _late_decisions_lock:
-        if job_id not in JOBS and not (folder / "result.json").is_file():
-            return
-        folder.mkdir(parents=True, exist_ok=True)
-        with (folder / "decisions-late.jsonl").open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-
-
 def record_attempt(job_id: str, row: dict[str, Any]) -> None:
     with research_lock(job_id):
         research_store().append_attempt(job_id, row, active=job_id in JOBS)
@@ -624,25 +611,7 @@ def record_attempt(job_id: str, row: dict[str, Any]) -> None:
 def _reconcile_usage(job_id: str, snapshot: dict[str, Any]) -> None:
     from .usage import merge_attempts
 
-    _merge_late_decisions(job_id, snapshot)
     merge_attempts(snapshot["result"], research_store().attempts(job_id))
-
-
-def _merge_late_decisions(job_id: str, snapshot: dict[str, Any]) -> None:
-    try:
-        with _late_decisions_lock:
-            lines = (REPORTS_DIR / job_id / "decisions-late.jsonl").read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return
-    from .usage import merge_late_decisions
-
-    rows = []
-    for line in lines:
-        try:
-            rows.append(json.loads(line))
-        except ValueError:
-            continue
-    merge_late_decisions(snapshot["result"], rows)
 
 
 def read_snapshot(job_id: str) -> dict[str, Any] | None:

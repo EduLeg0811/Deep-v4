@@ -43,18 +43,6 @@ USAGE_KEYS = ("inputTokens", "cachedTokens", "cacheWriteTokens", "outputTokens",
               "fileSearches")
 
 
-def merge_late_decisions(result: dict[str, Any], rows: list[dict[str, Any]]) -> None:
-    if not rows:
-        return
-    late = {k: sum(int(r.get(k) or 0) for r in rows) for k in USAGE_KEYS}
-    late.update(calls=len(rows), cachedCalls=0, cost=round(usage_cost(ms.DECISIONS_MODEL, late), 6))
-    result.setdefault("decisions", {})["lateByStage"] = ms.decisions_by_stage(
-        [{"stage": r.get("stage"), "tokens": r, "asked": 1, "ms": 0, "openaiMs": 0} for r in rows])
-    llm = result.setdefault("llm", {})
-    llm.setdefault("byStep", {})["decisoesTardias"] = late
-    _usage_totals(llm)
-
-
 def attempt_ids(trace: list[dict[str, Any]], decisions: list[dict[str, Any]]) -> list[str]:
     return sorted({t["attemptId"] for t in trace if t.get("attemptId")}
                   | {aid for call in decisions for aid in call.get("attemptIds", [])})

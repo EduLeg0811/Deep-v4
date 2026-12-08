@@ -1230,11 +1230,6 @@ class ResearchResultDecisionsByStage(TypedDict):
     refused: float
 
 
-class ResearchResultDecisionsLateByStage(TypedDict):
-    cost: float
-    paidResponses: float
-
-
 class ResearchResultDecisions(TypedDict):
     calls: float
     waitMs: float
@@ -1249,7 +1244,6 @@ class ResearchResultDecisions(TypedDict):
     unavailable: NotRequired[float]
     refused: NotRequired[float]
     byStage: NotRequired[dict[str, ResearchResultDecisionsByStage]]
-    lateByStage: NotRequired[dict[str, ResearchResultDecisionsLateByStage]]
 
 
 #: A triagem do campo de um conceito: de onde vieram os sinônimos (porteira, triagem ou «sem triagem»), as formas

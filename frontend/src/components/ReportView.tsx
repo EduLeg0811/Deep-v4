@@ -20,7 +20,7 @@ const secs = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)} min ${M
 const STEP_LABELS: Record<string, string> = {
   dossie: "Síntese (antiga)", associados: "Termos Associados", neologia: "Neologia (etimologia)", relacao: "Relação entre os conceitos",
   tabelas: "Tabelas comparativas", semantica: "Busca semântica (expansão)", outros: "Outras chamadas",
-  decisoes: "Decisions API", decisoesTardias: "Decisions API · respostas tardias", grafo: "Grafo relacional",
+  decisoes: "Decisions API", grafo: "Grafo relacional",
   responsesConciliadas: "Responses · consumo adicional", decisoesConciliadas: "Decisions · consumo adicional",
   ficha: "Ficha do trecho (blocos)", blocos: "Blocos (lotes)", sintese: "Síntese dos cards", revisao: "Revisão",
   sobDemanda: "Blocos gerados depois",

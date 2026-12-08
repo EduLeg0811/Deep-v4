@@ -78,35 +78,28 @@ def test_lenta_dispara_a_copia_alternativa():
     assert calls == ["original", "backup"]
 
 
-def test_decisions_deadline_no_retry_and_meter_late_response(monkeypatch):
+def test_decisions_deadline_no_retry(monkeypatch):
+    """A Decisions respeita o prazo: sem nova tentativa, e a pergunta volta indisponível sem esperar a resposta."""
     from app import mainserver as ms
 
     posts = []
     release = threading.Event()
-    metered = threading.Event()
-    late = []
 
     def post(_url, json, timeout):
         posts.append((json["timeout"], json["maxRetries"]))
         release.wait(2)
         return {"answers": [{"name": "s", "type": "predicate", "probability": .9}], "usage": {"input_tokens": 17}}
 
-    def record(row):
-        late.append(row)
-        metered.set()
-
     monkeypatch.setattr(ms, "_check", lambda res, label: res)
     monkeypatch.setattr(ms._session, "post", post)
     started = time.perf_counter()
     try:
-        with ms.late_decision_scope(record):
-            out = ms.decide("x", [{"name": "s", "type": "predicate", "instructions": "oui?"}], timeout=.15)
+        out = ms.decide("x", [{"name": "s", "type": "predicate", "instructions": "oui?"}], timeout=.15)
         assert out == [{"name": "s", "type": "unavailable"}]
         assert time.perf_counter() - started < .75
         assert len(posts) == 1 and 0 < posts[0][0] <= .15 and posts[0][1] == 0
     finally:
         release.set()
-    assert metered.wait(2) and late[0]["inputTokens"] == 17
 
 
 def test_prazo_conta_da_vaga_nao_da_fila():
