@@ -22,6 +22,8 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
    *Sem guardião.*
 3. **O padrão é barato; o caro é opcional.** Blocos, Relações Interdisciplinares, Tabelas comparativas, Modo BOT e
    Catálogo TEC vêm desligados. Ligar é escolha do usuário, nos Ajustes ou por variável de ambiente.
+   Não há teto de custo por pesquisa nem alerta de custo no Relatório (decisão do dono, 08/12/2026): o custo se
+   controla pelo que vem desligado no padrão.
    *Por quê:* a busca na web e os blocos são a maior parte do custo e do tempo; a pesquisa padrão entrega as bases,
    as vitrines e as abas do termo.
    *Guardião:* `test_decisoes_guardioes.py` (blocos, Relações Interdisciplinares, Tabelas comparativas, BOT e TEC),
@@ -71,9 +73,13 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
 ## 0003 · Porteira
 
 11. **Plano único para qualquer entrada.** Termo, relação ou pergunta: entender a consulta numa chamada, expandir cada
-    conceito pela mesma função, com triagem na Decisions (mesmo, vizinho, fora, incerto), e confirmar numa tela só. A
-    pessoa confirma o que estudar; não monta a busca.
-    *Por quê:* antes eram até oito telas, e a escolha nas órbitas mudava pouco ou nada na busca.
+    conceito pela mesma função, com triagem na Decisions (mesmo, vizinho, fora, incerto), e confirmar numa tela só por
+    consulta, com um clique. A forma da tela depende da entrada (`TermChoice.tsx`): vários conceitos, relação ou
+    leituras sugeridas pela IA em `RelationChoice`; um termo em `TermOrbit`; e `TermTree` como caminho de reserva,
+    quando a leitura da IA não chega ou os Ajustes não perguntam o que estudar. Ajustar variantes e sinônimos é
+    opcional, a pedido. A pessoa confirma o que estudar; não monta a busca.
+    *Por quê:* antes eram até oito telas em sequência, e a escolha nas órbitas mudava pouco ou nada na busca. O que a
+    regra limita é o número de passos, não o de componentes.
     *Guardião:* `test_triagem.py`, `test_porteira_golden.py`.
 12. **Contrato por conceito:** `{termo, acepção, apoio, fora}`. A pesquisa não pede sinônimos de novo quando a
     porteira os deu. A triagem é leitura da língua.
@@ -144,3 +150,11 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     blocos. O aspecto `taxologia` dos trechos continua na nota da base de entrada.
     *Por quê:* dois caminhos diziam «que tipos o conceito tem», e a Taxonomia responde melhor.
     *Guardião:* `test_taxonomia.py`.
+
+## Sem ADR · Versão do app
+
+25. **A numeração 1.x.yyy é um contador interno.** O número em `backend/app/__init__.py` (`__version__`) e em
+    `frontend/package.json` sobe com as mudanças e não vira tag git nem release. A história fica no git; o código não
+    cita versões em comentário (`AGENTS.md`).
+    *Por quê:* decisão do dono, 08/12/2026 (pergunta aberta da auditoria de 06/12).
+    *Guardião:* `test_ratchet_versoes.py` (as marcas de versão em comentário só podem cair).
