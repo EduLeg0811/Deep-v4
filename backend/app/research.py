@@ -19,10 +19,10 @@ from .prompts_cards import MODULE_ORDER
 from . import mainserver as ms
 from .citations import CitationBank
 from .compound import reading as compound_reading
-from .config import role_model
+from .config import DEFAULTS, role_model
 from .handoff import Handoffs, MOSTRADOS, NUMERADA
 from .rerank import Warnings
-from .run_common import (EARLY_GRAPHS, REPORT_TYPICAL_MS, StepTrace, bank_entries, glossary_primary, log, one_encyclopedia,
+from .run_common import (EARLY_GRAPHS, REPORT_TYPICAL_MS, SEM_POOL_MAX, StepTrace, bank_entries, glossary_primary, log, one_encyclopedia,
                          thesaurus_funnel_forms)
 from .run_concept import ConceptSteps
 from .run_context import ContextSteps
@@ -31,7 +31,7 @@ from .run_lexical import LexicalSteps
 from .run_multi import MultiSteps
 from .run_neology import NeologySteps
 from .run_side import SideSteps
-from .run_state import ConceptState, ContextState, LexicalState, MultiState, RunStateField, SideState
+from .run_state import ConceptState, ContextState, LexicalState, MultiState, RunStateField, SideState, Tamanhos
 from .speller import split_concepts
 from .steps import _cache_mode, _llm_summary, _multi_query, lexical_query, or_forms
 from .textutil import is_boolean, is_inflection, norm, term_regexes
@@ -43,6 +43,19 @@ if TYPE_CHECKING:
 __all__ = ["EARLY_GRAPHS", "ResearchRun", "StepTrace", "bank_entries", "glossary_primary", "one_encyclopedia",
            "thesaurus_funnel_forms"]
 
+def _tamanhos(st: dict[str, Any], do_lex: bool, corpus_only: bool) -> Tamanhos:
+    n = int(st["lexicalPerSource"])  # um só controle de quantidade para a léxica e a semântica
+    ordering = st.get("ordering") or "explain"
+    cand_factor = 3
+    sem_want = min(SEM_POOL_MAX, n * cand_factor if corpus_only else
+                   max(n * cand_factor, int(st.get("aiCanon", DEFAULTS["aiCanon"]))))
+    return Tamanhos(n=n, ordering=ordering, explain=ordering == "explain", pool_n=n * 3,
+                    ai_pool_want=int(st.get("aiPool", DEFAULTS["aiPool"])),
+                    ai_total=int(st.get("aiTotal", DEFAULTS["aiTotal"])), cand_factor=cand_factor, sem_want=sem_want,
+                    dedupe=do_lex, drop_literal=do_lex,
+                    show_n=int(st.get("showcaseTotal", DEFAULTS["showcaseTotal"])))
+
+
 class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusSteps, MultiSteps, NeologySteps):
     """Uma pesquisa: `run` encadeia as etapas, que ficam nos run_*.py por assunto."""
 
@@ -53,6 +66,8 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     scope_info = RunStateField("context", "scope_info")
     gl_pinned = RunStateField("context", "gl_pinned")
     sense_future = RunStateField("context", "sense_future")
+    ctx_future = RunStateField("context", "ctx_future")
+    def_future = RunStateField("context", "def_future")
     part_ctx = RunStateField("context", "part_ctx")
     part_sense = RunStateField("context", "part_sense")
     verbete_cache = RunStateField("context", "verbete_cache")
@@ -66,6 +81,11 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     rare_future = RunStateField("lexical", "rare_future")
     layer_future = RunStateField("lexical", "layer_future")
     sister_future = RunStateField("lexical", "sister_future")
+    lex_futures = RunStateField("lexical", "lex_futures")
+    ai_pool_n = RunStateField("lexical", "ai_pool_n")
+    fetch_n = RunStateField("lexical", "fetch_n")
+    capped = RunStateField("lexical", "capped")
+    _corpus_expanded = RunStateField("lexical", "corpus_expanded")
     forms_extra = RunStateField("lexical", "forms_extra")
     lex_halves = RunStateField("lexical", "lex_halves")
     lex_searched_ids = RunStateField("lexical", "lex_searched_ids")
@@ -89,7 +109,6 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     reviews = RunStateField("concept", "reviews")
     neo_canons = RunStateField("concept", "neo_canons")
     blocos_futures = RunStateField("concept", "blocos_futures")
-    nucleos = RunStateField("concept", "nucleos")
 
     orch_future = RunStateField("side", "orch_future")
     orch_fallback = RunStateField("side", "orch_fallback")
@@ -101,6 +120,21 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
     show_futures = RunStateField("side", "show_futures")
     show_closed = RunStateField("side", "show_closed")
     show_stored = RunStateField("side", "show_stored")
+    th_future = RunStateField("side", "th_future")
+    tax_future = RunStateField("side", "tax_future")
+
+    n = RunStateField("tam", "n")
+    ordering = RunStateField("tam", "ordering")
+    explain = RunStateField("tam", "explain")
+    pool_n = RunStateField("tam", "pool_n")
+    ai_pool_want = RunStateField("tam", "ai_pool_want")
+    ai_total = RunStateField("tam", "ai_total")
+    m_total = RunStateField("tam", "m_total")
+    cand_factor = RunStateField("tam", "cand_factor")
+    sem_want = RunStateField("tam", "sem_want")
+    dedupe = RunStateField("tam", "dedupe")
+    drop_literal = RunStateField("tam", "drop_literal")
+    show_n = RunStateField("tam", "show_n")
 
     def __init__(self, job: Job) -> None:
         self.job = job
@@ -182,6 +216,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.multi = MultiState()
         self.concept = ConceptState()
         self.side = SideState()
+        self.tam = _tamanhos(st, self.do_lex, self.corpus_only)
         # 1.4.189: as entregas entre as etapas (handoff.py), por nome e conceito; quem espera desiste se a pesquisa
         # acabar. «found»: os encontrados do conceito (a base ampla avaliada), que as vitrines e a Sistematização leem
         # (em `canon`; na relação, em relation_job). «pool»: os mesmos, como a Neologia e os Termos Associados os leem,

@@ -196,7 +196,7 @@ class ContextSteps:
         if self.parts:  # o glossário de cada conceito, pedido uma vez: o contexto e o conceito o leem
             self.part_ctx = {p: self.pool.submit(self.safe_context, p) for p in self.parts}
         job.step("definologia", "running", "Procurando o verbete…")
-        self.def_future: Future = self.pool.submit(definologia_job)
+        self.def_future = self.pool.submit(definologia_job)
         self.ctx_future: Future = self.pool.submit(context_job)
 
 

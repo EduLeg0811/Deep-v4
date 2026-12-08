@@ -23,6 +23,8 @@ class ContextState:
     scope_info: dict[str, Any] = field(default_factory=dict)
     gl_pinned: list[funnel.Entry] = field(default_factory=list)
     sense_future: Future[Any] | None = None
+    ctx_future: Future[Any] | None = None
+    def_future: Future[Any] | None = None
     part_ctx: dict[str, Future[Any]] = field(default_factory=dict)
     part_sense: dict[str, Future[Any]] = field(default_factory=dict)
     verbete_cache: dict[str, Future[Any]] = field(default_factory=dict)
@@ -41,6 +43,11 @@ class LexicalState:
     rare_future: Future[Any] | None = None
     layer_future: Future[Any] | None = None
     sister_future: Future[Any] | None = None
+    lex_futures: list[Future[Any]] = field(default_factory=list)
+    ai_pool_n: int = 0
+    fetch_n: int = 0
+    capped: list[str] = field(default_factory=list)
+    corpus_expanded: Any = None
     forms_extra: int = 0
     lex_halves: int = 0
     lex_searched_ids: set[str] = field(default_factory=set)
@@ -74,7 +81,6 @@ class ConceptState:
     reviews: list[dict[str, Any]] = field(default_factory=list)
     neo_canons: int = 0
     blocos_futures: list[tuple[str, Future[Any]]] = field(default_factory=list)
-    nucleos: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 @dataclass
@@ -91,6 +97,29 @@ class SideState:
     show_futures: dict[str, Future[Any]] | None = None
     show_closed: bool = False
     show_stored: bool = False
+    th_future: Future[Any] | None = None
+    tax_future: Future[Any] | None = None
+
+
+@dataclass
+class Tamanhos:
+    """Os tamanhos que saem dos Ajustes, calculados uma vez no `__init__` da pesquisa (research._tamanhos)."""
+
+    n: int  # trechos exibidos por obra (lexicalPerSource), na léxica e na semântica
+    ordering: str
+    explain: bool  # os N mais explicativos: a nota da IA sobre todos os avaliados
+    pool_n: int  # os N exibidos e a reserva do «Mostrar mais» (3×N por obra)
+    ai_pool_want: int  # aiPool: parágrafos avaliados por obra
+    ai_total: int  # aiTotal: o teto somado das obras
+    cand_factor: int  # candidatos da semântica por exibido (o excedente alimenta o «Mostrar mais»)
+    sem_want: int  # candidatos da semântica
+    dedupe: bool  # híbrida: a semântica tira o que a léxica já trouxe
+    drop_literal: bool  # híbrida: a semântica fica só com os trechos sem o termo literal
+    show_n: int  # showcaseTotal: o que cada vitrine mostra (0: desligadas)
+
+    @property
+    def m_total(self) -> int:
+        return self.n
 
 
 class RunStateField:

@@ -33,15 +33,8 @@ class SideSteps:
         """A coleta de candidatos só depende do termo e começa já; o filtro (repetidos da léxica, nota da IA)
         roda quando a léxica terminar (start_semantic_finish)."""
         st = self.st
-        m_total = int(st["lexicalPerSource"])  # um só controle de quantidade para as duas buscas
-        self.m_total = m_total
-        self.cand_factor = 3  # ≥3: o excedente alimenta o "Mostrar mais" (mesmo fator da léxica)
-        # candidatos pela base canônica, não pela lista: os aprovados pela IA concorrem todos à base (até o seu teto)
-        self.sem_want = min(SEM_POOL_MAX, max(m_total * self.cand_factor, int(st.get("aiCanon", DEFAULTS["aiCanon"]))))
-        if self.corpus_only:
-            self.sem_want = min(SEM_POOL_MAX, m_total * self.cand_factor)
-        self.dedupe = self.do_lex  # híbrida: tira da semântica o que a léxica já trouxe
-        self.drop_literal = self.do_lex  # híbrida: só os trechos sem o termo literal (os com ele já vêm da léxica)
+        # os tamanhos (self.tam): os candidatos pela base canônica, não pela lista, e na híbrida sem o que a léxica
+        # já trouxe nem os trechos com o termo literal
 
         def semantic_raw() -> dict[str, Any]:
             if self.corpus_only:
@@ -394,7 +387,7 @@ class SideSteps:
                 exp = service.expand(term, False)
             return {"lookup": look, "expand": exp}
 
-        self.th_future: Future = self.pool.submit(thesaurus_job)
+        self.th_future = self.pool.submit(thesaurus_job)
         # a etapa fecha quando o trabalho termina (o resultado só é recolhido no fim da pesquisa, depois dos cards)
         self.th_future.add_done_callback(self.thesaurus_finished)
 
@@ -439,7 +432,6 @@ class SideSteps:
         """Verbetes Sugeridos / Pensatas Selecionadas (showcase.py): na origem `canon`, escolhe na base canônica
         com corte configurável (`showcaseCut`); na origem `independent`, faz busca vetorial semântica dedicada na
         Enciclopédia (sempre na divisão escolhida: WV / autores / inteira) e no Léxico de Ortopensatas."""
-        self.show_n = int(self.st.get("showcaseTotal", DEFAULTS["showcaseTotal"]))
         if self.show_n <= 0:
             self.job.step("vitrines", "skipped", "Desativado nos Ajustes")
             return

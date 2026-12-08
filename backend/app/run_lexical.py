@@ -57,22 +57,15 @@ class LexicalSteps:
             self.job.step("lexica", "running", "Lendo os parágrafos com o termo para a base canônica (sem lista)…")
         else:
             self.job.step("lexica", "skipped", "Tipo de pesquisa: semântica")
-        self.n = int(st["lexicalPerSource"])
-        self.ordering = st.get("ordering") or "explain"
-        self.explain = self.ordering == "explain"  # N mais explicativos: nota da IA sobre todos os avaliados
-        # os N exibidos e a reserva do "Mostrar mais" (até 3×N por obra)
-        self.pool_n = self.n * 3
         # funil: a IA avalia os parágrafos do termo em cada obra (funnel.py): todos, se a obra tem até `aiPool`;
         # senão, os `aiPool` primeiros por BM25 e, mais fundo, os que definem o termo. Com muitas obras, o total também
         # tem teto (aiTotal): cada obra fica com a sua parte, e a pesquisa avisa quando isso deixa parágrafos de fora
         n_works = max(1, sum(1 for x in self.sources if x["indexId"] in self.selected))
-        self.ai_pool_want = int(st.get("aiPool", DEFAULTS["aiPool"]))
-        self.ai_total = int(st.get("aiTotal", DEFAULTS["aiTotal"]))
         self.ai_pool_n = max(EXPLAIN_POOL, min(self.ai_pool_want, self.ai_total // n_works))
         self.fetch_n = min(BEYOND_MAX, max(self.pool_n, self.ai_pool_n))
         if self.corpus_only:
             self.fetch_n = self.pool_n
-        self.capped: list[str] = []  # obras em que o teto somado deixou parágrafos sem avaliação
+        self.capped = []  # obras em que o teto somado deixou parágrafos sem avaliação
         self.lex_srcs = [s for s in self.sources if self.read_lex and s["indexId"] in self.selected]
         # locução fora do Thesaurus: as expressões irmãs do corpus («Enciclopédia dos Credores») entram no funil, na
         # camada da Família, e no grafo
