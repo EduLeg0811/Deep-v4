@@ -1,5 +1,5 @@
 """1.5.000: a família pelo radical na porteira (memorial seção 7.21; caso «decantação» × «decantar»), sem rede."""
-from app import family, neology, radical, rare
+from app import family, neology, radicais, radical, rare
 from app.thesaurus import service
 from app.thesaurus.thesaurus import Thesaurus
 
@@ -10,12 +10,12 @@ def _term(term, docs, forms=()):
 
 
 def test_radical_pelo_sufixo_de_derivacao():
-    assert family.root_of("decantacao", []) == "decant"  # antes, «decantac»: «decantar» ficava fora
-    assert family.root_of("projecao", []) == "proje"  # o mínimo de letras: «proj» pegaria demais
-    assert family.root_of("amparador", []) == "ampar"
-    assert family.root_of("assedio", ["assedios", "assediologia"]) == "assed"  # como antes
-    assert family.root_of("proexis", ["proexologia", "proexista"]) == "proex"
-    assert family.derivational_root("mental") == ""  # «ment» é curto demais
+    assert radicais.comum("decantacao", []) == "decant"  # antes, «decantac»: «decantar» ficava fora
+    assert radicais.comum("projecao", []) == "proje"  # o mínimo de letras: «proj» pegaria demais
+    assert radicais.comum("amparador", []) == "ampar"
+    assert radicais.comum("assedio", ["assedios", "assediologia"]) == "assed"  # como antes
+    assert radicais.comum("proexis", ["proexologia", "proexista"]) == "proex"
+    assert radicais.derivacional("mental") == ""  # «ment» é curto demais
 
 
 def test_familia_le_o_vocabulario_do_corpus(monkeypatch):

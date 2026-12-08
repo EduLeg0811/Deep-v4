@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import config as cfg
+from .. import radicais
 from .corpus_stats import CorpusStats
 from .text import is_stopword, normalize, normalize_for_match
 from .thesaurus import sort_forms
@@ -66,15 +67,6 @@ def suffix_kind(stem: str, word: str) -> str | None:
     if len(rest) >= 4:
         return "compound"
     return None
-
-
-def stems_of(term: str) -> list[str]:
-    stems = [term]
-    if term.endswith(("is", "es")) and len(term) - 2 >= cfg.MIN_STEM:
-        stems.append(term[:-2])
-    if term[-1] in _VOWELS and len(term) - 1 >= cfg.MIN_STEM:
-        stems.append(term[:-1])
-    return stems
 
 
 def _strip_prefixes(word: str, prefixes: tuple[str, ...], depth: int = 2) -> list[tuple[str, bool]]:
@@ -456,7 +448,7 @@ def build(stats: CorpusStats, glossary: Iterable[dict[str, Any]], glossary_label
         if len(h) < cfg.MIN_STEM:
             continue
         compounds = []
-        for stem in stems_of(h):
+        for stem in radicais.temas(h, cfg.MIN_STEM):
             stem_index.setdefault(stem, []).append(h)
             for w in stats.words_with_prefix(stem):
                 kind = suffix_kind(stem, w)

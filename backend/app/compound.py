@@ -21,7 +21,7 @@ from collections import Counter
 from itertools import combinations
 from typing import Any
 
-from . import corpus_gate, mainserver as ms
+from . import corpus_gate, mainserver as ms, radicais
 from .textutil import is_boolean, norm
 
 log = logging.getLogger("deepresearch.compound")
@@ -285,17 +285,6 @@ def _fuzzy(text: str) -> str:
     return "".join(_ACC.get(ch, re.escape(ch)) for ch in norm(text))
 
 
-def _stem(word: str) -> str:
-    """O radical que recebe as terminações de gênero e número: lúcida → lúcid, consciencial → consciencia,
-    projeção → projeç, conscin → conscin."""
-    w = word.lower()
-    if w.endswith(("ão", "ões", "ãos", "ães")):
-        return re.sub(r"(ão|ões|ãos|ães)$", "", w)
-    if re.search(r"[aeiou]l$", norm(w)):
-        return w[:-1]
-    return re.sub(r"(as|os|es|a|o|e|s)$", "", w) if len(w) > 4 else w
-
-
 def _endings(word: str) -> str:
     """As terminações aceitas depois do radical: em -al/-el só o singular e o plural (consciencial, conscienciais),
     para o radical não casar com outra palavra («consciência»)."""
@@ -312,9 +301,9 @@ def locution_forms(term: str, sources: list[str]) -> list[str]:
     content = [t for t in toks if not is_stopword(normalize_for_match(t))]
     if len(content) < 2 or len(toks) > 4 or is_boolean(term):
         return []
-    parts = [_fuzzy(t) if is_stopword(normalize_for_match(t)) else _fuzzy(_stem(t)) + _endings(t) for t in toks]
+    parts = [_fuzzy(t) if is_stopword(normalize_for_match(t)) else _fuzzy(radicais.flexao(t)) + _endings(t) for t in toks]
     pat = re.compile(r"(?<!\w)" + r"[\s*_]+".join(parts) + r"(?!\w)", re.I)
-    q = " & ".join(_stem(t) + "*" for t in content)
+    q = " & ".join(radicais.flexao(t) + "*" for t in content)
     ids = list(sources) or _all_ids()
     try:
         pages = ms.map_io(lambda sid: corpus_gate.lingua.boolean_search(q, sid, FORM_SAMPLE).get("results") or [], ids)
@@ -417,7 +406,7 @@ def sister_phrases(term: str, sources: list[str]) -> list[dict[str, Any]]:
     if not key:
         return []
     ids = list(sources) or _all_ids()
-    stem = _stem(key)
+    stem = radicais.flexao(key)
     kpat = _fuzzy(stem) + r"[a-zà-ÿ]*"
     left = re.compile(r"(?<!\w)(" + _WORD + r")\s+(de|do|da|dos|das)\s+(" + kpat + r")(?!\w)", re.I)
     right = re.compile(r"(?<!\w)(" + kpat + r")\s+(" + _WORD + r")(?!\w)", re.I)

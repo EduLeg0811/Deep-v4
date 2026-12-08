@@ -24,7 +24,7 @@ import re
 from collections import Counter, defaultdict
 from typing import Any
 
-from . import mainserver as ms
+from . import mainserver as ms, radicais
 from .textutil import inline_runs, norm, plain
 
 log = logging.getLogger("deepresearch.associations")
@@ -70,12 +70,6 @@ def inflection_key(folded: str) -> str:
     return " ".join(one(w) for w in folded.split())
 
 
-def _stem(folded_term: str) -> str | None:
-    if " " in folded_term or len(folded_term) < 5:
-        return None
-    return folded_term[: max(4, len(folded_term) - 2)]
-
-
 def sentence_snippet(paragraph: str, folded_cand: str) -> str:
     for sent in SENT.split(plain(paragraph).replace(" | ", ". ")):
         if folded_cand in norm(sent):
@@ -91,7 +85,7 @@ def mine(paragraphs: list[str], term: str, refs: list[Any] | None = None,
     `hit_refs` (saída), todos os parágrafos em que cada candidato aparece."""
     fterm = norm(term)
     tkey = inflection_key(fterm)
-    stem = _stem(fterm)
+    stem = None if " " in fterm or len(fterm) < 5 else radicais.corte(fterm, 4)
     df: Counter = Counter()
     forms: dict[str, Counter] = defaultdict(Counter)
     kinds: dict[str, set] = defaultdict(set)

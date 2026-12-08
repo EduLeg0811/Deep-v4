@@ -14,7 +14,7 @@ import re
 import threading
 from typing import Any
 
-from . import corpus_gate, mainserver as ms
+from . import corpus_gate, mainserver as ms, radicais
 from .textutil import is_inflection, norm, plain
 
 log = logging.getLogger("deepresearch.radical")
@@ -39,7 +39,6 @@ def lemmas(term: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Os membros da família agrupados por lema: as flexões juntas (decantada, decantados → decantad-), cada grupo
     com a forma de mais parágrafos à frente e as demais em `variants`. Fora: a cabeça, as flexões do próprio termo e as
     junções com outra palavra (compostos)."""
-    from .family import derivative_stem
 
     head = norm(term)
     head_pre = next((tuple(m.get("prefixes") or ()) for m in members if m.get("head") or m.get("form") == head), ())
@@ -48,10 +47,10 @@ def lemmas(term: str, members: list[dict[str, Any]]) -> list[dict[str, Any]]:
         f = str(m.get("form") or "")
         if not f or m.get("head") or f == head or is_inflection(head, f) or m.get("kind") == "composto":
             continue
-        key = derivative_stem(f)
+        key = radicais.derivado(f)
         if f[len(key):] not in _TAILS:  # «decantare» (latim) não é flexão de «decantar»: grupo próprio
             key = f
-        if key == derivative_stem(head):
+        if key == radicais.derivado(head):
             continue
         pre = tuple(m.get("prefixes") or ())
         same_pre = bool(head_pre) and pre[:len(head_pre)] == head_pre
@@ -222,7 +221,7 @@ def family_note(term: str, entries: list[dict[str, Any]]) -> str:
     radical) é a mesma ideia; a prefixada é da mesma família, mas o prefixo muda o alcance, e a diferença se diz."""
     from collections import Counter
 
-    from .family import morph_base, parse_prefixes, root_of
+    from .family import morph_base, parse_prefixes
 
     got: Counter = Counter()
     shown: dict[str, str] = {}
@@ -251,7 +250,7 @@ def family_note(term: str, entries: list[dict[str, Any]]) -> str:
             base_w = morph_base(head_w, service.current())
     except Exception:  # noqa: BLE001
         pass
-    root = root_of(base_w, []) if base_w else ""
+    root = radicais.comum(base_w, []) if base_w else ""
     head_pre = tuple(parse_prefixes(head_w[:head_w.find(root)], root) or ()) if root and base_w != head_w and root in head_w else ()
     if head_pre:
         same = [k for k in got if root in k and tuple(parse_prefixes(k[:k.find(root)], root) or ()) == head_pre]

@@ -1,5 +1,5 @@
 """Família léxica (aba Família Léxica): radical, prefixos com elisão, sufixos, árvore de derivação e locuções."""
-from app import family
+from app import family, radicais
 from app.thesaurus import service
 from app.thesaurus.thesaurus import Thesaurus
 
@@ -88,8 +88,8 @@ def test_compound_needs_another_word():
 
 
 def test_root_and_suffixes():
-    assert family.root_of("assedio", ["assedios", "assediologia"]) == "assed"
-    assert family.root_of("proexis", ["proexologia", "proexista"]) == "proex"
+    assert radicais.comum("assedio", ["assedios", "assediologia"]) == "assed"
+    assert radicais.comum("proexis", ["proexologia", "proexista"]) == "proex"
     base = {"io", "i", "ios", ""}
     assert family.classify_suffix("ios", base) is None
     assert family.classify_suffix("ialidade", base) == "idade"

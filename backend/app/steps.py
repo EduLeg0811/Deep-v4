@@ -12,7 +12,7 @@ from . import corpus_gate, mainserver as ms
 from .citations import CitationBank
 from .config import DEFAULTS, effort_for, role_model
 from .prompts_cards import JSON_CARDS, MODULES, module_task, module_user, task_text
-from . import clusters, funnel
+from . import clusters, funnel, radicais
 from .textutil import contains_term, is_boolean, norm, plain, trim_list_paragraph
 
 log = logging.getLogger("deepresearch.pipeline")
@@ -235,13 +235,6 @@ def _find_definologia_title(term: str, query: str, ec: str = "ec") -> dict[str, 
 PAIR_MAX = 4  # verbetes do par lidos na relação
 
 
-def _title_stem(word: str) -> str:
-    """O começo da palavra que o título precisa trazer: «recéxis» → «recex» (casa «Recexologia»), «recin» → «recin»
-    (não casa «Reciclofilia»)."""
-    w = norm(word)
-    return w if len(w) <= 5 else w[:max(5, len(w) - 2)]
-
-
 def pair_verbetes(parts: list[str], ec: str = "ec") -> list[dict[str, Any]]:
     """Verbetes da Enciclopédia cujo título reúne todos os conceitos, sob qualquer moldura («Ciclo Recéxis-Recin»,
     «Crescendo Centrípeto Recéxis-Recin»): a definição deles trata da relação por inteiro. Linhas do índice `ec` (a
@@ -253,7 +246,7 @@ def pair_verbetes(parts: list[str], ec: str = "ec") -> list[dict[str, Any]]:
     from .compound import piece
     from .thesaurus.text import is_stopword
 
-    stems = [_title_stem(w) for p in parts for w in re.findall(r"[^\W\d_]+", p)
+    stems = [radicais.corte(norm(w), 5) for p in parts for w in re.findall(r"[^\W\d_]+", p)
              if len(w) > 2 and not is_stopword(norm(w))]
     if len(parts) < 2 or not stems:
         return []

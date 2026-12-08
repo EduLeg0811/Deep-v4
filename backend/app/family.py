@@ -8,11 +8,11 @@ import re
 import threading
 from typing import Any
 
+from . import radicais
 from .thesaurus.text import normalize_for_match
 
 log = logging.getLogger("deepresearch.family")
 
-ROOT_MIN = 4          # radical mais curto que isso pega palavras demais
 WORDS_MAX = 120       # candidatos de uma palavra contados nas obras (os de mais parágrafos no corpus)
 MEMBERS_MAX = 48      # membros de uma palavra devolvidos
 PHRASES_MAX = 16      # locuções devolvidas
@@ -42,41 +42,7 @@ PREFIXES: dict[str, str] = {
 PREFIX_BEFORE = {"i": "lmnr", "im": "pb", "com": "pb"}
 _PREFIX_ORDER = sorted(PREFIXES, key=len, reverse=True)
 
-# sufixos (finais normalizados, sem o -s do plural), do mais longo ao mais curto dentro de cada família de final
-SUFFIXES: list[tuple[str, tuple[str, ...], str, str]] = [
-    ("ologia", ("ologia",), "-logia", "ciência, especialidade"),
-    ("ologico", ("ologico", "ologica"), "-lógico", "relativo à especialidade"),
-    ("ologo", ("ologo", "ologa"), "-logo", "especialista"),
-    ("grafia", ("grafia",), "-grafia", "escrita, registro"),
-    ("grama", ("grama",), "-grama", "registro, plano"),
-    ("metria", ("metria",), "-metria", "medida"),
-    ("filia", ("filia",), "-filia", "afeição"),
-    ("fobia", ("fobia",), "-fobia", "aversão"),
-    ("patia", ("patia",), "-patia", "patologia"),
-    ("terapia", ("terapia",), "-terapia", "tratamento"),
-    ("idade", ("alidade", "idade"), "-idade", "qualidade, condição"),
-    ("ismo", ("ismo",), "-ismo", "prática, doutrina"),
-    ("istico", ("istico", "istica"), "-ístico", "relativo à prática"),
-    ("ista", ("ista",), "-ista", "praticante, adepto"),
-    ("mente", ("mente",), "-mente", "modo (advérbio)"),
-    ("dor", ("dor", "dora", "dore"), "-dor", "agente, quem faz"),
-    ("cao", ("cao", "coe"), "-ção", "ação, processo"),
-    ("vel", ("avel", "ivel", "avei", "ivei"), "-vel", "possibilidade"),
-    ("nte", ("ante", "ente"), "-nte", "que faz, que tem"),
-    ("ndo", ("ando", "endo", "indo"), "-ndo", "ação em curso"),
-    ("ado", ("ado", "ada", "ido", "ida"), "-ado", "quem recebe a ação"),
-    ("issimo", ("issimo", "issima"), "-íssimo", "superlativo"),
-    ("mento", ("amento", "imento", "mento"), "-mento", "ação, resultado"),
-    ("ificar", ("ificar",), "-ificar", "tornar, fazer"),
-    ("izar", ("izar",), "-izar", "tornar, fazer"),
-    ("ario", ("ario", "aria", "arium"), "-ário", "lugar, agente, relativo a"),
-    ("ivo", ("ivo", "iva"), "-ivo", "que tem a qualidade"),
-    ("al", ("al", "ai"), "-al", "relativo a (adjetivo)"),
-    ("ico", ("ico", "ica"), "-ico", "relativo a"),
-    ("ar", ("ar", "er", "ir"), "-ar", "verbo, ação"),
-]
-_ENDINGS = sorted(((e, key) for key, ends, _, _ in SUFFIXES for e in ends), key=lambda x: -len(x[0]))
-SUFFIX_INFO = {key: {"label": label, "meaning": meaning} for key, _, label, meaning in SUFFIXES}
+SUFFIX_INFO = {key: {"label": label, "meaning": meaning} for key, _, label, meaning in radicais.SUFFIXES}
 SUFFIX_INFO["?"] = {"label": "outras", "meaning": "derivações sem sufixo catalogado"}
 
 # acentos dos finais mais comuns (as formas do tesauro vêm sem acento)
@@ -154,7 +120,7 @@ def _pick_head_word(head: str, th) -> tuple[str, bool]:
     def specificity(w: str) -> tuple[int, int, int, int]:
         is_generic = w in _GENERIC_HEAD_NOUNS
         is_broad = w in _BROAD_MODIFIERS
-        droot = derivational_root(w) or root_of(w, [])
+        droot = radicais.derivacional(w) or radicais.comum(w, [])
         has_specialty = any(
             f"{droot}{suf}" in th.terms
             for suf in ("ologia", "iologia", "ista", "ivista", "ismo", "ivismo")
@@ -168,7 +134,7 @@ def _pick_head_word(head: str, th) -> tuple[str, bool]:
         return (tier, 1 if has_specialty else 0, len(droot), -docs if docs else 0)
 
     chosen = max(parts, key=specificity)
-    droot = derivational_root(chosen) or root_of(chosen, [])
+    droot = radicais.derivacional(chosen) or radicais.comum(chosen, [])
     specific_enough = chosen not in _GENERIC_HEAD_NOUNS and chosen not in _BROAD_MODIFIERS and len(droot) >= 5
     return chosen, specific_enough
 
@@ -194,9 +160,9 @@ def _rev_prefixed(th) -> dict[str, set[str]]:
 
 
 def _prefix_splits(p: str, acc: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], str]]:
-    """Partições (cadeia_de_prefixos, base) da palavra `p` mantendo base >= ROOT_MIN."""
+    """Partições (cadeia_de_prefixos, base) da palavra `p` mantendo base >= radicais.ROOT_MIN."""
     out: list[tuple[tuple[str, ...], str]] = []
-    if acc and len(p) >= ROOT_MIN:
+    if acc and len(p) >= radicais.ROOT_MIN:
         out.append((acc, p))
     for c in _PREFIX_ORDER:
         cuts = (c, c[:-1]) if c[-1] in "aeiou" and len(c) > 2 else (c,)
@@ -204,7 +170,7 @@ def _prefix_splits(p: str, acc: tuple[str, ...] = ()) -> list[tuple[tuple[str, .
             if not p.startswith(cut):
                 continue
             rest = p[len(cut):]
-            if len(rest) < ROOT_MIN:
+            if len(rest) < radicais.ROOT_MIN:
                 continue
             if cut != c and rest[:1] not in "aeiou":
                 continue
@@ -214,14 +180,14 @@ def _prefix_splits(p: str, acc: tuple[str, ...] = ()) -> list[tuple[tuple[str, .
             if rest[:1] in "rs" and rest[:2] == rest[:1] * 2 and cut[-1] in "aeiou":
                 tails.append(rest[1:])
             for r in tails:
-                if len(r) >= ROOT_MIN:
+                if len(r) >= radicais.ROOT_MIN:
                     out.extend(_prefix_splits(r, (*acc, c)))
     return out
 
 
 def morph_base(word: str, th) -> str:
     """Resolve a base morfológica de palavra prefixada no tesauro, filtrando prefixos opacos ou ruído."""
-    if " " in word or len(word) < ROOT_MIN + 2:
+    if " " in word or len(word) < radicais.ROOT_MIN + 2:
         return word
     w_entry = th.terms.get(word)
     w_docs = int((w_entry or {}).get("docs") or 0)
@@ -255,7 +221,7 @@ def morph_base(word: str, th) -> str:
         if len(r) >= 6 and r not in _SUFFIX_BASES
         and not any(p in _HEAD_OPAQUE or p in _HEAD_STRICT for p in pre)
     ]
-    derivs = {d for r in transparent if len(d := derivational_root(r)) >= 5}
+    derivs = {d for r in transparent if len(d := radicais.derivacional(r)) >= 5}
     if not derivs:
         return word
     fb_best: tuple[int, str] | None = None
@@ -265,54 +231,9 @@ def morph_base(word: str, th) -> str:
         b_docs = int(be.get("docs") or 0)
         if b_docs < 10:
             continue
-        if root_of(bk, []) in derivs and (fb_best is None or b_docs > fb_best[0]):
+        if radicais.comum(bk, []) in derivs and (fb_best is None or b_docs > fb_best[0]):
             fb_best = (b_docs, bk)
     return fb_best[1] if fb_best is not None else word
-
-
-def _singular(w: str) -> str:
-    return w[:-1] if len(w) > 3 and w.endswith("s") else w
-
-
-def derivative_stem(w: str) -> str:
-    """A forma sem a vogal final e o plural: flexões do mesmo derivado têm o mesmo (assediador, assediadores)."""
-    return re.sub(r"(?:[aeiou]+s?|s)$", "", w) or w
-
-
-def root_of(head: str, variants: list[str]) -> str:
-    """Radical: o começo comum da cabeça com as suas flexões principais, sem as vogais finais
-    (assédio → assed; proéxis → proex, por proexologia; tenepes → tenepes)."""
-    word = head
-    common = word
-    for v in variants:
-        if v[:3] != word[:3]:
-            continue
-        n = 0
-        while n < min(len(common), len(v)) and common[n] == v[n]:
-            n += 1
-        if n >= ROOT_MIN:
-            common = common[:n]
-    root = re.sub(r"[aeiou]+$", "", common)
-    root = root if len(root) >= ROOT_MIN else common
-    # 1.5.000: sem variante que o encurte, o radical sai pelo sufixo de derivação (decantação → decant, por decantar);
-    # antes ficava «decantac», e «decantar» não entrava na família
-    if root == re.sub(r"[aeiou]+$", "", head) or root == head:
-        d = derivational_root(head)
-        if d and d != root and root.startswith(d):
-            root = d
-    return root
-
-
-def derivational_root(word: str) -> str:
-    """O radical sem o sufixo de derivação do catálogo (-ção, -mento, -dor, -al…) e sem as vogais finais, com ao menos
-    ROOT_MIN + 1 letras (projeção → proje, não proj); "" se a palavra não termina num sufixo do catálogo."""
-    w = _singular(word)
-    for end, _key in _ENDINGS:
-        if w.endswith(end) and len(w) - len(end) >= ROOT_MIN + 1:
-            stem = w[:-len(end)]
-            r = re.sub(r"[aeiou]+$", "", stem)
-            return r if len(r) >= ROOT_MIN + 1 else stem
-    return ""
 
 
 CORPUS_MAX = 30  # palavras do vocabulário do corpus com o radical que entram como candidatas (as de mais parágrafos)
@@ -323,13 +244,13 @@ def _corpus_words(root: str, word: str) -> list[tuple[str, int]]:
     """1.5.000: as palavras do corpus inteiro com o radical (o vocabulário do MainServer, em cache no tesauro): as que
     começam por ele e as prefixadas (prefixo do catálogo + radical). Para raízes de 4 letras (ex.: «soma», «foco»),
     aceita apenas palavras com prefixo válido seguido da base ou plural («psicossoma», «megafocos»), evitando ruído."""
-    if len(root) < ROOT_MIN:
+    if len(root) < radicais.ROOT_MIN:
         return []
     try:
         from . import contagens
 
-        if len(root) == ROOT_MIN:
-            ends = {word, _singular(word), word + "s"}
+        if len(root) == radicais.ROOT_MIN:
+            ends = {word, radicais.singular(word), word + "s"}
             out = contagens.words_with_suffix(ends, parse_prefixes)
         else:
             out = contagens.words_with_root(root, lambda before: parse_prefixes(before, root) is not None)
@@ -378,10 +299,10 @@ def _chained(mid: str) -> bool:
 def classify_suffix(tail: str, base_tails: set[str]) -> str | None:
     """Sufixo do que vem depois do radical: None = a própria base (ou flexão dela); "?" = derivado sem sufixo
     conhecido; "+" = junção com outra palavra. Sufixos encadeados valem pelo último (ressomaticológico → -lógico)."""
-    t = _singular(tail)
+    t = radicais.singular(tail)
     if t in base_tails or tail in base_tails:
         return None
-    for end, key in _ENDINGS:
+    for end, key in radicais.TERMINACOES:
         if t.endswith(end):
             mid = t[:-len(end)]
             return key if len(mid) <= JUNCTION or _chained(mid) else "+"
@@ -397,7 +318,7 @@ def _vocab() -> tuple[set[str], set[str]]:
     th = service.current()
     if _vocab_cache is None or _vocab_cache[0] != id(th):
         words = {k for k in th.terms if " " not in k} | {k for k in th.head_of if " " not in k} | set(known_words())
-        stems = {st for st in map(derivative_stem, words) if len(st) >= 4}
+        stems = {st for st in map(radicais.derivado, words) if len(st) >= 4}
         _vocab_cache = (id(th), (words, stems))
     return _vocab_cache[1]
 
@@ -411,12 +332,12 @@ def _is_word(w: str, words: set[str], stems: set[str]) -> bool:
     palavra conhecida seguido de um final de sufixo."""
     if len(w) < 4:
         return False
-    if w in words or _singular(w) in words:
+    if w in words or radicais.singular(w) in words:
         return True
     for k in range(len(w) - 1, 3, -1):
         if w[:k] in stems:
-            rest = _singular(w[k:])
-            if rest in ("a", "o", "e") or any(rest.endswith(e) and _chained(rest[:-len(e)]) for e, _ in _ENDINGS):
+            rest = radicais.singular(w[k:])
+            if rest in ("a", "o", "e") or any(rest.endswith(e) and _chained(rest[:-len(e)]) for e, _ in radicais.TERMINACOES):
                 return True
     return False
 
@@ -432,7 +353,7 @@ def joins_word(before: str, after: str, vocab: tuple[set[str], set[str]], whole:
         if before[-1:] in ("r", "s") and whole[len(before):len(before) + 1] == before[-1] and before[-2:-1] in tuple("aeiou"):
             before = before[:-1]
         return len(before) >= 3 and (before in words or (before[-1] in "aeio" and len(before) >= 6 and before[:-1] in stems))
-    if head and len(head) >= 4 and (whole.startswith(head) or whole.startswith(_singular(head))):
+    if head and len(head) >= 4 and (whole.startswith(head) or whole.startswith(radicais.singular(head))):
         return True
     for j in _JOINERS:
         if not after.startswith(j):
@@ -488,7 +409,7 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
     entry = th.terms.get(head)
     if not entry and " " in norm:
         return _by_key_word(term, sources, th)
-    if not entry or len(head) < ROOT_MIN:
+    if not entry or len(head) < radicais.ROOT_MIN:
         return {"found": False, "term": term}
     head_term = str(entry["term"])
     # num termo de várias palavras, escolhe a palavra de maior especificidade conceitual (ex.: «curso intermissivo» → «intermissivo»,
@@ -501,9 +422,9 @@ def build(term: str, sources: list[str] | None = None) -> dict[str, Any]:
     forms = (entry.get("forms") or []) if base_entry is entry else [*base_forms, *(entry.get("forms") or [])]
     variants = [f["form"] for f in sorted(forms, key=lambda f: -int(f.get("docs") or 0))
                 if f["kind"] == "variant" and int(f.get("docs") or 0) >= max(2, int(base_entry["docs"] or 0) // 100)]
-    root = root_of(base_word, variants)
+    root = radicais.comum(base_word, variants)
     head_tail = base_word[len(root):] if base_word.startswith(root) else ""
-    base_tails = {head_tail, _singular(head_tail), head_tail + "s", ""}
+    base_tails = {head_tail, radicais.singular(head_tail), head_tail + "s", ""}
     if head_tail.endswith("ao"):
         base_tails |= {head_tail[:-2] + "oes", head_tail[:-2] + "aes"}
 
@@ -695,10 +616,10 @@ def _link(members: list[dict[str, Any]]) -> None:
 
 def _derived_from(m: dict[str, Any], pool: list[dict[str, Any]]) -> dict[str, Any] | None:
     """O derivado mais longo de que `m` parte (o radical dele começa `m`, com um sufixo de que `m` pode sair)."""
-    stem = derivative_stem(m["form"])
+    stem = radicais.derivado(m["form"])
     best, best_len = None, -1
     for o in pool:
-        s = derivative_stem(o["form"])
+        s = radicais.derivado(o["form"])
         if len(s) >= len(stem) or not stem.startswith(s):
             continue
         if o["suffix"] and o["suffix"] not in DERIVES.get(m["suffix"] or "", ()):
