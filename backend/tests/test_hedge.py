@@ -17,16 +17,21 @@ def test_lenta_dispara_segunda_e_fica_a_primeira_que_chega():
     n = {"i": 0}
     lock = threading.Lock()
 
+    release = threading.Event()
+
     def call():
         with lock:
             n["i"] += 1
             mine = n["i"]
-        time.sleep(1.0 if mine == 1 else 0.05)  # a 1ª fica presa na "fila"; a 2ª responde logo
+        if mine == 1:
+            release.wait(30)  # a 1ª fica presa na "fila" até o fim do teste; a 2ª responde logo
         return f"resposta {mine}"
 
-    t0 = time.perf_counter()
-    assert _hedged(call, 0.1, "t") == "resposta 2"
-    assert time.perf_counter() - t0 < 0.6
+    try:
+        assert _hedged(call, 0.1, "t") == "resposta 2"
+        assert not release.is_set()
+    finally:
+        release.set()
 
 
 def test_erro_antes_do_prazo_propaga_sem_duplicar():
@@ -87,16 +92,14 @@ def test_decisions_deadline_no_retry(monkeypatch):
 
     def post(_url, json, timeout):
         posts.append((json["timeout"], json["maxRetries"]))
-        release.wait(2)
+        release.wait(30)  # a resposta só chegaria depois do fim do teste
         return {"answers": [{"name": "s", "type": "predicate", "probability": .9}], "usage": {"input_tokens": 17}}
 
     monkeypatch.setattr(ms, "_check", lambda res, label: res)
     monkeypatch.setattr(ms._session, "post", post)
-    started = time.perf_counter()
     try:
         out = ms.decide("x", [{"name": "s", "type": "predicate", "instructions": "oui?"}], timeout=.15)
-        assert out == [{"name": "s", "type": "unavailable"}]
-        assert time.perf_counter() - started < .75
+        assert out == [{"name": "s", "type": "unavailable"}]  # a resposta segue presa: o prazo valeu
         assert len(posts) == 1 and 0 < posts[0][0] <= .15 and posts[0][1] == 0
     finally:
         release.set()

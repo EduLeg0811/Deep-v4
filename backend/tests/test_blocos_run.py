@@ -109,7 +109,7 @@ def test_nucleo_espera_os_blocos_e_nao_espera_sem_canonica():
     assert blocos_run.nucleo(run, "a") is blocos
     run.handoffs.put(bases.CANONICA, "b", None)  # sem canônica: os blocos não vêm
     t0 = time.monotonic()
-    assert blocos_run.nucleo(run, "b", timeout=5) is None and time.monotonic() - t0 < 1
+    assert blocos_run.nucleo(run, "b", timeout=30) is None and time.monotonic() - t0 < 6  # sem esperar o prazo
 
 
 def test_falha_da_ficha_libera_quem_espera_o_nucleo(monkeypatch):

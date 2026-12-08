@@ -33,17 +33,22 @@ def test_unrelated_replacement_is_discarded(monkeypatch):
 
 
 def test_slow_ai_does_not_hold_the_search(monkeypatch):
-    import time
+    import threading
 
     monkeypatch.setattr(speller, "DEADLINE", 0.2)
+    release, answered = threading.Event(), threading.Event()
+
     def slow(*a, **k):
-        time.sleep(1)
-        return [{"probability": 0.1}]  # chega depois do prazo (e "bem grafado": não segue para o LLM real)
+        release.wait(30)  # só responde depois do fim do teste
+        answered.set()
+        return [{"probability": 0.1}]  # "bem grafado": não segue para o LLM real
 
     monkeypatch.setattr(speller.ms, "decide", slow)
-    t0 = time.perf_counter()
-    r = speller.check("morex")
-    assert time.perf_counter() - t0 < 0.8 and r["term"] == "morex" and not r["changed"]
+    try:
+        r = speller.check("morex")
+        assert not answered.is_set() and r["term"] == "morex" and not r["changed"]
+    finally:
+        release.set()
 
 
 def test_canonical_head_skips_ai(monkeypatch):

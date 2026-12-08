@@ -87,7 +87,9 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
 12. **Contrato por conceito:** `{termo, acepção, apoio, fora}`. A pesquisa não pede sinônimos de novo quando a
     porteira os deu. A triagem é leitura da língua.
     *Por quê:* o que a pessoa confirmou é o que a pesquisa usa.
-    *Sem guardião dedicado.*
+    *Guardião:* `test_term_field.py::test_sinonimos_da_porteira_valem` e
+    `::test_sinonimos_de_cada_conceito_uma_vez_para_todos` (os sinônimos da porteira valem, sem novo pedido),
+    `test_arquitetura_bases.py` (a triagem na categoria língua).
 
 ## 0004 + 0005 · Blocos
 
@@ -102,7 +104,9 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
 14. **Os blocos leem a canônica só pela ficha do trecho** (`ficha.py`). Uma passada classifica cada trecho; cada bloco
     redige com a base que a ficha lhe dá.
     *Por quê:* antes, o mesmo trecho era julgado em até cinco rodadas.
-    *Guardião:* `test_ficha.py`.
+    *Guardião:* `test_ficha.py` (a passada), `test_bloco.py::test_bases_pela_ficha_so_com_T_e_relevancia_e_no_teto` e
+    `::test_ficha_pontua_os_relacionais_na_primeira_etapa` (a base de cada bloco sai da ficha),
+    `test_arquitetura_bases.py` (`bloco`, `blocos_run` e `ficha` não leem o corpus).
 15. **A conferência segue os blocos.** Sempre que há blocos, a conferência roda: sustentação das citações,
     repetição, fronteira e portão, com o bloco reprovado refeito uma vez. Não é Ajuste da tela. Vazio é melhor que
     fraco.
@@ -117,7 +121,8 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
 17. **Um contrato do resultado**, em `backend/app/contrato.py`, com a versão do esquema em `schema.VERSAO`. A tela lê
     `frontend/src/lib/resultado.gerado.ts`. Pesquisas de esquema anterior abrem só em leitura legada.
     *Por quê:* o backend e a tela divergiam em silêncio, com dezenas de chaves gravadas sem tipo na tela.
-    *Guardião:* `test_contrato.py`.
+    *Guardião:* `test_contrato.py` (o contrato e o `resultado.gerado.ts` iguais),
+    `test_api.py::test_old_research_can_be_read_but_not_regenerated` (o esquema anterior só em leitura).
 18. **Nome de modelo só em `config.py`.** Os papéis de IA seguem três níveis escolhidos nos Ajustes (rápido,
     raciocínio, web). Os modelos calibrados por medição são fixos e não seguem os Ajustes: o da Decisions, o da
     síntese, o da 2ª etapa da ficha (`BLOCOS_MODEL`) e o rotulador das referências.

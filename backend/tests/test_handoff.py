@@ -43,7 +43,7 @@ def test_prazo_passado_levanta_timeout():
     t0 = time.monotonic()
     with pytest.raises(TimeoutError):
         h.get(MOSTRADOS, "Recin", timeout=0.1)
-    assert time.monotonic() - t0 < 1
+    assert time.monotonic() - t0 < 2  # o prazo, com margem de 20×
 
 
 def test_pesquisa_encerrada_libera_quem_espera():

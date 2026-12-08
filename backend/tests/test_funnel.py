@@ -288,16 +288,22 @@ def test_definicao_do_glossario_mantem_o_numero_na_base():
     assert ids == [cid] and len(bank.export()) == 1
 
 
-def test_base_com_todas_as_obras_e_rapida_e_representa_cada_obra():
+def test_base_com_todas_as_obras_e_rapida_e_representa_cada_obra(monkeypatch):
     """3.400 candidatos (17 obras × 200): só os melhores passam pela remoção de repetidos, que compara pares."""
-    import time
+    comparados: list[int] = []
+    dedupe = funnel.dedupe
 
+    def conta(candidates, *a, **k):
+        comparados.append(len(candidates))
+        return dedupe(candidates, *a, **k)
+
+    monkeypatch.setattr(funnel, "dedupe", conta)
     entries = [{"source": f"o{i % 17}", "indexId": f"o{i % 17}",
                 "item": {"text": f"trecho {i} " + " ".join(f"p{i}x{j}" for j in range(60)), "rank": i,
                          "relevance": 0.5 + (i % 3) * 0.25}} for i in range(3400)]
-    t0 = time.perf_counter()
     chosen, _ = funnel.build_canon(entries, 80, 3)
-    assert time.perf_counter() - t0 < 3 and len(chosen) == 80
+    assert len(chosen) == 80
+    assert comparados and max(comparados) <= funnel.HEAD_FACTOR * (80 + 17 * 3)  # o topo de cada obra, não as 3.400
     assert len({e["indexId"] for e in chosen}) == 17  # o mínimo por obra segue valendo
 
 
