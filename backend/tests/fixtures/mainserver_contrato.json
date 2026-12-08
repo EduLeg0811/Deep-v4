@@ -40,7 +40,12 @@
     "term",
     "has_cons_meaning",
     "matched_term",
-    "context"
+    "context",
+    "kind",
+    "verification",
+    "definitions[].text",
+    "definitions[].source",
+    "definitions[].citation"
    ]
   },
   "POST /api/lexical/occurrences": {

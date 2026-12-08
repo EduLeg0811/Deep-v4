@@ -10,7 +10,6 @@ def _ctx(matched, context="Definição.", has=True, kind="canonica"):
 
 
 def test_admit_by_mode(monkeypatch):
-    monkeypatch.setattr(glossary, "_kinds", lambda: {"proexis": "canonica", "comunexologia": "ia"})
     assert glossary.admit(_ctx("Proéxis"), "off") == {}
     assert glossary.usable(glossary.admit(_ctx("Proéxis"), "canonical"))
     assert not glossary.usable(glossary.admit(_ctx("Comunexologia", kind="ia"), "canonical"))
@@ -20,7 +19,6 @@ def test_admit_by_mode(monkeypatch):
 
 
 def test_porteira_respects_mode(monkeypatch):
-    monkeypatch.setattr(glossary, "_kinds", lambda: {"comunexologia": "ia", "sursum conscientia": "canonica"})
     monkeypatch.setattr(speller.ms, "term_context", lambda t, **kw: _ctx("Comunexologia", kind="ia"))
     assert speller.glossary_choice("Comunex", mode="canonical") is None
     assert speller.glossary_choice("Comunex", mode="full")["options"][0]["term"] == "Comunexologia"
@@ -130,7 +128,6 @@ def test_review_list(tmp_path, monkeypatch):
 
 
 def test_canonical_requires_literal_proof_even_for_old_canonical_label(monkeypatch):
-    monkeypatch.setattr(glossary, "_kinds", lambda: {"termo": "canonica"})
     ctx = {"has_cons_meaning": True, "matched_term": "Termo", "context": "Síntese antiga"}
     assert not glossary.usable(glossary.admit(ctx, "canonical"))
     assert glossary.usable(glossary.admit(ctx, "full"))

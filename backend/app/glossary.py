@@ -11,7 +11,6 @@ import io
 import json
 import logging
 import threading
-from functools import lru_cache
 from typing import Any
 
 from .config import DEFAULTS, ROOT_DIR
@@ -30,30 +29,14 @@ def mode_of(st: dict[str, Any] | None) -> str:
     return m if m in MODES else DEFAULTS["glossaryMode"]
 
 
-@lru_cache(maxsize=1)
-def _kinds() -> dict[str, str]:
-    """termo normalizado → tipo da entrada (canonica, ia, contextual), lido do arquivo do glossário."""
-    from .thesaurus.config import GLOSSARY_PATH
-
-    out: dict[str, str] = {}
-    try:
-        with open(GLOSSARY_PATH, encoding="utf-8") as fh:
-            for line in fh:
-                if line.strip():
-                    g = json.loads(line)
-                    out[norm(g.get("termo") or "")] = str(g.get("tipo") or "")
-    except Exception:  # noqa: BLE001  (sem o arquivo, vale só a marca no texto)
-        log.warning("Tipos do glossário indisponíveis (%s)", GLOSSARY_PATH, exc_info=True)
-    return out
-
-
 def kind(ctx: dict[str, Any]) -> str:
-    """Tipo da entrada que deu o sentido: «canonica», «ia», «contextual» ou "" (desconhecido)."""
+    """Tipo da entrada que deu o sentido, como o MainServer o devolve: «canonica», «ia», «contextual» ou ""
+    (desconhecido; a marca de proveniência no texto indica «ia»)."""
     if ctx.get("kind"):
         return str(ctx["kind"])
     if AI_MARK.lower() in str(ctx.get("context") or "").lower():
         return "ia"
-    return _kinds().get(norm(ctx.get("matched_term") or ctx.get("term") or ""), "")
+    return ""
 
 
 def admit(ctx: dict[str, Any], mode: str) -> dict[str, Any]:

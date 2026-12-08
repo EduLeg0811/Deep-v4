@@ -19,7 +19,6 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 | 22 | P2 | Classificação dos blocos pelo melhor pedaço do parágrafo (*max-pooling*), não pela média: rota no MainServer e uso em `ficha.py` (plano da base semântica, 2.1) | `benchmark.py compare` antes e depois: cobertura da canônica e notas dos blocos iguais ou maiores, menos trechos na «fronteira» |
 | 23 | P2 | Piloto do `text-embedding-3-large` (1536 dimensões) em `ec` e `dac` contra o índice atual (plano da base semântica, Fase 3) | comparação registrada (calibração dos escores e `benchmark.py compare` em 5 termos) e decisão do dono sobre reindexar as 17 obras |
 | 24 | P2 | Um construtor só para a base de entrada: hoje `run_lexical` forma a de um termo e `run_multi.form_entrada` a de cada conceito de vários, e a paridade da regra 9 do `DECISOES.md` é intenção, não fato. Unificar muda o que entra na canônica. Medido em 07/12 (Recin e Reurbex, Paradireito e Cosmoética, Proéxis e Tenepes): faltava ao conceito a etapa semântica do termo sozinho, agora em `run_multi.concept_semantic`. Falta: o vetor semântico e a pergunta da nota diferem dos do termo sozinho (o mesmo parágrafo muda ~0,4 de nota), e num termo muito frequente (Cosmoética) cada caminho lê outro recorte da léxica | `benchmark.py compare` em 3 consultas de vários conceitos antes e depois, com as diferenças da canônica explicadas, e decisão do dono |
-| 25 | P1 | O glossário lido direto do disco do MainServer: `glossary.py` abre `thesaurus/config.GLOSSARY_PATH` (`D:\APPS\SIMPLE\MainServer\data\glossary\…`), contra a regra 1 do `DECISOES.md` | o glossário vem por uma rota do MainServer (em `mainserver_contrato.json`), ou o dono registra a exceção na regra 1 |
 | 26 | P1 | Duas escritas não atômicas: `durations.py` e `thesaurus/hyphen.py` gravam com `write_text` direto, e uma queda no meio deixa o JSON truncado | as duas gravam pelo caminho atômico de `storage.py`, com teste |
 | 27 | P2 | A Porteira tem três telas de confirmação (`TermChoice.tsx`: `RelationChoice`, `TermOrbit`, `TermTree`), e a regra 11 diz «confirmar numa tela só» | o dono decide: a regra passa a descrever as três formas, ou elas viram uma |
 | 28 | P2 | Duplicações: `card_units` e `group_members` em `cards.py` e `tematica.py`; `JobId` em 4 arquivos de rotas; `_connection`, `clear_all` e `remove_research` quase iguais em `bot/ontology.py` e `tec/catalog.py`; dois registros chamados `CARDS` (`cards.py`, `arranjos.py`) | uma definição de cada (o segundo `CARDS` com outro nome) e a suíte verde |
@@ -32,6 +31,7 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 
 | # | Item | Commit |
 | :-- | :-- | :-- |
+| 25 | O tipo da entrada do glossário vem do campo `kind` de `/api/cons/termo_contexto`; `glossary.py` não abre mais o disco do MainServer, e o campo entrou em `mainserver_contrato.json` | — |
 | — | Suíte do backend verde (5 falhas) e `ruff` sem erros (4 F401) | `824bd7f` |
 | — | ADR 0001: os 5 módulos fora das categorias decididos (emenda de 06/12/2026) | `824bd7f` |
 | — | BOT desligado no padrão até a sua ADR | `824bd7f` |

@@ -479,7 +479,6 @@ class RejectingMS(FakeMS):
 @pytest.mark.parametrize("mode", ["canonical", "full", "off"])
 def test_glossario_conferido_pelo_corpus(tmp_path, monkeypatch, mode):
     from app import glossary
-    monkeypatch.setattr(glossary, "_kinds", lambda: {})
     monkeypatch.setattr(glossary, "REVIEW_PATH", tmp_path / "revisao.json")
     job = _run(tmp_path, monkeypatch, RejectingMS(), glossaryMode=mode)
     assert job.status == "done", job.error
