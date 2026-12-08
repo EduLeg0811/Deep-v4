@@ -165,8 +165,8 @@ class MultiSteps:
         pesquisa. Os que ainda não têm nota a recebem aqui, com a pergunta do conceito: cada parágrafo é avaliado uma
         vez, numa escala só."""
         st = self.st
-        part_q = lexical_query(part, part, st)[0]
-        boolean = is_boolean(part_q)
+        part_q = self.part_query.get(part) or lexical_query(part, part, st)[0]  # a do termo sozinho, com as variantes
+        boolean = is_boolean(lexical_query(part, part, st)[0])  # a consulta digitada; as variantes não contam
         field = rare_mod.field_on(st) and not boolean
         self.handoffs.get("notas", "")
         lexical = sorted(self.part_rated.get(part) or [], key=self.stable_key)  # a ordem das obras, não a das threads
@@ -434,7 +434,8 @@ class MultiSteps:
 
     def concept_semantic(self, part: str, part_q: str, lexical: list[funnel.Entry]) -> list[funnel.Entry]:
         """A etapa semântica do conceito, como a do termo sozinho (`start_semantic` e `semantic_finish`): o vetor do
-        conceito, a busca, sem os trechos que a léxica dele já trouxe nem os que citam o termo, e a nota da IA. A
+        conceito, a busca (na híbrida, sem os trechos que a léxica dele já trouxe nem os que citam o termo, com as
+        variantes da consulta dele), e a nota da IA. A
         semântica da pesquisa busca a consulta inteira, e dela só chegam ao conceito os trechos que citam a forma dele
         (`relation_semantic`)."""
         if not self.do_sem or self.corpus_only:
@@ -458,7 +459,10 @@ class MultiSteps:
         except ms.SERVICE_ERRORS:
             log.warning("Busca semântica de %r indisponível", part, exc_info=True)
             return []
-        items = _semantic_items(raw, [{"indexId": k, "items": v} for k, v in by_src.items()], term_regexes(part_q),
+        # como no termo sozinho: na híbrida saem os trechos que a léxica já trouxe e os que citam o termo; na só
+        # semântica, eles ficam
+        lex_seen = [{"indexId": k, "items": v} for k, v in by_src.items()] if self.dedupe else []
+        items = _semantic_items(raw, lex_seen, term_regexes(part_q) if self.drop_literal else [],
                                 self.m_total, self.label_by_index, self.concept_rate_input(part), part,
                                 warn=self.warnings.add, min_relevance=bases.floor(self.st) / 10.0,
                                 cand_factor=self.cand_factor, pool_max=self.sem_want)

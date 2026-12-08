@@ -214,3 +214,33 @@ def test_o_conceito_de_cada_um_busca_com_as_variantes_que_teria_sozinho(tmp_path
     varios = QueryMS()
     assert _run(tmp_path, monkeypatch, varios, term=MULTI, multiMode="each", cardsBlocos=[]).status == "done"
     assert sozinho <= set(varios.queries), (sozinho, varios.queries)
+
+
+class VariantSemanticMS(SemanticMS):
+    """A busca semântica com metade dos trechos citando só a variante «cosmoéticos» (não a forma «Cosmoética»)."""
+
+    def install(self, mp):
+        super().install(mp)
+        rows = [{"index_id": "lo", "score": 0.95 - i / 200, "text": (f"Trecho semântico {i}: os cosmoéticos agem "
+                 if i % 2 else f"Trecho semântico {i}: o tema dito ") + "com outras palavras, com texto suficiente "
+                 "para a nota.", "metadata": {"number": 100 + i, "title": f"Semântico {i}"}} for i in range(1, 61)]
+        mp.setattr(pipeline.ms, "semantic_overview", lambda q, limit, *a, **k: {"groups": [{"matches": rows[:limit]}]})
+
+
+@pytest.mark.parametrize("search_type", ["hybrid", "semantic"])
+def test_a_semantica_do_conceito_corta_as_variantes_como_o_termo_sozinho(tmp_path, monkeypatch, search_type):
+    """DECISOES, regra 9 (STATUS, item 33): o conceito tira da semântica os trechos que citam a consulta dele com as
+    variantes, e só na híbrida, como o termo sozinho."""
+    from app import research
+
+    monkeypatch.setattr(research, "thesaurus_funnel_forms",
+                        lambda term, ids, kinds=(): ["cosmoeticos"] if term == "Cosmoética" and kinds == ("variant",) else [])
+    so = _run(tmp_path, monkeypatch, VariantSemanticMS(), term="Cosmoética", cardsBlocos=[], searchType=search_type)
+    assert so.status == "done", so.error
+    esperado = _semanticos(so.result["canon"])
+    assert esperado
+    varios = _run(tmp_path, monkeypatch, VariantSemanticMS(), term=MULTI, multiMode="each", cardsBlocos=[],
+                  searchType=search_type)
+    assert varios.status == "done", varios.error
+    parte = next(p for p in varios.result["parts"] if p["term"] == "Cosmoética")
+    assert _semanticos(parte["canon"]) == esperado
