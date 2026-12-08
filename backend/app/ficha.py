@@ -6,15 +6,10 @@ um grupo pequeno, `por_req`). As perguntas são as mesmas para todo trecho:
 
 - `r` relevância (`score` 0–4, a régua de `backend/tools/rotular_ia.py`);
 - `d` define o PRÓPRIO conceito (`predicate`);
-- `b` a que bloco serve principalmente (`choice` entre os blocos e «nenhum»: a distribuição inteira);
-- `t` o tipo de item (`choice`);
-- `s` a nota de 0 a 10 nos blocos escolhidos de antemão (`k_vet` mais próximos pelos vetores, U10; ou todos);
-- `x` (1.6.003, na 1ª etapa) a nota de 0 a 4 em cada bloco relacional pedido (Desambiguação, Antonimologia,
-  Autopesquisa): a ficha é a única leitura da canônica, e a base desses blocos sai destas notas (`bloco.bases_relacionais`).
+- `x` a nota de 0 a 4 em cada bloco relacional pedido (Desambiguação, Antonimologia, Autopesquisa): a ficha é a
+  única leitura da canônica, e a base desses blocos sai destas notas (`bloco.bases_relacionais`).
 
-Os blocos a pontuar não podem depender da escolha `b` (decisões dependentes exigem outra requisição): vêm dos vetores
-— o do trecho contra o da frase de escopo de cada bloco. O cosseno do trecho com o sentido (`simSentido`) vai junto,
-como sinal (U7). Nada aqui muda a pesquisa: quem chama só registra.
+Os demais blocos de cada trecho vêm da 2ª etapa (`blocos_llm`): um LLM lê o trecho inteiro com o catálogo.
 """
 from __future__ import annotations
 
@@ -23,8 +18,6 @@ import json
 import re
 import time
 from typing import Any
-
-import numpy as np
 
 from . import mainserver as ms
 from .catalogo import BLOCOS, VERSAO
@@ -38,18 +31,8 @@ REL_LEVELS = [
     {"label": "3", "description": "diz algo substantivo sobre o conceito, embora o assunto principal seja outro"},
     {"label": "4", "description": "o trecho é sobre o conceito (o conceito é o assunto principal)"},
 ]
-BLOCK_LEVELS = [
-    {"label": "0", "description": "nada deste aspecto"},
-    {"label": "1", "description": "toca o aspecto de passagem"},
-    {"label": "2", "description": "sugere algo do aspecto sobre o conceito"},
-    {"label": "3", "description": "diz algo deste aspecto sobre o conceito"},
-    {"label": "4", "description": "diz e explica algo deste aspecto sobre o conceito"},
-]
 TIPOS = ("definicao", "descricao", "orientacao", "interpretacao", "nenhum")
-NENHUM = "nenhum"
-K_VET = 4
 SENSE_CHARS = 2500
-EMBED_CHARS = 1800
 
 FIXA = """Você avalia trechos do corpus da Conscienciologia para uma pesquisa sobre o CONCEITO «{termo}». Seja estrito e
 fiel ao que o trecho DIZ sobre o conceito, não ao que ele só sugere. Cada pergunta indica o trecho pelo número [n].
@@ -130,45 +113,11 @@ def cache_key(termo: str) -> str:
     return f"ficha:{VERSAO}:{_slug(termo)}"[:64]
 
 
-def _unit(v: np.ndarray) -> np.ndarray:
-    n = float(np.linalg.norm(v))
-    return v / n if n > 0 else v
-
-
-def prototipos(termo: str, sentido: str) -> tuple[np.ndarray, np.ndarray]:
-    """O vetor do sentido (o centro do conceito, U7) e o de cada bloco (a frase de escopo), na ordem de BLOCOS."""
-    vecs = ms.embed([(sentido or termo).strip()[:EMBED_CHARS]] + [b.escopo_de(termo) for b in BLOCOS])
-    return _unit(vecs[0]), np.stack([_unit(v) for v in vecs[1:]])
-
-
-def vetores(textos: list[str], termo: str = "", refs: list[tuple[str, int] | None] | None = None) -> np.ndarray:
-    """O vetor de cada trecho: reaproveita `/api/semantic/vectors` (custo zero) quando `refs` traz `(indexId, row)`,
-    com fallback em `ms.embed` apenas para os trechos sem vetor pré-computado."""
-    out: list[np.ndarray | None] = [None] * len(textos)
-    if refs:
-        valid = [(i, r) for i, r in enumerate(refs[:len(textos)]) if r and r[0] and r[1] is not None]
-        if valid:
-            try:
-                got = ms.vectors([r for _, r in valid], row_base="lexical")
-                for i, (src, row) in valid:
-                    vec = got.get((str(src).lower(), int(row))) if isinstance(got, dict) else None
-                    if vec is not None:
-                        out[i] = _unit(vec)
-            except Exception:  # noqa: BLE001 — fallback transparente para embed
-                pass
-    missing = [i for i, v in enumerate(out) if v is None]
-    if missing:
-        embedded = ms.embed([_excerpt(textos[i], termo)[:EMBED_CHARS] or "." for i in missing])
-        for i, v in zip(missing, embedded):
-            out[i] = _unit(v)
-    return np.stack([v for v in out if v is not None])
-
-
-def _perguntas(n: int, blocos: list[str] | None, relac: list[str] | tuple[str, ...] = (), termo: str = "",
+def _perguntas(n: int, relac: list[str] | tuple[str, ...] = (), termo: str = "",
                lentes: dict[str, str] | None = None, *, definicao: bool = True,
                incluir_rel: bool = True) -> list[dict[str, Any]]:
-    """As perguntas de um trecho; `blocos=None`: só relevância e definição (a 1ª etapa, ADR 0004 fase 3), mais as dos
-    blocos relacionais `relac` (com a lente da pesquisa, quando há)."""
+    """As perguntas de um trecho: relevância e definição (ADR 0004 fase 3) e as dos blocos relacionais `relac` (com a
+    lente da pesquisa, quando há)."""
     p = f"Trecho [n={n}]: "
     qs: list[dict[str, Any]] = []
     if incluir_rel:
@@ -184,26 +133,7 @@ def _perguntas(n: int, blocos: list[str] | None, relac: list[str] | tuple[str, .
             qs.append({"type": "score", "name": f"x{n}_{bid}_{i}", "levels": spec["niveis"],
                        "instructions": p + q.replace("{termo}", termo or "o conceito")
                        + (f" Nesta pesquisa: {lente}" if lente else "")})
-    if blocos is None:
-        return qs
-    qs += [
-        {"type": "choice", "name": f"b{n}",
-         "instructions": p + "a que bloco o trecho serve PRINCIPALMENTE, por dizer algo específico daquele aspecto "
-                             "sobre o conceito? «nenhum» se não serve a bloco algum.",
-         "choices": [{"value": b.id} for b in BLOCOS] + [{"value": NENHUM}]},
-        {"type": "choice", "name": f"t{n}", "instructions": p + "que tipo de item o trecho sustenta?",
-         "choices": [{"value": t} for t in TIPOS]},
-    ]
-    by_id = {b.id: b for b in BLOCOS}
-    for bid in blocos:
-        qs.append({"type": "score", "name": f"s{n}_{bid}", "levels": BLOCK_LEVELS,
-                   "instructions": p + f"bloco {bid}. {by_id[bid].pergunta}"})
     return qs
-
-
-def _dist(ans: dict[str, Any]) -> dict[str, float]:
-    return {str(p["value"]): round(float(p["probability"]), 4) for p in ans.get("probabilities") or []
-            if isinstance(p.get("probability"), (int, float))}
 
 
 def _score(ans: dict[str, Any], top: int) -> float | None:
@@ -212,32 +142,16 @@ def _score(ans: dict[str, Any], top: int) -> float | None:
 
 
 @ms.decision_stage("ficha", budget=60)
-def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: int = 5, k_vet: int | None = K_VET,
-          vecs: np.ndarray | None = None, timeout: float = 30, workers: int = 8, blocos: bool = True,
-          relac: dict[Any, list[str]] | None = None, lentes: dict[str, str] | None = None,
+def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: int = 5,
+          timeout: float = 30, workers: int = 8, relac: dict[Any, list[str]] | None = None, lentes: dict[str, str] | None = None,
           definicao: bool = True, entrada_estavel: bool = False,
           sem_rel: set[Any] | None = None) -> dict[str, Any]:
-    """`trechos`: [{"n", "text", "source"?, "title"?}]. `k_vet=None`: nota em todos os blocos (sem o pré-filtro).
-    `blocos=False`: só relevância e definição, sem vetores (a 1ª etapa; os blocos vão a `blocos_llm`). `relac`: n → os
+    """A 1ª etapa (os blocos vão a `blocos_llm`). `trechos`: [{"n", "text", "source"?, "title"?}]. `relac`: n → os
     blocos relacionais a pontuar naquele trecho (a nota, de 0 a 4, vai em `relac` da ficha; vale a maior das perguntas).
     `sem_rel`: conjunto de `n` cuja relevância já veio avaliada da Entrada (E2: pede só relacionais/definição).
     Devolve {"fichas": {n: {...}}, "stats": {...}}; um grupo que falha fica de fora (vai em `stats.falhas`)."""
     t0 = time.perf_counter()
-    ids = [b.id for b in BLOCOS]
-    escolhidos: dict[Any, list[str] | None] = {t["n"]: None for t in trechos}
     skip_rel = sem_rel or set()
-    sims = sim_sent = None
-    if blocos:
-        centro, protos = prototipos(termo, sentido)
-        if vecs is None:
-            refs = [(str(t["indexId"]), int(t["row"]))
-                    if t.get("indexId") and isinstance(t.get("row"), int) else None for t in trechos]
-            vecs = vetores([str(t.get("text") or "") for t in trechos], termo, refs=refs)
-        sims = vecs @ protos.T  # trecho × bloco
-        sim_sent = vecs @ centro
-        for i, t in enumerate(trechos):
-            order = np.argsort(-sims[i])
-            escolhidos[t["n"]] = [ids[j] for j in (order[:k_vet] if k_vet else order)]
     fixa = parte_fixa(termo, sentido)
     if entrada_estavel:
         fixa = fixa.replace("Cada pergunta indica o trecho pelo número [n].", "Cada pergunta indica o seu material [P#].")
@@ -253,7 +167,7 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
         qs = []
         passages = {}
         for t in grupo:
-            local = _perguntas(t["n"], escolhidos[t["n"]], (relac or {}).get(t["n"]) or (),
+            local = _perguntas(t["n"], (relac or {}).get(t["n"]) or (),
                                termo, lentes, definicao=definicao, incluir_rel=t["n"] not in skip_rel)
             if entrada_estavel:
                 extract = _excerpt(str(t.get("text") or ""), termo)
@@ -282,7 +196,6 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
     outer = ms.decisions_log()
     if outer is not None:  # a Decisions da ficha também entra no custo da pesquisa (até a 1.5.049, só aqui)
         outer.extend(calls)
-    pos = {t["n"]: i for i, t in enumerate(trechos)}
     fichas: dict[Any, dict[str, Any]] = {}
     falhas = 0
     for grupo, answers in zip(grupos, got):
@@ -292,7 +205,6 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
         by = {a.get("name"): a for a in answers if isinstance(a, dict)}
         for t in grupo:
             n = t["n"]
-            i = pos[n]
             rel_score = _score(by.get(f"r{n}") or {}, 4)
             if rel_score is None and n not in skip_rel:
                 falhas += 1
@@ -305,18 +217,11 @@ def ficha(termo: str, sentido: str, trechos: list[dict[str, Any]], *, por_req: i
                     notas_x[bid] = max(xs)
             if notas_x:
                 fichas[n]["relac"] = notas_x
-            if sims is not None and sim_sent is not None:
-                fichas[n].update(
-                    blocos=_dist(by.get(f"b{n}") or {}), tipo=_dist(by.get(f"t{n}") or {}),
-                    notas={bid: (None if (s := _score(by.get(f"s{n}_{bid}") or {}, 4)) is None else round(s * 2.5, 2))
-                           for bid in escolhidos[n] or []},
-                    vet={ids[j]: round(float(sims[i, j]), 4) for j in range(len(ids))},
-                    simSentido=round(float(sim_sent[i]), 4))
     tok = {"inputTokens": 0, "cachedTokens": 0, "cacheWriteTokens": 0}
     for c in calls:
         for k in tok:
             tok[k] += int((c.get("tokens") or {}).get(k) or 0)
-    stats = {"trechos": len(trechos), "porReq": por_req, "kVet": k_vet if blocos else None, "blocos": blocos, "requisicoes": len(grupos), "falhas": falhas,
+    stats = {"trechos": len(trechos), "porReq": por_req, "requisicoes": len(grupos), "falhas": falhas,
              "perguntas": sum(c.get("n") or 0 for c in calls), "ms": round((time.perf_counter() - t0) * 1000),
              "maiorEsperaMs": max((c.get("ms") or 0 for c in calls), default=0), **tok,
              "cacheRate": round(tok["cachedTokens"] / tok["inputTokens"], 3) if tok["inputTokens"] else 0.0,

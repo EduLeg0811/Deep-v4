@@ -2,7 +2,7 @@
 
 Por ora só os blocos de conteúdo que passam pela ficha do trecho (fase 3): id, nome, a pergunta a que o bloco
 responde, a fronteira (o que cobre e para onde vai o que não cobre), a pergunta da ficha e a frase de escopo (a
-consulta semântica do bloco e o protótipo do seu vetor). Ficam de fora a Sinonimologia (base por formas, sem pergunta
+consulta semântica do bloco, ainda sem uso). Ficam de fora a Sinonimologia (base por formas, sem pergunta
 de bloco), a Relação A × B e a Historiologia (sem a ficha). `VERSAO` muda a cada mudança de texto: entra na chave de
 cache da ficha.
 """

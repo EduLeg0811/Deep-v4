@@ -62,7 +62,7 @@ def test_duas_etapas_e_resumo(monkeypatch):
     res = out["resumo"]
     assert res["lidos"] == 6 and res["canonica"] == 6 and res["canonicaRelMenor2"] == 3 and "foraRel3" not in res
     assert res["bases"]["efeitologia"] == 3 and "criteriologia" in res["blocosVazios"] and res["definicoes"] == 0
-    assert out["etapa1"]["blocos"] is False and out["etapa2"]["trechos"] == 3
+    assert out["etapa2"]["trechos"] == 3
 
 
 class _Run:

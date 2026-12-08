@@ -47,7 +47,7 @@ de `backend/tools/rotular_ia.py`):
 - **Saída comum:** `{"itens": [{"titulo", "texto", "tipo", "citacoes"}]}`, com `tipo` ∈ definição, descrição,
   orientação, interpretação; no máximo 2 itens de interpretação por bloco; toda afirmação com [T#] de trecho da base
   do bloco. Campos próprios de cada bloco vão em `extra` (tabela abaixo).
-- **Frase de escopo:** a consulta semântica do bloco (U1) e o protótipo do vetor (U7, U10). `{termo}` é o termo;
+- **Frase de escopo:** a consulta semântica do bloco (U1, não implementada; o protótipo do vetor que pré-filtrava os blocos da ficha saiu em 08/12/2026, STATUS item 22). `{termo}` é o termo;
   `{sentido}` é a primeira definição literal. Versionada com o bloco.
 
 ## Blocos de conteúdo

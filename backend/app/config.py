@@ -94,7 +94,7 @@ DECISIONS_MODEL = "gpt-6-luna"  # o da Decisions no MainServer: a Decisions API 
 SINTESE_MODEL = "gpt-6-luna"  # a síntese de cada card a partir dos itens dos blocos (arranjos.py)
 BLOCOS_MODEL = "gpt-6.1-terra"  # a 2ª etapa da ficha: os blocos de cada trecho com a régua escrita (ficha.py)
 BLOCOS_EFFORT = "low"
-REFERENCIA_MODEL = "gpt-6.1-sol"  # o rotulador das referências de avaliação (tools/rotular_ia.py, ficha_avaliar.py)
+REFERENCIA_MODEL = "gpt-6.1-sol"  # o rotulador das referências de avaliação (tools/rotular_ia.py)
 LONG_CONTEXT = 272_000  # tokens de entrada de uma chamada acima dos quais vale o preço de contexto longo
 TOOL_PRICES = {"webSearches": 10.00 / 1000, "fileSearches": 2.50 / 1000}  # US$ por chamada da ferramenta
 

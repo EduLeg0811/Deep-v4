@@ -143,7 +143,7 @@ def run_ficha(term: str, sense: str, trechos: list[dict[str, Any]], ids: list[st
     t0 = time.perf_counter()
     plain_rows = [{k: v for k, v in t.items() if k != "_ref"} for t in trechos]
     relac = {t["n"]: rs for t in trechos if (rs := fc.relacionais_do_trecho(t["_ref"].get("layer"), relacionais or []))}
-    s1 = fc.ficha(term, sense, plain_rows, por_req=16, blocos=False, relac=relac, lentes=lentes,
+    s1 = fc.ficha(term, sense, plain_rows, por_req=16, relac=relac, lentes=lentes,
                   definicao=False, entrada_estavel=True)
     rel = {n: f.get("rel") for n, f in s1["fichas"].items()}
     nota_by_n = {t["n"]: float((t.get("_ref") or {}).get("nota") or 0.0) for t in trechos}

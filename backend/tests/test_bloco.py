@@ -217,7 +217,7 @@ def test_ficha_pontua_os_relacionais_na_primeira_etapa(monkeypatch):
     monkeypatch.setattr(ms, "decide", decide)
     assert ficha.relacionais_do_trecho("vizinhanca", ["desambiguacao"]) == []
     assert ficha.relacionais_do_trecho(None, ["desambiguacao", "efeitologia"]) == ["desambiguacao"]
-    out = ficha.ficha("t", "s", [{"n": 1, "text": "a"}, {"n": 2, "text": "b"}], blocos=False,
+    out = ficha.ficha("t", "s", [{"n": 1, "text": "a"}, {"n": 2, "text": "b"}],
                       relac={1: ["desambiguacao", "antonimologia"]}, lentes={"desambiguacao": "na área X"})
     assert out["fichas"][1]["relac"] == {"desambiguacao": 3.0, "antonimologia": 1.0}
     assert "relac" not in out["fichas"][2] and not any(x.startswith("x2_") for x in asked)
