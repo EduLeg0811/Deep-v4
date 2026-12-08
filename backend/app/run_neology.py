@@ -16,6 +16,7 @@ from .encyclopedia import ec_index
 from .run_common import definologia_entry, log, thesaurus_funnel_forms
 from .steps import _cache_mode, _checked, card_model
 from .textutil import is_inflection, norm
+from .handoff import MOSTRADOS, NUMERADA
 
 
 def _bank_item(x: dict[str, Any]) -> dict[str, Any]:
@@ -39,7 +40,7 @@ class NeologySteps:
         expected = 1 if not self.parts else len(self.parts) + 1 if self.multi_mode == "each" else 1
         if self.neo_canons >= expected:
             self.bank.seal()
-            self.handoffs.put("numerada", "", True)
+            self.handoffs.put(NUMERADA, "", True)
             self.handoffs.close(bases.CANONICA)
 
     def start_neology(self) -> None:
@@ -102,7 +103,7 @@ class NeologySteps:
         try:
             return cards_mod.execute(self, "neologia", lambda: self._neology_of(term), part=term if self.parts else "")
         finally:
-            self.handoffs.put("shown", term, None)
+            self.handoffs.put(MOSTRADOS, term, None)
 
     def _neology_of(self, term: str) -> dict[str, Any]:
         st, bank = self.st, self.bank
@@ -154,7 +155,7 @@ class NeologySteps:
         # A base também traz os encontrados do conceito, onde as locuções, os derivados e as formas são lidos.
         # a pesquisa que termina (erro, cancelamento) sem as bases numeradas não prende a etapa
         try:
-            self.handoffs.get("numerada", "")
+            self.handoffs.get(NUMERADA, "")
         except RuntimeError:
             return {"term": term, "error": "pesquisa encerrada antes da Neologia"}
         found = bases.keyed_of(self, term)  # type: ignore[arg-type]
@@ -170,7 +171,7 @@ class NeologySteps:
         neology.classify_items_polarity(term, [*loc_items, *derived], key="form")
         spellings = neology.with_hits(spellings, "form", hits_of, keep=1)  # o próprio termo fica sempre
         # o que os três cards vão mostrar: os Termos Associados (que esperam por isto) não os repetem
-        self.handoffs.put("shown", term, {norm(x) for x in [*(v for d in derived for v in (d.get("term"), d.get("form"), *d.get("variants", []))),
+        self.handoffs.put(MOSTRADOS, term, {norm(x) for x in [*(v for d in derived for v in (d.get("term"), d.get("form"), *d.get("variants", []))),
                                                             *(y["form"] for g in locs["groups"] for y in g["items"]),
                                                             *(f["form"] for f in spellings)] if x})
         if found and found[0][0].startswith("x"):  # sem a base: conta, mas não há trecho dos encontrados a abrir

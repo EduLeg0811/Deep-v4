@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, TypedDict
 from . import clusters, funnel
 from .citations import CitationBank, entries_text
 from .config import DEFAULTS
+from .handoff import CANONICA, ENTRADA
 from .rerank import sense_input
 from .run_common import CANON_FOCUS, CANON_FOCUS_MIN, CANON_FOCUS_SHARE, CANON_TEXT, LAYER_SHARE, RATED_TEXT
 from .textutil import plain
@@ -30,8 +31,6 @@ from .textutil import plain
 if TYPE_CHECKING:
     from .research import ResearchRun
 
-ENTRADA = "entrada"
-CANONICA = "canonica"
 RELACAO = "__relacao__"  # a chave da base da relação na entrega CANONICA
 # temática geral: a Compreensão e a Sinonimologia leem até tantos trechos da canônica, com vagas por aspecto (08/11:
 # a canônica cresceu a 800; 200 era o tamanho dela validado pelos benchmarks de 26/10)

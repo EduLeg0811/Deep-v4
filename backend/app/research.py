@@ -20,7 +20,7 @@ from . import mainserver as ms
 from .citations import CitationBank
 from .compound import reading as compound_reading
 from .config import role_model
-from .handoff import Handoffs
+from .handoff import Handoffs, MOSTRADOS, NUMERADA
 from .rerank import Warnings
 from .run_common import (EARLY_GRAPHS, REPORT_TYPICAL_MS, StepTrace, bank_entries, glossary_primary, log, one_encyclopedia,
                          thesaurus_funnel_forms)
@@ -260,8 +260,9 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.collect_thesaurus()
         self.handoffs.close(bases.ENTRADA)  # conceito sem base (erro): as vitrines seguem sem a base de entrada dele
         self.collect_showcase()
-        for name in ("numerada", bases.CANONICA, "shown"):  # sem base numerada (relação, erro): a Neologia numera agora
-            self.handoffs.close(name)
+        self.handoffs.close(NUMERADA)  # sem base numerada (relação, erro): a Neologia numera agora
+        self.handoffs.close(bases.CANONICA)
+        self.handoffs.close(MOSTRADOS)
         self.collect_neology()
         if self.r.get("blocos") is not None or self.blocos_futures:
             self.job.step("blocos", "running", "Redigindo e conferindo os blocos…")

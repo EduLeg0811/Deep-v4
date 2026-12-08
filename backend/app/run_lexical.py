@@ -14,6 +14,7 @@ from .run_common import (_defines, by_source, _form_pats, _matched_form, BEYOND_
                          own_term, thesaurus_funnel_forms)
 from .steps import _cache_mode, _lexical_item, _pretty_label, Cancelled, EXPLAIN_POOL, EXPLAIN_Q, explain_questions, lexical_query, or_forms
 from .textutil import is_boolean, is_inflection, norm, term_regexes
+from .handoff import LEXICA, LEXICA_CONCEITO, NOTAS
 
 
 class LexicalSteps:
@@ -112,9 +113,10 @@ class LexicalSteps:
         # os Encontrados de cada obra, antes da nota: o Sentido pelo corpus escolhe entre eles os que definem o termo
         self.entrada_raw: list[dict[str, Any]] = []
         if not self.lex_srcs:
-            self.handoffs.put("lexica", "", True)  # sem obras na léxica: o Sentido pelo corpus não espera
-            self.handoffs.put("notas", "", True)  # nem os conceitos de «cada um»
-            self.handoffs.close("lexica_conceito")
+            self.handoffs.put(LEXICA, "", True)  # sem obras na léxica: o Sentido pelo corpus não espera
+            self.handoffs.put(NOTAS, "", True)  # nem os conceitos de «cada um»
+            self.handoffs.close(NOTAS)
+            self.handoffs.close(LEXICA_CONCEITO)
         if self.parts and self.multi_mode == "each" and not self.corpus_only:
             # o Sentido pelo corpus de cada conceito, antes das buscas na fila: a nota do conceito em cada obra o espera
             self.part_sense = {p: self.pool.submit(self.concept_corpus_sense, p) for p in self.parts}
@@ -129,9 +131,10 @@ class LexicalSteps:
         with self.feed_lock:
             self.notes_n += 1
             if self.notes_n >= len(self.lex_srcs):  # todas terminaram (inclusive com erro): o Sentido não espera mais
-                self.handoffs.put("lexica", "", True)
-                self.handoffs.put("notas", "", True)  # «cada um»: a base de entrada de cada conceito está pronta
-                self.handoffs.close("lexica_conceito")  # a obra que falhou antes da busca não conta mais
+                self.handoffs.put(LEXICA, "", True)
+                self.handoffs.put(NOTAS, "", True)  # «cada um»: a base de entrada de cada conceito está pronta
+                self.handoffs.close(NOTAS)
+                self.handoffs.close(LEXICA_CONCEITO)  # a obra que falhou antes da busca não conta mais
             # a etapa só aceita andamento em curso: o que chega antes entra ao começar (lex_searched); o aviso que
             # chega atrasado, com a redação já estimada, não a desfaz
             if not self.parts and not self.writing:
@@ -147,7 +150,7 @@ class LexicalSteps:
             self.lex_searched_ids.add(sid)
             if len(self.lex_searched_ids) != len(self.lex_srcs):
                 return
-            self.handoffs.put("lexica", "", True)
+            self.handoffs.put(LEXICA, "", True)
             self.job.ended("lexica")
             self.job.step("lexica", "done", f"Busca concluída em {len(self.lex_srcs)} obras · notas da IA em andamento")
             if not self.parts:
@@ -163,7 +166,7 @@ class LexicalSteps:
                 return
             done.add(sid)
             if len(done) == len(self.lex_srcs):
-                self.handoffs.put("lexica_conceito", part, True)
+                self.handoffs.put(LEXICA_CONCEITO, part, True)
 
 
     def fetch_counted(self, src: dict[str, Any]) -> dict[str, Any]:

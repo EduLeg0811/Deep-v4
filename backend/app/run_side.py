@@ -19,6 +19,7 @@ from .showcase import score_candidates, selected_thoughts, semantic_entries, sug
 from .encyclopedia import EC, EC_AUTHORS, EC_WV, ec_index, mode_index
 from .steps import Cancelled, _cache_mode, _semantic_items, _with_rag
 from .textutil import norm, plain
+from .handoff import MOSTRADOS, SEMANTICA
 
 SHOWN_WAIT = 20  # s: o máximo que os Termos Associados esperam a lista da Neologia (derivados, locuções, formas)
 _GRAPH_POOL = ms.ContextPool(max_workers=4, thread_name_prefix="dr-graph")
@@ -211,7 +212,7 @@ class SideSteps:
     def start_semantic_finish(self) -> None:
         """A etapa final da semântica (as notas da IA); a relação a espera pela entrega «semantica»."""
         if not self.sem_raw_future:
-            self.handoffs.close("semantica")
+            self.handoffs.close(SEMANTICA)
             return
         st = self.st
 
@@ -238,7 +239,7 @@ class SideSteps:
             return sem, items
 
         self.sem_future = self.pool.submit(semantic_finish)
-        self.handoffs.put("semantica", "", self.sem_future)
+        self.handoffs.put(SEMANTICA, "", self.sem_future)
         # a etapa fecha quando o trabalho termina (o resultado só é recolhido no fim da pesquisa, depois dos cards)
         if not self.corpus_only:
             self.sem_future.add_done_callback(self.semantic_finished)
@@ -647,7 +648,7 @@ class SideSteps:
             shown: set[str] | None = None
             if t in (self.parts or [self.term]):
                 try:
-                    shown = self.handoffs.get("shown", t, timeout=SHOWN_WAIT)
+                    shown = self.handoffs.get(MOSTRADOS, t, timeout=SHOWN_WAIT)
                 except TimeoutError:
                     log.warning("Termos Associados: a lista da Neologia não chegou em %s s; segue sem tirá-la", SHOWN_WAIT)
             from . import rare as rare_mod

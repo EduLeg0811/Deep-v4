@@ -14,6 +14,7 @@ from .run_common import bank_entries, definologia_entry, glossary_primary, log
 from .encyclopedia import ec_index
 from .steps import _find_definologia
 from .textutil import norm, plain
+from .handoff import LEXICA, LEXICA_CONCEITO
 
 SENSE_LEX_WAIT = 20  # s que o Sentido pelo corpus espera a busca léxica das obras (os Encontrados)
 
@@ -215,7 +216,7 @@ class ContextSteps:
             # os Encontrados (a busca léxica de cada obra, antes da nota, que espera por este sentido); a obra que não
             # responde a tempo fica de fora, e sem nenhuma o sentido faz a busca léxica própria, como antes
             try:
-                self.handoffs.get("lexica", "", timeout=SENSE_LEX_WAIT)
+                self.handoffs.get(LEXICA, "", timeout=SENSE_LEX_WAIT)
             except TimeoutError:
                 log.warning("Sentido pelo corpus: busca léxica incompleta após %s s; segue com as obras prontas", SENSE_LEX_WAIT)
             with self.feed_lock:
@@ -266,7 +267,7 @@ class ContextSteps:
         if self.concept_verbete(part):
             return {}
         try:
-            self.handoffs.get("lexica_conceito", part, timeout=SENSE_LEX_WAIT)
+            self.handoffs.get(LEXICA_CONCEITO, part, timeout=SENSE_LEX_WAIT)
         except TimeoutError:
             log.warning("Sentido pelo corpus de «%s»: busca léxica incompleta após %s s; segue com as obras prontas",
                         part, SENSE_LEX_WAIT)

@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from app import ficha as fc
 from app import mainserver as ms
 from app import blocos_run
+from app.handoff import Handoffs
 from app.rerank import Warnings
 
 
@@ -70,6 +71,7 @@ class _Run:
         self.st, self.term, self.r = st, "termo", {}
         self.pool = ThreadPoolExecutor(2)
         self.warnings = Warnings()
+        self.handoffs = Handoffs()
 
     def sense_text(self):
         return "sentido"
@@ -105,10 +107,8 @@ def test_nucleo_espera_os_blocos_e_nao_espera_sem_canonica():
     import time
 
     from app import bases
-    from app.handoff import Handoffs
 
     run = _Run({})
-    run.handoffs = Handoffs()
     run.handoffs.put(bases.CANONICA, "a", {"entries": []})
     blocos = {"definologia": {"sintese": "x"}}
     threading.Timer(0.05, lambda: blocos_run._publica(run, "a", blocos)).start()

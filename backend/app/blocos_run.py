@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import logging
 import re
-import threading
 import time
 from concurrent.futures import CancelledError, Future
 from typing import TYPE_CHECKING, Any
@@ -20,6 +19,7 @@ from . import bloco, funnel, mainserver as ms, planejador, schema
 from . import ficha as fc
 from .catalogo import BLOCOS
 from .clusters import item_text
+from .handoff import CANONICA, NUCLEO as ENTREGA_NUCLEO
 from .textutil import plain
 
 if TYPE_CHECKING:
@@ -33,7 +33,6 @@ REL_MIN = 2.0  # relevância mínima (0–4) para ir à 2ª etapa (a base do blo
 BLOCOS_WAIT = 240.0  # espera máxima no fim da pesquisa (s)
 NUCLEO_WAIT = 120.0  # espera máxima pelo núcleo (Definologia, Caracterologia, Relações) de um conceito (s)
 NUCLEO = ("definologia", "caracterologia", "relacoes")
-_LOCK = threading.Lock()
 _CITE = re.compile(r"\s*\[T\d+\](?:\s*\[T\d+\])*")
 # o tipo da relação (rótulo do item do bloco Relações) → o tipo que o Grafo entende (graph_ai._DOSSIE_TO_GRAPH_REL)
 _REL_TIPOS = (("parte de", "parte de"), ("inclui", "inclui"), ("hiperônimo", "hiperônimo"), ("gênero", "hiperônimo"),
@@ -186,36 +185,19 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 # -- o núcleo de cada conceito, para quem o lê durante a pesquisa (a Relação, as Tabelas e o Grafo; 1.6.002) ---------
-def _nucleo_slot(run: Any, term: str) -> dict[str, Any]:
-    with _LOCK:
-        store = getattr(run, "nucleos", None)
-        if not isinstance(store, dict):
-            store = run.__dict__.setdefault("nucleos", {})
-        return store.setdefault(term, {"evento": threading.Event(), "blocos": None})
-
-
 def _publica(run: Any, term: str, blocos: dict[str, Any] | None) -> None:
-    s = _nucleo_slot(run, term)
-    if not s["evento"].is_set():
-        s["blocos"] = blocos
-        s["evento"].set()
+    run.handoffs.put(ENTREGA_NUCLEO, term, blocos)  # a primeira vale: o None do `finally` não apaga o núcleo entregue
 
 
 def nucleo(run: Any, term: str, timeout: float = NUCLEO_WAIT) -> dict[str, Any] | None:
     """Os blocos do núcleo do conceito, assim que o lote do núcleo volta (espera até `timeout`); None sem eles.
     Sem a canônica do conceito (erro, relação), não espera os blocos: eles não vêm."""
-    s = _nucleo_slot(run, term)
-    if not s["evento"].is_set():
-        h = getattr(run, "handoffs", None)
-        if h is not None:
-            from .bases import CANONICA
-            try:
-                if h.get(CANONICA, term, timeout=timeout) is None:
-                    return None
-            except TimeoutError:
-                return None
-        s["evento"].wait(timeout)
-    return s["blocos"]
+    try:
+        if run.handoffs.get(CANONICA, term, timeout=timeout) is None:
+            return None
+        return run.handoffs.get(ENTREGA_NUCLEO, term, timeout=timeout)
+    except TimeoutError:
+        return None
 
 
 def _sem_citacao(text: str) -> str:
@@ -294,7 +276,6 @@ def nucleo_material(blocos: dict[str, Any]) -> str:
 
 def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[str]) -> None:
     """Dispara a ficha e os blocos do conceito (em segundo plano, no pool da pesquisa)."""
-    _nucleo_slot(run, term)  # quem espera o núcleo deste conceito passa a ter onde esperar
     if run.pool is None:
         _publica(run, term, None)
         return
@@ -371,6 +352,7 @@ def start(run: "ResearchRun", term: str, chosen: list[funnel.Entry], ids: list[s
 def collect(run: "ResearchRun") -> None:
     """Espera a ficha e os blocos de cada conceito (até BLOCOS_WAIT) e grava `result["ficha"]`."""
     futs: list[tuple[str, Future]] = getattr(run, "blocos_futures", None) or run.__dict__.get("blocos_futures") or []
+    run.handoffs.close(ENTREGA_NUCLEO)  # quem ainda espera o núcleo de um conceito sem blocos não espera mais
     if not futs:
         return
     out: dict[str, Any] = {}

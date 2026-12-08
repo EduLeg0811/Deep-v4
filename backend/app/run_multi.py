@@ -25,6 +25,7 @@ from .steps import (_cache_mode, _find_definologia, _lexical_item,
                     _module_payload, _pretty_label, _semantic_as_sources, _semantic_items, Cancelled, card_model,
                     lexical_query, pair_verbetes)
 from .textutil import contains_term, is_boolean, norm, plain, term_regexes
+from .handoff import NOTAS, SEMANTICA
 
 
 from .relation_helpers import (  # noqa: F401 — re-exportados para compatibilidade com testes e chamadores
@@ -170,7 +171,7 @@ class MultiSteps:
         part_q = self.part_query.get(part) or lexical_query(part, part, st)[0]  # a do termo sozinho, com as variantes
         boolean = is_boolean(lexical_query(part, part, st)[0])  # a consulta digitada; as variantes não contam
         field = rare_mod.field_on(st) and not boolean
-        self.handoffs.get("notas", "")
+        self.handoffs.get(NOTAS, "")
         lexical = sorted(self.part_rated.get(part) or [], key=self.stable_key)  # a ordem das obras, não a das threads
 
         def one(src: dict[str, Any]) -> list[funnel.Entry]:
@@ -383,7 +384,7 @@ class MultiSteps:
             return [], one
         deadline = time.monotonic() + REL_SEM_WAIT
         try:  # a etapa final da semântica pode ainda não ter começado: espera a entrega dela
-            fut = self.handoffs.get("semantica", "", timeout=REL_SEM_WAIT)
+            fut = self.handoffs.get(SEMANTICA, "", timeout=REL_SEM_WAIT)
         except TimeoutError:
             return [], one
         if fut is None:

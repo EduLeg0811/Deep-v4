@@ -325,11 +325,13 @@ def test_sem_blocos_nao_roda_a_ficha_e_libera_quem_espera_o_nucleo():
     from types import SimpleNamespace
 
     from app import blocos_run
+    from app.handoff import Handoffs
 
     class Pool:
         def submit(self, fn):
             raise AssertionError("a ficha não deveria rodar")
 
-    run = SimpleNamespace(pool=Pool(), st={"cardsBlocos": ["nenhum"]}, term="x", sense_text=lambda: "s")
+    run = SimpleNamespace(pool=Pool(), st={"cardsBlocos": ["nenhum"]}, term="x", sense_text=lambda: "s",
+                          handoffs=Handoffs())
     blocos_run.start(run, "x", [], [])
     assert blocos_run.nucleo(run, "x", timeout=0.01) is None and not run.__dict__.get("blocos_futures")
