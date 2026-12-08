@@ -41,3 +41,32 @@ def test_pill_nunca_recua_ao_refazer_a_estimativa(monkeypatch):
     assert abs(s["estimate"]["from"] - 0.4275) < 1e-3
     job.progress("modulos", 0.2)  # medida real atrás do pill: fica onde estava
     assert abs(s["progress"] - 0.4275) < 1e-3 and "estimate" not in s
+
+
+def test_gravacoes_atomicas_uma_falha_no_meio_deixa_o_arquivo_anterior_inteiro(tmp_path, monkeypatch):
+    """STATUS, item 26: as durações típicas e a tabela de grafias se gravam por `storage.write_text_atomic`."""
+    from app import storage
+    from app.thesaurus import hyphen
+
+    durations.record("k", 1000)
+    antes = durations.PATH.read_text(encoding="utf-8")
+    tabela = tmp_path / "grafias.json"
+    tabela.write_text('{"signature": "velha", "forms": {}}', encoding="utf-8")
+    monkeypatch.setattr(hyphen, "TABLE_PATH", tabela)
+    monkeypatch.setattr(hyphen, "_table", None)
+    monkeypatch.setattr(hyphen, "build_table", lambda th: {"x": {"display": "X"}})
+
+    def falha(tmp, path):
+        tmp.unlink()
+        raise OSError("disco cheio")
+
+    monkeypatch.setattr(storage, "replace_atomic", falha)
+    durations.record("k", 5000)
+    assert hyphen.table(_Th()) == {"x": {"display": "X"}}
+    assert durations.PATH.read_text(encoding="utf-8") == antes
+    assert tabela.read_text(encoding="utf-8") == '{"signature": "velha", "forms": {}}'
+    assert sorted(p.name for p in tmp_path.iterdir() if p.name != "durations.json") == ["grafias.json"]
+
+
+class _Th(dict):
+    meta: dict = {}

@@ -8,6 +8,7 @@ import logging
 import threading
 
 from .config import REPORTS_DIR
+from .storage import write_text_atomic
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +43,6 @@ def record(key: str, ms: float) -> None:
         data[key] = ms if key not in data else (1 - ALPHA) * data[key] + ALPHA * ms
         try:
             PATH.parent.mkdir(parents=True, exist_ok=True)
-            PATH.write_text(json.dumps({k: round(v) for k, v in sorted(data.items())}, indent=1), encoding="utf-8")
+            write_text_atomic(PATH, json.dumps({k: round(v) for k, v in sorted(data.items())}, indent=1))
         except OSError:
             log.warning("Durações típicas: não foi possível gravar %s", PATH, exc_info=True)

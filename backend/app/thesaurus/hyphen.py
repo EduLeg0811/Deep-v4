@@ -26,6 +26,7 @@ import threading
 import time
 from typing import Any, Iterable
 
+from ..storage import write_text_atomic
 from .config import THESAURUS_PATH
 
 log = logging.getLogger("deepresearch.thesaurus")
@@ -183,7 +184,7 @@ def table(th: Any) -> dict[str, dict[str, str]]:
                 _failed = (sig, time.monotonic())
             return {}
         try:
-            TABLE_PATH.write_text(json.dumps({"signature": sig, "forms": data}, ensure_ascii=False), encoding="utf-8")
+            write_text_atomic(TABLE_PATH, json.dumps({"signature": sig, "forms": data}, ensure_ascii=False))
         except OSError:
             log.warning("Tabela de grafias não gravada", exc_info=True)
     with _lock:
