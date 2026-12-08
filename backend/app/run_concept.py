@@ -41,7 +41,7 @@ class ConceptSteps:
         out = bases.canonica(entrada, self.st, self.bank, self.sense_text() if term == self.term else "")
         first = out["public"]["items"][0] if out["public"]["items"] else {}
         if (self.st.get("earlyCore", True) and first.get("pinned") and first.get("id") and first.get("text")
-                and not (term == self.term and self.st.get("acepcao"))):
+                and not (term == self.term and self.st.get("acepcao")) and hasattr(self.job, "publish_definition")):
             self.job.publish_definition(term, f"{first['text']} [{first['id']}]", "corpus")
         self.handoffs.put(bases.CANONICA, term, out)
         self.canon_numbered()
