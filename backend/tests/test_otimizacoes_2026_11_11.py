@@ -3,7 +3,6 @@ from __future__ import annotations
 
 
 from app import tematica, funnel, mainserver as ms, prompts_common, sentido, steps, usage
-from app.storage import write_json_atomic
 
 
 def test_etapa1_modulo_usage_desacoplado_e_reexportado():
@@ -81,23 +80,16 @@ def test_etapa3_triagem_ignora_camadas_nao_aceitas_pelo_bloco(monkeypatch, temat
 
 def test_etapa6_prefixo_invariante_no_canon_system_e_cache_sqlite(tmp_path, monkeypatch):
     """Etapa 6: o prefixo de canon_system até o fim do SENTIDO DO TERMO é idêntico entre a base canônica e as bases
-    temáticas (favorecendo o Prompt Caching da OpenAI), e o cache do LLM grava em SQLite WAL com migração de .json."""
+    temáticas (favorecendo o Prompt Caching da OpenAI), e o cache do LLM grava em SQLite WAL."""
     sense = "A proéxis é a programação existencial."
     sys_canon = prompts_common.canon_system("Proéxis", sense, "[T1]\nTexto 1", 1, True, thematic=False)
     sys_them = prompts_common.canon_system("Proéxis", sense, "[T2]\nTexto 2", 1, True, thematic=True, weak=True)
     cut = sys_canon.index(sense) + len(sense)
     assert sys_canon[:cut] == sys_them[:cut]
 
-    # Teste de migração de arquivo .json legado para o SQLite WAL
     payload = {"model": "m", "systemPrompt": "s", "messages": [{"role": "user", "content": "u"}]}
-    legacy_path = ms._cache_path(payload)
-    write_json_atomic(legacy_path, {"content": "do json legado", "model": "m", "effort": "low"})
-    got = ms._cache_get(payload)
-    assert got and got["content"] == "do json legado"
-    legacy_path.unlink()
-    # Mesmo após remover o .json legado, a resposta já está no SQLite WAL
-    got_sqlite = ms._cache_get(payload)
-    assert got_sqlite and got_sqlite["content"] == "do json legado"
+    ms._cache_put(payload, {"content": "guardada", "model": "m", "request": {"reasoning": {"effort": "low"}}})
+    assert ms._json_cache_get(payload) == {"content": "guardada", "model": "m", "effort": "low"}
 
 
 def test_fase2_tag_aspects_cobra_apenas_elegiveis_sem_aspecto(monkeypatch):

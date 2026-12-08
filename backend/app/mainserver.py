@@ -21,7 +21,6 @@ from collections import deque
 from contextlib import contextmanager
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from concurrent.futures import TimeoutError as FuturesTimeout
-from pathlib import Path
 from typing import Any, Callable, Literal, TypeVar
 
 import numpy as np
@@ -1139,71 +1138,6 @@ def _llm_cache_key(payload: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(key_src, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def _cache_path(payload: dict[str, Any]):
-    key = _llm_cache_key(payload)
-    return LLM_CACHE_DIR / key[:2] / f"{key}.json"
-
-
-def _cache_get(payload: dict[str, Any]) -> dict[str, Any] | None:
-    hit = _json_cache_get(payload)
-    if hit is not None:
-        return hit
-    key = _llm_cache_key(payload)
-    path = _cache_path(payload)
-    try:
-        if time.time() - path.stat().st_mtime > LLM_CACHE_TTL_DAYS * 86400:
-            return None
-        val = json.loads(path.read_text(encoding="utf-8"))
-        try:
-            con = _dcache()
-            with _dcache_write_lock, con:
-                con.execute("INSERT OR REPLACE INTO llm_cache (key, value, ts) VALUES (?, ?, ?)",
-                            (key, json.dumps(val, ensure_ascii=False), path.stat().st_mtime))
-        except (sqlite3.Error, OSError):
-            pass
-        return val
-    except (OSError, ValueError):
-        return None
-
-
-def migrate_legacy_cache(root: Any = None) -> dict[str, int]:
-    """1.5.034: passa de uma vez os .json soltos do cache antigo do LLM (`<2 letras>/<chave>.json`) para a tabela
-    `llm_cache` e apaga os arquivos. A leitura sob demanda (`_cache_get`) só copiava o que era pedido de novo e nunca
-    apagava: milhares de arquivos ficavam. O vencido é só apagado; o que a tabela já tem não é sobrescrito."""
-    base = Path(root) if root is not None else LLM_CACHE_DIR
-    out = {"moved": 0, "expired": 0, "failed": 0}
-    if not base.is_dir():
-        return out
-    oldest = time.time() - LLM_CACHE_TTL_DAYS * 86400
-    try:
-        con = _dcache()
-    except (sqlite3.Error, OSError):
-        log.warning("Cache do LLM: migração dos .json adiada (banco indisponível)", exc_info=True)
-        return out
-    for path in base.glob("??/*.json"):
-        try:
-            mtime = path.stat().st_mtime
-            if mtime < oldest:
-                path.unlink()
-                out["expired"] += 1
-                continue
-            val = json.loads(path.read_text(encoding="utf-8"))
-            with _dcache_write_lock, con:
-                con.execute("INSERT OR IGNORE INTO llm_cache (key, value, ts) VALUES (?, ?, ?)",
-                            (path.stem, json.dumps(val, ensure_ascii=False), mtime))
-            path.unlink()
-            out["moved"] += 1
-        except (OSError, ValueError, sqlite3.Error):
-            out["failed"] += 1
-    for d in base.glob("??"):
-        with contextlib.suppress(OSError):
-            d.rmdir()  # só as pastas que ficaram vazias
-    if out["moved"] or out["expired"] or out["failed"]:
-        log.info("Cache do LLM: %d .json passados ao SQLite, %d vencidos apagados, %d com falha",
-                 out["moved"], out["expired"], out["failed"])
-    return out
-
-
 def _web_documents(data: dict[str, Any]) -> dict[str, list[str]]:
     """Conteúdo devolvido pela ferramenta, separado do texto escrito pelo modelo."""
     documents: dict[str, list[str]] = {}
@@ -1352,7 +1286,7 @@ def llm(
     if response_schema:
         payload["responseSchema"] = response_schema
         payload["responseSchemaName"] = "resposta"
-    cached = _cache_get(payload) if cache == "use" else None
+    cached = _json_cache_get(payload) if cache == "use" else None
     if cached is not None and cached.get("content"):
         with _tel_lock:
             _telemetry["llmCacheHits"] += 1

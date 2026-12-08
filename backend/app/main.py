@@ -53,8 +53,6 @@ async def _lifespan(_app: FastAPI):
     if recovered:
         log.info("Checkpoints interrompidos recuperados na subida: %d", recovered)
     _warm_vocab()
-    # 1.5.034: os .json soltos do cache antigo do LLM vão de uma vez para o SQLite, em segundo plano
-    threading.Thread(target=ms.migrate_legacy_cache, name="llm-cache-migrate", daemon=True).start()
     yield
 
 

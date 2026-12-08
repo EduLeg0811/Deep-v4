@@ -46,7 +46,7 @@ def test_conta_propria_entra_na_da_pesquisa():
 def test_chamada_com_ferramenta_nao_tem_copia(monkeypatch):
     seen = []
     monkeypatch.setattr(ms, "_hedged", lambda call, after, *a, **k: seen.append(after) or {"content": "ok"})
-    monkeypatch.setattr(ms, "_cache_get", lambda p: None)
+    monkeypatch.setattr(ms, "_json_cache_get", lambda p: None)
     monkeypatch.setattr(ms, "_cache_put", lambda p, d: None)
     ms.llm("s", "u", model="gpt-6.1-terra", tools=[{"type": "web_search"}])
     ms.llm("s", "u", model="gpt-6.1-terra")
