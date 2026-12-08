@@ -25,11 +25,18 @@ from .citations import CitationBank, entries_text
 from .config import DEFAULTS
 from .handoff import CANONICA, ENTRADA
 from .rerank import sense_input
-from .run_common import CANON_FOCUS, CANON_FOCUS_MIN, CANON_FOCUS_SHARE, CANON_TEXT, LAYER_SHARE, RATED_TEXT
 from .textutil import plain
 
 if TYPE_CHECKING:
     from .research import ResearchRun
+
+# As cotas da canônica
+LAYER_SHARE = {"familia": 0.25, "vizinhanca": 0.15, "sinonimos": 0.25}  # parte de cada camada (sinonimos: termo raro)
+CANON_FOCUS = 20  # teto de trechos da base apontados a cada card como os mais pertinentes ao seu aspecto
+CANON_FOCUS_SHARE = 0.4  # parte da base apontada a cada card (base pequena: cards com trechos diferentes)
+CANON_FOCUS_MIN = 6
+CANON_TEXT = 2200  # texto de cada trecho guardado na pesquisa (aba Canônica): o mesmo que o modelo lê
+RATED_TEXT = 700  # texto de cada parágrafo avaliado que não entrou na base (aba Canônica, painel lateral)
 
 RELACAO = "__relacao__"  # a chave da base da relação na entrega CANONICA
 # temática geral: a Compreensão e a Sinonimologia leem até tantos trechos da canônica, com vagas por aspecto (08/11:
