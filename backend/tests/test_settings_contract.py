@@ -63,3 +63,40 @@ def test_a_conferencia_segue_os_blocos_e_o_pedido_nao_a_desliga():
     """DECISOES, regra 15: com blocos, a conferência roda; só o modo corpus (sem blocos) a desliga."""
     assert research_settings({"blocosConferencia": False, "cardsBlocos": []})["blocosConferencia"] is True
     assert research_settings({"researchMode": "corpus"})["blocosConferencia"] is False
+
+
+# só da tela: o modo de exibição, a ordem da lista, a consulta digitada e a divisão da Enciclopédia na tela
+SO_DA_TELA = {"viewMode", "displayOrder", "lexicalQuery", "encMode"}
+
+
+def _ts_constantes() -> dict[str, str]:
+    """As constantes que o DEFAULT_SETTINGS cita: os MODELO_* (modelos.gerado.ts) e DEFAULT_TABS (tabs.ts)."""
+    lib = SETTINGS_TS.parent
+    out = dict(re.findall(r'^export const (MODELO_\w+) = ("[^"]*");', (lib / "modelos.gerado.ts").read_text(encoding="utf-8"),
+                          re.M))
+    tabs = re.search(r"export const DEFAULT_TABS: \w+\[\] = (\[[^\]]*\]);", (lib / "tabs.ts").read_text(encoding="utf-8"))
+    assert tabs
+    out["[...DEFAULT_TABS]"] = tabs[1]
+    return out
+
+
+def _ts_todos_os_padroes() -> dict[str, object]:
+    import json
+
+    block = _ts().split("export const DEFAULT_SETTINGS: Settings = {", 1)[1].split("\n};", 1)[0]
+    consts = _ts_constantes()
+    out = {}
+    for chave, valor in re.findall(r"^\s*(\w+): (.+?),$", block, re.M):
+        out[chave] = json.loads(consts.get(valor, valor))
+    return out
+
+
+def test_cada_padrao_da_tela_e_o_do_backend():
+    from app.config import TABS_PADRAO
+
+    padroes = {**DEFAULTS, "tabs": list(TABS_PADRAO)}  # o conftest liga todas as abas nos testes
+    ts = _ts_todos_os_padroes()
+    assert len(ts) == _ts().split("export const DEFAULT_SETTINGS: Settings = {", 1)[1].split("\n};", 1)[0].count(": ")
+    assert set(ts) - set(padroes) == SO_DA_TELA, "chave nova só na tela: ponha em SO_DA_TELA ou no config.DEFAULTS"
+    diferentes = {k: (v, padroes[k]) for k, v in ts.items() if k in padroes and v != padroes[k]}
+    assert not diferentes, f"padrões diferentes (tela, backend): {diferentes}"
