@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from . import config, mainserver as ms, pipeline, schema
 from .config import REPORTS_DIR
-from .mainserver import cache_decisions as _decisions_cache
+from .mainserver_cache import cache_decisions as _decisions_cache
 from .routes_common import JobId
 
 

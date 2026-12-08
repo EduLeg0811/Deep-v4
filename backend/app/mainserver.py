@@ -6,18 +6,13 @@ são serviços prontos do MainServer (ver D:\\APPS\\SIMPLE\\MainServer\\docs\\RO
 from __future__ import annotations
 
 import base64
-import contextlib
 import contextvars
-import hashlib
-import json
 import logging
 import math
 import re
-import sqlite3
 import threading
 import time
 from uuid import uuid4
-from collections import deque
 from contextlib import contextmanager
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from concurrent.futures import TimeoutError as FuturesTimeout
@@ -27,9 +22,10 @@ import numpy as np
 import requests
 from requests.adapters import HTTPAdapter
 
-from .config import (DECISIONS_MAX_CONCURRENT, DECISIONS_MODEL, HTTP_TIMEOUT, LLM_CACHE_DIR, LLM_CACHE_TTL_DAYS, LLM_MAX_CONCURRENT,
-                     LLM_TIMEOUT, MAINSERVER_URL, VECTOR_STORE_ID, VECTOR_STORE_LABEL, usage_cost)
+from .config import (DECISIONS_MAX_CONCURRENT, DECISIONS_MODEL, HTTP_TIMEOUT, LLM_MAX_CONCURRENT,
+                     LLM_TIMEOUT, MAINSERVER_URL, VECTOR_STORE_ID, VECTOR_STORE_LABEL)
 from .encyclopedia import EC, EC_AUTHORS, EC_WV, in_division
+from . import mainserver_cache as ms_cache, mainserver_telemetria as telemetria
 
 _session = requests.Session()
 # Várias etapas consultam o MainServer em paralelo (até ~20 threads): pool maior evita reabrir conexões.
@@ -65,84 +61,6 @@ def track_decisions(log_list: list[dict[str, Any]]) -> None:
     _decisions_log.set(log_list)
 
 
-def decisions_summary(calls: list[dict[str, Any]]) -> dict[str, Any]:
-    """Resumo para o Relatório: chamadas, espera somada e maior, tempo da OpenAI, quantas passaram de 4 s e
-    quantas respostas vieram do cache (perguntas: total e reaproveitadas)."""
-    return {
-        "calls": sum(1 for c in calls if c.get("asked", 1)),  # as respondidas só pelo cache não chamaram a OpenAI
-        "waitMs": sum(c["ms"] for c in calls),
-        "maxMs": max((c["ms"] for c in calls), default=0),
-        "openaiMs": sum(c["openaiMs"] for c in calls),
-        "slow": sum(1 for c in calls if c["ms"] > SLOW_DECISIONS * 1000),
-        "questions": sum(c.get("n") or 0 for c in calls),
-        "cached": sum(c.get("cached") or 0 for c in calls),
-        **{k: sum(c.get(k) or 0 for c in calls)
-           for k in ("attempts", "failedAttempts", "pending", "unavailable", "refused")},
-    }
-
-
-# Cache das respostas da Decisions: o mesmo Ajuste «Respostas em cache» (llmCache) do LLM. A pesquisa marca o modo no
-# seu contexto (as ContextPool herdam); fora dela (porteira, grafo avulso) vale "use".
-_decisions_cache: contextvars.ContextVar[str] = contextvars.ContextVar("decisions_cache", default="use")
-
-
-class _DecisionsCacheScope:
-    """Funciona tanto como chamada direta (`ms.cache_decisions("use")`) quanto como context manager com `reset`."""
-
-    def __init__(self, token: contextvars.Token[str]) -> None:
-        self._token = token
-
-    def __enter__(self) -> _DecisionsCacheScope:
-        return self
-
-    def __exit__(self, *_: Any) -> None:
-        _decisions_cache.reset(self._token)
-
-
-def _normalize_cache_mode(mode: str | bool) -> str:
-    if isinstance(mode, bool):
-        return "use" if mode else "refresh"
-    m = str(mode or "use").strip().lower()
-    return m if m in ("use", "refresh", "off") else "use"
-
-
-def cache_decisions(mode: str | bool) -> _DecisionsCacheScope:
-    """"use" reaproveita e grava; "refresh" pede de novo e regrava; "off" nem lê nem grava."""
-    return _DecisionsCacheScope(_decisions_cache.set(_normalize_cache_mode(mode)))
-
-
-def snapshot_decisions(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Fecha os totais e os IDs no mesmo ponto do tempo para a conciliação."""
-    snapshots = []
-    for call in list(calls):
-        with call.get("_payment_lock") or contextlib.nullcontext():
-            snapshots.append({**{k: v for k, v in call.items() if k != "_payment_lock"},
-                              "tokens": dict(call.get("tokens") or {}),
-                              "attemptIds": list(call.get("attemptIds") or [])})
-    return snapshots
-
-
-def decisions_usage(calls: list[dict[str, Any]]) -> dict[str, int]:
-    """Tokens de entrada pagos à Decisions (a saída não é cobrada), somadas as cópias do hedging."""
-    out = {"calls": 0, "inputTokens": 0, "cachedTokens": 0, "cacheWriteTokens": 0}
-    for c in calls:
-        t = c.get("tokens") or {}
-        out["calls"] += int(t.get("paid") or 0)
-        for k in ("inputTokens", "cachedTokens", "cacheWriteTokens"):
-            out[k] += int(t.get(k) or 0)
-    return out
-
-
-def decisions_by_stage(calls: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    groups: dict[str, list[dict[str, Any]]] = {}
-    for call in calls:
-        groups.setdefault(call.get("stage") or "outros", []).append(call)
-    return {stage: {**decisions_summary(group), "paidResponses": usage["calls"],
-                    **{k: n for k, n in usage.items() if k != "calls"},
-                    "cost": round(usage_cost(DECISIONS_MODEL, usage), 6)}
-            for stage, group in groups.items() if (usage := decisions_usage(group))}
-
-
 # `trace` das chamadas ao LLM feitas sem um explícito (o grafo mede assim o próprio custo; ver graph.metered)
 _llm_trace: contextvars.ContextVar[Any] = contextvars.ContextVar("llm_trace", default=None)
 
@@ -159,58 +77,6 @@ def check_cancelled() -> None:
     fn = _cancel_check.get()
     if fn is not None:
         fn()
-
-
-_tel_lock = threading.Lock()
-_telemetry: dict[str, Any] = {
-    "decisionsCalls": 0,
-    "decisionsCacheHits": 0,
-    "decisionsCacheMisses": 0,
-    "decisionsHedges": 0,
-    "decisionsInFlight": 0,
-    "decisionsLatenciesMs": deque(maxlen=100),
-    "llmCalls": 0,
-    "llmCacheHits": 0,
-    "llmHedges": 0,
-    "llmInFlight": 0,
-    "llmLatenciesMs": deque(maxlen=100),
-}
-
-
-def _pct(values: deque[int], p: float) -> int:
-    if not values:
-        return 0
-    s = sorted(values)
-    idx = min(len(s) - 1, max(0, int(round((len(s) - 1) * p))))
-    return s[idx]
-
-
-def telemetry_snapshot() -> dict[str, Any]:
-    """Snapshot de telemetria operacional do cliente MainServer (latências, filas e uso de cache)."""
-    with _tel_lock:
-        d_lat = deque(_telemetry["decisionsLatenciesMs"])
-        l_lat = deque(_telemetry["llmLatenciesMs"])
-        return {
-            "decisions": {
-                "calls": _telemetry["decisionsCalls"],
-                "cacheHits": _telemetry["decisionsCacheHits"],
-                "cacheMisses": _telemetry["decisionsCacheMisses"],
-                "hedges": _telemetry["decisionsHedges"],
-                "inFlight": _telemetry["decisionsInFlight"],
-                "maxConcurrent": DECISIONS_MAX_CONCURRENT,
-                "p50Ms": _pct(d_lat, 0.50),
-                "p95Ms": _pct(d_lat, 0.95),
-            },
-            "llm": {
-                "calls": _telemetry["llmCalls"],
-                "cacheHits": _telemetry["llmCacheHits"],
-                "hedges": _telemetry["llmHedges"],
-                "inFlight": _telemetry["llmInFlight"],
-                "maxConcurrent": LLM_MAX_CONCURRENT,
-                "p50Ms": _pct(l_lat, 0.50),
-                "p95Ms": _pct(l_lat, 0.95),
-            },
-        }
 
 
 def track_llm(trace: Any) -> None:
@@ -246,28 +112,6 @@ def decisions_log() -> list[dict[str, Any]] | None:
     return _decisions_log.get()
 
 
-def _usage(data: dict[str, Any]) -> dict[str, int]:
-    """Tokens pagos de uma resposta: `inputTokens` já inclui os lidos do cache do prompt e os escritos nele
-    (`cacheWrite12hTokens`, a parte com retenção de 12 h, custa o dobro); `webSearches` e `fileSearches`, as chamadas
-    das ferramentas da OpenAI, cobradas à parte (na busca na web, só a ação «search»)."""
-    u = data.get("usage") or {}
-    d = u.get("input_tokens_details") or {}
-    out = {"inputTokens": int(u.get("input_tokens") or 0), "cachedTokens": int(d.get("cached_tokens") or 0),
-           "cacheWriteTokens": int(d.get("cache_write_tokens") or 0), "outputTokens": int(u.get("output_tokens") or 0)}
-    w12 = int((d.get("cache_write_tokens_details") or {}).get("ttl_12h_tokens") or 0)
-    if w12:
-        out["cacheWrite12hTokens"] = w12
-    items = [i for i in ((data.get("raw") or {}).get("output") or []) if isinstance(i, dict)]
-    web = sum(1 for i in items if i.get("type") == "web_search_call"
-              and str((i.get("action") or {}).get("type") or "search") == "search")
-    files = sum(1 for i in items if i.get("type") == "file_search_call")
-    if web:
-        out["webSearches"] = web
-    if files:
-        out["fileSearches"] = files
-    return out
-
-
 log = logging.getLogger("deepresearch.mainserver")
 T = TypeVar("T")
 
@@ -278,7 +122,6 @@ T = TypeVar("T")
 # (~21 s cada): para o que não pode esperar, o que limita a espera é o prazo curto (`DECISIONS_FAST`).
 DECISIONS_FAST = 8.0          # prazo total para notas do funil e sentido pelo corpus
 DECISIONS_MAX = 250           # perguntas por chamada (reduz payload e latência de cauda por lote)
-SLOW_DECISIONS = 4.0          # o Relatório conta como lenta a chamada que passa disto
 HEDGE_LLM_AFTER = 35.0        # seções, temas, descrições: normal p50 ~14.5 s / p95 ~40.7 s; protege caudas lentas
 # ContextPool: a chamada leva o contexto da pesquisa (cancelamento, registro da Decisions); com o pool comum, o
 # `check_cancelled()` dentro dela não via a pesquisa, e a chamada de uma pesquisa cancelada rodava e era paga (1.5.030)
@@ -315,11 +158,10 @@ def _hedged(call: Callable[[], T], after: float | None, label: str, backup: Call
         return first.result(timeout=after)
     except FuturesTimeout:
         pass
-    with _tel_lock:
-        if label.startswith("Decisions"):
-            _telemetry["decisionsHedges"] += 1
-        elif label.startswith("LLM"):
-            _telemetry["llmHedges"] += 1
+    if label.startswith("Decisions"):
+        telemetria.soma(decisionsHedges=1)
+    elif label.startswith("LLM"):
+        telemetria.soma(llmHedges=1)
     log.info("%s passou de %.0f s: segunda chamada em paralelo", label, after)
     pending = {first, _hedge_pool.submit(backup or call)}
     error: BaseException | None = None
@@ -623,10 +465,10 @@ def semantic_overview(
         payload["vector"] = encode_vector(vector)
         payload["useRagContext"] = False
         payload["vectorStoreIds"] = []
-    mode = _normalize_cache_mode(_decisions_cache.get())
+    mode = ms_cache.normalize_mode(ms_cache.decisions_cache.get())
     cache_key = {"_kind": "semantic_overview", **payload}
     if mode == "use":
-        hit = _json_cache_get(cache_key)
+        hit = ms_cache.json_get(cache_key)
         if hit is not None:
             return _filter_ec_semantic(hit, div)
     out = _check(
@@ -634,7 +476,7 @@ def semantic_overview(
         "busca semântica",
     )
     if mode != "off":
-        _json_cache_put(cache_key, out)
+        ms_cache.json_put(cache_key, out)
     return _filter_ec_semantic(out, div)
 
 
@@ -660,7 +502,7 @@ def vectors(items: list[tuple[str, int]], row_base: Literal["lexical", "semantic
     out: dict[tuple[str, int], np.ndarray | None] = {}
     if not items:
         return out
-    mode = _normalize_cache_mode(_decisions_cache.get())
+    mode = ms_cache.normalize_mode(ms_cache.decisions_cache.get())
     req_pairs = list(dict.fromkeys((str(s).lower(), int(r)) for s, r in items))
     actual_to_orig: dict[tuple[str, int], list[tuple[str, int]]] = {}
     for orig_src, row in req_pairs:
@@ -668,7 +510,7 @@ def vectors(items: list[tuple[str, int]], row_base: Literal["lexical", "semantic
 
     actual_pairs = list(actual_to_orig.keys())
     cache_payloads = [{"_kind": "semantic_vector", "s": s, "r": r, "b": row_base} for s, r in actual_pairs]
-    cached_by_idx = _json_cache_get_many(cache_payloads) if mode == "use" else {}
+    cached_by_idx = ms_cache.json_get_many(cache_payloads) if mode == "use" else {}
 
     want: list[tuple[str, int]] = []
     for idx, pair in enumerate(actual_pairs):
@@ -696,7 +538,7 @@ def vectors(items: list[tuple[str, int]], row_base: Literal["lexical", "semantic
             if mode != "off" and (v or "sem vetor" in str(got.get("error") or "")):
                 to_store.append(({"_kind": "semantic_vector", "s": act_src, "r": row, "b": row_base}, {"v": v}))
     if to_store:
-        _json_cache_put_many(to_store)
+        ms_cache.json_put_many(to_store)
     return out
 
 
@@ -705,10 +547,10 @@ def embed(texts: list[str]) -> list[np.ndarray]:
     Cache local em lote por texto."""
     if not texts:
         return []
-    mode = _normalize_cache_mode(_decisions_cache.get())
+    mode = ms_cache.normalize_mode(ms_cache.decisions_cache.get())
     uniq_texts = list(dict.fromkeys(str(x).strip() for x in texts))
     cache_payloads = [{"_kind": "semantic_embed", "t": t} for t in uniq_texts]
-    cached_by_idx = _json_cache_get_many(cache_payloads) if mode == "use" else {}
+    cached_by_idx = ms_cache.json_get_many(cache_payloads) if mode == "use" else {}
     got: dict[str, np.ndarray] = {}
     want: list[str] = []
     for idx, t in enumerate(uniq_texts):
@@ -727,7 +569,7 @@ def embed(texts: list[str]) -> list[np.ndarray]:
             if mode != "off":
                 to_store.append(({"_kind": "semantic_embed", "t": t}, {"v": v}))
     if to_store:
-        _json_cache_put_many(to_store)
+        ms_cache.json_put_many(to_store)
     return [got[str(x).strip()] for x in texts]
 
 
@@ -843,8 +685,8 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
     start = time.perf_counter()
     deadline = min(start + timeout, _decision_deadline.get())
     stage = _decision_stage.get()
-    mode = _normalize_cache_mode(_decisions_cache.get())
-    model = _decisions_model() if mode != "off" else DECISIONS_MODEL
+    mode = ms_cache.normalize_mode(ms_cache.decisions_cache.get())
+    model = ms_cache.decisions_model() if mode != "off" else DECISIONS_MODEL
     passages = passages or {}
 
     def key_for(index: int, active_model: str) -> str:
@@ -852,10 +694,10 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
         material = passages.get(question.get("name"))
         if material is not None:
             question = {**question, "material": material}
-        return _decision_key(input_text, question, active_model)
+        return ms_cache.decision_key(input_text, question, active_model)
 
     keys = [key_for(i, model) for i in range(len(questions))]
-    saved = _dcache_get(keys) if mode == "use" else {}
+    saved = ms_cache.decisions_get(keys) if mode == "use" else {}
     out = [{"type": "unavailable", "name": q.get("name")} for q in questions]
     groups: dict[str | int, list[int]] = {}
     for i, q in enumerate(questions):
@@ -867,9 +709,7 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
             groups.setdefault(key, []).append(i)
     positions = list(groups.values())
     hits = len(questions) - sum(map(len, positions))
-    with _tel_lock:
-        _telemetry["decisionsCacheHits"] += hits
-        _telemetry["decisionsCacheMisses"] += len(questions) - hits
+    telemetria.soma(decisionsCacheHits=hits, decisionsCacheMisses=len(questions) - hits)
     paid = {"paid": 0, "inputTokens": 0, "cachedTokens": 0, "cacheWriteTokens": 0}
     row: dict[str, Any] = {"stage": stage, "n": len(questions), "cached": hits,
                            "asked": len(positions), "attempts": 0, "failedAttempts": 0,
@@ -898,9 +738,7 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
             with lock:
                 row["attempts"] += 1
             sent = True
-            with _tel_lock:
-                _telemetry["decisionsCalls"] += 1
-                _telemetry["decisionsInFlight"] += 1
+            telemetria.soma(decisionsCalls=1, decisionsInFlight=1)
             wire_input = input_text
             wire_chunk = chunk
             if passages:
@@ -934,10 +772,8 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
         finally:
             _decisions_slots.release()
             if sent:
-                with _tel_lock:
-                    _telemetry["decisionsInFlight"] -= 1
-                    _telemetry["decisionsLatenciesMs"].append(round((time.perf_counter() - t_http) * 1000))
-        usage = _usage(data)
+                telemetria.fim("decisions", t_http)
+        usage = telemetria.tokens_pagos(data)
         _record_attempt({**attempt, **usage, "model": data.get("model") or model, "status": "paid"})
         with lock:
             late = time.perf_counter() >= deadline
@@ -950,7 +786,7 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
                 if _bounded_number(duration, float("inf")):
                     row["openaiMs"] = max(row["openaiMs"], duration)
         if mode != "off":
-            _saw_model(data.get("model"))
+            ms_cache.saw_model(data.get("model"))
         if late:
             raise TimeoutError("Decisions: resposta recebida depois do prazo")
         return data
@@ -1005,114 +841,13 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
                        refused=sum(a["type"] == "refusal" for a in out),
                        pending=sum(not fut.done() for fut in pending))
     if store and deadline - time.perf_counter() > 0.15:
-        _dcache_put(store)
+        ms_cache.decisions_put(store)
     return out
-
-
-# Cache das respostas da Decisions: uma linha por pergunta (entrada + pergunta, sem o nome, que é só a posição no
-# lote), num SQLite ao lado do cache do LLM; um trecho já avaliado vale em qualquer lote. Mesma validade (dias): o que
-# venceu é apagado ao abrir o arquivo. Uma conexão por thread (WAL: leituras em paralelo, sem trava global).
-# O modelo da chave é o que o MainServer diz ter usado (a última resposta, guardada no próprio arquivo): se ele trocar
-# de modelo, as respostas do anterior deixam de valer.
-_dcache_local = threading.local()
-_dcache_ready_lock = threading.Lock()
-_dcache_write_lock = threading.Lock()
-_dcache_ready: set[Any] = set()  # arquivos já preparados neste processo (tabelas, limpeza, modelo)
-_dmodel: dict[Any, str] = {}  # arquivo → modelo da Decisions visto por último
-
-
-def _dcache_path():
-    return LLM_CACHE_DIR / "decisions.sqlite3"
-
-
-def _decisions_model() -> str:
-    path = _dcache_path()
-    if path not in _dcache_ready:
-        try:
-            _dcache()
-        except (sqlite3.Error, OSError):
-            pass
-    return _dmodel.get(path) or DECISIONS_MODEL
-
-
-def _saw_model(model: Any) -> None:
-    """Guarda o modelo que o MainServer informou, se mudou (vale para as chaves daqui em diante)."""
-    if not model or model == _decisions_model():
-        return
-    log.warning("Decisions: o MainServer passou a usar %s; as respostas guardadas do modelo anterior não valem", model)
-    _dmodel[_dcache_path()] = str(model)
-    try:
-        con = _dcache()
-        with _dcache_write_lock, con:
-            con.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('model', ?)", (str(model),))
-    except (sqlite3.Error, OSError):
-        log.warning("Cache da Decisions: falha ao gravar o modelo", exc_info=True)
-
-
-def _decision_key(input_text: str | list[dict[str, Any]], q: dict[str, Any], model: str | None = None) -> str:
-    src = {"model": model or _decisions_model(), "input": input_text, "q": {k: v for k, v in q.items() if k != "name"}}
-    return hashlib.sha256(json.dumps(src, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def _cacheable(a: Any, q: dict[str, Any]) -> bool:
     """Só a resposta certa daquela pergunta: nada de recusa, erro ou resposta fora de ordem."""
     return isinstance(a, dict) and a.get("type") != "refusal" and _validated_answer(a, q)
-
-
-def _dcache() -> sqlite3.Connection:
-    """A conexão desta thread com o arquivo do cache (aberto e preparado uma vez por processo)."""
-    path = _dcache_path()
-    con = getattr(_dcache_local, "con", None)
-    if con is None or getattr(_dcache_local, "path", None) != path:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        con = sqlite3.connect(path, timeout=1.0)
-        _dcache_local.con, _dcache_local.path = con, path
-    if path not in _dcache_ready:
-        with _dcache_ready_lock:
-            if path not in _dcache_ready:
-                con.execute("PRAGMA journal_mode=WAL")
-                with _dcache_write_lock, con:
-                    con.execute("CREATE TABLE IF NOT EXISTS answers (key TEXT PRIMARY KEY, answer TEXT NOT NULL, ts REAL NOT NULL)")
-                    con.execute("CREATE TABLE IF NOT EXISTS llm_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, ts REAL NOT NULL)")
-                    con.execute("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
-                    cutoff = time.time() - LLM_CACHE_TTL_DAYS * 86400
-                    con.execute("DELETE FROM answers WHERE ts < ?", (cutoff,))
-                    con.execute("DELETE FROM llm_cache WHERE ts < ?", (cutoff,))
-                row = con.execute("SELECT v FROM meta WHERE k = 'model'").fetchone()
-                if row:
-                    _dmodel[path] = row[0]
-                _dcache_ready.add(path)
-    return con
-
-
-def _dcache_get(keys: list[str]) -> dict[str, dict[str, Any]]:
-    if not keys:
-        return {}
-    oldest = time.time() - LLM_CACHE_TTL_DAYS * 86400
-    out: dict[str, dict[str, Any]] = {}
-    try:
-        con = _dcache()
-        uniq = list(dict.fromkeys(keys))
-        for i in range(0, len(uniq), 500):  # limite de parâmetros do SQLite
-            part = uniq[i:i + 500]
-            rows = con.execute(f"SELECT key, answer FROM answers WHERE ts >= ? AND key IN ({','.join('?' * len(part))})",
-                               [oldest, *part]).fetchall()
-            out.update((k, json.loads(v)) for k, v in rows)
-    except (sqlite3.Error, OSError, ValueError):  # cache é só economia: sem ele, pergunta-se tudo
-        log.warning("Cache da Decisions: falha ao ler", exc_info=True)
-        return {}
-    return out
-
-
-def _dcache_put(rows: dict[str, dict[str, Any]]) -> None:
-    now = time.time()
-    try:
-        con = _dcache()
-        with _dcache_write_lock, con:
-            con.executemany("INSERT OR REPLACE INTO answers (key, answer, ts) VALUES (?, ?, ?)",
-                            [(k, json.dumps(v, ensure_ascii=False), now) for k, v in rows.items()])
-    except (sqlite3.Error, OSError):
-        log.warning("Cache da Decisions: falha ao gravar", exc_info=True)
 
 
 # Marcas de citação do LLM: 【…】 e a forma com caracteres privados (\ue200filecite\ue202turn0file5\ue201),
@@ -1127,100 +862,6 @@ _CITATION_MARK = re.compile(
 # Teto de chamadas simultâneas ao LLM no backend inteiro (todas as pesquisas, grafos e porteira somados):
 # várias pesquisas ao mesmo tempo não disparam centenas de chamadas de uma vez contra a OpenAI.
 _llm_slots = threading.BoundedSemaphore(LLM_MAX_CONCURRENT)
-
-# Cache em disco das respostas do LLM: a mesma pergunta (prompt, modelo, esforço, esquema) não é paga de novo.
-# Prompts alterados mudam a chave sozinhos. "refresh" ignora o que está guardado e grava a resposta nova.
-CacheMode = Literal["use", "refresh", "off"]
-
-
-def _llm_cache_key(payload: dict[str, Any]) -> str:
-    key_src = {k: v for k, v in payload.items() if k not in ("timeout", "app", "promptCacheKey")}
-    return hashlib.sha256(json.dumps(key_src, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
-
-
-def _web_documents(data: dict[str, Any]) -> dict[str, list[str]]:
-    """Conteúdo devolvido pela ferramenta, separado do texto escrito pelo modelo."""
-    documents: dict[str, list[str]] = {}
-    for item in (data.get("raw") or {}).get("output") or []:
-        if not isinstance(item, dict) or item.get("type") != "web_search_call" or item.get("status") != "completed":
-            continue
-        action = item.get("action") or {}
-        for source in [action, *(action.get("sources") or []), *(action.get("results") or []),
-                       *(item.get("results") or [])]:
-            if not isinstance(source, dict) or not str(source.get("url") or "").startswith("https://"):
-                continue
-            values = documents.setdefault(source["url"], [])
-            for key in ("text", "snippet", "content"):
-                excerpt = source.get(key)
-                if isinstance(excerpt, str) and excerpt and excerpt not in values:
-                    values.append(excerpt[:12000])
-    for ref in data.get("citations") or []:
-        if isinstance(ref, dict) and str(ref.get("url") or "").startswith("https://"):
-            documents.setdefault(ref["url"], [])
-    return documents
-
-
-def _cache_put(payload: dict[str, Any], data: dict[str, Any]) -> None:
-    val = {"content": data.get("content"), "model": data.get("model"),
-           "effort": ((data.get("request") or {}).get("reasoning") or {}).get("effort")}
-    if payload.get("tools") and (documents := _web_documents(data)):
-        val["webDocuments"] = documents
-    _json_cache_put(payload, val)
-
-
-def _json_cache_get(payload: dict[str, Any]) -> dict[str, Any] | None:
-    key = _llm_cache_key(payload)
-    oldest = time.time() - LLM_CACHE_TTL_DAYS * 86400
-    try:
-        con = _dcache()
-        row = con.execute("SELECT value FROM llm_cache WHERE key = ? AND ts >= ?", (key, oldest)).fetchone()
-        if row:
-            return json.loads(row[0])
-    except (sqlite3.Error, OSError, ValueError):
-        pass
-    return None
-
-
-def _json_cache_get_many(payloads: list[dict[str, Any]]) -> dict[int, dict[str, Any]]:
-    """Lê vários itens de `llm_cache` em uma única consulta SQLite por lote (até 500 parâmetros)."""
-    if not payloads:
-        return {}
-    keys = [_llm_cache_key(p) for p in payloads]
-    oldest = time.time() - LLM_CACHE_TTL_DAYS * 86400
-    by_key: dict[str, dict[str, Any]] = {}
-    try:
-        con = _dcache()
-        uniq = list(dict.fromkeys(keys))
-        for i in range(0, len(uniq), 500):
-            part = uniq[i:i + 500]
-            rows = con.execute(
-                f"SELECT key, value FROM llm_cache WHERE ts >= ? AND key IN ({','.join('?' * len(part))})",
-                [oldest, *part],
-            ).fetchall()
-            for k, v in rows:
-                by_key[k] = json.loads(v)
-    except (sqlite3.Error, OSError, ValueError):
-        return {}
-    return {idx: by_key[k] for idx, k in enumerate(keys) if k in by_key}
-
-
-def _json_cache_put(payload: dict[str, Any], val: dict[str, Any]) -> None:
-    _json_cache_put_many([(payload, val)])
-
-
-def _json_cache_put_many(entries: list[tuple[dict[str, Any], dict[str, Any]]]) -> None:
-    """Grava vários itens em `llm_cache` numa única transação `executemany`."""
-    if not entries:
-        return
-    now = time.time()
-    rows = [(_llm_cache_key(p), json.dumps(v, ensure_ascii=False), now) for p, v in entries]
-    try:
-        con = _dcache()
-        with _dcache_write_lock, con:
-            con.executemany("INSERT OR REPLACE INTO llm_cache (key, value, ts) VALUES (?, ?, ?)", rows)
-    except (sqlite3.Error, OSError):  # cache é só economia: falha ao gravar não afeta a resposta
-        log.warning("Cache do LLM: falha ao gravar", exc_info=True)
-
 
 HEDGE_BY_EFFORT: dict[str, float | None] = {
     "none": 25.0,
@@ -1248,7 +889,7 @@ def llm(
     response_schema: dict[str, Any] | None = None,
     trace: list[dict[str, Any]] | None = None,
     hedge_after: float | None = _DEFAULT_HEDGE,
-    cache: CacheMode = "use",
+    cache: ms_cache.CacheMode = "use",
     timeout: int = LLM_TIMEOUT,
     prompt_cache_key: str | None = None,
 ) -> str:
@@ -1286,10 +927,9 @@ def llm(
     if response_schema:
         payload["responseSchema"] = response_schema
         payload["responseSchemaName"] = "resposta"
-    cached = _json_cache_get(payload) if cache == "use" else None
+    cached = ms_cache.json_get(payload) if cache == "use" else None
     if cached is not None and cached.get("content"):
-        with _tel_lock:
-            _telemetry["llmCacheHits"] += 1
+        telemetria.soma(llmCacheHits=1)
         if trace is not None:
             trace.append({"requested": model, "model": cached.get("model") or model,
                           "effort": cached.get("effort") or effort, "downgraded": False,
@@ -1309,9 +949,7 @@ def llm(
         with _llm_slots:
             started.set()
             check_cancelled()
-            with _tel_lock:
-                _telemetry["llmCalls"] += 1
-                _telemetry["llmInFlight"] += 1
+            telemetria.soma(llmCalls=1, llmInFlight=1)
             try:
                 _record_attempt({**attempt, "status": "started"})
                 data = _check(
@@ -1322,10 +960,8 @@ def llm(
                 _record_attempt({**attempt, "status": "failed"})
                 raise
             finally:
-                with _tel_lock:
-                    _telemetry["llmInFlight"] -= 1
-                    _telemetry["llmLatenciesMs"].append(round((time.perf_counter() - t0) * 1000))
-        tokens = _usage(data)
+                telemetria.fim("llm", t0)
+        tokens = telemetria.tokens_pagos(data)
         actual_model = data.get("model") or (data.get("request") or {}).get("model") or model
         _record_attempt({**attempt, **tokens, "model": actual_model, "status": "paid"})
         if trace is not None:  # toda resposta paga entra, inclusive a cópia do hedging que perde a corrida
@@ -1345,10 +981,10 @@ def llm(
     check_cancelled()
     data = _hedged(call, effective_hedge, f"LLM ({model})", started=started)
     if web_documents is not None:
-        web_documents.update(_web_documents(data))
+        web_documents.update(ms_cache.web_documents(data))
     downgraded = bool((data.get("rateLimit") or {}).get("modelDowngraded"))
     if cache != "off" and data.get("content") and not downgraded:  # resposta rebaixada não fica guardada
-        _cache_put(payload, data)
+        ms_cache.llm_put(payload, data)
     return _clean(data.get("content") or "")
 
 

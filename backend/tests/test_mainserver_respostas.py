@@ -15,6 +15,7 @@ from app import config
 from app import mainserver as ms
 from app.thesaurus.corpus_stats import CorpusStats
 from tools.gravar_respostas import CONTRATO, RESPOSTAS, arquivo
+from app import mainserver_cache as ms_cache
 
 ENDPOINTS: dict[str, dict[str, Any]] = json.loads(CONTRATO.read_text(encoding="utf-8"))["endpoints"]
 
@@ -103,7 +104,7 @@ def test_a_resposta_gravada_passa_pelo_cliente(endpoint, monkeypatch, tmp_path):
     sess = _Sessao()
     monkeypatch.setattr(ms, "_session", sess)
     monkeypatch.chdir(tmp_path)
-    with ms.cache_decisions("off"):
+    with ms_cache.cache_decisions("off"):
         lido = LEITURAS[endpoint](sess)
     assert endpoint in sess.chamadas, f"{endpoint}: o cliente não chamou a rota"
     assert _nao_vazio(lido), f"{endpoint}: o cliente não leu nada da resposta gravada"

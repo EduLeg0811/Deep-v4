@@ -2,6 +2,8 @@
 import contextvars
 
 from app import mainserver as ms
+from app import mainserver_telemetria as telemetria
+from app import mainserver_cache as ms_cache
 
 
 def _fake(monkeypatch):
@@ -27,7 +29,7 @@ def _q(name: str, text: str) -> dict:
 
 def _in_mode(mode: str, fn):
     def run():
-        ms.cache_decisions(mode)
+        ms_cache.cache_decisions(mode)
         return fn()
     return contextvars.copy_context().run(run)
 
@@ -54,7 +56,7 @@ def test_tudo_do_cache_nao_chama_a_api_e_registra(monkeypatch):
     assert contextvars.copy_context().run(run) == [{"name": "x", "type": "score", "score": 1}]
     assert len(asked) == 1
     assert calls[0]["cached"] == 1 and calls[0]["tokens"]["paid"] == 0
-    assert ms.decisions_summary(calls)["cached"] == 1
+    assert telemetria.decisions_summary(calls)["cached"] == 1
 
 
 def test_entrada_diferente_nao_reaproveita(monkeypatch):
@@ -102,7 +104,7 @@ def test_porteira_com_cache_desligado_pergunta_de_novo(monkeypatch):
               [_q("o0", "x")])  # uma resposta já guardada
     modes: list[str] = []
     monkeypatch.setattr(speller, "check_with_glossary", lambda *a, **k: speller._pool.submit(
-        lambda: modes.append(ms._decisions_cache.get()) or {}).result())
+        lambda: modes.append(ms_cache.decisions_cache.get()) or {}).result())
     TestClient(app).post("/api/check-term", json={"term": "recin", "llmCache": False})
     TestClient(app).post("/api/check-term", json={"term": "recin"})
     assert modes == ["refresh", "use"]  # o modo chega à thread do pool da porteira
@@ -145,9 +147,9 @@ def test_modelo_novo_do_mainserver_invalida_as_respostas_guardadas(monkeypatch):
     ms.decide("termo", [_q("s0", "a")])  # a resposta antiga de «a» não vale mais
     ms.decide("termo", [_q("s0", "a")])  # e a nova fica guardada
     assert asked == ["a", "b", "a"]
-    ms._dcache_ready.clear()  # outro processo: o modelo visto vem do arquivo
-    ms._dmodel.clear()
-    assert ms._decisions_model() == "gpt-7"
+    ms_cache.ready.clear()  # outro processo: o modelo visto vem do arquivo
+    ms_cache.dmodel.clear()
+    assert ms_cache.decisions_model() == "gpt-7"
 
 
 def test_respostas_vencidas_sao_apagadas_e_o_relatorio_nao_conta_chamada_so_do_cache(monkeypatch):
@@ -155,11 +157,11 @@ def test_respostas_vencidas_sao_apagadas_e_o_relatorio_nao_conta_chamada_so_do_c
 
     _fake(monkeypatch)
     ms.decide("termo", [_q("s0", "a")])
-    con = ms._dcache()
+    con = ms_cache.connection()
     with con:
-        con.execute("UPDATE answers SET ts = ?", (_time.time() - (ms.LLM_CACHE_TTL_DAYS + 1) * 86400,))
-    ms._dcache_ready.clear()  # ao abrir de novo, o vencido sai
-    ms._dcache()
+        con.execute("UPDATE answers SET ts = ?", (_time.time() - (ms_cache.LLM_CACHE_TTL_DAYS + 1) * 86400,))
+    ms_cache.ready.clear()  # ao abrir de novo, o vencido sai
+    ms_cache.connection()
     assert con.execute("SELECT COUNT(*) FROM answers").fetchone()[0] == 0
     calls: list[dict] = []
 
@@ -169,7 +171,7 @@ def test_respostas_vencidas_sao_apagadas_e_o_relatorio_nao_conta_chamada_so_do_c
         ms.decide("termo", [_q("s0", "b")])  # só do cache
 
     contextvars.copy_context().run(run)
-    assert ms.decisions_summary(calls)["calls"] == 1 and ms.decisions_summary(calls)["cached"] == 1
+    assert telemetria.decisions_summary(calls)["calls"] == 1 and telemetria.decisions_summary(calls)["cached"] == 1
 
 
 def test_materiais_compartilhados_respeitam_cache_por_pergunta(monkeypatch):
@@ -202,13 +204,13 @@ def test_cache_aguarda_um_escritor_externo(monkeypatch):
 
     import pytest
 
-    ms._dcache()
+    ms_cache.connection()
     payload = {"messages": [{"role": "user", "content": "Teste de concorrência"}]}
-    holder = sqlite3.connect(ms._dcache_path())
+    holder = sqlite3.connect(ms_cache.dcache_path())
     try:
         holder.execute("BEGIN IMMEDIATE")
         with ThreadPoolExecutor(1) as pool:
-            queued = pool.submit(ms._json_cache_put, payload, {"content": "Gravado"})
+            queued = pool.submit(ms_cache.json_put, payload, {"content": "Gravado"})
             try:
                 with pytest.raises(TimeoutError):
                     queued.result(timeout=0.2)
@@ -217,7 +219,7 @@ def test_cache_aguarda_um_escritor_externo(monkeypatch):
             queued.result(timeout=2)
     finally:
         holder.close()
-    assert ms._json_cache_get(payload) == {"content": "Gravado"}
+    assert ms_cache.json_get(payload) == {"content": "Gravado"}
 
 
 def test_cache_off_nao_atualiza_modelo_nem_abre_sqlite(monkeypatch):
@@ -226,6 +228,6 @@ def test_cache_off_nao_atualiza_modelo_nem_abre_sqlite(monkeypatch):
         "model": "outro-modelo", "answers": [{"name": json["questions"][0]["name"], "type": "score", "score": 2}]
     })
     opened = []
-    monkeypatch.setattr(ms, "_dcache", lambda: opened.append(True))
+    monkeypatch.setattr(ms_cache, "connection", lambda: opened.append(True))
     answer = _in_mode("off", lambda: ms.decide("termo", [_q("s0", "teste")]))
     assert answer[0]["type"] == "score" and not opened

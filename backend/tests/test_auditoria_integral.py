@@ -6,6 +6,7 @@ import numpy as np
 
 from app import bloco, conferencia, corpus_context, mainserver as ms
 from app.bot import engine as bot_engine
+from app import mainserver_cache as ms_cache
 
 
 def _b64_vec(vals: list[float]) -> str:
@@ -13,13 +14,13 @@ def _b64_vec(vals: list[float]) -> str:
 
 
 def test_cache_decisions_bool_normalization_and_context_reset():
-    before = ms._decisions_cache.get()
-    with ms.cache_decisions(True):
-        assert ms._decisions_cache.get() == "use"
-    assert ms._decisions_cache.get() == before
-    with ms.cache_decisions(False):
-        assert ms._decisions_cache.get() == "refresh"
-    assert ms._decisions_cache.get() == before
+    before = ms_cache.decisions_cache.get()
+    with ms_cache.cache_decisions(True):
+        assert ms_cache.decisions_cache.get() == "use"
+    assert ms_cache.decisions_cache.get() == before
+    with ms_cache.cache_decisions(False):
+        assert ms_cache.decisions_cache.get() == "refresh"
+    assert ms_cache.decisions_cache.get() == before
 
 
 def test_vectors_maps_virtual_encyclopedia_ids(monkeypatch):
@@ -42,7 +43,7 @@ def test_vectors_maps_virtual_encyclopedia_ids(monkeypatch):
         return FakeResp()
 
     monkeypatch.setattr(ms._session, "post", fake_post)
-    with ms.cache_decisions("off"):
+    with ms_cache.cache_decisions("off"):
         out = ms.vectors([("ec_wv", 10), ("ec_authors", 20)], row_base="lexical")
 
     assert seen_payloads[0]["items"] == [

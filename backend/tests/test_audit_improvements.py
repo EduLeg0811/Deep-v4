@@ -8,6 +8,7 @@ import time
 from fastapi.testclient import TestClient
 
 from app import tematica, main, mainserver as ms, pipeline
+from app import mainserver_cache as ms_cache
 
 
 def _entry(text: str, layer: str = "nucleo", aspects: dict[str, float] | None = None, row: int = 1):
@@ -78,7 +79,7 @@ def test_mainserver_heuristica_hedging_e_semaforo_decisions():
         ms._session.post = slow_post  # type: ignore[method-assign]
         ms._decisions_slots = threading.BoundedSemaphore(2)
         ms.DECISIONS_MAX = 1
-        ms.cache_decisions("off")
+        ms_cache.cache_decisions("off")
         qs = [{"type": "score", "name": f"s{i}", "instructions": f"q{i}"} for i in range(6)]
         out = ms.decide("x", qs)
         assert len(out) == 6

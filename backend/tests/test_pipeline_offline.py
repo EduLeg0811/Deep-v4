@@ -9,6 +9,7 @@ import pytest
 
 from app import pipeline, run_side
 from app.thesaurus import service as th_service
+from app import mainserver_cache as ms_cache
 
 SOURCES = [{"indexId": "lo", "id": "lo", "label": "Lexico de Ortopensatas"},
            {"indexId": "dac", "id": "dac", "label": "Dicionario de Argumentos da Conscienciologia"}]
@@ -708,13 +709,13 @@ def test_refinar_respeita_o_cache_desligado_dos_ajustes(tmp_path, monkeypatch):
 
     class CacheMS(FakeMS):
         def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0):
-            modos.append(pipeline.ms._decisions_cache.get())
+            modos.append(ms_cache.decisions_cache.get())
             return super().occurrences(term, source_id, page_size, ordering, whole)
 
     job = _run(tmp_path, monkeypatch, CacheMS(), researchMode="corpus", searchType="lexical", llmCache=False)
     assert modos and set(modos) == {"refresh"}
     modos.clear()
-    pipeline.ms.cache_decisions("use")  # o modo que a pesquisa deixou não vale para a rota
+    ms_cache.cache_decisions("use")  # o modo que a pesquisa deixou não vale para a rota
     r = TestClient(app).post(f"/api/research/{job.id}/corpus-refine", json={"lexicalStem": True})
     assert r.status_code == 200, r.text
     assert modos and set(modos) == {"refresh"}

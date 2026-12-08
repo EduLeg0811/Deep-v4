@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 from app import tematica, funnel, mainserver as ms, prompts_common, sentido, steps, usage
+from app import mainserver_cache as ms_cache
 
 
 def test_etapa1_modulo_usage_desacoplado():
@@ -87,8 +88,8 @@ def test_etapa6_prefixo_invariante_no_canon_system_e_cache_sqlite(tmp_path, monk
     assert sys_canon[:cut] == sys_them[:cut]
 
     payload = {"model": "m", "systemPrompt": "s", "messages": [{"role": "user", "content": "u"}]}
-    ms._cache_put(payload, {"content": "guardada", "model": "m", "request": {"reasoning": {"effort": "low"}}})
-    assert ms._json_cache_get(payload) == {"content": "guardada", "model": "m", "effort": "low"}
+    ms_cache.llm_put(payload, {"content": "guardada", "model": "m", "request": {"reasoning": {"effort": "low"}}})
+    assert ms_cache.json_get(payload) == {"content": "guardada", "model": "m", "effort": "low"}
 
 
 def test_fase2_tag_aspects_cobra_apenas_elegiveis_sem_aspecto(monkeypatch):

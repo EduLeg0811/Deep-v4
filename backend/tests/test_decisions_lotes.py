@@ -3,6 +3,7 @@ resposta (antes, a falha de um lote levava a nota da obra inteira)."""
 import contextvars
 
 from app import mainserver as ms
+from app import mainserver_cache as ms_cache
 
 
 def _fake(monkeypatch, fails: dict[str, int]):
@@ -25,7 +26,7 @@ def _fake(monkeypatch, fails: dict[str, int]):
 
 def _ask(texts):
     def run():
-        ms.cache_decisions("off")
+        ms_cache.cache_decisions("off")
         return ms.decide("termo", [{"type": "score", "name": f"s{i}", "instructions": t, "levels": [{"label": str(n)} for n in range(5)]} for i, t in enumerate(texts)])
     return contextvars.copy_context().run(run)
 

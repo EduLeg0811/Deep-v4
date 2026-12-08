@@ -10,9 +10,11 @@ from collections import Counter
 from typing import Any
 
 from . import acepcao, corpus_integrity, evidence, mainserver as ms, schema
+from . import mainserver_telemetria as telemetria
 from .config import DEFAULTS, INVENTORY_MAX_SECONDS, INVENTORY_MAX_USD, LLM_TIMEOUT, role_model, usage_cost
 from .prompts_common import schema_obj
 from .textutil import norm, plain
+from . import mainserver_cache as ms_cache
 
 log = logging.getLogger("deepresearch.inventario")
 
@@ -181,7 +183,7 @@ def _extract(batch: list[dict], *, term: str, sense: str, tec: bool, settings: d
     model, effort = role_model(settings, "secoes")
     prompt = SYSTEM + (TEC_CRITERIA if tec else "")
     base = "\n\n".join(f"<trecho id=\"{rec['id']}\">\n{rec['text']}\n</trecho>" for rec in batch)
-    cache_mode: ms.CacheMode = ("off" if not settings.get("llmCache", True)
+    cache_mode: ms_cache.CacheMode = ("off" if not settings.get("llmCache", True)
                                 else "refresh" if force_refresh else "use")
     raw = ms.llm(prompt, f"Entrada: {term}\nAcepção: {sense}\n\n{base}", model=model, effort=effort,
                  response_schema=_response_schema(tec), max_output_tokens=OUTPUT_TOKENS, verbosity="low",
@@ -378,7 +380,7 @@ def advance(
         inv["state"] = "parcial"
     finally:
         ms._decisions_log.set(prev_decisions)
-    dec_usage = ms.decisions_usage(decisions)
+    dec_usage = telemetria.decisions_usage(decisions)
     dec_cost = usage_cost(ms.DECISIONS_MODEL, dec_usage) if dec_usage.get("calls") else 0.0
     llm_cost = sum(usage_cost(row["model"], row) for row in attempts
                    if row["status"] == "paid" and row.get("model"))

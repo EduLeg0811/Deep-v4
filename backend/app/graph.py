@@ -111,6 +111,7 @@ from .graph_multi import (
 from .rerank import NOISE_FILTER_OFF, TERM_MIN, Warnings, concept_terms, keep_relevant, parallel, relevant_terms, sense_input
 from .synonyms import find_synonyms
 from .textutil import contains_term, norm, plain, term_regexes
+from . import mainserver_cache as ms_cache
 
 log = logging.getLogger("deepresearch.graph")
 
@@ -164,7 +165,7 @@ def build_graph(snapshot: dict[str, Any], progress=lambda msg: None,
     st = snapshot.get("settings") or {}
     res = snapshot.get("result") or {}
     model, effort = role_model(st, "grafo")
-    ms.cache_decisions("use" if st.get("llmCache", True) else "refresh")  # o Ajuste da pesquisa, também na Decisions
+    ms_cache.cache_decisions("use" if st.get("llmCache", True) else "refresh")  # o Ajuste da pesquisa, também na Decisions
     sources = st.get("sources") or []
     root_key = inflection_key(norm(term))
 

@@ -13,6 +13,7 @@ from app import (
     usage,
 )
 from app.config import DEFAULTS
+from app import mainserver_cache as ms_cache
 
 
 def test_prompts_version_unificada_e_inclui_submodulos():
@@ -76,7 +77,7 @@ def test_list_history_expoe_interrupted_para_checkpoints_recuperaveis(tmp_path: 
 def test_semantic_overview_cache_e_calibracao_empirica(tmp_path: Path, monkeypatch):
     assert config.DECISIONS_MAX_CONCURRENT == 12
 
-    monkeypatch.setattr(ms, "LLM_CACHE_DIR", tmp_path)
+    monkeypatch.setattr(ms_cache, "LLM_CACHE_DIR", tmp_path)
     calls = {"n": 0}
 
     class FakeRes:
@@ -90,11 +91,11 @@ def test_semantic_overview_cache_e_calibracao_empirica(tmp_path: Path, monkeypat
         return FakeRes()
 
     monkeypatch.setattr(ms._session, "post", fake_post)
-    ms.cache_decisions("refresh")
+    ms_cache.cache_decisions("refresh")
     first = ms.semantic_overview("reurbex", 10, 0.45, True, "m", "low", ["ec"], True)
     assert calls["n"] == 1
 
-    ms.cache_decisions("use")
+    ms_cache.cache_decisions("use")
     second = ms.semantic_overview("reurbex", 10, 0.45, True, "m", "low", ["ec"], True)
     assert calls["n"] == 1  # veio determinístico do cache local sem nova chamada RAG
     assert second == first

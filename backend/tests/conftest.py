@@ -28,9 +28,9 @@ def mainserver():
 @pytest.fixture(autouse=True)
 def isolated_llm_cache(monkeypatch, tmp_path):
     """Cada teste tem o seu cache do LLM: respostas simuladas não vazam para outros testes nem para o app."""
-    from app import mainserver
+    from app import mainserver_cache as ms_cache
 
-    monkeypatch.setattr(mainserver, "LLM_CACHE_DIR", tmp_path / "llm-cache")
+    monkeypatch.setattr(ms_cache, "LLM_CACHE_DIR", tmp_path / "llm-cache")
 
 
 @pytest.fixture(autouse=True)

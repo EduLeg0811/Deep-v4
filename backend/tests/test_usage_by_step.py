@@ -2,6 +2,7 @@
 import pytest
 
 from app import mainserver as ms
+from app import mainserver_telemetria as telemetria
 from app.config import usage_cost
 from app.research import StepTrace
 from app.usage import llm_summary, add_graph_usage
@@ -42,7 +43,7 @@ def test_usage_cost_uses_cache_prices():
 def test_decisions_enter_the_cost():
     calls = [{"n": 10, "ms": 900, "openaiMs": 800, "tokens": {"paid": 2, "inputTokens": 1_000_000, "cachedTokens": 0,
                                                               "cacheWriteTokens": 0}}]
-    s = llm_summary([{**_call(), "step": "dossie"}], {"model": "gpt-6-luna"}, ms.decisions_usage(calls))
+    s = llm_summary([{**_call(), "step": "dossie"}], {"model": "gpt-6-luna"}, telemetria.decisions_usage(calls))
     assert s["byStep"]["decisoes"]["calls"] == 2  # a cópia do hedging também foi paga
     assert s["byStep"]["decisoes"]["cost"] == pytest.approx(0.10)  # US$ 0,10 por 1M de entrada; saída não é cobrada
     assert s["calls"] == 1  # «Chamadas à IA» segue contando o LLM

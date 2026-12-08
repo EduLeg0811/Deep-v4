@@ -5,6 +5,7 @@ import contextvars
 import numpy as np
 
 from app import mainserver as ms
+from app import mainserver_cache as ms_cache
 
 
 def _vec(*xs: float) -> np.ndarray:
@@ -33,7 +34,7 @@ def _fake(monkeypatch):
 
 def _in_mode(mode: str, fn):
     def run():
-        ms.cache_decisions(mode)
+        ms_cache.cache_decisions(mode)
         return fn()
     return contextvars.copy_context().run(run)
 

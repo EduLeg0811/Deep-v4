@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import AfterValidator, BaseModel, Field, create_model
 
-from . import __version__, mainserver as ms
+from . import __version__, mainserver as ms, mainserver_cache as ms_cache, mainserver_telemetria as telemetria
 from . import pipeline, schema, speller
 from .casing import normalize_term
 from .config import (AI_ROLES, BOT_ENABLED, TEC_ENABLED, DEFAULTS, PAPEIS, TABS_PADRAO, EFFORTS, MAINSERVER_URL, MAX_QUERY_LENGTH,
@@ -267,7 +267,7 @@ def health() -> dict[str, Any]:
         "ok": True,
         "version": __version__,
         "mainServer": {"url": MAINSERVER_URL, "ok": ok, **upstream},
-        "runtime": {"pipeline": pipeline.runtime_snapshot(), "mainserver": ms.telemetry_snapshot()},
+        "runtime": {"pipeline": pipeline.runtime_snapshot(), "mainserver": telemetria.snapshot()},
     }
 
 
@@ -285,7 +285,7 @@ def metrics() -> dict[str, Any]:
     return {
         "ok": True,
         "pipeline": pipeline.runtime_snapshot(),
-        "mainserver": ms.telemetry_snapshot(),
+        "mainserver": telemetria.snapshot(),
     }
 
 
@@ -334,7 +334,7 @@ class CheckTermRequest(BaseModel):
 
 def _decisions_cache(on: bool):
     """O Ajuste «Respostas em cache» também nas perguntas à Decisions deste pedido (fora de uma pesquisa)."""
-    return ms.cache_decisions("use" if on else "refresh")
+    return ms_cache.cache_decisions("use" if on else "refresh")
 
 
 @app.post("/api/check-term")

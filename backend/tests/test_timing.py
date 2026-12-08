@@ -4,7 +4,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from app import mainserver as ms
+from app import mainserver_telemetria as telemetria
 from app import pipeline
+from app import mainserver_cache as ms_cache
 
 
 def test_etapa_recolhida_depois_mede_o_fim_do_trabalho():
@@ -40,7 +42,7 @@ def test_decisions_registra_espera_nas_threads_da_pesquisa(monkeypatch):
 
     def research_thread():
         ms.track_decisions(calls)
-        ms.cache_decisions("off")  # as perguntas são iguais (só o nome muda): o cache responderia a 2ª chamada
+        ms_cache.cache_decisions("off")  # as perguntas são iguais (só o nome muda): o cache responderia a 2ª chamada
         with ms.ContextPool(max_workers=2) as ex:  # as threads da pesquisa herdam o registro
             ex.submit(ms.decide, "termo", [{"type": "predicate", "name": "s0"}]).result()
             ex.submit(ms.decide, "termo", [{"type": "predicate", "name": f"s{i}"} for i in range(250)]).result()
@@ -52,7 +54,7 @@ def test_decisions_registra_espera_nas_threads_da_pesquisa(monkeypatch):
     ms.decide("termo", [{"type": "predicate", "name": "s0"}])  # fora da pesquisa: não registra
     assert [c["n"] for c in calls] == [1, 250]
     assert all(c["ms"] >= 40 and c["openaiMs"] == 20 for c in calls)
-    summary = ms.decisions_summary(calls)
+    summary = telemetria.decisions_summary(calls)
     assert summary["calls"] == 2 and summary["slow"] == 0 and summary["maxMs"] >= 40
 
 

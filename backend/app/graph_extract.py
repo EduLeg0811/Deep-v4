@@ -9,6 +9,7 @@ from collections import Counter
 from typing import Any
 
 from . import mainserver as ms
+from . import mainserver_telemetria as telemetria
 from .associations import MIN_DF, WORD, inflection_key, sentence_snippet, score_candidate
 from .encyclopedia import ec_index
 from .textutil import contains_term, norm, plain, term_regexes
@@ -322,8 +323,8 @@ def metered(fn):
         out = contextvars.copy_context().run(run)
         if isinstance(out, dict):
             before = (kwargs.get("prepared") or {}).get("usage") or {}
-            decisions = ms.snapshot_decisions(decisions)
-            dec = ms.decisions_usage(decisions)
+            decisions = telemetria.snapshot_decisions(decisions)
+            dec = telemetria.decisions_usage(decisions)
             for k, v in (before.get("decisions") or {}).items():
                 dec[k] = dec.get(k, 0) + int(v or 0)
             from .usage import attempt_ids

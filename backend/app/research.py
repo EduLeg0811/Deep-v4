@@ -18,6 +18,7 @@ from . import bases, cards as cards_mod, compreensao, durations, glossary, inter
 from .prompts_cards import MODULE_ORDER
 from .puladas import puladas
 from . import mainserver as ms
+from . import mainserver_telemetria as telemetria
 from .citations import CitationBank
 from .compound import reading as compound_reading
 from .config import DEFAULTS, role_model
@@ -37,6 +38,7 @@ from .speller import split_concepts
 from .steps import cache_mode, lexical_query, multi_query, or_forms
 from .usage import llm_summary
 from .textutil import is_boolean, is_inflection, norm, term_regexes
+from . import mainserver_cache as ms_cache
 
 if TYPE_CHECKING:
     from .pipeline import Job
@@ -267,7 +269,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         decisions: list[dict[str, Any]] = []
         ms.track_decisions(decisions)
         ms.sink_llm(self.trace)
-        ms.cache_decisions(cache_mode(self.st))
+        ms_cache.cache_decisions(cache_mode(self.st))
         ms.set_cancel_check(job.check)
         self.pool = job.pool = ms.ContextPool(max_workers=workers, thread_name_prefix=f"{prefix}-{job.id[-6:]}")
         return decisions
@@ -322,8 +324,8 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
                 pass
         if self.reading:  # quantos trechos o funil avaliou e quantos cada card leu
             self.r["reading"] = self.reading
-        decisions = ms.snapshot_decisions(decisions)
-        self.r["llm"] = llm_summary(self.trace, self.st, ms.decisions_usage(decisions), attempts=decisions)
+        decisions = telemetria.snapshot_decisions(decisions)
+        self.r["llm"] = llm_summary(self.trace, self.st, telemetria.decisions_usage(decisions), attempts=decisions)
         if provenance := self.r.get("provenance"):
             usage = self.r["llm"]
             provenance.update(models=usage["models"], stepModels=usage["stepModels"],
@@ -342,7 +344,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
                     self.r["firstUsefulMs"] = round(1000 * (time.perf_counter() - job.started_clock))
                     break
         if decisions:  # espera das chamadas à Decisions: mede as travadas no Relatório
-            self.r["decisions"] = {**ms.decisions_summary(decisions), "byStage": ms.decisions_by_stage(decisions)}
+            self.r["decisions"] = {**telemetria.decisions_summary(decisions), "byStage": telemetria.decisions_by_stage(decisions)}
         # citações retiradas: número inexistente e trecho que não sustenta a frase
         self.r["citationStats"] = {**self.bank.stats, "supportChecked": self.bank.check_support}
         job.check()
@@ -365,8 +367,8 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.collect_showcase()
         self.ctx_future.result()
         self.pool.shutdown(wait=False)
-        records = ms.snapshot_decisions(decisions)
-        self.r["llm"] = llm_summary(self.trace, self.st, ms.decisions_usage(records), attempts=records)
+        records = telemetria.snapshot_decisions(decisions)
+        self.r["llm"] = llm_summary(self.trace, self.st, telemetria.decisions_usage(records), attempts=records)
         self.r["warnings"] = self.warnings.list()
         self.job.check()
 

@@ -15,6 +15,7 @@ from app.run_focus import REVIEW_SYSTEM, render_focus
 from app.relation_helpers import question_queries, relacao_verificada
 from app.tabelas import comparison_tables
 from app.textutil import norm, plain
+from app import mainserver_cache as ms_cache
 
 FIXTURES = Path(__file__).parent / "fixtures" / "editorial"
 STRESS = "consciencia-distincao-explicita"
@@ -61,7 +62,7 @@ class Replay:
         answers = self.data["decisoes"]
         results = []
         for question in questions:
-            key = ms._decision_key(input_text, question, RECORDED_DECISIONS_MODEL)
+            key = ms_cache.decision_key(input_text, question, RECORDED_DECISIONS_MODEL)
             if key not in answers:
                 pytest.fail(f"Decisão sem gravação na etapa {ms._decision_stage.get()}: "
                             f"{question['instructions'][:180]}")

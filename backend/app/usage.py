@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from . import mainserver as ms
+from . import mainserver_telemetria as telemetria
 from .config import LLM_TIMEOUT, usage_cost
 
 # O registro dos prompts: cada família tem uma versão (o hash dos seus módulos), gravada em cada pesquisa
@@ -181,7 +182,7 @@ def add_step_usage(llm: dict[str, Any], step: str, trace: list[dict[str, Any]],
     """Soma ao resumo da pesquisa o que um passo feito depois dela gastou (a produção sob demanda dos blocos): o LLM e
     a Decisions numa etapa só, que acumula a cada vez."""
     trace = list(trace)
-    decisions = ms.snapshot_decisions(decisions or [])
+    decisions = telemetria.snapshot_decisions(decisions or [])
     llm["attemptIds"] = sorted(set(llm.get("attemptIds") or []) | set(attempt_ids(trace, decisions)))
     by_step = llm.setdefault("byStep", {})
     row = by_step.setdefault(step, {"calls": 0, "cachedCalls": 0, **dict.fromkeys(USAGE_KEYS, 0), "cost": 0.0})
@@ -189,7 +190,7 @@ def add_step_usage(llm: dict[str, Any], step: str, trace: list[dict[str, Any]],
         for k in ("calls", "cachedCalls", *USAGE_KEYS):
             row[k] = int(row.get(k) or 0) + int(r.get(k) or 0)
         row["cost"] = float(row.get("cost") or 0) + float(r["cost"])
-    dec = ms.decisions_usage(decisions or [])
+    dec = telemetria.decisions_usage(decisions or [])
     if dec.get("calls"):
         row["calls"] += dec["calls"]
         for k in ("inputTokens", "cachedTokens", "cacheWriteTokens"):

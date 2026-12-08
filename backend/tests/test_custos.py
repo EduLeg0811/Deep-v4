@@ -6,6 +6,7 @@ import pytest
 from app import mainserver as ms
 from app.config import usage_cost
 from app.usage import llm_summary, add_step_usage
+from app import mainserver_cache as ms_cache, mainserver_telemetria as telemetria
 
 
 def test_preco_por_chamada_com_ferramentas_cache_de_12h_e_contexto_longo():
@@ -25,7 +26,7 @@ def test_uso_conta_as_buscas_da_resposta():
         "raw": {"output": [{"type": "web_search_call", "action": {"type": "search"}},
                            {"type": "web_search_call", "action": {"type": "open_page"}},
                            {"type": "web_search_call"}, {"type": "file_search_call"}, {"type": "message"}]}}
-    u = ms._usage(data)
+    u = telemetria.tokens_pagos(data)
     assert u["webSearches"] == 2 and u["fileSearches"] == 1 and u["cacheWrite12hTokens"] == 4
 
 
@@ -46,8 +47,8 @@ def test_conta_propria_entra_na_da_pesquisa():
 def test_chamada_com_ferramenta_nao_tem_copia(monkeypatch):
     seen = []
     monkeypatch.setattr(ms, "_hedged", lambda call, after, *a, **k: seen.append(after) or {"content": "ok"})
-    monkeypatch.setattr(ms, "_json_cache_get", lambda p: None)
-    monkeypatch.setattr(ms, "_cache_put", lambda p, d: None)
+    monkeypatch.setattr(ms_cache, "json_get", lambda p: None)
+    monkeypatch.setattr(ms_cache, "llm_put", lambda p, d: None)
     ms.llm("s", "u", model="gpt-6.1-terra", tools=[{"type": "web_search"}])
     ms.llm("s", "u", model="gpt-6.1-terra")
     assert seen == [None, ms.HEDGE_LLM_AFTER]
