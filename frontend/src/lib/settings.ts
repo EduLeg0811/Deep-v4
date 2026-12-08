@@ -65,10 +65,73 @@ export const CORPUS_SETTINGS: Settings = {
   showcaseMode: "independent",
 };
 
-const DEFAULTS_REVISION = "2026-11-13";
+/** A versão do formato dos Ajustes salvos fica em `dr.settings.v`. Cada passo de `FORMAT_STEPS` leva os Ajustes de uma
+ * versão à seguinte e roda uma vez só; um passo novo entra no fim da lista. */
+const FORMAT_KEY = "dr.settings.v";
 
-/** Migrações únicas dos ajustes salvos; devolve true se alguma foi aplicada. */
-function migrateStored(stored: Partial<Settings>): boolean {
+type Stored = Partial<Settings> & Record<string, unknown>;
+
+const FORMAT_STEPS: ((stored: Stored) => void)[] = [
+  // 1: os padrões que mudaram até 07/12 passam a valer sobre o valor salvo antes deles
+  (stored) => {
+    delete stored.ordering;  // "Explicativos" (nota da IA)
+    delete stored.viewMode;  // "Linhas"
+    // as abas que saíram deixam a lista; as Relações Interdisciplinares voltam ao padrão (desligadas, esforço médio)
+    if (Array.isArray(stored.tabs)) stored.tabs = stored.tabs.filter((t) => (ALL_TABS as string[]).includes(t));
+    delete stored.interdisciplinar;
+    delete stored.interEffort;
+    // Blocos de compreensão desligados ("nenhum") para quem tinha o padrão anterior ([])
+    if (Array.isArray(stored.cardsBlocos) && stored.cardsBlocos.length === 0) delete stored.cardsBlocos;
+    // similaridade 0,40, tabelas desligadas, vitrines no padrão
+    if (stored.semanticMinScore === 0.45 || stored.semanticMinScore === 0.38) delete stored.semanticMinScore;
+    if (stored.comparisonTables === true) delete stored.comparisonTables;
+    if (stored.showcaseMode === "canon") delete stored.showcaseMode;
+    // Desambiguação, Relação, Tabelas e Foco no modelo de raciocínio, esforço médio
+    delete stored.reasoningModel;
+    delete stored.dossieEffort;
+    // a base da relação (60 trechos, com a definição de cada conceito)
+    delete stored.aiRelation;
+    delete stored.aiRelationDef;
+    // as bases canônica e de entrada (ADR 0001) e o corte
+    delete stored.aiPool;
+    delete stored.aiTotal;
+    delete stored.aiCanon;
+    delete stored.aiCanonCut;
+    delete stored.searchType;  // a pesquisa híbrida
+    delete stored.graphInReport;
+    delete stored.allMax;
+  },
+];
+
+/** As marcas de uma migração por vez que a versão do formato substitui: quem tem todas já está na versão 1. */
+const LEGACY_MARKS = ["dr.migr.explain", "dr.migr.viewlines", "dr.migr.blocos16", "dr.migr.blocos_off",
+  "dr.migr.defaults_20261205", "dr.migr.terra", "dr.migr.relacao", "dr.migr.bases", "dr.migr.hybrid", "dr.migr.cut2"];
+const LEGACY_REVISION = ["dr.defaults.rev", "2026-11-13"] as const;
+
+function storedFormat(): number {
+  const v = Number(localStorage.getItem(FORMAT_KEY));
+  if (Number.isInteger(v) && v > 0) return v;
+  const legacy = LEGACY_MARKS.every((k) => localStorage.getItem(k) === "1")
+    && localStorage.getItem(LEGACY_REVISION[0]) === LEGACY_REVISION[1];
+  return legacy ? 1 : 0;
+}
+
+/** Leva os Ajustes salvos à versão atual do formato; devolve true se algo mudou. */
+function migrateStored(stored: Stored): boolean {
+  let changed = normalizeStored(stored);
+  const from = storedFormat();
+  for (const step of FORMAT_STEPS.slice(from)) step(stored);
+  if (from < FORMAT_STEPS.length) changed = true;
+  if (localStorage.getItem(FORMAT_KEY) !== String(FORMAT_STEPS.length)) {
+    localStorage.setItem(FORMAT_KEY, String(FORMAT_STEPS.length));
+    for (const k of [...LEGACY_MARKS, LEGACY_REVISION[0]]) localStorage.removeItem(k);
+  }
+  return changed;
+}
+
+/** Correções que valem em qualquer versão do formato (nomes antigos, ajustes que saíram); devolve true se alguma
+ * foi aplicada. */
+function normalizeStored(stored: Partial<Settings>): boolean {
   let changed = false;
   // 1.6.003: os ids de aba e o card Síntese ganharam o nome de hoje (antes da filtragem das abas que saíram, abaixo)
   const renamed = (xs: unknown[], map: Record<string, string>) => xs.map((x) => (typeof x === "string" && map[x]) || x);
@@ -95,18 +158,6 @@ function migrateStored(stored: Partial<Settings>): boolean {
     stored.porteiraMode = "variantes";
     changed = true;
   }
-  // "Explicativos" (nota da IA) virou o padrão: ajustes salvos antes dele passam a usá-lo uma vez
-  if (localStorage.getItem("dr.migr.explain") !== "1") {
-    delete stored.ordering;
-    localStorage.setItem("dr.migr.explain", "1");
-    changed = true;
-  }
-  // exibição dos resultados: o padrão passou a ser "Linhas" (valor salvo antes disso é descartado uma vez)
-  if (localStorage.getItem("dr.migr.viewlines") !== "1") {
-    delete stored.viewMode;
-    localStorage.setItem("dr.migr.viewlines", "1");
-    changed = true;
-  }
   // 30/10, 03/11, 04/11 e 11/11: ajustes retirados do menu e do contrato (substituídos por decisões unificadas da arquitetura);
   // o valor salvo é apagado
   for (const k of ["compSplit", "effortFloor", "compDedupe", "glossaryVersion", "hybridDedupe", "lexicalMinChars", "defFirst",
@@ -129,81 +180,9 @@ function migrateStored(stored: Partial<Settings>): boolean {
       changed = true;
     }
   }
-  // 1.6.000: as abas que saíram deixam a lista; as Relações Interdisciplinares voltam ao padrão (desligadas, esforço
-  // médio), uma vez
-  if (localStorage.getItem("dr.migr.blocos16") !== "1") {
-    if (Array.isArray(stored.tabs)) stored.tabs = stored.tabs.filter((t) => (ALL_TABS as string[]).includes(t));
-    delete stored.interdisciplinar;
-    delete stored.interEffort;
-    localStorage.setItem("dr.migr.blocos16", "1");
-    changed = true;
-  }
-  // Blocos de compreensão passam a vir desligados por padrão ("nenhum"), uma vez para quem tinha o padrão anterior ([])
-  if (localStorage.getItem("dr.migr.blocos_off") !== "1") {
-    if (Array.isArray(stored.cardsBlocos) && stored.cardsBlocos.length === 0) {
-      delete stored.cardsBlocos;
-    }
-    localStorage.setItem("dr.migr.blocos_off", "1");
-    changed = true;
-  }
-  // Novos defaults unificados (05/12): similaridade 0.40, conferência/tabelas desligadas. As vitrines voltaram a
-  // "canon" no padrão em 06/12; apagar o "canon" gravado só faz o usuário seguir o padrão
-  if (localStorage.getItem("dr.migr.defaults_20261205") !== "1") {
-    if (stored.semanticMinScore === 0.45 || stored.semanticMinScore === 0.38) delete stored.semanticMinScore;
-    if (stored.comparisonTables === true) delete stored.comparisonTables;
-    if (stored.showcaseMode === "canon") delete stored.showcaseMode;
-    localStorage.setItem("dr.migr.defaults_20261205", "1");
-    changed = true;
-  }
   // 08/11 (1.4.187): a opção «o mesmo» (raciocínio = "") saiu do menu; quem a escolheu fica com o modelo das seções
   if (stored.reasoningModel === "") {
     stored.reasoningModel = stored.model ?? DEFAULT_SETTINGS.model;
-    changed = true;
-  }
-  // 02/11: Desambiguação, Relação, Tabelas e Foco passam ao modelo de raciocínio, esforço médio (indicação da OpenAI para
-  // escrita a partir do material dado, pela metade do preço do sol); uma vez, sem rever os demais padrões
-  if (localStorage.getItem("dr.migr.terra") !== "1") {
-    delete stored.reasoningModel;
-    delete stored.dossieEffort;
-    localStorage.setItem("dr.migr.terra", "1");
-    changed = true;
-  }
-  // 04/11: a base da relação passou a 60 trechos e ganhou a definição de cada conceito (1.4.116); o valor salvo antes
-  // (30) não deixava o novo padrão chegar. Uma vez, sem rever os demais padrões
-  if (localStorage.getItem("dr.migr.relacao") !== "1") {
-    delete (stored as Record<string, unknown>).aiRelation;
-    delete (stored as Record<string, unknown>).aiRelationDef;
-    localStorage.setItem("dr.migr.relacao", "1");
-    changed = true;
-  }
-  // 08/11 (1.4.194, ADR 0001): a base canônica virou a única fonte dos cards; a base de entrada e a canônica ganharam
-  // folga (2.000 por obra, 15.000 somadas, 800 na canônica) e o corte volta a 3. Uma vez, sem rever os demais padrões
-  if (localStorage.getItem("dr.migr.bases") !== "1") {
-    delete stored.aiPool;
-    delete stored.aiTotal;
-    delete stored.aiCanon;
-    delete stored.aiCanonCut;
-    localStorage.setItem("dr.migr.bases", "1");
-    changed = true;
-  }
-  // 10/11 (1.4.219): a pesquisa híbrida virou o padrão (a Busca semântica sempre traz os trechos dela); o tipo salvo
-  // antes dá lugar a ela uma vez
-  if (localStorage.getItem("dr.migr.hybrid") !== "1") {
-    delete stored.searchType;
-    localStorage.setItem("dr.migr.hybrid", "1");
-    changed = true;
-  }
-  if (localStorage.getItem("dr.migr.cut2") !== "1") {
-    if (stored.aiCanonCut === 3) {
-      delete stored.aiCanonCut;
-      changed = true;
-    }
-    localStorage.setItem("dr.migr.cut2", "1");
-  }
-  if (localStorage.getItem("dr.defaults.rev") !== DEFAULTS_REVISION) {
-    delete (stored as Record<string, unknown>).graphInReport; // ajuste antigo (grafo no Word), substituído por graphPrefetch
-    delete (stored as Record<string, unknown>).allMax;
-    localStorage.setItem("dr.defaults.rev", DEFAULTS_REVISION);
     changed = true;
   }
   return changed;

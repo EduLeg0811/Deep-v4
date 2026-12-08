@@ -39,28 +39,47 @@ describe("ajustes guardados", () => {
     expect(loadSettings().tabs).toEqual(["terminologia"]);
   });
 
-  it("sem nada salvo: os padrões, e as migrações ficam marcadas como feitas", () => {
+  it("sem nada salvo: os padrões, e o formato fica na versão atual", () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
     expect(DEFAULT_SETTINGS.sources).toEqual(["ec_wv", "lo", "dac"]);
     expect(DEFAULT_SETTINGS.encMode).toBe("wv");
     expect(DEFAULT_SETTINGS.glossaryMode).toBe("canonical");
-    expect(store.get("dr.migr.explain")).toBe("1");
-    expect(store.get("dr.defaults.rev")).toBeTruthy();
+    expect(Number(store.get("dr.settings.v"))).toBeGreaterThanOrEqual(1);
+    expect([...store.keys()].filter((k) => k.startsWith("dr.migr.") || k === "dr.defaults.rev")).toEqual([]);
   });
 
-  it("a revisão dos padrões preserva preferências e remove ajustes obsoletos", () => {
-    loadSettings();
-    store.set("dr.defaults.rev", "anterior");
+  it("formato anterior: os passos da versão rodam uma vez e preservam o que não tocam", () => {
     store.set("dr.typo", JSON.stringify({ fontScale: 1.2, lineHeight: 1.7 }));
-    store.set("dr.settings", JSON.stringify({ aiCanon: 80, sources: ["ec"], lexicalPerSource: 25, compSplit: true }));
-    const s = loadSettings();
-    expect(s.aiCanon).toBe(80);
+    store.set("dr.settings", JSON.stringify({ aiCanon: 80, sources: ["ec"], lexicalPerSource: 25, compSplit: true,
+      graphInReport: true, viewMode: "cards" }));
+    const s = loadSettings() as unknown as Record<string, unknown>;
+    expect(s.aiCanon).toBe(DEFAULT_SETTINGS.aiCanon);  // passo 1: as bases voltam ao padrão
+    expect(s.viewMode).toBe(DEFAULT_SETTINGS.viewMode);
     expect(s.sources).toEqual(["ec"]);
     expect(s.encMode).toBe("all");
     expect(s.lexicalPerSource).toBe(25);
-    expect("compSplit" in s).toBe(false);
-    expect(saved().aiCanon).toBe(80);
+    for (const k of ["compSplit", "graphInReport"]) expect(k in s).toBe(false);
     expect(JSON.parse(store.get("dr.typo")!)).toMatchObject({ fontScale: 1.2, lineHeight: 1.7 });
+    store.set("dr.settings", JSON.stringify({ aiCanon: 80 }));
+    expect(loadSettings().aiCanon).toBe(80);  // na versão atual, o valor salvo vale
+  });
+
+  it("as marcas antigas, todas presentes, contam como a versão 1 e saem", () => {
+    for (const k of ["explain", "viewlines", "blocos16", "blocos_off", "defaults_20261205", "terra", "relacao", "bases",
+      "hybrid", "cut2"]) store.set(`dr.migr.${k}`, "1");
+    store.set("dr.defaults.rev", "2026-11-13");
+    store.set("dr.settings", JSON.stringify({ aiCanon: 120, reasoningModel: "gpt-6.1-sol" }));
+    const s = loadSettings();
+    expect([s.aiCanon, s.reasoningModel]).toEqual([120, "gpt-6.1-sol"]);
+    expect(store.get("dr.settings.v")).toBe("1");
+    expect([...store.keys()].filter((k) => k.startsWith("dr.migr.") || k === "dr.defaults.rev")).toEqual([]);
+  });
+
+  it("marcas antigas pela metade: os passos rodam", () => {
+    store.set("dr.migr.explain", "1");
+    store.set("dr.settings", JSON.stringify({ aiCanon: 120 }));
+    expect(loadSettings().aiCanon).toBe(DEFAULT_SETTINGS.aiCanon);
+    expect(store.has("dr.migr.explain")).toBe(false);
   });
 
   it("já migrado: o valor salvo vale e nada é regravado", () => {
@@ -112,11 +131,9 @@ describe("modelos e esforços", () => {
   };
 
   it("a Desambiguação passa ao terra uma vez, sobre o valor salvo", () => {
-    loadSettings();
-    localStorage.removeItem("dr.migr.terra");
-    store.set("dr.settings", JSON.stringify({ reasoningModel: "gpt-6.1-sol", dossieEffort: "high", aiCanon: 120 }));
+    store.set("dr.settings", JSON.stringify({ reasoningModel: "gpt-6.1-sol", dossieEffort: "high", lexicalPerSource: 25 }));
     const s = loadSettings();
-    expect([s.reasoningModel, s.dossieEffort, s.aiCanon]).toEqual(["gpt-6.1-terra", "medium", 120]);
+    expect([s.reasoningModel, s.dossieEffort, s.lexicalPerSource]).toEqual(["gpt-6.1-terra", "medium", 25]);
     store.set("dr.settings", JSON.stringify({ reasoningModel: "gpt-6.1-sol" }));
     expect(loadSettings().reasoningModel).toBe("gpt-6.1-sol"); // depois disso, a escolha do usuário vale
     store.set("dr.settings", JSON.stringify({ model: "gpt-6-luna", reasoningModel: "" }));
@@ -156,8 +173,8 @@ describe("modelos e esforços", () => {
     expect(DEFAULT_SETTINGS.interWebSearch).toBe(true);
     expect(AI_ROLES.some((r) => r.id === "web")).toBe(true);
     expect(DEFAULT_SETTINGS.aiCanonCut).toBe(2);
-    // Migração única dr.migr.cut2: 3 legado vira 2, valor customizado fica
-    store.delete("dr.migr.cut2");
+    // formato anterior: o corte 3 salvo volta ao padrão 2; depois, o valor salvo fica
+    store.set("dr.settings.v", "0");
     store.set("dr.settings", JSON.stringify({ aiCanonCut: 3 }));
     expect(loadSettings().aiCanonCut).toBe(2);
     store.set("dr.settings", JSON.stringify({ aiCanonCut: 4 }));
