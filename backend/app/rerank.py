@@ -70,15 +70,6 @@ CONTRIB_LEVELS = [
                                   "critérios, técnicas ou múltiplas relações), ou uma explicação importante"},
     {"label": "5", "description": "define, classifica sistematicamente ou explica o conceito com clareza"},
 ]
-RELEVANCE_LEVELS = [
-    {"label": "1", "description": "outro assunto; só coincidência de palavras"},
-    {"label": "2", "description": "tangencia o tema"},
-    {"label": "3", "description": "relacionado, sem tratar do conceito"},
-    {"label": "4", "description": "trata de aspecto do conceito"},
-    {"label": "5", "description": "trata diretamente do conceito"},
-]
-
-
 def sense_input(term: str, sense: str = "", parts: list[str] | tuple[str, ...] = ()) -> str:
     """Texto comum a todas as perguntas de uma pesquisa (igual entre lotes → cache de prompt). As linhas «Fonte: …»
     do glossário saem (só gastavam o limite). Com vários conceitos (`parts`), cada um tem a sua parte do limite:

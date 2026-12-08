@@ -9,7 +9,6 @@ import difflib
 import json
 import logging
 import re
-from collections import Counter
 from concurrent.futures import TimeoutError as FuturesTimeout
 from typing import Any
 
@@ -612,34 +611,3 @@ def corpus_match(term: str, sources: list[str], model: str = MATCH_MODEL, use_ai
         o["recommended"] = i == 0 and bool(o["docs"])
     out["options"] = options
     return out
-
-
-SPELL_PAGE = 5  # parágrafos lidos por forma para achar a grafia
-
-
-def corpus_spellings(forms: list[str], sources: list[str]) -> dict[str, str]:
-    """A grafia com que o corpus escreve cada forma sem acento («assedios» → «assédios»): a palavra inteira que casa
-    com a forma, em qualquer acentuação, nos primeiros parágrafos em que ela ocorre. Fica de fora a forma que o corpus
-    escreve igual (sem acento)."""
-    from .compound import _all_ids, _fuzzy
-
-    ids = list(sources) or _all_ids()
-
-    def one(form: str) -> tuple[str, str]:
-        pat = re.compile(r"(?<!\w)" + _fuzzy(form) + r"(?!\w)", re.I)
-        for sid in ids:
-            try:
-                rows = corpus_gate.lingua.occurrences(form, sid, SPELL_PAGE, "bm25").get("results") or []
-            except ms.SERVICE_ERRORS:
-                log.warning("Grafias de %r em %s indisponíveis", form, sid, exc_info=True)
-                continue
-            seen = Counter(m.group(0).lower() for row in rows for m in pat.finditer(str(row.get("text") or "")))
-            if seen:
-                return form, seen.most_common(1)[0][0]
-        return form, form
-
-    forms = list(dict.fromkeys(f for f in forms if f and " " not in f))
-    if not forms:
-        return {}
-    with ms.ContextPool(max_workers=8) as ex:
-        return {f: w for f, w in ex.map(one, forms) if w != f}

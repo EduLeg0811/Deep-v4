@@ -212,7 +212,7 @@ def test_teto_e_limite_e_citacao_so_do_que_vem_da_base():
     deixa sem citação o que vem do conhecimento geral."""
     from app import prompts_cards, prompts_common
 
-    texts = [prompts_common.CANON_SYSTEM, prompts_common.COVERAGE_RULE,
+    texts = [prompts_common.CANON_SYSTEM,
              *(prompts_cards.task_text(k, k in prompts_cards.JSON_CARDS) for k in prompts_cards.MODULES if prompts_cards.MODULES[k].get("system"))]
     assert not any("chegue perto" in t or "o ideal são" in t or "deve render um item" in t for t in texts)
     assert "limites, não metas" in prompts_common.CANON_SYSTEM

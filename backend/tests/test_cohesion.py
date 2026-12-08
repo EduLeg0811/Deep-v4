@@ -90,12 +90,6 @@ def test_entrada_mista_vira_unidades(monkeypatch):
     assert compound._segment("tenepes ofiex", ["lo"]) is None  # duas palavras: não é caso de divisão
 
 
-def test_grafia_do_corpus_na_lista_do_auto(monkeypatch):
-    rows = [{"text": "Os assédios cessam."}, {"text": "Muitos assédios."}]
-    monkeypatch.setattr(speller.ms, "occurrences", lambda form, sid, n, o: {"results": rows if form == "assedios" else []})
-    assert speller.corpus_spellings(["assedios", "assediologia"], ["lo"]) == {"assedios": "assédios"}
-
-
 def test_locucao_pela_estrutura_de_preposicao(monkeypatch):
     _fake(monkeypatch)
     monkeypatch.setitem(COUNTS, '"livro dos credores"', 13)

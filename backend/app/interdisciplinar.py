@@ -65,14 +65,6 @@ AXES = (
     *EXTERNAL_AXES,
 )
 
-AXIS_LABELS: dict[str, str] = {
-    "conscienciologia": "Paradigma Consciencial",
-    "nucleo": "Disciplina-núcleo",
-    "filosofia_tradicoes": "Filosofia e Tradições",
-    "ciencias_humanas_naturais": "Ciências Correlatas",
-    "fronteiras": "Fronteiras Contemporâneas",
-}
-
 _PAREN_URL_LINK_RE = re.compile(r"\s*\(\[[^\]]+\]\(https?://[^)]+\)\)")
 _URL_LINK_RE = re.compile(r"\[([^\]]+)\]\(https?://[^)]+\)")
 _PAREN_DOMAIN_RE = re.compile(

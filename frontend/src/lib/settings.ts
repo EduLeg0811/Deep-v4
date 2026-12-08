@@ -338,27 +338,3 @@ export function useStoredState<T>(key: string, initial: T): [T, (v: T | ((prev: 
   }, [key, value]);
   return [value, setValue];
 }
-
-/** Perfis prontos (1.6.000, ADR 0005): o custo e o tempo da pesquisa em três níveis, sem mexer ajuste por ajuste.
- *  Mudam os modelos, os cards dos Blocos, as Relações Interdisciplinares, a conferência dos blocos e as abas; as
- *  fontes, a busca e a lista ficam como estão. */
-export const PERFIS: { id: string; nome: string; info: string; aplicar: (s: Settings, o: Options | null | undefined) => Settings }[] = [
-  {
-    id: "economico", nome: "Econômico",
-    info: "4 cards principais com conferência ativa, sem busca web. Base de até 200 trechos, com Mapa e Caderno.",
-    aplicar: (s, o) => ({ ...allRoles(s, o, MODELO_RAPIDO, "low"), interdisciplinar: false,
-      cardsBlocos: ["sintese", "funcionamento", "consciencia", "pratica"], tabs: [...DEFAULT_TABS], aiCanon: 200 }),
-  },
-  {
-    id: "padrao", nome: "Equilibrado",
-    info: "Todos os cards com conferência. Base de até 400 trechos, com Mapa e Caderno.",
-    aplicar: (s, o) => ({ ...resetRoles(s, o), interdisciplinar: false, cardsBlocos: [],
-      tabs: [...DEFAULT_TABS], aiCanon: DEFAULT_SETTINGS.aiCanon }),
-  },
-  {
-    id: "profundo", nome: "Profundo",
-    info: "Todos os cards e abas, com conferência e pesquisa interdisciplinar na web. Maior custo e tempo.",
-    aplicar: (s, o) => ({ ...resetRoles(s, o), interdisciplinar: true, interWebSearch: true,
-      cardsBlocos: [], tabs: [...ALL_TABS], aiCanon: DEFAULT_SETTINGS.aiCanon }),
-  },
-];

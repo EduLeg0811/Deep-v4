@@ -19,11 +19,6 @@ log = logging.getLogger("deepresearch.inventario")
 VERSION = "tecnicas/1"
 IDENTITY_VERSION = 2
 TEC_VERSION = "tec/2"
-TEC_STATE_LABELS = {
-    "conferida": "",
-    "incerta": " (incerta)",
-    "indisponivel": " (verificação indisponível)",
-}
 TEC_CRITERIA = (
     " Critérios operacionais para funções TEC (classificação múltipla é permitida quando cada função tiver excerto "
     "literal próprio; marque incerto=true em fronteira ambígua; a função não é requisito para registrar o item):\n"

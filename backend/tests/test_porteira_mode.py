@@ -11,7 +11,6 @@ def _no_ai(monkeypatch, calls):
     monkeypatch.setattr(speller, "rank_choice", lambda c: c)
     monkeypatch.setattr(speller, "multi_concepts", lambda t, v="active": None)
     monkeypatch.setattr(speller, "cohesion_of", lambda t, s, p: None)
-    monkeypatch.setattr(speller, "corpus_spellings", lambda forms, sources: {})
 
 
 def test_grafia_only_corrects(monkeypatch):

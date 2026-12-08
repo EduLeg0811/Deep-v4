@@ -32,17 +32,3 @@ def test_tematica_geral_deixa_o_aforismo_curto_de_nota_baixa_por_ultimo(monkeypa
 
 def test_hibrida_por_padrao():
     assert DEFAULTS["searchType"] == "hybrid"
-
-
-# --- 1.4.220: os pontos da medição real da 1.4.219 ---------------------------------------------------------------
-
-
-# --- 1.4.222: a medição da 1.4.221 e a observação do usuário sobre as nuances ------------------------------------
-
-
-def test_muitas_secoes_apontadas_refazem_em_paralelo():
-    from app import run_concept
-
-    assert run_concept.SECTIONS_WHOLE >= 5  # todas as seções apontadas com `secs` usam refação paralela por seção
-
-

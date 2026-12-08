@@ -220,8 +220,6 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
 
 ## 8. Ajustes que mudam o caminho
 
-- **Perfis** (topo dos Ajustes): Econômico, Padrão e Profundo ajustam de uma vez os cards, as abas, os modelos e os
-  esforços.
 - **Compreensão**: os cards um a um e as Relações Interdisciplinares (desligadas no padrão). A conferência dos
   blocos não é Ajuste: segue os blocos.
 - **Abas**: o que mais é produzido (Mapa, Caderno, Neologia, Terminologia, Verbetes, Pensatas, Grafos).

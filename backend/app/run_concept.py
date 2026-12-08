@@ -26,9 +26,6 @@ SYN_MAX = 160  # trechos da base temática da Sinonimologia (ADR 0002, decisão 
 SYN_MARKED_PRIORITY = 80  # prioridade garantida para trechos com marcadores explícitos/Sinonimologia
 SYN_DEFS = 20  # vagas dos que definem o termo, depois dos que trazem um outro nome
 SYN_FORM_MIN = 4  # letras mínimas de uma forma candidata (as curtas, como «ser», casam com quase tudo)
-# seções apontadas pela revisão a partir das quais o dossiê inteiro seria refeito (hoje todas as seções apontadas
-# usam _dossie_redo_parts em paralelo quando há `secs`; só sem `secs` a chamada única é usada)
-SECTIONS_WHOLE = 5
 
 
 def public_base(term: str, chosen: list[funnel.Entry], ids: list[str], entries: list[funnel.Entry],

@@ -101,10 +101,6 @@ SINTESE_MAX_PALAVRAS = 160
 SINTESE_USOS = ("tecnicas_conscienciologia", "paratecnologia")
 
 
-def _itens_do_card(blocos: dict[str, Any], card: CardReceita) -> list[tuple[str, dict[str, Any]]]:
-    return [(b, it) for b in card.blocos for it in (blocos.get(b) or {}).get("itens") or []]
-
-
 def _blocos_da_sintese(blocos: dict[str, Any], card: CardReceita) -> tuple[str, ...]:
     if card.id == "sintese" and not any((blocos.get(b) or {}).get("sintese") or (blocos.get(b) or {}).get("itens")
                                        for b in ("definologia", "caracterologia")):

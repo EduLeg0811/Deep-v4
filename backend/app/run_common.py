@@ -79,15 +79,11 @@ BEYOND_MAX = 10000  # até onde a busca olha, além dos avaliados (acima de 200,
 BEYOND_TAKE = 40  # parágrafos com sinal de definição trazidos de lá, por obra
 # Andamento das partes sem medida por dentro (Painel): duração típica de partida, até haver medições (durations)
 GRAPH_TYPICAL_MS = 15_000
-DOSSIE_TYPICAL_MS = 35_000  # a redação da compreensão (as notas da IA antes dela são medidas)
 SEMANTIC_TYPICAL_MS = 20_000
 MULTI_TYPICAL_MS = 60_000  # vários conceitos: compreensão de cada um, a relação e as tabelas
 SECTIONS_TYPICAL_MS = 35_000  # as seções de um conceito (em paralelo)
 SECTIONS_MULTI_TYPICAL_MS = 60_000  # as seções de cada conceito, numa consulta de vários
-TABLES_TYPICAL_MS = 20_000  # as tabelas comparativas (vários conceitos)
 SHOWCASE_TYPICAL_MS = 10_000  # as duas vitrines (verbetes e pensatas)
-SIST_TYPICAL_MS = 60_000  # a sistematização de um conceito (distribuição, roteiro e seções em paralelo)
-REVIEW_TYPICAL_MS = 18_000  # a revisão do Orquestrador sobre os cards e o dossiê
 REPORT_TYPICAL_MS = 4_000  # consolidação final e geração do caderno .docx
 PENSATAS_POOL = 50  # pensatas buscadas no mínimo (exibidas e «Mostrar mais»): o MEGACONS lista até 50
 TABLES_SHARE = 0.8  # com tabelas, as seções vão até aqui no pill; as tabelas, daqui ao fim
@@ -96,8 +92,6 @@ NOTES_SHARE = 0.4  # parte do pill da Compreensão que vai para as notas da IA (
 GRAPH_MARKS = (("Lendo os parágrafos do termo", 0.0), ("Medindo associações", 0.02),
                ("Verificando sinônimos", 0.18), ("Expandindo", 0.27), ("Fundindo sinônimos", 0.62),
                ("Calculando coocorrências", 0.66), ("Organizando os termos em temas", 0.76))
-THEMATIC_NONE_NOTE = ("Nenhum trecho da base canônica trata deste aspecto do conceito: o card não foi redigido "
-                      "para não inventar.")
 SYNONYMS_NONE_NOTE = ("Nenhum dos nomes que a base trouxe é outro nome do mesmo conceito (eram conceitos "
                       "vizinhos, especialidades ou casos particulares): o card ficou vazio para não confundir.")
 _BOLD = re.compile(r"\*\*([^*]+)\*\*")

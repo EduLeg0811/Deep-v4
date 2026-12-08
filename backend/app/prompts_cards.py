@@ -223,9 +223,6 @@ TRANSLATION_LANGS = [("ingles", "Inglês"), ("espanhol", "Espanhol"), ("frances"
 _SCRIPT_LANGS = {"chines", "grego", "sanscrito"}  # escrita original e transliteração
 
 
-_MISPLACED_CITE = re.compile(r"\s*\[T\d+(?:\s*[,;]\s*T?\d+)*\]")
-
-
 INTERDISCIPLINARY_MAX = 10
 
 

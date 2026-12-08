@@ -4,10 +4,6 @@ from __future__ import annotations
 import re
 from typing import Any
 
-def _lower(term: str) -> str:
-    """Minúscula inicial, preservando siglas (ex.: 'Proéxis' → 'proéxis'; 'EV' fica 'EV')."""
-    return term if term.isupper() else term[:1].lower() + term[1:]
-
 
 # 1.5.005: o artigo do termo na definição nuclear. O exemplo do prompt vinha sempre no masculino («O *{termo}* é»), e
 # o modelo o copiava: «O *decantação*» (memorial seção 7.31). O gênero é da palavra, não da pesquisa: a contagem nos
@@ -90,25 +86,6 @@ def remember_article(term: str, texts: list[str]) -> str:
     return art
 
 
-def article_of(term: str) -> str:
-    """O artigo guardado para o termo; sem ele, pela terminação."""
-    return _ARTICLES.get(term.strip().lower()) or article_from(term, [])
-
-
-def fix_article(text: str, term: str) -> str:
-    """A correção final, sem IA: a definição que começa com o artigo do outro gênero antes do termo em itálico
-    («O *decantação* é») recebe o artigo certo. O plural (Os, As) só troca de gênero."""
-    art = article_of(term)
-    pat = re.compile(r"^(\s*(?:\*\*Defini[^*]*\*\*\s*)?)(Os|As|O|A)(\s+\*" + re.escape(_lower(term).split()[0]) + r")",
-                     re.I)
-
-    def swap(m: "re.Match[str]") -> str:
-        plural = m[2].lower().endswith("s")
-        return m[1] + art + ("s" if plural else "") + m[3]
-
-    return pat.sub(swap, text, count=1)
-
-
 def with_context(base: str, context: str | None) -> str:
     if not context or not context.strip():
         return base
@@ -184,15 +161,6 @@ def canon_system(term: str, sense: str, base: str, n: int, cite: bool, *, themat
                                base=base.strip() or (THEMATIC_EMPTY if thematic else "(nenhum trecho)"), n=n,
                                cite=f"\n\n{CITE_RULE}" if cite else "")
 
-
-COMP_ITEMS = 12  # teto padrão de itens por lista do dossiê e por bloco das analogias (Ajustes: compItems)
-
-# 1.4.214 (auditoria dos prompts, achado 1): percorrer a base inteira, sem obrigar cada trecho a virar item (antes,
-# «cada trecho […] deve render um item» enchia as listas com itens de outro tipo)
-COVERAGE_RULE = ("COBERTURA DA BASE: percorra TODOS os trechos da base, não só os primeiros: um item pode vir de qualquer "
-                 "trecho, de preferência dos ainda não aproveitados nas outras listas. Mas só vira item o que passa no "
-                 "critério da lista; o trecho que não traz nada desse tipo fica de fora. Não repita item, não reformule o "
-                 "mesmo trecho em listas diferentes e não inclua item sem trecho que o sustente.")
 
 
 def focus_line(ids: list[str]) -> str:
