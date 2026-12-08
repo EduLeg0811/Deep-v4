@@ -76,3 +76,18 @@ def test_nenhum_acesso_a_nome_que_o_modulo_nao_tem():
                     if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name)
                     and n.value.id in mods and not hasattr(mods[n.value.id], n.attr)]
     assert not achados, "nome que o módulo não tem:\n" + "\n".join(achados)
+
+
+def test_variaveis_de_ambiente_so_no_config():
+    """O ambiente se lê só em `app/config.py`: um ajuste novo por variável de ambiente entra lá, com o padrão."""
+    fora = []
+    for rel, txt in _arquivos():
+        if not rel.startswith("app/") or rel == "app/config.py":
+            continue
+        for n in ast.walk(ast.parse(txt)):
+            if (isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "os"
+                    and n.attr in ("getenv", "environ", "putenv")):
+                fora.append(f"{rel}:{n.lineno} os.{n.attr}")
+            elif isinstance(n, ast.ImportFrom) and n.module == "os" and {a.name for a in n.names} & {"getenv", "environ"}:
+                fora.append(f"{rel}:{n.lineno} from os import")
+    assert not fora, "variável de ambiente lida fora de app/config.py:\n" + "\n".join(fora)

@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from concurrent.futures import Future
 from typing import Any
 
 from . import __version__, acepcao, corpus_integrity, corpus_sense, glossary, orchestrator
-from . import corpus_gate, mainserver as ms
+from . import config, corpus_gate, mainserver as ms
 from .rerank import sense_input
 from .run_common import bank_entries, definologia_entry, glossary_primary, log
 from .encyclopedia import ec_index
@@ -116,7 +115,7 @@ class ContextSteps:
             for s in sorted(sem_all, key=lambda s: str(s.get("indexId") or ""))
             if str(s.get("indexId") or "").strip().lower() in selected_set
         ]
-        top_rev = (health or {}).get("corpusRevision") or os.getenv("DEEPRESEARCH_CORPUS_REVISION") or None
+        top_rev = (health or {}).get("corpusRevision") or config.CORPUS_REVISION
         prov: dict[str, Any] = {
             "version": __version__,
             "mainServerVersion": (health or {}).get("version"),

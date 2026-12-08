@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from app import citations, clusters, corpus_context as cc, corpus_gate, main
+from app import citations, clusters, config, corpus_context as cc, corpus_gate, main
 
 
 def test_fontes_atomicas_e_fronteira_de_capitulo_nao_expandem(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEEPRESEARCH_CLUSTERS_PATH", str(tmp_path / "links.json"))
+    monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
     clusters.invalidate_cache()
 
     lo_items = [{"row": 3, "title": "Abastança", "text": "**Abastança**. Isso exige lucidez."}]
@@ -25,7 +25,7 @@ def test_fontes_atomicas_e_fronteira_de_capitulo_nao_expandem(tmp_path, monkeypa
 
 
 def test_listagem_multiparagrafo_une_apenas_enunciado_e_itens_da_busca(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEEPRESEARCH_CLUSTERS_PATH", str(tmp_path / "links.json"))
+    monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
     clusters.invalidate_cache()
 
     rows = [
@@ -80,7 +80,7 @@ def test_listagem_multiparagrafo_une_apenas_enunciado_e_itens_da_busca(tmp_path,
 
 
 def test_capitulo_inteiro_nao_vira_megabloco_e_pula_divisor_e_biblio(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEEPRESEARCH_CLUSTERS_PATH", str(tmp_path / "links.json"))
+    monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
     clusters.invalidate_cache()
 
     rows = [
@@ -131,7 +131,7 @@ def test_clusters_propaga_contexto_para_decisions(monkeypatch):
 
 
 def test_decisions_api_build_citacao_e_rotas_api(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEEPRESEARCH_CLUSTERS_PATH", str(tmp_path / "links.json"))
+    monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
     clusters.invalidate_cache()
 
     rows = [

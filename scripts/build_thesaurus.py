@@ -13,13 +13,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
+from app import config as app_config  # noqa: E402
 from app.thesaurus import builder, config  # noqa: E402
 from app.thesaurus.corpus_stats import CorpusStats  # noqa: E402
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--glossary", type=Path, default=config.GLOSSARY_PATH, help="glossário NDJSON (opcional)")
+    ap.add_argument("--glossary", type=Path, default=app_config.THESAURUS_GLOSSARY, help="glossário NDJSON (opcional)")
     ap.add_argument("--corpus", default=config.MAINSERVER_URL, help="URL do MainServer que serve o corpus")
     ap.add_argument("--out", type=Path, default=config.THESAURUS_PATH)
     ap.add_argument("--no-decisions", action="store_true", help="pula validação de equivalências inline pela Decisions API")

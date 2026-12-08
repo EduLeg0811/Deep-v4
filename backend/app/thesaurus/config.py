@@ -1,15 +1,8 @@
 """Tudo o que depende do domínio (Conscienciologia, português) fica aqui."""
 from __future__ import annotations
 
-import os
-from pathlib import Path
-
-ROOT_DIR = Path(__file__).resolve().parents[3]
-
-MAINSERVER_URL = os.getenv("MAINSERVER_URL", "http://127.0.0.1:8000").rstrip("/")
-GLOSSARY_PATH = Path(os.getenv(
-    "THESAURUS_GLOSSARY", r"D:\APPS\SIMPLE\MainServer\data\glossary\glossario-cons.ndjson"))
-THESAURUS_PATH = Path(os.getenv("THESAURUS_PATH", ROOT_DIR / "data" / "thesaurus.json"))
+# o endereço do MainServer e o arquivo do tesauro vêm do config do app (as variáveis de ambiente só se leem lá)
+from ..config import MAINSERVER_URL as MAINSERVER_URL, THESAURUS_PATH as THESAURUS_PATH
 
 # Fontes cujos títulos de entrada viram termos-cabeça.
 TITLE_SOURCES = ("ec", "lo", "dac")

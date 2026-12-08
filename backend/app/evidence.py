@@ -2,12 +2,11 @@
 from __future__ import annotations
 
 import logging
-import os
 import re
 from collections import Counter
 from typing import Any
 
-from . import mainserver as ms
+from . import config, mainserver as ms
 from .citations import CITE_RE, verify
 from .rerank import passage_excerpt
 
@@ -119,7 +118,7 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
         log.warning("Conferência de afirmações indisponível", exc_info=True)
         answers = {}
     results = []
-    audit = os.getenv("DEEPRESEARCH_DECISION_AUDIT") == "1"
+    audit = config.DECISION_AUDIT
     for parts in segments:
         kept: list[str] = []
         cited: list[str] = []

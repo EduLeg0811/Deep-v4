@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import threading
 import time
@@ -22,8 +21,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import corpus_context as cc
-from . import corpus_gate, mainserver as ms
-from .config import ROOT_DIR
+from . import config, corpus_gate, mainserver as ms
 from .textutil import norm, plain
 
 log = logging.getLogger("deepresearch.clusters")
@@ -201,8 +199,7 @@ _store_path_cached: Path | None = None
 
 
 def clusters_path() -> Path:
-    env = os.getenv("DEEPRESEARCH_CLUSTERS_PATH")
-    return Path(env) if env else (ROOT_DIR / "data" / "paragraph_links.json")
+    return config.CLUSTERS_PATH
 
 
 def normalize_config(raw: dict[str, Any] | None = None) -> dict[str, Any]:

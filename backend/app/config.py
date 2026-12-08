@@ -50,6 +50,16 @@ SOURCE_EDITIONS: dict[str, tuple[int, int, str]] = {
 }
 
 REPORTS_DIR = Path(os.getenv("DEEPRESEARCH_REPORTS", ROOT_DIR / "reports"))
+# os vínculos entre parágrafos (scripts/build_clusters.py)
+CLUSTERS_PATH = Path(os.getenv("DEEPRESEARCH_CLUSTERS_PATH", ROOT_DIR / "data" / "paragraph_links.json"))
+# o tesauro local (scripts/build_thesaurus.py) e o glossário que ele lê, nos dados do MainServer ao lado do Deep
+THESAURUS_PATH = Path(os.getenv("THESAURUS_PATH", ROOT_DIR / "data" / "thesaurus.json"))
+THESAURUS_GLOSSARY = Path(os.getenv("THESAURUS_GLOSSARY",
+                                    ROOT_DIR.parent / "MainServer" / "data" / "glossary" / "glossario-cons.ndjson"))
+# a revisão do corpus na proveniência, quando o MainServer não a informa
+CORPUS_REVISION = os.getenv("DEEPRESEARCH_CORPUS_REVISION") or None
+# grava o porquê de cada afirmação cortada pela conferência (evidence.py), para auditoria
+DECISION_AUDIT = os.getenv("DEEPRESEARCH_DECISION_AUDIT") == "1"
 
 # Vector store do corpus da Conscienciologia. O rótulo é resolvido pelo MainServer
 # (VECTOR_STORES["CONS_LIBRARY"]); o id vai direto na busca semântica. Mantenha os dois coerentes.
