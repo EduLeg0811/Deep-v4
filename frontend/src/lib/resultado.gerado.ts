@@ -43,6 +43,8 @@ export interface LexicalItem {
   /** A nota da IA normalizada pela maior (0–1; null sem nota) e o estado dela. */
   relevance?: number | null;
   ratingStatus?: RatingStatus;
+  /** A probabilidade de cada aspecto (definição, características…), dada pela mesma nota da IA. */
+  aspects?: Record<string, number>;
 }
 
 export interface LexicalSource {
@@ -66,8 +68,12 @@ export interface SemanticItem {
   score: number;
   semanticScore: number;
   meta: Meta[];
+  /** O número do parágrafo na obra (null se o MainServer não o deu). */
+  row?: number | null;
   contextRows?: number[];
   leadRow?: number;
+  relevance?: number | null;
+  ratingStatus?: RatingStatus;
 }
 
 export interface CardReview {
@@ -301,6 +307,9 @@ export interface CorpusSenseItem {
   level: number;
   /** O número do parágrafo na obra. */
   row?: number | null;
+  /** O número do verbete ou da pensata e a data, quando a obra os tem. */
+  number?: string;
+  date?: string;
 }
 
 export interface CorpusSense {
@@ -828,6 +837,12 @@ export interface Reading {
   definitions?: number;
   relation?: number;
   pair?: number;
+  /** Trechos que entraram pela busca semântica, pelas formas do Thesaurus e de além do topo do BM25, e quantos deles a base leu. */
+  semanticRead?: number;
+  thesaurusExtra?: number;
+  thesaurusExtraRead?: number;
+  beyondTop?: number;
+  beyondTopRead?: number;
 }
 
 export interface SenseInfoOrigins {
@@ -1118,6 +1133,8 @@ export interface ResearchResultSemantic {
   more?: SemanticItem[];
   candidates?: number;
   excludedLexical?: number;
+  /** Trechos abaixo da nota mínima da IA. */
+  discardedByAI?: number;
   glossaryContext?: "used" | "unavailable" | "fallback";
   queryMeta?: ResearchResultSemanticQueryMeta;
   error?: string;

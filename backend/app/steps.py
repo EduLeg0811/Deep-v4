@@ -110,7 +110,8 @@ def _with_rag(sem: dict[str, Any], items: dict[str, Any]) -> dict[str, Any]:
     """Trechos semânticos + a consulta expandida pela IA (cópia: o grafo lê em paralelo). Sem o `pool` (os aprovados
     que vão à base canônica): o resultado guarda só a lista exibida e a reserva."""
     rc = sem.get("ragContext") or {}
-    return {**{k: v for k, v in items.items() if k != "pool"}, "ragContext": {k: rc.get(k) for k in ("disambiguatedQuery", "relatedTerms", "definitions")}}
+    rag = {k: rc[k] for k in ("disambiguatedQuery", "relatedTerms") if rc.get(k) is not None}
+    return {**{k: v for k, v in items.items() if k != "pool"}, "ragContext": rag}
 
 
 def _semantic_as_sources(sem_result: dict[str, Any]) -> list[dict[str, Any]]:
@@ -162,10 +163,11 @@ def _lexical_item(row: dict[str, Any], rank: int, pats) -> dict[str, Any]:
     md = row.get("metadata") or {}
     full = str(row.get("text") or md.get("text") or "")
     text, trimmed = trim_list_paragraph(full, pats)
+    n = int(row.get("row") or 0)
     return {
-        "id": row.get("id"),
+        "id": str(row.get("id") or f"{row.get('index_id') or row.get('sourceId') or ''}#{n}"),  # o semântico não tem id
         "rank": rank,
-        "row": int(row.get("row") or 0),
+        "row": n,
         "title": str(row.get("title") or md.get("title") or ""),
         "text": text,
         "trimmed": trimmed,
@@ -522,6 +524,5 @@ def _semantic_items(sem, lex_sources, pats, m_total: int, label_by_index, rate_i
         "candidates": len(candidates),
         "excludedLexical": int(sem.get("lexicalFilteredCount") or 0) + dropped,
         "discardedByAI": discarded,
-        "minScore": None,
     }
 

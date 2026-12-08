@@ -73,6 +73,8 @@ class LexicalItem(TypedDict):
     #: A nota da IA normalizada pela maior (0–1; null sem nota) e o estado dela.
     relevance: NotRequired[float | None]
     ratingStatus: NotRequired[RatingStatus]
+    #: A probabilidade de cada aspecto (definição, características…), dada pela mesma nota da IA.
+    aspects: NotRequired[dict[str, float]]
 
 
 class LexicalSource(TypedDict):
@@ -96,8 +98,12 @@ class SemanticItem(TypedDict):
     score: float
     semanticScore: float
     meta: list[Meta]
+    #: O número do parágrafo na obra (null se o MainServer não o deu).
+    row: NotRequired[float | None]
     contextRows: NotRequired[list[float]]
     leadRow: NotRequired[float]
+    relevance: NotRequired[float | None]
+    ratingStatus: NotRequired[RatingStatus]
 
 
 class CardReview(TypedDict):
@@ -334,6 +340,9 @@ class CorpusSenseItem(TypedDict):
     level: float
     #: O número do parágrafo na obra.
     row: NotRequired[float | None]
+    #: O número do verbete ou da pensata e a data, quando a obra os tem.
+    number: NotRequired[str]
+    date: NotRequired[str]
 
 
 class CorpusSense(TypedDict):
@@ -870,6 +879,13 @@ class Reading(TypedDict):
     definitions: NotRequired[float]
     relation: NotRequired[float]
     pair: NotRequired[float]
+    #: Trechos que entraram pela busca semântica, pelas formas do Thesaurus e de além do topo do BM25, e quantos
+    #: deles a base leu.
+    semanticRead: NotRequired[float]
+    thesaurusExtra: NotRequired[float]
+    thesaurusExtraRead: NotRequired[float]
+    beyondTop: NotRequired[float]
+    beyondTopRead: NotRequired[float]
 
 
 class SenseInfoOrigins(TypedDict):
@@ -1164,6 +1180,8 @@ class ResearchResultSemantic(TypedDict):
     more: NotRequired[list[SemanticItem]]
     candidates: NotRequired[float]
     excludedLexical: NotRequired[float]
+    #: Trechos abaixo da nota mínima da IA.
+    discardedByAI: NotRequired[float]
     glossaryContext: NotRequired[Literal["used", "unavailable", "fallback"]]
     queryMeta: NotRequired[ResearchResultSemanticQueryMeta]
     error: NotRequired[str]

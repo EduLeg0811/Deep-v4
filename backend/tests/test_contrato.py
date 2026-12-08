@@ -33,3 +33,32 @@ def test_a_pesquisa_grava_o_que_o_contrato_declara(tmp_path, monkeypatch, kw):
     assert job.status == "done", job.error
     erros = contrato.conferir(job.result)
     assert not erros, "\n".join(erros)
+
+
+def _ms_hibrido():
+    from app import pipeline
+    from tests.test_pipeline_offline import FakeMS
+
+    class HibridoMS(FakeMS):
+        def install(self, mp):
+            super().install(mp)
+            mp.setattr(pipeline.ms, "semantic_overview", self.semantic)
+
+        def semantic(self, *_a, **_kw):
+            trecho = {"text": "Um trecho recuperado pela proximidade semântica da consulta nas obras do corpus.",
+                      "index_id": "lo", "row": 10, "lexical_row": 10, "score": 0.8, "metadata": {"number": 10}}
+            return {"groups": [{"matches": [trecho]}]}
+
+    return HibridoMS()
+
+
+def test_a_pesquisa_hibrida_grava_o_que_o_contrato_declara(tmp_path, monkeypatch):
+    from tests.test_pipeline_offline import _run
+
+    job = _run(tmp_path, monkeypatch, _ms_hibrido(), term="Proéxis", searchType="hybrid")
+    assert job.status == "done", job.error
+    assert job.result["semantic"]["items"], "o caso híbrido confere trechos semânticos de verdade"
+    erros = contrato.conferir(job.result)
+    assert not erros, "\n".join(erros)
+    job.result["semantic"]["items"][0]["novidade"] = 1
+    assert any("semantic.items[0].novidade" in e for e in contrato.conferir(job.result))
