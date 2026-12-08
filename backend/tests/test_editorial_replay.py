@@ -13,7 +13,7 @@ from app.prompts_multi import FOCO_SCHEMA
 from app.prompts_multi import TABELAS_SCHEMA
 from app.run_focus import REVIEW_SYSTEM, render_focus
 from app.run_multi import _question_queries, _relacao_verificada
-from app.steps import _comparison_tables
+from app.tabelas import _comparison_tables
 from app.textutil import norm, plain
 
 FIXTURES = Path(__file__).parent / "fixtures" / "editorial"

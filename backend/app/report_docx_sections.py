@@ -424,7 +424,8 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
 def blocos_sections(res: dict[str, Any], add: Any, optional: bool = True) -> None:
     """ADR 0004 e 0005: os cards montados de `result.blocos` (arranjo «caderno_blocos»); desde a 1.6.000, no caderno
     padrão (`optional=False`). Id «bl:<card>@<conceito>»."""
-    from .arranjos import POR_ARRANJO, POR_CARD, tem_itens
+    from .arranjos import tem_itens
+    from .receitas import POR_ARRANJO, POR_CARD
 
     todos = res.get("blocos") or {}
     for term, blocos in todos.items():

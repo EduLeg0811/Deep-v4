@@ -6,7 +6,7 @@ from pathlib import Path
 
 from docx import Document
 
-from app import arranjos, conferencia, inventario, mainserver as ms, report_docx
+from app import arranjos, conferencia, receitas, inventario, mainserver as ms, report_docx
 
 
 def test_definologia_percepcao_cosmoetica_move_ou_complementar_e_apoio_indisponivel(tmp_path: Path, monkeypatch):
@@ -98,7 +98,7 @@ def test_definologia_percepcao_cosmoetica_move_ou_complementar_e_apoio_indisponi
     assert def_items["Autolucidez"]["enquadramento"] == "complementar"
 
     # Markdown / Word preserva subtítulo Aspectos complementares e estado de apoio indisponível
-    md = arranjos.markdown(arranjos.POR_CARD["sintese"], store)
+    md = arranjos.markdown(receitas.POR_CARD["sintese"], store)
     assert "#### Aspectos complementares" in md
     assert "Autolucidez" in md and "apoio indisponível" in md
     assert "O ser" in md
@@ -117,12 +117,12 @@ def test_definologia_percepcao_cosmoetica_move_ou_complementar_e_apoio_indisponi
         }
     }
     assert conferencia.enquadrar_definologia(store_no_dest) == 1
-    md2 = arranjos.markdown(arranjos.POR_CARD["sintese"], store_no_dest)
+    md2 = arranjos.markdown(receitas.POR_CARD["sintese"], store_no_dest)
     assert "#### Aspectos complementares" in md2 and "[T2]" in md2
 
     # Ausência legítima de definição: bloco vazio não quebra markdown nem Word
     store_empty = {"definologia": {"bloco": "definologia", "nome": "Definologia", "itens": [], "base": [], "fraca": False, "origens": ["novo"], "meta": {}}}
-    assert arranjos.markdown(arranjos.POR_CARD["sintese"], store_empty) == ""
+    assert arranjos.markdown(receitas.POR_CARD["sintese"], store_empty) == ""
 
 
 def test_inventario_tec_v2_verificacao_por_ocorrencia_estados_e_word(tmp_path: Path, monkeypatch):

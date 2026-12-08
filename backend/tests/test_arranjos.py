@@ -4,7 +4,7 @@ import threading
 
 from fastapi.testclient import TestClient
 
-from app import arranjos, bloco
+from app import arranjos, bloco, receitas
 from app import mainserver as ms
 from app.catalogo import POR_ID
 from app.main import app
@@ -28,7 +28,7 @@ def test_declaracao_cobre_so_blocos_do_catalogo_e_a_rota_a_serve():
         assert all(b in POR_ID or b in bloco.EXTRA for b in c.blocos), c.id
     for a in arranjos.ARRANJOS:
         if a.tipo != "megacons":
-            assert all(c in arranjos.POR_CARD for c in a.cards), a.id
+            assert all(c in receitas.POR_CARD for c in a.cards), a.id
     data = TestClient(app).get("/api/arranjos").json()
     assert data["cards"][0]["id"] == "sintese" and data["blocos"]["relacoes"]["nome"]
 
@@ -41,7 +41,7 @@ def test_sintese_so_cita_os_T_dos_blocos_do_card(monkeypatch):
         return "É memória integral [T1, T9]. Persiste [T2]. Lúcida [T3]. Nuclear [T4]."
 
     monkeypatch.setattr(ms, "llm", llm)
-    out = arranjos.sintese("holomemória", BLOCOS, arranjos.POR_CARD["sintese"], {"llmCache": False})
+    out = arranjos.sintese("holomemória", BLOCOS, receitas.POR_CARD["sintese"], {"llmCache": False})
     assert out["citacoes"] == ["T1", "T2", "T4"]  # T9 não existe; T3 é da Atributologia, fora do card
     assert "T9" not in out["texto"] and "T3" not in out["texto"] and out["removidas"] == 2
     assert "Definição nuclear: o que é [T4]" in seen["user"] and "Relações" not in seen["user"]  # bloco vazio sai
@@ -49,7 +49,7 @@ def test_sintese_so_cita_os_T_dos_blocos_do_card(monkeypatch):
 
 def test_sintese_sem_itens_nao_chama_o_llm(monkeypatch):
     monkeypatch.setattr(ms, "llm", lambda *a, **k: (_ for _ in ()).throw(AssertionError("chamou")))
-    assert arranjos.sintese("t", {}, arranjos.POR_CARD["sintese"], {}) is None
+    assert arranjos.sintese("t", {}, receitas.POR_CARD["sintese"], {}) is None
 
 
 def test_sintese_prioriza_tecnica_sem_definicao_e_revisa_fragmentos(monkeypatch):
@@ -83,12 +83,12 @@ def test_sintese_prioriza_tecnica_sem_definicao_e_revisa_fragmentos(monkeypatch)
         "relacoes": {"itens": [{**_it("Desenho", "serve de exemplo incidental [T2]", ["T2"]),
                                 "sustentacao": "conferida"}]},
     }
-    out = arranjos.sintese("cadeira", blocks, arranjos.POR_CARD["sintese"], {}, texts={"T1": "técnica", "T2": "desenho"})
+    out = arranjos.sintese("cadeira", blocks, receitas.POR_CARD["sintese"], {}, texts={"T1": "técnica", "T2": "desenho"})
     assert calls[0].index("Técnicas da Conscienciologia") < calls[0].index("Relações")
     assert checks == [{"joint": True}, {"joint": True}, {"joint": True, "whole": True}]
     assert out["texto"] == "A técnica das cadeiras orienta a escrita [T1]."
     assert out["citacoes"] == ["T1"] and out["reescrita"]
-    assert arranjos.citacoes_do_card(blocks, arranjos.POR_CARD["sintese"]) == {"T1", "T2"}
+    assert arranjos.citacoes_do_card(blocks, receitas.POR_CARD["sintese"]) == {"T1", "T2"}
 
 
 def test_sintese_preserva_so_frases_autonomas_quando_reescrita_falha(monkeypatch):
@@ -106,7 +106,7 @@ def test_sintese_preserva_so_frases_autonomas_quando_reescrita_falha(monkeypatch
 
     monkeypatch.setattr(evidence, "check_texts", check)
     blocks = {"definologia": {"itens": [{**_it("Definição", fragments, ["T1", "T2"]), "sustentacao": "conferida"}]}}
-    out = arranjos.sintese("autopesquisa", blocks, arranjos.POR_CARD["sintese"], {}, texts={"T1": "texto", "T2": "outro"})
+    out = arranjos.sintese("autopesquisa", blocks, receitas.POR_CARD["sintese"], {}, texts={"T1": "texto", "T2": "outro"})
     assert out["texto"] == "A autopesquisa investiga a própria consciência [T1]."
     assert out["citacoes"] == ["T1"] and out["fallbackFrasesAprovadas"]
 
@@ -142,7 +142,7 @@ def test_sintese_de_pergunta_preserva_afirmacao_direta_que_a_reescrita_omitiu(mo
         {**_it("Singularidade", singular, ["T2"]), "sustentacao": "conferida"},
         {**_it("Natureza", definition, ["T1"]), "sustentacao": "conferida"},
     ]}}
-    out = arranjos.sintese("consciência", blocks, arranjos.POR_CARD["sintese"],
+    out = arranjos.sintese("consciência", blocks, receitas.POR_CARD["sintese"],
                            {"queryPlan": {"perguntas": [question]}}, texts={"T1": definition, "T2": singular})
     assert out["texto"] == approved
     assert out["citacoes"] == ["T1", "T2"] and out["fallbackFrasesAprovadas"]
@@ -173,7 +173,7 @@ def test_sintese_completa_foco_documentado_ausente_do_primeiro_texto(monkeypatch
         {**_it("Singularidade consciencial", singular, ["T2"]), "sustentacao": "conferida"},
         {**_it("Natureza", definition, ["T1"]), "sustentacao": "conferida"},
     ]}}
-    out = arranjos.sintese("consciência", blocks, arranjos.POR_CARD["sintese"],
+    out = arranjos.sintese("consciência", blocks, receitas.POR_CARD["sintese"],
                           {"queryPlan": {"perguntas": [question], "termos_foco": ["singularidade"]}},
                           texts={"T1": definition, "T2": singular})
     assert out["texto"] == f"{definition} {singular}"
@@ -195,9 +195,9 @@ def test_sintetizar_grava_por_conceito(monkeypatch):
 
 
 def test_markdown_do_card_e_secoes_opcionais_no_caderno():
-    md = arranjos.markdown(arranjos.POR_CARD["consciencia"], BLOCOS)
+    md = arranjos.markdown(receitas.POR_CARD["consciencia"], BLOCOS)
     assert md == "### Atributologia\n\n- **Lucidez** (exige): exige lucidez [T3]"
-    md = arranjos.markdown(arranjos.POR_CARD["sintese"], BLOCOS, {"texto": "Síntese [T1]."})
+    md = arranjos.markdown(receitas.POR_CARD["sintese"], BLOCOS, {"texto": "Síntese [T1]."})
     assert md.startswith("Síntese [T1].") and "o que é [T4]" not in md and "Relações" not in md
     snap = {"term": "holomemória", "result": {"blocos": {"holomemória": BLOCOS}}}
     items = catalog(snap)
@@ -274,7 +274,7 @@ def test_cards_dos_blocos_escolhidos_nos_ajustes():
 
     st = {"cardsBlocos": ["valores"]}
     assert planejador.cards_do_plano(st) == ["sintese", "valores"]  # o Dossiê sempre: é a lente dos outros
-    assert planejador.cards_do_plano({}) == list(arranjos.POR_ARRANJO["compreensao_blocos"].cards)  # vazio = todos
+    assert planejador.cards_do_plano({}) == list(receitas.POR_ARRANJO["compreensao_blocos"].cards)  # vazio = todos
     # os relacionais têm lote e a base da triagem temática
     assert set(bloco.RELACIONAIS) <= bloco.LOTE_IDS
 

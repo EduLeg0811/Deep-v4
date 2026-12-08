@@ -616,3 +616,19 @@ def scrub(r: dict[str, Any]) -> None:
             if isinstance(payload, dict):
                 payload.pop("_json", None)
 
+
+def merge_bloco(store: dict[str, Any], bid: str, novo: dict[str, Any]) -> None:
+    """O bloco redigido agora no lugar do que os lotes deram antes (os itens vindos dos cards ficam)."""
+    cur = store.get(bid)
+    if cur is None:
+        store[bid] = novo
+        return
+    retained = [x for x in cur.get("itens") or [] if x.get("origem") != "novo" or x.get("movidoDe")]
+    cur["itens"] = [*retained, *novo.get("itens", [])]
+    cur["origens"] = list(dict.fromkeys([*cur.get("origens", []), "novo"]))
+    cur["base"] = list(dict.fromkeys([*cur.get("base", []), *novo.get("base", [])]))
+    cur["fraca"] = novo.get("fraca", False)
+    cur["meta"] = {**{k: v for k, v in cur.get("meta", {}).items() if k != "vazio"}, **novo.get("meta", {})}
+    cur.pop("sintese", None)
+    if novo.get("sintese"):
+        cur["sintese"] = novo["sintese"]

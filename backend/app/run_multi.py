@@ -19,7 +19,8 @@ from .run_concept import public_base
 from .run_common import (CARD_PART, _form_pats, by_source as concept_sources, _matched_form, _unlabeled, EC_INDEXES, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
                          REL_DEF_ASPECTS, REL_DEF_PREF_MIN, REL_DEF_Q, REL_Q, REL_Q_PLAN, REL_SEM_WAIT, SECTIONS_MULTI_TYPICAL_MS, TABLES_SHARE, bank_entries, definologia_entry,
                          log, reading_of, thesaurus_funnel_forms)
-from .steps import (_cache_mode, _comparison_tables, _entries_text, _find_definologia, _lexical_item,
+from .tabelas import _comparison_tables
+from .steps import (_cache_mode, _entries_text, _find_definologia, _lexical_item,
                     _module_payload, _pretty_label, _semantic_as_sources, _semantic_items, Cancelled, card_model,
                     lexical_query, pair_verbetes)
 from .textutil import contains_term, is_boolean, norm, plain, term_regexes

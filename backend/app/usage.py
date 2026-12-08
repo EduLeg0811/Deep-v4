@@ -16,8 +16,9 @@ from .config import LLM_TIMEOUT, usage_cost
 _PROMPT_FAMILIES = {
     "triagem": ("acepcao", "interpret", "radical", "rare", "sentido", "speller", "synonyms", "triagem"),
     "evidencias": ("citations", "corpus_sense", "evidence", "ficha", "funnel", "rerank", "run_common", "tematica"),
-    "blocos": ("arranjos", "bloco", "blocos_run", "catalogo", "conferencia", "planejador"),
-    "focoRelacao": ("run_focus", "run_multi", "prompts_multi", "prompts_common", "evidence", "relation_helpers"),
+    "blocos": ("arranjos", "bloco", "blocos_run", "catalogo", "conferencia", "planejador", "receitas"),
+    "focoRelacao": ("run_focus", "run_multi", "prompts_multi", "prompts_common", "evidence", "relation_helpers",
+                    "tabelas"),
     "interdisciplinar": ("interdisciplinar", "mainserver", "prompts_common"),
     "planejamento": ("orchestrator", "prompts_cards", "prompts_common", "steps"),
     "grafo": ("associations", "bridge", "clusters", "graph", "graph_ai", "neology"),

@@ -1,5 +1,5 @@
 """Consulta com vários conceitos («Paradireito e Cosmoética») e a trava contra dossiê sem evidência."""
-from app import pipeline, speller
+from app import pipeline, speller, tabelas
 
 
 def test_split_concepts_by_connector():
@@ -62,7 +62,7 @@ def test_comparison_tables_normalised(monkeypatch):
     ]})
     monkeypatch.setattr(pipeline.ms, "llm", lambda *a, **k: raw)
     r = {"parts": [{"term": "A"}, {"term": "B"}], "relation": {"blocos": {"natureza": {"nome": "Natureza da relação", "itens": [{"titulo": "Ligação", "texto": "rel"}]}}}}
-    out = pipeline._comparison_tables(["A", "B"], r, "trechos [T1, T2]", {"model": "m"}, [], bank=_comparison_bank(monkeypatch))
+    out = tabelas._comparison_tables(["A", "B"], r, "trechos [T1, T2]", {"model": "m"}, [], bank=_comparison_bank(monkeypatch))
     assert [t["titulo"] for t in out["tabelas"]] == ["Natureza"]
     assert out["tabelas"][0]["linhas"] == [
         {"criterio": "Campo", "celulas": ["Direito [T1]", "Ética [T2]"]},
@@ -85,7 +85,7 @@ def test_tabelas_com_blocos_lado_a_lado_pelo_codigo_e_comparacao_pela_ia(monkeyp
            "B": {"definologia": {"itens": [{"titulo": "Def", "texto": "B é a reciclagem existencial [T3].",
                                             "citacoes": ["T3"]}]}}}
     r = {"parts": [{"term": "A", "definologia": {"text": "velho A"}}, {"term": "B"}], "relation": {"blocos": {"natureza": {"nome": "Natureza da relação", "itens": [{"titulo": "Ligação", "texto": "rel"}]}}}}
-    out = pipeline._comparison_tables(["A", "B"], r, "trechos", {"model": "m"}, [],
+    out = tabelas._comparison_tables(["A", "B"], r, "trechos", {"model": "m"}, [],
                                       bank=_comparison_bank(monkeypatch), nucleos=nuc)
     lado, comp = out["tabelas"]
     assert lado == {"titulo": "Os conceitos lado a lado", "origem": "blocos", "linhas": [
@@ -116,7 +116,7 @@ def test_tabela_reutiliza_texto_conferido_da_relacao_em_ordem(monkeypatch):
                                           {"term": "A", "text": "A é renovação íntima [T1]."}]},
                 "blocos": {"distincoes": {"itens": [{"titulo": "A", "texto": "A tem natureza íntima [T2]."},
                                                      {"titulo": "B", "texto": "B atua na existência [T3]."}]}}}
-    out = pipeline._comparison_tables(["A", "B"], {"relation": relation}, "", {}, [], bank=bank)
+    out = tabelas._comparison_tables(["A", "B"], {"relation": relation}, "", {}, [], bank=bank)
     assert out["tabelas"][0]["linhas"] == [
         {"criterio": "Definição", "celulas": ["A é renovação íntima [T1].", "B é a reciclagem existencial [T3]."]},
         {"criterio": "Papel distintivo", "celulas": ["A tem natureza íntima [T2].", "B atua na existência [T3]."]},

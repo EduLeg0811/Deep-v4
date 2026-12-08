@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 from . import bloco, schema
@@ -19,6 +19,7 @@ from . import mainserver as ms
 from .catalogo import POR_ID
 from .citations import CITE_RE, normalize_cite_punctuation, verify
 from .config import SINTESE_MODEL, usage_cost
+from .receitas import ARRANJOS, RECEITAS, CardReceita
 from .textutil import norm
 
 if TYPE_CHECKING:
@@ -27,52 +28,6 @@ if TYPE_CHECKING:
 log = logging.getLogger("deepresearch.arranjos")
 
 VERSAO = "2026-11-22.1"
-
-
-@dataclass(frozen=True)
-class CardReceita:
-    id: str
-    titulo: str
-    blocos: tuple[str, ...]
-    sintese: bool = False
-    extras: tuple[str, ...] = ()  # o que a tela junta ao card fora dos blocos («areas_externas»: as áreas do E1)
-
-
-@dataclass(frozen=True)
-class Arranjo:
-    id: str
-    titulo: str
-    cards: tuple[str, ...]
-    tipo: str = "aba"  # aba, caderno, megacons
-
-
-RECEITAS: tuple[CardReceita, ...] = (
-    CardReceita("sintese", "Síntese", ("definologia", "caracterologia", "relacoes"), sintese=True),
-    CardReceita("tipos_limites", "Limites", ("desambiguacao", "antonimologia")),
-    CardReceita("funcionamento", "Como funciona", ("criteriologia", "efeitologia")),
-    CardReceita("manifestacao", "Manifestação", ("holossomatologia", "parafatologia")),
-    CardReceita("consciencia", "A consciência", ("atributologia",)),
-    CardReceita("pratica", "Prática", ("tecnicas_conscienciologia", "paratecnologia", "exemplologia", "autopesquisa")),
-    CardReceita("valores", "Valores", ("terapeuticologia", "cosmoeticologia", "interassistenciologia")),
-    CardReceita("campos_blocos", "Campos", ("campos",), extras=("areas_externas",)),
-    # fase 6d: língua e apoio (o texto dos cards de hoje)
-    CardReceita("etimologia_blocos", "Etimologia", ("etimologia", "etimologia_cons")),
-    CardReceita("sinonimos_blocos", "Sinônimos", ("sinonimia", "sinonimologia")),
-    CardReceita("terminologia_blocos", "Terminologia", ("definicao_lexicografica", "traducao", "cognatos")),
-    CardReceita("remissiologia", "Remissiologia", ("verbetes_afins", "pensatas_afins")),
-)
-# os cards que leem só o que a pesquisa já tem (nenhum lote, nenhum plano)
-SEM_PRODUCAO = frozenset({"etimologia_blocos", "sinonimos_blocos", "terminologia_blocos", "remissiologia"})
-POR_CARD: dict[str, CardReceita] = {c.id: c for c in RECEITAS}
-_TODOS = tuple(c.id for c in RECEITAS)
-
-ARRANJOS: tuple[Arranjo, ...] = (
-    Arranjo("compreensao_blocos", "Compreensão", _TODOS),
-    Arranjo("caderno_blocos", "Caderno: os blocos", _TODOS, tipo="caderno"),
-    # o MEGACONS de hoje (CadernoView/megacons.py): vitrines e busca; só declarado nesta fase
-    Arranjo("megacons", "MEGACONS", ("vitrine_verbetes", "vitrine_pensatas", "busca_lexica"), tipo="megacons"),
-)
-POR_ARRANJO: dict[str, Arranjo] = {a.id: a for a in ARRANJOS}
 
 
 def declaracao() -> dict[str, Any]:
@@ -388,23 +343,6 @@ class SemFicha(ValueError):
     """A pesquisa não guardou a ficha do trecho deste conceito (sem ela, não há base para os blocos)."""
 
 
-def merge_bloco(store: dict[str, Any], bid: str, novo: dict[str, Any]) -> None:
-    """O bloco redigido agora no lugar do que os lotes deram antes (os itens vindos dos cards ficam)."""
-    cur = store.get(bid)
-    if cur is None:
-        store[bid] = novo
-        return
-    retained = [x for x in cur.get("itens") or [] if x.get("origem") != "novo" or x.get("movidoDe")]
-    cur["itens"] = [*retained, *novo.get("itens", [])]
-    cur["origens"] = list(dict.fromkeys([*cur.get("origens", []), "novo"]))
-    cur["base"] = list(dict.fromkeys([*cur.get("base", []), *novo.get("base", [])]))
-    cur["fraca"] = novo.get("fraca", False)
-    cur["meta"] = {**{k: v for k, v in cur.get("meta", {}).items() if k != "vazio"}, **novo.get("meta", {})}
-    cur.pop("sintese", None)
-    if novo.get("sintese"):
-        cur["sintese"] = novo["sintese"]
-
-
 def citacoes_novas(res: dict[str, Any], term: str) -> list[dict[str, Any]]:
     """1.6.013: os trechos da canônica do conceito que os blocos e as sínteses dele citam e ainda não estão em
     `result.citations` (o «Gerar» sob demanda redige fora do banco da pesquisa): sem eles, a marca não abre."""
@@ -480,7 +418,7 @@ def _gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
     out = bloco.produce_new(term, sense, rows, texts, st, ids=ids, pertinente=False, lente=lente,
                             lentes=lenses, principal=principal, main_term=data.get("term"))
     for bid, b in out["blocos"].items():
-        merge_bloco(store, bid, b)
+        bloco.merge_bloco(store, bid, b)
     from . import conferencia  # fase 7: os blocos gerados agora passam pela mesma conferência
 
     conf = conferencia.conferir(term, sense, store, texts, st, rows=rows, ids=ids, lentes=lenses, principal=principal,

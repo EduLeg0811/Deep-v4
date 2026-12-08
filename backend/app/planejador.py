@@ -13,7 +13,7 @@ import logging
 from typing import Any
 
 from . import mainserver as ms
-from .arranjos import POR_ARRANJO, POR_CARD
+from .receitas import POR_ARRANJO, POR_CARD
 from .catalogo import POR_ID
 from .rerank import _excerpt
 

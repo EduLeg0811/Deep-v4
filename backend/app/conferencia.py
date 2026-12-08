@@ -330,7 +330,6 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
     lote = [b for b in reprovados if "novo" in (store[b].get("origens") or []) and rows]
     if refazer and lote:
         from . import bloco
-        from .arranjos import merge_bloco
 
         nota = "\n".join(f"{b}: {motivos[b]}" for b in lote)
         nota += "\nRefaça só com evidência própria do bloco. Devolva vazio quando a base não responder à pergunta."
@@ -340,7 +339,7 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
             out = bloco.produce_new(term, sense, rows or [], texts, st, ids=lote, pertinente=False, lente=lente,
                                     nota=nota, lentes=lentes, principal=principal)
             for b, novo in out["blocos"].items():
-                merge_bloco(store, b, novo)
+                bloco.merge_bloco(store, b, novo)
                 store[b].setdefault("meta", {})["refeito"] = "portão"
                 refeitos.append(b)
             reg["refazerCustoUsd"] = out["stats"].get("custoUsd")

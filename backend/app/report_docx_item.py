@@ -127,7 +127,8 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
     elif sid == "mod:termos_associados":
         _render_assoc(rep, modules.get("termos_associados") or {}, counts[sid])
     elif sid.startswith("bl:"):
-        from .arranjos import POR_CARD, markdown
+        from .arranjos import markdown
+        from .receitas import POR_CARD
 
         cid, _, bterm = sid[3:].partition("@")
         rep.markdown_block(markdown(POR_CARD[cid], (res.get("blocos") or {}).get(bterm) or {},

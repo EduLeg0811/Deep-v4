@@ -89,8 +89,8 @@ bloco dele no glossário.
 
 ## 5. Compreensão: os blocos (ADR 0004 e 0005)
 
-`blocos_run.py`, `ficha.py`, `planejador.py`, `bloco.py`, `tematica.py`, `conferencia.py`, `arranjos.py`; contrato
-de cada bloco em `docs/catalogo_blocos.md`. Desde a 1.6.000 é o único caminho: não há mais Dossiê redigido à parte,
+`blocos_run.py`, `ficha.py`, `planejador.py`, `bloco.py`, `tematica.py`, `conferencia.py`, `arranjos.py` (as
+receitas dos cards em `receitas.py`); contrato de cada bloco em `docs/catalogo_blocos.md`. Desde a 1.6.000 é o único caminho: não há mais Dossiê redigido à parte,
 Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrador. A etapa da base é `canonica` (até a
 1.6.002, `dossie`).
 
@@ -133,7 +133,7 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
 Um bloco não pedido ou não pertinente pode ser **gerado depois**, na própria aba (`POST /api/research/{id}/blocos`).
 
 **Outros cards que continuam** (`cards.py`): na consulta «A e B», a Relação (sobre a definição nuclear e as
-características dos blocos de cada conceito) e as Tabelas comparativas (modelo do Raciocínio): a primeira tabela,
+características dos blocos de cada conceito) e as Tabelas comparativas (`tabelas.py`, modelo do Raciocínio): a primeira tabela,
 «Os conceitos lado a lado», é montada pelo código com o núcleo de cada conceito (Definição, Características,
 Relações); a IA acrescenta só as comparações (semelhanças e diferenças, articulação, contextos). Desde a 1.6.005
 a Relação é gravada em blocos (`relation.blocos`: natureza, contatos, distinções, estudo; `prompts_multi.relacao_blocos`),

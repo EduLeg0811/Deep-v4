@@ -11,11 +11,12 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
-# medido em 08/12/2026: 17 (32 se contados os imports só de tipo; os 47 de 06/12 contavam também estes, com
-# `cards → research` ainda de verdade)
-TETO_CICLO = 17
-# arestas de volta que já saíram e não voltam
-SEM_ARESTA = {("megacons", "report_docx"), ("cards", "research")}
+# medido em 08/12/2026: 4, o do grafo (graph, graph_ai, graph_extract, graph_multi)
+TETO_CICLO = 4
+# arestas de volta que já saíram e não voltam: as tabelas comparativas fora de `steps` (tabelas.py), as receitas dos
+# cards num módulo só de dados (receitas.py) e `merge_bloco` em bloco.py
+SEM_ARESTA = {("megacons", "report_docx"), ("cards", "research"), ("steps", "blocos_run"), ("planejador", "arranjos"),
+              ("conferencia", "arranjos")}
 
 
 def _modulo(f: Path) -> str:

@@ -19,7 +19,7 @@ USUARIOS = [*APP.rglob("*.py"), *(BACKEND / "tools").rglob("*.py"), *(BACKEND.pa
             BACKEND.parent / "frontend" / "src" / "lib" / "resultado.gerado.ts"]
 
 DECLARADOS = {
-    "arranjos.SEM_PRODUCAO",  # test_settings_contract: os cards da tela sem produção
+    "receitas.SEM_PRODUCAO",  # test_settings_contract: os cards da tela sem produção
     "cards.SELECOES",  # test_cards_registro: o vocabulário do registro
     "cards.CONFERENCIAS",
     "clusters.invalidate_cache",  # test_clusters: limpa o cache do grafo entre casos

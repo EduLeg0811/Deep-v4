@@ -50,7 +50,7 @@ def test_os_padroes_do_frontend_sao_os_do_backend():
 
 
 def test_os_cards_dos_blocos_nos_ajustes_sao_os_do_backend():
-    from app.arranjos import RECEITAS, SEM_PRODUCAO
+    from app.receitas import RECEITAS, SEM_PRODUCAO
 
     tabs_ts = (SETTINGS_TS.parent / "tabs.ts").read_text(encoding="utf-8")
     block = tabs_ts.split("export const BLOCO_CARDS", 1)[1].split("];", 1)[0]
