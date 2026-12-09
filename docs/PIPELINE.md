@@ -1,7 +1,7 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 06/12/2026, versão 1.7.032 (o corpo descreve a 1.7.000; o que mudou depois está em «Frentes fora do
-tronco» e em `docs/STATUS.md`). Este é o documento de referência do fluxo; quando ele e o código divergirem,
+**Estado:** 09/12/2026, versão 1.7.032 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+`docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
 Há um tronco comum até a base canônica e, depois dela, os blocos (ADR 0004; desde a 1.6.000, ADR 0005, o único
@@ -22,7 +22,8 @@ leem a base de entrada).
 
 ## 1. Porteira (antes da pesquisa)
 
-`speller.py`, `interpret.py`, `acepcao.py`, `rare.py`, frontend `components/porteira/`.
+`speller.py`, `interpret.py`, `acepcao.py`, `rare.py`, `radicais.py` (os sufixos de derivação e os cortes, que as
+formas, a Família e o tesauro usam), frontend `components/porteira/` e `components/TermChoice.tsx`.
 
 - Corrige a grafia (Decisions e, se houver o que corrigir, o LLM).
 - Lê a consulta (gpt-6-luna): um conceito, uma relação («A e B»), um contraponto, um conceito visto por uma área ou
@@ -32,6 +33,9 @@ leem a base de entrada).
 - Propõe a acepção, quando o corpus usa o termo em mais de um sentido.
 - Abre os níveis do «O que estudar» (Ajustes): termo literal → Família Léxica → Campo Semântico. A pessoa confirma as
   formas da família e os sinônimos (os marcados vão à busca; os desmarcados ficam fora).
+- Mostra uma tela de confirmação por consulta, numa de três formas conforme a entrada (regra 11 do `DECISOES.md`): a
+  escolha da relação (`RelationChoice`), as órbitas do termo (`TermOrbit`) e, de reserva, a árvore (`TermTree`), em
+  que um clique no galho confirma a consulta.
 
 ## 2. Lançamento da pesquisa
 
@@ -62,11 +66,19 @@ Na busca **híbrida** (o padrão), entram só os trechos **sem** o termo literal
 
 Tudo isso, mais os **trechos fixos** (o verbete e o glossário), forma a **base de entrada** (`bases.Entrada`).
 
+O que cada obra traz além dos parágrafos do termo sai de um plano (`run_lexical.PlanoEntrada`): as formas do núcleo, as
+camadas (Família, vizinhança), os sinônimos, as expressões irmãs e as linhas da busca semântica do termo raro. Cada
+obra é lida por `extras_da_obra`, e os extras dela recebem a nota no lote daquela obra, em paralelo às outras. A obra
+que falha conta como buscada (`fetch_counted`): o sentido pelo corpus não espera pela obra fora do ar.
+
 **Vários conceitos, «cada um»** (regra 9 do `DECISOES.md`): cada conceito é buscado e avaliado como seria sozinho. Ele
 busca a mesma consulta, com as variantes (`ResearchRun.term_query`), e tem o seu sentido pelo corpus, tirado dos
 Encontrados dele (`concept_corpus_sense`; com verbete homônimo, não é calculado). A nota dos trechos dele usa a pergunta
 que ele teria sozinho (`concept_rate_input`): o termo e o verbete dele, ou, sem verbete, o sentido pelo corpus e o
-bloco dele no glossário.
+bloco dele no glossário. A base de entrada do conceito (`run_multi.form_entrada`) monta o seu `PlanoEntrada` e passa
+pelo mesmo `extras_da_obra` do termo; a busca semântica do conceito raro também é lida por obra, só nas obras da
+pesquisa. A busca semântica do conceito usa a consulta dele com as variantes do Thesaurus; na híbrida, saem os trechos
+que citam o termo ou que a léxica já trouxe. Se o conceito é booleano decide a consulta digitada, não as variantes.
 
 ## 4. Notas da Decisions e base canônica
 
@@ -114,8 +126,8 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
    fora do plano inicial, a geração complementa a ficha para o bloco pedido.
 5. **Lotes** (modelo das Seções; o esforço baixo sobe a médio): o núcleo (Definologia, Caracterologia, Relações)
    primeiro; a definição nuclear vai de lente aos outros lotes, em paralelo. O bloco que volta vazio com base de 3
-   ou mais é pedido de novo, sozinho. Assim que o lote do núcleo volta, ele é publicado (`blocos_run.nucleo`, até
-   120 s de espera): a Relação «A e B» lê a definição nuclear de cada conceito, as Tabelas comparativas também as
+   ou mais é pedido de novo, sozinho. Assim que o lote do núcleo volta, ele é publicado como a entrega `NUCLEO` do
+   catálogo das entregas entre etapas (`handoff.ENTREGAS`; quem lê espera por `blocos_run.nucleo`, até 120 s): a Relação «A e B» lê a definição nuclear de cada conceito, as Tabelas comparativas também as
    características e as relações, e o Grafo as relações tipadas do bloco Relações.
 6. **Fontes sem chamada nova**: os cards de língua, a Sinonimologia, a Etimologia conscienciológica (Neologia) e as
    vitrines viram blocos em Markdown. Com as Relações Interdisciplinares ligadas, os itens delas vão ao bloco Campos,
@@ -224,8 +236,11 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
 
 ## 8. Ajustes que mudam o caminho
 
-- **Compreensão**: os cards um a um e as Relações Interdisciplinares (desligadas no padrão). A conferência dos
-  blocos não é Ajuste: segue os blocos.
+- **Blocos** (até a 1.6.015, «Compreensão»): os cards um a um e as Relações Interdisciplinares (desligadas no
+  padrão). A conferência dos blocos não é Ajuste: segue os blocos. As etapas que os Ajustes desligam saem puladas
+  desde a criação da pesquisa (`puladas.py`, §2).
+- **Formato salvo**: os Ajustes guardados na tela têm uma versão (`dr.settings.v`); cada passo de `FORMAT_STEPS`
+  leva de uma versão à seguinte e roda uma vez.
 - **Abas**: o que mais é produzido (Mapa, Caderno, Neologia, Terminologia, Verbetes, Pensatas, Grafos).
 - **O que estudar**, **Fontes**, **Tipo de busca**: o que entra na base de entrada.
 - **Base canônica**: `aiPool`, `aiTotal`, `aiCanonCut`, `aiCanon`.
@@ -252,5 +267,5 @@ Entraram depois da 1.7.000. O status de cada uma foi decidido pelo dono em 06/12
 | Modo BOT (Mini-Funil, ontologia, conversa) | `app/bot/`, frontend `components/bot/` | não (`DEEPRESEARCH_BOT_ENABLED=1` liga) | ferramenta à parte (ADR 0006); a base dela é a base da conversa |
 | Catálogo Global TEC (técnicas das pesquisas concluídas) | `app/tec/`, `components/tec/`, rotas `/api/tec` | não (`DEEPRESEARCH_TEC_ENABLED=1` liga) | produto à parte, opcional (ADR 0007) |
 | Taxonomia (grupos taxonômicos da canônica) | `taxonomia.py`, aba «Taxonomia» | não (aba opcional) | núcleo: substitui o bloco Taxologia (ADR 0008) |
-| Busca Corpus (consulta livre) | `routes_corpus.py` | sim | aceita: quarto modo da ADR 0001 (emenda de 06/12) |
+| Busca Corpus (consulta livre) | `routes_corpus.py`; o refinamento refaz a léxica e/ou a semântica por `ResearchRun.rebuscar`, com o cache dos Ajustes e o cancelamento | sim | aceita: quarto modo da ADR 0001 (emenda de 06/12) |
 | Motor unificado da Porteira (termo raro, vetor da consulta) | `rare.py`, `semantic_query.py` | sim | aceito: leitura da língua (emenda de 06/12 à ADR 0001) |

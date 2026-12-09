@@ -15,7 +15,7 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 
 | # | P | Item | Critério de pronto |
 | :-- | :-- | :-- | :-- |
-| 18 | P2 | *Golden set* editorial anotado pelo dono. Pronto: o arquivo [`benchmarks/golden.json`](../benchmarks/golden.json) com os 13 termos do banco e a conferência `benchmark.py golden`, com teste. Falta: o dono anotar os trechos de cada termo e a CI (item 1) rodar a conferência | termos anotados no `golden.json` e `benchmark.py golden` na CI contra eles |
+| 18 | P2 | *Golden set* editorial anotado pelo dono. Pronto: o arquivo [`benchmarks/golden.json`](../benchmarks/golden.json) com os 14 termos do banco (`scripts/benchmark.py`, `TERMS`) e a conferência `benchmark.py golden`, com teste. Falta: o dono anotar os trechos de cada termo e a CI (item 1) rodar a conferência | termos anotados no `golden.json` e `benchmark.py golden` na CI contra eles |
 | 23 | P2 | Piloto do `text-embedding-3-large` (1536 dimensões) em `ec` e `dac` contra o índice atual (plano da base semântica, Fase 3) | comparação registrada (calibração dos escores e `benchmark.py compare` em 5 termos) e decisão do dono sobre reindexar as 17 obras |
 | 31 | P2 | Os limiares da conferência (0,70 de apoio, margem 0,10) nunca foram calibrados; a ferramenta existe (`benchmark.py calibrate`) e espera amostras anotadas pelo dono | amostras anotadas, `calibrate` com validação separada e os limiares escolhidos registrados no `config.py` |
 
