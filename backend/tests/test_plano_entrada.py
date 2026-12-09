@@ -125,13 +125,16 @@ def test_o_conceito_so_com_a_semantica_le_as_obras(tmp_path, monkeypatch):
     FakeMS().install(monkeypatch)
     monkeypatch.setattr(run_multi, "thesaurus_funnel_forms", lambda t, ids, *a: [])
     monkeypatch.setattr(run_multi.MultiSteps, "concept_synonyms", lambda self, part, wait=None: [])
+    obra = SETTINGS["sources"][0]
     monkeypatch.setattr(run_multi.rare_mod, "semantic",
-                        lambda c, sense, ids, *a, **k: [{"sourceId": ids[0], "row": 900, "text": f"{c}: trecho semântico."},
+                        lambda c, sense, ids, *a, **k: [{"sourceId": obra, "row": 900, "text": f"{c}: trecho semântico."},
                                                         {"sourceId": "fora", "row": 901, "text": f"{c}: outra obra."}])
     vistos = {}
     original = LexicalSteps.extras_da_obra
 
     def espia(self, src, t, plano, seen, pats):
+        # só a semântica: sem ela, a guarda não deixaria ler as obras
+        assert not (plano.nucleo or any(plano.camadas.values()) or plano.sinonimos or plano.irmas)
         out = original(self, src, t, plano, seen, pats)
         vistos.setdefault(t, []).extend((src["indexId"], it["row"], it.get("via")) for it in out)
         return out
@@ -141,4 +144,4 @@ def test_o_conceito_so_com_a_semantica_le_as_obras(tmp_path, monkeypatch):
     pipeline._run(job)
     assert job.status == "done", job.error
     for conceito in ("Paradireito", "Cosmoética"):
-        assert vistos[conceito] == [(SETTINGS["sources"][0], 900, "semantic")]  # só a obra dele, uma vez
+        assert vistos[conceito] == [(obra, 900, "semantic")]  # só a obra dele, uma vez
