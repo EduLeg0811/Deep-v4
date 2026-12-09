@@ -179,6 +179,25 @@ def plain(text: str) -> str:
     return re.sub(r"\*+", "", str(text or ""))
 
 
+_ENFASE_PARTIDA = re.compile(r"(?<=[^\W\d_])\*+(?=[^\W\d_])")
+_PALAVRA_PARTIDA = re.compile(r"\**[^\W\d_]+(?:\*+[^\W\d_]+)+\**")
+
+
+def _junta_palavra(m: re.Match[str]) -> str:
+    word = m.group(0)
+    whole = _ENFASE_PARTIDA.sub("", word)
+    if len(_ENFASE_PARTIDA.findall(word)) % 2:  # ênfase só no prefixo ou no sufixo: a marca da borda ficaria solta
+        whole = whole.strip("*")
+    return whole
+
+
+def sem_enfase_partida(text: str) -> str:
+    """Junta a palavra que a ênfase Markdown parte ao meio, para a IA ler a palavra inteira: `autotraf*****o*****r` →
+    `autotrafor`, `*reci*clagem` → `reciclagem`, `ag*ouro*` → `agouro`. A ênfase da palavra inteira (`**termo**`,
+    `*termo*`) fica, e a que abre numa palavra e fecha noutra (`**autotraf*****o*****r intelectual,**`) também."""
+    return _PALAVRA_PARTIDA.sub(_junta_palavra, text)
+
+
 _DEGREE = ("inho", "inha", "zinho", "zinha", "issimo", "issima", "ona", "zao")
 
 

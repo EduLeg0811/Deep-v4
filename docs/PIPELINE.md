@@ -100,6 +100,9 @@ que citam o termo ou que a léxica já trouxe. Se o conceito é booleano decide 
    - paráfrases saem: cada vaga vale a nota menos a semelhança com o que já entrou;
    - os trechos são numerados **[T#]**; é por esse número que todo card e todo bloco cita, e cada citação é conferida
      contra o banco de citações (`citations.py`).
+   - todo pedido à IA e à Decisions sai do cliente (`mainserver.llm`, `mainserver.decide`) com a palavra que a
+     ênfase Markdown parte ao meio juntada (`textutil.sem_enfase_partida`: `autotraf*****o*****r` → `autotrafor`);
+     o texto gravado do trecho, que a tela e o Caderno mostram, fica como está no corpus.
 
 ## 5. Compreensão: os blocos (ADR 0004 e 0005)
 

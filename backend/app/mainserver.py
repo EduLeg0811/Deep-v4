@@ -26,6 +26,7 @@ from .config import (DECISIONS_MAX_CONCURRENT, DECISIONS_MODEL, HTTP_TIMEOUT, LL
                      LLM_TIMEOUT, MAINSERVER_URL, VECTOR_STORE_ID, VECTOR_STORE_LABEL)
 from .encyclopedia import EC, EC_AUTHORS, EC_WV, in_division
 from . import mainserver_cache as ms_cache, mainserver_telemetria as telemetria
+from .textutil import sem_enfase_partida
 
 _session = requests.Session()
 # Várias etapas consultam o MainServer em paralelo (até ~20 threads): pool maior evita reabrir conexões.
@@ -673,6 +674,22 @@ def _retryable_decision(exc: Exception) -> bool:
     return bool(match and int(match[1]) in (408, 429, 500, 502, 503, 504))
 
 
+def _sem_enfase_partida_decisions(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any]],
+                                  passages: dict[str, str] | None,
+                                  ) -> tuple[str | list[dict[str, Any]], list[dict[str, Any]], dict[str, str] | None]:
+    """O pedido à Decisions com as palavras partidas pela ênfase juntadas: a entrada, as instruções e os materiais."""
+    if isinstance(input_text, str):
+        input_text = sem_enfase_partida(input_text)
+    else:
+        input_text = [{**m, "content": sem_enfase_partida(m["content"])} if isinstance(m.get("content"), str) else m
+                      for m in input_text]
+    questions = [{**q, "instructions": sem_enfase_partida(q["instructions"])}
+                 if isinstance(q.get("instructions"), str) else q for q in questions]
+    if passages:
+        passages = {k: sem_enfase_partida(v) if isinstance(v, str) else v for k, v in passages.items()}
+    return input_text, questions, passages
+
+
 def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any]], *, timeout: float = 30,
            cache_key: str | None = None, passages: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """Prazo compartilhado entre fila, lotes e tentativas. Devolve uma resposta tipada por pergunta.
@@ -682,6 +699,7 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
     if not questions:
         return []
     check_cancelled()
+    input_text, questions, passages = _sem_enfase_partida_decisions(input_text, questions, passages)
     start = time.perf_counter()
     deadline = min(start + timeout, _decision_deadline.get())
     stage = _decision_stage.get()
@@ -899,6 +917,7 @@ def llm(
     if trace is None:
         trace = _llm_trace.get()
     t0 = time.perf_counter()
+    system, user = sem_enfase_partida(system), sem_enfase_partida(user)
     keep = getattr(trace, "keep", None)  # o verso do card (auditoria): o pedido inteiro, guardado à parte
     if keep is not None:
         keep(system, user, model, effort)
