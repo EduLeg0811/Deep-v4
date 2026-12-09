@@ -211,3 +211,27 @@ def test_a_repeticao_tenta_de_novo_quando_os_vetores_falham(monkeypatch):
     store = {"definologia": {"itens": [_it("A", "a [T1]", ["T1"])], "meta": {}},
              "caracterologia": {"itens": [_it("B", "b [T1]", ["T1"])], "meta": {}}}
     assert cf.repeticao(store, ["definologia", "caracterologia"], "")["indisponivel"] is True  # falhou duas vezes
+
+
+def test_a_definologia_nao_repete_a_propria_sintese_como_item(monkeypatch):
+    """STATUS, item 64: Paradireito e Reurbex abriam a Definologia com a síntese do bloco copiada; em Consciência o
+    1º item era a primeira oração da síntese. O item que diz o mesmo sai; o que acrescenta fica."""
+    monkeypatch.setattr(ms, "decide", lambda inp, qs: [
+        {"name": q["name"], "score": 3} if q["type"] == "score" else
+        {"name": q["name"], "probability": 0.0} if q["type"] == "predicate" else
+        {"name": q["name"], "probabilities": [{"value": "integral", "probability": .95}]} for q in qs])
+    monkeypatch.setattr(ms, "embed", lambda ts: [np.array([i, 1], dtype=np.float32) for i, _ in enumerate(ts)])
+    sintese = ("A consciência é a pessoa, um dos dois componentes básicos do Cosmos, sendo o outro a energia [T2]; "
+               "está em constante evolução [T2].")
+    store = {"definologia": {"bloco": "definologia", "origens": ["novo"], "meta": {}, "sintese": sintese, "itens": [
+        _it("Definição Nuclear", "a consciência é a pessoa, um dos dois componentes básicos do Cosmos, sendo o outro "
+                                 "a energia [T2].", ["T2"]),
+        _it("Copiada", "A consciência é a pessoa, um dos dois componentes básicos do Cosmos, sendo o outro a energia; "
+                       "está em constante evolução [T2].", ["T2"]),
+        _it("Veículos", "a consciência usa veículos para se manifestar em diversas dimensões [T2].", ["T2"]),
+    ]}}
+    reg = cf.conferir("consciência", "", store, {"T2": "trecho"}, {}, rows=None)
+    d = store["definologia"]
+    assert [it["titulo"] for it in d["itens"]] == ["Veículos"]
+    assert d["sintese"].startswith("A consciência é a pessoa")
+    assert reg["definologiaEcos"] == 2 and d["meta"]["repetidosRemovidos"] == 2

@@ -137,8 +137,9 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
    como externos.
 7. **Conferência dos blocos** (roda sempre que há blocos; sem Ajuste próprio desde 07/12/2026): a Decisions classifica o apoio de cada citação a cada
    afirmação. Só trechos com apoio integral passam às sínteses. Os repetidos entre blocos (achados por vetores, com uma
-   nova tentativa se a chamada falha) saem do bloco de depois e o item de outro bloco fica marcado
-   «fronteira?», e cada bloco recebe uma nota. Um bloco reprovado pode ser refeito uma vez e passa novamente pela
+   nova tentativa se a chamada falha) saem do bloco de depois; o item da
+   Definologia que repete a síntese do bloco também sai. O item de outro bloco fica marcado «fronteira?», e cada
+   bloco recebe uma nota. Um bloco reprovado pode ser refeito uma vez e passa novamente pela
    conferência. A interface e o Caderno indicam quais verificações ficaram incompletas.
    Todo bloco do catálogo que fica sem item diz por quê em `meta.vazio`: «sem base», «não pertinente», «a redação
    não achou item na base» ou, se a conferência o esvaziou, as remoções contadas por causa (sem apoio nos trechos

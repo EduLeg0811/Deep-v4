@@ -20,14 +20,16 @@ import logging
 import re
 import time
 from collections import Counter
+from difflib import SequenceMatcher
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from . import evidence, mainserver as ms, schema
 from .catalogo import BLOCOS, POR_ID
-from .citations import normalize_cite_punctuation, verify
+from .citations import CITE_RE, normalize_cite_punctuation, verify
 from .rerank import passage_excerpt
+from .textutil import norm
 
 if TYPE_CHECKING:
     from .etapa import EtapaRun
@@ -39,6 +41,7 @@ FRONTEIRA_PROPRIO = 0.2  # e a do próprio bloco abaixo disto
 MOVER_OUTRO, MOVER_PROPRIO, MOVER_CONFIRMACAO = 0.70, 0.15, 0.85
 REPETIDO_COS = 0.86  # pares com cosseno acima disto vão à pergunta
 REPETIDO_P = 0.6
+ECO_DA_SINTESE = 0.85  # semelhança do item com a síntese da Definologia acima da qual ele a repete
 PORTAO_MIN = 2.0  # nota (0–4) abaixo da qual o bloco é reprovado
 ORDEM = {b.id: i for i, b in enumerate(BLOCOS)}
 
@@ -269,6 +272,27 @@ def enquadrar_definologia(store: dict[str, Any]) -> int:
     return complementares
 
 
+def tirar_eco_da_sintese(store: dict[str, Any]) -> int:
+    """Tira da Definologia o item que repete a síntese do bloco (a definição nuclear, já mostrada no topo): o texto
+    quase igual ao dela, ou contido nela inteiro. O item que acrescenta algo fica."""
+    defin = store.get("definologia")
+    sintese = norm(CITE_RE.sub("", str((defin or {}).get("sintese") or "")))
+    if not sintese:
+        return 0
+    kept = []
+    for it in defin.get("itens") or []:
+        texto = norm(CITE_RE.sub("", it.get("texto") or ""))
+        if texto and (f" {texto} " in f" {sintese} " or SequenceMatcher(None, texto, sintese).ratio() >= ECO_DA_SINTESE):
+            continue
+        kept.append(it)
+    removed = len(defin["itens"]) - len(kept)
+    if removed:
+        defin["itens"] = kept
+        meta = defin.setdefault("meta", {})
+        meta["repetidosRemovidos"] = meta.get("repetidosRemovidos", 0) + removed
+    return removed
+
+
 @ms.decision_stage("conferencia.repeticao")
 def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, Any]:
     flat = [(b, it) for b in sorted(ids, key=lambda x: ORDEM.get(x, 99)) for it in store[b]["itens"]]
@@ -344,6 +368,7 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
         reg["fronteira"] = fronteira(term, store, alvo, inp, eligible=eligible)
         reg["movidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)
         reg["definologiaComplementares"] = enquadrar_definologia(store)
+        reg["definologiaEcos"] = tirar_eco_da_sintese(store) if ids is None or "definologia" in ids else 0
         alvo = _conteudo(store, ids)
         reg["repeticao"] = repeticao(store, alvo, inp)
         alvo = _conteudo(store, alvo)
@@ -382,6 +407,8 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
                 reg["novaFronteira"] = fronteira(term, store, _conteudo(store, refeitos), inp, eligible=eligible)
                 reg["novosMovidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)
                 reg["definologiaComplementares"] = enquadrar_definologia(store)
+                if "definologia" in refeitos:
+                    reg["definologiaEcos"] += tirar_eco_da_sintese(store)
                 todos = _conteudo(store, ids)
                 reg["novaRepeticao"] = repeticao(store, todos, inp)
                 revisados = _conteudo(store, refeitos)
