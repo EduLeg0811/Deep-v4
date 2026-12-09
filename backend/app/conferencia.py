@@ -293,6 +293,10 @@ def tirar_eco_da_sintese(store: dict[str, Any]) -> int:
     return removed
 
 
+def _mesmo_bloco_e_trecho(a: tuple[str, dict[str, Any]], b: tuple[str, dict[str, Any]]) -> bool:
+    return a[0] == b[0] and bool(set(a[1].get("citacoes") or []) & set(b[1].get("citacoes") or []))
+
+
 @ms.decision_stage("conferencia.repeticao")
 def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, Any]:
     flat = [(b, it) for b in sorted(ids, key=lambda x: ORDEM.get(x, 99)) for it in store[b]["itens"]]
@@ -302,7 +306,10 @@ def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, Any]
     if m is None:
         return {"pares": 0, "removidos": 0, "indisponivel": True}
     sims = m @ m.T
-    pairs = [(i, j) for i in range(len(flat)) for j in range(i + 1, len(flat)) if sims[i, j] >= REPETIDO_COS]
+    # O par do mesmo bloco que cita o mesmo trecho vai à pergunta mesmo com cosseno baixo: o vetor não separa a
+    # paráfrase («buscar ideias novas» dito duas vezes) de duas afirmações distintas tiradas do mesmo trecho.
+    pairs = [(i, j) for i in range(len(flat)) for j in range(i + 1, len(flat))
+             if sims[i, j] >= REPETIDO_COS or _mesmo_bloco_e_trecho(flat[i], flat[j])]
     qs = [{"type": "predicate", "name": f"r{k}",
            "instructions": "As duas afirmações dizem a mesma coisa sobre o conceito (a mesma ideia, ainda que com "
                            f"outras palavras)?\nA: «{flat[i][1]['texto']}»\nB: «{flat[j][1]['texto']}»"}

@@ -235,3 +235,30 @@ def test_a_definologia_nao_repete_a_propria_sintese_como_item(monkeypatch):
     assert [it["titulo"] for it in d["itens"]] == ["Veículos"]
     assert d["sintese"].startswith("A consciência é a pessoa")
     assert reg["definologiaEcos"] == 2 and d["meta"]["repetidosRemovidos"] == 2
+
+
+def test_a_repeticao_pergunta_pelo_par_do_mesmo_bloco_que_cita_o_mesmo_trecho(monkeypatch):
+    """STATUS, item 65: «Busca de Novidade» × «Busca por novidades» (Recuperação de Cons, T10) ficaram no mesmo bloco,
+    com cosseno 0,75, abaixo do limiar. O par do T150 em Cosmoética tem cosseno igual (0,75) e diz coisas distintas: o
+    vetor não separa os dois casos, a Decisions sim."""
+    asked = []
+
+    def decide(inp, qs):
+        asked.extend(q["instructions"] for q in qs)
+        return [{"name": q["name"], "probability": 0.95 if "novas" in q["instructions"] else 0.05} for q in qs]
+
+    monkeypatch.setattr(ms, "decide", decide)
+    monkeypatch.setattr(ms, "embed", lambda ts: list(np.eye(len(ts), dtype=np.float32)))  # cosseno 0 em todo par
+    store = {
+        "definologia": {"meta": {}, "itens": [
+            _it("Padrão ético", "a Cosmoética é um padrão de comportamento evolutivo [T150]", ["T150"]),
+            _it("Medida e norma", "a Cosmoética é medida da autoincorrupção [T150]", ["T150"])]},
+        "criteriologia": {"meta": {}, "itens": [
+            _it("Busca de Novidade", "a recuperação depende de buscar ideias novas [T10]", ["T10"]),
+            _it("Busca por novidades", "buscar ideias novas é condição para recuperar [T10]", ["T10"]),
+            _it("Outro", "outra condição [T11]", ["T11"])]},
+    }
+    reg = cf.repeticao(store, ["definologia", "criteriologia"], "")
+    assert reg == {"pares": 2, "removidos": 1} and len(asked) == 2
+    assert [it["titulo"] for it in store["criteriologia"]["itens"]] == ["Busca de Novidade", "Outro"]
+    assert len(store["definologia"]["itens"]) == 2
