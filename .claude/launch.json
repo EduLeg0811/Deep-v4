@@ -15,6 +15,13 @@
       "env": { "MAINSERVER_URL": "http://127.0.0.1:8000" }
     },
     {
+      "name": "backend-bench",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--app-dir", "backend", "--host", "127.0.0.1", "--port", "8023"],
+      "port": 8023,
+      "env": { "MAINSERVER_URL": "http://127.0.0.1:8000" }
+    },
+    {
       "name": "rotular",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-X", "utf8", "backend/tools/rotular.py", "--port", "8030"],
