@@ -15,6 +15,7 @@ from .prompts_common import canon_system, with_citations
 from .prompts_multi import FOCO_SCHEMA, RELACAO_SCHEMA, RELACAO_SYSTEM, blocos_markdown, plan_focus, relacao_user
 from .encyclopedia import ec_index
 from .rerank import concept_blocks, sense_input
+from .run_lexical import PlanoEntrada
 from .bases import public_base
 from .run_common import (CARD_PART, form_pats, by_source as concept_sources, matched_form, unlabeled, EC_INDEXES, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
                          REL_DEF_ASPECTS, REL_DEF_PREF_MIN, REL_DEF_Q, REL_Q, REL_Q_PLAN, REL_SEM_WAIT, SECTIONS_MULTI_TYPICAL_MS, TABLES_SHARE, bank_entries, definologia_entry,
@@ -201,21 +202,23 @@ class MultiSteps:
             for x in LAYER_KINDS
         } if field else {}
         syn = [x for x in self.concept_synonyms(part) if norm(x["form"]) not in have and norm(x["form"]) not in off] if not boolean else []
-        groups = self.form_groups(forms, layers, [x["form"] for x in syn])
+        # a busca semântica do conceito raro (estudando a ideia), lida por obra como a do termo sozinho
+        plano = PlanoEntrada(forms, layers, [x["form"] for x in syn],
+                             semantica=rare_mod.semantic(part, (self.plan or {}).get("intencao") or "", ids) if field else [])
         more: list[funnel.Entry] = []
-        if any(fs for _, fs, _ in groups):
+        if plano.nucleo or any(plano.camadas.values()) or plano.sinonimos or plano.semantica:
+            pats = term_regexes(part_q)
+
             def extra(src: dict[str, Any]) -> list[funnel.Entry]:
                 seen = {e["item"]["row"] for e in entries if e["indexId"] == src["indexId"]}
                 label = pretty_label(src["label"])
-                rows = self.collect_source_extras(src, part, groups, seen)
+                rows = self.extras_da_obra(src, part, plano, seen, pats)
                 return [{"source": label, "indexId": src["indexId"], "item": it} for it in rows]
 
             with ms.ContextPool(max_workers=6) as ex:
                 more = [e for rows in ex.map(extra, self.search_ids) for e in rows]
-        # a busca semântica do conceito (estudando a ideia) e a parte dele na semântica da pesquisa: os trechos que a
-        # léxica não trouxe
-        sem = self.semantic_entries(rare_mod.semantic(part, (self.plan or {}).get("intencao") or "", ids), part, part) if field else []
-        sem += self.relation_semantic({p: self.relation_forms(p) for p in self.parts})[1].get(part, [])
+        # a parte dele na semântica da pesquisa e a etapa semântica dele: os trechos que a léxica não trouxe
+        sem = self.relation_semantic({p: self.relation_forms(p) for p in self.parts})[1].get(part, [])
         candidates = self.merge_concept_candidates(entries, more, sem, self.concept_semantic(part, part_q, [*entries, *more]))
         self.rate_concept_items(part, [e["item"] for e in candidates
                                        if e["item"].get("relevance") is None and "aspects" not in e["item"]

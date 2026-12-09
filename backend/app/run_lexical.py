@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from concurrent.futures import Future
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from . import clusters, compound, funnel, rare
@@ -15,6 +16,19 @@ from .run_common import (defines, by_source, form_pats, matched_form, BEYOND_MAX
 from .steps import cache_mode, lexical_item, pretty_label, Cancelled, EXPLAIN_POOL, EXPLAIN_Q, explain_questions, lexical_query, or_forms
 from .textutil import is_boolean, is_inflection, norm, term_regexes
 from .handoff import LEXICA, LEXICA_CONCEITO, NOTAS
+
+
+@dataclass(frozen=True)
+class PlanoEntrada:
+    """O que a base de entrada de um termo lê em cada obra além dos parágrafos dele: as formas do núcleo (variantes,
+    siglas), as camadas do léxico (Família, Vizinhança), os sinônimos de mesmo sentido, as expressões irmãs (só a
+    locução pesquisada sozinha as tem) e as linhas da busca semântica do termo raro. O termo sozinho e cada conceito
+    de «cada um» montam o seu plano e passam pelo mesmo `extras_da_obra`."""
+    nucleo: list[str]
+    camadas: dict[str, list[str]] = field(default_factory=dict)
+    sinonimos: list[str] = field(default_factory=list)
+    irmas: list[str] = field(default_factory=list)
+    semantica: list[dict[str, Any]] = field(default_factory=list)
 
 
 class LexicalSteps:
@@ -395,9 +409,8 @@ class LexicalSteps:
             self.rate_concept_items(self.term, items)
         return items
 
-    def form_items(self, src: dict[str, Any], seen_rows: set[int]) -> list[dict[str, Any]]:
-        """Parágrafos das formas do Thesaurus nesta obra (os que o termo não trouxe), já com nota e aspecto: as do
-        núcleo (variantes, siglas) e as da Família e da Vizinhança, marcadas pela camada."""
+    def plano_do_termo(self) -> PlanoEntrada:
+        """O plano da base de entrada do termo sozinho: as formas e os sinônimos que a pesquisa já calculou."""
         core = self.forms_future.result() if self.forms_future else []
         expanded = {}
         layers = self.layer_future
@@ -407,13 +420,22 @@ class LexicalSteps:
             except Exception:  # sem as camadas, segue o núcleo
                 log.exception("Camadas do léxico indisponíveis")
         info = self.rare_info()
-        syn = [x["form"] for x in info.get("synonyms") or []]
-        groups = self.form_groups(core, expanded, syn, self.sisters_strong() if rare.field_on(self.st) else None)
-        items = self.collect_source_extras(
-            src, self.term, groups, seen_rows, sem_rows=info.get("semantic") or [], pats=self.pats,
-        )
-        self.rate_concept_items(self.term, items)
+        return PlanoEntrada(core, expanded, [x["form"] for x in info.get("synonyms") or []],
+                            self.sisters_strong() if rare.field_on(self.st) else [], info.get("semantic") or [])
+
+    def extras_da_obra(self, src: dict[str, Any], term: str, plano: PlanoEntrada, seen_rows: set[int],
+                       pats: Any) -> list[dict[str, Any]]:
+        """Os parágrafos que o plano traz nesta obra além dos do termo (`seen_rows`), já com nota e aspecto: os das
+        formas, marcados pela camada, e os da busca semântica do termo raro. O mesmo para o termo e para cada
+        conceito."""
+        groups = self.form_groups(plano.nucleo, plano.camadas, plano.sinonimos, plano.irmas)
+        items = self.collect_source_extras(src, term, groups, seen_rows, sem_rows=plano.semantica, pats=pats)
+        self.rate_concept_items(term, items)
         return items
+
+    def form_items(self, src: dict[str, Any], seen_rows: set[int]) -> list[dict[str, Any]]:
+        """Os parágrafos que o termo sozinho lê nesta obra além dos dele (`extras_da_obra` com o plano do termo)."""
+        return self.extras_da_obra(src, self.term, self.plano_do_termo(), seen_rows, self.pats)
 
 
     def run_query(self, src: dict[str, Any], q: str, label: str, take: int,
