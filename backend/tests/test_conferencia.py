@@ -144,6 +144,32 @@ def test_removes_unsupported_items_from_second_draft(monkeypatch):
     assert reg["novaSustentacao"]["itensSemApoio"] == 1
     assert store["definologia"]["itens"] == []
     assert "sintese" not in store["definologia"]
+    assert store["definologia"]["meta"]["vazio"] == "conferência: sem apoio nos trechos citados (1)"
+
+
+def test_o_bloco_que_a_conferencia_esvazia_diz_por_que(monkeypatch):
+    """STATUS, item 63: a Antonimologia de Cosmoética saiu vazia, com 15 trechos na base, sem `meta.vazio`."""
+    def decide(inp, questions):
+        return [{"name": q["name"], "score": 3} if q["type"] == "score" else
+                {"name": q["name"], "probability": 0.95} if q["type"] == "predicate" else
+                {"name": q["name"], "probabilities": [{"value": "sem_evidencia" if "avesso" in q["instructions"]
+                                                         else "integral", "probability": .95}]}
+                for q in questions]
+
+    monkeypatch.setattr(ms, "decide", decide)
+    monkeypatch.setattr(ms, "embed", lambda ts: [np.array([1, 0], dtype=np.float32) for _ in ts])
+    store = {
+        "definologia": {"bloco": "definologia", "origens": ["novo"], "meta": {},
+                        "itens": [_it("Causal", "é a memória causal [T1]", ["T1"])]},
+        "antonimologia": {"bloco": "antonimologia", "origens": ["novo"], "meta": {"vazio": "antigo"},
+                          "itens": [_it("Avesso", "o avesso [T2]", ["T2"])]},
+        "caracterologia": {"bloco": "caracterologia", "origens": ["novo"], "meta": {},
+                           "itens": [_it("Causal", "é a memória causal [T1]", ["T1"])]},
+    }
+    cf.conferir("holomemória", "", store, {"T1": "trecho um", "T2": "trecho dois"}, {}, rows=None)
+    assert store["antonimologia"]["meta"]["vazio"] == "conferência: sem apoio nos trechos citados (1)"
+    assert store["caracterologia"]["meta"]["vazio"] == "conferência: repetia outro bloco (1)"
+    assert "vazio" not in store["definologia"]["meta"]
 
 def test_afirmacao_parcial_nao_conta_como_apoio_integral(monkeypatch):
     from app.evidence import check_texts

@@ -53,6 +53,23 @@ CONF_INPUT = ("Conferência dos blocos de uma pesquisa sobre o CONCEITO «{termo
               "seção com fronteira própria. Catálogo (id: pergunta; fronteira):\n{catalogo}")
 
 
+REMOCOES = (("semApoioRemovidos", "sem apoio nos trechos citados"), ("repetidosRemovidos", "repetia outro bloco"),
+            ("movidosParaOutros", "movido para outro bloco"))
+
+
+def motivo_vazio(slot: dict[str, Any]) -> str:
+    """Por que o bloco que tinha itens saiu vazio da conferência ("" se ele ainda tem item)."""
+    if slot.get("itens"):
+        return ""
+    meta = slot.get("meta") or {}
+    causas = [f"{label} ({meta[key]})" for key, label in REMOCOES if meta.get(key)]
+    if causas:
+        return "conferência: " + ", ".join(causas)
+    if meta.get("reprovado"):
+        return "reprovado na nota do bloco" + (", também depois de refeito" if meta.get("refeito") else "")
+    return "conferência: nenhum item ficou"
+
+
 def _conteudo(store: dict[str, Any], ids: list[str] | None) -> list[str]:
     return [b for b in store if b in POR_ID and (ids is None or b in ids) and (store[b].get("itens"))]
 
@@ -111,6 +128,8 @@ def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) ->
         else:
             removed += len(item.get("citacoes") or [])
             empty += 1
+            meta = store[b].setdefault("meta", {})
+            meta["semApoioRemovidos"] = meta.get("semApoioRemovidos", 0) + 1
     for b in ids:
         store[b]["itens"] = kept[b]
         store[b].setdefault("meta", {})["sustentacao"] = (
@@ -200,6 +219,8 @@ def mover_fronteiras(term: str, store: dict[str, Any], eligible: list[tuple[str,
         if added and len(set(base)) + len(added) > POR_ID[target].teto:
             continue
         store[source]["itens"] = [existing for existing in store[source]["itens"] if existing is not it]
+        meta = store[source].setdefault("meta", {})
+        meta["movidosParaOutros"] = meta.get("movidosParaOutros", 0) + 1
         it.pop("fronteira", None)
         it.pop("rotulo", None)
         it["movidoDe"] = source
@@ -307,6 +328,10 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
     cat = "\n".join(f"- {b.id}: {b.responde} {b.fronteira}" for b in BLOCOS)
     inp = CONF_INPUT.replace("{termo}", term).replace("{catalogo}", cat)
     reg: dict[str, Any] = {"blocos": len(alvo)}
+    inicio = list(alvo)
+    for b in inicio:  # os contadores valem para esta conferência
+        for key in REMOCOES:
+            store[b].setdefault("meta", {}).pop(key, None)
     with ms.decision_stage("conferencia", budget=90):
         reg["sustentacao"] = sustentacao(store, alvo, texts)
         alvo = _conteudo(store, ids)
@@ -382,6 +407,12 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
             meta["conferenciaIncompleta"] = faltam
         else:
             meta.pop("conferenciaIncompleta", None)
+    for b in inicio:
+        motivo = motivo_vazio(store[b])
+        if motivo:
+            store[b]["meta"]["vazio"] = motivo
+        else:  # o refeito pode trazer o vazio da redação para um bloco que manteve itens
+            store[b]["meta"].pop("vazio", None)
     from .bloco import cobertura_nomeada
 
     for bid in ids if ids is not None else store:

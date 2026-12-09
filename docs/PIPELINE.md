@@ -139,6 +139,9 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
    afirmação. Só trechos com apoio integral passam às sínteses. Os repetidos entre blocos saem do bloco de depois e o item de outro bloco fica marcado
    «fronteira?», e cada bloco recebe uma nota. Um bloco reprovado pode ser refeito uma vez e passa novamente pela
    conferência. A interface e o Caderno indicam quais verificações ficaram incompletas.
+   Todo bloco do catálogo que fica sem item diz por quê em `meta.vazio`: «sem base», «não pertinente», «a redação
+   não achou item na base» ou, se a conferência o esvaziou, as remoções contadas por causa (sem apoio nos trechos
+   citados, repetia outro bloco, movido para outro bloco) ou a reprovação na nota. A aba mostra o motivo.
 8. **Síntese**: o card que a pede (a Síntese, gpt-6-luna) recebe um texto que só cita os [T#] dos seus blocos. Com
    conferência ativa, as novas afirmações são verificadas contra os trechos citados antes de entrar na saída. Se a
    conferência cortou frases, uma reescrita recompõe as aprovadas; se ela não passa, o plano B

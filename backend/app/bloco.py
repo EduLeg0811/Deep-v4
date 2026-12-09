@@ -161,6 +161,7 @@ LOTES: tuple[tuple[str, tuple[str, ...]], ...] = (
 RELACIONAIS = ("desambiguacao", "antonimologia", "autopesquisa")
 REL_BASE = 2.5  # relevância (0–4) mínima de um trecho na base de um bloco novo
 REL_COMPLETA = 2.0  # a que completa a base fraca (fase 8)
+SEM_ITEM_NA_REDACAO = "a redação não achou item na base"
 REFAZ_VAZIO = 3  # bloco que volta vazio com ao menos esta base é pedido de novo, sozinho (o modelo às vezes devolve [])
 
 SYSTEM = """Você redige blocos de uma pesquisa sobre o CONCEITO «{termo}» da Conscienciologia, a partir de trechos do
@@ -559,6 +560,9 @@ def produce_new(term: str, sense: str, rows: list[dict[str, Any]], texts: dict[s
         if saved:
             saved["meta"]["coberturaNomeada"] = {"esperadas": list(expected.values())}
             cobertura_nomeada(saved, texts)
+    for v in blocos.values():  # a redação leu a base e não listou item: o motivo vai à tela
+        if not v.get("itens") and not v.get("sintese") and not v.get("meta", {}).get("vazio"):
+            v.setdefault("meta", {})["vazio"] = SEM_ITEM_NA_REDACAO
     tok = {k: sum(int(t.get(k) or 0) for t in trace)
            for k in ("inputTokens", "cachedTokens", "cacheWriteTokens", "outputTokens")}
     return {"blocos": blocos, "stats": {"lotes": sum(1 for _ in trace), "falhas": falhas, "modelo": model,

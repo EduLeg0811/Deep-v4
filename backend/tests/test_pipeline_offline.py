@@ -7,6 +7,7 @@ import threading
 
 import pytest
 
+from app.catalogo import POR_ID
 from app import pipeline, run_side
 from app.thesaurus import service as th_service
 from app import mainserver_cache as ms_cache
@@ -202,6 +203,9 @@ def test_os_blocos_citam_so_a_canonica_e_a_conferencia_tira_o_sem_apoio(tmp_path
     citados = {c for t in textos for c in re.findall(r"T\d+", t)}
     assert citados and citados <= canon, sorted(citados - canon)
     assert not any(SEM_APOIO in t for t in itens)
+    sem_motivo = [b for b, v in blocos.items() if b in POR_ID and not v.get("itens") and not v.get("sintese")
+                  and not (v.get("meta") or {}).get("vazio")]
+    assert not sem_motivo, sem_motivo  # STATUS, item 63: todo bloco vazio diz por quê
     assert r["conferencia"]["Proéxis"]["sustentacao"]["afirmacoes"].get("sem_evidencia")
     assert not contrato.conferir(r), contrato.conferir(r)
 

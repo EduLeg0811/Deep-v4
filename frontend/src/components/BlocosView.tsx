@@ -129,7 +129,7 @@ export function motivoVazio(b?: Bloco): { texto: string; gera: boolean } {
     const p = typeof b.meta?.pertinencia === "number" ? ` (${Math.round(b.meta.pertinencia * 100)}%)` : "";
     return { texto: `não pertinente${p}`, gera: true };
   }
-  return { texto: "sem item", gera: false };
+  return { texto: v || "sem item", gera: false };
 }
 
 const cheio = (b?: Bloco) => !!(b && (b.itens.length || b.sintese || b.markdown?.trim()));
