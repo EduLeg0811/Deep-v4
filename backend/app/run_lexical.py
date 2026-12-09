@@ -30,6 +30,10 @@ class PlanoEntrada:
     irmas: list[str] = field(default_factory=list)
     semantica: list[dict[str, Any]] = field(default_factory=list)
 
+    def vazio(self) -> bool:
+        """Nada a ler nas obras além dos parágrafos do termo."""
+        return not (self.nucleo or any(self.camadas.values()) or self.sinonimos or self.irmas or self.semantica)
+
 
 class LexicalSteps:
     """Etapas da `ResearchRun` (research.py); o estado é o dela."""

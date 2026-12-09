@@ -206,7 +206,7 @@ class MultiSteps:
         plano = PlanoEntrada(forms, layers, [x["form"] for x in syn],
                              semantica=rare_mod.semantic(part, (self.plan or {}).get("intencao") or "", ids) if field else [])
         more: list[funnel.Entry] = []
-        if plano.nucleo or any(plano.camadas.values()) or plano.sinonimos or plano.semantica:
+        if not plano.vazio():
             pats = term_regexes(part_q)
 
             def extra(src: dict[str, Any]) -> list[funnel.Entry]:

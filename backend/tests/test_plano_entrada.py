@@ -95,12 +95,12 @@ def test_a_semantica_do_conceito_e_lida_por_obra_sem_repetir_texto(monkeypatch):
 def test_o_conceito_usa_os_padroes_da_consulta_dele(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
     FakeMS().install(monkeypatch)
-    feitos = {}  # os padrões de cada consulta, pelo objeto
+    feitos = []  # (padrões, consulta): a lista mantém os objetos vivos
     real = run_multi.term_regexes
 
     def regexes(q):
         pats = real(q)
-        feitos[id(pats)] = q
+        feitos.append((pats, q))
         return pats
 
     monkeypatch.setattr(run_multi, "term_regexes", regexes)
@@ -108,7 +108,7 @@ def test_o_conceito_usa_os_padroes_da_consulta_dele(tmp_path, monkeypatch):
     original = LexicalSteps.extras_da_obra
 
     def espia(self, src, t, plano, seen, pats):
-        vistos[t] = feitos.get(id(pats), "")
+        vistos[t] = next((q for p, q in feitos if p is pats), "")
         return original(self, src, t, plano, seen, pats)
 
     monkeypatch.setattr(LexicalSteps, "extras_da_obra", espia)
@@ -118,3 +118,27 @@ def test_o_conceito_usa_os_padroes_da_consulta_dele(tmp_path, monkeypatch):
     assert job.status == "done", job.error
     for conceito in ("Paradireito", "Cosmoética"):
         assert conceito in vistos[conceito] and " e " not in vistos[conceito]  # a consulta dele, não a inteira
+
+
+def test_o_conceito_so_com_a_semantica_le_as_obras(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
+    FakeMS().install(monkeypatch)
+    monkeypatch.setattr(run_multi, "thesaurus_funnel_forms", lambda t, ids, *a: [])
+    monkeypatch.setattr(run_multi.MultiSteps, "concept_synonyms", lambda self, part, wait=None: [])
+    monkeypatch.setattr(run_multi.rare_mod, "semantic",
+                        lambda c, sense, ids, *a, **k: [{"sourceId": ids[0], "row": 900, "text": f"{c}: trecho semântico."},
+                                                        {"sourceId": "fora", "row": 901, "text": f"{c}: outra obra."}])
+    vistos = {}
+    original = LexicalSteps.extras_da_obra
+
+    def espia(self, src, t, plano, seen, pats):
+        out = original(self, src, t, plano, seen, pats)
+        vistos.setdefault(t, []).extend((src["indexId"], it["row"], it.get("via")) for it in out)
+        return out
+
+    monkeypatch.setattr(LexicalSteps, "extras_da_obra", espia)
+    job = pipeline.Job("Paradireito e Cosmoética", {**SETTINGS, "multiMode": "each", "termScope": "ideia"})
+    pipeline._run(job)
+    assert job.status == "done", job.error
+    for conceito in ("Paradireito", "Cosmoética"):
+        assert vistos[conceito] == [(SETTINGS["sources"][0], 900, "semantic")]  # só a obra dele, uma vez

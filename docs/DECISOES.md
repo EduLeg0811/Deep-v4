@@ -62,16 +62,19 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
 9. **Vários conceitos.** Cada conceito tem a sua base de entrada e a cota inteira da canônica; a canônica da consulta
    é a união. Um trecho que serve a mais de um conceito tem um [T#] só e a marca de todos.
    Em «cada um», cada conceito é buscado e avaliado como seria sozinho: a mesma consulta léxica (com as variantes),
-   o seu sentido pelo corpus quando não tem verbete homônimo, e a pergunta das notas do termo sozinho. A base de entrada
-   tem um construtor: o termo e cada conceito montam o seu `PlanoEntrada` (formas, camadas, sinônimos, a busca
-   semântica do termo raro) e leem cada obra por `extras_da_obra` (`run_lexical`). Só a locução pesquisada sozinha
-   tem as expressões irmãs, e só o conceito tem os trechos dele na semântica da consulta inteira (STATUS item 50).
+   o seu sentido pelo corpus quando não tem verbete homônimo, e a pergunta das notas do termo sozinho. Na base de entrada,
+   os parágrafos que cada obra traz além dos do termo têm um construtor: o termo e cada conceito montam o seu
+   `PlanoEntrada` (formas, camadas, sinônimos, a busca semântica do termo raro) e leem cada obra por
+   `extras_da_obra` (`run_lexical`), que dá as notas no lote da obra. O resto segue em dois caminhos: a léxica do
+   termo em `run_lexical.fetch`, e a do conceito, a etapa semântica dele (`concept_semantic`) e a junção
+   (`merge_concept_candidates`) em `run_multi.form_entrada`. Só a locução pesquisada sozinha tem as expressões
+   irmãs, e só o conceito tem os trechos dele na semântica da consulta inteira (STATUS item 50).
    *Por quê:* comparar conceitos exige que cada um seja pesquisado como seria sozinho.
    *Guardião:* `test_bases.py` (um número, as marcas de todos), `test_conceito.py` (o mesmo formato nos dois
    caminhos), `test_fiacao_comportamento.py` (as formas entram nos dois caminhos; a pergunta das notas e a consulta
    do conceito são as do termo sozinho), `test_plano_entrada.py` (o termo e cada conceito passam por
    `extras_da_obra`; a semântica do conceito raro é lida por obra,
-   sem repetir texto, com os padrões da consulta dele).
+   sem repetir texto, com os padrões da consulta dele, mesmo sem forma nenhuma).
 10. **Exceção aceita:** as Vitrines independentes (`showcaseMode="independent"`, opção nos Ajustes e padrão da Busca
     Corpus) fazem busca própria. Mostram verbetes e pensatas e não citam [T#].
     *Guardião:* `test_arquitetura_bases.py`, `test_showcase.py`.
