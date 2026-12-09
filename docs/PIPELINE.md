@@ -140,7 +140,10 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
    «fronteira?», e cada bloco recebe uma nota. Um bloco reprovado pode ser refeito uma vez e passa novamente pela
    conferência. A interface e o Caderno indicam quais verificações ficaram incompletas.
 8. **Síntese**: o card que a pede (a Síntese, gpt-6-luna) recebe um texto que só cita os [T#] dos seus blocos. Com
-   conferência ativa, as novas afirmações são verificadas contra os trechos citados antes de entrar na saída.
+   conferência ativa, as novas afirmações são verificadas contra os trechos citados antes de entrar na saída. Se a
+   conferência cortou frases, uma reescrita recompõe as aprovadas; se ela não passa, o plano B
+   (`arranjos._frases_autonomas`) publica só as frases aprovadas que se sustentam sozinhas: começam com maiúscula e
+   nomeiam o conceito (as que o retomam por pronome ou sujeito oculto dependiam da frase cortada).
 9. **Foco da pesquisa** (`run_focus.py`). A redação recebe até oito itens por bloco, os trechos fixos da base
    canônica e uma seleção de trechos distribuída entre as subperguntas. A Decisions verifica as afirmações
    de cada resposta contra as fontes citadas. Quando a primeira verificação deixa afirmações sem confirmação e

@@ -133,9 +133,10 @@ class FakeMS:
                 for it in out.get("itens") or []:  # um termo por bloco (o repetido entre blocos sai)
                     it["termo"] = f"Item {it['tipo']}"
             return json.dumps(out)
-        if "escreve a síntese de um card" in system:  # cita um [T#] dos itens e um que o card não tem
+        if "escreve a síntese de um card" in system:  # nomeia o conceito; cita um [T#] dos itens e um que o card não tem
             cites = re.findall(r"\[T\d+\]", user)
-            return f"A síntese do conceito {cites[0]}. Uma frase de fora [T999]." if cites else "Sem citação."
+            term = (re.search(r"CONCEITO «([^»]+)»", system) or re.search("()", "")).group(1)
+            return f"A síntese de {term} {cites[0]}. Uma frase de fora [T999]." if cites else "Sem citação."
         return "### Definição nuclear\nTexto gerado."
 
 

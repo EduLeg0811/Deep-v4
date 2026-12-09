@@ -111,6 +111,32 @@ def test_sintese_preserva_so_frases_autonomas_quando_reescrita_falha(monkeypatch
     assert out["citacoes"] == ["T1"] and out["fallbackFrasesAprovadas"]
 
 
+def test_o_plano_b_da_sintese_nao_publica_a_frase_cujo_sujeito_ficou_na_frase_cortada(monkeypatch):
+    """Cosmoética, na auditoria de 09/12 (STATUS, item 62): a frase de abertura saiu na conferência, a reescrita não
+    passou, e o plano B publicou «O código moral … que representa vale…», cujo sujeito («a Cosmoética») estava na
+    frase cortada. A frase começa com maiúscula e a Decisions a aprovou sozinha: só não nomeia o conceito."""
+    from app import evidence
+
+    dependente = "O código moral evolutivo e insubstituível que representa vale para todas as consciências [T156]."
+    autonoma = "A Homeostática deriva, até certo ponto, diretamente da Cosmoética [T159]."
+    approved = f"{dependente} {autonoma}"
+    replies = iter([f"A Cosmoética é a ética cósmica [T1]. {approved}", "Reescrita com referência inválida [T9]."])
+    monkeypatch.setattr(ms, "llm", lambda *args, **kwargs: next(replies))
+
+    def check(inputs, texts, **kwargs):
+        if kwargs.get("whole"):  # a Decisions aprova cada frase sozinha, como na auditoria
+            return [{"text": text, "citations": refs, "claims": {"integral": 1}} for text, refs in inputs]
+        return [{"text": approved, "citations": ["T156", "T159"], "claims": {"integral": 2, "sem_evidencia": 1}}]
+
+    monkeypatch.setattr(evidence, "check_texts", check)
+    blocks = {"definologia": {"itens": [{**_it("Código", "é o código moral [T156]", ["T1", "T156", "T159"]),
+                                         "sustentacao": "conferida"}]}}
+    out = arranjos.sintese("Cosmoética", blocks, receitas.POR_CARD["sintese"], {},
+                           texts={"T1": "ética", "T156": "código", "T159": "homeostática"})
+    assert out["texto"] == autonoma
+    assert out["citacoes"] == ["T159"] and out["fallbackFrasesAprovadas"]
+
+
 def test_sintese_de_pergunta_preserva_afirmacao_direta_que_a_reescrita_omitiu(monkeypatch):
     from app import evidence
 

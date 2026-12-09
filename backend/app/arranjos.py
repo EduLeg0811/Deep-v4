@@ -78,16 +78,25 @@ def _texto_comparavel(text: str, refs: list[str]) -> str:
     return " ".join(normalize_cite_punctuation(text).split())
 
 
-def _frases_autonomas(approved: str, refs: list[str], texts: dict[str, str]) -> tuple[str, list[str]]:
+def _nomeia_o_conceito(fragment: str, term: str) -> bool:
+    """A frase traz o conceito pelo nome (ou numa palavra derivada, como «autoproéxis»)."""
+    words = norm(CITE_RE.sub("", fragment)).split()
+    stems = [w for w in norm(term).split() if len(w) >= 4] or norm(term).split()
+    return any(stem in word for stem in stems for word in words)
+
+
+def _frases_autonomas(approved: str, refs: list[str], texts: dict[str, str], term: str) -> tuple[str, list[str]]:
     from . import evidence
 
-    # A conferência anterior pode ter deixado uma oração que dependia de uma frase removida.
+    # A conferência anterior pode ter deixado uma frase que dependia de outra removida: começa em minúscula, ou tem o
+    # sujeito oculto ou retomado («O código moral … que representa vale…», sem «a Cosmoética»). Só fica a frase que
+    # começa com maiúscula e nomeia o conceito.
     inputs = []
     for fragment in evidence.split_claims(approved):
         fragment = fragment.strip()
         first = fragment.lstrip('*_ "“«')[:1]
         _, cited, _ = verify(fragment, set(refs))
-        if cited and (first.isupper() or first.isdigit()):
+        if cited and (first.isupper() or first.isdigit()) and _nomeia_o_conceito(fragment, term):
             inputs.append((fragment, cited))
     checks = evidence.check_texts(inputs, texts, joint=True, whole=True) if inputs else []
     kept = [check for check in checks if check["text"] and set(check["claims"]) == {"integral"}]
@@ -232,7 +241,7 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
                         support["sustentacao"] = checked["claims"]
                         repaired_ok = True
             if not repaired_ok:
-                text, cited = _frases_autonomas(approved, cited, texts)
+                text, cited = _frases_autonomas(approved, cited, texts, term)
                 support["fallbackFrasesAprovadas"] = bool(cited)
     if focus_items and texts is not None:
         text, cited, added = _completa_foco(text, cited, focus_items, texts, questions)
