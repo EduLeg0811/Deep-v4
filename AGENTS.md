@@ -56,6 +56,7 @@ git config core.hooksPath .githooks
 
 ## Revisão e auditorias
 
-- Mudança em `mainserver.py`, `bases.py`, `funnel.py`, `cards.py` ou `config.DEFAULTS` passa por uma segunda sessão,
-  de outro modelo, que lê só o diff, o `CONTEXT.md` e o `docs/DECISOES.md`. Uma sessão não revisa o que ela mesma fez.
+- Mudança em `mainserver.py`, `mainserver_cache.py`, `mainserver_telemetria.py`, `bases.py`, `funnel.py`, `cards.py`
+  ou `config.DEFAULTS` passa por uma segunda sessão, de outro modelo, que lê só o diff, o `CONTEXT.md` e o
+  `docs/DECISOES.md`. Uma sessão não revisa o que ela mesma fez.
 - Não se escreve documento novo de auditoria. Um achado entra no `STATUS.md` como item, com critério verificável.
