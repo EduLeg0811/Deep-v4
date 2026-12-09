@@ -233,12 +233,17 @@ def mover_fronteiras(term: str, store: dict[str, Any], eligible: list[tuple[str,
 
 
 def _vecs(texts: list[str]) -> np.ndarray | None:
-    try:
-        vs = ms.embed(texts)
-    except ms.SERVICE_ERRORS:
-        log.warning("Conferência dos blocos: vetores indisponíveis", exc_info=True)
-        return None
-    if len(vs) != len(texts):
+    """Os vetores dos itens, com uma nova tentativa: sem eles, a repetição entre blocos não roda."""
+    for tentativa in (1, 2):
+        try:
+            vs = ms.embed(texts)
+        except ms.SERVICE_ERRORS:
+            log.warning("Conferência dos blocos: vetores indisponíveis (tentativa %d)", tentativa, exc_info=True)
+            continue
+        if len(vs) == len(texts):
+            break
+        log.warning("Conferência dos blocos: %d vetores para %d textos (tentativa %d)", len(vs), len(texts), tentativa)
+    else:
         return None
     m = np.vstack([np.asarray(v, dtype=np.float32) for v in vs])
     n = np.linalg.norm(m, axis=1, keepdims=True)

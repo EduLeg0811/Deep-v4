@@ -184,3 +184,30 @@ def test_afirmacao_parcial_nao_conta_como_apoio_integral(monkeypatch):
                           {"T1": "O conceito tem A."})[0]
     assert checked["text"] == "O conceito tem A. [T1]"
     assert checked["claims"] == {"integral": 1, "parcial": 1}
+
+
+def test_a_repeticao_tenta_de_novo_quando_os_vetores_falham(monkeypatch):
+    """STATUS, item 67: uma falha passageira nos vetores não deixa o repetido publicado."""
+    monkeypatch.setattr(ms, "decide", lambda inp, qs: [{"name": q["name"], "probability": 0.95} for q in qs])
+    for falha in (ms.SERVICE_ERRORS[0]("embed fora do ar"), "vetores a menos"):
+        calls = []
+
+        def embed(ts, falha=falha, calls=calls):
+            calls.append(len(ts))
+            if len(calls) == 1:
+                if isinstance(falha, str):
+                    return [np.array([1, 0], dtype=np.float32)]
+                raise falha
+            return [np.array([1, 0], dtype=np.float32) for _ in ts]
+
+        monkeypatch.setattr(ms, "embed", embed)
+        store = {"definologia": {"itens": [_it("Causal", "é a memória causal [T1]", ["T1"])], "meta": {}},
+                 "caracterologia": {"itens": [_it("Causal", "a memória causal [T1]", ["T1"])], "meta": {}}}
+        reg = cf.repeticao(store, ["definologia", "caracterologia"], "")
+        assert reg == {"pares": 1, "removidos": 1} and len(calls) == 2, falha
+        assert store["caracterologia"]["itens"] == []
+
+    monkeypatch.setattr(ms, "embed", lambda ts: (_ for _ in ()).throw(ms.SERVICE_ERRORS[0]("fora")))
+    store = {"definologia": {"itens": [_it("A", "a [T1]", ["T1"])], "meta": {}},
+             "caracterologia": {"itens": [_it("B", "b [T1]", ["T1"])], "meta": {}}}
+    assert cf.repeticao(store, ["definologia", "caracterologia"], "")["indisponivel"] is True  # falhou duas vezes
