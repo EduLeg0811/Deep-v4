@@ -64,3 +64,57 @@ def test_o_termo_e_cada_conceito_passam_pelo_mesmo_construtor(tmp_path, monkeypa
     pipeline._run(job)
     assert job.status == "done", job.error
     assert esperados <= vistos
+
+
+class _Obra(_Run):
+    """Uma obra com um parágrafo da Família; a coleta é a de verdade."""
+
+    def __init__(self):
+        super().__init__()
+        self.st = {}
+
+    def form_rows(self, src, layer, forms, take, seen):
+        return [{"row": 10, "text": "Megarrecin é a reflexão magna.", "layer": layer}] if forms else []
+
+    collect_source_extras = LexicalSteps.collect_source_extras
+
+
+def test_a_semantica_do_conceito_e_lida_por_obra_sem_repetir_texto(monkeypatch):
+    monkeypatch.setattr("app.run_lexical.clusters.enrich_items", lambda *a, **k: None)
+    run = _Obra()
+    sem = [{"sourceId": "LO", "row": 11, "text": "Megarrecin é a reflexão magna."},  # o mesmo texto noutra linha
+           {"sourceId": "lo", "row": 12, "text": "A recin muda a vida."},
+           {"sourceId": "lo", "row": 5, "text": "Já lido pelo termo."},  # a linha já é da léxica
+           {"sourceId": "dac", "row": 13, "text": "Outra obra."}]
+    plano = PlanoEntrada([], {"familia": ["megarrecin"]}, semantica=sem)
+    out = LexicalSteps.extras_da_obra(run, {"indexId": "lo"}, "Recin", plano, {5}, None)
+    assert [(it["row"], it.get("via")) for it in out] == [(10, None), (12, "semantic")]
+    assert out[1]["form"] == "Recin" and all("relevance" in it for it in out)
+
+
+def test_o_conceito_usa_os_padroes_da_consulta_dele(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
+    FakeMS().install(monkeypatch)
+    feitos = {}  # os padrões de cada consulta, pelo objeto
+    real = run_multi.term_regexes
+
+    def regexes(q):
+        pats = real(q)
+        feitos[id(pats)] = q
+        return pats
+
+    monkeypatch.setattr(run_multi, "term_regexes", regexes)
+    vistos = {}
+    original = LexicalSteps.extras_da_obra
+
+    def espia(self, src, t, plano, seen, pats):
+        vistos[t] = feitos.get(id(pats), "")
+        return original(self, src, t, plano, seen, pats)
+
+    monkeypatch.setattr(LexicalSteps, "extras_da_obra", espia)
+    monkeypatch.setattr(run_multi, "thesaurus_funnel_forms", lambda t, ids, *a: [f"{t}-forma"])
+    job = pipeline.Job("Paradireito e Cosmoética", {**SETTINGS, "multiMode": "each"})
+    pipeline._run(job)
+    assert job.status == "done", job.error
+    for conceito in ("Paradireito", "Cosmoética"):
+        assert conceito in vistos[conceito] and " e " not in vistos[conceito]  # a consulta dele, não a inteira

@@ -161,8 +161,8 @@ class MultiSteps:
     def form_entrada(self, part: str) -> dict[str, Any]:
         """A base de entrada de um conceito de «cada um», como a do termo sozinho (lote 4, A02): os parágrafos da busca
         léxica dele (já com nota e aspecto), as formas do Thesaurus (núcleo; estudando a ideia, também a Família e a
-        Vizinhança), os sinônimos de mesmo sentido, a busca semântica do conceito e a parte dele na busca semântica da
-        pesquisa. Os que ainda não têm nota a recebem aqui, com a pergunta do conceito: cada parágrafo é avaliado uma
+        Vizinhança), os sinônimos de mesmo sentido, a busca semântica do conceito e os trechos dele na busca semântica
+        da pesquisa. Os que ainda não têm nota a recebem aqui, com a pergunta do conceito: cada parágrafo é avaliado uma
         vez, numa escala só."""
         st = self.st
         part_q = self.part_query.get(part) or lexical_query(part, part, st)[0]  # a do termo sozinho, com as variantes
@@ -217,7 +217,7 @@ class MultiSteps:
 
             with ms.ContextPool(max_workers=6) as ex:
                 more = [e for rows in ex.map(extra, self.search_ids) for e in rows]
-        # a parte dele na semântica da pesquisa e a etapa semântica dele: os trechos que a léxica não trouxe
+        # os trechos do conceito na semântica da pesquisa e a etapa semântica dele: os trechos que a léxica não trouxe
         sem = self.relation_semantic({p: self.relation_forms(p) for p in self.parts})[1].get(part, [])
         candidates = self.merge_concept_candidates(entries, more, sem, self.concept_semantic(part, part_q, [*entries, *more]))
         self.rate_concept_items(part, [e["item"] for e in candidates

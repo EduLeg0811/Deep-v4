@@ -65,12 +65,13 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
    o seu sentido pelo corpus quando não tem verbete homônimo, e a pergunta das notas do termo sozinho. A base de entrada
    tem um construtor: o termo e cada conceito montam o seu `PlanoEntrada` (formas, camadas, sinônimos, a busca
    semântica do termo raro) e leem cada obra por `extras_da_obra` (`run_lexical`). Só a locução pesquisada sozinha
-   tem as expressões irmãs, e só o conceito tem a parte dele na semântica da consulta inteira (STATUS item 50).
+   tem as expressões irmãs, e só o conceito tem os trechos dele na semântica da consulta inteira (STATUS item 50).
    *Por quê:* comparar conceitos exige que cada um seja pesquisado como seria sozinho.
    *Guardião:* `test_bases.py` (um número, as marcas de todos), `test_conceito.py` (o mesmo formato nos dois
    caminhos), `test_fiacao_comportamento.py` (as formas entram nos dois caminhos; a pergunta das notas e a consulta
    do conceito são as do termo sozinho), `test_plano_entrada.py` (o termo e cada conceito passam por
-   `extras_da_obra`).
+   `extras_da_obra`; a semântica do conceito raro é lida por obra,
+   sem repetir texto, com os padrões da consulta dele).
 10. **Exceção aceita:** as Vitrines independentes (`showcaseMode="independent"`, opção nos Ajustes e padrão da Busca
     Corpus) fazem busca própria. Mostram verbetes e pensatas e não citam [T#].
     *Guardião:* `test_arquitetura_bases.py`, `test_showcase.py`.
