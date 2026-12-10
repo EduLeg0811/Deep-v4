@@ -305,23 +305,24 @@ def start(run: "EtapaRun", term: str, chosen: list[funnel.Entry], ids: list[str]
     lenses = (run.tab("blocos").get("lentes") or {}) if term == run.term or is_part else {}
 
     def publish_core(blocks: dict[str, Any]) -> None:
-        _publica(run, term, blocks)
+        from copy import deepcopy
+        from .conferencia import sustentacao
+
+        published = deepcopy(blocks)
+        definition = published.get("definologia") or {}
+        if st.get("blocosConferencia", True) and (definition.get("itens") or definition.get("sintese")):
+            sustentacao({"definologia": definition}, ["definologia"], texts, term=term)
+        _publica(run, term, published)
         if not st.get("earlyCore", True) or not st.get("blocosConferencia", True):
             return
         if not hasattr(run.job, "publish_definition") or (run.r.get("definitionsPreview") or {}).get(term):
             return
-        from copy import deepcopy
-        from .conferencia import sustentacao
-
-        definition = deepcopy(blocks.get("definologia") or {})
-        if definition.get("itens"):
-            sustentacao({"definologia": definition}, ["definologia"], texts)
-            items = [it for it in definition["itens"]
-                     if it.get("sustentacao") == "conferida"
-                     and it.get("enquadramento") != "complementar"
-                     and not it.get("fronteira")]
-            if items and not (run.r.get("definitionsPreview") or {}).get(term):
-                run.job.publish_definition(term, items[0]["texto"], "bloco", provisional=True)
+        items = [it for it in definition.get("itens") or []
+                 if it.get("sustentacao") == "conferida"
+                 and it.get("enquadramento") != "complementar"
+                 and not it.get("fronteira")]
+        if items and not (run.r.get("definitionsPreview") or {}).get(term):
+            run.job.publish_definition(term, items[0]["texto"], "bloco", provisional=True)
 
     def job() -> dict[str, Any]:
         from .steps import cache_mode

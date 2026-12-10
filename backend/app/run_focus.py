@@ -28,8 +28,10 @@ com seus IDs T#. Cada afirmação deve ser compreensível por si. Se faltar base
 
 def _focus_items(blocos: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     return {
-        bid: [it for it in blk.get("itens") or [] if str(it.get("texto") or "").strip()
-              and it.get("sustentacao") != "indisponivel"][:FOCO_ITENS_POR_BLOCO]
+        bid: ([] if (blk.get("meta") or {}).get("reprovado") else [
+            it for it in blk.get("itens") or [] if str(it.get("texto") or "").strip()
+            and it.get("sustentacao") != "indisponivel"
+        ][:FOCO_ITENS_POR_BLOCO])
         for bid, blk in (blocos or {}).items()
     }
 

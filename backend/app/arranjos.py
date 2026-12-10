@@ -168,8 +168,9 @@ def sintese(term: str, blocos: dict[str, Any], card: CardReceita, st: dict[str, 
     from .steps import cache_mode
 
     if texts is not None:
-        blocos = {b: {**value, "itens": [it for it in value.get("itens") or []
-                                         if it.get("sustentacao") in ("conferida", "parcial")]}
+        blocos = {b: {**value, "itens": ([] if (value.get("meta") or {}).get("reprovado") else [
+                                         it for it in value.get("itens") or []
+                                         if it.get("sustentacao") in ("conferida", "parcial")])}
                   for b, value in blocos.items()}
     ids = _blocos_da_sintese(blocos, card)
     parts = []
@@ -315,6 +316,8 @@ def markdown(card: CardReceita, blocos: dict[str, Any], sint: dict[str, Any] | N
         out.append(f"### {POR_ID[b].nome if b in POR_ID else bloco.EXTRA.get(b, (b,))[0]}")
         if faltam := (blk.get("meta") or {}).get("conferenciaIncompleta"):
             out.append(f"*Conferência incompleta ({', '.join(faltam)}).*")
+        if (blk.get("meta") or {}).get("reprovado"):
+            out.append("*Bloco reprovado na nota de pertinência editorial.*")
         if md_text:
             out.append(md_text)
             continue

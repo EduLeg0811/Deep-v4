@@ -54,7 +54,9 @@ REPETIDO_CHOICES = [
 ]
 ECO_DA_SINTESE = 0.85  # semelhança do item com a síntese da Definologia acima da qual ele a repete
 PORTAO_MIN = 2.0  # nota (0–4) abaixo da qual o bloco é reprovado
+PORTAO_ESVAZIAR = 1.0  # nota (0–4) abaixo da qual o bloco que segue reprovado após refazer é esvaziado
 ORDEM = {b.id: i for i, b in enumerate(BLOCOS)}
+NUCLEO_IDS = frozenset({"definologia", "caracterologia", "relacoes"})
 
 PORTAO_LEVELS = [
     {"label": "0", "description": "os itens não respondem à pergunta do bloco ou não são deste aspecto"},
@@ -103,15 +105,28 @@ _ORPHAN_CONNECTOR = re.compile(
     r"^(?:por isso|assim|portanto|dessa forma|desse modo|nesse contexto|além disso|com isso|logo)\s*,\s*",
     re.IGNORECASE,
 )
+_ORPHAN_ANAPHORA = re.compile(
+    r"^(?:ess[ea]s?|est[ea]s?|isso|isto|tal|tais|nel[ea]s?|ele|ela|eles|elas)\b",
+    re.IGNORECASE,
+)
 
 
 def _clean_orphan_connector(original: str, checked: str) -> str:
-    """Remove conector anafórico órfão no início da frase quando a sentença anterior foi amputada na conferência."""
-    if checked != original:
-        cleaned = _ORPHAN_CONNECTOR.sub("", checked, count=1).strip()
-        if cleaned:
-            return cleaned
-    return checked
+    """Remove conector ou frase com sujeito anafórico órfão quando a sentença anterior foi amputada na conferência."""
+    if checked == original:
+        return checked
+    orig_sents = [s.strip() for s in evidence.split_claims(original) if s.strip()]
+    if len(orig_sents) > 1:
+        first_head = norm(CITE_RE.sub("", orig_sents[0]))[:32]
+        surv = [s.strip() for s in evidence.split_claims(checked) if s.strip()]
+        if first_head and not norm(CITE_RE.sub("", checked)).startswith(first_head):
+            while surv and _ORPHAN_ANAPHORA.match(_ORPHAN_CONNECTOR.sub("", surv[0], count=1).strip()):
+                surv.pop(0)
+            checked = " ".join(surv).strip()
+            if not checked:
+                return ""
+    cleaned = _ORPHAN_CONNECTOR.sub("", checked, count=1).strip()
+    return cleaned or checked
 
 
 def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str], term: str = "") -> dict[str, Any]:
@@ -134,9 +149,10 @@ def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str], te
     for (b, item), checked in zip(rows, checks):
         item["sustentacaoMetodo"] = "decisions-por-afirmacao/2"
         verdicts = checked["claims"]
-        if checked["text"]:
+        cleaned_text = _clean_orphan_connector(item["texto"], checked["text"]) if checked["text"] else ""
+        if cleaned_text:
             removed += len(set(item.get("citacoes") or []) - set(checked["citations"]))
-            item["texto"] = normalize_cite_punctuation(_clean_orphan_connector(item["texto"], checked["text"]))
+            item["texto"] = normalize_cite_punctuation(cleaned_text)
             item["citacoes"] = checked["citations"]
             item["sustentacao"] = "conferida" if set(verdicts) == {"integral"} else "parcial"
             kept[b].append(item)
@@ -194,6 +210,27 @@ def fronteira(term: str, store: dict[str, Any], ids: list[str], inp: str, *,
     return None if any(f"f{i}" not in ans for i in range(len(keys))) else marcados
 
 
+def _admitir_base(dest: dict[str, Any], added: list[str], teto: int) -> list[str]:
+    """Acrescenta referências canônicas admitidas ao destino; se exceder `teto`, permuta trechos ainda não citados."""
+    base = list(dest.get("base") or [])
+    if not added:
+        return base
+    cited = {c for it in dest.get("itens") or [] for c in it.get("citacoes") or []}
+    cited.update(CITE_RE.findall(str(dest.get("sintese") or "")))
+    merged = [*base, *added]
+    if len(merged) <= teto:
+        return merged
+    excess = len(merged) - teto
+    kept: list[str] = []
+    for ref in reversed(base):
+        if excess > 0 and ref not in cited:
+            excess -= 1
+            continue
+        kept.append(ref)
+    kept.reverse()
+    return [*kept, *added]
+
+
 @ms.decision_stage("conferencia.fronteira.destino")
 def mover_fronteiras(term: str, store: dict[str, Any], eligible: list[tuple[str, str, dict[str, Any]]],
                     texts: dict[str, str], ids: list[str] | None, limit: int, *,
@@ -213,7 +250,7 @@ def mover_fronteiras(term: str, store: dict[str, Any], eligible: list[tuple[str,
         definition = POR_ID[target]
         base = set(dest.get("base") or [])
         missing = set(refs) - base
-        if missing and (not set(refs) <= canon or len(base | missing) > definition.teto):
+        if missing and not set(refs) <= canon:
             continue
         excerpts = "\n".join(f"[{ref}] {passage_excerpt(texts[ref], it['texto'])}" for ref in refs)
         qs.append({"type": "predicate", "name": f"m{len(qs)}",
@@ -235,8 +272,6 @@ def mover_fronteiras(term: str, store: dict[str, Any], eligible: list[tuple[str,
             continue
         base = dest.get("base") or []
         added = list(dict.fromkeys(ref for ref in refs if ref not in base))
-        if added and len(set(base)) + len(added) > POR_ID[target].teto:
-            continue
         store[source]["itens"] = [existing for existing in store[source]["itens"] if existing is not it]
         meta = store[source].setdefault("meta", {})
         meta["movidosParaOutros"] = meta.get("movidosParaOutros", 0) + 1
@@ -245,7 +280,7 @@ def mover_fronteiras(term: str, store: dict[str, Any], eligible: list[tuple[str,
         it["movidoDe"] = source
         destination.append(it)
         if added:
-            dest["base"] = [*base, *added]
+            dest["base"] = _admitir_base(dest, added, POR_ID[target].teto)
             dest.setdefault("meta", {}).setdefault("referenciasAdmitidas", []).extend(added)
         moved += 1
     return moved
@@ -349,8 +384,24 @@ def _contem(rel: str, whole_is_first: bool) -> bool:
     return rel == "equivalentes" or (rel == "a_contem_b" if whole_is_first else rel == "b_contem_a")
 
 
+def _quem_sai_equivalente(flat: list[tuple[str, dict[str, Any]]], i: int, j: int,
+                          vivos: Counter[str]) -> int:
+    """Em equivalência, prefere o item bem enquadrado (sem `fronteira`) e evita esvaziar bloco do núcleo."""
+    bi, iti = flat[i]
+    bj, itj = flat[j]
+    fi, fj = bool(iti.get("fronteira")), bool(itj.get("fronteira"))
+    if fi and not fj:
+        return i
+    if fj and not fi:
+        return j
+    if bj in NUCLEO_IDS and bi not in NUCLEO_IDS and vivos[bj] <= 1 and vivos[bi] > 1:
+        return i
+    return j
+
+
 @ms.decision_stage("conferencia.repeticao")
-def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, Any]:
+def repeticao(store: dict[str, Any], ids: list[str], inp: str, *,
+              only_remove: set[str] | None = None) -> dict[str, Any]:
     flat = [(b, it) for b in sorted(ids, key=lambda x: ORDEM.get(x, 99)) for it in store[b]["itens"]]
     if len(flat) < 2:
         return {"pares": 0, "removidos": 0}
@@ -364,6 +415,8 @@ def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, Any]
     pair_set: set[tuple[int, int]] = set()
     for i in range(len(flat)):
         for j in range(i + 1, len(flat)):
+            if only_remove is not None and flat[i][0] not in only_remove and flat[j][0] not in only_remove:
+                continue
             same_t = bool(cites[i] & cites[j])
             if (sims[i, j] >= REPETIDO_COS
                     or _mesmo_bloco_e_trecho(flat[i], flat[j])
@@ -382,6 +435,8 @@ def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, Any]
         if len(idxs) < 3:
             continue
         for a in idxs:
+            if only_remove is not None and flat[a][0] not in only_remove:
+                continue
             for p1 in range(len(idxs)):
                 b1 = idxs[p1]
                 if b1 == a:
@@ -421,6 +476,7 @@ def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, Any]
     ans = _ask(inp, qs)
     rels = {(i, j): _relacao_par(ans.get(f"r{k}") or {}) for k, (i, j) in enumerate(pairs)}
     sai: set[int] = set()
+    vivos: Counter[str] = Counter(b for b, _ in flat)
     for t, (a, b1, b2) in enumerate(triples):
         if a in sai or b1 in sai or b2 in sai:
             continue
@@ -429,14 +485,27 @@ def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, Any]
         r2 = rels.get((min(a, b2), max(a, b2)), "distintas")
         if isinstance(p, (int, float)) and p >= REPETIDO_P and _contem(r1, a < b1) and _contem(r2, a < b2):
             sai.add(a)  # sai o item composto; ficam as partes atômicas nos blocos específicos
+            vivos[flat[a][0]] -= 1
     for i, j in pairs:
         if i in sai or j in sai:
             continue
         rel = rels[(i, j)]
-        if rel in ("equivalentes", "a_contem_b"):
-            sai.add(j)
-        elif rel == "b_contem_a":
-            sai.add(i)
+        if rel == "distintas":
+            continue
+        if rel == "equivalentes":
+            alvo = _quem_sai_equivalente(flat, i, j, vivos)
+        elif rel == "a_contem_b":
+            alvo = j
+        else:
+            alvo = i
+        if only_remove is not None and flat[alvo][0] not in only_remove:
+            outro = j if alvo == i else i
+            if rel == "equivalentes" and flat[outro][0] in only_remove:
+                alvo = outro
+            else:
+                continue
+        sai.add(alvo)
+        vivos[flat[alvo][0]] -= 1
     for j in sai:
         b, it = flat[j]
         store[b]["itens"] = [x for x in store[b]["itens"] if x is not it]
@@ -497,7 +566,8 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
         reg["definologiaComplementares"] = enquadrar_definologia(store)
         reg["definologiaEcos"] = tirar_eco_da_sintese(store) if ids is None or "definologia" in ids else 0
         alvo = _conteudo(store, ids)
-        reg["repeticao"] = repeticao(store, alvo, inp)
+        reg["repeticao"] = (repeticao(store, _conteudo(store, None), inp, only_remove=set(ids))
+                            if ids is not None else repeticao(store, alvo, inp))
         alvo = _conteudo(store, alvo)
         notas = portao(term, store, alvo, inp)
     reprovados = [b for b, s in notas.items() if s < PORTAO_MIN]
@@ -536,8 +606,9 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
                 reg["definologiaComplementares"] = enquadrar_definologia(store)
                 if "definologia" in refeitos:
                     reg["definologiaEcos"] += tirar_eco_da_sintese(store)
-                todos = _conteudo(store, ids)
-                reg["novaRepeticao"] = repeticao(store, todos, inp)
+                todos = _conteudo(store, None) if ids is not None else _conteudo(store, ids)
+                reg["novaRepeticao"] = (repeticao(store, todos, inp, only_remove=set(ids))
+                                        if ids is not None else repeticao(store, todos, inp))
                 revisados = _conteudo(store, refeitos)
                 reg["novoPortao"] = portao(term, store, revisados, inp)
         except ms.SERVICE_ERRORS as exc:
@@ -551,6 +622,8 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
         has_items = bool((store.get(b) or {}).get("itens"))
         if b not in refeitos or not has_items or b not in novo_portao or novo_portao[b] < PORTAO_MIN:
             store[b].setdefault("meta", {})["reprovado"] = True
+            if b in refeitos and b in novo_portao and novo_portao[b] < PORTAO_ESVAZIAR:
+                store[b]["itens"] = []
     for b in _conteudo(store, ids):
         meta = store[b].setdefault("meta", {})
         faltam = []

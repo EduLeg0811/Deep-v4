@@ -143,9 +143,11 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
    chamada falha, soma vetorial para itens compostos no mesmo [T#], inclusões lexicais e, no mesmo bloco, todo par que
    cita o mesmo [T#]; a Decisions classifica equivalência ou inclusão informacional) removem o repetido (o subconjunto
    em inclusão 1-para-1, o item composto quando coberto pelas partes atômicas, ou o bloco posterior em equivalência); o
-   item da Definologia que repete a síntese do bloco também sai. O item de outro bloco fica marcado «fronteira?», e cada
-   bloco recebe uma nota. Um bloco reprovado pode ser refeito uma vez e passa novamente pela
-   conferência. A interface e o Caderno indicam quais verificações ficaram incompletas (apenas por falha ou recusa).
+   item da Definologia que repete a síntese do bloco também sai. O item de outro bloco fica marcado «fronteira?» (e pode
+   ser movido quando confirmado e há vaga de itens, admitindo a referência canônica), e cada bloco recebe uma nota. Um
+   bloco reprovado pode ser refeito uma vez e passa novamente pela conferência; se seguir com nota abaixo de `1,0` é
+   esvaziado, e entre `1,0` e `2,0` fica fora da Síntese e do Foco e recebe aviso no Word. A interface e o Caderno
+   indicam quais verificações ficaram incompletas (apenas por falha ou recusa).
    Todo bloco do catálogo que fica sem item diz por quê em `meta.vazio`: «sem base», «não pertinente», «a redação
    não achou item na base» ou, se a conferência o esvaziou, as remoções contadas por causa (sem apoio nos trechos
    citados, repetia outro bloco, movido para outro bloco) ou a reprovação na nota. A aba mostra o motivo.

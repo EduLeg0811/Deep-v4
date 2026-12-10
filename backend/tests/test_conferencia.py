@@ -91,8 +91,9 @@ def test_fronteira_admite_apenas_novas_citacoes_da_canônica_do_conceito(monkeyp
 
 
 def test_bloco_de_lote_reprovado_e_refeito_uma_vez(monkeypatch):
+    scores = iter([0, 1.5])
     monkeypatch.setattr(ms, "decide", lambda inp, qs, **k: [
-        {"name": q["name"], "score": 0} if q["type"] == "score" else
+        {"name": q["name"], "score": next(scores, 1.5)} if q["type"] == "score" else
         {"name": q["name"], "probabilities": [{"value": "integral", "probability": .95}]}
         for q in qs])
     monkeypatch.setattr(ms, "embed", lambda ts: [np.array([i, 1], dtype=np.float32) for i, _ in enumerate(ts)])
@@ -439,3 +440,142 @@ def test_passage_excerpt_escolhe_janela_com_maior_cobertura_lexical():
     claim = "o Interlúdio foi criado pela assistência de consciexes derivadas do Pombal sob orientação do Serenão."
     exc = passage_excerpt(full, claim)
     assert "Interlúdio" in exc and "Pombal" in exc and "Serenão" in exc
+
+
+def test_mover_fronteiras_admite_referencia_canonica_mesmo_com_base_no_teto(monkeypatch):
+    """STATUS, item 75: quando dest['base'] já atingiu o teto do catálogo, mover_fronteiras permuta um trecho não
+    citado da base em vez de bloquear a mudança de um item conferido."""
+    item = {**_it("Efeito", "produz resultado [T26]", ["T26"]), "fronteira": "efeitologia", "sustentacao": "conferida"}
+    teto = cf.POR_ID["efeitologia"].teto
+    base = [f"T{i}" for i in range(1, teto + 1)]
+    store = {
+        "parafatologia": {"itens": [item], "meta": {}},
+        "efeitologia": {"itens": [_it("Existente", "efeito já citado [T1]", ["T1"])], "base": base, "meta": {}},
+    }
+    monkeypatch.setattr(ms, "decide", lambda inp, qs: [{"name": q["name"], "probability": 0.95} for q in qs])
+    moved = cf.mover_fronteiras("t", store, [("parafatologia", "efeitologia", item)],
+                                {"T26": "texto"}, None, 12, canon_ids={"T26"})
+    assert moved == 1
+    assert store["parafatologia"]["itens"] == []
+    assert item in store["efeitologia"]["itens"]
+    assert "T26" in store["efeitologia"]["base"] and "T1" in store["efeitologia"]["base"]
+    assert len(store["efeitologia"]["base"]) == teto
+
+
+def test_repeticao_desempata_por_fronteira_e_cruza_store_no_sob_demanda(monkeypatch):
+    """STATUS, item 76: em equivalentes, sai o item marcado com fronteira (mesmo em bloco anterior); na conferência
+    sob demanda (`only_remove`), cruza com os demais blocos do store removendo apenas itens dos blocos novos."""
+    monkeypatch.setattr(ms, "decide", lambda inp, qs: [
+        {"name": q["name"], "type": "choice", "probabilities": [{"value": "equivalentes", "probability": 0.95}]}
+        for q in qs
+    ])
+    monkeypatch.setattr(ms, "embed", lambda ts: [np.array([1.0, 0.0], dtype=np.float32) for _ in ts])
+
+    # 1) Item com fronteira no bloco anterior perde para o item bem enquadrado no bloco posterior
+    store = {
+        "caracterologia": {"meta": {}, "itens": [{**_it("X", "mesma ideia [T1].", ["T1"]), "fronteira": "efeitologia"}]},
+        "efeitologia": {"meta": {}, "itens": [_it("X", "mesma ideia [T1].", ["T1"])]},
+    }
+    reg = cf.repeticao(store, ["caracterologia", "efeitologia"], "")
+    assert reg["removidos"] == 1
+    assert store["caracterologia"]["itens"] == [] and len(store["efeitologia"]["itens"]) == 1
+
+    # 2) Sob demanda: paratecnologia repete definologia; só paratecnologia perde o item
+    store2 = {
+        "definologia": {"meta": {}, "itens": [_it("Def", "ideia já publicada [T1].", ["T1"])]},
+        "paratecnologia": {"meta": {}, "itens": [_it("Novo", "ideia já publicada [T1].", ["T1"])]},
+    }
+    reg2 = cf.repeticao(store2, ["definologia", "paratecnologia"], "", only_remove={"paratecnologia"})
+    assert reg2["removidos"] == 1
+    assert len(store2["definologia"]["itens"]) == 1 and store2["paratecnologia"]["itens"] == []
+
+
+def test_sustentacao_descarta_frase_anaforica_orfa_apos_corte_parcial(monkeypatch):
+    """STATUS, item 77: se a 1ª frase de um item multi-frase é cortada e a 2ª abre com sujeito anafórico órfão
+    ('esse quadro...'), o item não é publicado sem referente."""
+    def decide(inp, qs):
+        return [{"name": q["name"], "type": "choice", "probabilities": [
+            {"value": "sem_evidencia" if "desvio" in q["instructions"] else "integral", "probability": 0.95}
+        ]} for q in qs]
+
+    monkeypatch.setattr(ms, "decide", decide)
+    store = {"terapeuticologia": {"meta": {}, "itens": [
+        _it("Desvios", "o desvio ocorre sem base [T1]. Esse quadro é apontado como razão da Reurbex [T2].", ["T1", "T2"]),
+    ]}}
+    reg = cf.sustentacao(store, ["terapeuticologia"], {"T1": "outro assunto", "T2": "razão da Reurbex"}, term="Reurbex")
+    assert reg["itensSemApoio"] == 1
+    assert store["terapeuticologia"]["itens"] == []
+
+
+def test_bloco_reprovado_muito_baixo_e_esvaziado_e_moderado_fica_fora_da_sintese(monkeypatch):
+    """STATUS, item 78: bloco que segue com portão < 1,0 após refazer é esvaziado com motivo_vazio; bloco entre 1,0
+    e 2,0 fica fora da Síntese e do Foco e mostra aviso no Markdown do Word."""
+    from app import arranjos, bloco, receitas, run_focus
+
+    monkeypatch.setattr(ms, "decide", lambda inp, qs: [
+        {"name": q["name"], "score": 0.4} if q["type"] == "score" else
+        {"name": q["name"], "probabilities": [{"value": "integral", "probability": 0.95}]}
+        for q in qs
+    ])
+    monkeypatch.setattr(ms, "embed", lambda ts: [np.array([1.0, 0.0], dtype=np.float32) for _ in ts])
+    new = {"bloco": "terapeuticologia", "itens": [_it("Fraco", "algo fraco [T1]", ["T1"])], "origens": ["novo"], "meta": {}}
+    monkeypatch.setattr(bloco, "produce_new", lambda *a, **kw: {"blocos": {"terapeuticologia": new}, "stats": {}})
+    store = {"terapeuticologia": {"bloco": "terapeuticologia", "origens": ["novo"], "meta": {},
+                                  "itens": [_it("Antes", "antes [T1]", ["T1"])]}}
+    cf.conferir("Reurbex", "", store, {"T1": "texto"}, {}, rows=[{"T": "T1"}])
+    assert store["terapeuticologia"]["itens"] == []
+    assert store["terapeuticologia"]["meta"]["vazio"] == "reprovado na nota do bloco, também depois de refeito"
+
+    # Bloco moderadamente reprovado (1,0 <= nota < 2,0): fora do Foco e com aviso no Markdown do Word
+    mod_store = {"caracterologia": {"bloco": "caracterologia", "origens": ["novo"],
+                                    "meta": {"reprovado": True, "portao": 1.4},
+                                    "itens": [_it("Traço", "traço válido [T1]", ["T1"])]}}
+    assert run_focus._focus_items(mod_store)["caracterologia"] == []
+    md = arranjos.markdown(receitas.POR_CARD["sintese"], mod_store)
+    assert "Bloco reprovado na nota de pertinência editorial." in md
+
+
+def test_publish_core_confere_definologia_antes_de_entregar_nucleo(monkeypatch):
+    """STATUS, item 74: `blocos_run.start` confere a sustentação da Definologia (incluindo a síntese) antes de
+    publicar `ENTREGA_NUCLEO`, impedindo que uma definição nuclear sem apoio chegue à Relação."""
+    from concurrent.futures import ThreadPoolExecutor
+    from app import blocos_run, bloco
+    from app.handoff import Handoffs, CANONICA
+
+    monkeypatch.setattr(blocos_run, "run_ficha", lambda *a, **kw: {"trechos": [{"T": "T1", "rel": 4}], "stats": {}})
+
+    def fake_produce(term, sense, rows, texts, st, **kw):
+        core = {"definologia": {"bloco": "definologia", "itens": [_it("Def", "definição sem apoio [T1]", ["T1"])],
+                                "sintese": "Síntese sem apoio [T1].", "origens": ["novo"], "meta": {}}}
+        kw["on_nucleo"](core)
+        return {"blocos": core, "stats": {}}
+
+    monkeypatch.setattr(bloco, "produce_new", fake_produce)
+    monkeypatch.setattr(ms, "decide", lambda inp, qs: [
+        {"name": q["name"], "type": "choice", "probabilities": [{"value": "sem_evidencia", "probability": 0.95}]}
+        for q in qs
+    ])
+
+    class FakeRun:
+        term = "Proéxis"
+        parts = ()
+        st = {"cardsBlocos": ["sintese"], "blocosConferencia": True, "earlyCore": False}
+        r = {}
+        handoffs = Handoffs()
+        blocos_futures = []
+        warnings = set()
+        job = object()
+        def sense_text(self): return ""
+        def tab(self, _): return {}
+
+    run = FakeRun()
+    run.handoffs.put(CANONICA, "Proéxis", ["T1"])
+    with ThreadPoolExecutor(2) as pool:
+        run.pool = pool
+        blocos_run.start(run, "Proéxis", [{"source": "EC", "indexId": "ec", "item": {"text": "outro assunto", "row": 1}}], ["T1"])
+        got = blocos_run.nucleo(run, "Proéxis", timeout=5)
+        for _, f in run.blocos_futures:
+            f.result(timeout=5)
+    assert got is not None
+    assert got["definologia"]["itens"] == []
+    assert "sintese" not in got["definologia"]
