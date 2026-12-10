@@ -66,14 +66,7 @@ export function famNote(on: number, root: string, max = FAMILY_MAX): Partial<Rec
   return bits.length ? { fam: bits.join(" · ") } : undefined;
 }
 
-/** Formas únicas (sem acento), da mais frequente à menos. */
-export function byDocs(xs: { form: string; docs?: number | null }[], off: Set<string>): string[] {
-  const seen = new Set<string>();
-  return [...xs].sort((a, b) => (b.docs ?? 0) - (a.docs ?? 0)).map((x) => x.form)
-    .filter((f) => { const k = fold(f); if (off.has(k) || seen.has(k)) return false; seen.add(k); return true; });
-}
-
-export interface RingCandidate {
+interface RingCandidate {
   form: string;
   docs?: number | null;
   origin: string;

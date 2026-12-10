@@ -10,7 +10,6 @@ import { fold, fmt } from "../../lib/text";
 import { formLabel } from "../../lib/forms";
 import { InfoTip, cx } from "../ui";
 
-export type Scope = "literal" | "campo";
 /** O que a pesquisa estuda (1.5.038, ADR 0003: a chave da tela de resumo): só o termo (o núcleo) ou a ideia (os
  *  três anéis). Antes, três passos; a Família sem os sinônimos é tirar o anel dos sinônimos. */
 export type Step = "literal" | "amplo";
@@ -34,7 +33,7 @@ export function originNote(w: OrbWord): string {
 }
 
 /** Quantas palavras cabem em cada anel sem se encostarem; na Família, `CAP.fam` coincide com `FAMILY_MAX` no backend. */
-export const CAP = { infl: 8, fam: 12, syn: 14 } as const;
+const CAP = { infl: 8, fam: 12, syn: 14 } as const;
 const LAYER_PT = { infl: "flexão", fam: "família", syn: "sinônimo" } as const;
 // raios: 3 anéis clássicos e modo enxuto de 2 camadas semânticas (Mesmo Conceito + Família/Derivações)
 const R = { term: 54, infl: 126, fam: 208, syn: 288 };
@@ -275,7 +274,7 @@ function OrbitBuildTrack({ gid, layer, r, mid, dur, dir, showGhosts, reduce }: {
 export type Layer = OrbWord["layer"];
 /** O «Cancelar» da moldura da porteira (PorteiraShell), que vai para a barra de ação das órbitas. */
 export const PorteiraCancel = createContext<(() => void) | null>(null);
-export type RingState = "all" | "some" | "none";
+type RingState = "all" | "some" | "none";
 
 const RING_PT = {
   infl: "Flexões e variantes",

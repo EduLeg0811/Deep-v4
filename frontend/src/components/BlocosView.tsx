@@ -121,7 +121,7 @@ export function BlocoSection({ bloco, nome, withSintese, onResearch, bare }: {
 }
 
 /** Por que o bloco não tem item: sem base na ficha, reprovado na pertinência ou fora do plano desta pesquisa. */
-export function motivoVazio(b?: Bloco): { texto: string; gera: boolean } {
+function motivoVazio(b?: Bloco): { texto: string; gera: boolean } {
   const v = b?.meta?.vazio;
   if (!b) return { texto: "não pedido nesta pesquisa", gera: true };
   if (v === "sem base") return { texto: "sem base", gera: false };
@@ -136,7 +136,7 @@ const cheio = (b?: Bloco) => !!(b && (b.itens.length || b.sintese || b.markdown?
 
 /** O card genérico: a síntese do card, cada bloco com item como subseção; os vazios, numa linha no fim, com o motivo
  *  e, quando dá, o botão «Gerar» (fase 6c: produção sob demanda). */
-export function BlocoCard({ card, blocos, nomes, sintese, onResearch, onGerar, busy }: {
+function BlocoCard({ card, blocos, nomes, sintese, onResearch, onGerar, busy }: {
   card: CardReceita; blocos: Record<string, Bloco>; nomes: Record<string, { nome: string }>;
   sintese?: CardSintese; onResearch?: (t: string) => void;
   onGerar?: (ids: string[]) => void; busy?: boolean;
@@ -190,10 +190,6 @@ export function blocosOf(all: Record<string, Record<string, Bloco>> | undefined,
 }
 
 /** Quantos cards do arranjo têm item (o número da aba, sem esperar a declaração: todos os blocos com item). */
-export function blocosCount(blocos?: Record<string, Bloco>): number {
-  return blocos ? Object.values(blocos).filter(cheio).length : 0;
-}
-
 /** A aba Compreensão: o arranjo `compreensao_blocos`. `gerar`: a pesquisa (concluída, com a ficha guardada)
  *  e o conceito, para a produção sob demanda; o que volta fica por cima dos blocos da pesquisa até ela ser relida. */
 export function BlocosView({ blocos, sinteses, onResearch, running, gerar, card, onSaved }: {

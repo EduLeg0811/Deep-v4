@@ -46,7 +46,7 @@ export interface BotBenchmarkStatus {
   suiteSize: number;
 }
 
-export interface BotRetrievalItem {
+interface BotRetrievalItem {
   id: string;
   indexId: string;
   source: string;

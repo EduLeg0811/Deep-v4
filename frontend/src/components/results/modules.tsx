@@ -9,7 +9,7 @@ import { cx } from "../ui";
 // 1.6.005: os cards de seção vêm do registro do backend (app/cards.py → lib/registro.gerado.ts): rótulo, ordem, aba,
 // tom e ícone; aqui só o nome do ícone vira o componente
 const ICONES: Record<string, LucideIcon> = { BookOpen, Globe2, Layers, LibraryBig, ListTree, Sprout, Telescope, Waypoints };
-export const CARD = Object.fromEntries(REGISTRO.map((c) => [c.key, c]));
+const CARD = Object.fromEntries(REGISTRO.map((c) => [c.key, c]));
 const secoes = MODULOS.map((k) => CARD[k]);
 export const MODULE_ORDER = MODULOS;
 export const MODULE_ICONS: Record<string, ReactNode> = Object.fromEntries(secoes.map((c) => {

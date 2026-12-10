@@ -3,9 +3,9 @@ import { AArrowDown, AArrowUp, Maximize2, Minimize2, Minus, Plus, RotateCcw, Row
 import { useEffect, useRef, useState } from "react";
 import { cx } from "./ui";
 
-export const FONT_SCALES = [0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.2, 1.3];
-export const LINE_HEIGHTS = [1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.2];
-export const PARA_SPACINGS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3];
+const FONT_SCALES = [0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.2, 1.3];
+const LINE_HEIGHTS = [1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.2];
+const PARA_SPACINGS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3];
 export const DEFAULT_TYPO = { fontScale: 0.85, lineHeight: 1.5, paraSpacing: 1 };
 
 export interface Typography {

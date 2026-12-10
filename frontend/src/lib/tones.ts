@@ -20,7 +20,7 @@ export function toneVars(tone: Tone): CSSProperties {
 }
 
 /** Cor de cada conceito de uma consulta com vários (a mesma nas abas, nas tabelas e no grafo). */
-export const CONCEPT_TONES: Tone[] = ["sky", "amber", "sage", "plum"];
+const CONCEPT_TONES: Tone[] = ["sky", "amber", "sage", "plum"];
 export function conceptTone(index: number): Tone {
   return CONCEPT_TONES[index % CONCEPT_TONES.length];
 }

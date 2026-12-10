@@ -4,21 +4,21 @@ import type { Cohesion, CorpusMatchOption, MultiMode, Presence, QueryPlan, Searc
 
 export type CheckResult = Awaited<ReturnType<typeof api.checkTerm>>;
 
-export interface PorteiraCorrection {
+interface PorteiraCorrection {
   original: string;
   term: string;
   reason: string;
   kind?: "glossary";
 }
 
-export interface PorteiraFieldPrompt {
+interface PorteiraFieldPrompt {
   seq: number;
   term: string;
   sources: string[];
   args: [MultiMode | undefined, string[] | undefined];
 }
 
-export interface PorteiraChoice {
+interface PorteiraChoice {
   typed: string;
   spell: { original: string; term: string; reason: string } | null;
   options: GlossaryOption[];
@@ -32,7 +32,7 @@ export interface PorteiraChoice {
   readMissed?: boolean;
 }
 
-export interface PorteiraMatch {
+interface PorteiraMatch {
   typed: string;
   presence: Presence;
   ai: boolean;
@@ -42,9 +42,9 @@ export interface PorteiraMatch {
   check: CheckResult;
 }
 
-export type PorteiraPhase = "idle" | "checking" | "match" | "choice" | "field";
+type PorteiraPhase = "idle" | "checking" | "match" | "choice" | "field";
 
-export interface PorteiraState {
+interface PorteiraState {
   checking: boolean;
   correction: PorteiraCorrection | null;
   preview: Record<string, SearchPreview> | undefined;
@@ -62,7 +62,7 @@ export const INITIAL_PORTEIRA_STATE: PorteiraState = {
   match: null,
 };
 
-export type PorteiraAction =
+type PorteiraAction =
   | { type: "START_BEGIN"; checking: boolean }
   | { type: "CHECKING"; value: boolean }
   | { type: "SET_CORRECTION"; correction: PorteiraCorrection | null }

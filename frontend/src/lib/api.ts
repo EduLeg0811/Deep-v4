@@ -42,7 +42,7 @@ async function json<T>(res: Response): Promise<T> {
   triage?: Triage | null;
 }
 
-export type TemplateKind = "caderno" | "megacons";
+type TemplateKind = "caderno" | "megacons";
 
 const fieldInFlight = new Map<string, Promise<TermField>>();
 
@@ -425,8 +425,8 @@ export const api = {
   },
 };
 
-export type ResearchStepsPatch = Pick<Research, "id" | "status" | "queued" | "error" | "finishedAt" | "version" | "steps">;
-export type ResearchDeltaPatch = ResearchStepsPatch & { resultDelta: Partial<NonNullable<Research["result"]>> };
+type ResearchStepsPatch = Pick<Research, "id" | "status" | "queued" | "error" | "finishedAt" | "version" | "steps">;
+type ResearchDeltaPatch = ResearchStepsPatch & { resultDelta: Partial<NonNullable<Research["result"]>> };
 
 /** Acompanha a pesquisa por SSE; devolve a função para encerrar a escuta.
  *  `onSteps`: atualizações leves apenas de andamento (`event: steps`, sem reenviar `result`).

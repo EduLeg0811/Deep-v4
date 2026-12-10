@@ -75,7 +75,7 @@ const EFFORT_OPTS: { value: string; label: string }[] = [
 const PER_SOURCE_PRESETS = [10, 20, 50] as const;
 
 /** Faixa compacta de parâmetros imediatos da Busca Corpus (reutilizada na barra de resultados e na Porteira). */
-export function CorpusQuickControls({
+function CorpusQuickControls({
   settings,
   totalSources,
   disabled = false,

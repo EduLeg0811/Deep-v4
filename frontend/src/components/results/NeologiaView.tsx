@@ -29,7 +29,7 @@ export function neologiaCount(neo: Neologia | undefined, moved: number): number 
 
 /** O texto da Etimologia → a etimologia (Natureza e Formação) e a síntese da Trajetória, que vai para a Cronologia do
  *  Termo. As pesquisas de antes da 1.4.139 traziam também a «Primeira ocorrência»: sai (a Cronologia a mostra pelos dados). */
-export function splitEtymology(content?: string): { etym: string; traj: string } {
+function splitEtymology(content?: string): { etym: string; traj: string } {
   const etym: string[] = [];
   const traj: string[] = [];
   let cur: string[] | null = etym;
@@ -53,7 +53,7 @@ const where = (x: { source: string; title?: string; page?: string; number?: stri
 
 /** O trecho que define o termo, sem o que veio pronto (pesquisas anteriores à 1.4.152): a primeira frase com o termo,
  *  sem o rótulo da seção nem o título curto («Cosmoética.»), até 320 caracteres. */
-export function defExcerpt(d: NeoDefinition, term: string): string {
+function defExcerpt(d: NeoDefinition, term: string): string {
   if (d.excerpt) return d.excerpt;
   const flat = unlabeled(d.text).replace(/[*_]/g, "").replace(/^\s*(Definição|Definologia|Termo)\s*[.:]\s*/i, "").replace(/\s+/g, " ").trim();
   let sents = flat.split(/(?<=[.!?;])\s+(?=[A-ZÀ-Ú«(])/).filter(Boolean);
@@ -121,7 +121,7 @@ function DefHead({ id, label, defs, term, onHits, open, extra = 0 }: {
 }
 
 /** «2 definições · 6 por traço» (1.4.226: a formulação por traço não conta como definição). */
-export function defCount(canon: number, traits: number): string {
+function defCount(canon: number, traits: number): string {
   return [canon ? `${canon} ${canon === 1 ? "definição" : "definições"}` : "", traits ? `${traits} por traço` : ""]
     .filter(Boolean).join(" · ");
 }
@@ -250,7 +250,7 @@ const TERM_COPY = {
 
 /** As obras com definições do termo. Antes da 1.4.144 não vinham prontas: saem das definições do card Definologia, com
  *  o ano da obra tirado da Cronologia do Termo (a mesma obra); a mais antiga da obra é a de data ou posição menor. */
-export function defRows(neo?: Neologia): NeoChronoRow[] {
+function defRows(neo?: Neologia): NeoChronoRow[] {
   if (!neo) return [];
   if (neo.defChronology) return neo.defChronology;
   const years = new Map((neo.chronology ?? []).map((r) => [r.indexId, r] as const));
@@ -328,7 +328,7 @@ function CombinedChronologyCard({ neo, waiting }: { neo?: Neologia; waiting: boo
 
 const VIA: Record<string, string> = { verbete: "da Fatologia do verbete", tesauro: "do Thesaurus", corpus: "repetida nos trechos" };
 
-export type OnHits = (spec: NeoHitsSpec) => void;
+type OnHits = (spec: NeoHitsSpec) => void;
 
 /** O número de trechos dos encontrados com a forma: abre esses trechos no painel lateral. Pill arredondado na cor do
  *  card, com o ícone do livro: não se confunde com a marca [T#] (pequena, cinza, sobrescrita). */

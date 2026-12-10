@@ -39,7 +39,7 @@ const EFFORT_LABELS: Record<string, string> = { none: "nenhum", low: "baixo", me
 type RoleId = (typeof AI_ROLES)[number]["id"];
 const ROLE_BY_ID = Object.fromEntries(AI_ROLES.map((r) => [r.id, r])) as Record<RoleId, (typeof AI_ROLES)[number]>;
 
-export const CARDS_NENHUM = "nenhum";
+const CARDS_NENHUM = "nenhum";
 
 function same(a: unknown, b: unknown): boolean {
   const k = (v: unknown) => JSON.stringify(Array.isArray(v) ? [...v].sort() : v ?? null);

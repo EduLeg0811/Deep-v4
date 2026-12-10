@@ -70,7 +70,7 @@ export function shortSourceLabel(label: string): string {
 }
 
 /** Siglas canônicas das obras do corpus (chave: `indexId` em minúsculas) para exibições compactas e reuso. */
-export const SOURCE_ABBR: Record<string, string> = {
+const SOURCE_ABBR: Record<string, string> = {
   "200teat": "200T",
   "700exp": "700EXP",
   ccg: "CCG",

@@ -10,7 +10,7 @@ import { cx } from "../ui";
 import { PorteiraCancel, originNote, STEP_LAYERS, type OrbWord } from "./FieldOrbit";
 import type { OutWord } from "./concept";
 
-export type ConceptStep = "amplo" | "literal";
+type ConceptStep = "amplo" | "literal";
 
 const LAYER_STYLE = {
   infl: { color: "var(--orb-infl)", fill: "var(--orb-sun-edge)", icon: Layers2 },
@@ -19,7 +19,7 @@ const LAYER_STYLE = {
 } as const;
 
 /** O realce compartilhado entre o resumo e a figura. */
-export interface HoverLink { hover?: string | null; onHover?: (form: string | null) => void }
+interface HoverLink { hover?: string | null; onHover?: (form: string | null) => void }
 
 function TermRow({ w, off = false, reason, onToggle, hover, onHover }: {
   w: OrbWord; off?: boolean; reason?: string; onToggle: (f: string) => void

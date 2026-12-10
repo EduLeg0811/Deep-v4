@@ -11,8 +11,6 @@ import { Skeleton } from "./results/shared";
 import { ReadingPane, type ReadSpec } from "./ConceptPanel";
 import { SidePanelLayout } from "./SidePanel";
 
-export { familyCount, useFamily } from "../lib/useFamily";
-
 /** Clique num termo ou num bloco: os parágrafos dessas formas no painel lateral (`title` dá nome à leitura). */
 const ReadCtx = createContext<(forms: string[], title: string) => void>(() => undefined);
 const leafForms = (ls: { term: string; dashed?: boolean }[]) => [...new Set(ls.filter((l) => !l.dashed).map((l) => l.term))];

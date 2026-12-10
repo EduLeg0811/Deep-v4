@@ -5,7 +5,7 @@ function cachePct(ep: EndpointTelemetry): number | null {
   return total > 0 ? Math.round((100 * ep.cacheHits) / total) : null;
 }
 
-export interface TelemetrySummary {
+interface TelemetrySummary {
   line: string;
   tooltip: string;
   busy: boolean;

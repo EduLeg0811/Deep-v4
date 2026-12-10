@@ -2,7 +2,7 @@ import { useState } from "react";
 import { cx } from "../ui";
 
 /** Uma ponte no gráfico: o termo, os números com cada conceito e para qual deles pende (-1: sem diferença clara). */
-export type BridgeRow = { term: string; display: string; a: { together: number; lift: number }; b: { together: number; lift: number }; lean: number; pri: boolean };
+type BridgeRow = { term: string; display: string; a: { together: number; lift: number }; b: { together: number; lift: number }; lean: number; pri: boolean };
 
 /** Que parte dos parágrafos do conceito traz o termo, em %. A razão entre os dois lados é a mesma das ligações
  *  acima do acaso (o acaso do termo é o mesmo nos dois), então a barra mais longa é a do conceito para o qual ele pende. */

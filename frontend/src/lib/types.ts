@@ -164,7 +164,7 @@ export interface Arranjos {
   blocos: Record<string, { nome: string; responde: string }>;
 }
 
-export type { ResearchComparison, ResearchComparisonItem, TechniqueInventory } from "./types/inventory";
+export type { ResearchComparison, TechniqueInventory } from "./types/inventory";
 
 /** Quantidade ajustável de uma seção do caderno: o padrão (o que a tela mostra), o que a pesquisa guardou e o máximo («todos»). */
 export interface CadernoCount { default: number; available: number; total: number }

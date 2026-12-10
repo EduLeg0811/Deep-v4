@@ -38,7 +38,7 @@ export function useReveal<T>(
   return { visible, footer, hasMore: left > 0 || canRemote };
 }
 
-export function ShowMore({ shown, total, left, step, loading = false, remote = false, onMore }: {
+function ShowMore({ shown, total, left, step, loading = false, remote = false, onMore }: {
   shown: number; total: number; left: number; step: number; loading?: boolean; remote?: boolean; onMore: () => void;
 }) {
   if (left <= 0 && shown >= total) return null;

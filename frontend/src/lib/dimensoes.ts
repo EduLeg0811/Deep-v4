@@ -2,7 +2,7 @@ import type { Bloco, BlocoItem } from "./types";
 
 /** 1.6.011: os eixos da aba Dimensões (1.6.012: um por rótulo, e os veículos). Cada eixo junta os
  *  itens de um ou mais blocos pelo rótulo que o catálogo pede neles (`catalogo._LIMITES`): uma leitura transversal, sem IA nova. Eixo novo entra aqui. */
-export const DIMENSOES: { id: string; titulo: string; de: { bloco: string; rotulos: string[] }[] }[] = [
+const DIMENSOES: { id: string; titulo: string; de: { bloco: string; rotulos: string[] }[] }[] = [
   // 1.6.012: um eixo por rótulo (separados «favorece» de «desenvolve», «impede» de «compromete»); só o «exige», que é
   // a mesma palavra na Atributologia e na Criteriologia, junta dois blocos
   { id: "exige", titulo: "Exige", de: [{ bloco: "atributologia", rotulos: ["exige"] }, { bloco: "criteriologia", rotulos: ["exige"] }] },
@@ -29,11 +29,11 @@ export const DIMENSOES: { id: string; titulo: string; de: { bloco: string; rotul
 ];
 
 /** O rótulo comparável: minúsculo, sem acento nem aspas. */
-export const normRotulo = (s?: string) =>
+const normRotulo = (s?: string) =>
   (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[«»"'.]/g, "").trim().toLowerCase()
     .replace(/^(o|a|no|na)\s+/, "");  // «o soma», «no psicossoma»
 
-export interface Dimensao { id: string; titulo: string; itens: { bloco: string; item: BlocoItem }[] }
+interface Dimensao { id: string; titulo: string; itens: { bloco: string; item: BlocoItem }[] }
 
 /** Os eixos com algum item (os vazios saem), cada item com o bloco de onde veio. */
 export function dimensoes(blocos?: Record<string, Bloco>): Dimensao[] {

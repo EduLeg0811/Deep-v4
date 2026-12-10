@@ -8,7 +8,7 @@ import { THEMATIC_CARDS, WORD_CARDS } from "./modules";
 
 const n = (x: number) => x.toLocaleString("pt-BR");
 
-export interface AuditInput {
+interface AuditInput {
   research: Research;
   rAll: ResearchResult;
   /** O que a aba mostra (a consulta inteira, um conceito ou a relação). */

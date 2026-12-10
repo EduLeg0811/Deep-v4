@@ -7,7 +7,7 @@ import { computeProgress, formatElapsedMs, Progress } from "./Progress";
 import { toneVars, type Tone } from "../lib/tones";
 import { cx } from "./ui";
 
-export type DrawerStatus = "idle" | "queued" | "running" | "warn" | "error" | "done";
+type DrawerStatus = "idle" | "queued" | "running" | "warn" | "error" | "done";
 
 /** Tempo de exibição após concluir sem avisos/erros antes de recolher lentamente (ms). */
 export const DRAWER_LINGER_MS = 2000;
@@ -36,7 +36,7 @@ const SCOPE_LABELS: Record<string, string> = {
 const usd = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "USD", minimumFractionDigits: v < 1 ? 4 : 2 });
 
-export function collectNotes(r: Research | null, graphState: GraphWatchState = null): string[] {
+function collectNotes(r: Research | null, graphState: GraphWatchState = null): string[] {
   if (!r) return [];
   const res = r.result;
   const notes: string[] = [...(res?.warnings ?? [])];

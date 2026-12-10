@@ -5,7 +5,7 @@ import { CorpusText } from "./text";
 import type { Citation } from "./types";
 
 /** [T3] · [T3, T7] — as citações que o backend já conferiu contra os trechos da pesquisa. */
-export const CITE_RE = /\[\s*(T\d+(?:\s*[,;]\s*T?\d+)*)\s*\]/g;
+const CITE_RE = /\[\s*(T\d+(?:\s*[,;]\s*T?\d+)*)\s*\]/g;
 /** Teste rápido (sem estado, ao contrário do CITE_RE global). */
 export const CITE_TEST = /\[\s*T\d+/;
 
@@ -74,7 +74,7 @@ export function citeLinks(md: string): string {
 export const citeNum = (id: string) => id.replace(/^T/, "");
 
 /** Grupos a partir deste tamanho aparecem recolhidos: «3 +3». */
-export const GROUP_COLLAPSE = 3;
+const GROUP_COLLAPSE = 3;
 
 // discreta em repouso; azul ao passar o mouse ou com o trecho aberto (sinal de que é clicável)
 const CHIP = "cursor-pointer rounded-md border px-[3px] font-sans text-[0.6em] leading-[1.3] font-medium no-underline transition-colors";

@@ -114,7 +114,7 @@ function fromBloco(b: Bloco | undefined, badge: string, prefix: string): MapItem
 
 /** Os seis eixos do mapa, montados dos blocos do conceito e dos cards que continuam (Sinonimologia, Termos
  *  Associados), sem chamada nova. */
-export function mapAxes(blocos: Record<string, Bloco> | undefined, mods: Record<string, ModuleResult | undefined>): MapAxis[] {
+function mapAxes(blocos: Record<string, Bloco> | undefined, mods: Record<string, ModuleResult | undefined>): MapAxis[] {
   const b = blocos ?? {};
   const e1: MapItem[] = parseBulletOrNumbered(mods.sinonimologia?.content, "Sinônimo", "Sinonimologia", "sin");
   const e2: MapItem[] = [...fromBloco(b.caracterologia, "Característica", "carac"), ...fromBloco(b.paratecnologia, "Contexto de uso", "ctx")];

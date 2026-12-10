@@ -17,7 +17,7 @@ import { Skeleton } from "./results/shared";
 import type { SubTabSpec } from "./results/TabBar";
 import { InfoTip, Pill, ToneCard } from "./ui";
 
-export const TAXONOMIA_BLOCK_TONES: Tone[] = ["teal", "sky", "indigo", "lav", "olive", "sage", "clay", "plum"];
+const TAXONOMIA_BLOCK_TONES: Tone[] = ["teal", "sky", "indigo", "lav", "olive", "sage", "clay", "plum"];
 
 type PassageData = {
   id: string;

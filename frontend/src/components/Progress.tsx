@@ -38,7 +38,7 @@ const TYPICAL_MS: Record<string, number> = {
 const curve = (t: number) => (t < 1 ? 0.9 * t : 0.9 + 0.1 * (1 - Math.exp(-(t - 1))));
 
 /** Andamento de uma etapa em curso: o real medido ou a estimativa temporal a partir do último marco. */
-export function stepFill(s: Step, now: number): { pct: number; estimated: boolean } | null {
+function stepFill(s: Step, now: number): { pct: number; estimated: boolean } | null {
   if (s.status !== "running") return null;
   const e = s.estimate;
   if (e) {

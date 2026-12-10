@@ -3,8 +3,8 @@
 import type { Tone } from "./tones";
 import type { FamilyMember, FamilyResult } from "./types";
 
-export const LEAVES_MAX = 7; // folhas por ramo no mapa (as demais ficam no painel do ramo)
-export const PRE_MAX = 6, SUF_MAX = 5; // ramos de prefixo e de sufixo no mapa; os mais raros juntam-se em «outros»
+const LEAVES_MAX = 7; // folhas por ramo no mapa (as demais ficam no painel do ramo)
+const PRE_MAX = 6, SUF_MAX = 5; // ramos de prefixo e de sufixo no mapa; os mais raros juntam-se em «outros»
 
 export interface Leaf { id: string; term: string; docs?: number; member?: FamilyMember; dashed?: boolean }
 export interface Branch { key: string; label: string; meaning: string; tone: Tone; leaves: Leaf[]; hidden: Leaf[]; docs: number; dashed?: boolean }
@@ -51,9 +51,10 @@ export function buildBranches(f: FamilyResult, _cognates: string[], tones: Map<s
 // ---------- mapa horizontal ----------
 
 export const FOLD_AT = 5; // termos visíveis num ramo recolhido
-export const ROW = 28, BGAP = 20, GROUP_GAP = 22, TITLE_ROW = 34, TOP = 12, HUB_D = 110, LEAF_D = 96, RAD_W = 166, BAR_W = 44, CH = 7.9; // CH: largura média de uma letra
+export const ROW = 28, HUB_D = 110, LEAF_D = 96, RAD_W = 166, BAR_W = 44;
+const BGAP = 20, GROUP_GAP = 22, TITLE_ROW = 34, TOP = 12, CH = 7.9; // CH: largura média de uma letra
 // a faixa das junções e locuções, abaixo do radical: a fileira das pílulas, o espaço entre os ramos e o tronco até ela
-export const BAND_PILL = 38, BAND_GAP = 30, BAND_DROP = 18;
+const BAND_PILL = 38, BAND_GAP = 30, BAND_DROP = 18;
 export const SIDE_TONE: Record<Group, Tone> = { pre: "rose", suf: "sage", base: "clay", jun: "lav" };
 export const SECTION_TITLE: Record<Group, string> = { pre: "PREFIXOS", base: "FLEXÕES", suf: "SUFIXOS", jun: "JUNÇÕES E LOCUÇÕES" };
 export const sideOrder = (bs: Branch[]) => [...bs].sort((a, b) => Number(a.key.endsWith(":outros")) - Number(b.key.endsWith(":outros")) || b.docs - a.docs);
@@ -100,7 +101,7 @@ export function placeColumn(groups: Group[], branches: Branch[], expanded: Set<s
   return { titles, items, h: y, tw };
 }
 
-export type BandItem = Placed & { cells: { l: Leaf; x: number; y: number }[]; px: number; x0: number; w: number };
+type BandItem = Placed & { cells: { l: Leaf; x: number; y: number }[]; px: number; x0: number; w: number };
 
 /** Faixa abaixo do radical: os ramos das junções e locuções lado a lado, cada um com os termos em `cols` colunas
  *  (`cols` colunas no total, repartidas pelos ramos maiores). Posições relativas ao canto esquerdo e ao topo da faixa. */

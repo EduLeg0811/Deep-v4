@@ -8,8 +8,8 @@ import type { CanonBase, ExpandResult, PartResult, ResearchResult, ThesaurusKind
 import { Pill, ToneCard } from "../ui";
 
 export type EqOrigin = "termo" | ThesaurusKind | "irma" | "ia" | "thesaurus";
-export interface EqForm { form: string; origin: EqOrigin; docs?: number }
-export interface EqConcept { term: string; known: boolean; forms: EqForm[]; rare?: boolean; literal?: boolean }
+interface EqForm { form: string; origin: EqOrigin; docs?: number }
+interface EqConcept { term: string; known: boolean; forms: EqForm[]; rare?: boolean; literal?: boolean }
 
 export const ORIGIN: Record<EqOrigin, { label: string; tone: "sage" | "amber" | "sky" | "clay" | "plum" | "indigo" }> = {
   termo: { label: "o termo", tone: "indigo" },

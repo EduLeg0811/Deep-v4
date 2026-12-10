@@ -65,7 +65,7 @@ function firstSentence(text?: string): string {
   return s.length > 200 ? s.slice(0, 197).trimEnd() + "…" : s;
 }
 
-export function interAreaAnchor(idx: number): string {
+function interAreaAnchor(idx: number): string {
   return `inter-area-${idx}`;
 }
 

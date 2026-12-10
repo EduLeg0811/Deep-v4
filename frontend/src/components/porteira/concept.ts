@@ -13,7 +13,7 @@ export interface Triage {
 }
 
 export interface OutWord { w: OrbWord; why: string }
-export interface ConceptGroups { mesmo: OrbWord[]; vizinho: OrbWord[]; fora: OutWord[] }
+interface ConceptGroups { mesmo: OrbWord[]; vizinho: OrbWord[]; fora: OutWord[] }
 
 /** A classe da forma na triagem (sem acento e sem caixa: a grafia da órbita pode não ser a do Thesaurus). */
 export function classOf(t: Triage | null | undefined, form: string): TriageClass | undefined {
@@ -57,7 +57,7 @@ export function conceptGroups(words: OrbWord[], off: Set<string>, triage: Triage
 }
 
 /** O campo de um conceito como o `term-field` o devolve (só o que a tela de vários conceitos lê). */
-export interface FieldLike {
+interface FieldLike {
   docs: number;
   forms: { form: string; layer: string; docs: number; origin?: string; inflection?: boolean; sense?: string }[];
   synonyms: { form: string; docs: number; origin?: string; reason?: string }[];

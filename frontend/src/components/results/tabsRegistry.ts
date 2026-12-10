@@ -1,11 +1,11 @@
 import type { Tone } from "../../lib/tones";
 import { BLOCO_TABS, type Tab } from "./shared";
 
-export type TabGroupId = "bases" | "termo" | "verpon" | "vitrines" | "taxonomia" | "blocos" | "saida";
-export type ResearchNavMode = "deep" | "corpus";
-export type CitationPolicy = "bank" | "corpus_semantic" | "caderno" | "none";
+type TabGroupId = "bases" | "termo" | "verpon" | "vitrines" | "taxonomia" | "blocos" | "saida";
+type ResearchNavMode = "deep" | "corpus";
+type CitationPolicy = "bank" | "corpus_semantic" | "caderno" | "none";
 
-export interface TabDeclaration {
+interface TabDeclaration {
   id: Tab;
   label: string;
   group: TabGroupId;
@@ -19,7 +19,7 @@ export interface TabDeclaration {
   step?: string;
 }
 
-export const TAB_GROUP_ORDER: readonly { id: TabGroupId; label: string }[] = [
+const TAB_GROUP_ORDER: readonly { id: TabGroupId; label: string }[] = [
   { id: "bases", label: "Bases" },
   { id: "termo", label: "Termo" },
   { id: "verpon", label: "Verpon" },
@@ -182,10 +182,6 @@ export const REGISTRY_COUNTED: Tab[] = (Object.values(TAB_REGISTRY) as TabDeclar
 
 export const REGISTRY_OWN_TONE: Tab[] = (Object.values(TAB_REGISTRY) as TabDeclaration[])
   .filter((d) => d.ownTone)
-  .map((d) => d.id);
-
-export const REGISTRY_CITE_TABS: Tab[] = (Object.values(TAB_REGISTRY) as TabDeclaration[])
-  .filter((d) => d.citationPolicy === "bank")
   .map((d) => d.id);
 
 export const REGISTRY_STEPS: Partial<Record<Tab, string>> = Object.fromEntries(
