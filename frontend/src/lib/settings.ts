@@ -2,8 +2,28 @@
 import { useEffect, useState } from "react";
 import { ENC_INDEX, oneEncyclopedia } from "./config";
 import { ALL_TABS, DEFAULT_TABS, OLD_TAB_IDS, type ChoiceTab } from "./tabs";
-import type { Options, Settings } from "./types";
+import type { BotSettings, Options, Settings } from "./types";
 import { MODELO_RACIOCINIO, MODELO_RAPIDO, MODELO_WEB } from "./modelos.gerado";
+
+/** Os ajustes do bot quando o navegador não guardou nenhum. */
+export const DEFAULT_BOT_SETTINGS: BotSettings = {
+  style: "analitico",
+  model: MODELO_RACIOCINIO,
+  effort: "medium",
+  sources: ["ec_wv", "lo", "dac", "proj", "700exp", "200teat", "hsp", "hsr", "tnp", "proexis", "dupla", "temas", "ccg"],
+  encMode: "wv",
+  lexLimit: 80,
+  semLimit: 80,
+  candidateBudget: 120,
+  resultLimit: 34,
+  minRelevance: 3,
+  compareEnabled: false,
+  compareModel: MODELO_RACIOCINIO,
+  compareEffort: "medium",
+  compareVectorStore: "default",
+  compareVectorMaxResults: 24,
+  logEnabled: true,
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   researchMode: "deep",

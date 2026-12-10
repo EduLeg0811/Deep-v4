@@ -11,7 +11,7 @@ import { DEFAULT_TYPO, type Typography } from "../ViewToolbar";
 import { BotAnswerReport } from "./BotAnswerReport";
 import { BotComparePane, type CompareTurn } from "./BotComparePane";
 import { BotDrawer, BotDrawerTrigger } from "./BotDrawer";
-import { DEFAULT_BOT_SETTINGS } from "./BotSettingsPanel";
+import { DEFAULT_BOT_SETTINGS } from "../../lib/settings";
 import { EditorialReport } from "./EditorialReport";
 
 const STYLES: { id: BotStyle; label: string; hint: string }[] = [

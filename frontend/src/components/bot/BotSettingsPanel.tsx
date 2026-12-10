@@ -5,27 +5,9 @@ import { defaultAllSourceIds, ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, sho
 import { toneVars, type Tone } from "../../lib/tones";
 import type { BotSettings, BotStyle, EncMode, Options, Settings } from "../../lib/types";
 import { cx, InfoTip, Segmented } from "../ui";
+import { DEFAULT_BOT_SETTINGS } from "../../lib/settings";
 import { BotBenchmarkModal } from "./BotBenchmarkModal";
 import { MODELO_RACIOCINIO } from "../../lib/modelos.gerado";
-
-export const DEFAULT_BOT_SETTINGS: BotSettings = {
-  style: "analitico",
-  model: MODELO_RACIOCINIO,
-  effort: "medium",
-  sources: ["ec_wv", "lo", "dac", "proj", "700exp", "200teat", "hsp", "hsr", "tnp", "proexis", "dupla", "temas", "ccg"],
-  encMode: "wv",
-  lexLimit: 80,
-  semLimit: 80,
-  candidateBudget: 120,
-  resultLimit: 34,
-  minRelevance: 3,
-  compareEnabled: false,
-  compareModel: MODELO_RACIOCINIO,
-  compareEffort: "medium",
-  compareVectorStore: "default",
-  compareVectorMaxResults: 24,
-  logEnabled: true,
-};
 
 const EFFORT_LABELS: Record<string, string> = {
   none: "nenhum",

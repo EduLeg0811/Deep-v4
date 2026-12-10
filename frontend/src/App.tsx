@@ -14,7 +14,7 @@ import { cx, Markdown } from "./components/ui";
 import { DEFAULT_TYPO, sanitizeTypo, ViewToolbar, type Typography } from "./components/ViewToolbar";
 import { api, follow } from "./lib/api";
 import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
-import { CORPUS_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadCorpusSettings, loadSettings, roleValues, useStoredState } from "./lib/settings";
+import { CORPUS_SETTINGS, DEFAULT_BOT_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadCorpusSettings, loadSettings, roleValues, useStoredState } from "./lib/settings";
 import { usePorteira } from "./lib/usePorteira";
 import { tabOn } from "./lib/tabs";
 import type { BotSessionSummary, BotSettings, GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
@@ -22,29 +22,9 @@ import type { BotSessionSummary, BotSettings, GraphWatchState, HistoryItem, Opti
 const CorpusClustersView = lazy(() => import("./components/CorpusClustersView").then((m) => ({ default: m.CorpusClustersView })));
 const TecCatalogView = lazy(() => import("./components/tec/TecCatalogView").then((m) => ({ default: m.TecCatalogView })));
 import type { SettingsGroupId } from "./components/SettingsPanel";
-import { MODELO_RACIOCINIO } from "./lib/modelos.gerado";
 const SettingsPanel = lazy(() => import("./components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
 const BotSettingsPanel = lazy(() => import("./components/bot/BotSettingsPanel").then((m) => ({ default: m.BotSettingsPanel })));
 const OpenBotView = lazy(() => import("./components/bot/OpenBotView").then((m) => ({ default: m.OpenBotView })));
-
-const DEFAULT_BOT_SETTINGS: BotSettings = {
-  style: "analitico",
-  model: MODELO_RACIOCINIO,
-  effort: "medium",
-  sources: ["ec_wv", "lo", "dac", "proj", "700exp", "200teat", "hsp", "hsr", "tnp", "proexis", "dupla", "temas", "ccg"],
-  encMode: "wv",
-  lexLimit: 80,
-  semLimit: 80,
-  candidateBudget: 120,
-  resultLimit: 34,
-  minRelevance: 3,
-  compareEnabled: false,
-  compareModel: MODELO_RACIOCINIO,
-  compareEffort: "medium",
-  compareVectorStore: "default",
-  compareVectorMaxResults: 24,
-  logEnabled: true,
-};
 
 /** Larguras da coluna dos resultados, da central até a total. */
 const WIDTH_CLASSES = ["max-w-5xl", "max-w-6xl", "max-w-7xl", "max-w-[100rem]", "max-w-[120rem]", "max-w-none 2xl:px-14"];
