@@ -6,7 +6,7 @@ import { fold, fmt } from "../../lib/text";
 import type { Research } from "../../lib/types";
 import { OrbitFigure, type OrbWord } from "../porteira/FieldOrbit";
 import { PorteiraFamilyMap } from "../porteira/PorteiraFamilyMap";
-import { cx, Pill, ToneCard } from "../ui";
+import { cx, Pill, PillTabs, ToneCard } from "../ui";
 import { canonCounts, equivalentsOf, ORIGIN, type EqOrigin } from "./Equivalents";
 
 type XrayWord = OrbWord & { kind: EqOrigin; base: number };
@@ -182,32 +182,8 @@ export function PorteiraXray({ research, totalSources = 0 }: { research: Researc
         >
           <div className="grid items-center gap-8 xl:grid-cols-[minmax(480px,640px)_minmax(0,1fr)] lg:grid-cols-[minmax(420px,560px)_minmax(0,1fr)]">
             <div className="mx-auto flex w-full max-w-[640px] flex-col items-center gap-3">
-              <div role="tablist" aria-label="Visualização das órbitas" className="inline-flex rounded-full border border-line bg-paper p-0.5 text-[11.5px]">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={diagram === "orbits"}
-                  onClick={() => setDiagram("orbits")}
-                  className={cx(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors",
-                    diagram === "orbits" ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink",
-                  )}
-                >
-                  <Orbit size={12} aria-hidden /> Órbitas
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={diagram === "family"}
-                  onClick={() => setDiagram("family")}
-                  className={cx(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors",
-                    diagram === "family" ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink",
-                  )}
-                >
-                    <GitFork size={12} aria-hidden /> Anatomia e família
-                </button>
-              </div>
+              <PillTabs label="Visualização das órbitas" value={diagram} onChange={setDiagram} className="bg-paper text-[11.5px]"
+                options={[{ value: "orbits", label: "Órbitas", icon: Orbit }, { value: "family", label: "Anatomia e família", icon: GitFork }]} />
               {diagram === "orbits" ? (
                 <div className="w-full rounded-2xl border border-line/70 bg-paper/45 p-3 sm:p-4">
                   <OrbitFigure

@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Key
 import { api, type TermField } from "../lib/api";
 import { fold } from "../lib/text";
 import type { ConceptAnswer } from "../lib/types";
-import { cx } from "./ui";
+import { cx, PillTabs } from "./ui";
 import { fieldTotals, isNoisy, OrbitFigure, PorteiraCancel, type Layer, type OrbWord, type Step } from "./porteira/FieldOrbit";
 import { PorteiraFamilyMap } from "./porteira/PorteiraFamilyMap";
 import { ConceptConfirm } from "./porteira/ConceptConfirm";
@@ -377,32 +377,8 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, fam
       hover={hover} onHover={setHover} total={fieldTotals(f.words, f.off, f.thes?.docs, step, familyMax)}
       figure={
         <div className="flex h-full w-full flex-col items-center justify-center gap-3">
-          <div role="tablist" aria-label="Visualização do campo" className="inline-flex shrink-0 rounded-full border border-line bg-surface p-0.5 text-[11.5px]">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={diagram === "orbits"}
-              onClick={() => setDiagram("orbits")}
-              className={cx(
-                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors",
-                diagram === "orbits" ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink",
-              )}
-            >
-              <Orbit size={12} aria-hidden /> Órbitas
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={diagram === "family"}
-              onClick={() => setDiagram("family")}
-              className={cx(
-                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors",
-                diagram === "family" ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink",
-              )}
-            >
-              <GitFork size={12} aria-hidden /> Anatomia e família
-            </button>
-          </div>
+          <PillTabs label="Visualização do campo" value={diagram} onChange={setDiagram} className="bg-surface text-[11.5px]"
+              options={[{ value: "orbits", label: "Órbitas", icon: Orbit }, { value: "family", label: "Anatomia e família", icon: GitFork }]} />
           {diagram === "orbits" ? (
             <OrbitFigure term={term} words={semanticWords} step={step} off={f.off} onToggle={f.toggle}
               loading={!f.thes} loadingSyn={checking && (!!f.acep || !!f.appliedUserSense)} famCap={familyMax}

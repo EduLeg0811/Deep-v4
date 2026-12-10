@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, BookOpen, Check, Columns2, Copy, Download, Layers, Loader2, MessageSquareText, Plus, RotateCcw, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { ArrowUp, BookOpen, Columns2, Download, Layers, Loader2, MessageSquareText, Plus, RotateCcw, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
@@ -12,6 +12,7 @@ import { BotAnswerReport } from "./BotAnswerReport";
 import { BotComparePane, type CompareTurn } from "./BotComparePane";
 import { BotDrawer, BotDrawerTrigger } from "./BotDrawer";
 import { DEFAULT_BOT_SETTINGS } from "../../lib/settings";
+import { CopyButton } from "./CopyButton";
 import { EditorialReport } from "./EditorialReport";
 
 const STYLES: { id: BotStyle; label: string; hint: string }[] = [
@@ -86,7 +87,6 @@ export function OpenBotView({
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const toggleFlip = (cardKey: string) =>
     setFlippedCards((cur) => ({ ...cur, [cardKey]: !cur[cardKey] }));
@@ -296,12 +296,6 @@ export function OpenBotView({
     } catch (e) {
       setError((e as Error).message);
     }
-  };
-
-  const copyMessage = (text: string, idx: number) => {
-    void navigator.clipboard?.writeText(text);
-    setCopiedIdx(idx);
-    setTimeout(() => setCopiedIdx((cur) => (cur === idx ? null : cur)), 1500);
   };
 
   const activeCite = useMemo(() => citations.find((c) => c.id === citeOpen) ?? null, [citations, citeOpen]);
@@ -726,13 +720,7 @@ export function OpenBotView({
                                 <Sparkles size={11} /> Aprofundar em Deep Research
                               </button>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => copyMessage(m.content, i)}
-                              className="ml-auto inline-flex items-center gap-1 text-ink-soft hover:text-ink"
-                            >
-                              {copiedIdx === i ? <><Check size={12} /> Copiado</> : <><Copy size={12} /> Copiar</>}
-                            </button>
+                            <CopyButton text={m.content} />
                           </div>
                           {session && <EditorialReport chatId={session.id} index={i} message={m} />}
                         </motion.div>

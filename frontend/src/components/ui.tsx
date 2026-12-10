@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Info, ScanSearch, X } from "lucide-react";
+import { ChevronDown, Info, ScanSearch, X, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { AuditContext } from "../lib/audit";
 import { CardBack } from "./CardBack";
@@ -262,6 +262,44 @@ export function MetaLine({ parts }: { parts: (string | null | undefined | false)
           {i > 0 && <span className="text-line-strong">•</span>}
           {p}
         </span>
+      ))}
+    </div>
+  );
+}
+
+/** Abas em pílula, com ícone: a escolhida fica escura. `className` dá o fundo e a letra. */
+export function PillTabs<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  small,
+  className,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string; icon: LucideIcon }[];
+  onChange: (v: T) => void;
+  small?: boolean;
+  className?: string;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className={cx("inline-flex shrink-0 rounded-full border border-line p-0.5", className)}>
+      {options.map(({ value: v, label: text, icon: Icon }) => (
+        <button
+          key={v}
+          type="button"
+          role="tab"
+          aria-selected={value === v}
+          onClick={() => onChange(v)}
+          className={cx(
+            "inline-flex items-center rounded-full transition-colors",
+            small ? "gap-1 px-2.5 py-0.5" : "gap-1.5 px-3 py-1",
+            value === v ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink",
+          )}
+        >
+          <Icon size={small ? 11 : 12} aria-hidden /> {text}
+        </button>
       ))}
     </div>
   );

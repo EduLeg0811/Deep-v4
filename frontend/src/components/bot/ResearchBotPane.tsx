@@ -1,9 +1,10 @@
-import { Check, Copy, Download, Loader2, MessageSquareText, Plus, Send, Trash2, X } from "lucide-react";
+import { Download, Loader2, MessageSquareText, Plus, Send, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { useStoredState } from "../../lib/settings";
 import type { BotSession, BotSessionSummary, BotSettings, BotStyle, Citation } from "../../lib/types";
 import { cx, Markdown } from "../ui";
+import { CopyButton } from "./CopyButton";
 import { EditorialReport } from "./EditorialReport";
 import { MODELO_RACIOCINIO } from "../../lib/modelos.gerado";
 
@@ -39,7 +40,6 @@ export function ResearchBotPane({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -157,12 +157,6 @@ export function ResearchBotPane({
     } catch (e) {
       setError((e as Error).message);
     }
-  };
-
-  const copyMessage = (text: string, idx: number) => {
-    void navigator.clipboard?.writeText(text);
-    setCopiedIdx(idx);
-    setTimeout(() => setCopiedIdx((cur) => (cur === idx ? null : cur)), 1500);
   };
 
   const messages = session?.messages ?? [];
@@ -306,13 +300,7 @@ export function ResearchBotPane({
                   {m.citations && <span>{m.citations.length} citações [T#]</span>}
                   {m.model && <span>{m.model}</span>}
                   {m.costUsd != null && <span className="tabular-nums">US$ {m.costUsd.toFixed(4)}</span>}
-                  <button
-                    type="button"
-                    onClick={() => copyMessage(m.content, i)}
-                    className="ml-auto inline-flex items-center gap-1 text-ink-soft hover:text-ink"
-                  >
-                    {copiedIdx === i ? <><Check size={12} /> Copiado</> : <><Copy size={12} /> Copiar</>}
-                  </button>
+                  <CopyButton text={m.content} />
                 </div>
                 {session && <EditorialReport chatId={session.id} index={i} message={m} />}
               </>

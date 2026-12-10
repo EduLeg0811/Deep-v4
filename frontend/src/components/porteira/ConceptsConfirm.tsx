@@ -8,7 +8,7 @@ import { formLabel } from "../../lib/forms";
 import { fmt, fold } from "../../lib/text";
 import type { ConceptAnswer } from "../../lib/types";
 import { FieldModels } from "../FieldChoice";
-import { cx } from "../ui";
+import { cx, PillTabs } from "../ui";
 import { Group, OutsideGroup } from "./ConceptConfirm";
 import { conceptAnswer, conceptGroups, conceptWords } from "./concept";
 import { OrbitFigure, PorteiraCancel, type OrbWord } from "./FieldOrbit";
@@ -207,38 +207,8 @@ export function ConceptBlock({ term, sources, cache, initialField, defaultOpen =
             ) : <span />}
 
             {semanticWords.length > 0 && (
-              <div role="tablist" aria-label={`Visualização de ${term}`} className="inline-flex rounded-full border border-line bg-surface p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "list"}
-                  onClick={() => setView("list")}
-                  className={cx("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 transition-colors",
-                    view === "list" ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink")}
-                >
-                  <List size={11} aria-hidden /> Camadas
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "orbits"}
-                  onClick={() => setView("orbits")}
-                  className={cx("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 transition-colors",
-                    view === "orbits" ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink")}
-                >
-                  <Orbit size={11} aria-hidden /> Órbitas
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "family"}
-                  onClick={() => setView("family")}
-                  className={cx("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 transition-colors",
-                    view === "family" ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink")}
-                >
-                  <GitFork size={11} aria-hidden /> Anatomia e família
-                </button>
-              </div>
+              <PillTabs label={`Visualização de ${term}`} value={view} onChange={setView} small className="bg-surface text-[11px]"
+                options={[{ value: "list", label: "Camadas", icon: List }, { value: "orbits", label: "Órbitas", icon: Orbit }, { value: "family", label: "Anatomia e família", icon: GitFork }]} />
             )}
           </div>
 
