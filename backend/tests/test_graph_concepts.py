@@ -1,4 +1,4 @@
-from app import graph
+from app import graph, graph_ai, graph_extract
 
 
 class _Th:
@@ -35,7 +35,7 @@ def test_concepts_from_thesaurus(monkeypatch):
         "As dívidas do livro dos credores e o banco de dados pessoal. Você revisa.",
         "Uma dívida antiga no livro dos credores.",
     )
-    out = graph.thesaurus_concepts("livro dos credores", paras, set())
+    out = graph_extract.thesaurus_concepts("livro dos credores", paras, set())
     labels = [c["term"] for c in out]
     assert "Banco de Dados" in labels  # n-grama inteiro, não «banco» e «dados»
     assert sum(1 for t in labels if t.startswith("Dív")) == 1  # flexões viram um só conceito
@@ -48,7 +48,7 @@ def test_concepts_from_thesaurus(monkeypatch):
 def test_evidence_prefers_sentence_with_both():
     paras = _paras("Primeira frase sem nada. A tenepes ajuda o livro dos credores. Outra frase.")
     pool = [(p, graph.keystr(p["text"])) for p in paras]
-    ev = graph.pair_evidence(["livr d credor"], ["tenep"], pool)
+    ev = graph_ai.pair_evidence(["livr d credor"], ["tenep"], pool)
     assert ev["text"] == "A tenepes ajuda o livro dos credores."
     assert ev["ref"]["title"] == "T0"
 
@@ -56,7 +56,7 @@ def test_evidence_prefers_sentence_with_both():
 def test_evidence_joins_nearest_sentences():
     paras = _paras("O livro dos credores é pessoal. Nada aqui. A tenepes é diária.")
     pool = [(p, graph.keystr(p["text"])) for p in paras]
-    ev = graph.pair_evidence(["livr d credor"], ["tenep"], pool)
+    ev = graph_ai.pair_evidence(["livr d credor"], ["tenep"], pool)
     assert "[…]" in ev["text"] and "tenepes" in ev["text"]
 
 

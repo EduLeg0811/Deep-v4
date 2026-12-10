@@ -134,7 +134,7 @@ def test_relacao_le_os_trechos_semanticos_com_os_dois_conceitos():
 def test_base_da_relacao_na_aba_canonica():
     from types import SimpleNamespace
 
-    from app.report_docx import canon_bases
+    from app.report_docx_sections import canon_bases
     from app.run_multi import MultiSteps
 
     def e(row, rel=None, title="T"):

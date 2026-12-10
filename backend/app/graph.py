@@ -33,33 +33,17 @@ from collections import Counter
 from typing import Any
 
 from . import mainserver as ms
-from .associations import MIN_DF, SENT, WORD, form_corpus_total, inflection_key, mine, sentence_snippet, flawed, score_candidate, sense_block
+from .associations import inflection_key, sentence_snippet
 from .config import DEFAULTS, role_model
-from .encyclopedia import ec_index
 from .graph_ai import (
-    DESCRIBE_CHUNK,
-    DESCRIBE_SCHEMA,
-    DESCRIBE_SYSTEM,
-    EVIDENCE_MAX,
-    RELATIONS,
-    RELATIONS_OFF,
     SYNONYMS_OFF,
-    THEMES_SCHEMA,
-    THEMES_SYSTEM,
-    DOSSIE_REL_LINE,
-    DOSSIE_TO_GRAPH_REL,
-    assign_themes,
     describe,
-    pair_evidence,
-    has,
     name_relations,
     themes_and_descriptions,
     dossie_relations,
 )
 from .graph_extract import (
     CONCEPT_MIN,
-    CONCEPT_PARAS,
-    CONCEPT_TOP,
     CONCEPTS_OFF,
     CROSS_MIN_CO,
     CROSS_MIN_COS,
@@ -68,29 +52,19 @@ from .graph_extract import (
     FEW_PARAGRAPHS,
     GENERIC_TOTAL,
     KIND_CAP,
-    RELATION_CROSS_MIN_CO,
-    RELATION_CROSS_PER_NODE,
-    RELATION_NODES,
     RING1,
     RING1_SEMANTIC,
     RING1_VERBETES,
-    RING2_CONCEPTS,
     RING2_PER_NODE,
     RING2_TOTALS_TOP,
     TOTALS_TOP,
     VERIFY_TOP,
-    WEAK_CONCEPT,
     CANON,
-    LOCUCAO_VERB_NOISE,
     Totals,
-    concept_hits,
-    thesaurus_concepts,
-    is_noisy_locucao,
     keep_graph_terms,
     keystr,
     node_kind,
     merge_nodes,
-    metering,
     term_paragraphs,
     rank,
     thesaurus_docs,
@@ -101,14 +75,10 @@ from .graph_extract import (
 )
 from .graph_multi import (
     build_multi,
-    joint_paragraphs,
-    lift_terms,
-    relation_integrate,
-    relation_prepare,
 )
-from .rerank import NOISE_FILTER_OFF, TERM_MIN, Warnings, concept_terms, keep_relevant, parallel, relevant_terms, sense_input
+from .rerank import NOISE_FILTER_OFF, TERM_MIN, Warnings, concept_terms, parallel, relevant_terms
 from .synonyms import find_synonyms
-from .textutil import contains_term, norm, plain, term_regexes
+from .textutil import norm, plain
 from . import mainserver_cache as ms_cache
 
 log = logging.getLogger("deepresearch.graph")

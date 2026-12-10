@@ -103,32 +103,8 @@ def test_semantic_overview_cache_e_calibracao_empirica(tmp_path: Path, monkeypat
 
 
 def test_phase3_entrada_unification_and_report_graph_modularization():
-    """Fase 3: unificação da Entrada (collect_source_extras) e modularização de report_docx.py e graph.py."""
-    from app import (
-        graph,
-        graph_ai,
-        graph_extract,
-        graph_multi,
-        pipeline,
-        report_docx,
-        report_docx_base,
-        report_docx_renders,
-        report_docx_sections,
-    )
+    """Fase 3: unificação da Entrada (collect_source_extras)."""
+    from app import pipeline
 
     assert hasattr(pipeline.ResearchRun, "collect_source_extras")
-
-    # Fachada report_docx preserva reexports dos 3 submódulos
-    assert report_docx.Report is report_docx_base.Report
-    assert report_docx.catalog is report_docx_sections.catalog
-    assert report_docx.render_neo is report_docx_renders.render_neo
-    assert report_docx.canon_bases is report_docx_sections.canon_bases
-
-    # Fachada graph preserva reexports de graph_extract, graph_ai e graph_multi
-    assert graph.CANON is graph_extract.CANON
-    assert graph.rank is graph_extract.rank
-    assert graph.assign_themes is graph_ai.assign_themes
-    assert graph.describe is graph_ai.describe
-    assert graph.dossie_relations is graph_ai.dossie_relations
-    assert graph.build_multi is graph_multi.build_multi
 

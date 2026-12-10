@@ -7,6 +7,7 @@ import math
 import re
 from typing import Any
 
+from . import mainserver as ms
 from .associations import SENT, inflection_key, flawed, sense_block
 from .graph_extract import keystr
 from .rerank import sense_input
@@ -55,13 +56,12 @@ EVIDENCE_MAX = 420  # caracteres do trecho que justifica o tipo da ligação
 def themes_and_descriptions(term: str, nodes: list[dict[str, Any]], model: str, effort: str, warn=lambda _msg: None, sense: str = ""):
     """Temas e descrições ao mesmo tempo. Temas: o LLM só nomeia (saída curta, sem acervo) e a
     Decisions API põe cada termo no seu tema (~0,5 s). Descrições: lotes paralelos, pelos trechos do corpus."""
-    from . import graph as _g
 
     copies = [dict(n) for n in nodes]  # describe escreve em `description`
-    with _g.ms.ContextPool(max_workers=1 + math.ceil(len(copies) / DESCRIBE_CHUNK)) as ex:
-        described = [ex.submit(_g.describe, term, copies[i:i + DESCRIBE_CHUNK], model, effort, warn, sense)
+    with ms.ContextPool(max_workers=1 + math.ceil(len(copies) / DESCRIBE_CHUNK)) as ex:
+        described = [ex.submit(describe, term, copies[i:i + DESCRIBE_CHUNK], model, effort, warn, sense)
                      for i in range(0, len(copies), DESCRIBE_CHUNK)]
-        clusters, assigned = _g.assign_themes(term, nodes, model, effort, warn, sense)
+        clusters, assigned = assign_themes(term, nodes, model, effort, warn, sense)
         for f in described:
             f.result()
     descr = {c["id"]: {"cluster": assigned[c["id"]], "description": c.get("description") or ""}
@@ -71,13 +71,12 @@ def themes_and_descriptions(term: str, nodes: list[dict[str, Any]], model: str, 
 
 def assign_themes(term: str, nodes: list[dict[str, Any]], model: str, effort: str, warn=lambda _msg: None,
                    sense: str = ""):
-    from . import graph as _g
 
     fallback_names = {"família": "Família do termo", "locução": "Locuções", "ênfase": "Conceitos destacados",
                       "semântico": "Vizinhança semântica"}
     try:
         lines = [f"- {n['label']}" + (f" — «{n['snippet']}»" if n.get("snippet") else "") for n in nodes]
-        raw = _g.ms.llm(THEMES_SYSTEM, f"TERMO CENTRAL: {term}\n\n" + sense_block(term, sense)  # 1.4.230: com o sentido
+        raw = ms.llm(THEMES_SYSTEM, f"TERMO CENTRAL: {term}\n\n" + sense_block(term, sense)  # 1.4.230: com o sentido
                         + "TERMOS RELACIONADOS:\n" + "\n".join(lines),
                         model=model, effort=effort, verbosity="low", rag=False, response_schema=THEMES_SCHEMA)
         themes = [t for t in json.loads(raw).get("temas") or [] if str(t.get("nome") or "").strip()]
@@ -93,7 +92,7 @@ def assign_themes(term: str, nodes: list[dict[str, Any]], model: str, effort: st
                                 + (f" (contexto: «{plain(n['snippet'])[:200]}»)" if n.get("snippet") else "") + "?",
                 "choices": [{"value": c["name"], "description": c["description"]} for c in clusters],
             } for i, n in enumerate(nodes)]
-            answers = _g.ms.decide(f"Mapa conceitual da Conscienciologia em torno do termo «{term}». Temas: {legend}",
+            answers = ms.decide(f"Mapa conceitual da Conscienciologia em torno do termo «{term}». Temas: {legend}",
                                    questions)
             index = {c["name"]: c["id"] for c in clusters}
             # recusa (sem resposta) → primeiro tema; a cor ainda vem do grupo mais provável
@@ -179,9 +178,8 @@ def name_relations(term: str, sense: str, links: list[dict[str, Any]], labels: d
                     *, root_key: str = "", dossie: str = "") -> None:
     """Grava em cada ligação o tipo de relação (`relation`) e o trecho que o mostra (`evidence`), aproveitando as
     relações já tipadas pelo Dossiê (com orientação corrigida) quando disponíveis e consultando a Decisions API para as demais."""
-    from . import graph as _g
 
-    dossie_map = _g.dossie_relations(dossie) if dossie else {}
+    dossie_map = dossie_relations(dossie) if dossie else {}
     dossie_by_key = {inflection_key(norm(v[0])): v for v in dossie_map.values()}
     asked: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for lk in links:
@@ -190,7 +188,7 @@ def name_relations(term: str, sense: str, links: list[dict[str, Any]], labels: d
         hit = None
         if other and dossie_map:
             hit = dossie_map.get(norm(labels.get(other, ""))) or dossie_by_key.get(other)
-        ev = _g.pair_evidence(forms[a], forms[b], pool_paras) if a in forms and b in forms else None
+        ev = pair_evidence(forms[a], forms[b], pool_paras) if a in forms and b in forms else None
         if hit:
             _d_label, rel, expl, flip = hit
             lk["source"] = other if flip else root_key
@@ -212,7 +210,7 @@ def name_relations(term: str, sense: str, links: list[dict[str, Any]], labels: d
             "choices": [{"value": v, "description": f"«{b}» {d} «{a}»"} for v, d in RELATIONS],
         })
     try:
-        answers = _g.ms.decide(sense_input(term, sense), questions)
+        answers = ms.decide(sense_input(term, sense), questions)
     except Exception:  # noqa: BLE001
         log.warning("Tipos de ligação indisponíveis", exc_info=True)
         warn(RELATIONS_OFF)
@@ -248,14 +246,13 @@ def describe(origin: str, nodes: list[dict[str, Any]], model: str, effort: str, 
               sense: str = "") -> None:
     """Preenche `description` dos nós com uma única chamada ao LLM (na falha, avisa por `warn`). 1.4.230: com o sentido
     do termo de origem; a descrição que faz do vizinho um nome do termo, ou narra a fonte (`flawed`), fica vazia."""
-    from . import graph as _g
 
     if not nodes:
         return
     try:
         lines = [f"- {n['label']}" + (f" — «{n['snippet']}»" if n.get("snippet") else "") for n in nodes]
         user = f"TERMO DE ORIGEM: {origin}\n\n" + sense_block(origin, sense) + "TERMOS VIZINHOS:\n" + "\n".join(lines)
-        raw = _g.ms.llm(DESCRIBE_SYSTEM, user,
+        raw = ms.llm(DESCRIBE_SYSTEM, user,
                         model=model, effort=effort, verbosity="low", response_schema=DESCRIBE_SCHEMA)  # sem vector store
         by_key = {inflection_key(norm(n["label"])): n for n in nodes}
         for t in json.loads(raw).get("termos") or []:

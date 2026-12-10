@@ -258,7 +258,7 @@ def test_bridge_with_expansion_promove_acronimo_neologico():
 
 
 def test_graph_dossie_relations_direcao_e_ruido_locucao():
-    from app import graph
+    from app import graph, graph_extract
 
     dossie = """### Relações conceituais
 - **Paradireitologia:** **parte de** — Paradireito é parte da Paradireitologia [T1].
@@ -285,9 +285,9 @@ def test_graph_dossie_relations_direcao_e_ruido_locucao():
     assert links[1]["source"] == "paradireit" and links[1]["target"] == "paradev"
     assert links[1]["relation"] == "parte"
 
-    assert graph.is_noisy_locucao("paradireito significa", ["locução"]) is True
-    assert graph.is_noisy_locucao("direito cósmico", ["locução"]) is False
-    assert graph.is_noisy_locucao("paradireito significa", ["conceito"]) is False
+    assert graph_extract.is_noisy_locucao("paradireito significa", ["locução"]) is True
+    assert graph_extract.is_noisy_locucao("direito cósmico", ["locução"]) is False
+    assert graph_extract.is_noisy_locucao("paradireito significa", ["conceito"]) is False
 
 
 def test_mainserver_occurrences_nao_entra_em_loop_e_filtra_ec_wv(monkeypatch):

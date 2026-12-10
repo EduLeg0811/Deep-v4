@@ -1,8 +1,7 @@
-"""Os nomes entre módulos: nenhum módulo do app importa nome privado (com `_`) de outro, e a marca de F401 só nas
-fachadas declaradas no `ruff.toml`. Um teste pode importar o ajudante privado que ele testa.
+"""Os nomes entre módulos: nenhum módulo do app importa nome privado (com `_`) de outro, e não há reexport (nem a
+marca de F401 no código, nem exceção dela no `ruff.toml`). Um teste pode importar o ajudante privado que ele testa.
 
-Um nome que outro módulo usa é público: perde o `_`. Um reexport fora das fachadas some, e quem usa importa do
-módulo de origem.
+Um nome que outro módulo usa é público: perde o `_`. Quem usa um nome importa do módulo de origem.
 """
 from __future__ import annotations
 
@@ -15,7 +14,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app"
 PASTAS = ("app", "tests", "tools", "../scripts")
-FACHADAS = {"app/graph.py", "app/report_docx.py"}
 # a marca sozinha ou junto de outras (E402 e ela, na mesma linha); escrita em partes para este arquivo não a conter
 MARCA = re.compile(r"noqa:[^#\n]*\b" + "F4" + r"01\b")
 
@@ -37,14 +35,10 @@ def test_nenhum_import_de_nome_privado_entre_modulos():
     assert not achados, "nome privado importado de outro módulo (torne-o público):\n" + "\n".join(achados)
 
 
-def test_noqa_f401_so_nas_fachadas():
-    fora = sorted(rel for rel, txt in _arquivos() if MARCA.search(txt) and rel not in FACHADAS)
-    assert not fora, f"reexport fora das fachadas do ruff.toml (importe do módulo de origem): {fora}"
-
-
-def test_as_fachadas_sao_as_do_ruff_toml():
-    toml = (ROOT / "ruff.toml").read_text(encoding="utf-8")
-    assert all(f'"{f}" = ["F401"]' in toml for f in FACHADAS)
+def test_nenhum_reexport():
+    fora = sorted(rel for rel, txt in _arquivos() if MARCA.search(txt))
+    assert not fora, f"reexport (importe do módulo de origem): {fora}"
+    assert '["F' + '401"]' not in (ROOT / "ruff.toml").read_text(encoding="utf-8")
 
 
 def _modulos_importados(rel: str, tree: ast.AST) -> dict[str, object]:

@@ -9,6 +9,7 @@ from typing import Any
 
 from .associations import MIN_DF, inflection_key
 from .config import role_model
+from .graph_ai import themes_and_descriptions
 from .graph_extract import (
     CROSS_MIN_COS,
     RELATION_CROSS_MIN_CO,
@@ -17,6 +18,7 @@ from .graph_extract import (
     Totals,
     keystr,
     graph_scope,
+    rank,
 )
 from .rerank import TERM_MIN
 from .textutil import contains_term, norm, plain, term_regexes
@@ -68,7 +70,7 @@ def relation_prepare(snapshot: dict[str, Any], parts: list[str], wide: bool, pro
     everything = [x["indexId"] for x in _g.ms.lexical_sources()]
     scope = graph_scope(st.get("sources") or [], wide) or everything
     progress("Lendo os parágrafos em que os conceitos aparecem juntos…")
-    paras = _g.joint_paragraphs(snapshot, parts, scope)
+    paras = joint_paragraphs(snapshot, parts, scope)
     widened = False  # 1.4.198: sem ampliar para o corpus inteiro (ADR 0001)
     if len(paras) < 2:
         return None
@@ -77,7 +79,7 @@ def relation_prepare(snapshot: dict[str, Any], parts: list[str], wide: bool, pro
     part_keys = {inflection_key(norm(p)) for p in parts}
     merged: dict[str, dict[str, Any]] = {}
     for p in parts:
-        for c in _g.rank(p, paras, totals, 70, min_df, concepts=False):  # os do tesauro vêm por lift_terms
+        for c in rank(p, paras, totals, 70, min_df, concepts=False):  # os do tesauro vêm por lift_terms
             if c["key"] in part_keys:
                 continue
             cur = merged.get(c["key"])
@@ -94,7 +96,7 @@ def relation_prepare(snapshot: dict[str, Any], parts: list[str], wide: bool, pro
             c["score"] = round(c["score"] * 1.4, 3)
     # termos do tesauro que coocorrem nos parágrafos conjuntos acima do esperado (lift): são os de ponte
     try:
-        for c in _g.lift_terms(parts, paras, part_keys):
+        for c in lift_terms(parts, paras, part_keys):
             cur = merged.get(c["key"])
             if cur is None:
                 merged[c["key"]] = c
@@ -189,7 +191,7 @@ def relation_integrate(rel: dict[str, Any], snapshot: dict[str, Any], parts: lis
     # temas próprios da relação
     if new_nodes:
         progress("Organizando os termos da relação em temas…")
-        theme_clusters, descr = _g.themes_and_descriptions(f"{label} (a relação entre os conceitos)", new_nodes, model, effort,
+        theme_clusters, descr = themes_and_descriptions(f"{label} (a relação entre os conceitos)", new_nodes, model, effort,
                                            sense=sense)
         base = len(clusters)
         taken = {norm(c["name"]) for c in clusters}
@@ -220,7 +222,7 @@ def build_multi(snapshot: dict[str, Any], parts: list[str], progress, wide: bool
         return _g.build_graph(sub, lambda msg: progress(f"{part}: {msg}"), None, wide)
 
     with _g.ms.ContextPool(max_workers=len(parts) + 1) as ex:
-        rel_future = ex.submit(_g.relation_prepare, snapshot, parts, wide, progress)
+        rel_future = ex.submit(relation_prepare, snapshot, parts, wide, progress)
         graphs = list(ex.map(one, parts))
         try:
             relation = rel_future.result()
@@ -263,7 +265,7 @@ def build_multi(snapshot: dict[str, Any], parts: list[str], progress, wide: bool
                 "source": roots[i], "target": roots[j], "weight": 0.8, "type": "cruzada"}
     rel_meta: dict[str, Any] = {}
     if relation:
-        rel_meta = _g.relation_integrate(relation, snapshot, parts, nodes, links, clusters, progress)
+        rel_meta = relation_integrate(relation, snapshot, parts, nodes, links, clusters, progress)
     for k, n in nodes.items():
         n["degree"] = sum(1 for (a, b) in links if k in (a, b))
     metas = [g.get("meta") or {} for g in graphs]

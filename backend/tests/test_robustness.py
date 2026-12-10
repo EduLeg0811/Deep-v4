@@ -1,7 +1,7 @@
 import threading
 
 
-from app import graph, pipeline
+from app import graph, graph_multi, pipeline
 
 
 def test_snapshot_survives_concurrent_writes():
@@ -37,6 +37,6 @@ def test_paragraphs_le_a_base_canonica_sem_buscar(monkeypatch):
         assert len(graph.term_paragraphs("recin")) == 2
         assert len(graph.term_paragraphs("recin", ["dac"])) == 1
         assert graph.term_paragraphs("proéxis") == []
-        assert len(graph.joint_paragraphs({}, ["recin", "reurbex"], [])) == 1
+        assert len(graph_multi.joint_paragraphs({}, ["recin", "reurbex"], [])) == 1
     finally:
         graph.CANON.reset(tok)

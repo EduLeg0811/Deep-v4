@@ -1,5 +1,6 @@
 """O Relatório com a Cronologia cujo primeiro parágrafo está fora da base canônica (ADR 0001, lote 3a)."""
-from app.report_docx import Report, render_neo
+from app.report_docx_base import Report
+from app.report_docx_renders import render_neo
 
 
 def test_cronologia_sem_texto_do_mais_antigo():

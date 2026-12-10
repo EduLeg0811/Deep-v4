@@ -10,8 +10,9 @@ from typing import Any
 
 from . import mainserver as ms
 from . import mainserver_telemetria as telemetria
-from .associations import MIN_DF, WORD, inflection_key, sentence_snippet, score_candidate
+from .associations import MIN_DF, WORD, form_corpus_total, inflection_key, mine, sentence_snippet, score_candidate
 from .encyclopedia import ec_index
+from .rerank import keep_relevant
 from .textutil import contains_term, norm, plain, term_regexes
 
 log = logging.getLogger("deepresearch.graph")
@@ -80,7 +81,7 @@ class Totals:
 
         missing = [f for f in forms if f not in self._d]
         if missing:
-            for f, t in zip(missing, _g.ms.map_io(lambda f: _g.form_corpus_total(f, self.sources), missing)):
+            for f, t in zip(missing, _g.ms.map_io(lambda f: form_corpus_total(f, self.sources), missing)):
                 with self._lock:
                     self._d[f] = t
         return {f: self._d.get(f, 0) for f in forms}
@@ -118,10 +119,8 @@ def is_noisy_locucao(label: str, kinds_list: list[str]) -> bool:
 
 def rank(term: str, paras: list[dict[str, Any]], totals: Totals, top: int, min_df: int = MIN_DF,
           concepts: bool = True) -> list[dict[str, Any]]:
-    from . import graph as _g
-
     snippet_refs: dict[str, Any] = {}
-    df, forms, kinds, snippets = _g.mine([p["text"] for p in paras], term, [p.get("ref") for p in paras], snippet_refs)
+    df, forms, kinds, snippets = mine([p["text"] for p in paras], term, [p.get("ref") for p in paras], snippet_refs)
     pool = []
     for k, c in sorted(df.items(), key=lambda x: -x[1]):
         if c < min_df:
@@ -140,7 +139,7 @@ def rank(term: str, paras: list[dict[str, Any]], totals: Totals, top: int, min_d
         for item in ranked:
             item["ref"] = snippet_refs.get(item["key"])
     if concepts:
-        ranked += _g.thesaurus_concepts(term, paras, {c["key"] for c in ranked}, min_df)
+        ranked += thesaurus_concepts(term, paras, {c["key"] for c in ranked}, min_df)
     ranked.sort(key=lambda x: -x["score"])
     return ranked
 
@@ -241,7 +240,7 @@ def keep_graph_terms(term: str, ranked: list[dict[str, Any]], warn, limit: int =
 
     lexical = [c for c in ranked if node_kind(c["kinds"]) != "conceito"]
     concepts = [c for c in ranked if node_kind(c["kinds"]) == "conceito"][:RING2_CONCEPTS]
-    kept, crel = _g.parallel((lambda: _g.keep_relevant(term, lexical, limit=limit, warn=warn, sense=sense),),
+    kept, crel = _g.parallel((lambda: keep_relevant(term, lexical, limit=limit, warn=warn, sense=sense),),
                              (lambda: _g.concept_terms(term, concepts, sense=sense),))
     if crel is None and concepts:
         warn(CONCEPTS_OFF)
