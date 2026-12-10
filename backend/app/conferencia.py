@@ -281,7 +281,6 @@ def mover_fronteiras(term: str, store: dict[str, Any], eligible: list[tuple[str,
         destination.append(it)
         if added:
             dest["base"] = _admitir_base(dest, added, POR_ID[target].teto)
-            dest.setdefault("meta", {}).setdefault("referenciasAdmitidas", []).extend(added)
         moved += 1
     return moved
 
@@ -577,7 +576,6 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
     for b in reprovados:
         motivo = (f"A nota {notas[b]:g} indica cobertura insuficiente da pergunta «{POR_ID[b].responde}» "
                   f"dentro da fronteira «{POR_ID[b].fronteira}».")
-        store[b].setdefault("meta", {})["motivoPortao"] = motivo
         motivos[b] = motivo
     if motivos:
         reg["motivosReprovacao"] = motivos

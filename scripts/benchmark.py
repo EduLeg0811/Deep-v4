@@ -291,7 +291,7 @@ def cmd_golden(files: list[Path], golden: dict[str, Any], tolerance: int | None 
     return 1 if failed else 0
 
 
-def cmd_calibrate(file: Path, minimum: float, margin: float, validation: Path | None = None) -> None:
+def cmd_calibrate(file: Path, minimum: float, validation: Path | None = None) -> None:
     """Avalia rótulos humanos e distribuições já gravadas. Não exige servidor."""
     sys.path.insert(0, str(ROOT / "backend"))
     from app.evidence import classify_support
@@ -307,18 +307,18 @@ def cmd_calibrate(file: Path, minimum: float, margin: float, validation: Path | 
             raise SystemExit(f"{path}: informe exemplos com expected e probabilities.")
         return samples
 
-    def report(title: str, samples: list[dict], pairs: list[tuple[float, float]]) -> None:
+    def report(title: str, samples: list[dict], thresholds: list[float]) -> None:
         positives = sum(r["expected"] == "integral" for r in samples)
         print(f"{title} ({len(samples)} exemplos)")
-        print("mínimo\tmargem\tprecisão\trecall\taceites indevidos\tabstenções")
-        for threshold, gap in pairs:
-            out = [classify_support(r["probabilities"], threshold, gap) for r in samples]
+        print("mínimo\tprecisão\trecall\taceites indevidos\tabstenções")
+        for threshold in thresholds:
+            out = [classify_support(r["probabilities"], threshold) for r in samples]
             tp = sum(p == "integral" and r["expected"] == "integral" for p, r in zip(out, samples))
             fp = out.count("integral") - tp
             precision = f"{tp / (tp + fp):.3f}" if tp + fp else "—"
             recall = f"{tp / positives:.3f}" if positives else "—"
             abstain = sum(x in ("incerto", "indisponivel") for x in out)
-            print(f"{threshold:.2f}\t{gap:.2f}\t{precision}\t{recall}\t{fp}\t{abstain}")
+            print(f"{threshold:.2f}\t{precision}\t{recall}\t{fp}\t{abstain}")
 
     samples = load(file)
     holdout = None
@@ -332,10 +332,9 @@ def cmd_calibrate(file: Path, minimum: float, margin: float, validation: Path | 
             raise SystemExit("Para validar, informe um id único por exemplo nos dois arquivos.")
         if sample_ids[0] & sample_ids[1]:
             raise SystemExit("Há exemplos compartilhados entre calibração e validação.")
-    report("Calibração", samples, [(threshold, gap) for threshold in sorted({minimum, .55, .65, .70, .75, .85, .95})
-                                  for gap in sorted({margin, .05, .10, .15})])
+    report("Calibração", samples, sorted({minimum, .55, .65, .70, .75, .85, .95}))
     if holdout is not None:
-        report("Validação independente", holdout, list(dict.fromkeys([(.70, .10), (minimum, margin)])))
+        report("Validação independente", holdout, list(dict.fromkeys([.70, minimum])))
 
 
 def main() -> None:
@@ -363,7 +362,6 @@ def main() -> None:
     calibration = sub.add_parser("calibrate", help="mede precisão e recall de apoio integral em amostras anotadas")
     calibration.add_argument("file", type=Path)
     calibration.add_argument("--minimum", type=float, default=.70)
-    calibration.add_argument("--margin", type=float, default=.10)
     calibration.add_argument("--validation", type=Path, help="amostra humana reservada, com ids distintos da calibração")
     args = p.parse_args()
     reference_file = getattr(args, "references", None)
@@ -375,7 +373,7 @@ def main() -> None:
     elif args.cmd == "golden":
         sys.exit(cmd_golden(args.files, json.loads(args.golden.read_text(encoding="utf-8")), args.tolerancia))
     elif args.cmd == "calibrate":
-        cmd_calibrate(args.file, args.minimum, args.margin, args.validation)
+        cmd_calibrate(args.file, args.minimum, args.validation)
     else:
         cmd_compare(args.a, args.b)
 

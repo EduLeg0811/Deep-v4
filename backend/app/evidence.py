@@ -24,8 +24,7 @@ CHOICES = [
     {"value": "contradicao", "description": "O trecho entra em conflito com algo afirmado."},
     {"value": "sem_evidencia", "description": "O trecho não permite sustentar nem contradizer a afirmação."},
 ]
-SUPPORT_MIN = 0.70
-SUPPORT_MARGIN = 0.10
+SUPPORT_MIN = 0.70  # acima de 0,5: as classes somam 1, então o topo já é a única maioria, sem margem à parte
 DOUBT_MIN = 0.50
 DOUBT_MAX_CONTRADICTION = 0.20
 SECOND_OPINION_MIN = 0.80
@@ -54,14 +53,11 @@ def split_claims(text: str) -> list[str]:
     return _BREAK.split(text.strip())
 
 
-def classify_support(probabilities: dict[str, float], minimum: float = SUPPORT_MIN, margin: float = SUPPORT_MARGIN) -> str:
-    scores = sorted(((score, name) for name, score in probabilities.items()), reverse=True)
-    if not scores:
+def classify_support(probabilities: dict[str, float], minimum: float = SUPPORT_MIN) -> str:
+    if not probabilities:
         return "indisponivel"
-    score, label = scores[0]
-    if score < minimum or (len(scores) > 1 and score - scores[1][0] < margin):
-        return "incerto"
-    return label
+    label = max(probabilities, key=probabilities.get)
+    return label if probabilities[label] >= minimum else "incerto"
 
 
 def _distribution(answer: dict[str, Any]) -> dict[str, float]:
@@ -188,6 +184,20 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
     # DOUBT_MIN <= P(integral) < SUPPORT_MIN e P(contradicao) < DOUBT_MAX_CONTRADICTION.
     doubt_questions: dict[tuple[str, tuple[str, ...], str, str], dict[str, Any]] = {}
     doubt_refs: dict[tuple[int, int], list[tuple[str, ...]]] = {}
+
+    def ask_doubt(claim: str, group: tuple[str, ...], prompt: str, subject: str) -> None:
+        key = (claim, group, prompt, subject)
+        if key in doubt_questions:
+            return
+        source = "\n".join(f"[{cid}] «{passage_excerpt(texts[cid], claim, limit=SECOND_OPINION_CHARS)}»"
+                           for cid in group)
+        prefix = f"Conceito estudado: «{subject}»\n" if subject else ""
+        pline = f"Pergunta da pesquisa: «{prompt}»\n" if prompt else ""
+        doubt_questions[key] = {
+            "type": "predicate", "name": f"d{len(doubt_questions)}",
+            "instructions": f"{prefix}{pline}Afirmação: «{claim}»\nTrecho: {source}\n{SECOND_OPINION_QUESTION}",
+        }
+
     if answers:
         for seg_idx, parts in enumerate(segments):
             for part_idx, (_fragment, claim, groups, prompt, subject) in enumerate(parts):
@@ -199,16 +209,7 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
                         continue
                     if _in_doubt_band(_distribution(j_ans)):
                         doubt_refs[(seg_idx, part_idx)] = [comp]
-                        dkey = (claim, comp, prompt, subject)
-                        if dkey not in doubt_questions:
-                            source = "\n".join(f"[{cid}] «{passage_excerpt(texts[cid], claim, limit=SECOND_OPINION_CHARS)}»"
-                                               for cid in comp)
-                            prefix = f"Conceito estudado: «{subject}»\n" if subject else ""
-                            pline = f"Pergunta da pesquisa: «{prompt}»\n" if prompt else ""
-                            doubt_questions[dkey] = {
-                                "type": "predicate", "name": f"d{len(doubt_questions)}",
-                                "instructions": f"{prefix}{pline}Afirmação: «{claim}»\nTrecho: {source}\n{SECOND_OPINION_QUESTION}",
-                            }
+                        ask_doubt(claim, comp, prompt, subject)
                     continue
                 statuses = []
                 dists = {}
@@ -223,16 +224,7 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
                 if candidates:
                     doubt_refs[(seg_idx, part_idx)] = candidates
                     for group in candidates:
-                        dkey = (claim, group, prompt, subject)
-                        if dkey not in doubt_questions:
-                            source = "\n".join(f"[{cid}] «{passage_excerpt(texts[cid], claim, limit=SECOND_OPINION_CHARS)}»"
-                                               for cid in group)
-                            prefix = f"Conceito estudado: «{subject}»\n" if subject else ""
-                            pline = f"Pergunta da pesquisa: «{prompt}»\n" if prompt else ""
-                            doubt_questions[dkey] = {
-                                "type": "predicate", "name": f"d{len(doubt_questions)}",
-                                "instructions": f"{prefix}{pline}Afirmação: «{claim}»\nTrecho: {source}\n{SECOND_OPINION_QUESTION}",
-                            }
+                        ask_doubt(claim, group, prompt, subject)
     doubt_answers: dict[str, dict[str, Any]] = {}
     if doubt_questions:
         doubt_rules = rules + (JOINT_RULE if not joint and any(len(k[1]) > 1 for k in doubt_questions) else "")

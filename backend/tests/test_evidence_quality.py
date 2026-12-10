@@ -40,3 +40,12 @@ def test_unidade_integral_nao_publica_fragmento_semi_verificado(monkeypatch):
     result = evidence.check_texts([(text, ["T1"])], source, joint=True, whole=True)
     assert len(asked) == 1 and "automaticamente" in asked[0] and "limita o prazo" in asked[0]
     assert result[0]["text"] == "" and result[0]["claims"] == {"parcial": 1}
+
+
+def test_o_minimo_de_apoio_dispensa_margem():
+    """As quatro classes somam 1: com o mínimo acima de 0,5, a classe do topo é a única maioria e nenhuma outra
+    chega perto dela. Por isso `classify_support` não tem margem entre o topo e a segunda classe."""
+    assert evidence.SUPPORT_MIN > 0.5
+    assert evidence.classify_support({"integral": 0.70, "parcial": 0.30}) == "integral"
+    assert evidence.classify_support({"integral": 0.69, "parcial": 0.31}) == "incerto"
+    assert evidence.classify_support({}) == "indisponivel"

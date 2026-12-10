@@ -86,7 +86,6 @@ def test_fronteira_admite_apenas_novas_citacoes_da_canônica_do_conceito(monkeyp
     choices = [("terapeuticologia", "efeitologia", item) for item in (a, b)]
     assert cf.mover_fronteiras("t", store, choices, {"T2": "efeito", "T9": "outro"}, None, 10, canon_ids={"T1", "T2"}) == 1
     assert store["efeitologia"]["base"] == ["T1", "T2"]
-    assert store["efeitologia"]["meta"]["referenciasAdmitidas"] == ["T2"]
     assert store["terapeuticologia"]["itens"] == [b]
 
 

@@ -174,7 +174,7 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     *Guardião:* `test_ratchet_versoes.py` (as marcas de versão em comentário só podem cair).
 
 26. **Faixa de dúvida na conferência de sustentação (decisão do dono, 09/12/2026).** A 1ª passada da conferência
-    (`evidence.check_texts`, `choice` de 4 classes com `SUPPORT_MIN = 0,70` e `SUPPORT_MARGIN = 0,10`) permanece
+    (`evidence.check_texts`, `choice` de 4 classes com `SUPPORT_MIN = 0,70`, sem margem à parte: as classes somam 1 e o topo acima de 0,5 já é a única maioria) permanece
     intacta como portão primário. Somente afirmações cuja 1ª passada cair na faixa de dúvida (`0,50 ≤ P(integral) < 0,70`
     e `P(contradicao) < 0,20`) vão a uma 2ª opinião (`predicate` estrito com corte `0,80`), informando o conceito
     estudado como metadado contextual (sem alterar o texto da afirmação) e entregando o trecho sem recorte curto.
