@@ -735,27 +735,18 @@ def test_decisions_api_aprimoramentos_d1_a_d7(monkeypatch):
     assert prompts_common.article_from("tenepes", [], use_decisions=True) == "A"
 
 
-def test_interdisciplinar_aspas_exigem_correspondencia_na_fonte(monkeypatch):
+def test_interdisciplinar_aspas_exigem_correspondencia_na_fonte():
     from app import interdisciplinar
 
     url = "https://example.org/obra"
     exact = "Este é o trecho exato da fonte"
-    documents = {url: []}
     raw = {"area": "Filosofia", "convergencias": "Hipótese de aproximação.",
            "citacoes": [{"texto": exact, "autor": "Autor Exemplo", "obra_ano": "Obra (1800)",
                          "fonte": url, "localizador": "Parte I"},
                         {"texto": "Trecho inventado pelo modelo", "autor": "Autor Exemplo",
                          "obra_ano": "Obra (1800)", "fonte": url, "localizador": "Parte I"}]}
-    called = []
-
-    def read(source):
-        called.append(source)
-        return f"Autor Exemplo, Obra (1800), Parte I. {exact}"
-
-    monkeypatch.setattr(interdisciplinar, "_read_public_source", read)
     assert not interdisciplinar._sanitize_area(raw, {})["citacoes"]
-    interdisciplinar._complete_documents(raw, documents)
-    assert called == [url]
+    documents = {url: [f"Autor Exemplo, Obra (1800), Parte I. {exact}"]}
     assert [item["texto"] for item in interdisciplinar._sanitize_area(raw, {}, documents)["citacoes"]] == [exact]
 
 

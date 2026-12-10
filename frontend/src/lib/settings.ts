@@ -60,7 +60,6 @@ export const CORPUS_SETTINGS: Settings = {
   cardsBlocos: ["nenhum"],
   earlyCore: false,
   comparisonTables: false,
-  graphPrefetch: false,
   interWebSearch: false,
   showcaseMode: "independent",
 };

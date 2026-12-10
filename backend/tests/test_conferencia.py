@@ -558,7 +558,7 @@ def test_publish_core_confere_definologia_antes_de_entregar_nucleo(monkeypatch):
     class FakeRun:
         term = "Proéxis"
         parts = ()
-        st = {"cardsBlocos": ["sintese"], "blocosConferencia": True, "earlyCore": False}
+        st = {"cardsBlocos": ["sintese"], "earlyCore": False}
         r = {}
         handoffs = Handoffs()
         blocos_futures = []

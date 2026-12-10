@@ -2,7 +2,7 @@ from app import main, pipeline, routes_research
 
 
 def _data(prefetch):
-    return {"status": "done", "term": "x", "settings": {"graphPrefetch": prefetch}}
+    return {"status": "done", "term": "x", "settings": {"tabs": ["grafo"] if prefetch else ["mapa"]}}
 
 
 def test_prefetch_starts_graph_when_enabled(monkeypatch, tmp_path):

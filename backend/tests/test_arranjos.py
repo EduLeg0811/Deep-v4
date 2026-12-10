@@ -313,15 +313,26 @@ def test_blocos_relacionais_leem_as_notas_da_ficha():
     assert bloco.bases_relacionais([{"T": "T1", "rel": 3}]) == {}
 
 
-def test_conferencia_dos_blocos_desligada(monkeypatch):
+def test_o_pedido_antigo_nao_desliga_a_conferencia(monkeypatch):
+    """DECISOES, regra 15: com blocos, a conferência roda, mesmo que o pedido traga o antigo `blocosConferencia`."""
     from app import conferencia
 
     class _R:
+        term, parts, warnings = "t", (), set()
         st = {"tabs": ["blocos"], "blocosConferencia": False}
         r = {"blocos": {"t": {}}}
 
-    monkeypatch.setattr(conferencia, "textos", lambda run: (_ for _ in ()).throw(AssertionError("rodou")))
+        def tab(self, _):
+            return {}
+
+        def sense_text(self):
+            return ""
+
+    rodou = []
+    monkeypatch.setattr(conferencia, "textos", lambda run: {})
+    monkeypatch.setattr(conferencia, "conferir", lambda term, *a, **k: rodou.append(term) or {"blocos": 0})
     conferencia.rodar(_R())
+    assert rodou == ["t"]
 
 
 def test_gerar_sob_demanda_acrescenta_os_trechos_citados_so_pelos_blocos_novos():

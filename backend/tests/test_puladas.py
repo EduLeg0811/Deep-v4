@@ -11,9 +11,9 @@ from .test_pipeline_offline import SETTINGS, FakeMS
 
 GRADE = [
     {},
-    {"searchType": "hybrid", "graphPrefetch": True, "showcaseTotal": 4},
+    {"searchType": "hybrid", "showcaseTotal": 4},
     {"searchType": "semantic", "showcaseTotal": 4, "tabs": ["mapa", "caderno"]},
-    {"graphPrefetch": True, "sources": ["lo", "dac", "__none__"], "tabs": ["mapa", "neo", "grafo"]},
+    {"sources": ["lo", "dac", "__none__"], "tabs": ["mapa", "neo", "grafo"]},
     {"researchMode": "corpus", "searchType": "semantic"},
     {"researchMode": "corpus", "searchType": "hybrid", "showcaseTotal": 2},
 ]

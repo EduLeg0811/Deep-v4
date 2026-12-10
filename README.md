@@ -93,8 +93,7 @@ Use os identificadores dos parágrafos selecionados para a avaliação. O relat�
 cobertura da canônica e sustentação registrada pelo pipeline. `scripts/judge.py --what blocos` faz uma avaliação
 adicional com as evidências de cada rodada.
 
-O benchmark permite comparar a triagem adaptativa com a avaliação integral usando `adaptiveDecisions=true`
-e `adaptiveDecisions=false`. O comando `replay` opera inteiramente sobre arquivos já gravados. A métrica de
+O comando `replay` opera inteiramente sobre arquivos já gravados. A métrica de
 apoio integral por afirmação requer um resultado com a nova conferência.
 
 **Golden set editorial.** [`benchmarks/golden.json`](benchmarks/golden.json) guarda, para cada termo do banco, os

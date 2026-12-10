@@ -285,8 +285,6 @@ export interface Settings {
   displayOrder: "source" | "relevance";
   lexicalQuery?: string;
   sources: string[];
-  /** Legado (fora dos Ajustes desde a 1.5.051): a aba Grafos decide. */
-  graphPrefetch?: boolean;
   /** Antigo «Aba em foco» (1.4.218): só nos ajustes guardados de antes, que lib/settings.ts converte em `tabs`. */
   focusTab?: "" | "dossie" | "compreensao" | "interrelacoes" | "terminologia" | "neo" | "sist" | "verbetes" | "pensatas";
   /** Ajuste «Abas» (1.5.039): as abas produzidas além das essenciais (lib/tabs.ts). */

@@ -56,13 +56,13 @@ def test_os_cards_dos_blocos_nos_ajustes_sao_os_do_backend():
     block = tabs_ts.split("export const BLOCO_CARDS", 1)[1].split("];", 1)[0]
     assert re.findall(r'id: "(\w+)"', block) == [c.id for c in RECEITAS if c.id not in SEM_PRODUCAO]
     fields = ResearchRequest.model_fields
-    assert fields["blocosConferencia"].default is True and "cardsBlocos" in fields
+    assert "blocosConferencia" not in fields and "cardsBlocos" in fields
 
 
-def test_a_conferencia_segue_os_blocos_e_o_pedido_nao_a_desliga():
-    """DECISOES, regra 15: com blocos, a conferência roda; só o modo corpus (sem blocos) a desliga."""
-    assert research_settings({"blocosConferencia": False, "cardsBlocos": []})["blocosConferencia"] is True
-    assert research_settings({"researchMode": "corpus"})["blocosConferencia"] is False
+def test_a_conferencia_segue_os_blocos_e_nao_tem_ajuste():
+    """DECISOES, regra 15: a conferência roda sempre que há blocos; o modo corpus não produz blocos."""
+    assert "blocosConferencia" not in DEFAULTS
+    assert research_settings({"researchMode": "corpus"})["cardsBlocos"] == ["nenhum"]
 
 
 # só da tela: o modo de exibição, a ordem da lista, a consulta digitada e a divisão da Enciclopédia na tela

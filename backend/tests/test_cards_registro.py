@@ -62,8 +62,8 @@ def test_as_abas_da_tela_tem_cards_no_registro():
 
 
 def test_ajuste_liga_e_desliga():
-    assert cards.enabled("grafo", {"graphPrefetch": True})
-    assert not cards.enabled("grafo", {"graphPrefetch": False})
+    assert cards.enabled("grafo", {"tabs": ["grafo"]})
+    assert not cards.enabled("grafo", {"tabs": ["mapa"]})
     assert not cards.enabled("vitrine_verbetes", {"showcaseTotal": 0})
     assert cards.enabled("etimologia", {})
 

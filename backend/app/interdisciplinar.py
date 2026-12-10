@@ -10,19 +10,13 @@ Em duas etapas:
 """
 from __future__ import annotations
 
-import http.client
-import ipaddress
 import json
 import logging
 import re
-import socket
-import ssl
 import time
 from concurrent.futures import as_completed
 from typing import Any
-from urllib.parse import quote, urlsplit
-
-from lxml import html
+from urllib.parse import quote
 
 from . import evidence, mainserver as ms
 from .citations import CITE_RE, CitationBank, ids_in, normalize_cite_punctuation, prompt_ids, verify
@@ -233,61 +227,6 @@ INSTRUÇÕES POR CAMPO (JSON)
 - "autores": autores verificados (até 5), com nome e fonte. Inclua eventual contribuição entre as afirmações sustentadas.
 - "obras": obras verificadas (até 5), com título, ano quando confirmado e fonte.
 - "citacoes": até 2 citações para exibição, com texto sem aspas externas, autor, obra_ano, fonte e localizador."""
-
-
-def _read_public_source(url: str) -> str:
-    """Lê texto de uma fonte HTTPS da busca, sem redirecionar nem acessar endereços privados."""
-    try:
-        uri = urlsplit(url)
-        if uri.scheme != "https" or not uri.hostname or uri.username or uri.password or uri.port not in (None, 443):
-            return ""
-        hostname = uri.hostname.encode("idna").decode("ascii")
-        addresses = [row[4][0] for row in socket.getaddrinfo(hostname, 443, type=socket.SOCK_STREAM)]
-        if not addresses or not all(ipaddress.ip_address(ip).is_global and not ipaddress.ip_address(ip).is_multicast
-                                    for ip in addresses):
-            return ""
-        # Use o IP já conferido para a conexão, preservando o hostname para SNI e validação do certificado.
-        with socket.create_connection((addresses[0], 443), timeout=4) as tcp:
-            with ssl.create_default_context().wrap_socket(tcp, server_hostname=hostname) as tls:
-                connection = http.client.HTTPConnection(hostname)
-                connection.sock = tls
-                target = uri.path or "/"
-                if not target.startswith("/") or target.startswith("//"):
-                    return ""
-                if uri.query:
-                    target += "?" + uri.query
-                connection.request("GET", target, headers={"Accept": "text/html, text/plain", "Accept-Encoding": "identity"})
-                response = connection.getresponse()
-                kind = response.headers.get_content_type()
-                if response.status != 200 or kind not in ("text/html", "text/plain"):
-                    return ""
-                deadline = time.monotonic() + 6
-                body = bytearray()
-                while len(body) < 512_000 and time.monotonic() < deadline:
-                    chunk = response.read1(min(65_536, 512_000 - len(body)))
-                    if not chunk:
-                        break
-                    body.extend(chunk)
-        if kind == "text/plain":
-            return body.decode(response.headers.get_content_charset() or "utf-8", errors="replace")
-        page = html.fromstring(bytes(body))
-        for node in page.xpath("//script|//style|//template|//noscript|//*[@hidden]"):
-            node.drop_tree()
-        return " ".join(page.itertext())
-    except (ValueError, LookupError, OSError, http.client.HTTPException, html.etree.LxmlError):
-        return ""
-
-
-def _complete_documents(raw: dict[str, Any], documents: dict[str, list[str]]) -> None:
-    candidates = {}
-    for field in ("afirmacoes", "citacoes", "obras", "autores"):
-        for item in raw.get(field) or []:
-            url = str(item.get("fonte") or "").strip()
-            if url in documents and not documents[url]:
-                candidates[url] = None
-    for url in list(candidates)[:3]:
-        if text := _read_public_source(url):
-            documents[url] = [text]
 
 
 def _ground_area(raw: dict[str, Any], documents: dict[str, list[str]],
@@ -549,8 +488,6 @@ def run(
                 cache=cache,
             )
             parsed = json.loads(raw)
-            if st.get("interDirectFetch", False):
-                _complete_documents(parsed, documents)
             verified, stats = _ground_area(parsed, documents, corpus, topic=" — ".join(filter(None, (term, foco))))
             return pos, _sanitize_area(verified, spec, documents), stats
 

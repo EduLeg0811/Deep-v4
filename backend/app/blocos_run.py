@@ -310,10 +310,10 @@ def start(run: "EtapaRun", term: str, chosen: list[funnel.Entry], ids: list[str]
 
         published = deepcopy(blocks)
         definition = published.get("definologia") or {}
-        if st.get("blocosConferencia", True) and (definition.get("itens") or definition.get("sintese")):
+        if definition.get("itens") or definition.get("sintese"):
             sustentacao({"definologia": definition}, ["definologia"], texts, term=term)
         _publica(run, term, published)
-        if not st.get("earlyCore", True) or not st.get("blocosConferencia", True):
+        if not st.get("earlyCore", True):
             return
         if not hasattr(run.job, "publish_definition") or (run.r.get("definitionsPreview") or {}).get(term):
             return

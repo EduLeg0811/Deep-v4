@@ -129,7 +129,7 @@ def test_conferencia_marks_reprovado_when_rewritten_portao_unavailable(monkeypat
         "Sentido",
         store,
         texts,
-        {"blocosConferencia": True},
+        {},
         rows=[{"n": 1, "T": "T1", "rel": 4.0, "blocos": ["caracterologia"]}],
         ids=["caracterologia"],
     )

@@ -172,7 +172,7 @@ def _fill(schema):
     return "Texto gerado"
 
 
-SETTINGS = {"searchType": "lexical", "ordering": "bm25", "graphPrefetch": False, "showcaseTotal": 0,
+SETTINGS = {"searchType": "lexical", "ordering": "bm25", "showcaseTotal": 0,
             "sources": ["lo", "dac"], "lexicalPerSource": 2}
 
 
@@ -190,7 +190,7 @@ def test_os_blocos_citam_so_a_canonica_e_a_conferencia_tira_o_sem_apoio(tmp_path
     a síntese não cita o que os blocos dela não citam; e o resultado cumpre o contrato."""
     from app import contrato
 
-    job = _run(tmp_path, monkeypatch, FakeMS(), cardsBlocos=[], blocosConferencia=True)
+    job = _run(tmp_path, monkeypatch, FakeMS(), cardsBlocos=[])
     assert job.status == "done", job.error
     r = job.result
     canon = {x["id"] for x in [*(r["canon"].get("items") or []), *(r["canon"].get("rated") or [])] if x.get("id")}

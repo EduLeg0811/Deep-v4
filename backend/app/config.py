@@ -129,7 +129,6 @@ TABS_PADRAO = ("mapa", "caderno")  # Ajuste «Abas»: o padrão, além das essen
 DEFAULTS = {
     "researchMode": "deep",
     "earlyCore": True,
-    "adaptiveDecisions": True,
     "lexicalPerSource": 10,
     "semanticMinScore": 0.40,
     "semanticGlossaryContext": True,
@@ -145,12 +144,10 @@ DEFAULTS = {
     "interModel": "gpt-6.1-terra",
     "interEffort": "medium",
     "interWebSearch": True,  # busca na internet via Responses API (web_search) nas áreas externas
-    "interDirectFetch": False,  # desliga sockets externos diretos por padrão (respeita fronteira com MainServer)
     "searchType": "hybrid",  # lexical | semantic | hybrid (1.4.219: híbrida por padrão, para a Busca semântica)
     "lexicalMatch": "auto",  # auto (como digitado) | all (todas as palavras) | any (qualquer uma) | phrase (frase exata)
     "lexicalStem": False,  # léxica: palavras do termo viram prefixos (projeç*)
     "ordering": "explain",  # explain (nota da IA sobre o top BM25) | bm25 | source_order
-    "graphPrefetch": True,  # legado (fora dos Ajustes desde a 1.5.051): a aba Grafos decide
     "tabs": list(TABS_PADRAO),  # abas produzidas além das essenciais (cards.ABAS_ESCOLHA, cards.tab_on)
     "thesaurusRelated": 80,  # Thesaurus: quantos "termos que andam com" o conceito são calculados e entregues
     # porteira: grafia (só a correção) | variantes (grafia, sinônimos do corpus, glossário) | auto (tudo isso e a
@@ -176,9 +173,6 @@ DEFAULTS = {
     "termScope": "ask",
     "compItems": 12,  # teto de itens por lista do dossiê e por bloco das analogias (aba Compreensão)
     "cardsBlocos": ["nenhum"],  # produção dos blocos de compreensão desligada por padrão (["nenhum"] = off; [] = todos)
-    # a conferência dos blocos (sustentação, repetição, fronteira, portão) segue os blocos: roda sempre que eles são
-    # produzidos; não é Ajuste e `research_settings` ignora o valor do pedido (False só em testes que montam o `st`)
-    "blocosConferencia": True,
     "llmCache": True,  # reaproveita respostas já pagas do LLM (mesma pergunta, modelo e esforço); desligado = pede de novo
     "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)
     "showcaseMode": "canon",  # canon (Base canônica) | independent (busca vetorial semântica própria)
@@ -190,13 +184,12 @@ DEFAULTS = {
 def research_settings(settings: dict) -> dict:
     """Resolve os ajustes efetivos, inclusive para chamadas diretas à API."""
     st = {**DEFAULTS, **{k: v for k, v in settings.items() if v not in (None, "")}}
-    st["blocosConferencia"] = True  # segue os blocos (DECISOES, regra 15): o pedido não a desliga
     if st["researchMode"] == "corpus":
         st.update(
             queryPlan=None,
-            earlyCore=False, cardsBlocos=["nenhum"], blocosConferencia=False,
+            earlyCore=False, cardsBlocos=["nenhum"],
             interdisciplinar=False, interWebSearch=False, comparisonTables=False,
-            graphPrefetch=False, showcaseMode="independent",
+            showcaseMode="independent",
             ordering=settings.get("ordering") or "bm25",
             tabs=["caderno", *(t for t in settings.get("tabs") or [] if t in ("verbetes", "pensatas"))],
         )

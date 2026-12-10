@@ -16,6 +16,7 @@ import { api, follow } from "./lib/api";
 import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
 import { CORPUS_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadCorpusSettings, loadSettings, roleValues, useStoredState } from "./lib/settings";
 import { usePorteira } from "./lib/usePorteira";
+import { tabOn } from "./lib/tabs";
 import type { BotSessionSummary, BotSettings, GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
 
 const CorpusClustersView = lazy(() => import("./components/CorpusClustersView").then((m) => ({ default: m.CorpusClustersView })));
@@ -827,7 +828,7 @@ export default function App() {
 function useGraphWatch(research: Research | null): GraphWatchState {
   // o estado guarda a pesquisa de que veio: trocada a pesquisa, volta a null sem apagá-lo no efeito
   const [got, setGot] = useState<{ id: string; v: GraphWatchState } | null>(null);
-  const id = research?.status === "done" && research.settings.graphPrefetch !== false ? research.id : null;
+  const id = research?.status === "done" && tabOn("grafo", research.settings) ? research.id : null;
   useEffect(() => {
     if (!id) return;
     const setState = (v: GraphWatchState) => setGot({ id, v });

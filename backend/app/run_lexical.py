@@ -519,7 +519,7 @@ class LexicalSteps:
         if not items:
             return []
         goal = max(max(take, self.n) * 3, math.ceil(int(self.st.get("aiCanon", DEFAULTS["aiCanon"])) / max(1, len(self.lex_srcs))))
-        size = max(40, min(120, goal * 2)) if self.st.get("adaptiveDecisions", True) else len(items)
+        size = max(40, min(120, goal * 2))
         cut = max(float(self.st.get("aiCanonCut", DEFAULTS["aiCanonCut"])), funnel.MENTION_FLOOR) / 10
         known_rows = set()
         unique = []

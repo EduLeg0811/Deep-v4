@@ -1,4 +1,4 @@
-from app import pipeline
+from app import cards, pipeline
 
 
 def _steps(settings):
@@ -6,7 +6,7 @@ def _steps(settings):
 
 
 def test_ajustes_desligados_nascem_pulados_com_motivo():
-    st = _steps({"searchType": "lexical", "graphPrefetch": False, "showcaseTotal": 0, "multiMode": "relation"})
+    st = _steps({"searchType": "lexical", "tabs": ["mapa"], "showcaseTotal": 0, "multiMode": "relation"})
     for sid in ("semantica", "grafo", "vitrines", "blocos"):
         assert st[sid]["status"] == "skipped" and st[sid]["detail"].startswith("Não será processada:")
     assert st["lexica"]["status"] == "pending"
@@ -15,7 +15,7 @@ def test_ajustes_desligados_nascem_pulados_com_motivo():
 def test_semantica_mantem_a_lexica_para_a_base_e_hibrida_nada():
     st = _steps({"searchType": "semantic"})  # a léxica corre sem lista: a base lê os parágrafos com o termo
     assert st["lexica"]["status"] == "pending" and st["semantica"]["status"] == "pending"
-    assert all(s["status"] == "pending" for s in _steps({"searchType": "hybrid", "graphPrefetch": True, "showcaseTotal": 5}).values())
+    assert all(s["status"] == "pending" for s in _steps({"searchType": "hybrid", "tabs": list(cards.ABAS_ESCOLHA), "showcaseTotal": 5}).values())
 
 
 def test_pular_de_novo_mantem_o_motivo_inicial():

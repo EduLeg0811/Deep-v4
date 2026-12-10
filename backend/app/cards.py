@@ -114,7 +114,7 @@ _LIST: list[Card] = [
     Card("canonica", "base", "Base canônica", "visualizacao", "canonica", "tela"),
     Card("taxonomia", "taxonomia", "Taxonomia", "conteudo", "canonica", "taxonomia",
          conferencias=("citacoes",), por_conceito=False),
-    Card("grafo", "grafo", "Grafo", "visualizacao", "canonica", "graph", por_conceito=False, ajuste="graphPrefetch"),
+    Card("grafo", "grafo", "Grafo", "visualizacao", "canonica", "graph", por_conceito=False),
     Card("vitrine_verbetes", "verbetes", "Verbetes sugeridos", "apoio", "apoio", "showcase", por_conceito=False,
          ajuste="showcaseTotal"),
     Card("vitrine_pensatas", "pensatas", "Pensatas selecionadas", "apoio", "apoio", "showcase", por_conceito=False,

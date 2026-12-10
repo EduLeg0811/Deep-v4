@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from . import cards as cards_mod, mainserver as ms, pipeline, usage as usage_mod
-from .config import DEFAULTS, role_model
+from .config import role_model
 from .routes_common import JobId
 from .storage import write_json_atomic
 
@@ -103,7 +103,7 @@ def build_router(*, file_lock, saved_for_update, save_revision, refresh_outputs,
         data = pipeline.load_saved(job_id)
         if not data or data.get("status") != "done" or graph_file(job_id).is_file():
             return
-        if not (data.get("settings") or {}).get("graphPrefetch", DEFAULTS["graphPrefetch"]) or not cards_mod.tab_on("grafo", data.get("settings") or {}):
+        if not cards_mod.tab_on("grafo", data.get("settings") or {}):
             return
         with ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
             if early is not None:

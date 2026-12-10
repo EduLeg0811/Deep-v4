@@ -541,8 +541,6 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
              lentes: dict[str, str] | None = None, principal: bool = True, canon_ids: set[str] | None = None) -> dict[str, Any]:
     """As quatro etapas sobre os blocos de conteúdo de `store` (só `ids`, se dados). `rows`: a ficha (para refazer o
     bloco reprovado com a mesma base). Muda `store` no lugar; devolve o registro."""
-    if not st.get("blocosConferencia", True):
-        return {}
     from .steps import comp_items
 
     t0 = time.perf_counter()
@@ -668,8 +666,6 @@ def textos(run: "EtapaRun") -> dict[str, str]:
 
 def rodar(run: "EtapaRun") -> None:
     """No fim da pesquisa (com os blocos novos): a conferência de cada conceito em `result.conferencia`."""
-    if not run.st.get("blocosConferencia", True):  # False só no modo corpus e em testes
-        return
     todos = run.r.get("blocos") or {}
     texts = textos(run)
     ficha = (run.r.get("ficha") or {}).get("conceitos") or {}

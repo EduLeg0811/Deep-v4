@@ -83,7 +83,7 @@ def test_definologia_percepcao_cosmoetica_move_ou_complementar_e_apoio_indisponi
     monkeypatch.setattr(ms, "embed", lambda xs: [[1.0, 0.0] if i == 0 else [0.0, 1.0] for i, _ in enumerate(xs)])
 
     reg = conferencia.conferir(
-        "Consciência", "o ser", store, texts, {"blocosConferencia": True},
+        "Consciência", "o ser", store, texts, {},
         refazer=False, canon_ids={"T1", "T2", "T3"},
     )
     assert reg["movidos"] == 1

@@ -131,7 +131,6 @@ class ConceptField(BaseModel):
 class ResearchRequest(_AIRoleFields):
     researchMode: Literal["deep", "corpus"] = "deep"
     earlyCore: bool = DEFAULTS["earlyCore"]
-    adaptiveDecisions: bool = DEFAULTS["adaptiveDecisions"]
     term: Term = Field(min_length=1, max_length=MAX_QUERY_LENGTH)
     lexicalQuery: str | None = Field(default=None, max_length=250)
     lexicalPerSource: int = Field(default=DEFAULTS["lexicalPerSource"], ge=1, le=200)
@@ -144,7 +143,6 @@ class ResearchRequest(_AIRoleFields):
     ordering: str = DEFAULTS["ordering"]
     displayOrder: str = "source"  # source | relevance
     sources: list[str] = Field(default_factory=lambda: list(DEFAULTS["sources"]), max_length=200)
-    graphPrefetch: bool = DEFAULTS["graphPrefetch"]
     # Ajuste «Abas»: as abas produzidas além das essenciais (cards.ABAS_ESCOLHA)
     tabs: list[Aba] = Field(default_factory=lambda: list(TABS_PADRAO), max_length=20)
     showcaseTotal: int = Field(default=DEFAULTS["showcaseTotal"], ge=0, le=60)
@@ -173,7 +171,6 @@ class ResearchRequest(_AIRoleFields):
     interdisciplinar: bool = DEFAULTS["interdisciplinar"]
     interWebSearch: bool = DEFAULTS["interWebSearch"]
     llmCache: bool = DEFAULTS["llmCache"]
-    blocosConferencia: bool = DEFAULTS["blocosConferencia"]
     # ADR 0004: os cards da aba Compreensão escolhidos nos Ajustes; vazio = todos (planejador)
     cardsBlocos: list[str] = Field(default_factory=lambda: ["nenhum"], max_length=20)
     thesaurusRelated: int = Field(default=DEFAULTS["thesaurusRelated"], ge=10, le=200)

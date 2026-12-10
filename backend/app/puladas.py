@@ -22,9 +22,7 @@ def puladas(st: dict[str, Any]) -> dict[str, str]:
         if kind == "semantic":
             out["lexica"] = "tipo de pesquisa semântica"
     # na semântica a léxica ainda corre, sem lista: a base canônica lê os parágrafos com o termo (research.read_lex)
-    if not st.get("graphPrefetch", DEFAULTS["graphPrefetch"]):
-        out["grafo"] = "desativado nos Ajustes (Avançado › Grafo)"
-    elif "__none__" in (st.get("sources") or []):
+    if "__none__" in (st.get("sources") or []):
         out["grafo"] = "nenhuma obra selecionada"
     if st.get("multiMode") == "relation":
         out["blocos"] = "só a relação entre os conceitos"

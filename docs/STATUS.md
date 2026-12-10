@@ -9,7 +9,9 @@ Os itens 61 a 66 vêm da auditoria editorial de 09/12, feita por outra LLM sobre
 10/12 (vulture no backend, knip na tela), com cada nome conferido no repositório inteiro, testes incluídos. Os itens 82 a 88 vêm do corte da conferência de 10/12: o registro
 `result.conferencia` e o custo por etapa dos 11 conceitos de `benchmarks/auditoria-1.7.032/`, e a ablação das rotas
 da repetição (`tools/ablacao_repeticao.py`). A conferência custa pouco (US$ 0,09 da Decisions nos 11 conceitos, 9%
-do total); o que ela pesa é complexidade. O refazer do portão fica: resgatou 11 dos 18 blocos reprovados.
+do total); o que ela pesa é complexidade. O refazer do portão fica: resgatou 11 dos 18 blocos reprovados. Os itens 89 a 93 vêm do corte dos ajustes de 10/12: cada chave
+de `config.DEFAULTS` conferida contra quem a lê no backend, o controle na tela e os valores das 68 pesquisas gravadas em
+`reports/`. As demais chaves variam de fato entre as pesquisas, ou entre os modos corpus e completo, e ficam.
 
 **Regras.** Cada item tem um critério verificável. Ele só sai daqui com o commit que cumpre o critério. Um achado
 novo entra aqui como item, não como documento de auditoria. Enquanto houver item **P0** aberto, não se encomenda
@@ -31,6 +33,11 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 
 | # | Item | Commit |
 | :-- | :-- | :-- |
+| 93 | Fechado em 10/12/2026 sem mudança, por decisão do dono: `earlyCore` (definição antecipada) e `compItems` (itens por bloco) ficam nos Ajustes, embora nunca tenham saído do padrão nas 21 pesquisas completas gravadas | — |
+| 92 | Fechado em 10/12/2026: `blocosConferencia` saiu de `config.DEFAULTS`, de `research_settings` e de `routes_research`, e as quatro leituras saíram de `arranjos.py`, `blocos_run.py` e `conferencia.py`. A conferência roda sempre que há blocos (regra 15). Saiu `test_arranjos.py::test_conferencia_dos_blocos_desligada`, e `test_settings_contract.py` confere que não há a chave. Muda um caso de borda: o «Gerar» sob demanda numa pesquisa do modo corpus gravada antes deste commit agora confere os blocos (antes, o valor salvo `False` desligava a conferência) | revisão aprovada (outra sessão, Sonnet, 10/12) |
+| 91 | Fechado em 10/12/2026: `graphPrefetch` saiu de `config.DEFAULTS`, de `research_settings`, de `routes_research`, do card do Grafo (`cards.py`), de `puladas.py` e de `routes_graph.py`. Na tela saiu de `CORPUS_SETTINGS` e de `types.ts`, e o `App.tsx` usa `tabOn("grafo", …)`. Só a aba decide se o grafo é construído. O motivo «desativado nos Ajustes (Avançado › Grafo)» saiu das etapas puladas | revisão aprovada (outra sessão, Sonnet, 10/12) |
+| 90 | Fechado em 10/12/2026: `interDirectFetch` saiu, com o ramo dele e com as funções que só ele usava, `_complete_documents` e `_read_public_source` (cerca de 55 linhas). Essas funções abriam conexão direta com a web, por fora do MainServer. `test_audit_improvements.py::test_interdisciplinar_aspas_exigem_correspondencia_na_fonte` agora monta o documento em vez de lê-lo | revisão aprovada (outra sessão, Sonnet, 10/12) |
+| 89 | Fechado em 10/12/2026: `adaptiveDecisions` saiu de `config.DEFAULTS`, de `routes_research` e de `run_lexical.rate_source_candidates` (fica a faixa adaptativa). O README deixou de citar a comparação pelo benchmark | revisão aprovada (outra sessão, Sonnet, 10/12) |
 | 84 | Fechado em 10/12/2026 sem mudança, por decisão do dono: a busca de itens compostos (triplas com soma de vetores) fica. Medido com `tools/ablacao_repeticao.py`: trocá-la por uma regra sobre as respostas por par (sai o item que contém dois ou mais outros) resolve 1 dos 4 casos dos 11 conceitos, o T150 de Cosmoética. Nos outros 3, o par com a segunda parte só vem das triplas. Em Consciência (T21), Comunidade Extrafísica (T105) e Recin (T39), o item longo ficaria ao lado de uma das partes e o texto se repetiria. A economia seria de cerca de 40 linhas e 9 perguntas | — |
 | 88 | Fechado em 10/12/2026: saíram `meta.referenciasAdmitidas` (de `mover_fronteiras`) e `meta.motivoPortao`; o motivo da reprovação fica em `reg["motivosReprovacao"]` | — |
 | 87 | Fechado em 10/12/2026: em `evidence.check_texts`, a pergunta de segunda opinião é montada num só lugar (`ask_doubt`), usado pelo ramo do conjunto e pelo das citações isoladas. Os testes da conferência e o replay editorial não mudaram | — |

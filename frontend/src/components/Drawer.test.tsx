@@ -28,7 +28,6 @@ function makeResearch(overrides: Partial<Research> = {}): Research {
       ordering: "explain",
       displayOrder: "source",
       sources: ["lo", "hse"],
-      graphPrefetch: true,
       showcaseTotal: 10,
       thesaurusRelated: 12,
       comparisonTables: true,

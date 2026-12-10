@@ -267,7 +267,7 @@ def sintetizar(run: "EtapaRun") -> None:
         return
     from . import conferencia
 
-    texts = conferencia.textos(run) if run.st.get("blocosConferencia", True) and run.bank else None
+    texts = conferencia.textos(run) if run.bank else None
 
     def one(job: tuple[str, CardReceita]) -> tuple[str, str, dict[str, Any] | None]:
         term, c = job
@@ -441,7 +441,7 @@ def _gerar(data: dict[str, Any], term: str, ids: list[str]) -> dict[str, Any]:
     refeitas = []
     for c in RECEITAS:
         if c.sintese and set((*c.blocos, *SINTESE_USOS) if c.id == "sintese" else c.blocos) & set(ids):
-            got = sintese(term, store, c, st, texts=texts if st.get("blocosConferencia", True) else None,
+            got = sintese(term, store, c, st, texts=texts,
                          principal=principal)
             if got is not None:
                 sints[c.id] = got

@@ -117,7 +117,7 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     repetição, fronteira e portão, com o bloco reprovado refeito uma vez. Não é Ajuste da tela. Vazio é melhor que
     fraco.
     *Por quê:* é a única camada que impede um item de chegar à tela com uma citação que não o sustenta.
-    *Guardião:* `test_arranjos.py`, `test_auditoria_integral.py`, `test_settings_contract.py` (ligada no padrão).
+    *Guardião:* `test_arranjos.py`, `test_auditoria_integral.py`, `test_settings_contract.py` (não há Ajuste que a desligue).
 16. **O Orquestrador só dá lentes.** Não pula cards nem define tamanhos.
     *Por quê:* um plano só; o que roda é o que a pessoa pediu.
     *Guardião:* `test_orchestrator.py` (as lentes), `test_decisoes_guardioes.py` (nem card nem tamanho).

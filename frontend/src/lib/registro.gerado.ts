@@ -402,7 +402,7 @@ export const REGISTRO: CardRegistro[] = [
     "le": "canonica",
     "selecao": "nenhuma",
     "por_conceito": false,
-    "ajuste": "graphPrefetch",
+    "ajuste": null,
     "tom": null,
     "icone": null,
     "resumo": ""
