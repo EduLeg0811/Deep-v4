@@ -5,8 +5,6 @@ import time
 from concurrent.futures import Future
 from typing import Any
 
-import numpy as np
-
 from . import bases, blocos_run, cards as cards_mod, durations, semantic_query as sq
 from . import corpus_gate, mainserver as ms
 from .associations import associated_terms
@@ -52,18 +50,6 @@ class SideSteps:
             self.sem_t0 = time.perf_counter()
             self.job.estimate("semantica", 0.0, durations.typical(self.sem_key, SEMANTIC_TYPICAL_MS))
             self.sem_raw_future = self.pool.submit(semantic_raw)
-
-    @staticmethod
-    def _compose_query_vector(query: str, context: str) -> np.ndarray:
-        """Combina o vetor da consulta (35%) com o do contexto semântico conjunto «query: context» (65%),
-        evitando que sub-tokens de neologismos isolados dominem sobre o significado real."""
-        vectors = np.stack(ms.embed([query, f"{query}: {context[:1600]}"]))
-        lengths = np.linalg.norm(vectors, axis=1)
-        if not np.all(np.isfinite(lengths) & (lengths > 0)):
-            raise ValueError("Vetor vazio ou inválido na consulta com contexto.")
-        q_vec, c_vec = vectors / lengths[:, None]
-        vector = 0.35 * q_vec + 0.65 * c_vec
-        return vector / np.linalg.norm(vector)
 
     def _semantic_spec(self, query: str, *, include_glossary: bool = True) -> dict[str, Any]:
         """Constrói (com cache por execução) o vetor semântico unificado e a âncora de sentido para Deep Research,

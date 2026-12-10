@@ -77,8 +77,6 @@ class ConceptState:
 
     reading: dict[str, Any] = field(default_factory=dict)
     theme_raw: dict[str, dict[str, Any]] = field(default_factory=dict)
-    card_redo: dict[str, dict[str, Any]] = field(default_factory=dict)
-    reviews: list[dict[str, Any]] = field(default_factory=list)
     neo_canons: int = 0
     blocos_futures: list[tuple[str, Future[Any]]] = field(default_factory=list)
 

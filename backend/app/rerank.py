@@ -2,8 +2,6 @@
 ~1 s por lote, sem tokens de saída. Tudo aqui é refinamento: se a API falhar, cada função
 devolve None/vazio e quem chama mantém a ordem e a lista originais.
 
-- `rate_passages` — nota 0–1 para trechos, segundo uma pergunta (ex.: "define ou explica o
-  conceito?"); usada para escolher os N trechos léxicos por obra e filtrar a busca semântica.
 - `relevant_terms` — probabilidade de cada candidato ser termo técnico relevante para o termo
   pesquisado; usada para limpar ruído do grafo e dos Termos Associados.
 """
@@ -177,27 +175,6 @@ def passage_excerpt(text: str, term: str = "", *, limit: int = PASSAGE_CHARS) ->
             mid = mid.rsplit(" ", 1)[0]
         return f"{head} […] {mid}" + (" […]" if end < len(t) else "")
     return t[:limit].rsplit(" ", 1)[0] + " […]"
-
-
-@ms.decision_stage("busca.relevancia")
-def rate_passages(input_text: str, question: str, texts: list[str], *,
-                  levels: list[dict[str, str]] | None = None, term: str = "") -> list[float | None] | None:
-    """Nota 0–1 (valor esperado da escala) para cada trecho; None no item recusado,
-    None no todo se a API falhar."""
-    if not texts:
-        return []
-    lv = levels or LEVELS
-    anchor = term or input_term(input_text)
-    questions = [{"type": "score", "name": f"s{i}", "levels": lv,
-                  "instructions": f"{question}\nTrecho: «{passage_excerpt(t, anchor)}»"} for i, t in enumerate(texts)]
-    try:
-        answers = ms.decide(input_text, questions)
-    except Exception:  # noqa: BLE001
-        log.warning("Notas de trechos indisponíveis; mantida a ordem original.", exc_info=True)
-        return None
-    top = len(lv) - 1
-    return [round(float(a["score"]) / top, 3) if isinstance(a.get("score"), (int, float)) else None
-            for a in answers]
 
 
 @ms.decision_stage("termo.relevancia")

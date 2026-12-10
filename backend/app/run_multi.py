@@ -949,7 +949,6 @@ class MultiSteps:
                     else:
                         rel.pop("aviso", None)
                 # o card da Relação pelo executor (cards.py: tempo, estado e conferências; mínimo do registro)
-                self.rel_redo = write
                 cards_mod.execute(self, "relacao", write,
                                   view=lambda _: {"content": blocos_markdown(rel.get("blocos")), "focus": rel_ids,
                                                   "note": rel.get("aviso") or ""})

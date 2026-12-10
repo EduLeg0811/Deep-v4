@@ -16,11 +16,6 @@ def no_ai(monkeypatch):
     monkeypatch.setattr(ms, "llm", boom)
 
 
-def test_notas_de_trechos_falham_com_none(no_ai):
-    assert rerank.rate_passages("x", "q", ["trecho"]) is None
-    assert rerank.rate_passages("x", "q", []) == []  # nada a avaliar não é falha
-
-
 def test_relevancia_falha_com_none_e_avisa(no_ai):
     assert rerank.relevant_terms("Proéxis", ["rotinas"]) is None
     w = Warnings()

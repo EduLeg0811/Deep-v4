@@ -365,31 +365,6 @@ def paragraphs(source_id: str, after_id: int, limit: int) -> list[dict[str, Any]
     return list(data.get("results") or [])
 
 
-def occurrences_all(term: str, source_id: str, ordering: str = "bm25", max_items: int = 1000) -> dict[str, Any]:
-    """Pagina pelo cursor até `max_items` resultados."""
-    is_div = source_id in (EC_WV, EC_AUTHORS)
-    actual_id = EC if is_div else source_id
-    items: list[dict[str, Any]] = []
-    cursor = ""
-    seen_cursors: set[str] = set()
-    total = 0
-    while True:
-        payload = {"term": term, "sourceIds": [actual_id], "ordering": ordering, "pageSize": 200, "cursor": cursor}
-        data = _check(
-            _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
-            f"busca léxica em {source_id}",
-        )
-        total = int(data.get("totalFound") or 0)
-        raw_rows = list(data.get("results") or [])
-        items.extend([r for r in raw_rows if in_division(r, source_id)] if is_div else raw_rows)
-        next_cursor = str(data.get("nextCursor") or "")
-        if not next_cursor or not raw_rows or next_cursor in seen_cursors or len(items) >= max_items:
-            break
-        seen_cursors.add(next_cursor)
-        cursor = next_cursor
-    return {"totalFound": len(items) if is_div and not cursor else total, "results": items[:max_items]}
-
-
 def _filter_ec_semantic(data: dict[str, Any], div: str | None) -> dict[str, Any]:
     """Filtra resultados de `/api/semantic/overview` pela divisão da Enciclopédia (`ec_wv` / `ec_authors`) e
     reetiqueta `index_id` de `ec` para a divisão selecionada."""

@@ -26,7 +26,7 @@ from typing import Any
 from . import mainserver as ms
 
 # as leituras do corpus do cliente do MainServer; `llm` só com `rag=True` (a IA consultando o corpus)
-LEITURAS = frozenset({"occurrences", "occurrences_all", "occurrences_multi", "occurrences_ordered", "occurrences_forms",
+LEITURAS = frozenset({"occurrences", "occurrences_multi", "occurrences_ordered", "occurrences_forms",
                       "boolean_search", "semantic_overview", "term_context", "verbete_full", "paragraphs", "llm"})
 
 
@@ -55,5 +55,3 @@ lingua = Categoria("língua", {"occurrences", "occurrences_multi", "occurrences_
                               "boolean_search", "term_context", "verbete_full", "llm"})
 apoio = Categoria("apoio", {"paragraphs", "verbete_full", "occurrences"})
 consulta_livre = Categoria("consulta livre", {"boolean_search", "occurrences"})
-
-CATEGORIAS = {c.nome: c for c in (conteudo, lingua, apoio, consulta_livre)}

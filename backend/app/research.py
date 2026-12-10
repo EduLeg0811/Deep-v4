@@ -109,8 +109,6 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
 
     reading = RunStateField("concept", "reading")
     theme_raw = RunStateField("concept", "theme_raw")
-    card_redo = RunStateField("concept", "card_redo")
-    reviews = RunStateField("concept", "reviews")
     neo_canons = RunStateField("concept", "neo_canons")
     blocos_futures = RunStateField("concept", "blocos_futures")
 

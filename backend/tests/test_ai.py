@@ -6,7 +6,7 @@ termos técnicos mantidos e notas de trechos. Se um limite (rerank.py, synonyms.
 """
 import pytest
 
-from app.rerank import LEVELS, TERM_MIN, rate_passages, relevant_terms, sense_input
+from app.rerank import TERM_MIN, relevant_terms
 from app.synonyms import find_synonyms
 
 pytestmark = pytest.mark.usefixtures("mainserver")
@@ -70,17 +70,3 @@ def test_ruido_e_termos_tecnicos(term, noise, technical):
     technical_lost = [name(c) for c in technical if probs[name(c)] < TERM_MIN]
     assert not noisy_kept, f"ruído mantido: {noisy_kept}"
     assert not technical_lost, f"termos técnicos removidos: {technical_lost}"
-
-
-def test_nota_de_trechos():
-    notes = rate_passages(
-        sense_input("proéxis"),
-        "Quanto este trecho DEFINE ou EXPLICA o conceito «proéxis», em vez de apenas mencioná-lo?",
-        [
-            "A proéxis é a programação existencial: o planejamento da vida intrafísica, feito antes do "
-            "renascimento, com as tarefas evolutivas que a consciência se propõe a cumprir.",
-            "Ontem, no curso, alguém comentou a proéxis de passagem antes do intervalo do café.",
-        ],
-        levels=LEVELS,
-    )
-    assert notes and notes[0] >= 0.7 and notes[1] <= 0.3, notes

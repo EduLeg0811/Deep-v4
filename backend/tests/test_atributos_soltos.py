@@ -12,7 +12,7 @@ APP = Path(__file__).resolve().parents[1] / "app"
 MODULOS = ("research.py", "run_context.py", "run_lexical.py", "run_side.py", "run_concept.py", "run_focus.py",
            "run_multi.py", "run_neology.py")
 
-TETO = 14  # 08/12/2026: as chaves e os inícios das medidas de tempo, graph_on, rel_redo e o cache da semântica
+TETO = 13  # 10/12/2026: as chaves e os inícios das medidas de tempo, graph_on e o cache da semântica
 
 
 def _soltos() -> set[str]:

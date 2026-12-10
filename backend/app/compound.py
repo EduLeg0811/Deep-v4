@@ -4,8 +4,6 @@
 Paraprocedência), e o corpus os traz juntos em dezenas de parágrafos. Antes, a pesquisa procurava só a frase
 exata, não achava nada e recusava a compreensão aprofundada. Aqui:
 
-- `compound_parts`: reconhece a expressão composta pelo Thesaurus (o mesmo casamento que a aba Thesaurus usa),
-  com qualquer ligação entre os conceitos («e», «de», «da», «com»…);
 - `ladder`: as consultas a tentar, da mais estrita à mais larga — a frase exata, os termos juntos no mesmo
   parágrafo, os termos juntos com variações (prefixo) e, por fim, cada termo separado;
 - `fallback_note`: o texto que explica ao usuário qual delas foi usada;
@@ -41,22 +39,6 @@ SPARSE_TOGETHER = 3  # parágrafos com as partes juntas abaixo dos quais a rela�
 LINKED_COHESION = 0.25
 LINKS = {"de", "do", "da", "dos", "das", "d'"}
 NEAR = 0.05  # coesão a menos disto do corte que decidiu: caso de fronteira (a porteira pergunta)
-
-
-def compound_parts(term: str, sources: list[str] | None = None) -> list[str] | None:
-    """Os conceitos de uma expressão composta, na grafia do Thesaurus; None se a frase for, ela mesma, um termo
-    (Thesaurus ou glossário), se sobrar palavra fora dos conceitos, se houver menos de dois, se um conceito não estiver
-    escrito na frase («consciencial» não vira «Consciençês») ou se o corpus usar a frase como locução (`classify`;
-    `sources`: as obras contadas, vazio = todas)."""
-    parts = _thesaurus_parts(term)
-    if not parts:
-        return None
-    try:
-        if _cohesion(term, parts, sources or [])["kind"] == "locution":
-            return None
-    except ms.SERVICE_ERRORS:  # sem contagem, fica a leitura pelo Thesaurus
-        log.warning("Coesão de %r indisponível", term, exc_info=True)
-    return parts
 
 
 def _thesaurus_parts(term: str) -> list[str] | None:

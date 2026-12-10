@@ -34,7 +34,6 @@ GENERIC_TOTAL = 2500  # vizinhos semânticos mais frequentes que isso são gené
 CROSS_MIN_CO = 3
 CROSS_MIN_COS = 0.10
 CROSS_PER_NODE = 3
-RELATION_MIN_PARAS = 12  # abaixo disso nas obras selecionadas, a relação olha o corpus inteiro
 RELATION_NODES = 18   # núcleo relacional: termos que ligam os conceitos nos parágrafos em que aparecem juntos
 RELATION_CROSS_MIN_CO = 2
 RELATION_CROSS_PER_NODE = 4
@@ -47,8 +46,8 @@ CANON: contextvars.ContextVar[list[dict[str, Any]] | None] = contextvars.Context
 
 
 def canon_paras(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
-    """Os trechos das bases canônicas gravadas na pesquisa (o conceito, cada conceito e a relação), sem repetir, no
-    formato de `para_of_row`."""
+    """Os trechos das bases canônicas gravadas na pesquisa (o conceito, cada conceito e a relação), sem repetir: id, texto,
+    obra e a referência (obra, título, página) de cada um."""
     res = snapshot.get("result") or {}
     bases = [res.get("canon") or {}, *((p.get("canon") or {}) for p in res.get("parts") or []),
              (res.get("relation") or {}).get("canon") or {}]
@@ -85,17 +84,6 @@ class Totals:
                 with self._lock:
                     self._d[f] = t
         return {f: self._d.get(f, 0) for f in forms}
-
-
-def para_of_row(r: dict[str, Any]) -> dict[str, Any]:
-    md = r.get("metadata") or {}
-    return {
-        "id": r.get("id"), "text": str(r.get("text") or ""), "source": r.get("sourceLabel") or r.get("book"),
-        # referência do trecho (obra, título, página) para citar no painel do nó
-        "ref": {"sourceId": r.get("sourceId"), "source": r.get("sourceLabel") or r.get("book"),
-                "title": str(r.get("title") or md.get("title") or ""),
-                "page": str(r.get("page") or md.get("page") or "")},
-    }
 
 
 def term_paragraphs(term: str, source_ids: list[str] | None = None) -> list[dict[str, Any]]:

@@ -14,8 +14,8 @@ MARCA = "noqa: BLE001"
 EXCEPT = re.compile(r"\bexcept Exception\b")
 
 # medido em 08/12/2026
-TETO_APP = 133
-TETO_EXCEPT = 190
+TETO_APP = 132
+TETO_EXCEPT = 189
 TETO_CRITICO = {"funnel.py": 0, "bases.py": 0, "bloco.py": 2, "blocos_run.py": 3, "conferencia.py": 2}
 
 

@@ -49,15 +49,6 @@ def test_conceito_precisa_estar_escrito_na_frase(monkeypatch):
     assert compound._thesaurus_parts("tenepes ofiex") == ["Tenepes", "Ofiex"]
 
 
-def test_locucao_nao_vira_composta(monkeypatch):
-    _fake(monkeypatch)
-    monkeypatch.setattr(Th, "terms", {**Th.terms, "personalidade": {"term": "Personalidade"},
-                                      "antigargalo": {"term": "Antigargalo"}})
-    monkeypatch.setitem(COUNTS, "Personalidade & Antigargalo", 6)
-    assert compound.compound_parts("personalidade antigargalo", ["lo"]) is None  # a frase é o conceito
-    assert compound.compound_parts("tenepes ofiex", ["lo"]) == ["Tenepes", "Ofiex"]
-
-
 def test_porteira_pergunta_sem_conector(monkeypatch):
     monkeypatch.setattr(speller, "check", lambda t, st=None: {"term": t, "original": t, "changed": False, "reason": ""})
     monkeypatch.setattr(speller, "presence", lambda t, s: {"docs": 3, "corpus": 3})

@@ -25,9 +25,6 @@ class Bloco:
     teto: int = 20  # trechos que a base do bloco lê, no máximo
     rotulo: str = ""  # o que o campo «rotulo» de cada item diz neste bloco (os `extra` do catálogo), se houver
 
-    def escopo_de(self, termo: str) -> str:
-        return self.escopo.replace("{termo}", termo)
-
 
 BLOCOS: tuple[Bloco, ...] = (
     Bloco("definologia", "Definologia", "O que o conceito é e para que serve?",

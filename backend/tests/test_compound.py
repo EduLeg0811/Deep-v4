@@ -25,13 +25,13 @@ def test_reconhece_a_composta_pelo_thesaurus(monkeypatch):
 
     monkeypatch.setattr(service, "current", lambda: FakeTh())
     monkeypatch.setattr(compound.ms, "term_context", lambda t: {"has_cons_meaning": False})
-    assert compound.compound_parts("Comunex de Paraprocedência") == ["Comunex", "Paraprocedência"]
-    assert compound.compound_parts("Comunex") is None  # uma palavra só
-    assert compound.compound_parts("Comunex de Marte") is None  # sobra palavra fora dos conceitos
+    assert compound._thesaurus_parts("Comunex de Paraprocedência") == ["Comunex", "Paraprocedência"]
+    assert compound._thesaurus_parts("Comunex") is None  # uma palavra só
+    assert compound._thesaurus_parts("Comunex de Marte") is None  # sobra palavra fora dos conceitos
     # termo do glossário com preposição no nome: a frase é o próprio conceito
     monkeypatch.setattr(compound.ms, "term_context",
                         lambda t: {"has_cons_meaning": True, "matched_term": "Comunex de Paraprocedência"})
-    assert compound.compound_parts("Comunex de Paraprocedência") is None
+    assert compound._thesaurus_parts("Comunex de Paraprocedência") is None
 
 
 def test_escada_de_consultas():
