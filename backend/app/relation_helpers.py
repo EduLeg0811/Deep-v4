@@ -132,7 +132,9 @@ def relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: se
                         texts: dict[str, str], questions: dict[str, str] | None = None, *,
                         scoped: dict[str, set[str]] | None = None,
                         omitted: dict[str, list[str]] | None = None,
-                        review: AnswerReview | None = None) -> tuple[str, dict[str, Any], dict[str, Any]]:
+                        review: AnswerReview | None = None,
+                        nucleos: dict[str, str] | None = None) -> tuple[str, dict[str, Any], dict[str, Any]]:
+    """`nucleos`: a definição nuclear de cada conceito, já conferida nos blocos dele; supre a distinção que faltar."""
     estado = data.get("estado")
     if estado not in ("documentada", "inferida") or (estado == "documentada" and not rel_ids):
         estado = "insuficiente"
@@ -174,6 +176,7 @@ def relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: se
                 if (target is vetted["definologia"] and key == "relacao") or any(
                         target is row for bid in ("natureza", "contatos") for row in vetted[bid]):
                     checked_relation.append(result)
+    _supre_distincoes(vetted["distincoes"], nucleos or {}, individuais)
     blocks = relacao_blocos(vetted, bases=scopes)
     if not (vetted["definologia"]["relacao"] or blocks.get("natureza") or blocks.get("contatos")):
         estado = "indisponivel" if evidence.publication_state(checked_relation) == "indisponivel" else "insuficiente"
@@ -188,6 +191,20 @@ def relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: se
                                     review=review)
         blocks = {"perguntas": answers, **blocks}
     return estado, blocks, editorial
+
+
+def _supre_distincoes(rows: list[dict[str, Any]], nucleos: dict[str, str], individuais: set[str]) -> None:
+    """Cada conceito com a sua distinção: a que o modelo não escreveu, ou que a conferência cortou, vem da definição
+    nuclear do conceito, se ela só cita trechos dos conceitos."""
+    present = {norm(str(row.get("conceito") or "")) for row in rows if row.get("texto")}
+    rows[:] = [row for row in rows if row.get("texto")]
+    for concept, definition in nucleos.items():
+        text = str(definition or "").strip().rstrip(";,: ")
+        refs = ids_in(text)
+        if norm(concept) in present or not text or not refs or not set(refs) <= individuais:
+            continue
+        rows.append({"conceito": concept, "texto": normalize_cite_punctuation(text if text.endswith((".", "!", "?"))
+                                                                              else f"{text}.")})
 
 
 def shared_canon(slots: list[dict[str, Any]]) -> None:

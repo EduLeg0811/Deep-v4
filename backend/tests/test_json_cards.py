@@ -103,3 +103,32 @@ def test_relacao_preserva_estado_e_separa_bases(monkeypatch):
     data["contatos"][0]["texto"] = "Pode haver relação [T1]"
     state, blocks, _ = relacao_verificada(data, [], {"T1", "T2"}, texts)
     assert state == "insuficiente" and not blocks
+
+
+def test_as_distincoes_citam_os_dois_conceitos(monkeypatch):
+    """STATUS, item 66: «Tenepes e Proéxis» saiu com a distinção só da Tenepes (na auditoria e em uma de duas rodadas
+    de 09/12). A que falta, porque o modelo não a escreveu ou porque a conferência a cortou, vem da definição nuclear
+    do conceito, já conferida nos blocos dele, se ela cita trechos do conceito."""
+    from app.relation_helpers import relacao_verificada
+
+    monkeypatch.setattr(ms, "decide", lambda rules, qs: [
+        {"name": q["name"], "type": "choice", "probabilities": [
+            {"value": "sem_evidencia" if "Sem apoio" in q["instructions"] else "integral", "probability": 0.95}]}
+        for q in qs])
+    texts = {"T1": "Tenepes é tarefa energética", "T2": "Proéxis é programação existencial", "T3": "A e B"}
+    nucleos = {"Tenepes": "A tenepes é a tarefa energética pessoal [T1].",
+               "Proéxis": "A proéxis é a programação existencial [T2];"}
+    for distincoes in ([{"conceito": "Tenepes", "texto": "Distingue-se como tarefa energética [T1]"}],
+                       [{"conceito": "Tenepes", "texto": "Distingue-se como tarefa energética [T1]"},
+                        {"conceito": "Proéxis", "texto": "Sem apoio [T2]"}]):
+        data = {"estado": "documentada", "natureza": {"sintese": "Ligação", "texto": "A e B se ligam [T3]"},
+                "distincoes": distincoes}
+        _, blocks, _ = relacao_verificada(data, ["T3"], {"T1", "T2"}, texts, nucleos=nucleos)
+        itens = blocks["distincoes"]["itens"]
+        assert [it["titulo"] for it in itens] == ["Tenepes", "Proéxis"]
+        assert itens[0]["texto"] == "Distingue-se como tarefa energética [T1]"
+        assert itens[1]["texto"] == "A proéxis é a programação existencial [T2]." and itens[1]["citacoes"] == ["T2"]
+
+    data = {"estado": "documentada", "distincoes": []}  # a definição que cita fora dos trechos do conceito não entra
+    _, blocks, _ = relacao_verificada(data, ["T3"], {"T1"}, texts, nucleos=nucleos)
+    assert [it["titulo"] for it in blocks["distincoes"]["itens"]] == ["Tenepes"]

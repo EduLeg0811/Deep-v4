@@ -932,7 +932,8 @@ class MultiSteps:
 
                     estado, blocks, definitions = relacao_verificada(
                         json.loads(text), rel_ids, individuais, texts, requested,
-                        scoped=offered, omitted=omitted, review=review if question_scopes else None)
+                        scoped=offered, omitted=omitted, review=review if question_scopes else None,
+                        nucleos={p: str((nuc[p].get("definologia") or {}).get("sintese") or "") for p in parts if p in nuc})
                     rel.update(estado=estado, inferred=estado == "inferida", blocos=blocks)
                     rel["definologia"].pop("names", None)
                     rel["definologia"].pop("resumo", None)
