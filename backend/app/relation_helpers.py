@@ -145,6 +145,7 @@ def relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: se
     pending: list[tuple[dict[str, Any], str, str, set[str]]] = []
     inferred: list[tuple[dict[str, Any], str, str, set[str]]] = []
     checked_relation = []
+    cortadas: list[dict[str, Any]] = []
 
     def enqueue(target: dict[str, Any], key: str, text: Any, scope: set[str], infer: bool = False) -> None:
         if isinstance(text, str) and text.strip() and scope:
@@ -170,14 +171,20 @@ def relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: se
     for queue, is_inference in ((pending, False), (inferred, True)):
         if queue:
             inputs = [verify(text, scope)[:2] for _, _, text, scope in queue]
-            for (target, key, _, _), result in zip(queue, evidence.check_texts(
+            for (target, key, text, _), (_, refs), result in zip(queue, inputs, evidence.check_texts(
                     inputs, texts, inference=is_inference, stage="relacao.sustentacao")):
                 target[key] = normalize_cite_punctuation(result["text"])
+                if not result["text"] and any(target is row for row in vetted["distincoes"]):
+                    cortadas.append({"conceito": target.get("conceito"), "texto": text, "citacoes": ids_in(text),
+                                     "noEscopo": refs, "veredito": result["claims"]})
                 if (target is vetted["definologia"] and key == "relacao") or any(
                         target is row for bid in ("natureza", "contatos") for row in vetted[bid]):
                     checked_relation.append(result)
-    _supre_distincoes(vetted["distincoes"], nucleos or {}, individuais)
+    escritas = len(vetted["distincoes"])
+    supridas = _supre_distincoes(vetted["distincoes"], nucleos or {}, individuais)
     blocks = relacao_blocos(vetted, bases=scopes)
+    if "distincoes" in blocks:  # o que o modelo escreveu e o que a conferência cortou, para o diagnóstico
+        blocks["distincoes"]["meta"].update(escritas=escritas, cortadas=cortadas, daDefinicaoNuclear=supridas)
     if not (vetted["definologia"]["relacao"] or blocks.get("natureza") or blocks.get("contatos")):
         estado = "indisponivel" if evidence.publication_state(checked_relation) == "indisponivel" else "insuficiente"
         blocks.pop("estudo", None)
@@ -193,11 +200,12 @@ def relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: se
     return estado, blocks, editorial
 
 
-def _supre_distincoes(rows: list[dict[str, Any]], nucleos: dict[str, str], individuais: set[str]) -> None:
+def _supre_distincoes(rows: list[dict[str, Any]], nucleos: dict[str, str], individuais: set[str]) -> list[str]:
     """Cada conceito com a sua distinção: a que o modelo não escreveu, ou que a conferência cortou, vem da definição
     nuclear do conceito, se ela só cita trechos dos conceitos."""
     present = {norm(str(row.get("conceito") or "")) for row in rows if row.get("texto")}
     rows[:] = [row for row in rows if row.get("texto")]
+    supplied = []
     for concept, definition in nucleos.items():
         text = str(definition or "").strip().rstrip(";,: ")
         refs = ids_in(text)
@@ -205,6 +213,8 @@ def _supre_distincoes(rows: list[dict[str, Any]], nucleos: dict[str, str], indiv
             continue
         rows.append({"conceito": concept, "texto": normalize_cite_punctuation(text if text.endswith((".", "!", "?"))
                                                                               else f"{text}.")})
+        supplied.append(concept)
+    return supplied
 
 
 def shared_canon(slots: list[dict[str, Any]]) -> None:

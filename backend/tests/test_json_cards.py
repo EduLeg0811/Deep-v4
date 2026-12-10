@@ -128,6 +128,9 @@ def test_as_distincoes_citam_os_dois_conceitos(monkeypatch):
         assert [it["titulo"] for it in itens] == ["Tenepes", "Proéxis"]
         assert itens[0]["texto"] == "Distingue-se como tarefa energética [T1]"
         assert itens[1]["texto"] == "A proéxis é a programação existencial [T2]." and itens[1]["citacoes"] == ["T2"]
+        meta = blocks["distincoes"]["meta"]  # STATUS, item 69: o diagnóstico da distinção que faltou
+        assert meta["escritas"] == len(distincoes) and meta["daDefinicaoNuclear"] == ["Proéxis"]
+        assert [c["conceito"] for c in meta["cortadas"]] == (["Proéxis"] if len(distincoes) == 2 else [])
 
     data = {"estado": "documentada", "distincoes": []}  # a definição que cita fora dos trechos do conceito não entra
     _, blocks, _ = relacao_verificada(data, ["T3"], {"T1"}, texts, nucleos=nucleos)

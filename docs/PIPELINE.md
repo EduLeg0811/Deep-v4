@@ -164,7 +164,8 @@ características dos blocos de cada conceito) e as Tabelas comparativas (`tabela
 «Os conceitos lado a lado», é montada pelo código com o núcleo de cada conceito (Definição, Características,
 Relações); a IA acrescenta só as comparações (semelhanças e diferenças, articulação, contextos). Desde a 1.6.005
 a Relação é gravada em blocos (`relation.blocos`: natureza, contatos, distinções, estudo; `prompts_multi.relacao_blocos`;
-cada conceito tem a sua distinção: a que falta vem da definição nuclear dele, já conferida, `relation_helpers._supre_distincoes`),
+cada conceito tem a sua distinção: a que falta vem da definição nuclear dele, já conferida, `relation_helpers._supre_distincoes`;
+o `meta` do bloco registra as escritas, as cortadas com o veredito e as supridas),
 no mesmo formato da Compreensão, e o texto corrido (`blocos_markdown`) só se monta para o Caderno e as Tabelas; os cards de língua (Terminologia) e a Sinonimologia e a Etimologia (Neologia);
 os Termos Associados. As **Relações Interdisciplinares** (`interdisciplinar.py`) vêm desligadas por padrão.
 Quando ativadas, planejam até seis áreas por pertinência e pesquisam duas em paralelo por vez. A pesquisa
