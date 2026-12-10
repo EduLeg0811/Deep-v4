@@ -125,33 +125,48 @@ def _fold_chars(text: str) -> str:
     )
 
 
-def _find_anchor(text: str, term: str) -> int | None:
-    q = _fold_chars((term or "").strip())
-    if not q:
-        return None
-    hay = _fold_chars(text)
-    idx = hay.find(q)
-    if idx >= 0:
-        return idx
-    for part in sorted((w for w in re.findall(r"\w+", q) if len(w) >= 4), key=len, reverse=True):
-        p = hay.find(part)
-        if p >= 0:
-            return p
-    return None
+def _best_window_start(folded: str, words: list[str], head_len: int, body_budget: int, limit: int) -> int | None:
+    """Quando a busca exata falha numa afirmação longa, escolhe a janela que cobre mais palavras substantivas."""
+    opening = folded[:limit]
+    best_score = sum(len(w) for w in words if w in opening)
+    best_start: int | None = None
+    step = 120
+    for start in range(head_len, max(head_len + 1, len(folded) - body_budget // 2), step):
+        end = min(len(folded), start + body_budget)
+        window = folded[:head_len] + " " + folded[start:end]
+        score = sum(len(w) for w in words if w in window)
+        if score > best_score:
+            best_score = score
+            best_start = start
+    return best_start
 
 
-def passage_excerpt(text: str, term: str = "") -> str:
-    """Recorte para a Decisions API: preserva até PASSAGE_CHARS; se passar disso e o termo estiver adiante,
-    mantém o cabeçalho inicial (ex.: Taxologia., Escala…) + janela centrada na ocorrência do termo."""
+def passage_excerpt(text: str, term: str = "", *, limit: int = PASSAGE_CHARS) -> str:
+    """Recorte para a Decisions API: preserva até `limit`; se passar disso e o termo ou a maior parte da afirmação
+    estiver adiante, mantém o cabeçalho inicial (ex.: Taxologia., Escala…) + janela centrada na evidência."""
     t = plain(text).replace(" | ", " / ").strip()
-    if len(t) <= PASSAGE_CHARS:
+    if len(t) <= limit:
         return t
-    idx = _find_anchor(t, term)
-    if idx is not None and idx + len(term.strip()) > PASSAGE_CHARS - 120:
-        head_budget = 460
-        head = t[:head_budget].rsplit(" ", 1)[0] or t[:head_budget]
-        body_budget = max(400, PASSAGE_CHARS - len(head) - 10)
-        start = max(len(head), idx - body_budget // 3)
+    q = _fold_chars((term or "").strip())
+    head_budget = 460
+    head = t[:head_budget].rsplit(" ", 1)[0] or t[:head_budget]
+    body_budget = max(400, limit - len(head) - 10)
+    start: int | None = None
+    if q:
+        hay = _fold_chars(t)
+        idx = hay.find(q)
+        if idx >= 0:
+            if idx + len(q) > limit - 120:
+                start = max(len(head), idx - body_budget // 3)
+        else:
+            words = sorted({w for w in re.findall(r"\w+", q) if len(w) >= 4}, key=len, reverse=True)
+            if len(words) >= 2:
+                start = _best_window_start(hay, words, len(head), body_budget, limit)
+            elif len(words) == 1:
+                p = hay.find(words[0])
+                if p >= 0 and p + len(words[0]) > limit - 120:
+                    start = max(len(head), p - body_budget // 3)
+    if start is not None:
         end = min(len(t), start + body_budget)
         if end == len(t):
             start = max(len(head), len(t) - body_budget)
@@ -161,7 +176,7 @@ def passage_excerpt(text: str, term: str = "") -> str:
         if end < len(t) and " " in mid:
             mid = mid.rsplit(" ", 1)[0]
         return f"{head} […] {mid}" + (" […]" if end < len(t) else "")
-    return t[:PASSAGE_CHARS].rsplit(" ", 1)[0] + " […]"
+    return t[:limit].rsplit(" ", 1)[0] + " […]"
 
 
 @ms.decision_stage("busca.relevancia")

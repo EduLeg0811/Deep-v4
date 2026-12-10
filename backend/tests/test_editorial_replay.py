@@ -191,7 +191,10 @@ def test_fonte_de_outra_pergunta_e_lacuna_na_revisao(monkeypatch, tmp_path):
     scopes = replay.data["fontes_por_pergunta"]
     foreign = sorted(set(scopes["q1"]) - set(scopes["q3"]))[0]
     third = next(row for row in draft["respostas"] if row["id"] == "q3")
-    third["afirmacoes"].append({"texto": "Afirmação inserida para testar a separação das fontes.", "fontes": [foreign]})
+    third["afirmacoes"] = [
+        *third["afirmacoes"][:2],
+        {"texto": "Afirmação inserida para testar a separação das fontes.", "fontes": [foreign]},
+    ]
     relation = replay.verify_relation(plan, draft=draft, revise=False)
     third_result = relation["blocos"]["perguntas"]["itens"][2]
     assert foreign not in third_result["citacoes"]

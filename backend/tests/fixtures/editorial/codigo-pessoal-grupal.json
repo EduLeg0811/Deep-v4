@@ -1281,6 +1281,29 @@
         }
       ],
       "confidence": 0.69
+    },
+    "8f992394a969e999080f2e4e832f167c094ee06f355b697fc587b5354e7773b7": {
+      "type": "choice",
+      "choice": "parcial",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.02
+        },
+        {
+          "value": "parcial",
+          "probability": 0.91
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.05
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.02
+        }
+      ],
+      "confidence": 0.88
     }
   }
 }

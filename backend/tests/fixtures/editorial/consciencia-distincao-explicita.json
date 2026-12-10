@@ -375,7 +375,7 @@
     },
     {
       "titulo": "As condições de conscin e consciex classificam a consciência pela dimensão ou pelo grau de lucidez?",
-      "texto": "Segundo o corpus, a conscin é a “consciência intrafísica; através do soma; ginossoma ou androssoma”. [T88] A hiperlucidez pode ocorrer tanto na conscin quanto na consciex. [T89] A classificação em conscin e consciex considera os veículos e as dimensões existenciais. [T88] Nessa classificação, a conscin continua sendo conscin mesmo quando projetada lucidamente. [T88]",
+      "texto": "A classificação em conscin e consciex considera os veículos e as dimensões existenciais [T88]. Nessa classificação, a conscin continua sendo conscin mesmo quando projetada lucidamente [T88]. As condições não são classificadas pelo grau de lucidez: a consciência contínua, ou hiperlucidez, é descrita como condição rara possível tanto à conscin quanto à consciex [T88, T89].",
       "tipo": "descricao",
       "origem": "relacao",
       "citacoes": [
@@ -1811,6 +1811,45 @@
     "2d97fe26534ab08e9e86979f4e30e52b70746f88008a7f38fd593fcdac64ede3": {
       "type": "predicate",
       "probability": 0.95
+    },
+    "d6e76352c923965717b2ff8b68b3bb82c0780db3ef7884fb7c4d0590b0e4b11b": {
+      "type": "choice",
+      "choice": "integral",
+      "probabilities": [
+        {
+          "value": "integral",
+          "probability": 0.96
+        },
+        {
+          "value": "parcial",
+          "probability": 0.03
+        },
+        {
+          "value": "contradicao",
+          "probability": 0.01
+        },
+        {
+          "value": "sem_evidencia",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 0.95
+    },
+    "8fc654197556d22eb76830ba736d89102578af8c4f192bd3308c0f05d7fcc314": {
+      "type": "predicate",
+      "probability": 1.0
+    },
+    "67698be5152151b074ef59dcdcb4dd94d38a9ce10d12e00986a5d10d7ebf9035": {
+      "type": "predicate",
+      "probability": 1.0
+    },
+    "1758f92dffcdda4c05e5130a78e5c61ddd0fd5bc30ff098cc6cc2d032596b751": {
+      "type": "predicate",
+      "probability": 0.82
+    },
+    "a87c1e281c09607cbc832165b47ea2317050a51ccc9dd3e05c708fcfc7fe58f1": {
+      "type": "predicate",
+      "probability": 0.96
     }
   },
   "notas_por_trecho": {

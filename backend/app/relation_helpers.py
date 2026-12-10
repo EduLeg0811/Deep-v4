@@ -171,8 +171,9 @@ def relacao_verificada(data: dict[str, Any], rel_ids: list[str], individuais: se
     for queue, is_inference in ((pending, False), (inferred, True)):
         if queue:
             inputs = [verify(text, scope)[:2] for _, _, text, scope in queue]
+            subjects = [str(target.get("conceito") or "") for target, _, _, _ in queue]
             for (target, key, text, _), (_, refs), result in zip(queue, inputs, evidence.check_texts(
-                    inputs, texts, inference=is_inference, stage="relacao.sustentacao")):
+                    inputs, texts, inference=is_inference, subjects=subjects, stage="relacao.sustentacao")):
                 target[key] = normalize_cite_punctuation(result["text"])
                 if not result["text"] and any(target is row for row in vetted["distincoes"]):
                     cortadas.append({"conceito": target.get("conceito"), "texto": text, "citacoes": ids_in(text),
