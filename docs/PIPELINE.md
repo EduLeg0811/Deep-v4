@@ -136,11 +136,16 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
    vitrines viram blocos em Markdown. Com as Relações Interdisciplinares ligadas, os itens delas vão ao bloco Campos,
    como externos.
 7. **Conferência dos blocos** (roda sempre que há blocos; sem Ajuste próprio desde 07/12/2026): a Decisions classifica o apoio de cada citação a cada
-   afirmação. Só trechos com apoio integral passam às sínteses. Os repetidos entre blocos (achados por vetores, com uma
-   nova tentativa se a chamada falha, e, no mesmo bloco, todo par que cita o mesmo [T#]; a Decisions confirma cada par) saem do bloco de depois; o item da
-   Definologia que repete a síntese do bloco também sai. O item de outro bloco fica marcado «fronteira?», e cada
+   afirmação (com recorte por cobertura lexical em trechos longos, avaliação conjunta condicionada quando 2+ citações
+   têm apoio parcial complementar e uma 2ª opinião estrita apenas na faixa de dúvida `0,50 ≤ P(integral) < 0,70` sem
+   contradição, regra 26 do `DECISOES.md`). Só trechos com apoio integral passam às sínteses; `"incerto"` não equivale a
+   serviço indisponível. Os repetidos entre blocos (achados por vetores do texto limpo, com uma nova tentativa se a
+   chamada falha, soma vetorial para itens compostos no mesmo [T#], inclusões lexicais e, no mesmo bloco, todo par que
+   cita o mesmo [T#]; a Decisions classifica equivalência ou inclusão informacional) removem o repetido (o subconjunto
+   em inclusão 1-para-1, o item composto quando coberto pelas partes atômicas, ou o bloco posterior em equivalência); o
+   item da Definologia que repete a síntese do bloco também sai. O item de outro bloco fica marcado «fronteira?», e cada
    bloco recebe uma nota. Um bloco reprovado pode ser refeito uma vez e passa novamente pela
-   conferência. A interface e o Caderno indicam quais verificações ficaram incompletas.
+   conferência. A interface e o Caderno indicam quais verificações ficaram incompletas (apenas por falha ou recusa).
    Todo bloco do catálogo que fica sem item diz por quê em `meta.vazio`: «sem base», «não pertinente», «a redação
    não achou item na base» ou, se a conferência o esvaziou, as remoções contadas por causa (sem apoio nos trechos
    citados, repetia outro bloco, movido para outro bloco) ou a reprovação na nota. A aba mostra o motivo.

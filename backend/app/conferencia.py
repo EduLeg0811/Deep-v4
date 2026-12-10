@@ -39,8 +39,19 @@ log = logging.getLogger("deepresearch.conferencia")
 FRONTEIRA_OUTRO = 0.6  # probabilidade do outro bloco para marcar o item
 FRONTEIRA_PROPRIO = 0.2  # e a do próprio bloco abaixo disto
 MOVER_OUTRO, MOVER_PROPRIO, MOVER_CONFIRMACAO = 0.70, 0.15, 0.85
-REPETIDO_COS = 0.86  # pares com cosseno acima disto vão à pergunta
+REPETIDO_COS = 0.86  # pares com cosseno (texto limpo) acima disto vão à pergunta
+REPETIDO_INCLUSAO_COS = 0.78  # pares entre blocos com mesmo [T#] e alta inclusão lexical
+REPETIDO_INCLUSAO_COV = 0.75
+REPETIDO_COMPOSTO_COS = 0.86  # cosseno de A contra a soma normalizada de B1 + B2 no mesmo [T#]
+REPETIDO_COMPOSTO_GANHO = 0.025
 REPETIDO_P = 0.6
+REPETIDO_SOMA_P = 0.75
+REPETIDO_CHOICES = [
+    {"value": "equivalentes", "description": "A e B comunicam essencialmente a mesma ideia sobre o conceito."},
+    {"value": "a_contem_b", "description": "Tudo o que B afirma já está contido em A, e A traz informação adicional."},
+    {"value": "b_contem_a", "description": "Tudo o que A afirma já está contido em B, e B traz informação adicional."},
+    {"value": "distintas", "description": "Cada uma traz informação substantiva própria que não está na outra."},
+]
 ECO_DA_SINTESE = 0.85  # semelhança do item com a síntese da Definologia acima da qual ele a repete
 PORTAO_MIN = 2.0  # nota (0–4) abaixo da qual o bloco é reprovado
 ORDEM = {b.id: i for i, b in enumerate(BLOCOS)}
@@ -103,17 +114,21 @@ def _clean_orphan_connector(original: str, checked: str) -> str:
     return checked
 
 
-def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) -> dict[str, Any]:
+def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str], term: str = "") -> dict[str, Any]:
     rows = [(b, it) for b in ids for it in store[b]["itens"]]
     summaries = [(b, store[b]["sintese"]) for b in ids if store[b].get("sintese")]
     inputs = [(it["texto"], it.get("citacoes") or []) for _, it in rows]
     inputs.extend((text, verify(text, set(texts))[1]) for _, text in summaries)
-    checks = evidence.check_texts(inputs, texts, implicit=True)
+    checks = evidence.check_texts(inputs, texts, implicit=True, subjects=[term] * len(inputs) if term else None)
     claims: Counter[str] = Counter()
     pairs: Counter[str] = Counter()
+    doubt_faixa = doubt_confirmadas = 0
     for checked in checks:
         claims.update(checked["claims"])
         pairs.update(checked["pairs"])
+        if d := checked.get("doubt"):
+            doubt_faixa += d["faixa"]
+            doubt_confirmadas += d["confirmadas"]
     removed = empty = 0
     kept: dict[str, list[dict[str, Any]]] = {b: [] for b in ids}
     for (b, item), checked in zip(rows, checks):
@@ -125,7 +140,7 @@ def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) ->
             item["citacoes"] = checked["citations"]
             item["sustentacao"] = "conferida" if set(verdicts) == {"integral"} else "parcial"
             kept[b].append(item)
-        elif set(verdicts) & {"indisponivel", "recusado", "incerto"} and not set(verdicts) & {"contradicao", "sem_evidencia", "parcial"}:
+        elif set(verdicts) & evidence.UNCONFIRMED and not set(verdicts) & {"contradicao", "sem_evidencia", "parcial", "incerto"}:
             item["sustentacao"] = "indisponivel"
             kept[b].append(item)
         else:
@@ -142,11 +157,12 @@ def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) ->
             store[b]["sintese"] = normalize_cite_punctuation(checked["text"])
         else:
             store[b].pop("sintese", None)
-            if set(checked["claims"]) & {"indisponivel", "recusado", "incerto"}:
+            if set(checked["claims"]) & evidence.UNCONFIRMED:
                 store[b]["meta"]["sustentacao"] = "indisponivel"
     sample = [row for check in checks for row in check.get("sample") or []]
     return {"perguntas": sum(pairs.values()), "avaliadas": sum(n for k, n in pairs.items() if k not in ("indisponivel", "recusado")),
             "citacoesRemovidas": removed, "itensSemApoio": empty, "afirmacoes": dict(claims), "versao": 2,
+            **({"faixaDuvida": {"avaliadas": doubt_faixa, "confirmadas": doubt_confirmadas}} if doubt_faixa else {}),
             **({"amostra": sample} if sample else {})}
 
 
@@ -297,35 +313,139 @@ def _mesmo_bloco_e_trecho(a: tuple[str, dict[str, Any]], b: tuple[str, dict[str,
     return a[0] == b[0] and bool(set(a[1].get("citacoes") or []) & set(b[1].get("citacoes") or []))
 
 
+def _radicais_texto(text: str) -> set[str]:
+    return {w[:6] for w in re.findall(r"[^\W\d_]+", norm(text)) if len(w) >= 4}
+
+
+def _cobertura_assimetrica(a: set[str], b: set[str]) -> float:
+    return max(len(a & b) / len(a) if a else 0.0, len(a & b) / len(b) if b else 0.0)
+
+
+def _relacao_par(ans: dict[str, Any]) -> str:
+    """Classifica o par quanto à equivalência ou inclusão informacional a partir da distribuição da Decisions."""
+    dist = {str(p["value"]): float(p["probability"]) for p in ans.get("probabilities") or []
+            if isinstance(p, dict) and isinstance(p.get("probability"), (int, float))}
+    if not dist:
+        return "distintas"
+    p_eq = dist.get("equivalentes", 0.0)
+    p_ab = dist.get("a_contem_b", 0.0)
+    p_ba = dist.get("b_contem_a", 0.0)
+    p_dist = dist.get("distintas", 0.0)
+    if p_eq >= REPETIDO_P:
+        return "equivalentes"
+    if p_ab >= REPETIDO_P:
+        return "a_contem_b"
+    if p_ba >= REPETIDO_P:
+        return "b_contem_a"
+    if p_dist < 0.20:
+        if p_eq + p_ab >= REPETIDO_SOMA_P and p_ab >= p_ba:
+            return "a_contem_b"
+        if p_eq + p_ba >= REPETIDO_SOMA_P and p_ba > p_ab:
+            return "b_contem_a"
+    return "distintas"
+
+
+def _contem(rel: str, whole_is_first: bool) -> bool:
+    return rel == "equivalentes" or (rel == "a_contem_b" if whole_is_first else rel == "b_contem_a")
+
+
 @ms.decision_stage("conferencia.repeticao")
 def repeticao(store: dict[str, Any], ids: list[str], inp: str) -> dict[str, Any]:
     flat = [(b, it) for b in sorted(ids, key=lambda x: ORDEM.get(x, 99)) for it in store[b]["itens"]]
     if len(flat) < 2:
         return {"pares": 0, "removidos": 0}
-    m = _vecs([f"{it['titulo']}: {it['texto']}" for _, it in flat])
+    clean = [CITE_RE.sub("", it["texto"]).strip() for _, it in flat]
+    m = _vecs(clean)
     if m is None:
         return {"pares": 0, "removidos": 0, "indisponivel": True}
     sims = m @ m.T
-    # O par do mesmo bloco que cita o mesmo trecho vai à pergunta mesmo com cosseno baixo: o vetor não separa a
-    # paráfrase («buscar ideias novas» dito duas vezes) de duas afirmações distintas tiradas do mesmo trecho.
-    pairs = [(i, j) for i in range(len(flat)) for j in range(i + 1, len(flat))
-             if sims[i, j] >= REPETIDO_COS or _mesmo_bloco_e_trecho(flat[i], flat[j])]
-    qs = [{"type": "predicate", "name": f"r{k}",
-           "instructions": "As duas afirmações dizem a mesma coisa sobre o conceito (a mesma ideia, ainda que com "
-                           f"outras palavras)?\nA: «{flat[i][1]['texto']}»\nB: «{flat[j][1]['texto']}»"}
-          for k, (i, j) in enumerate(pairs)]
+    stems = [_radicais_texto(txt) for txt in clean]
+    cites = [set(it.get("citacoes") or []) for _, it in flat]
+    pair_set: set[tuple[int, int]] = set()
+    for i in range(len(flat)):
+        for j in range(i + 1, len(flat)):
+            same_t = bool(cites[i] & cites[j])
+            if (sims[i, j] >= REPETIDO_COS
+                    or _mesmo_bloco_e_trecho(flat[i], flat[j])
+                    or (same_t and sims[i, j] >= REPETIDO_INCLUSAO_COS
+                        and _cobertura_assimetrica(stems[i], stems[j]) >= REPETIDO_INCLUSAO_COV)):
+                pair_set.add((i, j))
+    # Itens compostos (A ≈ B1 + B2 no mesmo [T#]): a projeção na soma normalizada encontra A mesmo quando o cosseno
+    # individual com cada parte cai abaixo de REPETIDO_COS.
+    by_t: dict[str, list[int]] = {}
+    for idx, cs in enumerate(cites):
+        for cid in cs:
+            by_t.setdefault(cid, []).append(idx)
+    triples: list[tuple[int, int, int]] = []
+    seen_triples: set[tuple[int, int, int]] = set()
+    for idxs in by_t.values():
+        if len(idxs) < 3:
+            continue
+        for a in idxs:
+            for p1 in range(len(idxs)):
+                b1 = idxs[p1]
+                if b1 == a:
+                    continue
+                for p2 in range(p1 + 1, len(idxs)):
+                    b2 = idxs[p2]
+                    if b2 == a:
+                        continue
+                    key = (a, min(b1, b2), max(b1, b2))
+                    if key in seen_triples or float(sims[b1, b2]) >= REPETIDO_COS:
+                        continue
+                    v_sum = m[b1] + m[b2]
+                    norm_v = float(np.linalg.norm(v_sum))
+                    if norm_v == 0:
+                        continue
+                    cos_sum = float(m[a] @ (v_sum / norm_v))
+                    if (cos_sum >= REPETIDO_COMPOSTO_COS
+                            and cos_sum - max(float(sims[a, b1]), float(sims[a, b2])) >= REPETIDO_COMPOSTO_GANHO):
+                        seen_triples.add(key)
+                        triples.append(key)
+                        pair_set.add((min(a, b1), max(a, b1)))
+                        pair_set.add((min(a, b2), max(a, b2)))
+    pairs = sorted(pair_set)
+    qs: list[dict[str, Any]] = [
+        {"type": "choice", "name": f"r{k}", "choices": REPETIDO_CHOICES,
+         "instructions": "Compare o conteúdo informativo das duas afirmações sobre o conceito:\n"
+                         f"A: «{clean[i]}»\nB: «{clean[j]}»"}
+        for k, (i, j) in enumerate(pairs)
+    ]
+    qs.extend(
+        {"type": "predicate", "name": f"c{t}",
+         "instructions": "A afirmação A é essencialmente a junção das duas afirmações B1 e B2, sem acrescentar "
+                         "uma terceira afirmação substantiva autônoma?\n"
+                         f"A: «{clean[a]}»\nB1: «{clean[b1]}»\nB2: «{clean[b2]}»"}
+        for t, (a, b1, b2) in enumerate(triples)
+    )
     ans = _ask(inp, qs)
+    rels = {(i, j): _relacao_par(ans.get(f"r{k}") or {}) for k, (i, j) in enumerate(pairs)}
     sai: set[int] = set()
-    for k, (i, j) in enumerate(pairs):
-        p = (ans.get(f"r{k}") or {}).get("probability")
-        if isinstance(p, (int, float)) and p >= REPETIDO_P and i not in sai:
-            sai.add(j)  # fica o primeiro na ordem do catálogo (no mesmo bloco, o que veio antes)
+    for t, (a, b1, b2) in enumerate(triples):
+        if a in sai or b1 in sai or b2 in sai:
+            continue
+        p = (ans.get(f"c{t}") or {}).get("probability")
+        r1 = rels.get((min(a, b1), max(a, b1)), "distintas")
+        r2 = rels.get((min(a, b2), max(a, b2)), "distintas")
+        if isinstance(p, (int, float)) and p >= REPETIDO_P and _contem(r1, a < b1) and _contem(r2, a < b2):
+            sai.add(a)  # sai o item composto; ficam as partes atômicas nos blocos específicos
+    for i, j in pairs:
+        if i in sai or j in sai:
+            continue
+        rel = rels[(i, j)]
+        if rel in ("equivalentes", "a_contem_b"):
+            sai.add(j)
+        elif rel == "b_contem_a":
+            sai.add(i)
     for j in sai:
         b, it = flat[j]
         store[b]["itens"] = [x for x in store[b]["itens"] if x is not it]
         store[b].setdefault("meta", {})["repetidosRemovidos"] = store[b]["meta"].get("repetidosRemovidos", 0) + 1
-    faltaram = any(f"r{i}" not in ans for i in range(len(pairs)))
-    return {"pares": len(pairs), "removidos": len(sai), **({"indisponivel": True} if faltaram else {})}
+    faltaram = (any(f"r{k}" not in ans for k in range(len(pairs)))
+                or any(f"c{t}" not in ans for t in range(len(triples))))
+    return {"pares": len(pairs), "removidos": len(sai),
+            **({"compostos": len(triples)} if triples else {}),
+            **({"indisponivel": True} if faltaram else {})}
 
 
 @ms.decision_stage("conferencia.nota")
@@ -369,7 +489,7 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
         for key in REMOCOES:
             store[b].setdefault("meta", {}).pop(key, None)
     with ms.decision_stage("conferencia", budget=90):
-        reg["sustentacao"] = sustentacao(store, alvo, texts)
+        reg["sustentacao"] = sustentacao(store, alvo, texts, term=term)
         alvo = _conteudo(store, ids)
         eligible: list[tuple[str, str, dict[str, Any]]] = []
         reg["fronteira"] = fronteira(term, store, alvo, inp, eligible=eligible)
@@ -409,7 +529,7 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
                 refeitos.append(b)
             reg["refazerCustoUsd"] = out["stats"].get("custoUsd")
             with ms.decision_stage("conferencia.refazer", budget=45):
-                reg["novaSustentacao"] = sustentacao(store, _conteudo(store, refeitos), texts)
+                reg["novaSustentacao"] = sustentacao(store, _conteudo(store, refeitos), texts, term=term)
                 eligible = []
                 reg["novaFronteira"] = fronteira(term, store, _conteudo(store, refeitos), inp, eligible=eligible)
                 reg["novosMovidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)

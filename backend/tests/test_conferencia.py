@@ -29,8 +29,8 @@ def _decide(inp, qs, **k):
         if q["name"].startswith("s"):
             top = "sem_evidencia" if "trecho três" in ins else "integral"
             out.append({"name": q["name"], "probabilities": [{"value": top, "probability": .95}]})
-        elif q["type"] == "predicate":  # repetição
-            out.append({"name": q["name"], "probability": 0.95})
+        elif q["name"].startswith("r"):  # repetição (choice de subsunção)
+            out.append({"name": q["name"], "probabilities": [{"value": "equivalentes", "probability": 0.95}]})
         elif q["type"] == "choice":
             top = "antonimologia" if "avesso" in ins else None
             out.append({"name": q["name"], "probabilities": [{"value": top, "probability": 0.9}] if top else []})
@@ -41,8 +41,8 @@ def _decide(inp, qs, **k):
 
 def test_as_quatro_etapas(monkeypatch):
     monkeypatch.setattr(ms, "decide", _decide)
-    vec = {"Memória causal": [1, 0], "Causal": [0.99, 0.05], "Eterna": [0, 1], "Oposto": [0.5, -0.5]}
-    monkeypatch.setattr(ms, "embed", lambda ts: [np.array(vec[t.split(":")[0]], dtype=np.float32) for t in ts])
+    vec = {"é a memória causal": [1, 0], "memória causal": [0.99, 0.05], "é eterna": [0, 1], "o avesso": [0.5, -0.5]}
+    monkeypatch.setattr(ms, "embed", lambda ts: [np.array(vec[t], dtype=np.float32) for t in ts])
     store = _store()
     texts = {"T1": "trecho um", "T2": "trecho dois", "T3": "trecho três", "T4": "trecho quatro"}
     reg = cf.conferir("holomemória", "", store, texts, {}, rows=None)
@@ -151,7 +151,7 @@ def test_o_bloco_que_a_conferencia_esvazia_diz_por_que(monkeypatch):
     """STATUS, item 63: a Antonimologia de Cosmoética saiu vazia, com 15 trechos na base, sem `meta.vazio`."""
     def decide(inp, questions):
         return [{"name": q["name"], "score": 3} if q["type"] == "score" else
-                {"name": q["name"], "probability": 0.95} if q["type"] == "predicate" else
+                {"name": q["name"], "probabilities": [{"value": "equivalentes", "probability": 0.95}]} if q["name"].startswith("r") else
                 {"name": q["name"], "probabilities": [{"value": "sem_evidencia" if "avesso" in q["instructions"]
                                                          else "integral", "probability": .95}]}
                 for q in questions]
@@ -188,7 +188,8 @@ def test_afirmacao_parcial_nao_conta_como_apoio_integral(monkeypatch):
 
 def test_a_repeticao_tenta_de_novo_quando_os_vetores_falham(monkeypatch):
     """STATUS, item 67: uma falha passageira nos vetores não deixa o repetido publicado."""
-    monkeypatch.setattr(ms, "decide", lambda inp, qs: [{"name": q["name"], "probability": 0.95} for q in qs])
+    monkeypatch.setattr(ms, "decide", lambda inp, qs: [
+        {"name": q["name"], "probabilities": [{"value": "equivalentes", "probability": 0.95}]} for q in qs])
     for falha in (ms.SERVICE_ERRORS[0]("embed fora do ar"), "vetores a menos"):
         calls = []
 
@@ -218,7 +219,7 @@ def test_a_definologia_nao_repete_a_propria_sintese_como_item(monkeypatch):
     1º item era a primeira oração da síntese. O item que diz o mesmo sai; o que acrescenta fica."""
     monkeypatch.setattr(ms, "decide", lambda inp, qs: [
         {"name": q["name"], "score": 3} if q["type"] == "score" else
-        {"name": q["name"], "probability": 0.0} if q["type"] == "predicate" else
+        {"name": q["name"], "probabilities": [{"value": "distintas", "probability": 0.95}]} if q["name"].startswith("r") else
         {"name": q["name"], "probabilities": [{"value": "integral", "probability": .95}]} for q in qs])
     monkeypatch.setattr(ms, "embed", lambda ts: [np.array([i, 1], dtype=np.float32) for i, _ in enumerate(ts)])
     sintese = ("A consciência é a pessoa, um dos dois componentes básicos do Cosmos, sendo o outro a energia [T2]; "
@@ -245,7 +246,9 @@ def test_a_repeticao_pergunta_pelo_par_do_mesmo_bloco_que_cita_o_mesmo_trecho(mo
 
     def decide(inp, qs):
         asked.extend(q["instructions"] for q in qs)
-        return [{"name": q["name"], "probability": 0.95 if "novas" in q["instructions"] else 0.05} for q in qs]
+        return [{"name": q["name"], "probabilities": [
+            {"value": "equivalentes" if "novas" in q["instructions"] else "distintas", "probability": 0.95}
+        ]} for q in qs]
 
     monkeypatch.setattr(ms, "decide", decide)
     monkeypatch.setattr(ms, "embed", lambda ts: list(np.eye(len(ts), dtype=np.float32)))  # cosseno 0 em todo par
@@ -262,3 +265,177 @@ def test_a_repeticao_pergunta_pelo_par_do_mesmo_bloco_que_cita_o_mesmo_trecho(mo
     assert reg == {"pares": 2, "removidos": 1} and len(asked) == 2
     assert [it["titulo"] for it in store["criteriologia"]["itens"]] == ["Busca de Novidade", "Outro"]
     assert len(store["definologia"]["itens"]) == 2
+
+
+def test_a_repeticao_remove_item_composto_t150_e_preserva_pares_distintos(monkeypatch):
+    """STATUS, item 68: o item da Definologia «Medida e norma» (T150) junta duas afirmações da Caracterologia,
+    com cosseno individual abaixo de 0,86; a soma vetorial detecta a composição e remove o item composto,
+    sem levar à pergunta os pares distintos do mesmo trecho."""
+    asked = []
+
+    def decide(inp, qs):
+        asked.extend((q["name"], q["instructions"]) for q in qs)
+        out = []
+        for q in qs:
+            if q["name"].startswith("c"):
+                out.append({"name": q["name"], "type": "predicate", "probability": 0.92})
+            else:
+                val = "a_contem_b" if "autoincorrupção e norma" in q["instructions"] else "distintas"
+                out.append({"name": q["name"], "type": "choice",
+                            "probabilities": [{"value": val, "probability": 0.98}]})
+        return out
+
+    # Vetores controlados: B1=(1,0,0), B2=(0,1,0), A=(0.71,0.71,0) -> cos(A,B1)=cos(A,B2)=0.71 (<0.86),
+    # mas cos(A, norm(B1+B2))=1.00 (>=0.86, ganho +0.29). D=(0,0,1) é distinto no mesmo T150 (cos=0).
+    vecs = {
+        "a Cosmoética é unidade de medida da autoincorrupção e norma de discernimento.": [0.707, 0.707, 0.0],
+        "a Cosmoética funciona como unidade de medida da autoincorrupção.": [1.0, 0.0, 0.0],
+        "a Cosmoética funciona como norma de discernimento.": [0.0, 1.0, 0.0],
+        "a Cosmoética supera a ética humana convencional.": [0.0, 0.0, 1.0],
+    }
+    monkeypatch.setattr(ms, "decide", decide)
+    monkeypatch.setattr(ms, "embed", lambda ts: [np.array(vecs[t], dtype=np.float32) for t in ts])
+    store = {
+        "definologia": {"meta": {}, "itens": [
+            _it("Medida e norma", "a Cosmoética é unidade de medida da autoincorrupção e norma de discernimento. [T150]", ["T150"]),
+        ]},
+        "caracterologia": {"meta": {}, "itens": [
+            _it("Medida da Autoincorrupção", "a Cosmoética funciona como unidade de medida da autoincorrupção. [T150]", ["T150"]),
+            _it("Norma de Discernimento", "a Cosmoética funciona como norma de discernimento. [T150]", ["T150"]),
+        ]},
+        "desambiguacao": {"meta": {}, "itens": [
+            _it("Ética humana", "a Cosmoética supera a ética humana convencional. [T150]", ["T150"]),
+        ]},
+    }
+    reg = cf.repeticao(store, ["definologia", "caracterologia", "desambiguacao"], "")
+    assert reg["compostos"] == 1 and reg["removidos"] == 1
+    assert store["definologia"]["itens"] == []  # o item composto saiu
+    assert [it["titulo"] for it in store["caracterologia"]["itens"]] == ["Medida da Autoincorrupção", "Norma de Discernimento"]
+    assert [it["titulo"] for it in store["desambiguacao"]["itens"]] == ["Ética humana"]
+    assert not any("ética humana" in ins for _, ins in asked)  # par distinto do mesmo T150 não foi perguntado
+
+
+def test_a_repeticao_remove_subconjunto_em_inclusao_um_para_um(monkeypatch):
+    """STATUS, item 68: quando B contém A com informação adicional (b_contem_a), sai o subconjunto A mesmo em bloco anterior."""
+    monkeypatch.setattr(ms, "decide", lambda inp, qs: [
+        {"name": q["name"], "type": "choice", "probabilities": [{"value": "b_contem_a", "probability": 0.99}]}
+        for q in qs
+    ])
+    monkeypatch.setattr(ms, "embed", lambda ts: [np.array([1.0, 0.0], dtype=np.float32) for _ in ts])
+    store = {
+        "efeitologia": {"meta": {}, "itens": [_it("Parestufa", "funciona como parestufa evolutiva [T29].", ["T29"])]},
+        "cosmoeticologia": {"meta": {}, "itens": [
+            _it("Parestufa", "funciona como parestufa evolutiva e há pessoas que carecem dele [T29].", ["T29"]),
+        ]},
+    }
+    reg = cf.repeticao(store, ["efeitologia", "cosmoeticologia"], "")
+    assert reg == {"pares": 1, "removidos": 1}
+    assert store["efeitologia"]["itens"] == []
+    assert len(store["cosmoeticologia"]["itens"]) == 1
+
+
+def test_sustentacao_nao_trata_incerto_como_indisponivel(monkeypatch):
+    """STATUS, item 71: distribuição válida com apoio insuficiente ('incerto') remove o item em vez de publicá-lo
+    como indisponível ou marcar conferência incompleta."""
+    def decide(inp, qs):
+        return [{"name": q["name"], "type": "choice", "probabilities": [
+            {"value": "contradicao", "probability": 0.64},
+            {"value": "parcial", "probability": 0.29},
+            {"value": "integral", "probability": 0.06},
+            {"value": "sem_evidencia", "probability": 0.01},
+        ]} for q in qs]
+
+    monkeypatch.setattr(ms, "decide", decide)
+    store = {"holossomatologia": {"meta": {}, "itens": [_it("Psicossoma", "a vontade atua só pelo psicossoma [T1].", ["T1"])]}}
+    reg = cf.sustentacao(store, ["holossomatologia"], {"T1": "A vontade atua através da Paragenética pelo psicossoma."}, term="Consciência")
+    assert reg["itensSemApoio"] == 1
+    assert store["holossomatologia"]["itens"] == []
+    assert store["holossomatologia"]["meta"]["sustentacao"] == "conferida"
+
+
+def test_faixa_de_duvida_recupera_afirmacao_fiel_e_rejeita_ressalva_omitida(monkeypatch):
+    """STATUS, item 70 (DECISOES, regra 26): afirmação em [0,50; 0,70) com contradição < 0,20 vai à 2ª opinião com
+    o conceito como metadado; afirmação com contradição >= 0,20 não entra na faixa."""
+    from app import evidence
+
+    stages = []
+
+    def decide(inp, qs):
+        stages.append(ms._decision_stage.get())
+        out = []
+        for q in qs:
+            if q["type"] == "choice":
+                if "ressalva" in q["instructions"]:
+                    out.append({"name": q["name"], "type": "choice", "probabilities": [
+                        {"value": "integral", "probability": 0.63}, {"value": "contradicao", "probability": 0.27},
+                        {"value": "parcial", "probability": 0.09}, {"value": "sem_evidencia", "probability": 0.01},
+                    ]})
+                else:
+                    out.append({"name": q["name"], "type": "choice", "probabilities": [
+                        {"value": "integral", "probability": 0.69}, {"value": "parcial", "probability": 0.25},
+                        {"value": "contradicao", "probability": 0.05}, {"value": "sem_evidencia", "probability": 0.01},
+                    ]})
+            else:
+                assert "Conceito estudado: «Proéxis»" in q["instructions"]
+                out.append({"name": q["name"], "type": "predicate", "probability": 0.96})
+        return out
+
+    monkeypatch.setattr(ms, "decide", decide)
+    res = evidence.check_texts(
+        [("Distingue-se como programação existencial [T1].", ["T1"]),
+         ("Afirmação que omite ressalva importante [T2].", ["T2"])],
+        {"T1": "A proéxis é a programação existencial pessoal.", "T2": "Constitui apenas um caso."},
+        subjects=["Proéxis", "Proéxis"],
+    )
+    assert res[0]["text"] and res[0]["claims"] == {"integral": 1}
+    assert res[0]["doubt"] == {"faixa": 1, "confirmadas": 1}
+    assert res[1]["text"] == "" and "doubt" not in res[1]
+    assert any(s.endswith(".duvida") for s in stages)
+
+
+def test_avaliacao_conjunta_condicionada_reune_citacoes_complementares_sem_carona(monkeypatch):
+    """STATUS, item 72: duas citações parciais complementares são avaliadas em conjunto; uma terceira com
+    sem_evidencia fica de fora do conjunto."""
+    from app import evidence
+
+    asked_joint = []
+
+    def decide(inp, qs):
+        out = []
+        for q in qs:
+            ins = q["instructions"]
+            if q["name"].startswith("j"):
+                asked_joint.append(ins)
+                out.append({"name": q["name"], "type": "choice",
+                            "probabilities": [{"value": "integral", "probability": 0.92}]})
+            elif "[T3]" in ins:
+                out.append({"name": q["name"], "type": "choice",
+                            "probabilities": [{"value": "sem_evidencia", "probability": 0.95}]})
+            else:
+                out.append({"name": q["name"], "type": "choice", "probabilities": [
+                    {"value": "parcial", "probability": 0.75}, {"value": "integral", "probability": 0.15},
+                    {"value": "contradicao", "probability": 0.05}, {"value": "sem_evidencia", "probability": 0.05},
+                ]})
+        return out
+
+    monkeypatch.setattr(ms, "decide", decide)
+    res = evidence.check_texts(
+        [("É a condição extrafísica livre do corpo humano [T1, T2, T3].", ["T1", "T2", "T3"])],
+        {"T1": "Consciex é a consciência extrafísica.", "T2": "Livre do corpo humano.", "T3": "Trecho alheio."},
+    )[0]
+    assert len(asked_joint) == 1 and "[T1]" in asked_joint[0] and "[T2]" in asked_joint[0] and "[T3]" not in asked_joint[0]
+    assert res["citations"] == ["T1", "T2"] and res["claims"] == {"integral": 1}
+
+
+def test_passage_excerpt_escolhe_janela_com_maior_cobertura_lexical():
+    """STATUS, item 73: em trecho > 1.500 caracteres com palavra longa genérica no início, o recorte preserva o fim
+    onde estão as palavras específicas da afirmação."""
+    from app.rerank import passage_excerpt
+
+    intro = "Taxologia. A partir das abordagens conscienciológicas e interassistenciais, listamos dezenas de itens. "
+    filler = "Item genérico sobre estudos diversos e observações amplas do cotidiano evolutivo. " * 22
+    target = "O Interlúdio foi criado pela assistência de consciexes derivadas do Pombal sob orientação do Serenão."
+    full = intro + filler + target
+    claim = "o Interlúdio foi criado pela assistência de consciexes derivadas do Pombal sob orientação do Serenão."
+    exc = passage_excerpt(full, claim)
+    assert "Interlúdio" in exc and "Pombal" in exc and "Serenão" in exc
