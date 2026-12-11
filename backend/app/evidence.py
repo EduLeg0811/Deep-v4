@@ -24,20 +24,15 @@ CHOICES = [
     {"value": "contradicao", "description": "O trecho entra em conflito com algo afirmado."},
     {"value": "sem_evidencia", "description": "O trecho não permite sustentar nem contradizer a afirmação."},
 ]
-SUPPORT_MIN = 0.70  # acima de 0,5: as classes somam 1, então o topo já é a única maioria, sem margem à parte
-DOUBT_MIN = 0.50
-DOUBT_MAX_CONTRADICTION = 0.20
-SECOND_OPINION_MIN = 0.80
-SECOND_OPINION_CHARS = 3000
+# O mínimo de apoio integral: a classe do topo com 0,50 ou mais (as quatro somam 1, então ela já é a maioria).
+# Calibrado em 11/12/2026 contra dois juízes de IA (um externo e o `config.REFERENCIA_MODEL`, 200 afirmações de 14 pesquisas,
+# `tools/apoio_juiz.py`): na faixa de 0,50 a 0,70, os juízes deram «integral» a 93% a 95% das afirmações.
+SUPPORT_MIN = 0.50
+JOINT_MAX_CONTRADICTION = 0.20
 JOINT_CANDIDATE_SUPPORT = 0.60
 UNCONFIRMED = frozenset({"indisponivel", "recusado"})
 JOINT_RULE = (" Quando houver várias fontes para a mesma afirmação, julgue o apoio em conjunto. "
               "Em uma comparação, verifique a atribuição a cada lado e a ligação alegada entre eles.")
-SECOND_OPINION_QUESTION = (
-    "Toda parte substantiva desta afirmação (admitindo sujeito elíptico referente ao conceito estudado e "
-    "paráfrase concisa) está diretamente sustentada pelo trecho, sem acrescentar fato externo, sem inverter "
-    "relação e sem omitir ressalva que mude o sentido (como 'apenas', 'talvez', 'nem sempre')?"
-)
 
 
 def publication_state(checks: list[dict[str, Any]], *, failed: bool = False) -> str:
@@ -57,7 +52,9 @@ def classify_support(probabilities: dict[str, float], minimum: float = SUPPORT_M
     if not probabilities:
         return "indisponivel"
     label = max(probabilities, key=probabilities.get)
-    return label if probabilities[label] >= minimum else "incerto"
+    top = probabilities[label]
+    tie = sum(1 for v in probabilities.values() if v == top) > 1
+    return label if top >= minimum and not tie else "incerto"
 
 
 def _distribution(answer: dict[str, Any]) -> dict[str, float]:
@@ -76,25 +73,18 @@ def _status(answer: dict[str, Any]) -> str:
 def _is_joint_candidate(dist: dict[str, float]) -> bool:
     """Trecho com apoio positivo parcial/limítrofe e sem contradição: pode compor apoio conjunto sem dar carona a ruído."""
     return (dist.get("integral", 0.0) + dist.get("parcial", 0.0) >= JOINT_CANDIDATE_SUPPORT
-            and dist.get("contradicao", 0.0) < DOUBT_MAX_CONTRADICTION)
-
-
-def _in_doubt_band(dist: dict[str, float]) -> bool:
-    """Faixa de dúvida real sobre apoio integral (DECISOES, regra 26): exclui contradição e reprovação clara."""
-    p_int = dist.get("integral", 0.0)
-    return DOUBT_MIN <= p_int < SUPPORT_MIN and dist.get("contradicao", 0.0) < DOUBT_MAX_CONTRADICTION
+            and dist.get("contradicao", 0.0) < JOINT_MAX_CONTRADICTION)
 
 
 def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
                 implicit: bool = False, inference: bool = False, joint: bool = False, whole: bool = False,
-                prompts: list[str] | None = None, subjects: list[str] | None = None,
+                prompts: list[str] | None = None,
                 stage: str = "conferencia.sustentacao") -> list[dict[str, Any]]:
     """Cada frase ou segmento recebe apoio próprio. Recusa, incerteza e falha ficam separadas."""
     questions: dict[tuple[str, tuple[str, ...], str], dict[str, Any]] = {}
     segments = []
     for index, (text, citations) in enumerate(inputs):
         prompt = prompts[index] if prompts else ""
-        subject = (subjects[index] or "").strip() if subjects and index < len(subjects) else ""
         parts = []
         for fragment in ([text.strip()] if whole else split_claims(text)):
             _, explicit, _ = verify(fragment, set(citations))
@@ -106,7 +96,7 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
                 groups = [tuple(refs)] if len(refs) >= (2 if inference else 1) else []
             else:
                 groups = [(cid,) for cid in refs]
-            parts.append((fragment, claim, groups, prompt, subject))
+            parts.append((fragment, claim, groups, prompt))
             for group in groups:
                 if all(texts.get(cid) for cid in group) and (claim, group, prompt) not in questions:
                     source = "\n".join(f"[{cid}] «{passage_excerpt(texts[cid], claim)}»" for cid in group)
@@ -145,7 +135,7 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
     joint_groups: dict[tuple[int, int], tuple[str, ...]] = {}
     if not joint and not inference and answers:
         for seg_idx, parts in enumerate(segments):
-            for part_idx, (_fragment, claim, groups, prompt, _subject) in enumerate(parts):
+            for part_idx, (_fragment, claim, groups, prompt) in enumerate(parts):
                 if len(groups) < 2:
                     continue
                 statuses = []
@@ -180,62 +170,6 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
             ms.check_cancelled()
             log.warning("Conferência conjunta de afirmações indisponível", exc_info=True)
 
-    # Segunda opinião na faixa de dúvida (DECISOES, regra 26; STATUS, item 70): apenas afirmações com
-    # DOUBT_MIN <= P(integral) < SUPPORT_MIN e P(contradicao) < DOUBT_MAX_CONTRADICTION.
-    doubt_questions: dict[tuple[str, tuple[str, ...], str, str], dict[str, Any]] = {}
-    doubt_refs: dict[tuple[int, int], list[tuple[str, ...]]] = {}
-
-    def ask_doubt(claim: str, group: tuple[str, ...], prompt: str, subject: str) -> None:
-        key = (claim, group, prompt, subject)
-        if key in doubt_questions:
-            return
-        source = "\n".join(f"[{cid}] «{passage_excerpt(texts[cid], claim, limit=SECOND_OPINION_CHARS)}»"
-                           for cid in group)
-        prefix = f"Conceito estudado: «{subject}»\n" if subject else ""
-        pline = f"Pergunta da pesquisa: «{prompt}»\n" if prompt else ""
-        doubt_questions[key] = {
-            "type": "predicate", "name": f"d{len(doubt_questions)}",
-            "instructions": f"{prefix}{pline}Afirmação: «{claim}»\nTrecho: {source}\n{SECOND_OPINION_QUESTION}",
-        }
-
-    if answers:
-        for seg_idx, parts in enumerate(segments):
-            for part_idx, (_fragment, claim, groups, prompt, subject) in enumerate(parts):
-                comp = joint_groups.get((seg_idx, part_idx))
-                if comp is not None:
-                    j_ans = joint_answers.get(joint_questions[(claim, comp, prompt)]["name"], {})
-                    j_st = _status(j_ans)
-                    if j_st == "integral" or j_st == "contradicao":
-                        continue
-                    if _in_doubt_band(_distribution(j_ans)):
-                        doubt_refs[(seg_idx, part_idx)] = [comp]
-                        ask_doubt(claim, comp, prompt, subject)
-                    continue
-                statuses = []
-                dists = {}
-                for group in groups:
-                    q = questions.get((claim, group, prompt))
-                    ans = answers.get(q["name"], {}) if q else {}
-                    statuses.append(_status(ans) if q else "indisponivel")
-                    dists[group] = _distribution(ans)
-                if "integral" in statuses or "contradicao" in statuses:
-                    continue
-                candidates = [group for group in groups if _in_doubt_band(dists[group]) and all(texts.get(cid) for cid in group)]
-                if candidates:
-                    doubt_refs[(seg_idx, part_idx)] = candidates
-                    for group in candidates:
-                        ask_doubt(claim, group, prompt, subject)
-    doubt_answers: dict[str, dict[str, Any]] = {}
-    if doubt_questions:
-        doubt_rules = rules + (JOINT_RULE if not joint and any(len(k[1]) > 1 for k in doubt_questions) else "")
-        try:
-            with ms.decision_stage(f"{stage}.duvida"):
-                doubt_answers = {a["name"]: a for a in ms.decide(doubt_rules, list(doubt_questions.values()))
-                                 if isinstance(a, dict) and a.get("name")}
-        except ms.SERVICE_ERRORS:
-            ms.check_cancelled()
-            log.warning("Segunda opinião da conferência indisponível", exc_info=True)
-
     results = []
     audit = config.DECISION_AUDIT
     for seg_idx, parts in enumerate(segments):
@@ -243,9 +177,8 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
         cited: list[str] = []
         counts: Counter[str] = Counter()
         checked_pairs: Counter[str] = Counter()
-        doubt_in_band = doubt_confirmed = 0
         sample = []
-        for part_idx, (fragment, claim, groups, prompt, subject) in enumerate(parts):
+        for part_idx, (fragment, claim, groups, prompt) in enumerate(parts):
             verdicts = {group: _status(answers.get(questions[(claim, group, prompt)]["name"], {}))
                         if (claim, group, prompt) in questions else "indisponivel" for group in groups}
             comp = joint_groups.get((seg_idx, part_idx))
@@ -253,14 +186,6 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
                 j_q = joint_questions[(claim, comp, prompt)]
                 j_status = _status(joint_answers.get(j_q["name"], {}))
                 verdicts[comp] = j_status
-            for group in doubt_refs.get((seg_idx, part_idx)) or []:
-                doubt_in_band += 1
-                dq = doubt_questions[(claim, group, prompt, subject)]
-                da = doubt_answers.get(dq["name"], {})
-                p_ok = da.get("probability") if da.get("type") == "predicate" else None
-                if isinstance(p_ok, (int, float)) and p_ok >= SECOND_OPINION_MIN:
-                    verdicts[group] = "integral"
-                    doubt_confirmed += 1
             checked_pairs.update(verdicts.values())
             if audit:
                 for group in groups:
@@ -282,6 +207,5 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
                 counts[status] += 1
         results.append({"text": " ".join(kept), "citations": list(dict.fromkeys(cited)),
                         "claims": dict(counts), "pairs": dict(checked_pairs),
-                        **({"doubt": {"faixa": doubt_in_band, "confirmadas": doubt_confirmed}} if doubt_in_band else {}),
                         **({"sample": sample} if audit else {})})
     return results

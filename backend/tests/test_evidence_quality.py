@@ -43,9 +43,9 @@ def test_unidade_integral_nao_publica_fragmento_semi_verificado(monkeypatch):
 
 
 def test_o_minimo_de_apoio_dispensa_margem():
-    """As quatro classes somam 1: com o mínimo acima de 0,5, a classe do topo é a única maioria e nenhuma outra
-    chega perto dela. Por isso `classify_support` não tem margem entre o topo e a segunda classe."""
-    assert evidence.SUPPORT_MIN > 0.5
-    assert evidence.classify_support({"integral": 0.70, "parcial": 0.30}) == "integral"
-    assert evidence.classify_support({"integral": 0.69, "parcial": 0.31}) == "incerto"
+    """As quatro classes somam 1: com o mínimo em 0,50, a classe do topo é a maioria e só o empate exato a iguala.
+    Por isso `classify_support` não tem margem entre o topo e a segunda classe, só a regra do empate."""
+    assert evidence.SUPPORT_MIN == 0.50
+    assert evidence.classify_support({"integral": 0.50, "parcial": 0.30, "sem_evidencia": 0.20}) == "integral"
+    assert evidence.classify_support({"integral": 0.49, "parcial": 0.31, "sem_evidencia": 0.20}) == "incerto"
     assert evidence.classify_support({}) == "indisponivel"

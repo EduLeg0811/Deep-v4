@@ -311,7 +311,7 @@ def start(run: "EtapaRun", term: str, chosen: list[funnel.Entry], ids: list[str]
         published = deepcopy(blocks)
         definition = published.get("definologia") or {}
         if definition.get("itens") or definition.get("sintese"):
-            sustentacao({"definologia": definition}, ["definologia"], texts, term=term)
+            sustentacao({"definologia": definition}, ["definologia"], texts)
         _publica(run, term, published)
         if not st.get("earlyCore", True):
             return

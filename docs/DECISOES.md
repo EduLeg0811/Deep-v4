@@ -173,14 +173,14 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     *Por quê:* decisão do dono, 08/12/2026 (pergunta aberta da auditoria de 06/12).
     *Guardião:* `test_ratchet_versoes.py` (as marcas de versão em comentário só podem cair).
 
-26. **Faixa de dúvida na conferência de sustentação (decisão do dono, 09/12/2026).** A 1ª passada da conferência
-    (`evidence.check_texts`, `choice` de 4 classes com `SUPPORT_MIN = 0,70`, sem margem à parte: as classes somam 1 e o topo acima de 0,5 já é a única maioria) permanece
-    intacta como portão primário. Somente afirmações cuja 1ª passada cair na faixa de dúvida (`0,50 ≤ P(integral) < 0,70`
-    e `P(contradicao) < 0,20`) vão a uma 2ª opinião (`predicate` estrito com corte `0,80`), informando o conceito
-    estudado como metadado contextual (sem alterar o texto da afirmação) e entregando o trecho sem recorte curto.
-    Veredito `"incerto"` após a conferência nunca equivale a falha operacional (`"indisponivel"`): apenas erro de
-    serviço ou recusa da API marcam apoio indisponível e conferência incompleta.
-    *Por quê:* a nota da Decisions oscila perto do corte com a forma da frase (sujeito elíptico, minúscula inicial),
-    enquanto misturar `"incerto"` com `"indisponivel"` publicava afirmações sem apoio e gerava falsos avisos de
-    conferência incompleta.
+26. **Apoio integral a partir de 0,50, numa só pergunta (calibrado em 11/12/2026).** A conferência
+    (`evidence.check_texts`, `choice` de 4 classes) aceita uma citação quando «integral» é a classe do topo com
+    `P(integral) ≥ 0,50` (`SUPPORT_MIN`); as classes somam 1, então o topo já é a maioria, e só o empate exato fica
+    «incerto». Não há faixa de dúvida nem segunda opinião. Veredito `"incerto"` nunca equivale a falha operacional
+    (`"indisponivel"`): só erro de serviço ou recusa da API marcam apoio indisponível e conferência incompleta.
+    *Por quê:* dois juízes de IA (um externo e o `REFERENCIA_MODEL`, 94% de concordância entre si, kappa 0,78)
+    rotularam 200 afirmações de 14 pesquisas (`benchmarks/calibracao-31/`, `tools/apoio_juiz.py`). Entre 0,50 e 0,70
+    eles deram «integral» a 93% a 95%; a segunda opinião antiga, nessa faixa, perdia 14 de 57 afirmações boas para
+    barrar 1 ou 2. Nas 1.634 afirmações, o corte em 0,50 sobe o recall de 92% para 97% com a precisão em 98%.
+    A regra anterior (corte 0,70 e segunda opinião entre 0,50 e 0,70, de 09/12/2026) fica no histórico do git.
     *Guardião:* `test_conferencia.py`, `test_editorial_replay.py`.

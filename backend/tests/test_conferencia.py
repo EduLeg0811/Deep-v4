@@ -4,6 +4,7 @@ import json
 import numpy as np
 
 from app import conferencia as cf
+from app import evidence
 from app import mainserver as ms
 
 
@@ -347,50 +348,38 @@ def test_sustentacao_nao_trata_incerto_como_indisponivel(monkeypatch):
 
     monkeypatch.setattr(ms, "decide", decide)
     store = {"holossomatologia": {"meta": {}, "itens": [_it("Psicossoma", "a vontade atua só pelo psicossoma [T1].", ["T1"])]}}
-    reg = cf.sustentacao(store, ["holossomatologia"], {"T1": "A vontade atua através da Paragenética pelo psicossoma."}, term="Consciência")
+    reg = cf.sustentacao(store, ["holossomatologia"], {"T1": "A vontade atua através da Paragenética pelo psicossoma."})
     assert reg["itensSemApoio"] == 1
     assert store["holossomatologia"]["itens"] == []
     assert store["holossomatologia"]["meta"]["sustentacao"] == "conferida"
 
 
-def test_faixa_de_duvida_recupera_afirmacao_fiel_e_rejeita_ressalva_omitida(monkeypatch):
-    """STATUS, item 70 (DECISOES, regra 26): afirmação em [0,50; 0,70) com contradição < 0,20 vai à 2ª opinião com
-    o conceito como metadado; afirmação com contradição >= 0,20 não entra na faixa."""
-    from app import evidence
-
+def test_apoio_integral_a_partir_de_meio_numa_so_pergunta(monkeypatch):
+    """O mínimo calibrado por juízes (STATUS, item 31) aceita 0,50 de apoio integral, mesmo com contradição
+    residual, e recusa abaixo dele, sem segunda pergunta à Decisions."""
     stages = []
 
     def decide(inp, qs):
         stages.append(ms._decision_stage.get())
-        out = []
-        for q in qs:
-            if q["type"] == "choice":
-                if "ressalva" in q["instructions"]:
-                    out.append({"name": q["name"], "type": "choice", "probabilities": [
-                        {"value": "integral", "probability": 0.63}, {"value": "contradicao", "probability": 0.27},
-                        {"value": "parcial", "probability": 0.09}, {"value": "sem_evidencia", "probability": 0.01},
-                    ]})
-                else:
-                    out.append({"name": q["name"], "type": "choice", "probabilities": [
-                        {"value": "integral", "probability": 0.69}, {"value": "parcial", "probability": 0.25},
-                        {"value": "contradicao", "probability": 0.05}, {"value": "sem_evidencia", "probability": 0.01},
-                    ]})
-            else:
-                assert "Conceito estudado: «Proéxis»" in q["instructions"]
-                out.append({"name": q["name"], "type": "predicate", "probability": 0.96})
-        return out
+        return [{"name": q["name"], "type": "choice", "probabilities": [
+            {"value": "integral", "probability": 0.63 if "fiel" in q["instructions"] else 0.45},
+            {"value": "contradicao", "probability": 0.27},
+            {"value": "parcial", "probability": 0.10 if "fiel" in q["instructions"] else 0.28},
+        ]} for q in qs]
 
     monkeypatch.setattr(ms, "decide", decide)
     res = evidence.check_texts(
-        [("Distingue-se como programação existencial [T1].", ["T1"]),
-         ("Afirmação que omite ressalva importante [T2].", ["T2"])],
+        [("Afirmação fiel ao trecho [T1].", ["T1"]), ("Afirmação que omite ressalva [T2].", ["T2"])],
         {"T1": "A proéxis é a programação existencial pessoal.", "T2": "Constitui apenas um caso."},
-        subjects=["Proéxis", "Proéxis"],
     )
     assert res[0]["text"] and res[0]["claims"] == {"integral": 1}
-    assert res[0]["doubt"] == {"faixa": 1, "confirmadas": 1}
-    assert res[1]["text"] == "" and "doubt" not in res[1]
-    assert any(s.endswith(".duvida") for s in stages)
+    assert res[1]["text"] == "" and res[1]["claims"] == {"incerto": 1}
+    assert len(stages) == 1
+
+
+def test_empate_no_topo_fica_incerto():
+    assert evidence.classify_support({"integral": 0.50, "parcial": 0.50}) == "incerto"
+    assert evidence.classify_support({"integral": 0.50, "parcial": 0.30, "contradicao": 0.20}) == "integral"
 
 
 def test_avaliacao_conjunta_condicionada_reune_citacoes_complementares_sem_carona(monkeypatch):
@@ -501,7 +490,7 @@ def test_sustentacao_descarta_frase_anaforica_orfa_apos_corte_parcial(monkeypatc
     store = {"terapeuticologia": {"meta": {}, "itens": [
         _it("Desvios", "o desvio ocorre sem base [T1]. Esse quadro é apontado como razão da Reurbex [T2].", ["T1", "T2"]),
     ]}}
-    reg = cf.sustentacao(store, ["terapeuticologia"], {"T1": "outro assunto", "T2": "razão da Reurbex"}, term="Reurbex")
+    reg = cf.sustentacao(store, ["terapeuticologia"], {"T1": "outro assunto", "T2": "razão da Reurbex"})
     assert reg["itensSemApoio"] == 1
     assert store["terapeuticologia"]["itens"] == []
 

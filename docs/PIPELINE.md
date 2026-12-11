@@ -137,8 +137,8 @@ Analogias, Descritores, Casuística, Sistematização nem revisão do Orquestrad
    como externos.
 7. **Conferência dos blocos** (roda sempre que há blocos; sem Ajuste próprio desde 07/12/2026): a Decisions classifica o apoio de cada citação a cada
    afirmação (com recorte por cobertura lexical em trechos longos, avaliação conjunta condicionada quando 2+ citações
-   têm apoio parcial complementar e uma 2ª opinião estrita apenas na faixa de dúvida `0,50 ≤ P(integral) < 0,70` sem
-   contradição, regra 26 do `DECISOES.md`). Só trechos com apoio integral passam às sínteses; `"incerto"` não equivale a
+   têm apoio parcial complementar e apoio integral a partir de `P(integral) ≥ 0,50`, calibrado por juízes de IA, regra
+   26 do `DECISOES.md`). Só trechos com apoio integral passam às sínteses; `"incerto"` não equivale a
    serviço indisponível. Os repetidos entre blocos (achados por vetores do texto limpo, com uma nova tentativa se a
    chamada falha, soma vetorial para itens compostos no mesmo [T#], inclusões lexicais e, no mesmo bloco, todo par que
    cita o mesmo [T#]; a Decisions classifica equivalência ou inclusão informacional) removem o repetido (o subconjunto

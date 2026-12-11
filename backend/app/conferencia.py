@@ -129,21 +129,17 @@ def _clean_orphan_connector(original: str, checked: str) -> str:
     return cleaned or checked
 
 
-def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str], term: str = "") -> dict[str, Any]:
+def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str]) -> dict[str, Any]:
     rows = [(b, it) for b in ids for it in store[b]["itens"]]
     summaries = [(b, store[b]["sintese"]) for b in ids if store[b].get("sintese")]
     inputs = [(it["texto"], it.get("citacoes") or []) for _, it in rows]
     inputs.extend((text, verify(text, set(texts))[1]) for _, text in summaries)
-    checks = evidence.check_texts(inputs, texts, implicit=True, subjects=[term] * len(inputs) if term else None)
+    checks = evidence.check_texts(inputs, texts, implicit=True)
     claims: Counter[str] = Counter()
     pairs: Counter[str] = Counter()
-    doubt_faixa = doubt_confirmadas = 0
     for checked in checks:
         claims.update(checked["claims"])
         pairs.update(checked["pairs"])
-        if d := checked.get("doubt"):
-            doubt_faixa += d["faixa"]
-            doubt_confirmadas += d["confirmadas"]
     removed = empty = 0
     kept: dict[str, list[dict[str, Any]]] = {b: [] for b in ids}
     for (b, item), checked in zip(rows, checks):
@@ -178,7 +174,6 @@ def sustentacao(store: dict[str, Any], ids: list[str], texts: dict[str, str], te
     sample = [row for check in checks for row in check.get("sample") or []]
     return {"perguntas": sum(pairs.values()), "avaliadas": sum(n for k, n in pairs.items() if k not in ("indisponivel", "recusado")),
             "citacoesRemovidas": removed, "itensSemApoio": empty, "afirmacoes": dict(claims), "versao": 2,
-            **({"faixaDuvida": {"avaliadas": doubt_faixa, "confirmadas": doubt_confirmadas}} if doubt_faixa else {}),
             **({"amostra": sample} if sample else {})}
 
 
@@ -555,7 +550,7 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
         for key in REMOCOES:
             store[b].setdefault("meta", {}).pop(key, None)
     with ms.decision_stage("conferencia", budget=90):
-        reg["sustentacao"] = sustentacao(store, alvo, texts, term=term)
+        reg["sustentacao"] = sustentacao(store, alvo, texts)
         alvo = _conteudo(store, ids)
         eligible: list[tuple[str, str, dict[str, Any]]] = []
         reg["fronteira"] = fronteira(term, store, alvo, inp, eligible=eligible)
@@ -595,7 +590,7 @@ def conferir(term: str, sense: str, store: dict[str, Any], texts: dict[str, str]
                 refeitos.append(b)
             reg["refazerCustoUsd"] = out["stats"].get("custoUsd")
             with ms.decision_stage("conferencia.refazer", budget=45):
-                reg["novaSustentacao"] = sustentacao(store, _conteudo(store, refeitos), texts, term=term)
+                reg["novaSustentacao"] = sustentacao(store, _conteudo(store, refeitos), texts)
                 eligible = []
                 reg["novaFronteira"] = fronteira(term, store, _conteudo(store, refeitos), inp, eligible=eligible)
                 reg["novosMovidos"] = mover_fronteiras(term, store, eligible, texts, ids, comp_items(st), canon_ids=canon_ids)
