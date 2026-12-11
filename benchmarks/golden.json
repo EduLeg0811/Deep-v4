@@ -1,6 +1,6 @@
 {
  "_leia": [
-  "Golden set editorial (STATUS, item 18): o que o dono julga que cada termo do banco precisa trazer.",
+  "Golden set editorial (STATUS, item 18): o que cada termo do banco precisa trazer, pelo consenso de dois juízes de IA (scripts/golden_juiz.py); o dono pode corrigir à mão ou pela folha (scripts/golden_folha.py).",
   "Cada trecho é «obra/parágrafo», como «ec/101» (a obra é o indexId; nos livros, só o número do parágrafo).",
   "naCanonica: trechos que a base canônica tem de conter. citados: trechos que os textos têm de citar como [T#].",
   "Marque «anotado»: true quando o termo estiver pronto; termos não anotados ficam fora da conferência.",
@@ -10,88 +10,220 @@
  "tolerancia": 0,
  "termos": {
   "Paradireito": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "ec_wv/402",
+    "lo/17694",
+    "lo/17717",
+    "lo/17733"
+   ],
+   "citados": [
+    "ec_wv/402",
+    "lo/17717"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.36 na canônica e 0.40 nos citados"
   },
   "Paracérebro": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "dac/1549",
+    "dac/2932",
+    "dac/3107",
+    "lo/17172",
+    "proj/5461"
+   ],
+   "citados": [
+    "dac/3107",
+    "proj/5461"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.50 na canônica e 0.40 nos citados"
   },
   "Proéxis": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "dac/2971",
+    "ec_wv/559",
+    "ec_wv/808",
+    "ec_wv/809",
+    "proexis/7"
+   ],
+   "citados": [
+    "ec_wv/808",
+    "proexis/7"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.62 na canônica e 0.40 nos citados"
   },
   "Tenepes": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "dac/103",
+    "dac/2746",
+    "dac/4588",
+    "dac/4601",
+    "dac/498",
+    "tnp/15"
+   ],
+   "citados": [
+    "dac/2746",
+    "dac/4601",
+    "tnp/15"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.75 na canônica e 1.00 nos citados"
   },
   "Cosmoética": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "700exp/3314",
+    "dac/1719",
+    "ec_wv/234",
+    "hsp/1563",
+    "lo/6458"
+   ],
+   "citados": [
+    "700exp/3314",
+    "dac/1719",
+    "hsp/1563"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.71 na canônica e 0.75 nos citados"
   },
   "Autopesquisa": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "dac/905",
+    "ec/5953",
+    "ec_wv/186",
+    "lo/2325",
+    "lo/3090"
+   ],
+   "citados": [
+    "dac/905",
+    "ec/5953"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.50 na canônica e 0.67 nos citados"
   },
   "Holomemória": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "200teat/947",
+    "dac/1094",
+    "dac/1219",
+    "lo/15552",
+    "lo/18267"
+   ],
+   "citados": [
+    "200teat/947",
+    "dac/1094",
+    "lo/15552"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.50 na canônica e 0.75 nos citados"
   },
   "Consciência": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "dac/1102",
+    "dac/1656",
+    "dac/502",
+    "hsp/4640"
+   ],
+   "citados": [
+    "dac/1656",
+    "hsp/4640"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.40 na canônica e 0.40 nos citados"
   },
   "Encapsulamento energético": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "dac/2407",
+    "ec_wv/1116",
+    "lo/2016",
+    "lo/2017",
+    "lo/8595"
+   ],
+   "citados": [
+    "dac/2407",
+    "ec_wv/1116"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.56 na canônica e 0.50 nos citados"
   },
   "Personalidade antigargalo": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "dac/412",
+    "lo/1106",
+    "lo/1108",
+    "lo/1110",
+    "lo/1111",
+    "lo/1112"
+   ],
+   "citados": [
+    "lo/1106",
+    "lo/1110"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.86 na canônica e 0.50 nos citados"
   },
   "Recin e Reurbex": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "dac/3228",
+    "dac/4350",
+    "ec_wv/1402",
+    "ec_wv/verbete",
+    "hsr/2187"
+   ],
+   "citados": [
+    "ec_wv/1402",
+    "ec_wv/verbete",
+    "hsr/2187"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.56 na canônica e 0.75 nos citados"
   },
   "Comunex de Paraprocedência": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "dac/4026",
+    "lo/17883",
+    "lo/17958",
+    "lo/5443"
+   ],
+   "citados": [
+    "dac/4026",
+    "lo/5443"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.67 na canônica e 0.67 nos citados"
   },
   "Paradireito e Cosmoética": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "dac/1719",
+    "dac/3648",
+    "ec_wv/402",
+    "hsp/1563",
+    "lo/17693",
+    "lo/17717"
+   ],
+   "citados": [
+    "dac/3648",
+    "ec_wv/402",
+    "hsp/1563",
+    "lo/17717"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.60 na canônica e 1.00 nos citados"
   },
   "Proéxis e Tenepes": {
-   "anotado": false,
-   "naCanonica": [],
-   "citados": [],
-   "nota": ""
+   "anotado": true,
+   "naCanonica": [
+    "dac/103",
+    "dac/4588",
+    "dac/4601",
+    "tnp/15"
+   ],
+   "citados": [
+    "dac/4588",
+    "dac/4601",
+    "tnp/15"
+   ],
+   "nota": "consenso de dois juízes de IA (gemini e sol), 11/12/2026; Jaccard 0.44 na canônica e 0.60 nos citados"
   }
  }
 }

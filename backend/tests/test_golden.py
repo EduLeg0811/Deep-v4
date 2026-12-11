@@ -82,3 +82,20 @@ def test_a_folha_de_anotacao_vira_o_golden_set():
     assert golden["termos"]["Tenepes"] == GOLDEN["termos"]["Tenepes"]
     with pytest.raises(SystemExit):
         golden_folha.aplicar(golden, {"Inexistente": marcadas["Proéxis"]})
+
+
+def test_o_consenso_dos_juizes_grava_so_o_que_os_dois_marcaram():
+    import golden_juiz
+
+    chave = {"G1": {"termo": "Proéxis", "chave": "ec/1", "origem": "canonica"},
+             "G2": {"termo": "Proéxis", "chave": "dac/2", "origem": "lexica"},
+             "G3": {"termo": "Proéxis", "chave": "lo/3", "origem": "ambas"}}
+    a = {"G1": {"essencial": True, "citar": True}, "G2": {"essencial": True, "citar": False},
+         "G3": {"essencial": False, "citar": False}}
+    b = {"G1": {"essencial": True, "citar": True}, "G2": {"essencial": False, "citar": False},
+         "G3": {"essencial": False, "citar": False}}
+    feito = golden_juiz.consenso(chave, a, b)["Proéxis"]
+    assert feito["naCanonica"] == ["ec/1"] and feito["citados"] == ["ec/1"]
+    assert feito["jaccard_essencial"] == 0.5 and feito["jaccard_citar"] == 1.0
+    assert golden_juiz.kappa(chave, a, a, "essencial") == 1.0
+    assert [golden_juiz._sim(v) for v in ("Sim", "não", "x", "talvez")] == [True, False, True, None]
