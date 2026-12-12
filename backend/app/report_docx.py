@@ -49,7 +49,7 @@ def caderno_megacons(snapshot: dict[str, Any]) -> bool:
 
 def initial_plan(snapshot: dict[str, Any], items: list[dict[str, Any]]) -> list[str]:
     if (snapshot.get("settings") or {}).get("researchMode") == "corpus":
-        return [it["id"] for it in items if it["tab"] in ("lexica", "semantica", "verbetes", "pensatas")]
+        return [it["id"] for it in items if it["tab"] in ("lexica", "hibrida", "semantica", "verbetes", "pensatas")]
     return default_plan(items)
 
 

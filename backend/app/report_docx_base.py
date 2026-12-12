@@ -41,7 +41,7 @@ GROUP_COLORS = {
 }
 TAB_LABELS = {
     "geral": "Visão geral", "compreensao": "Compreensão", "interrelacoes": "Interrelações", "terminologia": "Terminologia",
-    "neo": "Neologia", "lexica": "Busca léxica", "expandida": "Léxica expandida",
+    "neo": "Neologia", "lexica": "Busca léxica", "expandida": "Léxica expandida", "hibrida": "Base híbrida",
     "semantica": "Busca semântica", "citados": "Trechos citados", "verbetes": "Verbetes", "pensatas": "Pensatas",
     "formas": "Formas", "grafo": "Grafos", "relatorio": "Relatório", "base": "Canônica",
     "blocos": "Compreensão",
@@ -49,13 +49,13 @@ TAB_LABELS = {
 # título (Heading 1) do bloco de cada aba no .docx; na léxica (e na léxica expandida), o bloco é a obra
 BLOCK_TITLES = {
     "geral": "Visão Geral", "compreensao": "Compreensão", "interrelacoes": "Interrelações", "terminologia": "Terminologia",
-    "neo": "Neologia", "expandida": "Léxica Expandida", "semantica": "Busca Semântica",
+    "neo": "Neologia", "expandida": "Léxica Expandida", "semantica": "Busca Semântica", "hibrida": "Base Híbrida",
     "citados": "Trechos Citados", "verbetes": "Verbetes Sugeridos", "pensatas": "Pensatas Selecionadas",
     "formas": "Formas", "grafo": "Grafo Relacional", "relatorio": "Relatório da Pesquisa", "base": "Canônica",
     "blocos": "Compreensão",
 }
 # blocos de uma seção só: o conteúdo vem logo abaixo do Heading 1, sem Heading 2
-SOLO_TABS = {"lexica", "expandida", "semantica", "citados", "verbetes", "pensatas", "grafo", "relatorio", "base"}
+SOLO_TABS = {"lexica", "expandida", "semantica", "hibrida", "citados", "verbetes", "pensatas", "grafo", "relatorio", "base"}
 # os cards de seção que leem a base temática fora da Terminologia: a Sinonimologia (Neologia) e as Especialidades
 # (Interrelações), pela aba do registro (os Termos Associados, que leem a canônica, têm lugar próprio)
 NEO_MODULES = tuple(k for k in MODULOS if CARDS[k].aba == "neo" and CARDS[k].le == "tematica")

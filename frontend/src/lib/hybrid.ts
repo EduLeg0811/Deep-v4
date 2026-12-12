@@ -9,6 +9,9 @@ import type { LexicalItem, LexicalSource, Meta, SemanticItem } from "./types";
 /** A constante da fusão: o valor de costume, que não deixa o 1.º de uma lista valer muito mais que o 5.º. */
 const RRF_K = 60;
 
+/** Até quantos parágrafos léxicos, somadas as obras, a aba Híbrida carrega: os de baixo quase nada somam na fusão. */
+export const HYBRID_LEX_MAX = 500;
+
 export interface HybridItem {
   /** A chave do trecho no painel lateral: a mesma da aba de origem (`lexKey` ou `semKey`). */
   key: string;

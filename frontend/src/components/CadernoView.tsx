@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, Blocks, BookA, Brain, Check, Download, ExternalLink, Feather, FileText, FileUp, Languages, Layers, Library, Lightbulb, Loader2,
+  ArrowDown, ArrowUp, Blocks, BookA, Brain, Check, Download, ExternalLink, Feather, FileText, FileUp, GitMerge, Languages, Layers, Library, Lightbulb, Loader2,
   Lock, Network, Orbit, PieChart, Quote, RotateCcw, Search, SearchCode, Share2, Telescope, type LucideIcon
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -14,12 +14,12 @@ import { cx, ToneCard } from "./ui";
 // as cores e os ícones das abas do app
 const TAB_TONES: Record<string, Tone> = {
   geral: "clay", compreensao: "lav", interrelacoes: "amber", terminologia: "sage", neo: "olive",
-  lexica: "sky", expandida: "sky", semantica: "teal", citados: "sky", verbetes: "amber", pensatas: "rose",
+  lexica: "sky", expandida: "sky", hibrida: "olive", semantica: "teal", citados: "sky", verbetes: "amber", pensatas: "rose",
   formas: "indigo", grafo: "plum", relatorio: "teal", base: "olive", blocos: "lav",
 };
 const TAB_ICONS: Record<string, LucideIcon> = {
   geral: Telescope, compreensao: Brain, interrelacoes: Share2, terminologia: Languages, neo: Feather,
-  lexica: Search, expandida: SearchCode, semantica: Network, citados: Quote, verbetes: Library,
+  lexica: Search, expandida: SearchCode, hibrida: GitMerge, semantica: Network, citados: Quote, verbetes: Library,
   pensatas: Lightbulb, formas: BookA, grafo: Orbit, relatorio: PieChart, base: Layers, blocos: Blocks,
 };
 
@@ -72,7 +72,7 @@ const MEGACONS_QTY: Record<string, string> = {
   "lex:lo": "Megacons: só se não houver Pensatas selecionadas",
 };
 const megaconsRow = (r: CadernoItem, corpus: boolean) =>
-  (corpus ? r.id === "semantica" : r.tab === "geral" && r.id !== "sumario")
+  (corpus ? r.id === "semantica" || r.id === "hibrida" : r.tab === "geral" && r.id !== "sumario")
   || r.tab === "lexica" || r.id === "verbetes" || r.id === "pensatas";
 
 /** Aba Caderno: quais seções entram no .docx e em que ordem, e o template do Word. `megacons`: cliques no botão

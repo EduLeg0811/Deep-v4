@@ -10,6 +10,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
+from . import hibrida
 from .neology import def_chronology, split_etymology
 from .prompts_cards import MODULE_ORDER
 from .prompts_multi import blocos_markdown
@@ -396,6 +397,10 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
         shown, stored = len(s.get("items") or []), len(s.get("items") or []) + len(s.get("more") or [])
         add(f"lexexp:{s['indexId']}", s["label"], "expandida", f"{s.get('total', shown)} parágrafos expandidos",
             (shown, stored, stored))
+    if hibrida.applies(snapshot):
+        n = len(hibrida.fuse(res))
+        add("hibrida", "Base Híbrida", "hibrida", f"{n} trechos da léxica e da semântica, sem repetição",
+            (min(n, 30), n, n))
     sem = res.get("semantic") or {}
     if sem.get("items"):
         n = len(sem["items"]) + len(sem.get("more") or [])

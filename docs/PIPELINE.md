@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 12/12/2026, versão 1.7.046 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 12/12/2026, versão 1.7.047 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -306,5 +306,5 @@ Entraram depois da 1.7.000. O status de cada uma foi decidido pelo dono em 06/12
 | Modo BOT (Mini-Funil, ontologia, conversa) | `app/bot/`, frontend `components/bot/` | não (`DEEPRESEARCH_BOT_ENABLED=1` liga) | ferramenta à parte (ADR 0006); a base dela é a base da conversa |
 | Catálogo Global TEC (técnicas das pesquisas concluídas) | `app/tec/`, `components/tec/`, rotas `/api/tec` | não (`DEEPRESEARCH_TEC_ENABLED=1` liga) | produto à parte, opcional (ADR 0007) |
 | Taxonomia (grupos taxonômicos da canônica) | `taxonomia.py`, aba «Taxonomia» | não (aba opcional) | núcleo: substitui o bloco Taxologia (ADR 0008) |
-| Busca Corpus (consulta livre) | `routes_corpus.py`; o refinamento refaz a léxica e/ou a semântica por `ResearchRun.rebuscar`, com o cache dos Ajustes e o cancelamento; a semântica se refaz também quando a léxica muda ou o tipo troca entre híbrida e só semântica; na tela, os parâmetros do card só valem ao clicar «Refazer a Busca»; na busca híbrida, a aba «Híbrida» (aberta primeiro) junta a léxica e a semântica numa lista só, sem repetição, pela fusão por posição (`frontend/src/lib/hybrid.ts`, RRF com k = 60) | sim | aceita: quarto modo da ADR 0001 (emenda de 06/12) |
+| Busca Corpus (consulta livre) | `routes_corpus.py`; o refinamento refaz a léxica e/ou a semântica por `ResearchRun.rebuscar`, com o cache dos Ajustes e o cancelamento; a semântica se refaz também quando a léxica muda ou o tipo troca entre híbrida e só semântica; na tela, os parâmetros do card só valem ao clicar «Refazer a Busca»; na busca híbrida, a aba «Híbrida» (aberta primeiro) junta a léxica e a semântica numa lista só, sem repetição, pela fusão por posição (`frontend/src/lib/hybrid.ts`, RRF com k = 60), e pede à léxica os parágrafos que faltam (até 500); o caderno tem a seção «Base Híbrida», a mesma fusão sobre os trechos guardados (`hibrida.py`) | sim | aceita: quarto modo da ADR 0001 (emenda de 06/12) |
 | Motor unificado da Porteira (termo raro, vetor da consulta) | `rare.py`, `semantic_query.py` | sim | aceito: leitura da língua (emenda de 06/12 à ADR 0001) |

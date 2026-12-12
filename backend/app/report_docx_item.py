@@ -25,6 +25,7 @@ from .report_docx_renders import (
     render_neo,
     render_pair_verbetes,
     render_panorama,
+    render_hybrid,
     render_semantic,
     render_source,
     render_thesaurus,
@@ -149,6 +150,8 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
         render_source(rep, c["also_sources"][sid[7:]], c["lexexp_items"][sid[7:]])
     elif sid == "semantica":
         render_semantic(rep, res, counts[sid])
+    elif sid == "hibrida":
+        render_hybrid(rep, res, counts[sid])
     elif sid == "citados":
         render_cited(rep, res)
     elif sid == "base":

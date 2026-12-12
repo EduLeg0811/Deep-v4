@@ -202,6 +202,32 @@ def render_semantic(rep: Report, res: dict[str, Any], n: int | None) -> None:
         rep.blank()
 
 
+def render_hybrid(rep: Report, res: dict[str, Any], n: int | None) -> None:
+    """A base híbrida (`hibrida.fuse`): os trechos guardados das duas buscas, sem repetição, pela fusão por posição."""
+    from .hibrida import fuse
+
+    p = rep.par()
+    rep.run(p, "Os trechos da busca léxica e da semântica numa lista só, sem repetição. As notas das duas buscas não se "
+               "comparam; a ordem vem da posição de cada trecho em cada lista (fusão por posição), e o trecho achado "
+               "pelas duas sobe.", italic=True, size=SMALL, color=GRAY)
+    rep.blank()
+    for i, it in enumerate(fuse(res)[:n] if n else fuse(res), start=1):
+        p = rep.par()
+        rep.run(p, f"{i:02d}. ", bold=True, color=BLUE)
+        rep.md_runs(p, it["text"].split(" | ")[0])
+        for extra in it["text"].split(" | ")[1:]:
+            q = rep.par()
+            q.paragraph_format.left_indent = Pt(14)
+            rep.md_runs(q, extra, size=SMALL)
+        origin = ["léxica e semântica" if "lexPos" in it and "semPos" in it
+                  else f"léxica · {it['form']}" if it["origin"] == "lexica" and it.get("form")
+                  else "léxica" if it["origin"] == "lexica" else "semântica"]
+        if it.get("similarity") is not None:
+            origin.append(f"Similaridade {it['similarity']:.3f}")
+        rep.meta_line(meta_parts(it["source"], it.get("title") or "", it.get("meta") or [], origin))
+        rep.blank()
+
+
 def render_cited(rep: Report, res: dict[str, Any]) -> None:
     p = rep.par()
     rep.run(p, "Parágrafos do corpus que sustentam as afirmações das seções geradas pela IA, na numeração "

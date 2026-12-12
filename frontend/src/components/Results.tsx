@@ -3,7 +3,7 @@ import { CitationsProvider } from "../lib/citations";
 import { registerFormDisplay } from "../lib/forms";
 import { NO_SOURCES } from "../lib/config";
 import { BookA, Cog, Compass, Eye, Feather, FolderTree, NotebookPen, RotateCcw, SearchCode, SlidersHorizontal, PieChart, Brain, GitMerge, Hammer, Languages, Layers, LayoutGrid, Lightbulb, Library, Map as MapIcon, Network, Orbit, Scale, Search, Share2, Split, Telescope, UserRound } from "lucide-react";
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { fold } from "../lib/text";
 import { MODULE_TONES, toneVars } from "../lib/tones";
 import { useMultiSelection } from "../lib/useMultiSelection";
@@ -37,7 +37,7 @@ import { FocusCard } from "./results/FocusCard";
 import { commonTerms, PairLinks } from "./results/PairLinks";
 import { semCitations, SemanticList } from "./results/semantic";
 import { HybridList } from "./results/hybrid";
-import { fuseHybrid, hybridBySource } from "../lib/hybrid";
+import { fuseHybrid, HYBRID_LEX_MAX, hybridBySource } from "../lib/hybrid";
 import { GlossaryDefinitionCard, LiteralPill, RelationDefinitionCard, unlabeled } from "./results/Definologia";
 import { InlineCorpus } from "../lib/text";
 import { ResultsHeader } from "./results/Header";
@@ -387,8 +387,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     }
     return map;
   }, [lexItems, lexSources, extraBySource]);
-  const loadMoreLexical = useCallback(async (src: LexicalSource) => {
-    if (!corpus || loadingMoreBySource[src.indexId]) return;
+  const loadMoreLexical = useCallback(async (src: LexicalSource): Promise<boolean> => {
+    if (!corpus || loadingMoreBySource[src.indexId]) return false;
     const currentExtra = extraBySource[src.indexId] ?? [];
     const loadedItems = [...src.items, ...(src.more ?? []), ...currentExtra];
     const excludeRows = loadedItems.map((it) => it.row).filter((n): n is number => typeof n === "number");
@@ -419,13 +419,31 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
           exhausted: { ...baseState.exhausted, [src.indexId]: !res.hasMore || added.length === 0 },
         };
       });
+      return true;
     } catch {
       setExtraLex((cur) => {
         const baseState = cur.rid === research.id ? cur : { rid: research.id, bySource: {}, loading: {}, exhausted: {} };
         return { ...baseState, loading: { ...baseState.loading, [src.indexId]: false } };
       });
+      return false;
     }
   }, [corpus, extraBySource, loadingMoreBySource, r.lexical?.query, research.id, research.query, research.settings.lexicalPerSource, research.settings.ordering, research.term]);
+  // a aba Híbrida pede à léxica os parágrafos que faltam, uma obra por vez, até HYBRID_LEX_MAX no todo
+  const hybridLexTotal = lexSources.reduce((n, s) => n + s.total, 0);
+  const hybridLexLoaded = lexSources.reduce((n, s) => n + s.items.length + (s.more?.length ?? 0) + (extraBySource[s.indexId]?.length ?? 0), 0);
+  // uma falha para a carga automática da pesquisa (o «Mostrar mais» da Léxica continua)
+  const [hybridHalt, setHybridHalt] = useState<string | null>(null);
+  useEffect(() => {
+    if (tab !== "hibrida" || !hybridOn || running || hybridHalt === research.id || hybridLexLoaded >= HYBRID_LEX_MAX) return;
+    if (lexSources.some((s) => loadingMoreBySource[s.indexId])) return;
+    const next = lexSources.find((s) => !exhaustedBySource[s.indexId]
+      && s.items.length + (s.more?.length ?? 0) + (extraBySource[s.indexId]?.length ?? 0) < s.total);
+    if (!next) return;
+    const t = window.setTimeout(() => {
+      void loadMoreLexical(next).then((ok) => { if (!ok) setHybridHalt(research.id); });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [tab, hybridOn, running, hybridHalt, research.id, hybridLexLoaded, lexSources, loadingMoreBySource, exhaustedBySource, extraBySource, loadMoreLexical]);
 
   // 1.4.224: a nota da definição (1.6.000: na Compreensão, acima dos blocos), com a nota da definição composta
   const defNote = !multi ? rAll.composto?.note : undefined;
@@ -925,8 +943,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                                   <span>
                                     {nParas(hybridItems.filter((x) => x.origin === "lexica").length)} da léxica e{" "}
                                     {hybridItems.filter((x) => x.origin === "semantica").length} trechos da semântica, numa lista só e sem
-                                    repetição. A ordem é a fusão das posições: um trecho no alto de qualquer das duas buscas sobe. A léxica
-                                    entra com os parágrafos já carregados de cada obra.
+                                    repetição. A ordem é a fusão das posições: um trecho no alto de qualquer das duas buscas sobe.
+                                    {hybridLexTotal > hybridLexLoaded && (hybridLexLoaded >= HYBRID_LEX_MAX
+                                      ? <> A léxica entra com os {HYBRID_LEX_MAX} primeiros dos {hybridLexTotal} parágrafos.</>
+                                      : hybridHalt === research.id
+                                        ? <> A léxica entra com {hybridLexLoaded} dos {hybridLexTotal} parágrafos: os demais não vieram.</>
+                                        : <> Carregando os demais parágrafos da léxica ({hybridLexLoaded} de {hybridLexTotal})…</>)}
                                   </span>
                                 </p>
                                 <HybridList items={hybridItems} lexRe={lexRe} re={re} sourceIndex={sourceIndex} active={readOpen}
