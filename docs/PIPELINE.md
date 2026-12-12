@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 09/12/2026, versão 1.7.032 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 12/12/2026, versão 1.7.033 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -55,7 +55,8 @@ cada `start_*` com `ResearchRun.pula`) e `research.py` (`ResearchRun.run`, a ord
 `run_lexical.py`, `run_side.py`, `rare.py`, `compound.py`.
 
 **Léxica** (MainServer, por obra, BM25):
-- o termo literal e as variantes dele;
+- o termo literal e as variantes dele, numa só busca ordenada por BM25 (a consulta digitada com E, NÃO, frase ou
+  curinga vai à busca booleana, que devolve os parágrafos na ordem da obra);
 - com o Campo Semântico, as camadas: **Família** (derivados do mesmo radical, do Thesaurus; até `familyMax` = 12
   formas), **vizinhança** (sinônimos que o Thesaurus registra), **sinônimos do campo** (os da porteira; sem eles, os
   que a IA sugere e o corpus confirma) e as **expressões irmãs** (locuções que compartilham palavras com o termo);

@@ -15,7 +15,8 @@ class FakeTh:
 
 
 def _ec(asked):
-    def occurrences(q, sid, size, ordering="bm25", whole=0):
+    def occurrences(q, sid, size, ordering="bm25", whole=0, variants=None):
+        q = " | ".join([q, *variants]) if variants else q
         asked.append(q)
         if q == "Proéxis":
             return {"results": [{"title": "Proéxis", "text": "**Definologia**. A proéxis é a programação.",

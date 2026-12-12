@@ -21,6 +21,15 @@ def norm(value: str) -> str:
 _BOOL_CHARS = re.compile(r'[&|!*()"]')
 
 
+def or_of_words(query: str) -> list[str] | None:
+    """«Consciência | consciencias»: as palavras de uma consulta que só as junta por OU (o termo e as formas que o
+    Thesaurus lhe soma). None para qualquer outra consulta (E, NÃO, frase, curinga, parênteses, palavra só)."""
+    words = [w.strip() for w in query.split("|")]
+    if len(words) < 2 or any(not w or not re.fullmatch(r"[\w'-]+", w) for w in words):
+        return None
+    return words
+
+
 def to_engine_syntax(query: str) -> str:
     """Aceita também AND/OR/NOT (E/OU/NÃO) e converte para & | ! do MainServer."""
     q = re.sub(r"\s+(AND|E)\s+", " & ", query)

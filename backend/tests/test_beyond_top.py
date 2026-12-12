@@ -8,7 +8,8 @@ class DeepMS(FakeMS):
         self.sizes: list[int] = []
         self.total = total
 
-    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+        term = " | ".join([term, *variants]) if variants else term
         if sid == "ec":
             return {"totalFound": 0, "results": []}
         self.sizes.append(size)

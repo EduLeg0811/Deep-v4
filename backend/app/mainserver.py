@@ -222,16 +222,18 @@ def term_context(term: str, mode: str = "full", version: str = "active") -> dict
     )
 
 
-def occurrences(term: str, source_id: str, page_size: int, ordering: str = "bm25", whole: int = 0) -> dict[str, Any]:
-    """Parágrafos completos que contêm o termo, numa fonte, com total e metadados. O MainServer devolve até 200 por
-    página: acima disso, as páginas seguintes vêm pelo cursor, até `page_size` ou o fim. Se a obra tem até `whole`
-    parágrafos com o termo, vêm todos. Para divisões virtuais da Enciclopédia (`ec_wv`/`ec_authors`), consulta `ec` e
-    filtra pelo autor."""
+def occurrences(term: str, source_id: str, page_size: int, ordering: str = "bm25", whole: int = 0,
+                variants: list[str] | None = None) -> dict[str, Any]:
+    """Parágrafos completos que contêm o termo (ou, com `variants`, qualquer das suas formas), numa fonte, com total e
+    metadados. O MainServer devolve até 200 por página: acima disso, as páginas seguintes vêm pelo cursor, até
+    `page_size` ou o fim. Se a obra tem até `whole` parágrafos com o termo, vêm todos. Para divisões virtuais da
+    Enciclopédia (`ec_wv`/`ec_authors`), consulta `ec` e filtra pelo autor."""
     is_div = source_id in (EC_WV, EC_AUTHORS)
     actual_id = EC if is_div else source_id
     want = max(1, int(page_size), int(whole))
     req_page = 200 if is_div else min(200, want)
-    payload = {"term": term, "sourceIds": [actual_id], "ordering": ordering, "pageSize": req_page}
+    payload = {"term": term, "sourceIds": [actual_id], "ordering": ordering, "pageSize": req_page,
+               **({"variants": list(variants)} if variants else {})}
     data = _check(
         _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
         f"busca léxica em {source_id}",

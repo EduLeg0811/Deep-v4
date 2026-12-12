@@ -70,7 +70,8 @@ class FakeMS:
             raise pipeline.ms.MainServerError("glossário fora do ar")
         return {"has_cons_meaning": True, "context": f"{t}: sentido técnico.", "matched_term": t}
 
-    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+        term = " | ".join([term, *variants]) if variants else term
         if sid in self.down:
             raise pipeline.ms.MainServerError(f"{sid} fora do ar")
         if sid == "ec":
@@ -278,7 +279,8 @@ def test_busca_corpus_pula_redacao_e_gera_megacons(tmp_path, monkeypatch, kind):
 
 def test_busca_corpus_sem_aviso_falso_de_teto_da_ia(tmp_path, monkeypatch):
     class BigCorpusMS(FakeMS):
-        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0):
+        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0, variants=None):
+            term = " | ".join([term, *variants]) if variants else term
             return {
                 "totalFound": 2500,
                 "results": [{"row": i, "text": f"Proéxis no parágrafo {i} com conteúdo suficiente.", "title": "Cap"} for i in range(1, 31)],
@@ -306,7 +308,8 @@ def test_busca_corpus_porteira_unificado_e_separado(tmp_path, monkeypatch):
                 ],
             }
 
-        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0):
+        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0, variants=None):
+            term = " | ".join([term, *variants]) if variants else term
             return {
                 "totalFound": 1,
                 "results": [{"row": 1, "text": "A proexis e a programacao existencial.", "title": "Verbete P"}],
@@ -389,7 +392,8 @@ def test_corpus_refine_reaproveita_semantica_e_lexica(tmp_path, monkeypatch):
             super().install(mp)
             mp.setattr(pipeline.ms, "semantic_overview", self.semantic)
 
-        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0):
+        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0, variants=None):
+            term = " | ".join([term, *variants]) if variants else term
             lex_calls.append((term, source_id, ordering))
             return super().occurrences(term, source_id, page_size, ordering, whole)
 
@@ -593,7 +597,8 @@ def test_glossario_conferido_pelo_corpus(tmp_path, monkeypatch, mode):
 
 def test_sem_evidencia_as_secoes_sobre_o_conceito_nao_sao_redigidas(tmp_path, monkeypatch):
     class EmptyMS(FakeMS):
-        def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+        def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+            term = " | ".join([term, *variants]) if variants else term
             return {"totalFound": 0, "results": []}
 
         def occurrences_multi(self, term, sids, size=200, ordering="bm25"):
@@ -608,7 +613,8 @@ def test_sem_evidencia_as_secoes_sobre_o_conceito_nao_sao_redigidas(tmp_path, mo
 class FormsMS(FakeMS):
     """As formas do Thesaurus trazem parágrafos próprios (outras linhas)."""
 
-    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+        term = " | ".join([term, *variants]) if variants else term
         out = super().occurrences(term, sid, size, ordering)
         if "paradireitologia" in term and out["results"]:
             out = {"totalFound": 3, "results": [dict(r, row=r["row"] + 100, id=f"{r['id']}f") for r in out["results"]]}
@@ -713,7 +719,8 @@ def test_refinar_respeita_o_cache_desligado_dos_ajustes(tmp_path, monkeypatch):
     modos: list[str] = []
 
     class CacheMS(FakeMS):
-        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0):
+        def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0, variants=None):
+            term = " | ".join([term, *variants]) if variants else term
             modos.append(ms_cache.decisions_cache.get())
             return super().occurrences(term, source_id, page_size, ordering, whole)
 

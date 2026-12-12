@@ -1,7 +1,7 @@
 """Testes sem rede: normalização, mineração de candidatos, recorte de parágrafos, sintaxe booleana."""
 from app.associations import _balanced, inflection_key, mine
 from app.synonyms import _is_derivation, paren_pairs
-from app.textutil import contains_term, is_boolean, norm, plain, term_regexes, to_engine_syntax, trim_list_paragraph
+from app.textutil import contains_term, is_boolean, norm, or_of_words, plain, term_regexes, to_engine_syntax, trim_list_paragraph
 
 
 def key(text: str) -> str:
@@ -56,6 +56,12 @@ def test_sintaxe_booleana():
     assert is_boolean('"proéxis grupal" | tenepes')
     assert to_engine_syntax("proéxis AND tenepes") == "proéxis & tenepes"
     assert to_engine_syntax("proéxis OR tenepes NOT ofiex") == "proéxis | tenepes !ofiex"
+
+
+def test_o_termo_com_as_suas_formas_e_so_palavras_por_ou():
+    assert or_of_words("Consciência | consciencias") == ["Consciência", "consciencias"]
+    for q in ("proéxis", "a & b", '"ser consciencial" | ego', "(a | b) & c", "a* | b", "a | !b"):
+        assert or_of_words(q) is None, q
 
 
 def test_termo_literal():

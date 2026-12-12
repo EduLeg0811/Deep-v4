@@ -193,11 +193,33 @@ class QueryMS(FakeMS):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         self.queries: list[str] = []
+        self.booleanas: list[str] = []
+        self.ordens: list[tuple[str, str]] = []
 
-    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+        term = " | ".join([term, *variants]) if variants else term
         with self.lock:
             self.queries.append(term)
+            self.ordens.append((term, ordering))
         return super().occurrences(term, sid, size, ordering)
+
+    def boolean_search(self, q, sid, limit):
+        with self.lock:
+            self.booleanas.append(q)
+        return super().boolean_search(q, sid, limit)
+
+
+def test_o_termo_com_as_formas_do_tesauro_busca_por_relevancia(tmp_path, monkeypatch):
+    """STATUS, item 98: o termo somado às formas do Thesaurus («Cosmoética | cosmoeticos») ia à busca booleana, que
+    devolve os parágrafos na ordem da obra; a IA avaliava só o começo de cada obra. Agora vai à busca por BM25."""
+    from app import research
+
+    monkeypatch.setattr(research, "thesaurus_funnel_forms",
+                        lambda term, ids, kinds=(): ["cosmoeticos"] if term == "Cosmoética" and kinds == ("variant",) else [])
+    ms_ = QueryMS()
+    assert _run(tmp_path, monkeypatch, ms_, term="Cosmoética", cardsBlocos=[]).status == "done"
+    assert ("Cosmoética | cosmoeticos", "bm25") in ms_.ordens
+    assert not [q for q in ms_.booleanas if "cosmoeticos" in q]
 
 
 def test_o_conceito_de_cada_um_busca_com_as_variantes_que_teria_sozinho(tmp_path, monkeypatch):

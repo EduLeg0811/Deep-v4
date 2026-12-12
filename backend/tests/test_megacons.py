@@ -41,7 +41,8 @@ def _fake_ms(monkeypatch):
         return {"data": {"area": "Holopensenologia", "author": "Waldo Vieira", "numverb": "1234", "date": "12/03/2010",
                          "argumentologia": "Exemplologia: holopensene sadio.", "frase_enfatica": "Viva o holopensene."}}
 
-    def occurrences(term, sid, size, ordering="bm25", whole=0):
+    def occurrences(term, sid, size, ordering="bm25", whole=0, variants=None):
+        term = " | ".join([term, *variants]) if variants else term
         return {"results": [{"title": term, "text": "**Definologia.** O holopensene é o pensene grupal."},
                             {"title": term, "text": "**Argumentologia.** No âmbito da Holopensenologia."},
                             {"title": "Outro", "text": "**Definologia.** Outro verbete."}]}

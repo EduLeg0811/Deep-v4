@@ -23,7 +23,8 @@ class FocusMS(FakeMS):
         self.focus_q: list[str] = []
         self.inputs: list[str] = []
 
-    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+        term = " | ".join([term, *variants]) if variants else term
         out = super().occurrences(term, sid, size, ordering, whole)
         if out["results"]:  # um dos Encontrados de cada obra traz um termo do foco
             out["results"][0] = {**out["results"][0], "text": out["results"][0]["text"] + " Na terceira idade, também."}

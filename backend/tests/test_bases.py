@@ -122,7 +122,8 @@ class CountingMS(FakeMS):
         self.searches: list[tuple[str, str]] = []
         self.rated: list[str] = []
 
-    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+        term = " | ".join([term, *variants]) if variants else term
         with self.lock:
             self.searches.append((term, sid))
         return super().occurrences(term, sid, size, ordering, whole)

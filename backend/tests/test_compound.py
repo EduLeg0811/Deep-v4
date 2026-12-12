@@ -73,7 +73,8 @@ class CompoundMS(FakeMS):
         self.users: list[str] = []
         self.systems: list[str] = []
 
-    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+        term = " | ".join([term, *variants]) if variants else term
         if " de " in term.lower():
             return {"totalFound": 0, "results": []}
         return super().occurrences(term, sid, size, ordering)

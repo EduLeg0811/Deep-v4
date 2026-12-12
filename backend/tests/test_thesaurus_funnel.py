@@ -14,7 +14,8 @@ class FormsMS(FakeMS):
         super().__init__()
         self.queries: list[str] = []
 
-    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+        term = " | ".join([term, *variants]) if variants else term
         self.queries.append(term)
         if term == "proexologia" and sid != "ec":  # parágrafos novos (linhas 11–12) e um repetido (linha 1)
             return {"totalFound": 3, "results": [_row(sid, i, term) for i in (1, 11, 12)]}

@@ -28,7 +28,8 @@ class PairMS(FakeMS):
         mp.setattr(ms, "lexical_sources", lambda: SOURCES + [EC])
         mp.setattr(ms, "semantic_overview", lambda q, *a, **k: self.semantic.append(q) or {"groups": []})
 
-    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+        term = " | ".join([term, *variants]) if variants else term
         if sid == "ec":
             if term == "Recéxis-Recin":
                 row = _row("ec", 77, "recéxis")

@@ -123,7 +123,8 @@ def test_rate_and_tag_falha_devolve_none(monkeypatch):
 class ManyMS(FakeMS):
     """Obras com 30 parágrafos distintos cada: o funil tem de onde escolher."""
 
-    def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+    def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+        term = " | ".join([term, *variants]) if variants else term
         if sid in self.down:
             raise RuntimeError(f"{sid} fora do ar")
         if sid == "ec":
@@ -312,7 +313,8 @@ def test_teto_de_candidatos_somadas_as_obras(tmp_path, monkeypatch):
     sizes: list[int] = []
 
     class SpyMS(ManyMS):
-        def occurrences(self, term, sid, size, ordering="bm25", whole=0):
+        def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+            term = " | ".join([term, *variants]) if variants else term
             if sid != "ec":
                 sizes.append(size)
             return super().occurrences(term, sid, size, ordering)
