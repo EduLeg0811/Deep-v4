@@ -61,7 +61,7 @@ class ClusterBuildRequest(BaseModel):
 
 class CorpusLexicalMoreRequest(BaseModel):
     indexId: str = Field(min_length=1, max_length=40)
-    query: str = Field(min_length=1, max_length=300)
+    query: str = Field(min_length=1, max_length=4000)  # a consulta da busca, com as formas (a locução as junta por «|»)
     term: str = Field(default="", max_length=300)
     ordering: Literal["bm25", "explain", "source_order"] = "bm25"
     offset: int = Field(default=0, ge=0, le=5000)

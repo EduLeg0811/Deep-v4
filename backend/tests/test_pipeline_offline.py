@@ -381,6 +381,24 @@ def test_corpus_lexical_more_paginacao_real(monkeypatch):
     assert [it["row"] for it in body["items"]] == list(range(31, 41))
 
 
+def test_corpus_lexical_more_aceita_a_consulta_longa_da_locucao(monkeypatch):
+    """A locução junta as formas por «|»: a consulta passa dos 300 caracteres e o «Mostrar mais» tem de valer."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app import mainserver as ms
+
+    forms = [f'"recuperação dos cons {i}"' for i in range(20)]
+    query = " | ".join(forms)
+    assert len(query) > 300
+    seen = []
+    monkeypatch.setattr(ms, "boolean_search", lambda q, src, limit: seen.append(q) or {"totalFound": 1, "results": [
+        {"row": 7, "text": "A recuperação dos cons 3 no parágrafo.", "title": "Cap"}]})
+    res = TestClient(app).post("/api/corpus/lexical-more", json={"indexId": "lo", "query": query, "term": "recuperação de cons",
+                                                                 "offset": 10, "limit": 10})
+    assert res.status_code == 200, res.text
+    assert seen and [it["row"] for it in res.json()["items"]] == [7]
+
+
 def test_corpus_refine_reaproveita_semantica_e_lexica(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from app.main import app
