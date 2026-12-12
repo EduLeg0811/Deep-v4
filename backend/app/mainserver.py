@@ -807,7 +807,7 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
                 try:
                     payload = fut.result()
                 except SERVICE_ERRORS as exc:  # respostas das outras partições continuam válidas
-                    log.debug("Lote da Decisions indisponível: %s", exc)
+                    log.warning("Decisions (%s): lote de %d perguntas indisponível: %s", stage, len(chunk), exc)
                     continue
                 except Exception:
                     log.exception("Lote da Decisions falhou")
@@ -835,6 +835,9 @@ def decide(input_text: str | list[dict[str, Any]], questions: list[dict[str, Any
                        unavailable=sum(a["type"] == "unavailable" for a in out),
                        refused=sum(a["type"] == "refusal" for a in out),
                        pending=sum(not fut.done() for fut in pending))
+    if late := sum(len(chunk) for chunk in pending.values()):
+        log.warning("Decisions (%s): %d de %d perguntas sem resposta no prazo (%.1f s)", stage, late, len(wire),
+                    time.perf_counter() - start)
     if store and deadline - time.perf_counter() > 0.15:
         ms_cache.decisions_put(store)
     return out

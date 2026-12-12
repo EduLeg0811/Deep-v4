@@ -27,7 +27,6 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 | # | P | Item | Critério de pronto |
 | :-- | :-- | :-- | :-- |
 | 99 | P3 | Na Enciclopédia por autor (`ec_wv`, `ec_authors`), `mainserver.occurrences` pede `ec` inteira e filtra pelo autor; se o limite enche antes de o cursor acabar, o `totalFound` devolvido é o da `ec` inteira, não o do autor (`mainserver.py`, fim de `occurrences`). Um termo frequente só em `ec_wv` mostra um total com outros autores e pode acionar sem motivo o aviso de teto da leitura da IA. Achado da revisão do commit `dbcf662` (12/12/2026) | `occurrences` em `ec_wv` devolve o total do autor também quando o limite enche antes do fim; teste com sessão falsa |
-| 100 | P2 | Nas rodadas completas do golden (`benchmarks/item98-camadas/` e `benchmarks/item98-mmr/`, 12/12/2026), o primeiro termo (Paradireito) ficou duas vezes com exatamente 63 notas da busca léxica «indisponível», e o `lo/17694` do golden saiu da canônica sem nota; rodado sozinho, todos os trechos têm nota e não há perda. Os lotes de `funnel.rate_and_tag` têm o prazo curto `ms.DECISIONS_FAST` (8 s), e o lote que o estoura vira «indisponível» só com um log de depuração (`mainserver.decide`). A pesquisa mostra o aviso «notas indisponíveis», mas o registro das chamadas não diz qual lote nem por quê | numa rodada completa dos 14 termos, nenhum trecho da busca léxica fica «indisponível» sem falha do serviço registrada; o lote perdido por prazo aparece no log em nível de aviso |
 
 ## Fechados
 

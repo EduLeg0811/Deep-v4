@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 12/12/2026, versão 1.7.035 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 12/12/2026, versão 1.7.036 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -93,7 +93,8 @@ que citam o termo ou que a léxica já trouxe. Se o conceito é booleano decide 
    sobre o conceito), com o objetivo do Orquestrador como lente. Teto: `aiPool` = 1.000 trechos por obra e
    `aiTotal` = 6.000 somados (acima disso, os primeiros pelo BM25 e, mais fundo, os que trazem o termo no título, em
    negrito ou na Definologia). A busca começa com uma faixa por obra e só avalia as próximas quando a cobertura
-   ainda é insuficiente. Recusas e respostas indisponíveis ficam com estados distintos.
+   ainda é insuficiente. Recusas e respostas indisponíveis ficam com estados distintos; o lote que falha ou não
+   responde no prazo vai ao log em nível de aviso, com a etapa e o número de perguntas.
 2. **Base canônica** — o único lugar de corte e de teto:
    - os fixos entram sempre, e também as fórmulas «Termo: …»;
    - os demais, acima do corte (`aiCanonCut` = 2; abaixo de 1,5 o trecho só menciona o termo e sai sempre), até o

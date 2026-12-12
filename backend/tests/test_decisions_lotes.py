@@ -49,6 +49,27 @@ def test_todos_os_lotes_falham_registra_indisponibilidade(monkeypatch):
     _fake(monkeypatch, {"a": 9, "c": 9})
     assert {a["type"] for a in _ask(["a", "b", "c", "d"])} == {"unavailable"}
 
+def test_lote_perdido_vai_ao_log_como_aviso(monkeypatch, caplog):
+    """STATUS, item 100: o lote que falha e o que estoura o prazo aparecem no log em nível de aviso."""
+    import threading
+
+    _fake(monkeypatch, {"c": 9})
+    with caplog.at_level("WARNING", logger=ms.log.name):
+        _ask(["a", "b", "c", "d"])
+    assert any("lote de 2 perguntas indisponível" in r.getMessage() for r in caplog.records)
+
+    preso = threading.Event()
+    monkeypatch.setattr(ms._session, "post", lambda url, json, timeout: preso.wait(5) or {"answers": []})
+    caplog.clear()
+    with caplog.at_level("WARNING", logger=ms.log.name):
+        out = contextvars.copy_context().run(lambda: (ms_cache.cache_decisions("off"), ms.decide(
+            "termo", [{"type": "score", "name": "s0", "instructions": "a", "levels": [{"label": "0"}, {"label": "1"}]}],
+            timeout=0.2))[1])
+    preso.set()
+    assert out[0]["type"] == "unavailable"
+    assert any("1 de 1 perguntas sem resposta no prazo (" in r.getMessage() for r in caplog.records)
+
+
 def test_partial_response_preserves_names_types_and_explicit_refusal(monkeypatch):
     monkeypatch.setattr(ms, "_check", lambda res, label: res)
     monkeypatch.setattr(ms._session, "post", lambda *a, **k: {"answers": [
