@@ -309,7 +309,8 @@ def test_busca_corpus_porteira_unificado_e_separado(tmp_path, monkeypatch):
             }
 
         def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0, variants=None):
-            term = " | ".join([term, *variants]) if variants else term
+            if variants or " " in term:  # as formas de uma camada: os parágrafos que a busca booleana delas traria
+                return self.boolean_search(" | ".join([term, *(variants or [])]), source_id, page_size)
             return {
                 "totalFound": 1,
                 "results": [{"row": 1, "text": "A proexis e a programacao existencial.", "title": "Verbete P"}],

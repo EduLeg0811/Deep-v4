@@ -14,7 +14,7 @@ from .run_common import (defines, by_source, form_pats, matched_form, BEYOND_MAX
                          FUNNEL_EXTRA, LAYER_EXTRA, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, NOTES_SHARE, SISTER_SHARE, log,
                          own_term, thesaurus_funnel_forms)
 from .steps import cache_mode, lexical_item, pretty_label, Cancelled, EXPLAIN_POOL, EXPLAIN_Q, explain_questions, lexical_query, or_forms
-from .textutil import is_boolean, is_inflection, norm, or_of_words, term_regexes
+from .textutil import is_boolean, is_inflection, norm, term_and_inflections, term_regexes
 from .handoff import LEXICA, LEXICA_CONCEITO, NOTAS
 
 
@@ -260,9 +260,8 @@ class LexicalSteps:
             return []
         q = " | ".join(f'"{f}"' if " " in f else f for f in forms)
         pats = form_pats(forms)
-        try:
-            data = (corpus_gate.conteudo.boolean_search(q, src["indexId"], take) if is_boolean(q)
-                    else corpus_gate.conteudo.occurrences(q, src["indexId"], take, "bm25"))
+        try:  # as formas da camada contam como um termo só, por relevância (a busca booleana viria na ordem da obra)
+            data = corpus_gate.conteudo.occurrences(forms[0], src["indexId"], take, "bm25", variants=forms[1:])
         except ms.SERVICE_ERRORS:  # sem as formas, o funil segue com os parágrafos do termo
             log.warning("Formas do Thesaurus em %s indisponíveis", src["indexId"], exc_info=True)
             return []
@@ -453,7 +452,7 @@ class LexicalSteps:
         # a obra com até `fetch_n` parágrafos do termo vem inteira, e a IA avalia todos
         wide = self.fetch_n if self.corpus_only else min(BEYOND_MAX, self.fetch_n * 2)
         order = "bm25" if self.explain else self.ordering
-        if forms := or_of_words(q):  # o termo e as suas formas: a mesma busca, com a ordem por relevância
+        if forms := term_and_inflections(q):  # o termo e as suas flexões, pontuados como um termo só
             data = corpus_gate.conteudo.occurrences(forms[0], src["indexId"], wide, order, variants=forms[1:])
         elif is_boolean(q):  # & | ! "frase" curinga* → motor booleano do MainServer, na ordem da obra
             data = corpus_gate.conteudo.boolean_search(q, src["indexId"], wide)

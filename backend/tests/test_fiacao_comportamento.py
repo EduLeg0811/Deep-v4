@@ -210,8 +210,8 @@ class QueryMS(FakeMS):
 
 
 def test_o_termo_com_as_formas_do_tesauro_busca_por_relevancia(tmp_path, monkeypatch):
-    """STATUS, item 98: o termo somado às formas do Thesaurus («Cosmoética | cosmoeticos») ia à busca booleana, que
-    devolve os parágrafos na ordem da obra; a IA avaliava só o começo de cada obra. Agora vai à busca por BM25."""
+    """STATUS, item 98: o termo somado às suas flexões do Thesaurus («Cosmoética | cosmoeticos») vai à busca por BM25,
+    não à busca booleana, que devolve os parágrafos na ordem da obra."""
     from app import research
 
     monkeypatch.setattr(research, "thesaurus_funnel_forms",

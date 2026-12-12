@@ -1,7 +1,7 @@
 """Testes sem rede: normalização, mineração de candidatos, recorte de parágrafos, sintaxe booleana."""
 from app.associations import _balanced, inflection_key, mine
 from app.synonyms import _is_derivation, paren_pairs
-from app.textutil import contains_term, is_boolean, norm, or_of_words, plain, term_regexes, to_engine_syntax, trim_list_paragraph
+from app.textutil import contains_term, is_boolean, norm, plain, term_and_inflections, term_regexes, to_engine_syntax, trim_list_paragraph
 
 
 def key(text: str) -> str:
@@ -58,10 +58,40 @@ def test_sintaxe_booleana():
     assert to_engine_syntax("proéxis OR tenepes NOT ofiex") == "proéxis | tenepes !ofiex"
 
 
-def test_o_termo_com_as_suas_formas_e_so_palavras_por_ou():
-    assert or_of_words("Consciência | consciencias") == ["Consciência", "consciencias"]
-    for q in ("proéxis", "a & b", '"ser consciencial" | ego', "(a | b) & c", "a* | b", "a | !b"):
-        assert or_of_words(q) is None, q
+def test_o_termo_e_as_suas_flexoes_por_ou():
+    assert term_and_inflections("Consciência | consciencias") == ["Consciência", "consciencias"]
+    for q in ("proéxis", "a & b", '"ser consciencial" | ego', "(a | b) & c", "a* | b", "a | !b",
+              "proéxis | tenepes", "conscin | lúcida"):  # palavras diferentes não são um termo só
+        assert term_and_inflections(q) is None, q
+
+
+def test_a_busca_com_variantes_manda_as_formas_em_todas_as_paginas(monkeypatch):
+    from app import mainserver as ms
+
+    pedidos = []
+
+    class Res:
+        ok = True
+
+        def __init__(self, data):
+            self.data = data
+
+        def json(self):
+            return self.data
+
+    def post(url, json=None, timeout=None):
+        pedidos.append(json)
+        page = int(json.get("cursor") or 0)
+        return Res({"results": [{"row": page * 200 + k} for k in range(200)], "totalFound": 500,
+                    "nextCursor": str(page + 1) if page < 2 else ""})
+
+    monkeypatch.setattr(ms._session, "post", post)
+    out = ms.occurrences("Consciência", "dac", 400, "bm25", variants=["consciencias"])
+    assert len(out["results"]) == 400 and len(pedidos) == 2
+    assert all(p["variants"] == ["consciencias"] and p["term"] == "Consciência" for p in pedidos)
+    pedidos.clear()
+    ms.occurrences("Proéxis", "dac", 10)
+    assert "variants" not in pedidos[0]
 
 
 def test_termo_literal():
