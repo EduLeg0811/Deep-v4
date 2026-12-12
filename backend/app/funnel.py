@@ -15,8 +15,6 @@ import logging
 import re
 from typing import Any
 
-import numpy as np
-
 from . import mainserver as ms
 from .clusters import item_text, same_chapter
 from .rerank import CONTRIB_LEVELS, LEVELS, PASSAGE_CHARS, passage_excerpt, input_term
@@ -168,6 +166,7 @@ ASPECT_QUOTA = 3  # mínimo de vagas por aspecto, em tetos pequenos
 # é a Decisions API, numa chamada só
 IDEA_JACCARD = 0.5  # parte das palavras de conteúdo (radicais) em comum para o par ser suspeito
 IDEA_MIN_WORDS = 10  # trechos com menos palavras de conteúdo não entram nessa comparação (pouco texto, falso positivo)
+SHORT_SAME = 0.8  # trecho curto: só conta como repetição com quase todas as palavras de conteúdo em comum
 IDEA_MAX_PAIRS = 40  # pares suspeitos levados à Decisions (os mais parecidos)
 IDEA_SAME_MIN = 0.7  # probabilidade de «dizem o mesmo» para tirar o segundo
 IDEA_Q = ("Os dois trechos dizem essencialmente a MESMA coisa sobre «{term}» — um repete o outro, mesmo com outra "
@@ -294,42 +293,14 @@ def _head(ordered: list[Entry], k: int, min_per_source: int = 3) -> list[Entry]:
 
 
 MMR_LAMBDA = 0.5  # quanto a semelhança de ideias com os já escolhidos desconta da nota (0–1)
-MMR_VEC_FLOOR = 0.60  # piso de anisotropia do corpus homogêneo: abaixo disso não há penalidade vetorial
-
-
-def _entry_vectors(entries: list[Entry]) -> dict[int, np.ndarray]:
-    """Vetores pré-computados via `/api/semantic/vectors` (custo zero); vazio se indisponível."""
-    refs: list[tuple[int, tuple[str, int]]] = []
-    for e in entries:
-        idx = str(e.get("indexId") or "").strip()
-        row = (e.get("item") or {}).get("row")
-        if idx and isinstance(row, int):
-            refs.append((id(e), (idx, row)))
-    if not refs:
-        return {}
-    try:
-        got = ms.vectors([r for _, r in refs], row_base="lexical")
-    except ms.SERVICE_ERRORS:  # sem os vetores, o MMR fica só léxico
-        log.warning("Funil: vetores indisponíveis; diversidade só pelo texto.", exc_info=True)
-        return {}
-    out: dict[int, np.ndarray] = {}
-    if not isinstance(got, dict):
-        return out
-    for eid, (src, row) in refs:
-        vec = got.get((src.lower(), row))
-        if vec is None:
-            continue
-        norm_v = float(np.linalg.norm(vec))
-        if norm_v > 0:
-            out[eid] = vec / norm_v
-    return out
 
 
 def _mmr(cands: list[Entry], k: int, seed: list[Entry] | tuple[Entry, ...] = (), term: str = "",
          lam: float = MMR_LAMBDA) -> list[Entry]:
-    """Até `k` de `cands` (já na ordem de preferência), um a um: combina radicais das palavras de conteúdo com
-    vetores pré-computados do MainServer (quando disponíveis, acima do piso de anisotropia), favorecendo trechos
-    que acrescentam ideias novas sobre paráfrases de trechos já selecionados. Abaixo de `k`, nada é descartado."""
+    """Até `k` de `cands` (já na ordem de preferência), um a um: a nota de cada trecho perde a parte das palavras de
+    conteúdo (radicais) que ele tem em comum com os já escolhidos, e a paráfrase cede a vaga ao trecho que diz outra
+    coisa. Os vetores não entram: dois trechos do mesmo tema ficam tão próximos quanto uma paráfrase, e o desconto
+    tiraria da base os bons trechos do tema. Abaixo de `k`, nada é descartado."""
     if k <= 0 or not cands:
         return []
     if len(cands) <= k or lam <= 0 or not any(isinstance(e["item"].get("relevance"), (int, float)) for e in cands):
@@ -339,18 +310,14 @@ def _mmr(cands: list[Entry], k: int, seed: list[Entry] | tuple[Entry, ...] = (),
     all_entries = list(seed) + list(cands)
     for e in all_entries:
         w = _idea_words(item_text(e["item"]), skip)
-        words[id(e)] = w if len(w) >= IDEA_MIN_WORDS else set()  # pouco texto: sem comparação (falso positivo)
-    vecs = _entry_vectors(all_entries)
+        words[id(e)] = w
 
     def sim(a: Entry, b: Entry) -> float:
         wa, wb = words[id(a)], words[id(b)]
-        lex_s = len(wa & wb) / len(wa | wb) if wa and wb else 0.0
-        va, vb = vecs.get(id(a)), vecs.get(id(b))
-        if va is not None and vb is not None:
-            cos = float(np.dot(va, vb))
-            sem_s = max(0.0, (cos - MMR_VEC_FLOOR) / (1.0 - MMR_VEC_FLOOR))
-            return max(lex_s, sem_s)
-        return lex_s
+        j = len(wa & wb) / len(wa | wb) if wa and wb else 0.0
+        if min(len(wa), len(wb)) >= IDEA_MIN_WORDS:
+            return j
+        return j if j >= SHORT_SAME else 0.0  # pouco texto: só a mesma frase reescrita (falso positivo)
 
     near = [max((sim(e, s) for s in seed), default=0.0) for e in cands]
     left = list(range(len(cands)))

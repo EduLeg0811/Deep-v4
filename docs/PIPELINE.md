@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 12/12/2026, versão 1.7.034 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 12/12/2026, versão 1.7.035 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -101,7 +101,9 @@ que citam o termo ou que a léxica já trouxe. Se o conceito é booleano decide 
    - os elegíveis recebem o **aspecto** (definição, características, tipos, contextos, relações, contrapontos,
      fenômenos, atributos), e há mínimo por obra e por aspecto e cotas por camada (Família 25%, vizinhança 15%,
      sinônimos 25%);
-   - paráfrases saem: cada vaga vale a nota menos a semelhança com o que já entrou;
+   - paráfrases saem: cada vaga vale a nota menos a parte das palavras que o trecho tem em comum com o que já entrou
+     (num trecho curto, só conta a mesma frase reescrita; os vetores não entram: dois trechos do mesmo tema ficam tão
+     próximos quanto uma paráfrase);
    - os trechos são numerados **[T#]**; é por esse número que todo card e todo bloco cita, e cada citação é conferida
      contra o banco de citações (`citations.py`).
    - todo pedido à IA e à Decisions sai do cliente (`mainserver.llm`, `mainserver.decide`) com a palavra que a

@@ -86,6 +86,31 @@ def test_base_prefere_o_trecho_original_a_parafrase():
     assert top in so_nota and para in so_nota  # sem o desconto, a paráfrase de nota maior entra
 
 
+def test_o_trecho_do_mesmo_tema_nao_perde_a_vaga_pela_semelhanca_dos_vetores(monkeypatch):
+    """STATUS, item 98: dois trechos do mesmo tema têm vetores tão próximos quanto uma paráfrase; só as palavras em
+    comum descontam da nota, e o trecho bom do tema vence o fraco de outro assunto."""
+    def vetores(*_a, **_k):
+        raise AssertionError("o desconto não lê vetores")
+
+    monkeypatch.setattr(funnel.ms, "vectors", vetores)
+    base = _e("lo", 1, "Cosmoética. A Cosmoética significa o mesmo código moral, evolutivo e insubstituível para todas "
+                       "as consciências lúcidas que buscam a evolução", rel=0.9)
+    tema = _e("lo", 2, "Cosmoética. Quem considera a Cosmoética uma utopia ainda permanece na Baratrosfera.", rel=0.43)
+    fraco = _e("dac", 3, "Trecho de outro assunto, que só cita o termo de passagem entre muitas outras palavras "
+                         "sobre a rotina do laboratório e as anotações do dia", rel=0.2)
+    assert funnel._mmr([base, tema, fraco], 2, term="Cosmoética") == [base, tema]
+
+
+def test_a_frase_curta_reescrita_cede_a_vaga():
+    """Dois trechos curtos com as mesmas palavras em outra ordem dizem o mesmo; dois curtos do tema, não."""
+    a = _e("lo", 1, "A Cosmoética é a moral cósmica das consciências lúcidas.", rel=0.9)
+    b = _e("lo", 2, "A moral cósmica das consciências lúcidas é a Cosmoética.", rel=0.89)
+    c = _e("dac", 3, "Quem considera a Cosmoética uma utopia ainda permanece na Baratrosfera.", rel=0.8)
+    assert funnel._mmr([a, b, c], 2, term="Cosmoética") == [a, c]
+    d = _e("lo", 4, "A Cosmoética exige coerência entre o discurso e a conduta diária.", rel=0.85)
+    assert funnel._mmr([a, d, c], 2, term="Cosmoética") == [a, d]
+
+
 def test_mmr_sem_notas_mantem_a_ordem_da_busca():
     pool = [_e("lo", i, f"trecho {i} " + "palavra comum repetida várias vezes aqui " * 3) for i in range(1, 6)]
     assert funnel._mmr(pool, 3) == pool[:3]
