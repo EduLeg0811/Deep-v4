@@ -85,7 +85,7 @@ class LexicalSteps:
         # locução fora do Thesaurus: as expressões irmãs do corpus («Enciclopédia dos Credores») entram no funil, na
         # camada da Família, e no grafo
         self.sister_future = (self.pool.submit(sister_phrases, self.term, [s["indexId"] for s in self.lex_srcs])
-                              if self.locution and self.lex_srcs and not self.parts else None)
+                              if self.locution and self.read_coh and self.lex_srcs and not self.parts else None)
         if self.lex_srcs and not self.corpus_only and not self.parts and not st.get("lexicalQuery"):
             # frase sem ocorrência exata: os termos juntos no parágrafo, depois com variações, depois separados
             got = compound.choose(self.term, self.lex_query, self.compound, [s["indexId"] for s in self.lex_srcs],
@@ -237,7 +237,8 @@ class LexicalSteps:
             return []
         floor = max(compound.SISTER_MIN, math.ceil(SISTER_SHARE * int((self.read_coh or {}).get("phrase") or 0)))
         picked = {norm(f) for f in self.thesaurus_forms}
-        return [x["term"] for x in got if x["kind"] == "sister" and x["docs"] >= floor and norm(x["term"]) not in picked]
+        strong = [x["term"] for x in got if x["kind"] == "sister" and x["docs"] >= floor and norm(x["term"]) not in picked]
+        return self.unit_filter(strong, "familia")  # a busca só leva expressões com a locução inteira
 
 
     def sisters_note(self) -> str:
@@ -315,6 +316,15 @@ class LexicalSteps:
             return {"rare": False}
 
 
+    def unit_filter(self, forms: list[str], layer: str = "") -> list[str]:
+        """A locução não busca pedaços de si: sem as palavras soltas dela, e a Família só com expressões que a trazem
+        inteira (compound.contains_unit). Outro termo passa como veio."""
+        if not self.locution:
+            return forms
+        if layer == "familia":
+            return [f for f in forms if compound.contains_unit(self.term, f)]
+        return compound.unit_only(self.term, forms)
+
     def layer_forms(self, layer: str, ids: list[str], picked: set[str] = frozenset()) -> list[str]:
         """As formas de uma camada do funil. A Família, quando a porteira a mostrou (`familyForms`, 1.4.149), é a dela:
         a Família da tela de resumo e das órbitas, as `FAMILY_MAX` mais frequentes fora do núcleo (`picked`, as
@@ -329,9 +339,10 @@ class LexicalSteps:
                 if f and norm(f) not in seen:
                     seen.add(norm(f))
                     out.append(f)
-            return out[:limit]
+            return self.unit_filter(out, layer)[:limit]
         n_forms = limit if layer == "familia" else LAYER_FORMS
-        return [f for f in thesaurus_funnel_forms(self.term, ids, LAYER_KINDS[layer], n_forms) if norm(f) not in picked]
+        return self.unit_filter([f for f in thesaurus_funnel_forms(self.term, ids, LAYER_KINDS[layer], n_forms)
+                                 if norm(f) not in picked], layer)
 
     def collect_source_extras(
         self,
@@ -377,7 +388,7 @@ class LexicalSteps:
         sem acionar chamadas LLM durante a execução."""
         off = rare.off_forms(self.st)
         picked_core = {norm(self.term), *(norm(f) for f in self.thesaurus_forms)}
-        core = [f for f in self.funnel_forms() if norm(f) not in picked_core and norm(f) not in off]
+        core = self.unit_filter([f for f in self.funnel_forms() if norm(f) not in picked_core and norm(f) not in off])
         layers: dict[str, list[str]] = {}
         for layer in LAYER_KINDS:
             fs = [f for f in self.layer_forms(layer, ids, picked_core) if norm(f) not in off]
@@ -386,7 +397,8 @@ class LexicalSteps:
         syn_objs: list[dict[str, Any]] = []
         raw_syn = self.st.get("fieldForms")
         if raw_syn:
-            clean_syn = [f.strip() for f in raw_syn if f and f.strip() and norm(f) not in off and norm(f) not in picked_core]
+            clean_syn = self.unit_filter([f.strip() for f in raw_syn
+                                          if f and f.strip() and norm(f) not in off and norm(f) not in picked_core])
             got = rare.counts(clean_syn, ids) if clean_syn else {}
             for f in clean_syn:
                 if not got or got.get(f):
@@ -423,8 +435,10 @@ class LexicalSteps:
             except Exception:  # sem as camadas, segue o núcleo
                 log.exception("Camadas do léxico indisponíveis")
         info = self.rare_info()
-        return PlanoEntrada(core, expanded, [x["form"] for x in info.get("synonyms") or []],
-                            self.sisters_strong() if rare.field_on(self.st) else [], info.get("semantic") or [])
+        return PlanoEntrada(self.unit_filter(core), expanded,
+                            self.unit_filter([x["form"] for x in info.get("synonyms") or []]),
+                            self.sisters_strong() if rare.field_on(self.st) else [],
+                            info.get("semantic") or [])
 
     def extras_da_obra(self, src: dict[str, Any], term: str, plano: PlanoEntrada, seen_rows: set[int],
                        pats: Any) -> list[dict[str, Any]]:

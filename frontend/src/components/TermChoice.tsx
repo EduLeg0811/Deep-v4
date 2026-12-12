@@ -95,6 +95,9 @@ type Props = {
   joined?: boolean;
   /** A frase é uma locução do corpus cujas palavras também são conceitos: lida como unidade, as partes a um clique. */
   unit?: Cohesion | null;
+  /** O Tipo de busca: com uma locução só na léxica, a porteira sugere a híbrida (os trechos afins sem a expressão). */
+  searchType?: "lexical" | "semantic" | "hybrid";
+  onHybrid?: () => void;
   /** A leitura da consulta pela IA: vem primeiro, como recomendação. */
   plan?: QueryPlan | null;
   /** `answer`: com a pergunta «o que estudar» (Ajustes em «perguntar»), a ideia ou só o termo, já respondida aqui. */
@@ -135,7 +138,7 @@ export function TermChoice(props: Props) {
  *  de outro conceito viram uma linha «Você quis dizer…?», que troca o termo do centro.
  *  1.4.157: com a leitura da IA (uma pergunta ou um contexto sobre um conceito), as órbitas são do conceito que ela
  *  leu, não da frase digitada; o botão segue a leitura, e a frase como digitada fica num link. */
-function TermOrbit({ typed, options, typedFirst, unit, plan, onPick, onPlan, onCancel, sources, cache, familyMax, controls }: Props) {
+function TermOrbit({ typed, options, typedFirst, unit, searchType, onHybrid, plan, onPick, onPlan, onCancel, sources, cache, familyMax, controls }: Props) {
   const read = plan?.term;  // o conceito que a IA leu
   const base = read ?? typed;
   const own = (t: string) => fold(t).includes(fold(base));
@@ -177,7 +180,7 @@ function TermOrbit({ typed, options, typedFirst, unit, plan, onPick, onPlan, onC
           Pesquisar a frase como digitada: «{typed}»
         </button>
       )}
-      {unit && !read && <UnitNote typed={typed} unit={unit} onPick={onPick} />}
+      {unit && !read && <UnitNote typed={typed} unit={unit} onPick={onPick} searchType={searchType} onHybrid={onHybrid} />}
     </div>
     </>
   );
@@ -190,7 +193,9 @@ function TermOrbit({ typed, options, typedFirst, unit, plan, onPick, onPlan, onC
 }
 
 /** A locução lida como unidade: quantos parágrafos a usam (com as suas formas) e as partes a um clique. */
-function UnitNote({ typed, unit, onPick }: { typed: string; unit: Cohesion; onPick: Props["onPick"] }) {
+function UnitNote({ typed, unit, onPick, searchType, onHybrid }: {
+  typed: string; unit: Cohesion; onPick: Props["onPick"]; searchType?: Props["searchType"]; onHybrid?: () => void;
+}) {
   const parts = unit.parts.map((p) => p.term);
   const forms = (unit.forms ?? []).slice(0, 3);
   return (
@@ -203,13 +208,22 @@ function UnitNote({ typed, unit, onPick }: { typed: string; unit: Cohesion; onPi
           Estudar as partes separadas ({parts.join(" e ")})
         </button>
       )}
+      {searchType === "lexical" && onHybrid && (
+        <span className="mt-1 block">
+          Só a busca léxica acha a expressão escrita; os trechos que dizem o mesmo com outras palavras vêm da semântica.{" "}
+          <button type="button" onClick={onHybrid}
+            className="underline decoration-muted/40 underline-offset-2 hover:text-ink">
+            Usar a busca Híbrida
+          </button>
+        </span>
+      )}
     </span>
   );
 }
 
 /** A árvore de caminhos: vários conceitos (cada um, a relação, a frase) ou a leitura da IA de uma relação. */
 function TermTree({
-  typed, options, typedFirst, typedReason, multi, cohesion, joined, unit, plan, onPick, onPlan, onPlanAll, onCancel, preview, presence,
+  typed, options, typedFirst, typedReason, multi, cohesion, joined, unit, searchType, onHybrid, plan, onPick, onPlan, onPlanAll, onCancel, preview, presence,
   askField, readMissed, onRetry, sources, cache,
 }: Props) {
   const pv = (t: string) => preview?.[t.toLowerCase()];
@@ -332,7 +346,7 @@ function TermTree({
     <>
       {readMissed ? "A leitura da IA não respondeu a tempo." : plan ? "A IA leu a consulta: confirme ou escolha outro caminho." : docs != null ? `aparece em ${pars(docs)} nas obras marcadas` : ""}
       {!plan && options.length > 0 && <span className="block">O corpus também conhece o termo sob outra forma.</span>}
-      {unit && !plan && <span className="mt-1 block"><UnitNote typed={typed} unit={unit} onPick={onPick} /></span>}
+      {unit && !plan && <span className="mt-1 block"><UnitNote typed={typed} unit={unit} onPick={onPick} searchType={searchType} onHybrid={onHybrid} /></span>}
       {!group && presence && presence.docs > 0 && presence.docs < 30 && (
         <span className="mt-1 block text-[var(--tone-clay-fg)]">
           Termo raro{presence.corpus > presence.docs ? ` (${pars(presence.corpus)} no corpus todo)` : ""}: a base lê também os sinônimos e a busca semântica dele.

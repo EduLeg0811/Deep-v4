@@ -60,24 +60,27 @@ def test_family_layer_follows_porteira(monkeypatch):
     repetidas), inclusive os verbetes da mesma raiz; sem ela, o Thesaurus, como antes."""
     from types import SimpleNamespace
     from app import run_lexical
+
+    def _run(**kw):  # o termo simples: o filtro da locução não age
+        return SimpleNamespace(**kw, unit_filter=lambda forms, layer="": forms)
     from app.run_common import FAMILY_MAX
     cls = next(v for k, v in vars(run_lexical).items() if isinstance(v, type) and hasattr(v, "layer_forms"))
     monkeypatch.setattr(run_lexical, "thesaurus_funnel_forms", lambda term, ids, kinds, n: ["do-thesaurus"])
     shown = ["Anticosmoética", "cosmoética", "anticosmoética", *[f"forma{i}" for i in range(20)]]
-    me = SimpleNamespace(st={"familyForms": shown}, term="cosmoética")
+    me = _run(st={"familyForms": shown}, term="cosmoética")
     got = cls.layer_forms(me, "familia", [])
     assert got[0] == "Anticosmoética" and len(got) == FAMILY_MAX and "cosmoética" not in got
     assert cls.layer_forms(me, "vizinhanca", []) == ["do-thesaurus"]
-    assert cls.layer_forms(SimpleNamespace(st={}, term="x"), "familia", []) == ["do-thesaurus"]
+    assert cls.layer_forms(_run(st={}, term="x"), "familia", []) == ["do-thesaurus"]
     # as marcadas (núcleo) saem antes do teto: o apoio continua com FAMILY_MAX formas
     got = cls.layer_forms(me, "familia", [], {"anticosmoetica", "forma0"})
     assert "Anticosmoética" not in got and "forma0" not in got and len(got) == FAMILY_MAX
     # com familyMax personalizado nos Ajustes, o funil respeita o novo teto (com e sem Porteira)
-    assert len(cls.layer_forms(SimpleNamespace(st={"familyForms": shown, "familyMax": 5}, term="cosmoética"), "familia", [])) == 5
-    assert len(cls.layer_forms(SimpleNamespace(st={"familyForms": shown, "familyMax": 18}, term="cosmoética"), "familia", [])) == 18
+    assert len(cls.layer_forms(_run(st={"familyForms": shown, "familyMax": 5}, term="cosmoética"), "familia", [])) == 5
+    assert len(cls.layer_forms(_run(st={"familyForms": shown, "familyMax": 18}, term="cosmoética"), "familia", [])) == 18
     seen_limits: list[tuple[str, int]] = []
     monkeypatch.setattr(run_lexical, "thesaurus_funnel_forms", lambda term, ids, kinds, n: seen_limits.append((term, n)) or [f"f{i}" for i in range(n)])
-    assert len(cls.layer_forms(SimpleNamespace(st={"familyMax": 20}, term="x"), "familia", [])) == 20
+    assert len(cls.layer_forms(_run(st={"familyMax": 20}, term="x"), "familia", [])) == 20
     assert seen_limits[-1] == ("x", 20)
-    cls.layer_forms(SimpleNamespace(st={"familyMax": 20}, term="x"), "vizinhanca", [])
+    cls.layer_forms(_run(st={"familyMax": 20}, term="x"), "vizinhanca", [])
     assert seen_limits[-1] == ("x", 6)  # vizinhanca segue LAYER_FORMS = 6

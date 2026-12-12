@@ -571,6 +571,7 @@ export default function App() {
               <TermChoice key="choice" typed={choice.typed} options={choice.options} typedFirst={choice.typedFirst} typedReason={choice.typedReason} multi={choice.multi} cohesion={choice.cohesion} joined={choice.joined} unit={choice.unit} plan={choice.plan} presence={choice.presence} preview={preview} onPick={pickTerm}
                 readMissed={choice.readMissed} onRetry={() => start(choice.typed)}
                 researchMode={settings.researchMode}
+                searchType={settings.searchType} onHybrid={() => setSettings({ ...settings, searchType: "hybrid" })}
                 controls={
                   <PorteiraQuickBar
                     settings={settings}

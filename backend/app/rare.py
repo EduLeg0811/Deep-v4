@@ -9,7 +9,7 @@ import re
 import threading
 from typing import Any
 
-from . import corpus_gate, mainserver as ms
+from . import compound, corpus_gate, mainserver as ms
 from .config import role_model
 from .textutil import is_inflection, norm
 
@@ -172,12 +172,21 @@ def _resolve_counted_forms(cands: list[dict[str, Any]], sources: list[str], seen
 
 def synonyms(concept: str, sense: str, sources: list[str], have: list[str], *, trace: Any = None,
              cache: Any = "use", excerpts: list[str] | None = None, st: dict[str, Any] | None = None,
-             errors: list[str] | None = None) -> list[dict[str, Any]]:
+             errors: list[str] | None = None, neighbours: list[str] | None = None) -> list[dict[str, Any]]:
     """Os sinônimos do conceito que o corpus usa, contados nas obras: [{form, docs, reason}], só os que existem nelas
-    (até SYN_MAX). `have`: as formas que a busca já tem (não se repetem)."""
+    (até SYN_MAX). `have`: as formas que a busca já tem (não se repetem). `neighbours`: os trechos mais próximos pela
+    busca vetorial, sem a expressão (para a locução: o que o corpus diz do mesmo com outras palavras)."""
     user = f"CONCEITO: {concept}" + (f"\nSENTIDO NA PESQUISA: {sense}" if sense else "")
     if excerpts:
         user += "\n\nTRECHOS DO CORPUS COM O CONCEITO:\n" + "\n".join(f"- {x}" for x in excerpts)
+    if neighbours:
+        user += ("\n\nTRECHOS AFINS (os mais próximos pela busca vetorial, sem a expressão): o conceito é uma locução; "
+                 "procure neles as expressões que dizem o mesmo com outras palavras e copie-as como estão no trecho. "
+                 "Valem também as que trocam uma palavra da locução pelo equivalente que o corpus dá a ela (se os "
+                 "trechos definem «cons» como «unidades de lucidez», «recuperação de unidades de lucidez» e "
+                 "«recuperação da lucidez»): a ocorrência de cada uma será conferida. Não devolva palavras soltas da "
+                 "locução nem derivados delas.\n"
+                 + "\n".join(f"- {x}" for x in neighbours))
     model, effort = role_model(st or {}, "raro")
     try:
         # 1.4.197 (ADR 0001): sem a busca nos arquivos (vector store): a IA lê só os trechos do corpus dados acima
@@ -195,6 +204,10 @@ def synonyms(concept: str, sense: str, sources: list[str], have: list[str], *, t
         if term and len(term) <= 60 and len(term.split()) <= 5 and norm(term) not in seen:
             seen.add(norm(term))
             cands.append({"form": term, "reason": str(t.get("motivo") or "").strip()})
+    if neighbours:
+        from .compound import is_fragment
+
+        cands = [c for c in cands if not is_fragment(concept, c["form"])]
     resolved = _resolve_counted_forms(cands, sources, seen)
     return [c for c in resolved if c["docs"] >= 2 or len(c["form"].split()) <= 3][:SYN_MAX]
 
@@ -508,8 +521,10 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
                 kinds.setdefault(norm(f["form"]), f.get("kind") or g["kind"])
     except ms.SERVICE_ERRORS:  # sem o Thesaurus, só a IA
         log.warning("Thesaurus indisponível para o campo de %r", term, exc_info=True)
-    groups = [("nucleo", thesaurus_funnel_forms(term, sources, FUNNEL_KINDS))]
-    groups += [(k, thesaurus_funnel_forms(term, sources, v, LAYER_FORMS)) for k, v in LAYER_KINDS.items()]
+    locution = _is_locution(term, sources)
+    keep = (lambda fs: compound.unit_only(term, fs)) if locution else (lambda fs: fs)
+    groups = [("nucleo", keep(thesaurus_funnel_forms(term, sources, FUNNEL_KINDS)))]
+    groups += [(k, keep(thesaurus_funnel_forms(term, sources, v, LAYER_FORMS))) for k, v in LAYER_KINDS.items()]
     seen = {norm(term)}
     forms: list[dict[str, Any]] = []
     for layer, fs in groups:
@@ -524,10 +539,12 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
             if norm(f) not in seen and is_inflection(term, f):
                 seen.add(norm(f))
                 forms.append({"form": f, "layer": "nucleo", "origin": "lexical"})
-    got = counts([term, *(x["form"] for x in forms)], sources)
+    if locution:  # a família da locução são expressões do corpus, sem IA: vem já na chamada rápida
+        _locution_family(term, sources, seen, forms)
+    got = counts([term, *(x["form"] for x in forms if x.get("origin") != "locucao")], sources)
     heads = _head_keys()
     for x in forms:
-        x["docs"] = got.get(x["form"], 0)
+        x["docs"] = x["docs"] if x.get("origin") == "locucao" else got.get(x["form"], 0)
         if is_inflection(term, x["form"]):  # plural, gênero, grau: entram até na busca literal
             x["inflection"] = True
             x["layer"] = "nucleo"
@@ -538,8 +555,9 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
         f_str = str(x["form"])
         if x.get("origin") in ("alias", "expansion") and _is_initialism(f_str, term):
             shown[f_str] = f_str.upper()
+    unit = {"locution": True} if locution else {}
     if not ai:  # a chamada rápida (o Thesaurus): a família pelo radical vem na chamada da IA, com o sentido conferido
-        return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": [], "formDisplay": shown}
+        return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": [], "formDisplay": shown, **unit}
     from . import acepcao
 
     sense = (st or {}).get("sense", "")
@@ -558,15 +576,19 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
         acep = acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache)
         if acep:
             return {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": [],
-                    "formDisplay": shown, "acepcoes": acep, **({"definition": canon_def} if canon_def else {})}
+                    "formDisplay": shown, "acepcoes": acep, **unit, **({"definition": canon_def} if canon_def else {})}
 
     have_for_llm = [*have_base, *(c["form"] for c in canon_syns)]
     syn_err: list[str] = []
     sense_ref = sense or canon_def
     with ms.ContextPool(max_workers=4, thread_name_prefix="dr-field-") as ex:
-        rad_f = ex.submit(_radical, term, sources, seen, forms, sense_ref)
-        syn_f = ex.submit(synonyms, term, sense, sources, have_for_llm, cache=cache, excerpts=excerpts, st=st, errors=syn_err)
-        sis_f = ex.submit(_sister_locutions, term, sources) if " " in term.strip() else None
+        # a locução: a família (expressões com ela inteira) já veio acima, não o radical do núcleo; os sinônimos saem
+        # também dos trechos vizinhos pela busca vetorial
+        rad_f = ex.submit(lambda: {}) if locution else ex.submit(_radical, term, sources, seen, forms, sense_ref)
+        syn_f = ex.submit(lambda: synonyms(term, sense, sources, have_for_llm, cache=cache, excerpts=excerpts, st=st,
+                                           errors=syn_err,
+                                           neighbours=_neighbour_texts(term, sense_ref, sources) if locution else None))
+        sis_f = ex.submit(_sister_locutions, term, sources) if " " in term.strip() and not locution else None
         if not choose_sense and not sense:
             acep_f = ex.submit(lambda: acepcao.propose(term, acepcao.sample(term, sources) or excerpts, st, cache))
             acep = acep_f.result()
@@ -579,7 +601,12 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
                     forms.append(s)
     canon_keys = {norm(c["form"]) for c in canon_syns}
     merged_syn = [*canon_syns, *(x for x in syn if norm(x["form"]) not in canon_keys)][:SYN_MAX + 4]
+    if locution:
+        have_forms = {norm(str(x["form"])) for x in forms}
+        merged_syn = [x for x in merged_syn
+                      if not compound.is_fragment(term, str(x["form"])) and norm(str(x["form"])) not in have_forms]
     out = {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": merged_syn, "formDisplay": shown, **rad,
+           **unit,
            **({"definition": canon_def} if canon_def else {}),
            **({"acepcoes": acep} if acep else {}),
            **({"aiError": "Sem sugestões da IA agora. Usando as formas disponíveis no corpus."} if syn_err and not canon_syns else {})}
@@ -603,6 +630,42 @@ def _triage(term: str, preview: dict[str, Any], sources: list[str], acep: dict[s
     except Exception:  # a triagem nunca derruba a porteira
         log.exception("Triagem da porteira falhou para %r", term)
         return None
+
+
+NEIGHBOURS = 16  # trechos vizinhos pela busca vetorial que a IA lê para os sinônimos da locução
+NEIGHBOURS_POOL = 150  # os mais próximos trazem quase sempre a própria locução: a busca vai mais fundo
+
+
+def _is_locution(term: str, sources: list[str]) -> bool:
+    """A frase de várias palavras que o corpus usa como unidade (compound.reading)."""
+    if len(compound._content(term)) < 2:
+        return False
+    return bool(compound.reading(term, sources).get("locution"))
+
+
+def _locution_family(term: str, sources: list[str], seen: set[str], forms: list[dict[str, Any]]) -> dict[str, Any]:
+    """A família da locução (compound.locution_family) entra nas formas da porteira, na camada da Família."""
+    for x in compound.locution_family(term, sources):
+        k = norm(x["form"])
+        if k not in seen:
+            seen.add(k)
+            forms.append({"form": x["form"], "layer": "familia", "origin": "locucao", "docs": x["docs"]})
+    return {}
+
+
+def _neighbour_texts(term: str, sense: str, sources: list[str]) -> list[str]:
+    """Os trechos mais próximos da locução pela busca vetorial que não a trazem: onde o corpus diz o mesmo com
+    outras palavras."""
+    from .textutil import plain
+
+    out: list[str] = []
+    for row in semantic(term, sense, sources, n=NEIGHBOURS_POOL):
+        txt = plain(str(row.get("text") or ""))
+        if txt and not compound.contains_unit(term, txt):
+            out.append(txt[:420])
+        if len(out) >= NEIGHBOURS:
+            break
+    return out
 
 
 def _sister_locutions(term: str, sources: list[str]) -> list[dict[str, Any]]:

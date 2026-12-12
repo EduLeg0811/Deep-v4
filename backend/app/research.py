@@ -165,13 +165,14 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         # o corpus diz se a frase é uma locução («livro dos credores»: uma unidade, também pela estrutura «X de Y»)
         # ou se junta conceitos (compound.reading)
         srcs = [x for x in st.get("sources") or [] if x != "__none__"]
-        read = (compound_reading(self.term, srcs) if not self.corpus_only and not parts and not st.get("lexicalQuery")
+        read = (compound_reading(self.term, srcs) if not parts and not st.get("lexicalQuery")
                 and not is_boolean(self.query) and len(self.term.split()) > 1 else {})
         if read and st.get("asPhrase"):  # a porteira perguntou e o usuário escolheu a frase como um termo só
             read = {**read, "parts": None, "locution": True}
         self.locution = bool(read.get("locution"))
         self.read_coh = read.get("cohesion")
-        self.compound = read.get("parts") if self.search_type != "semantic" else None
+        # a Busca Corpus lê a locução (as formas e o filtro dos pedaços), mas não troca a frase pelos conceitos
+        self.compound = read.get("parts") if self.search_type != "semantic" and not self.corpus_only else None
         # a locução segue como frase: os prefixos (lexicalStem) a desfariam em palavras soltas (livro* & dos* & …)
         lst = {**st, "lexicalStem": False} if self.locution else st
         self.part_query: dict[str, str] = {}  # «cada um»: a consulta léxica de cada conceito

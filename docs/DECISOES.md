@@ -194,7 +194,17 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     frase aparece em 40 parágrafos ou mais ou se um termo do glossário a contém inteira (presunção de unidade). As
     obras marcadas dão só os números que a porteira mostra. A locução busca as suas formas na léxica, e a porteira a
     mostra como uma expressão, com as partes a um clique; separar é escolha da pessoa, ou um conector que ela digita.
+    O termo do Thesaurus de várias palavras («bagulho energético») também é locução.
+    **A locução não busca pedaços de si.** Nenhuma palavra solta dela nem derivada de uma palavra dela («recuperados»,
+    «bagulhos») entra na busca, de nenhuma camada (`compound.is_fragment`, `LexicalSteps.unit_filter`). A Família da
+    locução são expressões com ela inteira (`compound.locution_family`: um derivado do núcleo e o complemento em
+    qualquer das suas formas, como «recuperar os cons» e «recuperação de megacons»), não o radical do núcleo. O campo
+    semântico sai também dos trechos vizinhos pela busca vetorial que não trazem a expressão: a IA lê esses trechos,
+    cada candidata é contada no corpus e passa pela triagem. A porteira sugere a busca Híbrida quando o Tipo é só
+    léxico.
     *Por quê:* «recuperação de cons» nas obras de um usuário dava 18 de 182 parágrafos e virava «dois conceitos»; o
     corpus escreve mais «recuperação dos cons», e no corpus todo, com as formas, são 302 de 362. Medidas em
-    `benchmarks/coesao.md`: as 25 locuções do Thesaurus ficam locução, e nenhum dos 30 pares de conceitos.
+    `benchmarks/coesao.md`: as 25 locuções do Thesaurus ficam locução, e nenhum dos 30 pares de conceitos. A
+    Família pelo radical da primeira palavra levava «recuperados» à busca, e trechos sobre bagulhos «recuperados» pela
+    exteriorização de energias entravam na pesquisa da locução.
     *Guardião:* `test_cohesion.py`.

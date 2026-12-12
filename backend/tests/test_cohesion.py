@@ -163,3 +163,68 @@ def test_presuncao_de_unidade(monkeypatch):
     monkeypatch.setitem(COUNTS, '"tenepes ofiex"', 45)
     monkeypatch.setitem(COUNTS, "Tenepes & Ofiex", 180)  # 45 parágrafos: uso corrente
     assert compound.classify("tenepes ofiex", ["lo"])["kind"] == "locution"
+
+
+def test_fragmentos_e_unidade_da_locucao():
+    t = "recuperação de cons"
+    assert compound.is_fragment(t, "recuperados") and compound.is_fragment(t, "cons")
+    assert not compound.is_fragment(t, "retrocognição")  # outro conceito: a triagem decide
+    assert not compound.is_fragment(t, "recuperação da lucidez")  # expressão, não pedaço
+    assert compound.contains_unit(t, "recuperar os megacons")
+    assert not compound.contains_unit(t, "período de recuperação")
+    assert compound.unit_only(t, ["recupera", "recuperação dos cons", "retomada da lucidez"]) == [
+        "recuperação dos cons", "retomada da lucidez"]
+    assert not compound.is_fragment("tenepes", "tenepes")  # uma palavra só não é locução
+
+
+def test_familia_da_locucao_por_expressoes(monkeypatch):
+    texts = ["A recuperação dos cons magnos.", "Recuperar os cons exige esforço.", "A recuperação dos megacons.",
+             "Recuperados pela exteriorização de energias.", "O período de recuperação dos cons magnos.",
+             "Recuperar os cons é possível.", "A recuperação de cons."]
+    monkeypatch.setattr(compound, "concept_forms", lambda w: ["cons", "megacons"] if w == "cons" else [])
+    monkeypatch.setattr(compound.ms, "boolean_search", lambda q, sid, n: {"results": [{"text": t} for t in texts]})
+    monkeypatch.setattr(compound, "count", lambda q, sid: 3)
+    got = [x["form"] for x in compound.locution_family("recuperação de cons", ["lo"])]
+    assert "recuperação dos cons magnos" in got and "recuperar os cons" in got and "recuperação dos megacons" in got
+    assert all(" " in f for f in got)  # nenhuma palavra solta («recuperados»)
+    assert "recuperação de cons" not in got and "recuperação dos cons" not in got  # a própria e as flexões: o núcleo
+
+
+def test_pesquisa_da_locucao_sem_pedacos():
+    from app.run_lexical import LexicalSteps
+
+    class Run(LexicalSteps):
+        def __init__(self, locution):
+            self.term, self.locution = "recuperação de cons", locution
+
+    forms = ["recuperar os cons", "recuperados", "período de recuperação", "retomada da lucidez"]
+    assert Run(True).unit_filter(forms) == ["recuperar os cons", "período de recuperação", "retomada da lucidez"]
+    assert Run(True).unit_filter(forms, "familia") == ["recuperar os cons"]
+    assert Run(False).unit_filter(forms) == forms
+
+
+def test_sinonimos_da_locucao_leem_os_vizinhos(monkeypatch):
+    import json
+
+    from app import rare
+
+    seen = {}
+
+    def llm(system, user, **kw):
+        seen["user"] = user
+        return json.dumps({"termos": [{"termo": "retomada da lucidez", "motivo": "x"},
+                                      {"termo": "recuperados", "motivo": "x"}]})
+
+    monkeypatch.setattr(rare.ms, "llm", llm)
+    monkeypatch.setattr(rare, "counts", lambda fs, s: {f: 3 for f in fs})
+    got = rare.synonyms("recuperação de cons", "", ["lo"], [], neighbours=["A retomada da lucidez extrafísica."])
+    assert "TRECHOS AFINS" in seen["user"] and "retomada da lucidez extrafísica" in seen["user"]
+    assert [x["form"] for x in got] == ["retomada da lucidez"]  # o pedaço da locução sai
+
+
+def test_termo_do_thesaurus_de_varias_palavras_e_locucao(monkeypatch):
+    _fake(monkeypatch)
+    monkeypatch.setattr(Th, "terms", {**Th.terms, "bagulho energetico": {"term": "Bagulho Energético"}})
+    got = compound.reading("bagulho energético", ["lo"])
+    assert got["locution"] and got["parts"] is None and got["cohesion"] is None
+    assert not compound.reading("Tenepes", ["lo"])["locution"]

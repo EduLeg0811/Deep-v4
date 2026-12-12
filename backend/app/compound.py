@@ -270,7 +270,8 @@ def _linked(term: str) -> bool:
 
 def reading(term: str, sources: list[str]) -> dict[str, Any]:
     """Como a pesquisa lê uma frase de várias palavras: {parts (os conceitos, se for composta), locution (o corpus a
-    usa como unidade), cohesion}. Uma palavra, expressão booleana ou termo do Thesaurus: sem partes nem locução."""
+    usa como unidade, ou o Thesaurus a registra), cohesion}. Uma palavra ou expressão booleana: sem partes nem
+    locução; o termo do Thesaurus de várias palavras: locução, sem a coesão."""
     raw = (term or "").strip()
     out: dict[str, Any] = {"parts": None, "locution": False, "cohesion": None}
     if not raw or is_boolean(raw) or len(raw.split()) < 2:
@@ -282,7 +283,8 @@ def reading(term: str, sources: list[str]) -> dict[str, Any]:
         th = service.current()
         whole = normalize_for_match(raw)
         if len(th) and (whole in th or th.resolve(whole)):
-            return out
+            # o termo do Thesaurus de várias palavras é uma locução por registro: a busca não o parte
+            return {**out, "locution": len(_content(raw)) >= 2}
         parts = _thesaurus_parts(raw)
         words = parts or _content_words(raw)
         if not 2 <= len(words) <= 4:
@@ -409,6 +411,111 @@ def unit_forms(term: str) -> list[str]:
             _UNIT_FORMS.clear()
         _UNIT_FORMS[key] = got
     return list(got)
+
+
+# ---------- a família da locução: expressões com a unidade, nunca palavras soltas ----------
+
+FAMILY_MIN = 2  # parágrafos para uma expressão da família valer
+FAMILY_MAX = 12
+_CONNECTOR = r"(?:(?:d[eoa]s?|[oa]s?|n[oa]s?|pel[oa]s?|com|para|por)[\s*_]+)?"
+
+
+def _content(term: str) -> list[str]:
+    from .thesaurus.text import is_stopword, normalize_for_match
+
+    return [t for t in (term or "").split() if not is_stopword(normalize_for_match(t))]
+
+
+def _head_root(word: str) -> str:
+    """O radical do núcleo da locução, para os derivados dele (recuperação → recuper: recuperar, autorrecuperação)."""
+    w = norm(word)
+    root = radicais.derivacional(w) or radicais.flexao(w)
+    return root if len(root) >= 4 else w
+
+
+def _word_alts(word: str) -> list[str]:
+    """As formas de uma palavra do complemento: ela e as do Thesaurus (cons → megacons, neocons)."""
+    return list(dict.fromkeys([word.lower(), *(f.lower() for f in concept_forms(word) if " " not in f)]))
+
+
+def contains_unit(term: str, form: str) -> bool:
+    """A forma traz a locução inteira: um derivado do núcleo e cada palavra do complemento (flexionada ou com
+    prefixo: «recuperar os megacons» contém «recuperação de cons»; «período de recuperação», não)."""
+    words = _content(term)
+    toks = [norm(t) for t in re.split(r"[\s-]+", form or "") if t]
+    if len(words) < 2 or len(toks) < 2:
+        return False
+    head, rest = _head_root(words[0]), words[1:]
+    if not any(head in t for t in toks):
+        return False
+    return all(any(re.fullmatch(r"\w*" + re.escape(norm(radicais.flexao(w))) + r"\w{0,4}", t) for t in toks)
+               for w in rest)
+
+
+def is_fragment(term: str, form: str) -> bool:
+    """Uma palavra solta tirada da locução (ou derivada de uma palavra dela): «recuperados» para «recuperação de
+    cons». Busca o pedaço, não a expressão."""
+    toks = [t for t in re.split(r"[\s-]+", (form or "").strip()) if t]
+    if len(toks) != 1 or len(_content(term)) < 2:
+        return False
+    t = norm(toks[0])
+    return any(_head_root(w) in t or norm(radicais.flexao(w)) == norm(radicais.flexao(t)) for w in _content(term))
+
+
+def unit_only(term: str, forms: list[str]) -> list[str]:
+    """As formas que uma locução aceita na busca: sem os fragmentos dela."""
+    return [f for f in forms if not is_fragment(term, f)]
+
+
+def locution_family(term: str, sources: list[str]) -> list[dict[str, Any]]:
+    """A família da locução no corpus: expressões com um derivado do núcleo e o complemento em qualquer das suas
+    formas («recuperar os cons», «recuperação de megacons», «recuperando os cons magnos»), contadas nas obras.
+    [{form, docs}], as mais frequentes primeiro, sem a própria locução nem as flexões dela."""
+    words = _content(term)
+    if len(words) < 2 or len(words) > 4 or is_boolean(term):
+        return []
+    head = _head_root(words[0])
+    alts = [_word_alts(w) for w in words[1:]]
+    pieces = [r"\w*" + _fuzzy(head) + r"\w*"]
+    for group in alts:
+        pieces.append("(?:" + "|".join(_fuzzy(radicais.flexao(a)) + _endings(a) for a in group) + ")")
+    tail = r"(?:[\s*_]+(?!(?:e|ou|que|de|do|da|em|no|na)\b)\w{4,})?"  # um qualificador («cons magnos»)
+    pat = re.compile(r"(?<!\w)" + r"[\s*_]+".join(f"{_CONNECTOR}{p}" if i else p for i, p in enumerate(pieces))
+                     + tail + r"(?!\w)", re.I)
+    q = " & ".join([head + "*", *("(" + " | ".join(dict.fromkeys(radicais.flexao(a) + "*" for a in g)) + ")"
+                                  for g in alts)])
+    ids = list(sources) or _all_ids()
+    try:
+        pages = ms.map_io(lambda sid: corpus_gate.lingua.boolean_search(q, sid, FORM_SAMPLE).get("results") or [], ids)
+    except ms.SERVICE_ERRORS:
+        log.warning("Família da locução %r indisponível", term, exc_info=True)
+        return []
+    seen: Counter[str] = Counter()
+    for rows in pages:
+        for row in rows:
+            for m in pat.finditer(str(row.get("text") or "")):
+                seen[re.sub(r"[\s*_]+", " ", m.group(0)).strip().lower()] += 1
+    own, kept = norm(term), {}
+    for f, _n in seen.most_common():
+        k = norm(f)
+        if k != own and not is_inflection(term, f) and contains_unit(term, f):
+            kept.setdefault(k, f)
+    cands = list(kept.values())[:FAMILY_MAX * 3]
+    if not cands:
+        return []
+    totals = {f: sum(ms.map_io(lambda sid, f=f: count(f'"{f}"', sid), ids)) for f in cands}
+    ranked = sorted((f for f in cands if totals[f] >= FAMILY_MIN), key=lambda f: -totals[f])
+    return [{"form": f, "docs": totals[f]} for f in _drop_extended(ranked)][:FAMILY_MAX]
+
+
+def _drop_extended(forms: list[str]) -> list[str]:
+    """Sem a forma que só estende outra mais frequente com uma palavra solta do texto («recuperar os cons
+    simples»), a não ser que ela mesma seja frequente: a ordem já põe a mais curta e comum antes."""
+    out: list[str] = []
+    for f in forms:
+        if not any(norm(f).startswith(norm(g) + " ") for g in out):
+            out.append(f)
+    return out
 
 
 # ---------- entradas mistas: 3 ou 4 palavras que juntam uma locução e um conceito ----------
