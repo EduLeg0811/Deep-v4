@@ -40,6 +40,11 @@ export const TAB_REGISTRY: Record<Tab, TabDeclaration> = {
     intro: { title: "Panorama por obra", text: "Quantos parágrafos com o termo cada obra selecionada traz. Clique numa obra para ver os trechos na Busca léxica." },
     modes: ["deep"], citationPolicy: "none", counted: false,
   },
+  hibrida: {
+    id: "hibrida", label: "Híbrida", group: "bases", order: 2.5, tone: "olive",
+    intro: { title: "Base híbrida", text: "Os trechos da busca léxica e da semântica numa lista só, sem repetição, pela fusão por posição: cada trecho soma pontos pela posição que tem em cada lista, porque as notas das duas buscas não se comparam." },
+    modes: ["corpus"], citationPolicy: "none", counted: true, ownTone: true,
+  },
   lexica: {
     id: "lexica", label: "Léxica", group: "bases", order: 3, tone: "sky",
     intro: { title: "Ocorrências literais no corpus", text: "Parágrafos, por obra, em que o termo aparece escrito. O termo idêntico fica em amarelo; as variações (plural, derivados, formas do Thesaurus), em verde." },

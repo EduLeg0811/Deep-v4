@@ -36,6 +36,8 @@ import { PorteiraXray } from "./results/PorteiraXray";
 import { FocusCard } from "./results/FocusCard";
 import { commonTerms, PairLinks } from "./results/PairLinks";
 import { semCitations, SemanticList } from "./results/semantic";
+import { HybridList } from "./results/hybrid";
+import { fuseHybrid, hybridBySource } from "../lib/hybrid";
 import { GlossaryDefinitionCard, LiteralPill, RelationDefinitionCard, unlabeled } from "./results/Definologia";
 import { InlineCorpus } from "../lib/text";
 import { ResultsHeader } from "./results/Header";
@@ -106,7 +108,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   onOpenVitrines?: () => void;
 }) {
   const corpus = research.settings.researchMode === "corpus";
-  const [rawTab, setTab] = useState<Tab>(corpus ? research.settings.searchType === "semantic" ? "semantica" : "lexica" : "geral");
+  const [rawTab, setTab] = useState<Tab>(corpus ? research.settings.searchType === "semantic" ? "semantica"
+    : research.settings.searchType === "hybrid" ? "hibrida" : "lexica" : "geral");
   // Se o tipo de busca ou a exibição expandida mudar in-place, evita ficar preso numa aba que não existe mais.
   const tab: Tab = corpus && (rawTab === "lexica" || rawTab === "expandida") && research.settings.searchType === "semantic"
     ? "semantica"
@@ -114,7 +117,9 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
       ? "lexica"
       : corpus && rawTab === "expandida" && research.settings.corpusExpandView !== "separated"
         ? "lexica"
-        : rawTab;
+        : corpus && rawTab === "hibrida" && research.settings.searchType !== "hybrid"
+          ? research.settings.searchType === "semantic" ? "semantica" : "lexica"
+          : rawTab;
   const [botOpen, setBotOpen] = useState(false);
   const [botCitations, setBotCitations] = useState<Citation[]>([]);
   const { data: arranjos } = useFetch<Arranjos>(corpus ? null : "arranjos", api.arranjos);
@@ -210,6 +215,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const openKey = (id: string) => `${sel ?? ""}|${id}`;
   const semItems = r.semantic?.items ?? [];
   const semCites = useMemo(() => semCitations([...(r.semantic?.items ?? []), ...(r.semantic?.more ?? [])]), [r.semantic]);
+  // a base híbrida da Busca Corpus: as duas buscas numa lista só (as chaves são as das abas de origem)
+  const hybridOn = corpus && !multi && research.settings.searchType === "hybrid";
+  const hybridItems = useMemo(() => hybridOn
+    ? fuseHybrid(lexSources, [...(r.semantic?.items ?? []), ...(r.semantic?.more ?? [])], extraBySource) : [],
+  [hybridOn, lexSources, r.semantic, extraBySource]);
+  const readSem = tab === "hibrida" && !!readOpen?.startsWith("sem:");
   // as pensatas: o § é o nº do parágrafo no Léxico de Ortopensatas (as vizinhas são as pensatas ao lado)
   const thoughtCites = useMemo(() => new Map([...(r.pensatas ?? []), ...(r.pensatasMore ?? [])].map((it): [string, Citation] => [it.id, {
     id: it.id, source: "Léxico de Ortopensatas", indexId: "lo", row: it.number ?? null, title: it.title ?? "", page: it.page,
@@ -282,6 +293,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
       count: sel === REL ? undefined : neologiaCount(neo, [...NEO_MODULES, "termos_associados"].filter((k) => !!neoMods[k]?.content?.trim()).length)
     },
     { id: "terminologia", label: "Terminologia", icon: <Languages size={14} />, tone: "sage", count: Object.keys(termMods).filter((k) => !APROF_MODULES.includes(k) && k !== "termos_associados" && !!termMods[k]?.content?.trim()).length || undefined },
+    { id: "hibrida", label: "Híbrida", icon: <GitMerge size={14} />, tone: "olive", count: hybridItems.length || undefined },
     { id: "lexica", label: "Léxica", icon: <Search size={14} />, tone: "sky", count: r.lexical?.totalFound },
     // as outras formas do campo semântico (a Busca léxica fica com o termo e as flexões): só na consulta de um conceito
     ...(!multi && (expanded.also.length || expanded.forms.length) ? [
@@ -324,6 +336,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const visibleTabs = tabsAll.filter(({ id }) => {
     if (!tabAllowedInMode(id, navMode)) return false;
     if (!corpus) return true;
+    if (id === "hibrida") return hybridOn;
     if (id === "lexica") return research.settings.searchType !== "semantic";
     if (id === "expandida") return research.settings.searchType !== "semantic" && research.settings.corpusExpandView === "separated";
     if (id === "verbetes" || id === "pensatas") return tabOn(id, research.settings);
@@ -700,12 +713,13 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                         <div className="hidden lg:block">
                           <CitationPane id={citeOpen} onPick={setCiteOpen} onClose={() => setCiteOpen(null)} />
                         </div>
-                      ) : readOpen && (tab === "lexica" || tab === "expandida" || tab === "semantica" || tab === "pensatas") ? (
+                      ) : readOpen && (tab === "lexica" || tab === "expandida" || tab === "semantica" || tab === "hibrida" || tab === "pensatas") ? (
                         // as listas: o trecho com os vizinhos na obra (a semântica confere a posição pelo texto)
                         <div className="hidden lg:block">
-                          <CitationPane id={readOpen} attr="item" re={tab === "lexica" || tab === "expandida" ? lexRe : re}
-                            item={(tab === "lexica" || tab === "expandida" ? allLexItems : tab === "semantica" ? semCites : thoughtCites).get(readOpen)}
-                            title={tab === "pensatas" ? "Pensata no corpus" : "Trecho no corpus"} verify={tab === "semantica"}
+                          <CitationPane id={readOpen} attr="item" re={tab === "lexica" || tab === "expandida" || (tab === "hibrida" && !readSem) ? lexRe : re}
+                            item={(tab === "lexica" || tab === "expandida" || (tab === "hibrida" && !readSem) ? allLexItems
+                              : tab === "semantica" || tab === "hibrida" ? semCites : thoughtCites).get(readOpen)}
+                            title={tab === "pensatas" ? "Pensata no corpus" : "Trecho no corpus"} verify={tab === "semantica" || readSem}
                             onPick={setReadOpen} onClose={() => setReadOpen(null)} />
                         </div>
                       ) : readOpen && tab === "verbetes" ? (
@@ -893,6 +907,33 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                                   associados: (running || neoMods.termos_associados) && renderModule("termos_associados", 7, neoMods.termos_associados, "", neoShown(neo)),
                                 }} />
                               </ResultsLayout>
+                            )}
+                          </>
+                        )}
+
+                        {tab === "hibrida" && (
+                          <>
+                            {lexSources.length > 0 || semItems.length > 0 ? (
+                              <>
+                                <ResultsLayout>
+                                  <Panorama sources={hybridBySource(hybridItems)} unit="trechos"
+                                    title="Panorama por obra · base híbrida" />
+                                </ResultsLayout>
+                                <p style={toneVars("olive")}
+                                  className="flex items-start gap-2.5 rounded-2xl border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-4 py-2.5 text-[13px] leading-relaxed text-[var(--tone)]">
+                                  <GitMerge size={15} className="mt-0.5 shrink-0" />
+                                  <span>
+                                    {nParas(hybridItems.filter((x) => x.origin === "lexica").length)} da léxica e{" "}
+                                    {hybridItems.filter((x) => x.origin === "semantica").length} trechos da semântica, numa lista só e sem
+                                    repetição. A ordem é a fusão das posições: um trecho no alto de qualquer das duas buscas sobe. A léxica
+                                    entra com os parágrafos já carregados de cada obra.
+                                  </span>
+                                </p>
+                                <HybridList items={hybridItems} lexRe={lexRe} re={re} sourceIndex={sourceIndex} active={readOpen}
+                                  onRead={setReadOpen} />
+                              </>
+                            ) : running ? <Skeleton lines={6} /> : (
+                              <p className="text-sm text-muted">Nenhum trecho nas duas buscas.</p>
                             )}
                           </>
                         )}
