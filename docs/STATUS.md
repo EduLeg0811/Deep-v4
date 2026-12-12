@@ -26,7 +26,6 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 
 | # | P | Item | Critério de pronto |
 | :-- | :-- | :-- | :-- |
-| 99 | P3 | Na Enciclopédia por autor (`ec_wv`, `ec_authors`), `mainserver.occurrences` pede `ec` inteira e filtra pelo autor; se o limite enche antes de o cursor acabar, o `totalFound` devolvido é o da `ec` inteira, não o do autor (`mainserver.py`, fim de `occurrences`). Um termo frequente só em `ec_wv` mostra um total com outros autores e pode acionar sem motivo o aviso de teto da leitura da IA. Achado da revisão do commit `dbcf662` (12/12/2026) | `occurrences` em `ec_wv` devolve o total do autor também quando o limite enche antes do fim; teste com sessão falsa |
 
 ## Fechados
 

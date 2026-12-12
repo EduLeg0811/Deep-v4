@@ -222,6 +222,9 @@ def term_context(term: str, mode: str = "full", version: str = "active") -> dict
     )
 
 
+EC_COUNT_PAGES = 50  # páginas de 200 lidas só para contar o autor (a Enciclopédia inteira cabe com folga)
+
+
 def occurrences(term: str, source_id: str, page_size: int, ordering: str = "bm25", whole: int = 0,
                 variants: list[str] | None = None) -> dict[str, Any]:
     """Parágrafos completos que contêm o termo (ou, com `variants`, qualquer das suas formas), numa fonte, com total e
@@ -242,22 +245,36 @@ def occurrences(term: str, source_id: str, page_size: int, ordering: str = "bm25
         want = max(1, int(page_size))
     raw_rows = list(data.get("results") or [])
     rows = [r for r in raw_rows if in_division(r, source_id)] if is_div else raw_rows
+    found = len(rows)  # na divisão, o total do autor: as páginas seguem até o fim, só para contar
     seen_cursors: set[str] = set()
     cursor = str(data.get("nextCursor") or "")
-    while len(rows) < want and cursor and raw_rows and cursor not in seen_cursors:
+    while (is_div or len(rows) < want) and cursor and raw_rows and cursor not in seen_cursors:
+        counting = len(rows) >= want  # limite cheio: a página só serve para o total do autor
+        if counting and len(seen_cursors) >= EC_COUNT_PAGES:
+            break
         seen_cursors.add(cursor)
         next_page = 200 if is_div else min(200, want - len(rows))
         payload = {**payload, "cursor": cursor, "pageSize": next_page}
-        data = _check(
-            _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
-            f"busca léxica em {source_id}",
-        )
+        try:
+            data = _check(
+                _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
+                f"busca léxica em {source_id}",
+            )
+        except SERVICE_ERRORS as exc:
+            if not counting:
+                raise
+            log.warning("Busca léxica em %s: contagem do autor interrompida: %s", source_id, exc)
+            break
         raw_rows = list(data.get("results") or [])
-        rows += [r for r in raw_rows if in_division(r, source_id)] if is_div else raw_rows
+        page = [r for r in raw_rows if in_division(r, source_id)] if is_div else raw_rows
+        found += len(page)
+        rows += page[:max(0, want - len(rows))]
         cursor = str(data.get("nextCursor") or "")
     out = {**data, "results": rows[:want]}
     if is_div and not cursor:
-        out["totalFound"] = len(rows)
+        out["totalFound"] = found
+    elif is_div:  # contagem incompleta: o que se contou do autor, e o aviso de que é um piso
+        out.update(totalFound=found, totalIsLowerBound=True)
     return out
 
 
