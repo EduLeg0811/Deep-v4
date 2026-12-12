@@ -5,17 +5,25 @@ Pesquisa profunda de um termo no Corpus da Conscienciologia, com relatório fina
 
 ## Como usar
 
-Dê duplo clique em **`Iniciar DeepResearch.bat`** (ou rode `.\DeepResearch.ps1`).
+Dê duplo clique no atalho **Cosmovisão** da área de trabalho, ou em **`Iniciar DeepResearch (silencioso).vbs`**: os
+serviços sobem sem nenhuma janela e o navegador abre quando estão prontos. Uma falha aparece numa caixa de mensagem, e
+o registro fica em `logs/iniciador.log`. Com console, use **`Iniciar DeepResearch.bat`** (ou `.\DeepResearch.ps1`).
+O atalho se recria com `.\DeepResearch.ps1 -CreateShortcut`.
+
 O inicializador:
 
-1. reabre a instância ativa, se ela já estiver registrada em `.run/`;
-2. instala as dependências na primeira execução (pip / npm);
-3. reaproveita um **MainServer** saudável na porta 8000 ou inicia um novo quando a porta está livre;
-4. inicia o **backend DeepResearch** e o **frontend** nas portas 8020 e 5190, ou nas próximas livres se as padrão estiverem ocupadas;
-5. espera os serviços responderem e abre o endereço informado no terminal.
+1. reabre a instância ativa, se ela está registrada em `.run/` e roda o código atual;
+2. reinicia o serviço cujo código mudou depois de ele subir (um `.py` do backend ou do MainServer, o `.env` do
+   MainServer, ou o `package.json`/`vite.config.ts` da tela), inclusive um MainServer que já estava no ar na porta 8000;
+3. libera a porta padrão ocupada por uma instância antiga deste app, reconhecida pela resposta HTTP (MainServer,
+   backend ou tela), em vez de pular para outra porta; uma porta ocupada por outro programa continua intocada, e o
+   serviço vai para a próxima livre;
+4. instala as dependências na primeira execução (pip / npm);
+5. espera os serviços responderem e abre o navegador.
 
-Para encerrar os serviços iniciados por este projeto, use **`Parar DeepResearch.bat`** ou `.\DeepResearch.ps1 -Stop`.
-Um MainServer reaproveitado continua rodando. Os logs ficam em `logs/`.
+`.\DeepResearch.ps1 -Restart` reinicia os três serviços mesmo sem código novo. Para encerrar os serviços iniciados por
+este projeto, use **`Parar DeepResearch.bat`** ou `.\DeepResearch.ps1 -Stop`; um MainServer reaproveitado continua
+rodando. Os logs ficam em `logs/`.
 
 ## Arquitetura
 
