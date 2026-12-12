@@ -188,6 +188,11 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
             self.thesaurus_forms = []
         else:
             self.lex_query, self.thesaurus_forms = self.term_query(self.term, self.query, lst, srcs)
+            if self.locution and not self.thesaurus_forms and not is_boolean(self.lex_query):
+                # a locução busca também as suas formas («recuperação dos cons»), que a coesão já contou
+                off = rare.off_forms(st)
+                unit = [f for f in (self.read_coh or {}).get("forms") or [] if norm(f) not in off]
+                self.lex_query, self.thesaurus_forms = or_forms(self.lex_query, unit), unit
         self.lex_fallback: dict[str, Any] | None = None  # consulta alternativa, se a frase exata não ocorre
         self.sem_lex_filter = ""  # a consulta léxica com que o MainServer tira da semântica os repetidos (híbrida)
         self.pats = term_regexes(self.lex_query)

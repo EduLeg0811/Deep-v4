@@ -87,3 +87,88 @@ porteira nem chega a classificá-las.
 | tacon tares | 4 | 156 | 0.03 |
 | invéxis recéxis | 5 | 77 | 0.07 |
 | tenepes ofiex | 15 | 204 | 0.07 |
+
+
+# Revisão de 12/12/2026: a locução com as suas formas, no corpus todo
+
+A coesão passou a contar a frase **com as suas formas** (flexões e a preposição com ou sem artigo: «recuperação de
+cons» e «recuperação dos cons») e a se medir sempre no **corpus todo**: o que uma expressão é não depende das obras
+marcadas. Entrou também a **presunção de unidade**: com a coesão a partir de 0,15, a frase é locução se aparece em
+40 parágrafos ou mais (`UNIT_MIN`) ou se um termo do glossário a contém inteira («Efeito da Recuperação de Cons»).
+Os cortes de 0,45, 0,25 (com preposição) e 0,15 ficam.
+
+O caso que motivou a revisão: «recuperação de cons» nas 13 obras de um usuário dava 18 de 182 (0,10, «dois
+conceitos»); o corpus escreve mais «recuperação dos cons». Com as formas, no corpus todo: 302 de 362 (0,83, locução).
+
+| grupo | coesão mínima | coesão máxima | lidos como locução |
+|---|---|---|---|
+| locuções | 0.16 | 1.00 | 25 de 25 |
+| pares de conceitos | 0.00 | 0.10 | 0 de 30 |
+
+Saúde Mental (0,16) fica locução pela presunção: é termo do glossário. Os pares continuam abaixo de 0,15, e o maior
+deles com a frase frequente (conscin consciex, 23 parágrafos) fica longe dos 40 do `UNIT_MIN`.
+
+## Locuções (revisão)
+
+| termo | frase | juntos | coesão | leitura | formas contadas |
+|---|---|---|---|---|---|
+| Saúde Mental | 17 | 107 | 0.16 | locução (glossário) | — |
+| Pan-Judaísmo | 20 | 20 | 1.00 | locução | — |
+| Assediador Interconsciencial | 68 | 74 | 0.92 | locução | assediadores interconscienciais, assediadora interconsciencial |
+| Atributo Consciencial | 214 | 214 | 1.00 | locução | atributos conscienciais |
+| Autodomínio consciencial | 38 | 79 | 0.48 | locução | — |
+| Automimeses Dispensáveis | 70 | 108 | 0.65 | locução | — |
+| Energia Consciencial | 1869 | 1869 | 1.00 | locução | energias conscienciais |
+| Banho Energético | 54 | 54 | 1.00 | locução | banhos energéticos |
+| Princípios Cosmoéticos | 103 | 120 | 0.86 | locução | princípio cosmoético |
+| Ataque Paraterapêutico | 59 | 72 | 0.82 | locução | ataques paraterapêuticos |
+| Possessões Interconscienciais | 16 | 22 | 0.73 | locução | — |
+| Mau-caratismo | 13 | 18 | 0.72 | locução | — |
+| Ponto Pacífico | 26 | 26 | 1.00 | locução | pontos pacíficos |
+| Infiltrado Cosmoético | 39 | 39 | 1.00 | locução | infiltrada cosmoética, infiltrados cosmoéticos |
+| Clarividência Hipnopômpica | 19 | 20 | 0.95 | locução | clarividências hipnopômpicas |
+| Vida Humana | 2386 | 2646 | 0.90 | locução | vidas humanas, vida humanas |
+| Atacadismo Consciencial | 98 | 117 | 0.84 | locução | atacadismos conscienciais |
+| Base Física | 487 | 560 | 0.87 | locução | bases físicas |
+| Autobilocação Consciencial | 100 | 112 | 0.89 | locução | — |
+| Dragona Parapsíquica | 39 | 43 | 0.91 | locução | — |
+| Estado Mundial | 360 | 385 | 0.94 | locução | — |
+| Cons Magnos | 147 | 157 | 0.94 | locução | — |
+| Bem-Estar | 347 | 557 | 0.62 | locução | — |
+| Atrator Ressomático | 102 | 102 | 1.00 | locução | atratora ressomática, atratores ressomáticos |
+| Palavra-Chave | 19 | 33 | 0.58 | locução | — |
+
+## Pares de conceitos (revisão)
+
+| termo | frase | juntos | coesão | leitura | formas contadas |
+|---|---|---|---|---|---|
+| proéxis completismo | 0 | 70 | 0.00 | conceitos | — |
+| cosmoética paradireito | 0 | 101 | 0.00 | conceitos | — |
+| amparador tenepes | 1 | 267 | 0.00 | conceitos | amparadores tenepes |
+| assédio desassim | 0 | 1 | 0.00 | conceitos | — |
+| holopensene grupocarma | 0 | 63 | 0.00 | conceitos | — |
+| parapsiquismo lucidez | 0 | 201 | 0.00 | conceitos | — |
+| projeção psicossoma | 0 | 804 | 0.00 | conceitos | — |
+| energia desassim | 0 | 16 | 0.00 | conceitos | — |
+| evolução megafraternidade | 0 | 71 | 0.00 | conceitos | — |
+| autopesquisa autocrítica | 2 | 20 | 0.10 | conceitos | autopesquisas autocríticas |
+| interassistência megafraternidade | 0 | 9 | 0.00 | conceitos | — |
+| holomemória ressoma | 0 | 17 | 0.00 | conceitos | — |
+| serenão megafraternidade | 0 | 19 | 0.00 | conceitos | — |
+| epicon tares | 0 | 43 | 0.00 | conceitos | — |
+| comunex paraprocedência | 0 | 51 | 0.00 | conceitos | — |
+| lucidez autocrítica | 0 | 62 | 0.00 | conceitos | — |
+| holopensene assédio | 0 | 46 | 0.00 | conceitos | — |
+| parapsiquismo energia | 1 | 257 | 0.00 | conceitos | — |
+| soma psicossoma | 3 | 439 | 0.01 | conceitos | — |
+| dessoma ressoma | 1 | 186 | 0.01 | conceitos | — |
+| assistência tares | 1 | 147 | 0.01 | conceitos | — |
+| mentalsoma holossoma | 1 | 107 | 0.01 | conceitos | — |
+| tenepes amparador | 3 | 267 | 0.01 | conceitos | — |
+| conscin consciex | 23 | 1440 | 0.02 | conceitos | — |
+| proéxis invéxis | 1 | 93 | 0.01 | conceitos | — |
+| assédio amparador | 1 | 59 | 0.02 | conceitos | — |
+| cosmoética megafraternidade | 3 | 104 | 0.03 | conceitos | — |
+| tacon tares | 4 | 173 | 0.02 | conceitos | — |
+| invéxis recéxis | 5 | 97 | 0.05 | conceitos | — |
+| tenepes ofiex | 15 | 242 | 0.06 | conceitos | — |

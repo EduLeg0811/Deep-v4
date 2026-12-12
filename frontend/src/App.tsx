@@ -568,7 +568,7 @@ export default function App() {
               <TermMatch key="match" typed={match.typed} presence={match.presence} options={match.options} ai={match.ai}
                 models={match.models} failed={match.failed} onPick={pickMatch} onCancel={cancelChoice} />
             ) : choice ? (
-              <TermChoice key="choice" typed={choice.typed} options={choice.options} typedFirst={choice.typedFirst} typedReason={choice.typedReason} multi={choice.multi} cohesion={choice.cohesion} joined={choice.joined} plan={choice.plan} presence={choice.presence} preview={preview} onPick={pickTerm}
+              <TermChoice key="choice" typed={choice.typed} options={choice.options} typedFirst={choice.typedFirst} typedReason={choice.typedReason} multi={choice.multi} cohesion={choice.cohesion} joined={choice.joined} unit={choice.unit} plan={choice.plan} presence={choice.presence} preview={preview} onPick={pickTerm}
                 readMissed={choice.readMissed} onRetry={() => start(choice.typed)}
                 researchMode={settings.researchMode}
                 controls={

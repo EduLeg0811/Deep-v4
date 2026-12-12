@@ -184,3 +184,17 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     barrar 1 ou 2. Nas 1.634 afirmações, o corte em 0,50 sobe o recall de 92% para 97% com a precisão em 98%.
     A regra anterior (corte 0,70 e segunda opinião entre 0,50 e 0,70, de 09/12/2026) fica no histórico do git.
     *Guardião:* `test_conferencia.py`, `test_editorial_replay.py`.
+
+## Sem ADR · Leitura de várias palavras
+
+27. **A locução do corpus é uma unidade (calibrado em 12/12/2026).** Uma frase de várias palavras fora do Thesaurus
+    é lida pela coesão no **corpus todo** (`compound._cohesion`): os parágrafos com a frase **em qualquer das suas
+    formas** (flexões e a preposição com ou sem artigo, `compound.unit_forms`) ÷ os parágrafos com as partes juntas.
+    É locução com a coesão a partir de 0,45 (0,25 com «de/do/dos…» entre as palavras), ou, a partir de 0,15, se a
+    frase aparece em 40 parágrafos ou mais ou se um termo do glossário a contém inteira (presunção de unidade). As
+    obras marcadas dão só os números que a porteira mostra. A locução busca as suas formas na léxica, e a porteira a
+    mostra como uma expressão, com as partes a um clique; separar é escolha da pessoa, ou um conector que ela digita.
+    *Por quê:* «recuperação de cons» nas obras de um usuário dava 18 de 182 parágrafos e virava «dois conceitos»; o
+    corpus escreve mais «recuperação dos cons», e no corpus todo, com as formas, são 302 de 362. Medidas em
+    `benchmarks/coesao.md`: as 25 locuções do Thesaurus ficam locução, e nenhum dos 30 pares de conceitos.
+    *Guardião:* `test_cohesion.py`.

@@ -27,6 +27,8 @@ interface PorteiraChoice {
   multi?: string[];
   cohesion?: Cohesion | null;
   joined?: boolean;
+  /** A frase é uma locução do corpus cujas palavras também são conceitos: as partes ficam como opção secundária. */
+  unit?: Cohesion | null;
   plan?: QueryPlan | null;
   presence?: { docs: number; corpus: number } | null;
   readMissed?: boolean;

@@ -26,6 +26,8 @@ def _fake(monkeypatch):
     monkeypatch.setattr(service, "current", lambda: Th())
     monkeypatch.setattr(compound.ms, "term_context", lambda t: {"has_cons_meaning": False})
     monkeypatch.setattr(compound, "count", lambda q, sid: COUNTS.get(q, 0))
+    monkeypatch.setattr(compound, "_all_ids", lambda: ["lo"])
+    monkeypatch.setattr(compound, "unit_forms", lambda t: [])
 
 
 def test_locucao_conceitos_e_ambiguo(monkeypatch):
@@ -110,3 +112,54 @@ def test_expressoes_irmas_do_corpus(monkeypatch):
     assert {"term": "lista de credores", "kind": "sister", "docs": 3} in got
     assert any(x["kind"] == "qualified" and x["term"].lower() == "credores evolutivos" for x in got)
     assert all(x["term"].lower() != "livro dos credores" for x in got)  # a própria locução fica fora
+
+
+def test_a_locucao_conta_com_as_suas_formas_e_no_corpus_todo(monkeypatch):
+    """«recuperação de cons»: o corpus escreve mais «recuperação dos cons»; nas obras marcadas a frase digitada é rara
+    (18 de 182), mas a coesão da locução, contadas as formas no corpus todo, é de unidade."""
+    _fake(monkeypatch)
+    monkeypatch.setattr(compound, "_all_ids", lambda: ["lo", "dac"])
+    monkeypatch.setattr(compound, "unit_forms", lambda t: ["recuperação dos cons", "recuperações de cons"])
+    frase = '"recuperação de cons" | "recuperação dos cons" | "recuperações de cons"'
+    nas_obras = {frase: 138, "Recuperação & Cons": 182, '"recuperação de cons"': 18}
+    no_corpus = {frase: 301, "Recuperação & Cons": 362}
+    monkeypatch.setattr(compound, "count", lambda q, sid: (nas_obras if sid == "lo" else no_corpus).get(q, 0)
+                        - (nas_obras.get(q, 0) if sid == "dac" else 0))
+    out = compound._cohesion("recuperação de cons", ["Recuperação", "Cons"], ["lo"])
+    assert out["kind"] == "locution" and not out.get("borderline")
+    assert (out["phrase"], out["together"]) == (138, 182)  # as obras marcadas, para a tela
+    assert out["corpus"] == {"phrase": 301, "together": 362} and out["cohesion"] == 0.831
+    assert out["forms"] == ["recuperação dos cons", "recuperações de cons"]
+
+
+def test_flexoes_da_locucao_trocam_a_preposicao(monkeypatch):
+    texts = ["A recuperação dos cons magnos.", "Recuperação de cons.", "As recuperações de cons.", "Recuperar os cons."]
+    monkeypatch.setattr(compound.ms, "boolean_search", lambda q, sid, n: {"results": [{"text": t} for t in texts]})
+    monkeypatch.setattr(compound, "count", lambda q, sid: 5)
+    got = compound.locution_forms("recuperação de cons", ["lo"])
+    assert "recuperação dos cons" in got and "recuperações de cons" in got
+    assert all("recuperar" not in f for f in got)
+
+
+def test_flexao_da_locucao_aceita_a_preposicao_com_artigo():
+    from app.textutil import is_inflection
+
+    assert is_inflection("recuperação de cons", "recuperação dos cons")
+    assert is_inflection("livro dos credores", "livros de credores")
+    assert not is_inflection("de", "dos")  # palavra solta não é locução
+    assert not is_inflection("recuperação de cons", "recuperação com cons")
+
+
+def test_presuncao_de_unidade(monkeypatch):
+    _fake(monkeypatch)
+    monkeypatch.setitem(COUNTS, '"tenepes ofiex"', 5)
+    monkeypatch.setitem(COUNTS, "Tenepes & Ofiex", 20)  # 0,25: faixa do meio
+    assert compound.classify("tenepes ofiex", ["lo"])["kind"] == "ambiguous"
+    # um termo do glossário contém a frase inteira: é nome no corpus
+    monkeypatch.setattr(compound.ms, "term_context", lambda t: {"matched_term": "Efeito da Tenepes Ofiex"})
+    out = compound.classify("tenepes ofiex", ["lo"])
+    assert out["kind"] == "locution" and out["attested"] == "Efeito da Tenepes Ofiex" and not out.get("borderline")
+    monkeypatch.setattr(compound.ms, "term_context", lambda t: {"matched_term": "Tenepes"})
+    monkeypatch.setitem(COUNTS, '"tenepes ofiex"', 45)
+    monkeypatch.setitem(COUNTS, "Tenepes & Ofiex", 180)  # 45 parágrafos: uso corrente
+    assert compound.classify("tenepes ofiex", ["lo"])["kind"] == "locution"

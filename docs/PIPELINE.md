@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 12/12/2026, versão 1.7.041 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 12/12/2026, versão 1.7.042 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -26,6 +26,10 @@ leem a base de entrada).
 formas, a Família e o tesauro usam), frontend `components/porteira/` e `components/TermChoice.tsx`.
 
 - Corrige a grafia (Decisions e, se houver o que corrigir, o LLM).
+- Lê as várias palavras fora do Thesaurus pelo corpus todo (`compound.classify`, regra 27 do `DECISOES.md`): a
+  locução («recuperação de cons», contada com «recuperação dos cons») é uma expressão só, que a busca léxica procura
+  com as suas formas; a porteira oferece as partes separadas num link. Conceitos que só andam juntos («tenepes
+  ofiex») abrem a escolha entre cada um, a relação e a frase.
 - Lê a consulta (gpt-6-luna): um conceito, uma relação («A e B»), um contraponto, um conceito visto por uma área ou
   num contexto, uma pergunta.
 - Nas consultas compostas, associa cada subpergunta aos seus alvos. A pesquisa comporta até quatro perguntas,

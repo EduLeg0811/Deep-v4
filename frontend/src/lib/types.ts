@@ -38,6 +38,13 @@ export type Cohesion = {
   /** Pouquíssimos parágrafos com as partes juntas: a relação não tem base. */
   sparse: boolean;
   concepts: boolean;
+  /** As formas da locução contadas com a frase («recuperação dos cons»). */
+  forms?: string[];
+  /** A frase e as partes juntas no corpus todo, que decidem a leitura. */
+  corpus?: { phrase: number; together: number };
+  /** O termo do glossário que contém a frase inteira (presunção de unidade). */
+  attested?: string;
+  borderline?: boolean;
 };
 
 /** Parágrafos com o termo literal: nas obras selecionadas (`docs`) e no corpus todo. */

@@ -273,12 +273,18 @@ def sem_enfase_partida(text: str) -> str:
 _DEGREE = ("inho", "inha", "zinho", "zinha", "issimo", "issima", "ona", "zao")
 
 
+_PREPOSITION_FORMS = {"de", "do", "da", "dos", "das"}
+
+
 def is_inflection(term: str, form: str) -> bool:
-    """Flexão em qualquer direção, inclusive em locuções, ou grafia com hífen."""
+    """Flexão em qualquer direção, inclusive em locuções (a preposição com ou sem artigo: «recuperação de cons» e
+    «recuperação dos cons»), ou grafia com hífen."""
     t, f = norm(term), norm(form)
     a, b = t.replace("-", " ").split(), f.replace("-", " ").split()
     return bool(t != f and a and len(a) == len(b)
-                and all(x == y or _inflection(x, y) or _inflection(y, x) for x, y in zip(a, b)))
+                and all(x == y or _inflection(x, y) or _inflection(y, x)
+                        or (len(a) > 1 and x in _PREPOSITION_FORMS and y in _PREPOSITION_FORMS)
+                        for x, y in zip(a, b)))
 
 
 def _inflection(t: str, f: str) -> bool:

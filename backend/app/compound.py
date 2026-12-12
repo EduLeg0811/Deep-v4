@@ -8,20 +8,23 @@ exata, não achava nada e recusava a compreensão aprofundada. Aqui:
   parágrafo (cada um em qualquer das formas que o Thesaurus lhe dá: «comunexes», «autoparaprocedência»), os termos
   juntos com variações (prefixo) e, por fim, cada termo separado;
 - `fallback_note`: o texto que explica ao usuário qual delas foi usada;
-- `classify`: o corpus diz se as palavras formam uma unidade. A coesão (frase exata ÷ parágrafos com as partes
-  juntas) separa a locução («personalidade antigargalo»: 6 de 6) dos conceitos que só andam juntos («tenepes
-  ofiex»: 3 de 25) e dos que quase nunca se encontram («amparador assédio»: 1 parágrafo).
+- `classify`: o corpus diz se as palavras formam uma unidade. A coesão (a frase, em qualquer das suas formas, ÷
+  parágrafos com as partes juntas) separa a locução («personalidade antigargalo»: 6 de 6) dos conceitos que só andam
+  juntos («tenepes ofiex»: 3 de 25) e dos que quase nunca se encontram («amparador assédio»: 1 parágrafo). As formas
+  da locução são as flexões e a preposição com ou sem artigo («recuperação de cons» e «recuperação dos cons»), e a
+  coesão se mede no corpus todo: o que uma expressão é não muda com as obras marcadas.
 """
 from __future__ import annotations
 
 import logging
 import re
+import threading
 from collections import Counter
 from itertools import combinations
 from typing import Any
 
 from . import corpus_gate, mainserver as ms, radicais
-from .textutil import is_boolean, norm
+from .textutil import is_boolean, is_inflection, norm
 
 log = logging.getLogger("deepresearch.compound")
 
@@ -39,6 +42,8 @@ SPARSE_TOGETHER = 3  # parágrafos com as partes juntas abaixo dos quais a rela�
 # cosmoética»): com a frase literal nas obras, basta esta coesão (os pares de conceitos soltos ficam abaixo de 0,07)
 LINKED_COHESION = 0.25
 LINKS = {"de", "do", "da", "dos", "das", "d'"}
+LINK_PATTERN = r"d(?:e|o|a|os|as)"  # a preposição da locução, com ou sem artigo: «de cons» e «dos cons»
+UNIT_MIN = 40  # a frase (com as formas) em tantos parágrafos do corpus já é uso de unidade, com a coesão do meio
 NEAR = 0.05  # coesão a menos disto do corte que decidiu: caso de fronteira (a porteira pergunta)
 
 
@@ -201,29 +206,60 @@ def _all_ids() -> list[str]:
     return [str(s.get("indexId")) for s in ms.lexical_sources() if s.get("indexId")]
 
 
+def phrase_query(term: str, forms: list[str]) -> str:
+    """A frase e as suas formas, por OU («"recuperação de cons" | "recuperação dos cons"»)."""
+    return " | ".join(f'"{f}"' for f in dict.fromkeys([term.strip(), *forms]))
+
+
+def _tally(queries: list[str], ids: list[str]) -> list[int]:
+    return [sum(ms.map_io(lambda sid, q=q: count(q, sid), ids)) for q in queries]
+
+
 def _cohesion(term: str, parts: list[str], sources: list[str]) -> dict[str, Any]:
-    """Contagens nas obras (vazio = todas): a frase exata, as partes juntas no parágrafo e cada parte; e a leitura
-    delas: locução (a frase é a unidade), conceitos (só andam juntos) ou ambíguo."""
-    ids = list(sources) or _all_ids()
-    queries = ['"' + term.strip() + '"', " & ".join(piece(p) for p in parts), *(piece(p) for p in parts)]
-    totals = [sum(ms.map_io(lambda sid, q=q: count(q, sid), ids)) for q in queries]
-    phrase, together, each = totals[0], totals[1], totals[2:]
+    """Contagens nas obras (vazio = todas): a frase em qualquer das suas formas, as partes juntas no parágrafo e cada
+    parte; e a leitura delas no corpus todo: locução (a frase é a unidade), conceitos (só andam juntos) ou ambíguo.
+    `phrase` e `together` são os das obras; `cohesion`, a do corpus, que decide."""
+    every = _all_ids()
+    ids = list(sources) or every
+    forms = unit_forms(term)
+    phrase_q, together_q = phrase_query(term, forms), " & ".join(piece(p) for p in parts)
+    phrase, together, *each = _tally([phrase_q, together_q, *(piece(p) for p in parts)], ids)
     together = max(together, phrase)  # a frase já é um parágrafo com as partes juntas
-    cohesion = round(phrase / together, 3) if together else 0.0
+    c_phrase, c_together = (phrase, together) if set(ids) >= set(every) else _tally([phrase_q, together_q], every)
+    c_together = max(c_together, c_phrase)
+    cohesion = round(c_phrase / c_together, 3) if c_together else 0.0
     linked = _linked(term)
     cut = LINKED_COHESION if linked else LOCUTION_COHESION
-    if phrase >= LOCUTION_MIN and cohesion >= cut:
+    attested = ""
+    if c_phrase >= LOCUTION_MIN and cohesion >= cut:
         kind = "locution"
         borderline = cohesion - cut < NEAR
+    elif cohesion >= CONCEPTS_COHESION and (c_phrase >= UNIT_MIN or (c_phrase >= LOCUTION_MIN
+                                                                      and (attested := _attested(term)))):
+        # presunção de unidade: a frase é de uso corrente no corpus, ou nomeia um termo do glossário
+        kind, borderline = "locution", False
     elif cohesion < CONCEPTS_COHESION:
         kind = "concepts"
-        borderline = CONCEPTS_COHESION - cohesion < NEAR and phrase >= LOCUTION_MIN
+        borderline = CONCEPTS_COHESION - cohesion < NEAR and c_phrase >= LOCUTION_MIN
     else:
         kind = "ambiguous"
         borderline = True
-    return {"kind": kind, "phrase": phrase, "together": together, "cohesion": cohesion,
+    return {"kind": kind, "phrase": phrase, "together": together, "cohesion": cohesion, "forms": forms,
+            "corpus": {"phrase": c_phrase, "together": c_together},
             "parts": [{"term": p, "docs": n} for p, n in zip(parts, each)], "sparse": together < SPARSE_TOGETHER,
-            **({"linked": True} if linked else {}), **({"borderline": True} if borderline else {})}
+            **({"linked": True} if linked else {}), **({"borderline": True} if borderline else {}),
+            **({"attested": attested} if attested else {})}
+
+
+def _attested(term: str) -> str:
+    """O termo do glossário que contém a frase inteira («Efeito da Recuperação de Cons» para «recuperação de
+    cons»): a frase é nome no corpus. Vazio se nenhum a contém ou o glossário não responder."""
+    try:
+        got = str(corpus_gate.lingua.term_context(term).get("matched_term") or "")
+    except ms.SERVICE_ERRORS:
+        log.warning("Glossário de %r indisponível (presunção de unidade)", term, exc_info=True)
+        return ""
+    return got if f" {norm(term)} " in f" {norm(got)} " else ""
 
 
 def _linked(term: str) -> bool:
@@ -312,22 +348,28 @@ def _endings(word: str) -> str:
 def locution_forms(term: str, sources: list[str]) -> list[str]:
     """As flexões de uma locução que o corpus usa («conscin lúcida» → «conscins lúcidas», «conscin lúcido»): os
     parágrafos com as palavras abertas (radical*) mostram quais pares aparecem lado a lado; cada um é contado como
-    frase nas obras e só fica o que existe. Para a locução fora do Thesaurus, que não tem essas formas registradas."""
+    frase nas obras e só fica o que existe. Para a locução fora do Thesaurus, que não tem essas formas registradas.
+    A preposição varia com o artigo («recuperação de cons» → «recuperação dos cons»)."""
+    try:
+        return _locution_candidates(term, list(sources) or _all_ids())
+    except ms.SERVICE_ERRORS:
+        log.warning("Flexões de %r indisponíveis", term, exc_info=True)
+        return []
+
+
+def _locution_candidates(term: str, ids: list[str]) -> list[str]:
+    """`locution_forms`, levantando a falha do serviço."""
     from .thesaurus.text import is_stopword, normalize_for_match
 
     toks = (term or "").split()
     content = [t for t in toks if not is_stopword(normalize_for_match(t))]
     if len(content) < 2 or len(toks) > 4 or is_boolean(term):
         return []
-    parts = [_fuzzy(t) if is_stopword(normalize_for_match(t)) else _fuzzy(radicais.flexao(t)) + _endings(t) for t in toks]
+    parts = [LINK_PATTERN if norm(t) in LINKS else _fuzzy(t) if is_stopword(normalize_for_match(t))
+             else _fuzzy(radicais.flexao(t)) + _endings(t) for t in toks]
     pat = re.compile(r"(?<!\w)" + r"[\s*_]+".join(parts) + r"(?!\w)", re.I)
     q = " & ".join(radicais.flexao(t) + "*" for t in content)
-    ids = list(sources) or _all_ids()
-    try:
-        pages = ms.map_io(lambda sid: corpus_gate.lingua.boolean_search(q, sid, FORM_SAMPLE).get("results") or [], ids)
-    except ms.SERVICE_ERRORS:
-        log.warning("Flexões de %r indisponíveis", term, exc_info=True)
-        return []
+    pages = ms.map_io(lambda sid: corpus_gate.lingua.boolean_search(q, sid, FORM_SAMPLE).get("results") or [], ids)
     seen: Counter[str] = Counter()
     for rows in pages:
         for row in rows:
@@ -342,6 +384,31 @@ def locution_forms(term: str, sources: list[str]) -> list[str]:
         return []
     totals = {f: sum(ms.map_io(lambda sid, f=f: count(f'"{f}"', sid), ids)) for f in cands}
     return [f for f in sorted(cands, key=lambda f: -totals[f]) if totals[f] > 0][:FORM_MAX]
+
+
+_UNIT_FORMS: dict[str, list[str]] = {}
+_UNIT_LOCK = threading.Lock()
+UNIT_CACHE_MAX = 512
+
+
+def unit_forms(term: str) -> list[str]:
+    """As formas da locução no corpus todo que são flexões dela (`locution_forms`, guardadas por termo: a porteira e a
+    pesquisa leem o mesmo corpus). Vazio para uma palavra, expressão booleana ou se a busca falhar (o vazio de uma
+    falha não fica guardado)."""
+    key = norm(term)
+    with _UNIT_LOCK:
+        if key in _UNIT_FORMS:
+            return list(_UNIT_FORMS[key])
+    try:
+        got = [f for f in _locution_candidates(term, _all_ids()) if is_inflection(term, f)]
+    except ms.SERVICE_ERRORS:
+        log.warning("Formas da locução %r indisponíveis", term, exc_info=True)
+        return []
+    with _UNIT_LOCK:
+        if len(_UNIT_FORMS) >= UNIT_CACHE_MAX:
+            _UNIT_FORMS.clear()
+        _UNIT_FORMS[key] = got
+    return list(got)
 
 
 # ---------- entradas mistas: 3 ou 4 palavras que juntam uma locução e um conceito ----------

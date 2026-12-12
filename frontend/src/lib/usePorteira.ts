@@ -85,6 +85,7 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
             multi: c.multi?.parts,
             cohesion: c.multi?.cohesion,
             joined: c.multi?.joined,
+            unit: !c.multi?.parts.length && c.cohesion?.kind === "locution" && c.cohesion.concepts ? c.cohesion : null,
             plan: c.plan,
             presence: c.presence,
           },
