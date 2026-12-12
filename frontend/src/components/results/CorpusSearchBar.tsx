@@ -346,7 +346,8 @@ export function PorteiraQuickBar({
   );
 }
 
-/** Barra de refinamento inline da Busca Corpus, usando a linguagem visual padrão do app. */
+/** Barra de refinamento inline da Busca Corpus, usando a linguagem visual padrão do app. Os parâmetros mudados
+ * aqui ficam pendentes até «Refazer a Busca» (ou Enter no campo): nenhum deles dispara a busca sozinho. */
 export function CorpusSearchBar({
   term,
   settings,
@@ -368,17 +369,29 @@ export function CorpusSearchBar({
 }) {
   const [draft, setDraft] = useState(term);
   const [prevTerm, setPrevTerm] = useState(term);
+  const [pending, setPending] = useState<Partial<Settings>>({});
   if (prevTerm !== term) {
     setPrevTerm(term);
     setDraft(term);
+    setPending({});
   }
 
   const busy = running || refining;
   const noneSelected = settings.sources.includes(NO_SOURCES);
-  const submit = (patch?: Partial<Settings>) => {
+  const shown: Settings = { ...settings, ...pending };
+  const changed = Object.keys(pending).length > 0;
+  const stage = (patch: Partial<Settings>) => {
+    const next: Partial<Settings> = { ...pending, ...patch };
+    for (const key of Object.keys(next) as (keyof Settings)[]) {
+      if (next[key] === settings[key]) delete next[key];
+    }
+    setPending(next);
+  };
+  const submit = () => {
     const q = draft.trim() || term;
     if (!q || noneSelected || busy) return;
-    onSearch(q, patch);
+    onSearch(q, changed ? pending : undefined);
+    setPending({});
   };
 
   return (
@@ -397,23 +410,28 @@ export function CorpusSearchBar({
           type="button"
           onClick={() => submit()}
           disabled={busy || !draft.trim() || noneSelected}
-          title="Buscar no corpus"
+          title={changed ? "Refazer a busca com os parâmetros alterados" : "Refazer a busca no corpus"}
           className="inline-flex items-center gap-1.5 rounded-xl bg-clay px-3 py-1.5 text-xs font-medium text-white shadow-xs transition hover:brightness-105 disabled:opacity-40"
         >
-          <span>{refining ? "Atualizando…" : "Buscar"}</span>
+          <span>{refining ? "Atualizando…" : "Refazer a Busca"}</span>
           {!refining && <ArrowUp size={13} />}
         </button>
       </div>
 
       <CorpusQuickControls
-        settings={settings}
+        settings={shown}
         totalSources={totalSources}
         disabled={busy}
-        onPatch={(patch) => submit(patch)}
+        onPatch={stage}
         onOpenSettings={onOpenSettings}
         onOpenVitrines={onOpenVitrines}
         className="border-t border-line/70 pt-2.5"
       />
+      {changed && !busy && (
+        <p role="status" className="text-[11.5px] text-clay">
+          Parâmetros alterados: clique em «Refazer a Busca» para aplicá-los.
+        </p>
+      )}
     </div>
   );
 }

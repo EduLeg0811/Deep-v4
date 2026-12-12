@@ -86,5 +86,6 @@ describe("Definição do glossário na Busca Corpus", () => {
     expect(html).toContain("Aprofundar no Deep Research");
     expect(html).toContain("Exportar Word / MEGACONS");
     expect(html).toContain("Refinar busca no corpus");
+    expect(html).toContain("Refazer a Busca");
   });
 });
