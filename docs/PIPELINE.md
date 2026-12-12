@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 12/12/2026, versão 1.7.043 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 12/12/2026, versão 1.7.044 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -42,6 +42,9 @@ formas, a Família e o tesauro usam), frontend `components/porteira/` e `compone
 - Mostra uma tela de confirmação por consulta, numa de três formas conforme a entrada (regra 11 do `DECISOES.md`): a
   escolha da relação (`RelationChoice`), as órbitas do termo (`TermOrbit`) e, de reserva, a árvore (`TermTree`), em
   que um clique no galho confirma a consulta.
+- As órbitas têm a vista «Anatomia e família» (`PorteiraFamilyMap`): o radical dissecado (ou a locução) no centro,
+  Prefixados e Sufixados nas laterais, Mesmo conceito no alto, locuções embaixo; a espessura do fio diz os parágrafos.
+  As duas vistas se animam enquanto os sinônimos e a família estão a caminho.
 
 ## 2. Lançamento da pesquisa
 

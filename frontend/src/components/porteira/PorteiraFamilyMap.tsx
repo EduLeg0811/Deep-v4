@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useId, useMemo, type KeyboardEvent } from "react";
 import { formLabel } from "../../lib/forms";
 import { fmt, fold } from "../../lib/text";
@@ -6,51 +6,21 @@ import { cx } from "../ui";
 import { originNote, type OrbWord, type Step } from "./FieldOrbit";
 
 type HubKey = "eq" | "pre" | "suf" | "loc" | "rad";
+type Side = "left" | "right" | "top" | "bottom";
 
 interface HubStyle {
   label: string;
-  sub: string;
   stroke: string;
   fill: string;
   ink: string;
 }
 
 const HUB_STYLE: Record<HubKey, HubStyle> = {
-  eq: {
-    label: "Mesmo conceito",
-    sub: "siglas e equivalentes",
-    stroke: "var(--tone-sky-fg)",
-    fill: "var(--tone-sky-bg)",
-    ink: "var(--tone-sky-fg)",
-  },
-  pre: {
-    label: "Prefixados",
-    sub: "antes do radical",
-    stroke: "var(--tone-rose-fg)",
-    fill: "var(--tone-rose-bg)",
-    ink: "var(--tone-rose-fg)",
-  },
-  suf: {
-    label: "Sufixados",
-    sub: "após o radical",
-    stroke: "var(--tone-sage-fg)",
-    fill: "var(--tone-sage-bg)",
-    ink: "var(--tone-sage-fg)",
-  },
-  loc: {
-    label: "Locuções e compostos",
-    sub: "expressões do corpus",
-    stroke: "var(--tone-lav-fg)",
-    fill: "var(--tone-lav-bg)",
-    ink: "var(--tone-lav-fg)",
-  },
-  rad: {
-    label: "Radical técnico",
-    sub: "família neológica",
-    stroke: "var(--tone-sage-fg)",
-    fill: "var(--tone-sage-bg)",
-    ink: "var(--tone-sage-fg)",
-  },
+  eq: { label: "Mesmo conceito", stroke: "var(--tone-sky-fg)", fill: "var(--tone-sky-bg)", ink: "var(--tone-sky-fg)" },
+  pre: { label: "Prefixados", stroke: "var(--tone-rose-fg)", fill: "var(--tone-rose-bg)", ink: "var(--tone-rose-fg)" },
+  suf: { label: "Sufixados", stroke: "var(--tone-sage-fg)", fill: "var(--tone-sage-bg)", ink: "var(--tone-sage-fg)" },
+  loc: { label: "Locuções e compostos", stroke: "var(--tone-lav-fg)", fill: "var(--tone-lav-bg)", ink: "var(--tone-lav-fg)" },
+  rad: { label: "Radical técnico", stroke: "var(--tone-sage-fg)", fill: "var(--tone-sage-bg)", ink: "var(--tone-sage-fg)" },
 };
 
 const MORPH_COLOR = {
@@ -59,6 +29,21 @@ const MORPH_COLOR = {
   suf: "var(--tone-sage-fg)",
 } as const;
 
+// medidas do desenho, em unidades do viewBox (o SVG ocupa a largura do quadro, e o viewBox abraça o conteúdo)
+const SUN = 62; // raio do centro
+const LEAF_FS = 13.5; // corpo da letra das folhas
+const LEAF_CH = 7.3; // largura média de um caractere da folha (serifada)
+const COUNT_CH = 6.2; // largura média de um algarismo da contagem
+const PH = 28; // altura da pílula
+const ROW = 36; // passo vertical das colunas e das fileiras
+const HUB_H = 28;
+const FAN = 62; // da borda do centro à borda de dentro das pílulas laterais
+const ROW_W = 560; // largura máxima de uma fileira (topo e base)
+const GAP_X = 12; // entre pílulas de uma fileira
+const CAP_SIDE = 9;
+const CAP_ROWS = 9;
+const LABEL_MAX = 30;
+
 /** Normaliza letras/dígitos mantendo o índice original em `text` para colorir prefixo · radical · sufixo no SVG. */
 function splitMorph(text: string, foldedRoot: string): { t: string; k: "pre" | "root" | "suf" }[] {
   if (!foldedRoot || foldedRoot.length < 3) return [{ t: text, k: "root" }];
@@ -66,7 +51,7 @@ function splitMorph(text: string, foldedRoot: string): { t: string; k: "pre" | "
   let norm = "";
   let pos = 0;
   for (const ch of Array.from(text)) {
-    const f = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const f = ch.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     if (/^[a-z0-9]$/.test(f)) {
       for (const c of f) {
         starts.push(pos);
@@ -81,7 +66,7 @@ function splitMorph(text: string, foldedRoot: string): { t: string; k: "pre" | "
   const lastStart = starts[idx + foldedRoot.length - 1];
   const nextStart = starts[idx + foldedRoot.length] ?? text.length;
   let rootEnd = lastStart + 1;
-  while (rootEnd < nextStart && /[\u0300-\u036f]/.test(text[rootEnd])) rootEnd++;
+  while (rootEnd < nextStart && /[̀-ͯ]/.test(text[rootEnd])) rootEnd++;
   return [
     { t: text.slice(0, s0), k: "pre" as const },
     { t: text.slice(s0, rootEnd), k: "root" as const },
@@ -106,24 +91,111 @@ function inferRoot(term: string, explicitRoot?: string): { display: string; fold
   return { display: display || pick.toLowerCase(), folded: finalFolded };
 }
 
-function clipLabel(s: string, max = 24): string {
+function clipLabel(s: string, max = LABEL_MAX): string {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
 
-interface PlacedBranch {
+interface Leaf {
+  w: OrbWord;
+  shown: string;
+  count: string;
+  x: number;
+  y: number;
+  pw: number;
+  d: string;
+}
+
+interface Branch {
   key: HubKey;
   title: string;
-  sub: string;
-  side: "left" | "right" | "top" | "bottom";
+  side: Side;
   hx: number;
   hy: number;
-  leaves: { w: OrbWord; lx: number; ly: number }[];
+  hw: number;
+  trunk: string;
+  leaves: Leaf[];
+  more: number;
+  moreAt: { x: number; y: number };
+}
+
+const pillWidth = (shown: string, count: string) =>
+  Math.max(72, shown.length * LEAF_CH + (count ? count.length * COUNT_CH + 8 : 0) + 30);
+const hubWidth = (title: string, n: number) => title.length * 6.9 + String(n).length * 6.5 + 44;
+
+/** Uma coluna lateral: os fios saem do próprio centro, em leque, e cada um termina na borda de dentro da sua pílula;
+ *  o título da coluna fica no alto dela. */
+function sideBranch(key: HubKey, title: string, items: OrbWord[], side: "left" | "right"): Branch {
+  const sgn = side === "left" ? -1 : 1;
+  const all = items.length;
+  const kept = items.slice(0, CAP_SIDE);
+  const hw = hubWidth(title, all);
+  const inner = sgn * (SUN + FAN);
+  const half = ((kept.length - 1) / 2) * ROW;
+  const leaves = kept.map((w, i) => {
+    const shown = clipLabel(formLabel(w.form));
+    const count = w.docs != null ? fmt(w.docs) : "";
+    const pw = pillWidth(shown, count);
+    const y = i * ROW - half;
+    const a = Math.atan2(y, inner);
+    const sx = +(Math.cos(a) * (SUN + 3)).toFixed(1);
+    const sy = +(Math.sin(a) * (SUN + 3)).toFixed(1);
+    const c1x = +(Math.cos(a) * (SUN + FAN * 0.55)).toFixed(1);
+    const c1y = +(Math.sin(a) * (SUN + FAN * 0.55)).toFixed(1);
+    return { w, shown, count, x: inner + (sgn * pw) / 2, y, pw,
+      d: `M ${sx} ${sy} C ${c1x} ${c1y}, ${inner - sgn * FAN * 0.45} ${y}, ${inner} ${y}` };
+  });
+  const hy = -(half + PH / 2 + 12 + HUB_H / 2);
+  const bottom = half + PH / 2 + 18;
+  return { key, title, side, hx: inner + (sgn * hw) / 2, hy, hw, trunk: "", leaves, more: all - kept.length,
+    moreAt: { x: inner + sgn * 56, y: bottom } };
+}
+
+/** Topo ou base: um caule do centro ao hub, que fica além das colunas laterais, e as folhas em fileiras centradas. */
+function rowBranch(key: HubKey, title: string, items: OrbWord[], side: "top" | "bottom", sideReach: number): Branch {
+  const sgn = side === "top" ? -1 : 1;
+  const all = items.length;
+  const kept = items.slice(0, CAP_ROWS);
+  const hw = hubWidth(title, all);
+  const hy = sgn * Math.max(SUN + 30 + HUB_H / 2, sideReach + 14 + HUB_H / 2);
+  const cells = kept.map((w) => {
+    const shown = clipLabel(formLabel(w.form));
+    const count = w.docs != null ? fmt(w.docs) : "";
+    return { w, shown, count, pw: pillWidth(shown, count) };
+  });
+  const rows: (typeof cells)[] = [];
+  for (const c of cells) {
+    const row = rows[rows.length - 1];
+    const used = row ? row.reduce((s, x) => s + x.pw + GAP_X, 0) : Infinity;
+    if (row && used + c.pw <= ROW_W) row.push(c);
+    else rows.push([c]);
+  }
+  const hubEdge = hy + (sgn * HUB_H) / 2;
+  const first = hubEdge + sgn * (40 + PH / 2);
+  const leaves: Leaf[] = [];
+  rows.forEach((row, r) => {
+    const width = row.reduce((s, x) => s + x.pw, 0) + GAP_X * (row.length - 1);
+    let left = -width / 2;
+    const y = first + sgn * r * ROW;
+    for (const c of row) {
+      const x = left + c.pw / 2;
+      left += c.pw + GAP_X;
+      const end = y - (sgn * PH) / 2;
+      // a 2.ª fileira recebe o fio pelo vão entre as pílulas da 1.ª
+      const via = r === 0 ? (hubEdge + end) / 2 : hubEdge + sgn * 22;
+      leaves.push({ ...c, x, y, d: `M 0 ${hubEdge} C 0 ${via}, ${x} ${via}, ${x} ${end}` });
+    }
+  });
+  const trunk = `M 0 ${sgn * (SUN + 3)} L 0 ${hy - (sgn * HUB_H) / 2}`;
+  const lastY = first + sgn * (rows.length - 1) * ROW + sgn * (PH / 2 + 16);
+  return { key, title, side, hx: 0, hy, hw, trunk, leaves, more: all - kept.length, moreAt: { x: 0, y: lastY } };
 }
 
 /**
- * Diagrama gráfico radial/ramificado em SVG para a Porteira (inspirado no Mapa da Família):
- * - Em termos de 1 palavra («Proéxis»): Radical no centro → Prefixados (esq.), Sufixados (dir.), Equivalentes (topo), Locuções (base).
- * - Em termos compostos («Curso Intermissivo»): Conceito no centro → Siglas/Equivalentes (topo), Locuções da matriz (esq.), Radical técnico (dir.).
+ * A anatomia do termo: o radical (ou a locução) no centro, e cada ramo a partir dele.
+ * - Termo de 1 palavra («Proéxis»): Prefixados à esquerda, Sufixados à direita, Mesmo conceito no topo, Locuções na base.
+ * - Locução («Curso Intermissivo»): Mesmo conceito no topo, Matriz da locução à esquerda, Radical técnico à direita;
+ *   sem radical técnico, as expressões da locução vão à base, em fileiras.
+ * A espessura do fio diz os parágrafos da forma no corpus; o tracejado, que ela está fora da busca.
  */
 export function PorteiraFamilyMap({
   term,
@@ -133,6 +205,7 @@ export function PorteiraFamilyMap({
   off,
   onToggle,
   loading = false,
+  loadingSyn = false,
   hover,
   onHover,
   interactive = true,
@@ -147,6 +220,7 @@ export function PorteiraFamilyMap({
   off: Set<string>;
   onToggle?: (form: string) => void;
   loading?: boolean;
+  /** Os sinônimos e a família ainda estão a caminho: o centro pulsa até eles chegarem. */
   loadingSyn?: boolean;
   hover?: string | null;
   onHover?: (form: string | null) => void;
@@ -155,17 +229,17 @@ export function PorteiraFamilyMap({
   svgClassName?: string;
 }) {
   const gid = useId().replace(/:/g, "");
+  const reduce = useReducedMotion();
   const isCompound = /\s/.test(term.trim());
   const { display: rootDisplay, folded: rootFolded } = useMemo(() => inferRoot(term, root), [term, root]);
 
-  const branches = useMemo<PlacedBranch[]>(() => {
+  const branches = useMemo<Branch[]>(() => {
     const visible = step === "literal" ? words.filter((w) => w.layer === "infl") : words;
     const eq: OrbWord[] = [];
     const pre: OrbWord[] = [];
     const suf: OrbWord[] = [];
     const loc: OrbWord[] = [];
     const rad: OrbWord[] = [];
-
     for (const w of visible) {
       if (w.layer === "infl") {
         eq.push(w);
@@ -185,77 +259,41 @@ export function PorteiraFamilyMap({
         else suf.push(w);
       }
     }
-
-    const rowGap = 36;
-    const makeStack = (
-      key: HubKey,
-      items: OrbWord[],
-      side: "left" | "right" | "top" | "bottom",
-      hx: number,
-      hy: number,
-      customTitle?: string,
-    ): PlacedBranch | null => {
-      if (!items.length) return null;
-      const capped = items.slice(0, side === "top" || side === "bottom" ? 6 : 9);
-      const style = HUB_STYLE[key];
-      if (side === "top" || side === "bottom") {
-        // Distribui horizontalmente em até 2 linhas centradas
-        const perRow = Math.min(3, capped.length);
-        const leaves = capped.map((w, idx) => {
-          const r = Math.floor(idx / perRow);
-          const c = idx % perRow;
-          const colsInRow = Math.min(perRow, capped.length - r * perRow);
-          const spacing = 176;
-          const lx = (c - (colsInRow - 1) / 2) * spacing;
-          const ly = hy + (side === "top" ? -44 - r * 36 : 44 + r * 36);
-          return { w, lx, ly };
-        });
-        return { key, title: customTitle ?? style.label, sub: style.sub, side, hx, hy, leaves };
+    const byDocs = (xs: OrbWord[]) => [...xs].sort((a, b) => (b.docs ?? 0) - (a.docs ?? 0));
+    const sides: Branch[] = [];
+    const rows: [HubKey, string, OrbWord[], "top" | "bottom"][] = [];
+    if (isCompound) {
+      if (rad.length) {
+        if (loc.length) sides.push(sideBranch("loc", "Matriz da locução", byDocs(loc), "left"));
+        sides.push(sideBranch("rad", `Radical ${rootDisplay}-`, byDocs(rad), "right"));
+      } else if (loc.length) {
+        rows.push(["loc", "Expressões da locução", byDocs(loc), "bottom"]);
       }
-      const startY = hy - ((capped.length - 1) * rowGap) / 2;
-      const lx = side === "left" ? -250 : 250;
-      const leaves = capped.map((w, idx) => ({ w, lx, ly: startY + idx * rowGap }));
-      return { key, title: customTitle ?? style.label, sub: style.sub, side, hx, hy, leaves };
-    };
-
-    const out: (PlacedBranch | null)[] = isCompound
-      ? [
-          makeStack("eq", eq, "top", 0, -165),
-          makeStack("loc", loc, "left", -118, 36, "Matriz da locução"),
-          makeStack("rad", rad, "right", 118, 36, `Radical ${rootDisplay}-`),
-        ]
-      : [
-          makeStack("eq", eq, "top", 0, -185),
-          makeStack("pre", pre, "left", -118, 8),
-          makeStack("suf", suf, "right", 118, 8),
-          makeStack("loc", loc, "bottom", 0, 185),
-        ];
-
-    return out.filter((b): b is PlacedBranch => b !== null);
+    } else {
+      if (pre.length) sides.push(sideBranch("pre", HUB_STYLE.pre.label, byDocs(pre), "left"));
+      if (suf.length) sides.push(sideBranch("suf", HUB_STYLE.suf.label, byDocs(suf), "right"));
+      if (loc.length) rows.push(["loc", HUB_STYLE.loc.label, byDocs(loc), "bottom"]);
+    }
+    if (eq.length) rows.unshift(["eq", HUB_STYLE.eq.label, byDocs(eq), "top"]);
+    const reachTop = Math.max(0, ...sides.map((b) => -(b.hy - HUB_H / 2)));
+    const reachBottom = Math.max(0, ...sides.map((b) => b.moreAt.y - (b.more > 0 ? 0 : 18)));
+    return [...sides, ...rows.map(([k, t, xs, s]) => rowBranch(k, t, xs, s, s === "top" ? reachTop : reachBottom))];
   }, [words, step, isCompound, rootFolded, rootDisplay]);
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[320px] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-line/70 bg-paper/45 p-6 text-[13px] text-muted">
-        <Loader2 size={18} className="animate-spin text-clay" />
-        <span>Montando diagrama anatômico…</span>
-      </div>
-    );
-  }
+  const maxDocs = Math.max(1, ...branches.flatMap((b) => b.leaves.map((l) => l.w.docs ?? 0)));
+  const weight = (docs?: number) => 1.3 + 2.7 * Math.sqrt(Math.log1p(docs ?? 0) / Math.log1p(maxDocs));
+  const litKey = hover ? fold(hover) : null;
+  const litBranch = litKey ? branches.find((b) => b.leaves.some((l) => fold(l.w.form) === litKey))?.key : undefined;
+  const busy = loading || loadingSyn;
 
-  if (!branches.length) {
-    return (
-      <div className="flex min-h-[260px] w-full flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-line bg-paper/35 p-6 text-center text-[12.5px] text-muted">
-        <span>Nenhuma derivação ou equivalente adicional para «{term}» neste modo.</span>
-      </div>
-    );
-  }
-
-  // Calcula viewBox dinâmico ajustado aos nós efetivamente presentes
-  const allY = [0, ...branches.flatMap((b) => [b.hy, ...b.leaves.map((l) => l.ly)])];
-  const minY = Math.min(-185, ...allY) - 44;
-  const maxY = Math.max(185, ...allY) + 44;
-  const vbH = Math.max(420, maxY - minY);
+  // o viewBox abraça o conteúdo, simétrico na horizontal para o centro ficar no meio do quadro
+  const xs = [SUN + 12, ...branches.flatMap((b) => [Math.abs(b.hx) + b.hw / 2, ...b.leaves.map((l) => Math.abs(l.x) + l.pw / 2)])];
+  const ys = [-SUN - 12, SUN + 12, ...branches.flatMap((b) => [b.hy - HUB_H / 2, b.hy + HUB_H / 2, b.moreAt.y,
+    ...b.leaves.flatMap((l) => [l.y - PH / 2, l.y + PH / 2])])];
+  if (busy) ys.push(SUN + 44);
+  const halfW = Math.max(260, ...xs) + 14;
+  const minY = Math.min(...ys) - 14;
+  const maxY = Math.max(...ys) + 14;
   const centerLines = isCompound && term.length > 12
     ? (() => {
         const ws = term.split(/\s+/);
@@ -263,187 +301,271 @@ export function PorteiraFamilyMap({
         return [ws.slice(0, half).join(" "), ws.slice(half).join(" ")];
       })()
     : [isCompound ? term : `${rootDisplay}-`];
+  const anatomy = !isCompound ? splitMorph(term.toLowerCase(), rootFolded) : null;
+  const pulse = busy && !reduce;
+  const legend = !isCompound && branches.some((b) => b.key === "pre" || b.key === "suf");
+
+  if (!busy && !branches.length) {
+    return (
+      <div className="flex min-h-[260px] w-full flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-line bg-paper/35 p-6 text-center text-[12.5px] text-muted">
+        <span>Nenhuma derivação ou equivalente adicional para «{term}» neste modo.</span>
+      </div>
+    );
+  }
 
   return (
     <div className={cx("w-full rounded-2xl border border-line/70 bg-paper/45 p-2 sm:p-3", className)} onMouseLeave={() => onHover?.(null)}>
       <svg
-        viewBox={`-360 ${minY} 720 ${vbH}`}
+        viewBox={`${-halfW} ${minY} ${2 * halfW} ${maxY - minY}`}
         className={cx("h-auto w-full select-none", svgClassName)}
         role="group"
         aria-label={`Anatomia e família de ${term}`}
+        aria-busy={busy || undefined}
       >
         <defs>
           <radialGradient id={`${gid}-center`} cx="0.38" cy="0.32" r="0.8">
             <stop offset="0" stopColor="var(--surface)" />
             <stop offset="1" stopColor="var(--tone-clay-bg)" />
           </radialGradient>
+          <radialGradient id={`${gid}-halo`} r="0.5">
+            <stop offset="0.55" stopColor="var(--tone-clay-fg)" stopOpacity="0.12" />
+            <stop offset="1" stopColor="var(--tone-clay-fg)" stopOpacity="0" />
+          </radialGradient>
           <filter id={`${gid}-shadow`} x="-40%" y="-40%" width="180%" height="180%">
             <feDropShadow dx="0" dy="2" stdDeviation="4" floodColor="var(--orb-shadow)" floodOpacity="0.9" />
           </filter>
+          <filter id={`${gid}-glow`} x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="2.2" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
         </defs>
 
-        {/* 1. Curvas Bezier do Centro → Hubs → Folhas */}
-        {branches.map((b) => {
+        <circle r={SUN * 1.9} fill={`url(#${gid}-halo)`} className="pointer-events-none" />
+
+        {/* 1. Os fios: o tronco do centro ao hub e o leque do hub a cada pílula */}
+        {branches.map((b, bi) => {
           const st = HUB_STYLE[b.key];
-          const branchLit = b.leaves.some((l) => hover && fold(hover) === fold(l.w.form));
-          const cx1 = b.hx * 0.45;
-          const cy1 = b.hy * 0.15;
+          const dim = litBranch && litBranch !== b.key;
           return (
-            <g key={`paths-${b.key}`} className="pointer-events-none">
-              <path
-                d={`M 0 0 Q ${cx1} ${cy1} ${b.hx} ${b.hy}`}
+            <g key={`paths-${b.key}`} className="pointer-events-none" style={{ opacity: dim ? 0.28 : 1, transition: "opacity .25s" }}>
+              {b.trunk && <motion.path
+                d={b.trunk}
                 fill="none"
                 stroke={st.stroke}
-                strokeWidth={branchLit ? 2 : 1.3}
-                strokeOpacity={branchLit ? 0.85 : 0.38}
-              />
-              {b.leaves.map(({ w, lx, ly }) => {
-                const isOff = off.has(fold(w.form));
-                const lit = !!hover && fold(hover) === fold(w.form);
-                const d = b.side === "left" || b.side === "right"
-                  ? `M ${b.hx} ${b.hy} C ${(b.hx + lx) / 2} ${b.hy}, ${(b.hx + lx) / 2} ${ly}, ${lx + (b.side === "left" ? 68 : -68)} ${ly}`
-                  : `M ${b.hx} ${b.hy} Q ${lx * 0.5} ${(b.hy + ly) / 2} ${lx} ${ly + (b.side === "top" ? 12 : -12)}`;
-                return (
-                  <path
-                    key={`edge-${w.form}`}
-                    d={d}
+                strokeWidth={litBranch === b.key ? 4 : 3.2}
+                strokeOpacity={0.7}
+                strokeLinecap="round"
+                initial={reduce ? false : { pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.45, delay: bi * 0.08, ease: "easeOut" }}
+              />}
+              {b.leaves.map((l, li) => {
+                const isOff = off.has(fold(l.w.form));
+                const lit = litKey === fold(l.w.form);
+                return isOff ? (
+                  <path key={`edge-${l.w.form}`} d={l.d} fill="none" stroke="var(--line-strong)" strokeWidth={1.3}
+                    strokeOpacity={0.7} strokeDasharray="4 4" />
+                ) : (
+                  <motion.path
+                    key={`edge-${l.w.form}`}
+                    d={l.d}
                     fill="none"
-                    stroke={isOff ? "var(--line-strong)" : st.stroke}
-                    strokeWidth={lit ? 1.9 : 1}
-                    strokeOpacity={isOff ? 0.35 : lit ? 0.95 : 0.35}
-                    strokeDasharray={isOff ? "3 3" : undefined}
+                    stroke={st.stroke}
+                    strokeWidth={lit ? weight(l.w.docs) + 1.2 : weight(l.w.docs)}
+                    strokeOpacity={lit ? 0.95 : 0.5}
+                    strokeLinecap="round"
+                    filter={lit ? `url(#${gid}-glow)` : undefined}
+                    initial={reduce ? false : { pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ duration: 0.55, delay: 0.25 + bi * 0.08 + li * 0.035, ease: "easeOut" }}
                   />
                 );
               })}
+              {!reduce && b.leaves.filter((l) => litKey === fold(l.w.form) && !off.has(litKey)).map((l) => (
+                <circle key={`spark-${l.w.form}`} r={3.4} fill="var(--surface)" stroke={st.stroke} strokeWidth={2}>
+                  <animateMotion dur="1.1s" repeatCount="indefinite" path={l.d} />
+                </circle>
+              ))}
             </g>
           );
         })}
 
-        {/* 2. Hubs intermediários de cada ramo */}
+        {/* 2. Os hubs de cada ramo, com quantas formas ele tem */}
         {branches.map((b) => {
           const st = HUB_STYLE[b.key];
-          const hw = Math.max(92, b.title.length * 6.4 + 20);
+          const dim = litBranch && litBranch !== b.key;
           return (
-            <g key={`hub-${b.key}`} transform={`translate(${b.hx}, ${b.hy})`} className="pointer-events-none">
-              <rect
-                x={-hw / 2}
-                y={-12}
-                width={hw}
-                height={24}
-                rx={12}
-                fill={st.fill}
-                stroke={st.stroke}
-                strokeOpacity={0.55}
-                strokeWidth={1}
-              />
-              <text y={4} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={st.ink}>
+            <g key={`hub-${b.key}`} transform={`translate(${b.hx}, ${b.hy})`} className="pointer-events-none"
+              style={{ opacity: dim ? 0.4 : 1, transition: "opacity .25s" }}>
+              <rect x={-b.hw / 2} y={-HUB_H / 2} width={b.hw} height={HUB_H} rx={HUB_H / 2} fill={st.fill} stroke={st.stroke}
+                strokeOpacity={0.8} strokeWidth={1.4} />
+              <text y={4.5} textAnchor="middle" fontSize={12.5} fontWeight={650} fill={st.ink}>
                 {b.title}
+                <tspan dx={6} fontWeight={500} fillOpacity={0.7}>{fmt(b.leaves.length + b.more)}</tspan>
               </text>
             </g>
           );
         })}
 
-        {/* 3. Pílulas clicáveis das folhas */}
-        {branches.flatMap((b) => {
+        {/* 3. As pílulas: clicar tira ou põe a forma na busca */}
+        {branches.flatMap((b, bi) => {
           const st = HUB_STYLE[b.key];
-          return b.leaves.map(({ w, lx, ly }) => {
-            const rawLabel = formLabel(w.form);
-            const shown = clipLabel(rawLabel, 23);
-            const countStr = w.docs != null ? fmt(w.docs) : "";
-            const isOff = off.has(fold(w.form));
-            const lit = !!hover && fold(hover) === fold(w.form);
-            const charW = 6.2;
-            const pw = Math.max(66, (shown.length + (countStr ? countStr.length + 1.5 : 0)) * charW + 20);
-            const ph = 23;
-            const morphParts = !isOff && b.key !== "eq" && !/\s/.test(shown)
-              ? splitMorph(shown, rootFolded)
-              : null;
+          const dim = litBranch && litBranch !== b.key;
+          const leaves = b.leaves.map((l, li) => {
+            const isOff = off.has(fold(l.w.form));
+            const lit = litKey === fold(l.w.form);
+            const morphParts = !isOff && b.key !== "eq" && !/\s/.test(l.shown) ? splitMorph(l.shown, rootFolded) : null;
             const onKey = (e: KeyboardEvent) => {
               if (interactive && onToggle && (e.key === " " || e.key === "Enter")) {
                 e.preventDefault();
                 e.stopPropagation();
-                onToggle(w.form);
+                onToggle(l.w.form);
               }
             };
             return (
               <g
-                key={`leaf-${w.form}`}
-                transform={`translate(${lx}, ${ly})`}
+                key={`leaf-${l.w.form}`}
+                transform={`translate(${l.x}, ${l.y})`}
                 role={interactive && onToggle ? "checkbox" : undefined}
                 aria-checked={interactive && onToggle ? !isOff : undefined}
+                aria-label={`${formLabel(l.w.form)}${l.count ? `, ${l.count} parágrafos` : ""}`}
                 tabIndex={interactive && onToggle ? 0 : undefined}
                 onKeyDown={onKey}
-                onClick={interactive && onToggle ? (e) => { e.stopPropagation(); onToggle(w.form); } : undefined}
-                onMouseEnter={() => onHover?.(w.form)}
+                onClick={interactive && onToggle ? (e) => { e.stopPropagation(); onToggle(l.w.form); } : undefined}
+                onMouseEnter={() => onHover?.(l.w.form)}
                 onMouseLeave={() => onHover?.(null)}
-                onFocus={() => onHover?.(w.form)}
+                onFocus={() => onHover?.(l.w.form)}
                 onBlur={() => onHover?.(null)}
                 className={cx("outline-none", interactive && onToggle && "cursor-pointer")}
+                style={{ opacity: dim ? 0.35 : 1, transition: "opacity .25s" }}
               >
-                <title>
-                  {`${rawLabel}${originNote(w)}${w.docs != null ? ` · ${fmt(w.docs)} parágrafos` : ""}${interactive ? ` · clique para ${isOff ? "incluir" : "tirar"}` : ""}`}
-                </title>
-                <rect
-                  x={-pw / 2}
-                  y={-ph / 2}
-                  width={pw}
-                  height={ph}
-                  rx={ph / 2}
-                  fill={isOff ? "transparent" : lit ? st.fill : "var(--surface)"}
-                  stroke={isOff ? "var(--line-strong)" : st.stroke}
-                  strokeWidth={lit ? 1.6 : 1}
-                  strokeOpacity={isOff ? 0.75 : lit ? 1 : 0.65}
-                  strokeDasharray={isOff ? "3 3" : undefined}
-                />
-                <text y={4} textAnchor="middle" fontSize={11.5} className="font-serif">
-                  {isOff ? (
-                    <tspan fill="var(--muted)" textDecoration="line-through">{shown}</tspan>
-                  ) : morphParts ? (
-                    morphParts.map((p, idx) => (
-                      <tspan
-                        key={idx}
-                        fill={MORPH_COLOR[p.k]}
-                        fontWeight={p.k === "root" ? 600 : 400}
-                      >
-                        {p.t}
-                      </tspan>
-                    ))
-                  ) : (
-                    <tspan fill={st.ink} fontWeight={b.key === "eq" ? 600 : 400}>{shown}</tspan>
-                  )}
-                  {countStr && (
-                    <tspan dx={5} fontSize={9.8} className="font-sans" fill="var(--muted)">
-                      {countStr}
-                    </tspan>
-                  )}
-                </text>
+                <motion.g
+                  initial={reduce ? false : { opacity: 0, scale: 0.7 }}
+                  animate={{ opacity: 1, scale: lit ? 1.06 : 1 }}
+                  transition={{ duration: 0.3, delay: lit ? 0 : 0.35 + bi * 0.08 + li * 0.035 }}
+                  style={{ transformBox: "fill-box", transformOrigin: "center" }}
+                >
+                  <title>
+                    {`${formLabel(l.w.form)}${originNote(l.w)}${l.w.docs != null ? ` · ${fmt(l.w.docs)} parágrafos` : ""}${interactive ? ` · clique para ${isOff ? "incluir" : "tirar"}` : ""}`}
+                  </title>
+                  <rect
+                    x={-l.pw / 2}
+                    y={-PH / 2}
+                    width={l.pw}
+                    height={PH}
+                    rx={PH / 2}
+                    fill={isOff ? "var(--paper)" : lit ? st.fill : "var(--surface)"}
+                    stroke={isOff ? "var(--line-strong)" : st.stroke}
+                    strokeWidth={lit ? 2 : 1.3}
+                    strokeOpacity={isOff ? 0.8 : lit ? 1 : 0.75}
+                    strokeDasharray={isOff ? "4 4" : undefined}
+                    filter={lit ? `url(#${gid}-shadow)` : undefined}
+                  />
+                  <text y={4.6} textAnchor="middle" fontSize={LEAF_FS} className="font-serif">
+                    {isOff ? (
+                      <tspan fill="var(--muted)" textDecoration="line-through">{l.shown}</tspan>
+                    ) : morphParts ? (
+                      morphParts.map((p, idx) => (
+                        <tspan key={idx} fill={MORPH_COLOR[p.k]} fontWeight={p.k === "root" ? 600 : 400}>{p.t}</tspan>
+                      ))
+                    ) : (
+                      <tspan fill={st.ink} fontWeight={b.key === "eq" ? 600 : 400}>{l.shown}</tspan>
+                    )}
+                    {l.count && (
+                      <tspan dx={7} fontSize={11} className="font-sans" fill="var(--muted)">{l.count}</tspan>
+                    )}
+                  </text>
+                </motion.g>
               </g>
             );
           });
+          if (b.more > 0) {
+            leaves.push(
+              <text key={`more-${b.key}`} x={b.moreAt.x} y={b.moreAt.y} textAnchor="middle" fontSize={11}
+                fill="var(--muted)" className="pointer-events-none">
+                {`+${fmt(b.more)} nas listas`}
+              </text>,
+            );
+          }
+          return leaves;
         })}
 
-        {/* 4. Sol central: Radical (1 palavra) ou Conceito Composto (locução) */}
+        {/* 4. O centro: o radical dissecado (1 palavra) ou a locução */}
         <g className="pointer-events-none">
-          <circle r={54} fill="none" stroke="var(--tone-clay-fg)" strokeOpacity={0.18} strokeWidth={1} />
-          <circle r={47} fill={`url(#${gid}-center)`} stroke="var(--tone-clay-fg)" strokeOpacity={0.6} strokeWidth={1.2} filter={`url(#${gid}-shadow)`} />
-          {!isCompound && (
-            <text y={-16} textAnchor="middle" fontSize={8.5} fontWeight={700} letterSpacing="0.08em" fill="var(--tone-clay-fg)">
-              RADICAL
-            </text>
+          <AnimatePresence>
+            {pulse && [0, 1.1].map((d) => (
+              <motion.circle key={`pulse-${d}`} r={SUN} fill="none" stroke="var(--tone-clay-fg)" strokeWidth={1.4}
+                style={{ transformBox: "fill-box", transformOrigin: "center" }}
+                initial={{ scale: 1, opacity: 0.5 }} animate={{ scale: 1.9, opacity: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.4 } }}
+                transition={{ duration: 2.2, delay: d, repeat: Infinity, ease: [0.16, 1, 0.3, 1] }} />
+            ))}
+          </AnimatePresence>
+          {busy && (
+            <motion.circle r={SUN + 9} fill="none" stroke="var(--tone-clay-fg)" strokeWidth={2} strokeLinecap="round"
+              strokeDasharray={`${(SUN + 9) * 1.1} ${(SUN + 9) * 5.2}`} strokeOpacity={0.65}
+              style={{ transformBox: "fill-box", transformOrigin: "center" }}
+              animate={reduce ? undefined : { rotate: 360 }}
+              transition={{ duration: 2.6, repeat: Infinity, ease: "linear" }} />
           )}
-          <text textAnchor="middle" className="fill-ink font-serif" fontSize={isCompound ? 12.5 : 15.5} fontWeight={600}>
+          <circle r={SUN + 7} fill="none" stroke="var(--tone-clay-fg)" strokeOpacity={0.2} strokeWidth={1} />
+          <circle r={SUN} fill={`url(#${gid}-center)`} stroke="var(--tone-clay-fg)" strokeOpacity={0.65} strokeWidth={1.5}
+            filter={`url(#${gid}-shadow)`} />
+          <text y={isCompound ? -SUN / 2 + 2 : -22} textAnchor="middle" fontSize={9} fontWeight={700} letterSpacing="0.12em"
+            fill="var(--tone-clay-fg)">
+            {isCompound ? "LOCUÇÃO" : "RADICAL"}
+          </text>
+          <text textAnchor="middle" className="fill-ink font-serif" fontSize={isCompound ? 14 : 20} fontWeight={600}>
             {centerLines.map((ln, i) => (
-              <tspan
-                key={i}
-                x={0}
-                y={(isCompound ? 4 : 6) + (i - (centerLines.length - 1) / 2) * 14}
-              >
-                {clipLabel(ln, 14)}
+              <tspan key={i} x={0} y={(isCompound ? 6 : 5) + (i - (centerLines.length - 1) / 2) * 16}>
+                {clipLabel(ln, 15)}
               </tspan>
             ))}
           </text>
+          {anatomy && anatomy.length > 1 && (
+            <text y={27} textAnchor="middle" fontSize={11.5} className="font-serif">
+              {anatomy.map((p, idx) => (
+                <tspan key={idx} fill={MORPH_COLOR[p.k]} fontWeight={p.k === "root" ? 600 : 400}>
+                  {idx > 0 ? `·${p.t}` : p.t}
+                </tspan>
+              ))}
+            </text>
+          )}
+          <AnimatePresence>
+            {busy && (
+              <motion.text key="busy" y={SUN + 34} textAnchor="middle" fontSize={12} fill="var(--tone-clay-fg)"
+                className="font-medium" initial={reduce ? false : { opacity: 0 }}
+                animate={reduce ? { opacity: 0.85 } : { opacity: [0.5, 1, 0.5] }}
+                exit={{ opacity: 0, transition: { duration: 0.3 } }}
+                transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}>
+                {loading ? "montando a anatomia…" : "buscando sinônimos e família…"}
+              </motion.text>
+            )}
+          </AnimatePresence>
         </g>
       </svg>
+      <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-2 text-[11px] text-muted">
+        {legend && (
+          <span className="flex items-center gap-1.5">
+            <span style={{ color: MORPH_COLOR.pre }}>prefixo</span>·
+            <span className="font-semibold" style={{ color: MORPH_COLOR.root }}>radical</span>·
+            <span style={{ color: MORPH_COLOR.suf }}>sufixo</span>
+          </span>
+        )}
+        <span className="flex items-center gap-1.5">
+          <svg width="26" height="8" aria-hidden><path d="M1 4 H25" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" /></svg>
+          fio mais grosso, mais parágrafos
+        </span>
+        {interactive && onToggle && (
+          <span className="flex items-center gap-1.5">
+            <svg width="26" height="8" aria-hidden><path d="M1 4 H25" stroke="currentColor" strokeWidth="1.3" strokeDasharray="4 4" /></svg>
+            fora da busca (clique para pôr ou tirar)
+          </span>
+        )}
+      </div>
     </div>
   );
 }

@@ -381,14 +381,14 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, fam
               options={[{ value: "orbits", label: "Órbitas", icon: Orbit }, { value: "family", label: "Anatomia e família", icon: GitFork }]} />
           {diagram === "orbits" ? (
             <OrbitFigure term={term} words={semanticWords} step={step} off={f.off} onToggle={f.toggle}
-              loading={!f.thes} loadingSyn={checking && (!!f.acep || !!f.appliedUserSense)} famCap={familyMax}
+              loading={!f.thes} loadingSyn={checking} famCap={familyMax}
               semanticTwoRings hover={hover} onHover={setHover}
               className="w-full max-w-full max-h-[calc(100dvh-16.5rem)] object-contain lg:w-[50vw]" />
           ) : (
             <PorteiraFamilyMap term={term} root={f.root} words={semanticWords} step={step} off={f.off} onToggle={f.toggle}
-              loading={!f.thes} loadingSyn={checking && (!!f.acep || !!f.appliedUserSense)}
-              hover={hover} onHover={setHover}
-              svgClassName="max-h-[calc(100dvh-18rem)] w-full" />
+              loading={!f.thes} loadingSyn={checking}
+              hover={hover} onHover={setHover} className="max-w-full lg:w-[50vw]"
+              svgClassName="max-h-[calc(100dvh-19rem)] w-full" />
           )}
         </div>
       } />
