@@ -21,7 +21,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from benchmark import GOLDEN, OUT, passage_key  # noqa: E402
+from benchmark import GOLDEN, OUT, passage_key, passage_keyer  # noqa: E402
 
 FOLHA = OUT / "golden-folha" / "golden-folha.xlsx"  # benchmarks/*/ fica fora do git
 FONTES_LEXICAS = ["ec_wv", "lo", "dac"]  # as obras padrão da pesquisa (config.DEFAULTS["sources"])
@@ -65,21 +65,26 @@ def _pesquisas_gravadas() -> dict[str, tuple[str, Path]]:
     return achadas
 
 
-def _canon(dado: dict[str, Any]) -> list[dict[str, Any]]:
+def _canons(dado: dict[str, Any]) -> list[dict[str, Any]]:
     result = dado.get("result") or {}
     canons = [c["canon"] for c in result.get("parts") or [result] if isinstance(c, dict) and c.get("canon")]
     if relation := (result.get("relation") or {}).get("canon"):
         canons.append(relation)
-    return [it for c in canons for it in c.get("items") or []]
+    return canons
+
+
+def _canon(dado: dict[str, Any]) -> list[dict[str, Any]]:
+    return [it for c in _canons(dado) for it in c.get("items") or []]
 
 
 def candidatos_da_pesquisa(dado: dict[str, Any], limite: int) -> list[dict[str, Any]]:
     """Os itens da base canônica: os fixos primeiro, depois pela nota da IA. Uma linha por chave."""
-    citados = {passage_key(c.get("indexId"), c.get("row")) for c in (dado.get("result") or {}).get("citations") or []}
+    chave_de = passage_keyer(_canons(dado))
+    citados = {chave_de(c) for c in (dado.get("result") or {}).get("citations") or []}
     itens = sorted(_canon(dado), key=lambda it: (not it.get("pinned"), -float(it.get("score") or 0)))
     linhas, vistas = [], set()
     for it in itens:
-        chave = passage_key(it.get("indexId"), it.get("row"))
+        chave = chave_de(it)
         if not chave or chave in vistas:
             continue
         vistas.add(chave)

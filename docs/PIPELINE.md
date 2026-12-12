@@ -59,7 +59,9 @@ cada `start_*` com `ResearchRun.pula`) e `research.py` (`ResearchRun.run`, a ord
 - com o Campo Semântico, as camadas: **Família** (derivados do mesmo radical, do Thesaurus; até `familyMax` = 12
   formas), **vizinhança** (sinônimos que o Thesaurus registra), **sinônimos do campo** (os da porteira; sem eles, os
   que a IA sugere e o corpus confirma) e as **expressões irmãs** (locuções que compartilham palavras com o termo);
-- frase sem ocorrência exata: os termos juntos no mesmo parágrafo, depois com variações, depois separados.
+- frase sem ocorrência exata: os termos juntos no mesmo parágrafo, cada um em qualquer das formas que o Thesaurus lhe
+  dá (a própria, as variantes e as prefixadas: «comunexes», «autoparaprocedência»), depois com variações (prefixo),
+  depois separados.
 
 **Semântica** (MainServer, embeddings): a frase do Orquestrador (ou o termo), acima da similaridade mínima (0,45).
 Na busca **híbrida** (o padrão), entram só os trechos **sem** o termo literal (os com ele já vieram da léxica).

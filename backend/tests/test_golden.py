@@ -64,6 +64,15 @@ def test_a_conferencia_le_as_canonicas_de_varios_conceitos_e_da_relacao(tmp_path
     assert row["faltamNaCanonica"] == ["dac/3"]
 
 
+def test_a_definologia_fixada_conta_pelo_paragrafo_do_verbete():
+    fixada = {"indexId": "ec_wv", "row": "verbete:402", "number": "402"}
+    data = {"term": "Paradireito", "result": {
+        "canon": {"items": [fixada], "rated": [{"indexId": "ec_wv", "row": 398, "number": "402", "status": "repetido"}]},
+        "citations": [fixada]}}
+    row = benchmark.golden_check(data, {"naCanonica": ["ec_wv/398"], "citados": ["ec_wv/398"]})
+    assert row["perdas"] == 0
+
+
 def test_a_folha_de_anotacao_vira_o_golden_set():
     import golden_folha
 

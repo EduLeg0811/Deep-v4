@@ -5,7 +5,8 @@ Paraprocedência), e o corpus os traz juntos em dezenas de parágrafos. Antes, a
 exata, não achava nada e recusava a compreensão aprofundada. Aqui:
 
 - `ladder`: as consultas a tentar, da mais estrita à mais larga — a frase exata, os termos juntos no mesmo
-  parágrafo, os termos juntos com variações (prefixo) e, por fim, cada termo separado;
+  parágrafo (cada um em qualquer das formas que o Thesaurus lhe dá: «comunexes», «autoparaprocedência»), os termos
+  juntos com variações (prefixo) e, por fim, cada termo separado;
 - `fallback_note`: o texto que explica ao usuário qual delas foi usada;
 - `classify`: o corpus diz se as palavras formam uma unidade. A coesão (frase exata ÷ parágrafos com as partes
   juntas) separa a locução («personalidade antigargalo»: 6 de 6) dos conceitos que só andam juntos («tenepes
@@ -84,21 +85,52 @@ def _content_words(term: str) -> list[str]:
     return [w for w in term.split() if len(w) > 2 and not is_stopword(normalize_for_match(w))]
 
 
+FORM_LAYERS = ("exact", "variant", "prefixed")  # as formas do próprio conceito; sinônimo e relacionado ficam de fora
+MAX_FORMS = 20  # por conceito, as mais frequentes
+
+
+def concept_forms(part: str) -> list[str]:
+    """As formas do conceito no Thesaurus (a própria, as variantes e as prefixadas ligadas por padrão), das mais
+    frequentes às menos. Vazio se o Thesaurus não conhece o conceito."""
+    try:
+        from .thesaurus import service
+
+        concepts = service.expand(part).get("concepts") or []
+    except ms.SERVICE_ERRORS:
+        log.warning("Thesaurus indisponível para as formas de %r", part, exc_info=True)
+        return []
+    forms = [f for c in concepts[:1] for layer in c.get("layers") or []
+             if layer.get("kind") in FORM_LAYERS and layer.get("default")
+             for f in layer.get("forms") or [] if f.get("on") and f.get("form")]
+    ranked = sorted(forms, key=lambda f: -int(f.get("docs") or 0))
+    return list(dict.fromkeys(str(f["form"]) for f in ranked))[:MAX_FORMS]
+
+
+def piece_forms(p: str, forms: list[str] | None) -> str:
+    """O conceito numa consulta: ele ou qualquer das suas formas («(comunex | comunexes)»)."""
+    alts = {norm(p): piece(p)}
+    for f in forms or []:
+        alts.setdefault(norm(f), piece(f))
+    return piece(p) if len(alts) == 1 else "(" + " | ".join(alts.values()) + ")"
+
+
 def piece(p: str, prefix: bool = False) -> str:
     if " " in p:
         return f'"{p}"'  # frase não aceita curinga
     return p if not prefix or p.endswith("*") else p + "*"
 
 
-def ladder(term: str, base_q: str, parts: list[str] | None) -> list[tuple[str, str]]:
-    """[(tipo, consulta)], começando pela original. Sem alternativas para consulta booleana ou termo de uma palavra."""
+def ladder(term: str, base_q: str, parts: list[str] | None,
+           forms: dict[str, list[str]] | None = None) -> list[tuple[str, str]]:
+    """[(tipo, consulta)], começando pela original. Sem alternativas para consulta booleana ou termo de uma palavra.
+    `forms`: as formas de cada conceito no Thesaurus, que os termos juntos aceitam."""
     steps = [("exact", base_q)]
     if is_boolean(base_q):
         return steps
     pieces = parts or _content_words(term)
     if len(pieces) < 2:
         return steps
-    together = " & ".join(piece(p) for p in pieces)
+    together = " & ".join(piece_forms(p, (forms or {}).get(p)) for p in pieces)
     prefixed = " & ".join(piece(p, prefix=True) for p in pieces)
     steps.append(("together", together))
     if prefixed != together:
@@ -116,14 +148,17 @@ def count(q: str, index_id: str) -> int:
         return 0
 
 
-def fallback_note(term: str, kind: str, pieces: list[str], total: int, corpus_total: int | None) -> str:
-    """Explica a consulta alternativa usada (vazio quando a frase exata bastou)."""
+def fallback_note(term: str, kind: str, pieces: list[str], total: int, corpus_total: int | None,
+                  forms: bool = False) -> str:
+    """Explica a consulta alternativa usada (vazio quando a frase exata bastou). `forms`: os termos juntos aceitaram
+    as formas do Thesaurus."""
     if kind == "exact":
         return ""
     names = " e ".join(f"«{p}»" for p in pieces) if len(pieces) == 2 else ", ".join(f"«{p}»" for p in pieces)
     head = f"A expressão exata «{term}» não ocorre nas obras selecionadas; "
     body = {
-        "together": f"a busca usou os parágrafos em que {names} aparecem juntos ({total}).",
+        "together": f"a busca usou os parágrafos em que {names} aparecem juntos"
+                    + (", em qualquer das suas formas" if forms else "") + f" ({total}).",
         "together_prefix": f"a busca usou os parágrafos em que {names} aparecem juntos, com variações ({total}).",
         "apart": f"{names} também não aparecem juntos em nenhum parágrafo delas. Para estudar cada conceito, "
                  "pesquise-os separados («A e B», na porteira: cada um).",
@@ -140,8 +175,8 @@ def choose(term: str, base_q: str, parts: list[str] | None, selected: list[str],
            pool) -> dict[str, Any]:
     """A primeira consulta da escada que acha algo nas obras selecionadas. `pool`: executor para contar em paralelo.
     Devolve {kind, query, total, corpusTotal, note, pieces}."""
-    steps = ladder(term, base_q, parts)
     pieces = pieces_of(term, parts)
+    steps = ladder(term, base_q, parts, {p: concept_forms(p) for p in parts or []})
     chosen = {"kind": "exact", "query": base_q, "total": 0, "corpusTotal": None, "note": "", "pieces": pieces}
     if len(steps) == 1:
         return chosen
@@ -157,7 +192,8 @@ def choose(term: str, base_q: str, parts: list[str] | None, selected: list[str],
         others = [sid for sid in all_ids if sid not in selected]
         if others:
             chosen["corpusTotal"] = chosen["total"] + sum(pool.map(lambda sid: count(chosen["query"], sid), others))
-        chosen["note"] = fallback_note(term, chosen["kind"], pieces, chosen["total"], chosen["corpusTotal"])
+        chosen["note"] = fallback_note(term, chosen["kind"], pieces, chosen["total"], chosen["corpusTotal"],
+                                       forms=chosen["kind"] == "together" and "(" in chosen["query"])
     return chosen
 
 

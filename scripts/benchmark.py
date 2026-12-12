@@ -23,6 +23,7 @@ import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -252,14 +253,30 @@ def passage_key(index_id: Any, row: Any) -> str | None:
     return f"{index_id}/{str(row).split(':')[0]}"
 
 
+def passage_keyer(canons: list[dict[str, Any]]) -> Callable[[dict[str, Any]], str | None]:
+    """A chave de um item da pesquisa. A Definologia fixada vem como «verbete:402», sem o parágrafo; o mesmo texto,
+    avaliado, traz o parágrafo real da obra, achado pelo número do verbete."""
+    rows = {(it.get("indexId"), str(it.get("number"))): it.get("row") for c in canons for it in c.get("rated") or []
+            if it.get("number") and not str(it.get("row") or "").startswith("verbete:")}
+
+    def key(it: dict[str, Any]) -> str | None:
+        row = it.get("row")
+        if str(row or "").startswith("verbete:"):
+            row = rows.get((it.get("indexId"), str(row).split(":", 1)[1]), row)
+        return passage_key(it.get("indexId"), row)
+
+    return key
+
+
 def golden_check(data: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     """O que uma pesquisa gravada perdeu do golden set: trechos anotados fora da canônica e trechos não citados."""
     result = data.get("result") or {}
     canons = [c["canon"] for c in result.get("parts") or [result] if c.get("canon")]
     if relation := (result.get("relation") or {}).get("canon"):
         canons.append(relation)
-    canon = {passage_key(it.get("indexId"), it.get("row")) for c in canons for it in c.get("items") or []}
-    cited = {passage_key(c.get("indexId"), c.get("row")) for c in result.get("citations") or []}
+    key = passage_keyer(canons)
+    canon = {key(it) for c in canons for it in c.get("items") or []}
+    cited = {key(c) for c in result.get("citations") or []}
     lost_canon = [k for k in entry.get("naCanonica") or [] if k not in canon]
     lost_cited = [k for k in entry.get("citados") or [] if k not in cited]
     return {"term": data.get("term"), "faltamNaCanonica": lost_canon, "faltamCitados": lost_cited,

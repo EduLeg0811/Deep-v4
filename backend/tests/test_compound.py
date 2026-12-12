@@ -44,6 +44,16 @@ def test_escada_de_consultas():
     assert compound.ladder("projeção de energia", "projeção de energia", None)[1] == ("together", "projeção & energia")
 
 
+def test_os_termos_juntos_aceitam_as_formas_do_tesauro():
+    forms = {"Comunex": ["comunex", "comunexes"], "Paraprocedência": ["paraprocedencia", "autoparaprocedencia"]}
+    steps = compound.ladder("Comunex de Paraprocedência", "x", ["Comunex", "Paraprocedência"], forms)
+    assert steps[1] == ("together", "(Comunex | comunexes) & (Paraprocedência | autoparaprocedencia)")
+    assert steps[2] == ("together_prefix", "Comunex* & Paraprocedência*")
+    note = compound.fallback_note("Comunex de Paraprocedência", "together", ["Comunex", "Paraprocedência"], 28, None,
+                                  forms=True)
+    assert "juntos, em qualquer das suas formas (28)" in note
+
+
 def test_secao_sobre_o_conceito_sem_evidencia_nao_e_redigida(monkeypatch):
     def only_editorial(system, user, **k):
         assert k.get("vector_store"), "sem evidência, só a interpretação editorial chama o LLM"
