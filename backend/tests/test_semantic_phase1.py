@@ -35,6 +35,7 @@ def test_deep_semantic_query_usa_vetor_composto_sem_rag(monkeypatch):
     class _DummyRun(SideSteps):
         def __init__(self):
             self.term = "consciência"
+            self.sem_lex_filter = ""
             self.st = {"semanticMinScore": 0.45, "model": "gpt-6-luna", "effort": "low", "acepcao": "o ser inteligente"}
             self.dedupe = True
             self.job = _DummyJob()

@@ -13,7 +13,7 @@ from .citations import CitationBank
 from .config import DEFAULTS, effort_for, role_model
 from .prompts_cards import JSON_CARDS, MODULES, module_task, module_user, task_text
 from . import clusters, funnel, radicais
-from .textutil import contains_term, is_boolean, norm, plain, trim_list_paragraph
+from .textutil import is_boolean, norm, plain, query_matches, trim_list_paragraph
 
 log = logging.getLogger("deepresearch.pipeline")
 
@@ -430,11 +430,12 @@ def checked_citations(text: str, bank: CitationBank | None) -> tuple[str, dict[s
                  **({"citationsWeak": weak} if weak else {})}
 
 
-def semantic_items(sem, lex_sources, pats, m_total: int, label_by_index, rate_input: str = "",
+def semantic_items(sem, lex_sources, literal: str, m_total: int, label_by_index, rate_input: str = "",
                     term: str = "", warn=lambda _msg: None, min_relevance: float = SEMANTIC_MIN,
                     cand_factor: int = 2, pool_max: int = 0) -> dict[str, Any]:
     """Os trechos semânticos aprovados pela nota da IA: `items` (os `m_total` exibidos), `more` (a reserva do
-    «Mostrar mais») e `pool` (todos os aprovados, até `pool_max` candidatos, que concorrem à base canônica)."""
+    «Mostrar mais») e `pool` (todos os aprovados, até `pool_max` candidatos, que concorrem à base canônica).
+    Saem os trechos que a léxica trouxe (`lex_sources`) e os que satisfazem a consulta `literal` inteira (vazia: nenhum)."""
     lex_norms = [norm(it["text"]) for s in lex_sources for it in s["items"]]
     lex_keys = {(s["indexId"], it["row"]) for s in lex_sources for it in s["items"]}
     candidates = [m for g in sem.get("groups") or [] for m in (g.get("matches") or g.get("results") or [])]
@@ -451,7 +452,7 @@ def semantic_items(sem, lex_sources, pats, m_total: int, label_by_index, rate_in
         md = m.get("metadata") or {}
         idx = str(m.get("index_id") or "").lower()
         num = md.get("number")
-        if contains_term(text, pats) or any(nt in ln for ln in lex_norms) or (
+        if (literal and query_matches(text, literal)) or any(nt in ln for ln in lex_norms) or (
             num is not None and (idx, int(num) if str(num).isdigit() else -1) in lex_keys
         ):
             dropped += 1

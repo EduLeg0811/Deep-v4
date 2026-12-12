@@ -464,7 +464,7 @@ class MultiSteps:
         # como no termo sozinho: na híbrida saem os trechos que a léxica já trouxe e os que citam o termo; na só
         # semântica, eles ficam
         lex_seen = [{"indexId": k, "items": v} for k, v in by_src.items()] if self.dedupe else []
-        items = semantic_items(raw, lex_seen, term_regexes(part_q) if self.drop_literal else [],
+        items = semantic_items(raw, lex_seen, part_q if self.drop_literal else "",
                                 self.m_total, self.label_by_index, self.concept_rate_input(part), part,
                                 warn=self.warnings.add, min_relevance=bases.floor(self.st) / 10.0,
                                 cand_factor=self.cand_factor, pool_max=self.sem_want)

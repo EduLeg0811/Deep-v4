@@ -423,18 +423,19 @@ def test_corpus_refine_reaproveita_semantica_e_lexica(tmp_path, monkeypatch):
     assert len(sem_calls) == 1
     assert len(r1.json()["result"]["semantic"]["items"]) == 1
 
-    # 2. Híbrida -> Léxica -> Semântica -> Híbrida: 0 novas chamadas léxicas ou semânticas
+    # 2. Híbrida -> Léxica -> Semântica -> Híbrida: nenhuma léxica nova; a semântica se refaz a cada troca entre
+    # híbrida (sem os trechos da léxica) e só semântica (com eles)
     for stype in ("lexical", "semantic", "hybrid"):
         r2 = client.post(f"/api/research/{job.id}/corpus-refine", json={"searchType": stype})
         assert r2.status_code == 200, r2.text
     assert len(lex_calls) == lex_before
-    assert len(sem_calls) == 1
+    assert [ex for _, ex in sem_calls] == [True, False, True]
 
-    # 3. Híbrida + mudança de filtro léxico (Prefixo*): refaz só a léxica, 0 novas chamadas semânticas
+    # 3. Híbrida + mudança de filtro léxico (Prefixo*): refaz a léxica e a semântica sobre ela
     r3 = client.post(f"/api/research/{job.id}/corpus-refine", json={"lexicalStem": True})
     assert r3.status_code == 200, r3.text
     assert len(lex_calls) > lex_before
-    assert len(sem_calls) == 1
+    assert len(sem_calls) == 4 and sem_calls[-1][1] is True
     assert len(r3.json()["result"]["semantic"]["items"]) == 1
 
 

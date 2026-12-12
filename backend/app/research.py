@@ -189,6 +189,7 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         else:
             self.lex_query, self.thesaurus_forms = self.term_query(self.term, self.query, lst, srcs)
         self.lex_fallback: dict[str, Any] | None = None  # consulta alternativa, se a frase exata não ocorre
+        self.sem_lex_filter = ""  # a consulta léxica com que o MainServer tira da semântica os repetidos (híbrida)
         self.pats = term_regexes(self.lex_query)
         self.r = job.result
         # só semântica: a léxica ainda corre, sem lista, para a base canônica ler os parágrafos com o termo (o Tipo

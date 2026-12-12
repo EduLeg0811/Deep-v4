@@ -244,7 +244,10 @@ def build_router() -> APIRouter:
         want_sem = new_st.get("searchType") != "lexical"
         lex_params_changed = any(new_st.get(k) != old_st.get(k) for k in ("lexicalMatch", "lexicalStem", "ordering", "corpusExpandView"))
         need_lex = want_lex and (not has_lex or lex_params_changed)
-        need_sem = want_sem and not has_sem
+        # na híbrida a semântica tira o que a léxica trouxe: com a léxica nova ou com a troca de tipo (híbrida ↔ só
+        # semântica), ela se refaz
+        type_changed = new_st.get("searchType") != old_st.get("searchType")
+        need_sem = want_sem and (not has_sem or need_lex or type_changed)
 
         if need_lex or need_sem:
             temp_job = pipeline.Job(snapshot["term"], new_st)

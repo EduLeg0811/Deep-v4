@@ -92,6 +92,68 @@ def contains_term(text: str, pats: list[re.Pattern[str]]) -> bool:
     return any(p.search(n) for p in pats)
 
 
+_QUERY_TOKEN = re.compile(r'"[^"]+"|[()&|!]|[^\s()&|!"]+')
+
+
+def query_matches(text: str, query: str) -> bool:
+    """Se o texto satisfaz a consulta inteira, como a busca léxica a lê: `&` (e também palavras lado a lado) pede
+    todas as partes, `|` uma delas, `!` nega, parênteses agrupam, `"..."` é frase e `*` curinga. A consulta sem
+    operador é o termo (o composto, como frase). Consulta malformada: basta uma das partes ocorrer."""
+    query = str(query or "").strip()
+    if not query:
+        return False
+    n = norm(text)
+    if not is_boolean(query):
+        return contains_term(text, term_regexes(query))
+    tokens = _QUERY_TOKEN.findall(query)
+    pos = 0
+
+    def peek() -> str | None:
+        return tokens[pos] if pos < len(tokens) else None
+
+    def atom() -> bool:
+        nonlocal pos
+        tok = peek()
+        if tok is None or tok in (")", "&", "|"):
+            raise ValueError(query)
+        pos += 1
+        if tok == "!":
+            return not atom()
+        if tok == "(":
+            got = alternatives()
+            if peek() != ")":
+                raise ValueError(query)
+            pos += 1
+            return got
+        pats = term_regexes(tok if tok.startswith('"') or "*" in tok else f'"{tok}"')
+        return any(p.search(n) for p in pats)
+
+    def conjunction() -> bool:
+        nonlocal pos
+        got = atom()
+        while (tok := peek()) is not None and tok not in ("|", ")"):
+            if tok == "&":
+                pos += 1
+            got = atom() and got
+        return got
+
+    def alternatives() -> bool:
+        nonlocal pos
+        got = conjunction()
+        while peek() == "|":
+            pos += 1
+            got = conjunction() or got
+        return got
+
+    try:
+        got = alternatives()
+        if pos != len(tokens):
+            raise ValueError(query)
+        return got
+    except ValueError:
+        return contains_term(text, term_regexes(query))
+
+
 GAP = "[…]"
 
 

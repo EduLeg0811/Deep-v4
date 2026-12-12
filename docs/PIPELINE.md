@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 12/12/2026, versão 1.7.039 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 12/12/2026, versão 1.7.040 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -66,7 +66,10 @@ cada `start_*` com `ResearchRun.pula`) e `research.py` (`ResearchRun.run`, a ord
   depois separados.
 
 **Semântica** (MainServer, embeddings): a frase do Orquestrador (ou o termo), acima da similaridade mínima (0,45).
-Na busca **híbrida** (o padrão), entram só os trechos **sem** o termo literal (os com ele já vieram da léxica).
+Na busca **híbrida** (o padrão), entram só os trechos **sem** o termo literal (os com ele já vieram da léxica): saem
+os que a léxica mostrou e os que satisfazem a consulta léxica **inteira** (`textutil.query_matches`: `&` pede todas as
+partes, `|` uma delas, `!` nega). Com o vetor do termo, o MainServer recebe essa consulta para tirar os repetidos antes
+de escolher os candidatos (com o radical ligado, `recuperação* & de* & cons*`, e não só a frase do termo).
 
 Tudo isso, mais os **trechos fixos** (o verbete e o glossário), forma a **base de entrada** (`bases.Entrada`).
 
@@ -294,5 +297,5 @@ Entraram depois da 1.7.000. O status de cada uma foi decidido pelo dono em 06/12
 | Modo BOT (Mini-Funil, ontologia, conversa) | `app/bot/`, frontend `components/bot/` | não (`DEEPRESEARCH_BOT_ENABLED=1` liga) | ferramenta à parte (ADR 0006); a base dela é a base da conversa |
 | Catálogo Global TEC (técnicas das pesquisas concluídas) | `app/tec/`, `components/tec/`, rotas `/api/tec` | não (`DEEPRESEARCH_TEC_ENABLED=1` liga) | produto à parte, opcional (ADR 0007) |
 | Taxonomia (grupos taxonômicos da canônica) | `taxonomia.py`, aba «Taxonomia» | não (aba opcional) | núcleo: substitui o bloco Taxologia (ADR 0008) |
-| Busca Corpus (consulta livre) | `routes_corpus.py`; o refinamento refaz a léxica e/ou a semântica por `ResearchRun.rebuscar`, com o cache dos Ajustes e o cancelamento | sim | aceita: quarto modo da ADR 0001 (emenda de 06/12) |
+| Busca Corpus (consulta livre) | `routes_corpus.py`; o refinamento refaz a léxica e/ou a semântica por `ResearchRun.rebuscar`, com o cache dos Ajustes e o cancelamento; a semântica se refaz também quando a léxica muda ou o tipo troca entre híbrida e só semântica | sim | aceita: quarto modo da ADR 0001 (emenda de 06/12) |
 | Motor unificado da Porteira (termo raro, vetor da consulta) | `rare.py`, `semantic_query.py` | sim | aceito: leitura da língua (emenda de 06/12 à ADR 0001) |

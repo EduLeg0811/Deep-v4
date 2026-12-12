@@ -27,6 +27,13 @@ class SideSteps:
     """Etapas da `ResearchRun` (research.py); o estado é o dela."""
 
     # -- semântica -----------------------------------------------------------
+    def _filter_term(self, query: str, vector: Any) -> str:
+        """O termo que o MainServer usa para tirar os repetidos da léxica antes de escolher os candidatos: a consulta
+        léxica inteira (com radical, formas e operadores), quando a busca é pelo vetor do termo da pesquisa. Sem
+        vetor, o MainServer vetoriza o próprio termo, que então fica."""
+        lex_filter = self.sem_lex_filter
+        return lex_filter if vector is not None and lex_filter and query == self.term else query
+
     def start_semantic(self) -> None:
         """A coleta de candidatos só depende do termo e começa já; o filtro (repetidos da léxica, nota da IA)
         roda quando a léxica terminar (start_semantic_finish)."""
@@ -42,6 +49,8 @@ class SideSteps:
             query = self.tab("semantica").get("consulta") or self.term  # a frase que o orquestrador deu
             return self.deep_semantic_query(query, max(10, self.sem_want))
 
+        # a consulta léxica de agora (a semântica corre junto da léxica): o filtro de repetidos do MainServer a usa
+        self.sem_lex_filter = self.lex_query if self.drop_literal else ""
         self.sem_raw_future: Future | None = None
         if not self.pula("semantica"):
             self.job.step("semantica", "running", "Calculando similaridade nas obras selecionadas…")
@@ -119,6 +128,7 @@ class SideSteps:
         sem disparar LLM + file_search remoto (`use_rag=True`) no MainServer. `spec`: o vetor de outro termo (um
         conceito de «cada um»); sem ele, o do termo da pesquisa."""
         st = self.st
+        own_term = spec is None
         spec = spec or self._semantic_spec(query, include_glossary=True)
         vector = spec["vector"]
         raw_min = float(st["semanticMinScore"])
@@ -134,17 +144,18 @@ class SideSteps:
             "calibrated": use_calibrated,
             "dedupe": self.dedupe,
         }
+        sent = self._filter_term(query, vector) if own_term else query
         if use_calibrated:
             try:
                 return {**corpus_gate.conteudo.semantic_overview(
-                    query, limit, 0.0,
+                    sent, limit, 0.0,
                     False, st["model"], st.get("effort") or "low",
                     ignore_base_calibration=False, **extra_kw,
                 ), "queryMeta": meta, "_rateInput": spec["rateInput"]}
             except TypeError:
                 pass
         return {**corpus_gate.conteudo.semantic_overview(
-            query, limit, raw_min,
+            sent, limit, raw_min,
             False, st["model"], st.get("effort") or "low",
             **extra_kw,
         ), "queryMeta": {**meta, "calibrated": False}, "_rateInput": spec["rateInput"]}
@@ -155,7 +166,8 @@ class SideSteps:
         scope = {"use_rag": False, "source_ids": self.works(), "exclude_lexical": self.dedupe}
 
         def _call(**kw: Any) -> dict[str, Any]:
-            return corpus_gate.conteudo.semantic_overview(query, limit, raw_min, **scope, **kw)
+            sent = self._filter_term(query, kw.get("vector"))
+            return corpus_gate.conteudo.semantic_overview(sent, limit, raw_min, **scope, **kw)
 
         want_glossary = bool(self.st.get("semanticGlossaryContext", DEFAULTS["semanticGlossaryContext"]))
         spec = self._semantic_spec(query, include_glossary=want_glossary)
@@ -203,7 +215,7 @@ class SideSteps:
                 else self.focused(self.sense_ready())
             )
             # só semântica: trechos com o termo literal também valem (na híbrida, a léxica já os trouxe)
-            items = semantic_items(sem, self.lex_sources if self.dedupe else [], self.pats if self.drop_literal else [],
+            items = semantic_items(sem, self.lex_sources if self.dedupe else [], self.lex_query if self.drop_literal else "",
                                     self.m_total, self.label_by_index,
                                     rate_input, self.term,
                                     warn=self.warnings.add,
