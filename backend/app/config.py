@@ -259,8 +259,8 @@ LLM_CACHE_TTL_DAYS = int(os.getenv("DEEPRESEARCH_LLM_CACHE_DAYS", "60"))
 HTTP_TIMEOUT = 120
 
 # Modo BOT (docs/DECISOES.md, 0006): plugável e desligável sem afetar Busca Corpus nem Deep Research.
-# Desligado no padrão até a ADR do BOT ser escrita (auditoria de 06/12/2026); DEEPRESEARCH_BOT_ENABLED=1 liga.
-BOT_ENABLED = os.getenv("DEEPRESEARCH_BOT_ENABLED", "0").strip().lower() not in ("0", "false", "no", "off")
+# Ligado no padrão; DEEPRESEARCH_BOT_ENABLED=0 desliga as rotas, a Ontologia Viva e a tela.
+BOT_ENABLED = os.getenv("DEEPRESEARCH_BOT_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
 # Catálogo Global TEC (ADR 0007): produto à parte, opcional; desligado no padrão. DEEPRESEARCH_TEC_ENABLED=1 liga
 # (as rotas /api/tec, o ícone no rodapé do painel lateral e a ingestão de cada pesquisa concluída).
 TEC_ENABLED = os.getenv("DEEPRESEARCH_TEC_ENABLED", "0").strip().lower() not in ("0", "false", "no", "off")

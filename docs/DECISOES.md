@@ -21,13 +21,13 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
    *Por quê:* a Decisions cobra só a entrada, responde centenas de perguntas sobre a mesma entrada e devolve
    probabilidades, que viram cortes calibrados.
    *Sem guardião.*
-3. **O padrão é barato; o caro é opcional.** Blocos, Relações Interdisciplinares, Tabelas comparativas, Modo BOT e
-   Catálogo TEC vêm desligados. Ligar é escolha do usuário, nos Ajustes ou por variável de ambiente.
+3. **O padrão é barato; o caro é opcional.** Blocos, Relações Interdisciplinares, Tabelas comparativas e Catálogo
+   TEC vêm desligados. Ligar é escolha do usuário, nos Ajustes ou por variável de ambiente.
    Não há teto de custo por pesquisa nem alerta de custo no Relatório (decisão do dono, 08/12/2026): o custo se
    controla pelo que vem desligado no padrão.
    *Por quê:* a busca na web e os blocos são a maior parte do custo e do tempo; a pesquisa padrão entrega as bases,
    as vitrines e as abas do termo.
-   *Guardião:* `test_decisoes_guardioes.py` (blocos, Relações Interdisciplinares, Tabelas comparativas, BOT e TEC),
+   *Guardião:* `test_decisoes_guardioes.py` (blocos, Relações Interdisciplinares, Tabelas comparativas e TEC),
    `test_settings_contract.py` (os padrões da tela iguais aos do backend).
 
 ## 0001 · Bases e leitura do corpus
@@ -144,8 +144,9 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     canônica, e as respostas não são citáveis como a pesquisa.
     *Por quê:* evita uma terceira «canônica» concorrendo com a da pesquisa.
     *Guardião:* `test_bot_phase1.py`, `test_bot_phase2.py`, `test_bot_ontology.py` (o comportamento do BOT).
-21. **Desligado no padrão** (`DEEPRESEARCH_BOT_ENABLED=1` liga as rotas, a Ontologia Viva e a tela).
-    *Guardião:* `test_decisoes_guardioes.py` (sem a variável, as rotas não existem).
+21. **Ligado no padrão** (`DEEPRESEARCH_BOT_ENABLED=0` desliga as rotas, a Ontologia Viva e a tela). Ele só gasta
+    IA quando se conversa com ele; a Ontologia Viva grava num SQLite local, sem IA (decisão do dono, 12/12/2026).
+    *Guardião:* `test_decisoes_guardioes.py` (sem a variável, as rotas existem; com 0, não).
 22. **Sobre pesquisas anexadas, só leitura.** O BOT não cria trecho, [T#], base temática nem item de bloco da
     pesquisa.
     *Guardião:* `test_decisoes_guardioes.py` (uma conversa sobre a pesquisa anexada não altera nenhum arquivo dela).

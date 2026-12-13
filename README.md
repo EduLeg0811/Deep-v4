@@ -128,7 +128,7 @@ para decidir se a mudança de limiares é aceitável.
 Variáveis de ambiente opcionais (backend): `MAINSERVER_URL`, `DEEPRESEARCH_TEMPLATE`,
 `DEEPRESEARCH_REPORTS`, `DEEPRESEARCH_VECTOR_STORE_ID` / `_LABEL`,
 `DEEPRESEARCH_MAX_JOBS` (2), `DEEPRESEARCH_LLM_CONCURRENCY` (16), `DEEPRESEARCH_LLM_CACHE` (`.cache/llm`),
-`DEEPRESEARCH_LLM_CACHE_DAYS` (60), `DEEPRESEARCH_BOT_ENABLED` (0: o Modo BOT sai desligado; 1 liga), `DEEPRESEARCH_TEC_ENABLED` (0: o Catálogo
+`DEEPRESEARCH_LLM_CACHE_DAYS` (60), `DEEPRESEARCH_BOT_ENABLED` (1: o Modo BOT sai ligado; 0 desliga), `DEEPRESEARCH_TEC_ENABLED` (0: o Catálogo
 Global TEC sai desligado; 1 liga). Padrões em
 `backend/app/config.py`.
 
