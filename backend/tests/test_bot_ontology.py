@@ -297,3 +297,28 @@ def test_bot_preserva_prosa_markdown_subtitulos_e_remove_apenas_contradicao(monk
     assert state == "parcial"  # porque houve 1 contradição removida
     assert cited == ["T1", "T2"]
     assert claims["contradicao"] == 1
+
+
+def test_ontologia_aprende_da_sintese_sem_blocos_e_da_relacao(tmp_path: Path):
+    """Com os blocos desligados, a memória aprende da síntese conferida do conceito (bloco «sintese», sem aresta); a
+    relação «A e B» entra pelos blocos dela, sob a consulta da relação."""
+    db = tmp_path / "ontology.sqlite3"
+    canon = [{"id": "T1", "indexId": "dac", "row": 9, "text": "A recin precede a recéxis."}]
+    data = {"id": "r", "term": "recin e recéxis", "status": "done", "settings": {}, "result": {
+        "canon": {"items": canon}, "citations": canon,
+        "sinteses": {
+            "recin": {"sintese": {"texto": "A recin prepara a recéxis [T1].", "citacoes": ["T1"],
+                                  "sustentacao": {"integral": 2}}},
+            "recéxis": {"sintese": {"texto": "A recéxis vem depois [T1].", "citacoes": ["T1"],
+                                    "sustentacao": {"integral": 1, "parcial": 1}}},
+        },
+        "relation": {"query": "recin e recéxis", "blocos": {"contatos": {"nome": "Contatos", "itens": [
+            {"titulo": "Sequência", "texto": "a recin antecede a recéxis [T1].", "citacoes": ["T1"],
+             "sustentacao": "conferida"},
+        ]}}},
+    }}
+    counts = ontology.ingest_research("r", data, db_path=db)
+    assert counts["concepts"] == 3 and counts["edges"] == 0
+    assert counts["states"] == {"conferida": 2, "parcial": 1}
+    got = ontology.query_ontology(["recin"], sources=["dac"], db_path=db)
+    assert "A recin prepara a recéxis" in got["summary"]

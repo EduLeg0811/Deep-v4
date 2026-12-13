@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 
-from .. import acepcao, clusters, mainserver as ms, pipeline, schema
+from .. import acepcao, clusters, hibrida, mainserver as ms, pipeline, schema
 from ..catalogo import POR_ID
 from ..citations import CITE_RE
 from ..textutil import norm, plain
@@ -24,6 +24,7 @@ MAX_STATIC_CHARS = 28_000
 MAX_RETRIEVED_EXCERPTS = 18
 MAX_EXCERPT_CHARS = 1_100
 MAX_EXPANDED_EXCERPT_CHARS = 2_200
+MAX_CORPUS_EXCERPTS = 200  # trechos de uma Busca Corpus anexada que o BOT pode ler (a base da conversa)
 _STOPWORDS = frozenset({
     "a", "ao", "aos", "as", "com", "como", "da", "das", "de", "do", "dos", "e", "em", "entre", "essa", "esse",
     "esta", "este", "foi", "ha", "isso", "isto", "mais", "mas", "na", "nas", "no", "nos", "o", "os", "ou",
@@ -55,6 +56,22 @@ def _remap_text(text: str, mapping: dict[str, str]) -> str:
 
 def _tokens(text: str) -> set[str]:
     return {w for w in norm(text).split() if len(w) >= 3 and w not in _STOPWORDS}
+
+
+def _block_sections(bmap: dict[str, Any], label: str, id_map: dict[str, str]) -> list[str]:
+    """Os blocos de conteúdo de um conceito ou da relação (`{bloco: Bloco}`), com os itens que têm apoio."""
+    out: list[str] = []
+    for bid, blk in bmap.items():
+        if not isinstance(blk, dict) or "markdown" in blk:
+            continue
+        its = [it for it in blk.get("itens") or [] if isinstance(it, dict) and it.get("sustentacao") != "indisponivel"]
+        if not its:
+            continue
+        bname = POR_ID[bid].nome if bid in POR_ID else str(blk.get("nome") or bid)
+        blines = [f"- **{it.get('titulo') or ''}:** {_remap_text(str(it.get('texto') or ''), id_map)}"
+                  for it in its[:10]]
+        out.append(f"### {bname} ({label})\n" + "\n".join(blines))
+    return out
 
 
 def build_session_context(research_ids: list[str]) -> SessionContext:
@@ -110,6 +127,7 @@ def build_session_context(research_ids: list[str]) -> SessionContext:
 
         # Registra a base canônica (incluindo partes e relação em consultas multi-conceito) e depois citações extras
         canon_containers = [res, *(res.get("parts") or []), res.get("relation") or {}]
+        pool_start = len(canon_pool)
         for container in canon_containers:
             if not isinstance(container, dict):
                 continue
@@ -124,9 +142,20 @@ def build_session_context(research_ids: list[str]) -> SessionContext:
                 new_id = register_entry(cit)
                 if new_id and by_id[new_id] not in canon_pool:
                     canon_pool.append(by_id[new_id])
+        corpus = st.get("researchMode") == "corpus" and len(canon_pool) == pool_start
+        if corpus:
+            # a Busca Corpus não tem base canônica: o BOT lê os trechos da busca, léxica e semântica numa lista só
+            # (a fusão da aba «Híbrida»), numerados só para a conversa
+            for n, item in enumerate(hibrida.fuse(res)[:MAX_CORPUS_EXCERPTS], 1):
+                if str(item.get("text") or "").strip():
+                    new_id = register_entry({**item, "id": f"T{n}", "via": item["origin"]})
+                    if new_id:
+                        canon_pool.append(by_id[new_id])
 
         # Prefixo estático estruturado da pesquisa (síntese + blocos conferidos + relação/foco)
-        lines: list[str] = [f"## Pesquisa: {term}"]
+        lines: list[str] = [f"## Busca Corpus: {term}" if corpus else f"## Pesquisa: {term}"]
+        if corpus:
+            lines.append("Trechos encontrados pela busca nas obras, sem base canônica nem blocos; cite-os pelo [T#].")
         concept_names = [c_term for c_term, _ in schema.conceitos(res, term)]
         senses_lines = []
         for c_term in concept_names:
@@ -144,27 +173,21 @@ def build_session_context(research_ids: list[str]) -> SessionContext:
                 lines.append(f"### Síntese ({concept})\n{_remap_text(txt, id_map)}")
         blocos = res.get("blocos") or {}
         for concept, bmap in blocos.items():
-            if not isinstance(bmap, dict):
-                continue
-            for bid, blk in bmap.items():
-                if not isinstance(blk, dict) or "markdown" in blk:
-                    continue
-                its = [it for it in blk.get("itens") or [] if it.get("sustentacao") != "indisponivel"]
-                if not its:
-                    continue
-                bname = POR_ID[bid].nome if bid in POR_ID else str(blk.get("nome") or bid)
-                blines = [f"- **{it.get('titulo') or ''}:** {_remap_text(str(it.get('texto') or ''), id_map)}"
-                          for it in its[:10]]
-                lines.append(f"### {bname} ({concept})\n" + "\n".join(blines))
+            if isinstance(bmap, dict):
+                lines.extend(_block_sections(bmap, concept, id_map))
         mods = res.get("modules") or {}
         focus_content = str((res.get("focus") or {}).get("content") or (mods.get("foco") or {}).get("content") or "").strip()
         if focus_content:
             lines.append(f"### Foco da pesquisa\n{_remap_text(focus_content[:2400], id_map)}")
         rel_obj = res.get("relation") or {}
+        rel_blocos = rel_obj.get("blocos")
+        if isinstance(rel_blocos, dict):
+            lines.extend(_block_sections(rel_blocos, "relação entre os conceitos", id_map))
+        # pesquisas de esquema anterior: a relação em texto corrido ou numa lista de blocos
         rel_content = str(rel_obj.get("content") or (mods.get("relacao") or {}).get("content") or "").strip()
-        if not rel_content and isinstance(rel_obj.get("blocos"), list):
+        if not rel_content and isinstance(rel_blocos, list):
             rel_lines = []
-            for rb in rel_obj["blocos"]:
+            for rb in rel_blocos:
                 if isinstance(rb, dict) and rb.get("texto"):
                     rtitle = str(rb.get("titulo") or "").strip()
                     rel_lines.append(f"- **{rtitle}:** {rb['texto']}" if rtitle else f"- {rb['texto']}")

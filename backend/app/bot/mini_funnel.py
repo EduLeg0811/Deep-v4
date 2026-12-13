@@ -3,7 +3,9 @@
 Fluxo por turno:
 1. Classificação de acompanhamento (`followup`) via Decisions API quando há histórico (fallback determinístico offline).
 2. Leitura semântica da consulta via `interpret.read()` + `interpret.plan()` (Responses API + Thesaurus):
-   preserva locuções compostas («Técnica das 3 Cadeiras»), termos técnicos («Tenepes») e `termos_foco`.
+   preserva locuções compostas («Técnica das 3 Cadeiras»), termos técnicos («Tenepes») e `termos_foco`. A frase
+   curta de várias palavras passa antes pela coesão no corpus (`compound.classify`), como na Porteira: a locução fica
+   um conceito só, e a busca léxica lê as formas dela (`compound.unit_forms`), sem as palavras soltas (regra 27).
 3. Busca híbrida estritamente dentro das `sources` selecionadas (nunca amplia o escopo automaticamente).
 4. Expansão de continuidade de parágrafos via `clusters.enrich_items()` + `clusters.consolidate_entries()`
    usando o Mapa de Continuidade do Corpus (`data/paragraph_links.json`).
@@ -16,8 +18,7 @@ import logging
 import re
 from typing import Any, Literal
 
-from .. import clusters, glossary, interpret, corpus_gate, mainserver as ms
-from ..config import DEFAULTS
+from .. import clusters, compound, glossary, interpret, corpus_gate, mainserver as ms
 from ..encyclopedia import EC, EC_AUTHORS, EC_WV, in_division
 from ..rerank import CONTRIB_LEVELS
 from ..textutil import norm, plain
@@ -31,6 +32,7 @@ LOW_COVERAGE_THRESHOLD = 3
 MAX_ANCHOR_CHAPTERS = 2
 MAX_ANCHOR_EXTRA_PARAS = 10
 MAX_EC_ANCHOR_VERBETES = 2
+MAX_UNIT_FORMS = 3  # flexões de uma locução buscadas além da forma digitada (regra 27)
 BOT_DEFAULT_SOURCES: tuple[str, ...] = (
     "ec_wv", "lo", "dac", "proj", "700exp", "200teat", "hsp", "hsr", "tnp", "proexis", "dupla", "temas", "ccg",
 )
@@ -139,17 +141,43 @@ def _extract_concepts_fallback(question: str) -> list[str]:
     return out
 
 
-def _read_query_ai(question: str) -> tuple[list[str], list[str], str]:
+def _locution(question: str, works: list[str]) -> str | None:
+    """A frase curta (2 a 5 palavras, sem pergunta) que o corpus usa como unidade, pela mesma coesão da Porteira;
+    None quando não é locução ou a contagem falha."""
+    phrase = question.strip().rstrip("?!.").strip()
+    if "?" in question or not 2 <= len(phrase.split()) <= 5:
+        return None
+    coh = compound.classify(phrase, works)
+    return phrase if coh and coh.get("kind") == "locution" and not coh.get("borderline") else None
+
+
+def _unit_search(terms: list[str], locutions: list[str]) -> list[str]:
+    """Os termos da busca léxica com as flexões de cada locução e sem os pedaços dela (regra 27)."""
+    out: list[str] = []
+    for term in terms:
+        out.append(term)
+        if len(term.split()) >= 2:
+            out.extend(compound.unit_forms(term)[:MAX_UNIT_FORMS])
+    for loc in locutions:
+        out = compound.unit_only(loc, out)
+    return list({norm(t): t for t in out[::-1]}.values())[::-1]
+
+
+def _read_query_ai(question: str, locution: str | None = None) -> tuple[list[str], list[str], str]:
     """Lê a consulta com `interpret.read()` + `interpret.plan()` (LLM + Thesaurus).
-    Retorna `(concepts, focus_terms, kind)` preservando locuções compostas e termos técnicos."""
+    Retorna `(concepts, focus_terms, kind)` preservando locuções compostas e termos técnicos. `locution`: a frase que
+    o corpus usa como unidade, que fica um conceito só."""
     try:
         raw = interpret.read(question)
     except ms.SERVICE_ERRORS:
         raw = None
     if not isinstance(raw, dict):
-        return _extract_concepts_fallback(question), [], ""
+        return ([locution] if locution else _extract_concepts_fallback(question)), [], ""
 
     kind = str(raw.get("tipo") or "")
+    focus_raw = [str(t).strip() for t in (raw.get("termos_foco") or []) if str(t).strip()]
+    if locution:
+        return [locution], focus_raw[:6], kind or "conceito"
     checked = interpret.plan(raw, question)
     if checked and checked.get("conceitos"):
         concepts = [str(c).strip() for c in checked["conceitos"] if str(c).strip()]
@@ -564,7 +592,8 @@ def run_mini_funnel(
             "continuityExpanded": 0,
         }
 
-    concepts, focus_terms, kind = _read_query_ai(question)
+    locution = _locution(question, works) if works else None
+    concepts, focus_terms, kind = _read_query_ai(question, locution)
     if kind == "conceito" and len(concepts) == 1 and len(question.split()) <= 10:
         route = "simples"
 
@@ -616,13 +645,9 @@ def run_mini_funnel(
 
     def fetch_semantic(query: str, *, relaxed: bool = False) -> list[dict[str, Any]]:
         try:
-            sem_kw: dict[str, Any] = {"use_rag": False, "source_ids": works, "exclude_lexical": False}
             sem = corpus_gate.conteudo.semantic_overview(
-                query.strip()[:400],
-                eff_sem,
-                0.35 if relaxed else 0.0,
-                **sem_kw,
-                ignore_base_calibration=relaxed,
+                query.strip()[:400], eff_sem, 0.35 if relaxed else 0.0,
+                use_rag=False, source_ids=works, exclude_lexical=False, ignore_base_calibration=relaxed,
             )
             out = []
             for g in sem.get("groups") or []:
@@ -634,25 +659,6 @@ def run_mini_funnel(
                     if normed:
                         out.append(normed)
             return out
-        except TypeError:
-            # Compatibilidade com mocks de teste que não declaram ignore_base_calibration
-            try:
-                sem = corpus_gate.conteudo.semantic_overview(
-                    query.strip()[:400], eff_sem, float(DEFAULTS["semanticMinScore"]),
-                    use_rag=False, source_ids=works, exclude_lexical=False,
-                )
-                out = []
-                for g in sem.get("groups") or []:
-                    g_idx = str(g.get("indexId") or g.get("sourceId") or "")
-                    g_src = str(g.get("label") or g.get("source") or g_idx)
-                    for m in g.get("matches") or g.get("results") or []:
-                        row = {**m, "indexId": m.get("indexId") or g_idx, "source": m.get("source") or g_src}
-                        normed = _normalize_row(row, via="semantica", ec_div=ec_div)
-                        if normed:
-                            out.append(normed)
-                return out
-            except ms.SERVICE_ERRORS:
-                return []
         except ms.SERVICE_ERRORS:
             log.debug("Mini-Funil semântica indisponível", exc_info=True)
             return []
@@ -674,7 +680,7 @@ def run_mini_funnel(
             if norm(v) not in seen_st:
                 seen_st.add(norm(v))
                 extra_variants.append(v)
-    lex_terms = [*search_terms, *extra_variants[:2]]
+    lex_terms = _unit_search([*search_terms, *extra_variants[:2]], [locution] if locution else [])
 
     # Enriquecimento da consulta semântica com termos_foco e acepção em uma única chamada
     q_norm = norm(question)

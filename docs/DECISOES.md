@@ -148,7 +148,8 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     IA quando se conversa com ele; a Ontologia Viva grava num SQLite local, sem IA (decisão do dono, 12/12/2026).
     *Guardião:* `test_decisoes_guardioes.py` (sem a variável, as rotas existem; com 0, não).
 22. **Sobre pesquisas anexadas, só leitura.** O BOT não cria trecho, [T#], base temática nem item de bloco da
-    pesquisa.
+    pesquisa. Numa Busca Corpus anexada, que não tem base canônica, a base da conversa são os trechos da busca (a
+    léxica e a semântica na fusão da aba «Híbrida»), numerados só na conversa.
     *Guardião:* `test_decisoes_guardioes.py` (uma conversa sobre a pesquisa anexada não altera nenhum arquivo dela).
 
 ## 0007 · Catálogo TEC

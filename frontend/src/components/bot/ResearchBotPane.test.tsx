@@ -21,4 +21,13 @@ describe("ResearchBotPane", () => {
     expect(html).toContain("Consciência");
     expect(html).toContain("Base Canônica verificada");
   });
+
+  it("na Busca Corpus fala dos trechos da busca, não da Base Canônica", () => {
+    const html = renderToStaticMarkup(
+      <ResearchBotPane researchId="20261212-100000-cccccc" term="recin" corpus onClose={() => undefined} />,
+    );
+    expect(html).toContain("Trechos da busca verificados");
+    expect(html).toContain("os trechos que a busca encontrou para");
+    expect(html).not.toContain("Base Canônica");
+  });
 });

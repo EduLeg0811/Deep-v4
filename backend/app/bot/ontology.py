@@ -23,7 +23,7 @@ log = logging.getLogger("deepresearch.bot.ontology")
 _LOCK = threading.RLock()
 _READ_LOCK = _LOCK  # lock reentrante unificado entre leitores e escritores (evita corrida SQLite)
 VERSION = 2
-EXTRACTOR = "bot-ontology/2"
+EXTRACTOR = "bot-ontology/3"
 UNKNOWN_SENSE = "acepção não informada"
 STATES = {"conferida", "parcial", "indisponivel", "desconhecida"}
 BLOCK_TO_EDGE = {
@@ -117,13 +117,48 @@ def _citation(raw: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
     return {**raw, "indexId": index, "text": text}, None
 
 
+def _block_items(by_block: Any) -> list[tuple[str, dict[str, Any]]]:
+    if not isinstance(by_block, dict):
+        return []
+    return [(bid, item) for bid, block in by_block.items()
+            if isinstance(block, dict) and "markdown" not in block
+            for item in block.get("itens") or []
+            if isinstance(item, dict) and str(item.get("texto") or "").strip()]
+
+
+def _synthesis_state(counts: Any) -> str:
+    """O estado da síntese pela conferência das frases dela: todas integrais, conferida; alguma com apoio, parcial."""
+    if not isinstance(counts, dict) or not any(counts.values()):
+        return "desconhecida"
+    if {k for k, n in counts.items() if n} == {"integral"}:
+        return "conferida"
+    return "parcial" if counts.get("integral") or counts.get("parcial") else "indisponivel"
+
+
+def _sources(res: dict[str, Any], main_term: str) -> list[tuple[str, list[tuple[str, dict[str, Any]]]]]:
+    """O que a memória aprende de uma pesquisa, por conceito: os blocos da Compreensão; sem eles, a síntese conferida
+    do conceito (bloco «sintese», sem aresta); e os blocos da relação «A e B», sob a consulta da relação."""
+    blocks = res.get("blocos") if isinstance(res.get("blocos"), dict) else {}
+    out = [(term, _block_items(by_block)) for term, by_block in blocks.items()]
+    learned = {norm(t) for t, its in out if its}
+    for term, cards in (res.get("sinteses") or {}).items():
+        card = cards.get("sintese") if isinstance(cards, dict) else None
+        if norm(term) in learned or not isinstance(card, dict) or not str(card.get("texto") or "").strip():
+            continue
+        out.append((term, [("sintese", {"titulo": "", "texto": card["texto"], "citacoes": card.get("citacoes") or [],
+                                        "sustentacao": _synthesis_state(card.get("sustentacao"))})]))
+    rel = res.get("relation") or {}
+    if isinstance(rel, dict) and (rel_items := _block_items(rel.get("blocos"))):
+        out.append((str(rel.get("query") or main_term), rel_items))
+    return [(t, its) for t, its in out if its]
+
+
 def ingest_research(job_id: str, data: dict[str, Any], *, db_path: Path | None = None) -> dict[str, Any]:
     counts: dict[str, Any] = {"concepts": 0, "assertions": 0, "edges": 0, "states": {}, "exclusions": {}}
     if not isinstance(data, dict) or data.get("status") != "done":
         return counts
     res = data.get("result") or {}
-    blocks = res.get("blocos")
-    if not isinstance(blocks, dict):
+    if not isinstance(res, dict):
         return counts
     main_term = data.get("term") or ""
     settings = data.get("settings") or {}
@@ -136,6 +171,7 @@ def ingest_research(job_id: str, data: dict[str, Any], *, db_path: Path | None =
                      for item in (part.get("canon") or {}).get("items") or [])]
         if isinstance(item, dict) and item.get("id")
     }
+    sources = _sources(res, main_term)
     states: Counter[str] = Counter()
     exclusions: Counter[str] = Counter()
     db = _db_path(db_path)
@@ -143,19 +179,13 @@ def ingest_research(job_id: str, data: dict[str, Any], *, db_path: Path | None =
         db.parent.mkdir(parents=True, exist_ok=True)
         with _connection(db, create=True) as con, con:
             _remove(con, job_id)
-            if blocks:
+            if sources:
                 con.execute("INSERT INTO researches VALUES (?, ?, ?, ?)", (job_id, revision, EXTRACTOR, time.time()))
-            for term, by_block in blocks.items():
-                if not isinstance(by_block, dict) or not (term_key := norm(term)):
+            for term, items in sources:
+                if not (term_key := norm(term)):
                     continue
                 selected = acepcao.resolved_sense(term, settings, main_term=main_term, result=res) or ""
                 sense_key = norm(selected)
-                items = [(bid, item) for bid, block in by_block.items()
-                         if isinstance(block, dict) and "markdown" not in block
-                         for item in block.get("itens") or []
-                         if isinstance(item, dict) and str(item.get("texto") or "").strip()]
-                if not items:
-                    continue
                 con.execute("INSERT OR IGNORE INTO concepts VALUES (?, ?, ?, ?)",
                             (term_key, sense_key, term, selected or UNKNOWN_SENSE))
                 counts["concepts"] += 1

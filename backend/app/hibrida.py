@@ -43,8 +43,8 @@ def _sem_row(it: dict[str, Any]) -> Any:
 
 def fuse(res: dict[str, Any], k: int = RRF_K) -> list[dict[str, Any]]:
     """A base híbrida de um resultado: cada trecho uma vez, da maior nota da fusão à menor. Cada item tem `origin`
-    («lexica» ou «semantica»), `source`, `title`, `text`, `meta`, `lexPos`/`semPos` (1 = o primeiro), `similarity`
-    e `score`."""
+    («lexica» ou «semantica»), `indexId`, `row`, `source`, `title`, `text`, `meta`, `lexPos`/`semPos` (1 = o
+    primeiro), `similarity` e `score`."""
     out: dict[str, dict[str, Any]] = {}
     alias: dict[str, str] = {}
     for i, (src, it) in enumerate(lexical_order((res.get("lexical") or {}).get("sources") or [])):
@@ -53,7 +53,7 @@ def fuse(res: dict[str, Any], k: int = RRF_K) -> list[dict[str, Any]]:
             continue
         for x in ids:
             alias[x] = ids[0]
-        out[ids[0]] = {"origin": "lexica", "indexId": src["indexId"], "source": src.get("label") or "",
+        out[ids[0]] = {"origin": "lexica", "indexId": src["indexId"], "row": it.get("row"), "source": src.get("label") or "",
                        "title": it.get("title") or "", "text": it.get("text") or "", "meta": it.get("meta") or [],
                        "form": it.get("form") or "", "lexPos": i + 1, "score": 1 / (k + i + 1)}
     sem = res.get("semantic") or {}
@@ -68,7 +68,8 @@ def fuse(res: dict[str, Any], k: int = RRF_K) -> list[dict[str, Any]]:
             continue
         for x in ids:
             alias[x] = key
-        out[key] = {"origin": "semantica", "indexId": it.get("indexId") or "", "source": it.get("source") or "",
+        out[key] = {"origin": "semantica", "indexId": it.get("indexId") or "", "row": _sem_row(it),
+                    "source": it.get("source") or "",
                     "title": it.get("title") or "", "text": it.get("text") or "", "meta": it.get("meta") or [],
                     "semPos": i + 1, "similarity": it.get("score"), "score": part}
     inf = float("inf")

@@ -22,11 +22,14 @@ const STYLES: { id: BotStyle; label: string; hint: string }[] = [
 export function ResearchBotPane({
   researchId,
   term,
+  corpus = false,
   onCitations,
   onClose,
 }: {
   researchId: string;
   term: string;
+  /** Busca Corpus: a conversa lê os trechos da busca, que não tem base canônica nem blocos. */
+  corpus?: boolean;
   onCitations?: (items: Citation[]) => void;
   onClose: () => void;
 }) {
@@ -88,7 +91,7 @@ export function ResearchBotPane({
     if (!q || busy) return;
     setError(null);
     setBusy(true);
-    setStatus("Preparando consulta sobre a Base Canônica…");
+    setStatus(corpus ? "Preparando consulta sobre os trechos da busca…" : "Preparando consulta sobre a Base Canônica…");
     if (!rawQuestion) setInput("");
     const ctrl = new AbortController();
     abortRef.current = ctrl;
@@ -170,7 +173,7 @@ export function ResearchBotPane({
             Conversar com esta pesquisa
           </h2>
           <span className="rounded-full bg-clay-soft/70 px-2 py-0.5 text-[11px] font-medium text-clay">
-            Base Canônica verificada
+            {corpus ? "Trechos da busca verificados" : "Base Canônica verificada"}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -259,7 +262,8 @@ export function ResearchBotPane({
         {messages.length === 0 && !busy && (
           <div className="space-y-2.5 text-sm">
             <p className="text-muted">
-              Faça perguntas, peça análises ou comparações sobre os blocos e a Base Canônica de{" "}
+              Faça perguntas, peça análises ou comparações sobre{" "}
+              {corpus ? "os trechos que a busca encontrou para" : "os blocos e a Base Canônica de"}{" "}
               <strong className="font-medium text-ink">«{term}»</strong>. Todas as citações <code className="text-xs">[T#]</code> são
               verificadas e clicáveis.
             </p>
@@ -311,7 +315,7 @@ export function ResearchBotPane({
         {busy && (
           <div role="status" className="flex items-center gap-2 rounded-xl border border-line bg-paper/60 px-3.5 py-2.5 text-xs text-muted">
             <Loader2 size={14} className="animate-spin" />
-            <span>{status || "Consultando a Base Canônica…"}</span>
+            <span>{status || (corpus ? "Consultando os trechos da busca…" : "Consultando a Base Canônica…")}</span>
           </div>
         )}
 

@@ -377,3 +377,27 @@ def test_mini_funnel_expande_verbete_enciclopedia_balanceia_fontes_e_nomes_legiv
     assert "Enciclopédia da Conscienciologia" in formatted
     assert "Interassistenciologia" in formatted
     assert "Fatologia" in formatted
+
+
+def test_mini_funil_le_a_locucao_inteira_com_as_formas_e_sem_os_pedacos(monkeypatch):
+    """Regra 27 no BOT: a frase que o corpus usa como unidade fica um conceito só, mesmo que a IA a divida, e a
+    léxica busca as formas dela («dos cons»), nunca as palavras soltas («recuperação», «cons»)."""
+    from app import compound
+
+    searched: list[str] = []
+    monkeypatch.setattr(compound, "classify", lambda term, sources, parts=None: {"kind": "locution", "borderline": False})
+    monkeypatch.setattr(compound, "unit_forms", lambda term: ["recuperação dos cons", "recuperações de cons"])
+    monkeypatch.setattr(interpret, "read", lambda q: {
+        "tipo": "relacao",
+        "conceitos": [{"termo": "recuperação", "papel": "alvo"}, {"termo": "cons", "papel": "alvo"}],
+        "termos_foco": [],
+    })
+    monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: [{"name": q["name"], "score": 4} for q in qs])
+    monkeypatch.setattr(ms, "term_context", lambda _t: {})
+    monkeypatch.setattr(ms, "occurrences_multi", lambda term, sources, limit, order: searched.append(term) or {"results": []})
+    monkeypatch.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
+    monkeypatch.setattr(clusters, "enrich_items", lambda src, items, **kw: items)
+
+    res = run_mini_funnel("recuperação de cons", sources=["lo"], has_history=False)
+    assert res["concepts"] == ["recuperação de cons"]
+    assert sorted(searched) == ["recuperação de cons", "recuperação dos cons", "recuperações de cons"]

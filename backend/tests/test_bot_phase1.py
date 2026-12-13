@@ -125,3 +125,52 @@ def test_bot_rejeita_chat_id_invalido_e_pesquisa_inexistente(tmp_path: Path, mon
 
     assert client.get("/api/bot/sessions/nao-valido").status_code == 422
     assert client.post("/api/bot/sessions", json={"researchIds": ["20261123-090000-ffffff"]}).status_code == 404
+
+
+def _save(root: Path, job_id: str, term: str, settings: dict, result: dict) -> None:
+    folder = root / job_id
+    folder.mkdir(parents=True, exist_ok=True)
+    from app import schema
+
+    payload = {"id": job_id, "term": term, "query": term, "status": "done", "createdAt": "2026-12-12T10:00:00",
+               "settings": settings, "result": {"schema": schema.VERSAO, **result}}
+    (folder / "result.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+
+def test_bot_le_os_trechos_da_busca_corpus_anexada(tmp_path: Path, monkeypatch):
+    """A Busca Corpus não tem base canônica: o BOT lê os trechos da léxica e da semântica, numa lista só, sem repetir
+    o parágrafo que as duas acharam."""
+    from app.bot.context import build_session_context
+
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
+    _save(tmp_path, "20261212-100000-cccccc", "recin", {"researchMode": "corpus", "searchType": "hybrid"}, {
+        "lexical": {"sources": [{"indexId": "lo", "label": "LO", "items": [
+            {"row": 7, "title": "Recin", "text": "A recin renova a vida.", "score": 9},
+            {"row": 8, "title": "Recin", "text": "Recin exige autocrítica.", "score": 5},
+        ]}]},
+        "semantic": {"items": [
+            {"indexId": "lo", "row": 7, "text": "A recin renova a vida.", "score": 0.7},
+            {"indexId": "dac", "row": 30, "text": "A reciclagem íntima muda a conduta.", "score": 0.6},
+        ]},
+    })
+    ctx = build_session_context(["20261212-100000-cccccc"])
+    assert [(c["id"], c["indexId"], c["row"]) for c in ctx.canon_pool] == [("T1", "lo", 7), ("T2", "lo", 8),
+                                                                          ("T3", "dac", 30)]
+    assert ctx.static_text.startswith("## Busca Corpus: recin")
+
+
+def test_bot_le_a_relacao_em_blocos_da_pesquisa_anexada(tmp_path: Path, monkeypatch):
+    """A relação «A e B» vem em blocos nomeados (`relation.blocos`), como os da Compreensão."""
+    from app.bot.context import build_session_context
+
+    monkeypatch.setattr(pipeline, "REPORTS_DIR", tmp_path)
+    item = {"id": "T1", "indexId": "dac", "row": 5, "text": "Recin e recéxis andam juntas."}
+    _save(tmp_path, "20261212-100100-dddddd", "recin e recéxis", {"researchMode": "deep"}, {
+        "canon": {"items": [item]}, "citations": [item],
+        "relation": {"blocos": {"contatos": {"nome": "Contatos", "itens": [
+            {"titulo": "Ciclo", "texto": "a recin prepara a recéxis [T1].", "sustentacao": "conferida"},
+        ]}}},
+    })
+    ctx = build_session_context(["20261212-100100-dddddd"])
+    assert "### Contatos (relação entre os conceitos)" in ctx.static_text
+    assert "a recin prepara a recéxis [T1]." in ctx.static_text

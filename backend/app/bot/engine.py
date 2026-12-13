@@ -357,7 +357,7 @@ def _run_turn(
 
     if research_ids:
         if on_status:
-            on_status("Carregando base canônica das pesquisas anexadas…")
+            on_status("Carregando os trechos das pesquisas anexadas…")
         ctx: SessionContext = build_session_context(research_ids)
         by_id.update(ctx.by_id)
         if is_open:
@@ -365,7 +365,7 @@ def _run_turn(
         static_text = ctx.static_text
         terms = ctx.terms
         if on_status:
-            on_status("Selecionando os trechos mais pertinentes da Base Canônica…")
+            on_status("Selecionando os trechos mais pertinentes…")
         excerpts = retrieve_excerpts(ctx, q)
 
     for rec in live_citations:

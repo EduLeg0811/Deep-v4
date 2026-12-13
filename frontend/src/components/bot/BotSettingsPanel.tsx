@@ -302,9 +302,9 @@ export function BotSettingsPanel({
           </label>
           <label className="space-y-1">
             <span className="text-[11px] text-muted">
-              Pool Decisions
+              Candidatos avaliados
               <span className="ml-0.5 inline-block align-middle">
-                <InfoTip label="Sobre: Pool Decisions">Candidatos fundidos (RRF) avaliados pela Decisions API (até 250 cabe em 1 lote rápido).</InfoTip>
+                <InfoTip label="Sobre: Candidatos avaliados">Trechos da léxica e da semântica, já fundidos, que a IA avalia antes de montar a base da conversa (até 250 cabem num lote rápido).</InfoTip>
               </span>
             </span>
             <input
@@ -312,7 +312,7 @@ export function BotSettingsPanel({
               min={20}
               max={250}
               step={10}
-              aria-label="Pool de candidatos para a Decisions API"
+              aria-label="Candidatos avaliados pela IA"
               value={candidateBudget}
               onChange={(e) => {
                 const nextPool = clampNum(Number(e.target.value), 20, 250, 120);

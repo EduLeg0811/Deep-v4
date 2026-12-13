@@ -693,6 +693,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                   key={research.id}
                   researchId={research.id}
                   term={displayTerm}
+                  corpus={corpus}
                   onCitations={setBotCitations}
                   onClose={() => setBotOpen(false)}
                 />

@@ -163,7 +163,7 @@ export function BotAnswerReport({
         <StagePill
           tone="indigo"
           icon={<Filter size={10} />}
-          label="Pool Decisions"
+          label="Candidatos avaliados"
           value={evaluated}
           sub={rejected > 0 ? `-${rejected} filtrados` : lim?.minRelevance != null ? `corte ≥ ${lim.minRelevance}` : undefined}
         />
