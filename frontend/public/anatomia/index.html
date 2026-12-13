@@ -218,82 +218,81 @@ body { margin: 0; }
 </head>
 <body>
 
+
 <div class="wrap">
   <header class="top">
-    <div class="eyebrow">Cosmovisão · raio-x da pesquisa «gratidão» · a ideia do termo · 06/11/2026 09:30</div>
+    <div class="eyebrow">Cosmovisão 1.7.051 · raio-x da pesquisa «recuperação de megacons» · 12/12/2026 10:35</div>
     <h1>Anatomia da <em>Pesquisa</em></h1>
-    <p class="lede">O caminho de um termo, do instante em que é digitado até o Caderno: a porteira que lê a consulta e pergunta o que estudar, o Orquestrador que dá a cada aba o seu escopo, o campo semântico que alarga a busca, a base canônica, as bases temáticas de cada bloco, a compreensão, a Sistematização e as seções. Clique numa etapa do mapa e desça pelas camadas: o que ela faz, como faz, o que há por dentro e o que mudou. Os números são de uma pesquisa «gratidão» com a ideia do termo, busca híbrida em 4 obras e o cache desligado.</p>
+    <p class="lede">O caminho de uma consulta, do instante em que é digitada até as abas. A porteira lê a consulta e pergunta o que estudar. O Orquestrador dá a cada aba o seu escopo. A busca léxica e a semântica formam a base de entrada, as notas da IA escolhem a base canônica, e os blocos a leem por meio da ficha de cada trecho. Por fim, a conferência e a Síntese. Clique numa etapa do mapa e desça pelas camadas: o que ela faz, como faz, o que há por dentro e o que mudou. Os números são de uma pesquisa real: uma locução rara, busca híbrida em 8 obras, os padrões dos Ajustes e só o card Síntese ligado nos blocos.</p>
     <div class="xray" aria-label="Resumo da pesquisa">
-      <div><b>66 s</b><span>do clique ao Word</span></div>
-      <div><b>4 de 19</b><span>obras consultadas</span></div>
-      <div><b>176</b><span>candidatos avaliados</span></div>
-      <div><b>164</b><span>trechos na base canônica</span></div>
-      <div><b>83</b><span>trechos citados</span></div>
-      <div><b>8</b><span>seções na Sistematização</span></div>
-      <div><b>954 mil</b><span>tokens · US$ 0,26</span></div>
+      <div><b>49 s</b><span>do clique ao fim</span></div>
+      <div><b>8 de 19</b><span>obras consultadas</span></div>
+      <div><b>187</b><span>trechos avaliados</span></div>
+      <div><b>44</b><span>trechos na base canônica</span></div>
+      <div><b>954</b><span>perguntas à Decisions API</span></div>
+      <div><b>3</b><span>chamadas ao LLM</span></div>
+      <div><b>389 mil</b><span>tokens · US$ 0,043</span></div>
     </div>
   </header>
 
   <section id="arquitetura" style="margin-top:0">
     <div class="sec-head">
       <h2>A arquitetura</h2>
-      <p>As camadas do motor, de cima para baixo: quem lê a consulta, o que conta como o conceito, o que é lido, quem decide quem lê o quê e quem escreve. Clique numa caixa para vê-la no mapa.</p>
+      <p>As camadas do motor, de cima para baixo: quem lê a consulta, o que é lido, o que pode ser citado, quem escreve e o que confere. Clique numa caixa para vê-la no mapa.</p>
     </div>
     <div class="arch">
       <div class="arch-row" style="--c: var(--k-user)">
         <div class="arch-name"><b>Entrada</b><span>a consulta e a sua escolha</span></div>
         <div class="arch-body">
-          <button class="arch-box" data-go="termo"><b>Consulta digitada</b><small>um termo, «A e B» ou uma frase</small></button>
-          <button class="arch-box" data-go="porteira"><b>Porteira</b><small>grafia, glossário, vários conceitos e a leitura da consulta pela IA</small></button>
-          <button class="arch-box" data-go="escolha"><b>O que estudar</b><small>o termo literal ou a ideia, em órbitas</small><span class="tags"><i>flexões</i><i>família</i><i>sinônimos</i></span></button>
+          <button class="arch-box" data-go="termo"><b>Consulta digitada</b><small>um termo, uma locução, «A e B» ou uma pergunta</small></button>
+          <button class="arch-box" data-go="porteira"><b>Porteira</b><small>grafia, locução pelo corpus, leitura da consulta pela IA e acepção</small></button>
+          <button class="arch-box" data-go="escolha"><b>O que estudar</b><small>termo literal, Família Léxica ou Campo Semântico, em órbitas</small><span class="tags"><i>flexões</i><i>família</i><i>sinônimos</i></span></button>
         </div>
       </div>
       <div class="arch-row" style="--c: var(--k-llm)">
         <div class="arch-name"><b>Orquestrador</b><span>o que cada aba estuda</span></div>
         <div class="arch-body">
-          <button class="arch-box" data-go="orquestrador"><b>Orquestrador das abas</b><small>tabela por tipo de consulta e diretor em gpt-6.1-terra: escopo, termos, perguntas e lentes</small></button>
-        </div>
-      </div>
-      <div class="arch-row" style="--c: var(--k-regra)">
-        <div class="arch-name"><b>Campo semântico</b><span>as palavras que contam como o conceito</span></div>
-        <div class="arch-body">
-          <button class="arch-box" data-go="campo"><b>Termo e flexões</b><small>plural, gênero, grau: a busca literal</small><span class="tags"><i>Busca léxica</i></span></button>
-          <button class="arch-box" data-go="campo"><b>Família e sinônimos</b><small>núcleo, família e vizinhança do Thesaurus, sinônimos da IA conferidos na porteira</small><span class="tags"><i>Léxica expandida</i><i>base</i><i>vitrines</i></span></button>
+          <button class="arch-box" data-go="orquestrador"><b>Orquestrador das abas</b><small>tabela por tipo de consulta e, quando ela não basta, a IA: lente das notas, frase da semântica, perguntas e lentes dos blocos</small></button>
+          <button class="arch-box" data-go="sentido"><b>Contexto e sentido</b><small>glossário, verbete homônimo e o sentido pelo corpus</small></button>
         </div>
       </div>
       <div class="arch-row" style="--c: var(--k-corpus)">
-        <div class="arch-name"><b>Coleta</b><span>em paralelo, desde o primeiro instante</span></div>
+        <div class="arch-name"><b>Base de entrada</b><span>em paralelo, desde o primeiro instante</span></div>
         <div class="arch-body">
-          <button class="arch-box" data-go="sentido"><b>Sentido</b><small>verbete, glossário, sentido pelo corpus</small></button>
-          <button class="arch-box" data-go="lexica"><b>Léxica + notas da IA</b><small>o termo e o campo, com nota de 0 a 10</small></button>
-          <button class="arch-box" data-go="semantica"><b>Semântica</b><small>pelo sentido, do termo e do campo</small></button>
+          <button class="arch-box" data-go="lexica"><b>Léxica</b><small>o termo e as flexões; com o Campo, as camadas</small></button>
+          <button class="arch-box" data-go="semantica"><b>Semântica</b><small>pelo vetor da consulta, sem os trechos que a léxica já trouxe</small></button>
           <button class="arch-box" data-go="thesaurus"><b>Thesaurus</b><small>as formas e os termos vizinhos</small></button>
-          <button class="arch-box" data-go="vitrines"><b>Vitrines, termos, grafo</b><small>seleções e estatística, fora da base</small></button>
+          <button class="arch-box" data-go="vitrines"><b>Vitrines</b><small>verbetes e pensatas, da base de entrada</small></button>
+          <button class="arch-box" data-go="laterais"><b>Neologia, Formas, Grafo</b><small>fontes próprias, fora da base</small></button>
         </div>
       </div>
       <div class="arch-row" style="--c: var(--k-nota)">
         <div class="arch-name"><b>Base canônica</b><span>o que pode ser lido e citado</span></div>
         <div class="arch-body">
-          <button class="arch-box" data-go="base"><b>Base canônica</b><small>fixos (verbete, glossário) + até 200 trechos acima do corte, sem repetidos, com cotas por obra, aspecto e camada; numerados [T#] uma vez só</small></button>
-          <button class="arch-box" data-go="triagem"><b>Triagem por bloco</b><small>a pergunta de cada bloco a cada trecho → a base temática</small></button>
+          <button class="arch-box" data-go="base"><b>Notas e base canônica</b><small>nota de 0 a 10 a cada trecho; os fixos e os acima do corte 2, até 400, sem paráfrases, com cotas por obra, aspecto e camada; numerados [T#] uma vez só</small></button>
+          <button class="arch-box" data-go="ficha"><b>Ficha do trecho</b><small>relevância, notas relacionais e os blocos de cada trecho → a base temática</small></button>
         </div>
       </div>
       <div class="arch-row" style="--c: var(--k-llm)">
-        <div class="arch-name"><b>Escrita</b><span>quem escreve, e o que lê</span></div>
+        <div class="arch-name"><b>Blocos</b><span>a Compreensão, um aspecto por vez</span></div>
         <div class="arch-body">
-          <button class="arch-box" data-go="dossie"><b>Compreensão</b><small>a base inteira</small></button>
-          <button class="arch-box" data-go="sistema"><b>Sistematização</b><small>8 seções no padrão do verbete, sobre a base</small><span class="tags"><i>Definologia</i><i>Caracterologia</i><i>Exemplologia</i><i>…</i></span></button>
-          <button class="arch-box" data-go="secoes"><b>Sobre o conceito</b><small>a sua base temática</small><span class="tags"><i>Sinonimologia</i><i>Desambiguação</i><i>Especialidades</i></span></button>
-          <button class="arch-box group" data-go="secoes"><b>Grupo das Analogias</b><small>4 bases temáticas, em paralelo, sem repetir item</small><span class="tags"><i>Campos</i><i>Parafatos</i><i>Atributos</i><i>Antagônicos</i></span></button>
-          <button class="arch-box" data-go="secoes"><b>Terminologia</b><small>só o termo, sem o corpus</small><span class="tags"><i>Def. Lexicográfica</i><i>Etimologia</i><i>Sinonímia</i><i>Tradução</i><i>Cognatos</i></span></button>
-          <button class="arch-box" data-go="associados"><b>Estatístico</b><small>levantamento próprio no corpus</small><span class="tags"><i>Termos Associados</i></span></button>
+          <button class="arch-box" data-go="planejador"><b>Planejador</b><small>os cards dos Ajustes e a pertinência de cada bloco</small></button>
+          <button class="arch-box group" data-go="lotes"><b>Lotes dos blocos</b><small>o núcleo primeiro; os outros com a definição nuclear de lente</small><span class="tags"><i>Definologia</i><i>Caracterologia</i><i>Relações</i><i>…</i></span></button>
+          <button class="arch-box" data-go="sintese"><b>Síntese e Foco</b><small>texto corrido só com os [T#] dos blocos; respostas às perguntas</small></button>
         </div>
       </div>
       <div class="arch-row" style="--c: var(--k-nota)">
         <div class="arch-name"><b>Conferência e entrega</b><span>o que chega até você</span></div>
         <div class="arch-body">
-          <button class="arch-box" data-go="citacoes"><b>Citações conferidas</b><small>o número existe? o trecho sustenta a frase?</small></button>
-          <button class="arch-box" data-go="abas"><b>Abas, verso dos cards e Caderno</b><small>16 abas; cada card mostra como foi feito; Word comum ou Megacons</small></button>
+          <button class="arch-box" data-go="conferencia"><b>Conferência dos blocos</b><small>o trecho sustenta a frase? repete outro bloco? pertence a outro bloco?</small></button>
+          <button class="arch-box" data-go="abas"><b>Abas, Caderno e MEGACONS</b><small>abas em dois níveis, um card por receita de blocos, Word</small></button>
+        </div>
+      </div>
+      <div class="arch-row" style="--c: var(--k-regra)">
+        <div class="arch-name"><b>Ao lado</b><span>consultas livres, que não gravam na pesquisa</span></div>
+        <div class="arch-body">
+          <button class="arch-box" data-go="lexica"><b>Busca Corpus</b><small>a léxica e a semântica sem redação; a aba Híbrida junta as duas numa lista só</small></button>
+          <button class="arch-box" data-go="abas"><b>Modo BOT</b><small>conversa sobre o corpus ou sobre a pesquisa anexada, com a sua base da conversa</small></button>
         </div>
       </div>
       <p class="arch-note">O mapa abaixo segue uma pesquisa real, etapa por etapa; esta vista mostra só onde cada peça se encaixa. As cores são as mesmas: quem decide em cada camada.</p>
@@ -303,7 +302,7 @@ body { margin: 0; }
   <section id="mapa">
     <div class="sec-head">
       <h2>O mapa</h2>
-      <p>Cada caixa é uma etapa. A cor diz quem decide ali. Use Tab e Enter para navegar pelo teclado.</p>
+      <p>Cada caixa é uma etapa. A cor diz quem decide ali; a borda tracejada marca o que os Ajustes desligaram nesta pesquisa. Use Tab e Enter para navegar pelo teclado.</p>
     </div>
     <div class="stage">
       <div>
@@ -340,7 +339,7 @@ body { margin: 0; }
 
   <section id="tempo">
     <div class="sec-head">
-      <h2>Os 66 segundos</h2>
+      <h2>Os 49 segundos</h2>
       <p>A linha do tempo desta pesquisa. Dê play e veja o que roda ao mesmo tempo; as etapas acendem no mapa.</p>
     </div>
     <div class="timeline">
@@ -351,14 +350,14 @@ body { margin: 0; }
         <span class="tl-now" id="tlnow">Tudo o que depende só do termo começa no primeiro instante.</span>
       </div>
       <div class="gantt" id="gantt"></div>
-      <p class="tl-note">As durações são as registradas pela pesquisa (66 s do clique ao Word). Ela grava quanto cada etapa durou, não quando começou: o início de cada barra segue as dependências (as seções, a Sistematização e as vitrines partem quando a base fica pronta), e por isso a posição é aproximada.</p>
+      <p class="tl-note">As durações são as registradas pela pesquisa (49 s do clique ao fim). Ela grava quanto cada etapa durou, não quando começou: o início de cada barra segue as dependências (as vitrines e os blocos partem quando a base fica pronta), e por isso a posição é aproximada. A barra da base canônica inclui a espera pela semântica.</p>
     </div>
   </section>
 
   <section id="funil">
     <div class="sec-head">
       <h2>O que entrou e o que saiu</h2>
-      <p>Parágrafos de «gratidão» em cada estágio, na mesma escala.</p>
+      <p>Trechos de «recuperação de megacons» em cada estágio, na mesma escala.</p>
     </div>
     <div class="funnel" id="funnel"></div>
   </section>
@@ -366,12 +365,12 @@ body { margin: 0; }
   <section id="alavancas">
     <div class="sec-head">
       <h2>O que mudou</h2>
-      <p>As mudanças desde a anatomia de 26/10 (versão 1.4.60, «Paradireito», 44 s em 2 obras, busca só léxica) e os próximos passos. Os tempos não se comparam diretamente: esta pesquisa lê 4 obras, a busca semântica e o campo semântico. Clique numa para ver no mapa as etapas que ela move.</p>
+      <p>As mudanças desde a anatomia de 06/11 (versão 1.4.130, «gratidão», 66 s em 4 obras, US$ 0,26) e o que os números desta pesquisa apontam. Os tempos e custos não se comparam diretamente: lá a pesquisa redigia o texto da compreensão, a Sistematização e 13 seções; aqui só os blocos do card Síntese. Clique numa mudança para ver no mapa as etapas que ela move.</p>
     </div>
     <div class="levers" id="levers"></div>
   </section>
 
-  <footer>Feito a partir do código do Cosmovisão (versão 1.4.130) e de uma pesquisa «gratidão» de 06/11/2026, com o cache desligado: porteira em Auto com a leitura da IA, a ideia do termo (campo semântico, 3 sinônimos conferidos na porteira), busca híbrida em 4 obras (Léxico de Ortopensatas, Enciclopédia, Dicionário de Argumentos e 700 Experimentos), Orquestrador com o diretor ligado, base canônica de até 200 trechos com corte 1 (0–10), gpt-6.1-terra em todas as chamadas que escrevem (esforço baixo nas seções; médio na compreensão, na Desambiguação e na Sistematização), triagem por bloco e conferência de apoio das citações ligadas.</footer>
+  <footer>Feito a partir do código do Cosmovisão (versão 1.7.051 e o documento do pipeline) e de uma pesquisa «recuperação de megacons» de 12/12/2026, com o cache desligado: busca híbrida em 8 obras (200 Teáticas, 700 Experimentos, Dicionário de Argumentos, Léxico de Ortopensatas, Dupla Evolutiva, Manual da Proéxis, Manual da Tenepes e Temas da Conscienciologia), Orquestrador pela tabela, base canônica com corte 2 (0–10) e teto de 400, o card Síntese como único card de blocos, gpt-6-luna nos lotes (esforço médio) e na Síntese, gpt-6.1-terra na ficha, e a conferência dos blocos. As abas Neologia, Grafos, Taxonomia, Terminologia e Caderno estavam desligadas nos Ajustes.</footer>
 </div>
 
 <script>
@@ -380,190 +379,177 @@ const LAYER_NAMES = ["O que faz", "Como faz", "Por dentro", "O que mudou"];
 
 // x, y, w, h no mapa (viewBox 424 × 1044)
 const N = [
- { id: "termo", t: "Consulta digitada", m: "«gratidão»", k: "user", box: [112, 14, 200, 52],
+ { id: "termo", t: "Consulta digitada", m: "«recuperação de megacons»", k: "user", box: [92, 14, 240, 52],
    L: [
-    ["É o ponto de partida: um termo, dois conceitos («A e B») ou uma frase inteira, como uma pergunta."],
-    ["Antes de qualquer busca, a consulta passa pela porteira. Com a busca literal, a porteira é pulada e a pesquisa abre na hora, com o termo como foi escrito."],
-    { p: ["Uma expressão booleana (& | ! \"frase\" curinga*) passa direto pela porteira, sem correção nem escolha."], code: "App.tsx → POST /api/check-term" },
-    ["Mudou: a frase inteira deixou de ser problema. A porteira a lê com a IA e propõe o conceito ou a relação que ela pede, em vez de buscar a frase literal no corpus."]
+    ["É o ponto de partida: um termo, uma locução, dois conceitos («A e B») ou uma pergunta inteira."],
+    ["Antes de qualquer busca, a consulta passa pela porteira. Uma expressão booleana (& | ! \"frase\" curinga*) passa direto, sem correção nem escolha."],
+    { p: ["Nesta pesquisa: três palavras fora do Thesaurus, que o corpus usa juntas: uma locução."], code: "App.tsx → POST /api/check-term" },
+    ["Mudou: a locução fora do Thesaurus deixou de ser lida como palavras soltas (1.7.042, regra 27)."]
    ] },
- { id: "porteira", t: "Porteira", m: "grafia · glossário · conceitos · leitura da IA", k: "nota", box: [14, 96, 396, 60],
+ { id: "porteira", t: "Porteira", m: "grafia · locução · leitura da IA · acepção", k: "nota", box: [14, 96, 396, 60],
    L: [
-    ["Verificações rápidas antes de a pesquisa começar: grafia, glossário, vários conceitos e a leitura da consulta pela IA."],
-    ["<b>Grafia:</b> o termo-cabeça do tesauro dispensa a IA; senão, a nota da IA diz se há erro e o LLM corrige com as regras da Conscienciologia. <b>Glossário:</b> uma entrada sob outra forma vira opção. <b>Vários conceitos:</b> «A e B» é separado quando cada parte é termo do corpus e a frase não é.",
-     "<b>Leitura da IA:</b> a consulta ganha um tipo (conceito, relação, contraponto, área, conceito em contexto ou pergunta), a intenção, a moldura, o recorte e as perguntas que a pesquisa deve responder. <b>Termo ausente:</b> se não há nenhum parágrafo com ele, a porteira procura as formas que o corpus usa e pergunta qual estudar."],
-    { list: ["Nesta pesquisa: porteira em Auto, a leitura da IA ligada; «gratidão» já é termo do corpus (76 parágrafos nas 4 obras)", "Com vários conceitos ou uma relação, a escolha é feita numa árvore: cada um e juntos, só a relação, ou a frase como um termo", "Um termo só segue para a pergunta «o que vamos estudar?», na mesma tela"], code: "speller.py · interpret.py · TermChoice.tsx · Tree.tsx" },
-    ["Mudou: a leitura da consulta pela IA (1.4.61–1.4.66), o termo ausente com as formas do corpus, a árvore de caminhos numa tela só (1.4.127) e as órbitas para um termo (1.4.129)."]
+    ["Verificações rápidas antes de a pesquisa começar: grafia, locução, leitura da consulta pela IA e acepção."],
+    ["<b>Grafia:</b> a Decisions API diz se há erro, e só então o LLM corrige. <b>Locução:</b> as várias palavras fora do Thesaurus são contadas no corpus todo; se andam juntas, são uma expressão só, buscada com as suas formas («recuperação dos cons»), e nenhuma palavra solta dela entra na busca.",
+     "<b>Leitura da IA</b> (gpt-6-luna): a consulta ganha um tipo (conceito, relação, contraponto, área, contexto ou pergunta) e as perguntas que a pesquisa deve responder; até quatro perguntas, com os seus alvos. <b>Acepção:</b> quando o corpus usa o termo em mais de um sentido, a porteira propõe qual estudar."],
+    { list: ["Nesta pesquisa: tipo conceito; uma locução com a irmã «megacons recuperados» (3 parágrafos)", "Conceitos que só andam juntos («tenepes ofiex») abrem a escolha entre cada um, a relação e a frase", "A tela de confirmação tem três formas: a escolha da relação, as órbitas do termo e, de reserva, a árvore"], code: "speller.py · compound.classify · interpret.py · acepcao.py" },
+    ["Mudou: a acepção (o corpus em mais de um sentido), a locução como unidade (1.7.042) e as perguntas com os seus alvos, com avisos quando passam da cota."]
    ] },
- { id: "escolha", t: "O que estudar", m: "o termo ou a ideia", k: "user", box: [112, 186, 200, 52],
+ { id: "escolha", t: "O que estudar", m: "termo · família · campo", k: "user", box: [112, 186, 200, 52],
    L: [
-    ["Você escolhe o alcance: só o termo literal ou a ideia dele, o campo semântico inteiro."],
-    ["Os dois diagramas aparecem lado a lado. No centro, só o termo; em volta, por órbitas: as flexões (cinza), a família do Thesaurus (verde) e os sinônimos de mesmo sentido (lilás tracejado). Barras na mesma escala mostram quantos parágrafos cada escolha lê.",
-     "Tocar numa palavra a tira da busca. Os sinônimos da IA chegam alguns segundos depois e entram nas órbitas; o que você marca e desmarca segue para a pesquisa. Uma sugestão do glossário que é outro conceito aparece como «Você quis dizer…?» e troca o termo do centro."],
-    { list: ["Nesta pesquisa: a ideia, com 3 sinônimos conferidos na porteira (agradecimento, reconhecimento espontâneo, reconhecimento do valor)", "As formas do glossário que contêm o termo («Recin grupal») entram na família, não como outra leitura", "Ajustes › O que estudar: perguntar (o padrão), sempre a ideia, sempre o termo", "Teclado: ← → trocam, Enter começa, Tab e Espaço marcam as palavras"], code: "FieldOrbit.tsx · FieldChoice.tsx · rare.field_preview · POST /api/term-field" },
-    ["Novo (1.4.123): a filosofia lato sensu. Antes, a pesquisa só ampliava o termo quando ele era raro; agora a ideia é o padrão, e a escolha é sua."]
+    ["Você escolhe o alcance: o termo literal, a Família Léxica ou o Campo Semântico inteiro."],
+    ["Nas órbitas, o termo fica no centro e, em volta, as flexões, a família e os sinônimos; as palavras marcadas vão à busca e as desmarcadas ficam fora. A vista «Anatomia e família» disseca o radical (ou a locução): prefixados e sufixados nas laterais, o mesmo conceito no alto, as locuções embaixo; a espessura do fio diz os parágrafos.",
+     "As duas vistas se animam enquanto os sinônimos e a família chegam."],
+    { list: ["Nesta pesquisa: o termo literal; numa locução, a Família são expressões com ela inteira («recuperar os megacons»), nunca as palavras soltas", "Ajustes › O que estudar: termo literal → Família Léxica → Campo Semântico"], code: "TermOrbit · PorteiraFamilyMap · RelationChoice · TermTree" },
+    ["Mudou: os três níveis do «O que estudar», a vista «Anatomia e família» redesenhada e animada (1.7.044) e a escolha da relação numa tela própria."]
    ] },
- { id: "orquestrador", t: "Orquestrador", m: "tabela + diretor", k: "llm", box: [14, 266, 190, 52],
+ { id: "orquestrador", t: "Orquestrador", m: "tabela · conceito", k: "llm", box: [14, 266, 190, 52],
    L: [
-    ["Decide o que cada aba estuda: o escopo, os termos, as perguntas e a lente dos blocos."],
-    ["Parte no primeiro instante, em paralelo com tudo. Uma tabela dá o padrão de cada tipo de consulta (conceito, relação, contraponto…); quando a leitura da IA pede mais do que a tabela sabe, o diretor em gpt-6.1-terra ajusta aba por aba e diz por quê.",
-     "Cada aba recebe o seu plano: a Terminologia analisa a palavra, a Compreensão estuda o conceito pelo corpus, as Interrelações ganham prioridades, a semântica a sua consulta, e os blocos ideativos as perguntas da triagem e uma lente («foco»)."],
-    { list: ["Nesta pesquisa: tipo conceito, fonte tabela (o diretor não precisou mudar nada)", "As perguntas de cada bloco à base vêm daqui (Desambiguação: «Este trecho DISTINGUE «gratidão» de outro termo…?»)", "No app: o card «Orquestração» da Visão geral mostra o plano de cada aba", "Ajustes › Orquestrador com IA"], code: "orchestrator.py · research.orchestrate · blocks.CARDS" },
-    ["Novo desde a 1.4.71: o Orquestrador das abas; o diretor passou a gpt-6.1-terra (1.4.101) e a dirigir as perguntas e as lentes dos blocos (1.4.117). O registro declarativo dos cards (blocks.CARDS) segue dizendo o que cada card lê."]
+    ["Decide o que cada aba estuda: o objetivo que serve de lente às notas, a frase da busca semântica, as perguntas e as lentes dos blocos."],
+    ["Parte no primeiro instante, em paralelo com tudo. Uma tabela dá o padrão de cada tipo de consulta; quando a leitura da IA pede mais do que a tabela sabe, o gpt-6.1-terra ajusta aba por aba. Ele decide <b>o que</b> cada aba estuda, nunca <b>quais</b> abas existem.",
+     "O código confere cada escolha; o que não passa volta à tabela."],
+    { list: ["Nesta pesquisa: tipo conceito, pela tabela, sem chamada ao LLM", "No app: o card «Orquestração» da Visão geral mostra o plano de cada aba"], code: "orchestrator.py · research.orchestrate" },
+    ["Mudou: desde a 1.6.003 é um plano só, que não pula cards; as lentes dos blocos relacionais e das Especialidades vêm daqui."]
    ] },
- { id: "campo", t: "Campo semântico", m: "flexões · família · sinônimos", k: "regra", box: [220, 266, 190, 52],
+ { id: "sentido", t: "Contexto e sentido", m: "200 trechos avaliados", k: "nota", box: [220, 266, 190, 52],
    L: [
-    ["Diz quais palavras contam como o conceito: o termo literal com as flexões e, estudando a ideia, todo o campo."],
-    ["<b>Flexões</b> (plural, gênero, grau) entram na própria consulta da Busca léxica. <b>Família e vizinhança</b> vêm do Thesaurus em camadas: núcleo (variantes, siglas, formas por extenso), família (prefixadas e compostas) e vizinhança (sinônimos do tesauro). <b>Sinônimos de mesmo sentido</b> vêm da IA, contados nas obras, ou da sua escolha na porteira.",
-     "Estudando a ideia, todas essas formas e a busca semântica do termo concorrem à base, às vitrines e aos blocos, cada parágrafo marcado pela forma que o trouxe. No termo literal, só o termo e as flexões."],
-    { list: ["Nesta pesquisa: 5 formas do Thesaurus em 2 tipos (autogratidão, paragratidão, gratidão-generosidade…) e 3 sinônimos", "16 parágrafos das outras formas nas obras (Enciclopédia 11, Léxico 4, Dicionário 1); 12 avaliados pela base", "Na consulta com vários conceitos, os sinônimos de cada conceito são pedidos uma vez só, no início, e servem ao dossiê, à relação, às vitrines e ao Thesaurus", "As formas desmarcadas na porteira ficam fora de tudo"], code: "rare.py (field_on, field_synonyms) · textutil.is_inflection · run_lexical.py · run_multi.start_concept_synonyms" },
-    ["Novo (1.4.123–1.4.126). Antes, o léxico canônico só lia o núcleo e, a partir da etapa 2, a família e a vizinhança; os sinônimos da IA só entravam para o termo raro."]
+    ["Busca o sentido técnico do termo: no glossário, na Enciclopédia e no próprio corpus."],
+    ["O verbete da Enciclopédia cujo título é o termo entra como trecho fixo. O <b>sentido pelo corpus</b> leva os parágrafos do termo à Decisions API («define o termo?»); o texto escolhido fica literal e serve de lente às notas, à ficha e à conferência.",
+     "Na Visão geral, o card «Sentido» mostra essa lente e quem a lê."],
+    { list: ["Nesta pesquisa: sem verbete homônimo; 200 trechos avaliados (400 perguntas), nenhum define a locução", "0,4 s de contexto; 0,7 s de Decisions"], code: "run_context.py · corpus_sense.py · sentido.READERS" },
+    ["Mudou: o card «Sentido» saiu da Canônica e foi para a Visão geral (1.6.017)."]
    ] },
- { id: "sentido", t: "Sentido", m: "verbete 569", k: "corpus", box: [14, 376, 94, 58], g: 1,
+ { id: "lexica", t: "Léxica", m: "5 parágrafos", k: "corpus", box: [14, 376, 94, 58], g: 1,
    L: [
-    ["Busca o sentido técnico do termo: na Enciclopédia, no glossário e no próprio corpus."],
-    ["A definologia vem do verbete da Enciclopédia cujo título é o termo (também pela sigla ou pela forma por extenso). O glossário entra conforme a chave Desligado / Canônicas / Completo.",
-     "O <b>sentido pelo corpus</b> leva os parágrafos do termo à Decisions API («define o termo? de forma canônica?») e serve de referência às notas; a definição do glossário que o corpus não sustenta vai para a lista de revisão."],
-    { list: ["Nesta pesquisa: verbete nº 569 (Gratidão, Holomaturologia, Waldo Vieira) e a definição do glossário", "Sentido pelo corpus: 76 parágrafos avaliados, nenhum define o termo de forma canônica", "0,2 s", "No app: card Definologia"], code: "run_context.py · corpus_sense.py · glossary.py · encyclopedia.py" },
-    ["Sem mudança de método. As notas da IA passaram a levar o sentido de cada conceito na consulta com vários (1.4.109)."]
+    ["Varre as obras atrás dos parágrafos do termo e, com o Campo, das formas de cada camada."],
+    ["O termo e as flexões numa só busca, ordenada por BM25. Com o Campo Semântico, as camadas: Família (até 12 formas), vizinhança do Thesaurus, sinônimos e expressões irmãs. Cada obra lê os seus extras e recebe as notas no seu lote, em paralelo às outras.",
+     "Na <b>Busca Corpus</b>, a mesma léxica sem redação: o refinamento refaz a busca, e na híbrida a aba «Híbrida» junta a léxica e a semântica numa lista só (RRF, k = 60), em blocos retráteis por obra."],
+    { list: ["Nesta pesquisa: 5 parágrafos, todos no Dicionário de Argumentos; 0,6 s", "Termo raro: a semântica pesa mais na base"], code: "run_lexical.py (PlanoEntrada, extras_da_obra) · hibrida.py · lib/hybrid.ts" },
+    ["Mudou: o plano por obra (PlanoEntrada) e, na Busca Corpus, as abas Híbrida e Semântica com panorama e blocos por obra (1.7.045–1.7.049)."]
    ] },
- { id: "lexica", t: "Léxica", m: "76 + 16", k: "corpus", box: [115, 376, 94, 58], g: 1,
+ { id: "semantica", t: "Semântica", m: "10 inéditos", k: "corpus", box: [115, 376, 94, 58], g: 1,
    L: [
-    ["Varre as obras atrás dos parágrafos do termo e das formas do campo, e dá a cada um a nota da IA."],
-    ["A consulta é o termo OU as suas flexões. Em cada obra com até 800 parágrafos, todos recebem a nota, sem corte pelo BM25; acima disso, os 800 primeiros e os que definem. As outras formas do campo trazem parágrafos à parte, marcados pela forma e pela camada.",
-     "A aba <b>Busca léxica</b> mostra só o termo literal e as flexões; a aba <b>Léxica expandida</b> mostra as outras formas, com um filtro por forma e os parágrafos que a base avaliou. No Panorama da Visão geral, a barra esmaecida embaixo de cada obra é o total expandido."],
-    { list: ["Nesta pesquisa: 76 parágrafos do termo (Léxico de Ortopensatas 32, Enciclopédia 27, Dicionário 12, 700 Experimentos 5)", "+16 das outras formas do campo; 12 deles lidos pela base", "Ajustes › Base canônica › Avaliados por obra (800)"], code: "run_lexical.py (run_query, form_items, rare_layer) · lexical.tsx · expanded.tsx" },
-    ["Mudou: a Busca léxica ficou literal com as flexões e nasceu a aba Léxica expandida (1.4.124); «também lidos pela base» mostra os parágrafos que só a base viu (1.4.120)."]
+    ["Procura trechos que tratam do conceito com outras palavras."],
+    ["O MainServer compara o vetor da frase do Orquestrador (ou do termo) com os do corpus, acima da similaridade mínima. Na híbrida, saem os trechos que a léxica mostrou e os que satisfazem a consulta léxica inteira; a nota da IA diz se o trecho trata do conceito."],
+    { list: ["Nesta pesquisa: 200 candidatos; 26 já vinham da léxica, 160 descartados pela IA, 10 inéditos na aba", "39 trechos semânticos chegaram à base canônica", "26,0 s: é o que a base espera"], code: "run_side.start_semantic · semantic_query.py · textutil.query_matches" },
+    ["Mudou: a consulta léxica inteira tira os repetidos já no MainServer, antes de escolher os candidatos."]
    ] },
- { id: "semantica", t: "Semântica", m: "10 inéditos", k: "corpus", box: [216, 376, 94, 58], g: 1,
-   L: [
-    ["Procura parágrafos que tratam do conceito com outras palavras."],
-    ["Roda nos tipos híbrida (esta pesquisa) e semântica. O MainServer compara embeddings, e a IA expande a consulta com o sentido e termos relacionados. Saem os curtos, os repetidos e os já trazidos pela léxica; a nota da IA responde «trata do conceito?».",
-     "Estudando a ideia, a busca semântica do termo também alimenta a base e as vitrines, mesmo que o termo não seja raro."],
-    { list: ["Nesta pesquisa: 200 candidatos; 105 já vinham da léxica, 103 descartados pela IA, 10 inéditos na aba", "89 trechos semânticos lidos pela base canônica", "14,0 s: é o que a base espera na híbrida"], code: "run_side.start_semantic · steps._semantic_items · rare.semantic" },
-    ["Mudou: deixou de ser só do termo raro; na ideia, vale para todo termo (1.4.123)."]
-   ] },
- { id: "thesaurus", t: "Thesaurus", m: "5 formas", k: "corpus", box: [317, 376, 94, 58], g: 1,
+ { id: "thesaurus", t: "Thesaurus", m: "15 termos", k: "corpus", box: [216, 376, 94, 58], g: 1,
    L: [
     ["Consulta o tesauro: as formas do termo, por camada, e os termos que andam com ele."],
-    ["O lookup acha o termo-cabeça e lista as formas verificadas no corpus e recontadas nas obras escolhidas. O expand calcula o mapa de relações; os mais fortes vão para as seções que situam o conceito, sem as palavras comuns.",
-     "A aba Thesaurus ganhou o card «Equivalentes usados nesta pesquisa»: cada forma, a origem (Thesaurus, sinônimo da IA, irmã) e os parágrafos na base."],
-    { list: ["Nesta pesquisa: 5 formas em 2 tipos e 11 relacionados, em 4,7 s", "A sigla e a forma por extenso também acham o verbete («EV» → Estado Vibracional)", "Pontes da relação e o selo «ponte» na consulta com vários conceitos"], code: "thesaurus/service.py · run_common.thesaurus_funnel_forms · Equivalents.tsx" },
-    ["Mudou: os Equivalentes (1.4.122), as pontes da relação (1.4.110) e os relacionados sem palavras comuns (1.4.111)."]
+    ["O lookup acha o termo-cabeça e lista as formas verificadas no corpus; o expand calcula os relacionados. Sem IA."],
+    { list: ["Nesta pesquisa: termo fora do tesauro; 15 termos relacionados; 6,4 s"], code: "thesaurus/service.py · run_common.thesaurus_funnel_forms" },
+    ["Sem mudança de método."]
    ] },
- { id: "vitrines", t: "Vitrines", m: "12 + 12 · 3,7 s", k: "nota", box: [14, 446, 126, 58], g: 1,
+ { id: "vitrines", t: "Vitrines", m: "12 + 12", k: "nota", box: [317, 376, 94, 58], g: 1,
    L: [
     ["Sugere verbetes e pensatas que tratam da ideia, não só da palavra."],
-    ["Duas buscas fundidas: por palavra (o termo e, na ideia, as formas do campo) e por sentido («termo (sinônimo, sinônimo…)»). A Decisions API dá a nota «trata da IDEIA de… dita pelo termo ou por um sinônimo?»; saem os de nota abaixo de 0,5.",
-     "Cada verbete e pensata traz a forma que o trouxe, e a aba ganha botões de filtro por forma, como a Léxica expandida."],
-    { list: ["Nesta pesquisa: 12 verbetes e 12 pensatas em 3,7 s, mais a reserva do «Mostrar mais»", "Começa depois das notas da léxica, com o sentido pronto", "Os verbetes seguem a divisão da Enciclopédia escolhida nas obras (só Waldo Vieira, só os demais autores)", "Em «Cadeira», as pensatas passaram de 5 para 12 com o campo"], code: "showcase.py (hybrid, RATE_Q_FIELD) · run_side.start_showcase · formFilter.tsx" },
-    ["Mudou: o campo semântico e o filtro por forma (1.4.125); com vários conceitos, os sinônimos de cada um (1.4.126)."]
+    ["No padrão, escolhidos da base de entrada pela nota da Decisions. Com a busca própria (o padrão da Busca Corpus), fazem busca semântica e léxica e não citam [T#]."],
+    { list: ["Nesta pesquisa: 12 verbetes e 12 pensatas em 4,0 s, mais a reserva do «Mostrar mais»", "Começa quando as notas da base ficam prontas"], code: "showcase.py · run_side.py" },
+    ["Mudou: o padrão voltou a ser a base de entrada (decisão de 06/12); a busca própria segue nos Ajustes."]
    ] },
- { id: "associados", t: "Termos assoc.", m: "1 chamada", k: "llm", box: [149, 446, 126, 58], g: 1,
+ { id: "laterais", t: "Neologia · Formas · Grafo", m: "desligados nos Ajustes", k: "regra", box: [14, 446, 396, 58], g: 1, off: true,
    L: [
-    ["Levanta no corpus os termos mais ligados ao pesquisado e pede ao LLM que os descreva."],
-    ["Conta três tipos de candidato nos parágrafos do termo: a família, as locuções e os destaques do autor. A pontuação penaliza as palavras genéricas; dos 50 melhores, o LLM escolhe até 20 e escreve a descrição."],
-    { list: ["Nesta pesquisa: 1 chamada, 2,4 s", "Começa no primeiro instante, sem esperar a base", "No app: aba Thesaurus"], code: "associations.py" },
-    ["Sem mudança de método."]
+    ["Fontes próprias, em paralelo, que não leem a base canônica."],
+    ["<b>Neologia:</b> o termo no corpus (cronologia, locuções, derivados, formas, definições), quase sem IA. <b>Formas e Família Léxica:</b> sem IA. <b>Grafo:</b> anéis de termos associados no corpus; o LLM só nomeia os temas e descreve."],
+    { list: ["Nesta pesquisa: Neologia, Grafos e Taxonomia desligados nos Ajustes (aparecem como etapas puladas desde a criação)"], code: "neology.py · graph.py · puladas.py" },
+    ["Mudou: as etapas desligadas nos Ajustes aparecem puladas desde a criação da pesquisa (puladas.py)."]
    ] },
- { id: "grafo", t: "Grafo", m: "65 termos", k: "llm", box: [284, 446, 126, 58], g: 1,
+ { id: "base", t: "Notas e base canônica", m: "187 avaliados → 44 na base", k: "nota", box: [14, 572, 254, 58],
    L: [
-    ["Monta uma rede de termos em volta do pesquisado."],
-    ["Anel 1: os mais associados e os vizinhos semânticos; anel 2: os vizinhos dos principais. O LLM agrupa a rede em temas e descreve cada termo, em segundo plano."],
-    { list: ["Nesta pesquisa: 65 termos, 42 chamadas, US$ 0,044 (17% do custo)", "No app: aba Grafos; no Caderno, a imagem e os temas"], code: "graph.py · graph_image.py" },
-    ["Sem mudança de método; o hífen e as palavras comuns foram limpos (1.4.111)."]
+    ["Escolhe os trechos que os blocos podem ler e citar: a base canônica."],
+    ["A Decisions API dá a cada trecho da base de entrada uma nota de 0 a 10 («quanto acrescenta sobre o conceito?»), com a lente do Orquestrador. Os fixos entram sempre; os demais, acima do corte 2, até 400. Abaixo de 1,5 o trecho só menciona o termo e sai.",
+     "Os elegíveis recebem o aspecto (definição, características, tipos, contextos, relações…), com mínimo por obra e por aspecto e cotas por camada. Paráfrases saem: cada vaga vale a nota menos as palavras em comum com o que já entrou. Os trechos são numerados [T#] uma vez só."],
+    { list: ["Nesta pesquisa: 187 avaliados (326 perguntas), 143 abaixo do corte 2, nenhum repetido", "44 na base: 5 da léxica e 39 da semântica, todos do Dicionário de Argumentos", "44 perguntas de aspecto", "No app: aba Canônica"], code: "run_lexical.py · funnel.py · bases.canonica · run_concept.canon" },
+    ["Mudou: o corte subiu para 2 e o teto para 400 (até 6.000 trechos avaliados); paráfrases saem pelas palavras em comum, não pelos vetores."]
    ] },
- { id: "base", t: "Base canônica", m: "176 avaliados → 164 na base", k: "nota", box: [14, 572, 254, 58],
+ { id: "planejador", t: "Planejador", m: "1 de 3 blocos", k: "nota", box: [14, 652, 122, 58],
    L: [
-    ["Escolhe os trechos que a compreensão e a Sistematização leem por inteiro e de onde cada bloco tira a sua base temática."],
-    ["Os candidatos chegam do termo, do campo semântico e da busca semântica. A Decisions API dá a cada um uma nota de 0 a 10 («quanto acrescenta sobre o conceito?») e o aspecto que ele aborda.",
-     "Saem os de nota abaixo do corte e os repetidos; ficam até 200, com mínimo por obra e por aspecto e um teto para cada camada. Cada vaga vai para a nota menos a semelhança com os que já entraram (MMR). O verbete entra fixo como T1."],
-    { list: ["Nesta pesquisa: 176 candidatos, todos avaliados; 7 abaixo do corte 1 e 7 repetidos", "164 na base: o verbete fixo e 163 trechos", "No app: aba Canônica, o raio-x da base e quem citou cada trecho; na relação, a base da relação"], code: "funnel.build_canon · run_concept.canon" },
-    ["Mudou: a base da relação ficou ampla, com o Thesaurus, as camadas e o corte de nota (1.4.116), e a relação sem trechos em comum lê o que as obras dizem de cada conceito (1.4.119)."]
+    ["Decide quais blocos redigir."],
+    ["Os cards escolhidos nos Ajustes dão os blocos (a Síntese sempre). Antes, uma pergunta de pertinência por bloco à Decisions; abaixo de 0,25 o bloco fica «não pertinente» e não é redigido. A Definologia nunca é pulada."],
+    { list: ["Nesta pesquisa: o card Síntese pede Definologia, Caracterologia e Relações; Relações com pertinência 0,95", "No padrão, os blocos vêm desligados (Ajustes › Blocos): a pesquisa sai mais barata e rápida"], code: "planejador.py · cards.py · arranjos.RECEITAS" },
+    ["Novo desde a 1.6.000: a Compreensão em blocos é o único caminho (ADR 0004 e 0005)."]
    ] },
- { id: "triagem", t: "Triagem por bloco", m: "7 blocos", k: "nota", box: [146, 652, 122, 58],
+ { id: "ficha", t: "Ficha do trecho", m: "44 fichas", k: "nota", box: [146, 652, 122, 58],
    L: [
-    ["Cada bloco ideativo pergunta à base o que é do seu assunto e fica só com isso: a sua base temática."],
-    ["Numa rodada só, a Decisions API faz a pergunta de cada bloco a todos os trechos, numa escala de 5 níveis convertida em nota de 0 a 10. As perguntas vêm do Orquestrador, ajustadas ao conceito.",
-     "A base temática são os fixos e os trechos no corte do bloco ou acima, das camadas que ele aceita, até o teto. Um bloco sem trechos aprovados ganha um reforço, em vez de escrever no vazio."],
-    { list: ["Nesta pesquisa: Sinonimologia 20, Campos 12, Atributos 12, Desambiguação 7, Antagônicos 6, Parafatos 3, Especialidades 0", "No app: aba Canônica, coluna «Triagem»; no verso de cada card, a base que ele leu"], code: "blocks.py · run_concept.themes" },
-    ["Mudou: as perguntas e as lentes passaram a vir do Orquestrador (1.4.117) e o bloco sem trechos ganhou o reforço (1.4.120)."]
+    ["Diz, de cada trecho da canônica, para que bloco ele serve: a base temática de cada um."],
+    ["1ª etapa: a Decisions dá a relevância (0–4) e as notas relacionais. 2ª etapa: fórmulas literais de relevância alta vão à Definologia por regra; o gpt-6.1-terra classifica os demais de relevância 2 ou mais, só entre os blocos do plano.",
+     "A base de cada bloco são os trechos de relevância 2,5 ou mais marcados para ele; abaixo do mínimo, completa com os de 2. Os blocos relacionais (Desambiguação, Antonimologia, Autopesquisa) têm perguntas próprias na 1ª etapa."],
+    { list: ["Nesta pesquisa: 44 trechos, 3 chamadas à Decisions e 1 ao gpt-6.1-terra (US$ 0,0034)", "Roda em segundo plano assim que a canônica fica pronta"], code: "ficha.py · bloco.bases_relacionais · tematica.py" },
+    ["Novo desde a 1.6.000; desde a 1.6.003 os blocos relacionais saem da 1ª etapa."]
    ] },
- { id: "dossie", t: "Compreensão", m: "50 s", k: "llm", box: [14, 652, 122, 138],
+ { id: "lotes", t: "Lotes dos blocos", m: "1 lote · 12,5 s", k: "llm", box: [14, 732, 254, 58],
    L: [
-    ["O modelo escreve a compreensão aprofundada: definição, características, contextos, relações e distinções."],
-    ["Recebe o sentido do termo e a base canônica inteira, numerada [T#]. Não passa pela triagem: lê todos os trechos e só cita o que está na base. Sai em JSON e é montada em seções."],
-    { list: ["Nesta pesquisa: 6 662 caracteres em 50 s, sobre 164 trechos (16 mil tokens de entrada)", "gpt-6.1-terra, esforço médio (Ajustes › Compreensão)", "US$ 0,039", "No app: aba Compreensão"], code: "steps._make_dossie · prompts.canon_system" },
-    ["Mudou: a compreensão em JSON (1.4.60) e o modelo próprio nos Ajustes. Divide com a Sistematização o caminho crítico."]
+    ["Redige os blocos: os itens de cada aspecto do conceito, cada um com os seus [T#]."],
+    ["O núcleo (Definologia, Caracterologia, Relações) vai primeiro; a definição nuclear serve de lente aos outros lotes, em paralelo. O bloco que volta vazio com base de 3 ou mais é pedido de novo, sozinho. O núcleo pronto é entregue à Relação «A e B», às Tabelas e ao Grafo.",
+     "Fontes sem chamada nova (os cards de língua, a Sinonimologia, a Etimologia e as vitrines) viram blocos em Markdown."],
+    { list: ["Nesta pesquisa: 1 lote em gpt-6-luna, esforço médio, 12,5 s, US$ 0,0012", "Relações com 4 itens; Definologia e Caracterologia sem item (a base é estreita)", "Um bloco vazio diz por quê; um bloco não pedido pode ser gerado depois, na aba"], code: "blocos_run.py · bloco.py · handoff.ENTREGAS" },
+    ["Novo desde a 1.6.000: os blocos substituíram o texto da compreensão redigido à parte, as Analogias e a Sistematização."]
    ] },
- { id: "secoes", t: "13 seções", m: "15,3 s", k: "llm", box: [146, 732, 122, 58],
+ { id: "conferencia", t: "Conferência dos blocos", m: "5 afirmações · 0 removidas", k: "nota", box: [14, 812, 254, 58],
    L: [
-    ["As seções da Terminologia, da Compreensão e das Interrelações, em paralelo."],
-    ["Definição Lexicográfica, Etimologia, Sinonímia, Tradução e Cognatos (só o termo); Sinonimologia, as quatro Analogias, Desambiguação e Especialidades (a sua base temática); Termos Associados (levantamento próprio).",
-     "As quatro Analogias saem em quatro chamadas paralelas, e um item repetido entre elas fica só no primeiro bloco."],
-    { list: ["Nesta pesquisa: 13 de 13 em 15,3 s", "A mais lenta: Especialidades (10,6 s); depois Etimologia (10,2 s) e Desambiguação (9,2 s, esforço médio)", "gpt-6.1-terra, esforço baixo"], code: "run_concept.cards · blocks.CARDS · steps.dedupe_analogias" },
-    ["Sem mudança de método; os cards saem em JSON (1.4.61–1.4.66)."]
+    ["Confere cada citação de cada item, os itens repetidos entre blocos e os que pertencem a outro bloco."],
+    ["A Decisions classifica o apoio de cada citação a cada afirmação: integral, parcial, contradição ou sem evidência; integral a partir de P = 0,50, calibrado por juízes de IA. Só o que tem apoio integral passa às sínteses. «Incerto» não é o mesmo que serviço indisponível.",
+     "Os repetidos saem; o item de outro bloco fica marcado «fronteira?» e pode ser movido. Cada bloco ganha uma nota; o reprovado é refeito uma vez, e abaixo de 1,0 é esvaziado."],
+    { list: ["Nesta pesquisa: 5 afirmações conferidas (4 integrais, 1 incerta), nenhuma citação removida", "3 itens de fronteira, 1 movido; nota do bloco Relações 2,45", "2,1 s"], code: "conferencia.py · evidence.check_texts" },
+    ["Mudou: roda sempre que há blocos, sem Ajuste próprio (07/12), e o apoio integral a partir de 0,50 (1.7.032, regra 26)."]
    ] },
- { id: "sistema", t: "Sistematização", m: "8 seções · 9 chamadas", k: "llm", box: [14, 812, 254, 58],
+ { id: "sintese", t: "Síntese", m: "4 citações", k: "llm", box: [14, 892, 122, 58],
    L: [
-    ["Organiza o conhecimento do corpus sobre o conceito nas seções do padrão do verbete."],
-    ["Lê a base canônica e distribui os trechos pelas seções (Definologia, Caracterologia, Taxologia, Paratecnologia, Cosmoeticologia, Efeitologia, Exemplologia, Remissiologia); cada seção é redigida a partir dos trechos que recebeu, com as citações [T#]."],
-    { list: ["Nesta pesquisa: 8 seções sobre 165 trechos; Remissiologia 14 itens, Caracterologia, Cosmoeticologia e Exemplologia 8 cada", "9 chamadas, a mais longa 18,9 s; US$ 0,058", "Ajustes › Sistematização (modelo, esforço, reforço, busca nos arquivos)", "No app: aba Sistematização"], code: "sistematizacao.py · SistematizacaoView.tsx" },
-    ["Novo: a aba Sistematização. É hoje a etapa mais longa junto com a compreensão."]
+    ["Redige o texto corrido do topo, só com os [T#] dos seus blocos."],
+    ["Com a conferência ativa, as novas afirmações são verificadas antes de entrar. Se frases foram cortadas, uma reescrita recompõe as aprovadas; se ela não passa, o plano B publica só as frases aprovadas que se sustentam sozinhas."],
+    { list: ["Nesta pesquisa: gpt-6-luna, 1 chamada, US$ 0,00015; 3 frases integrais, 4 trechos citados", "Na Visão geral e na aba Síntese"], code: "arranjos.py · arranjos._frases_autonomas" },
+    ["Mudou: a Síntese conferida e o plano B das frases autônomas."]
    ] },
- { id: "citacoes", t: "Citações", m: "83 citados · 0 retirados", k: "nota", box: [14, 892, 254, 58],
+ { id: "foco", t: "Foco da pesquisa", m: "sem pergunta", k: "llm", box: [146, 892, 122, 58], off: true,
    L: [
-    ["Confere cada número citado: se ele existe e se o trecho sustenta a frase."],
-    ["Depois de cada texto, a Decisions API recebe cada par frase e [T#] e diz se o trecho sustenta ao menos parte da afirmação; abaixo de 20%, o número sai e o texto fica. Na tela e no Word, o número abre o parágrafo original."],
-    { list: ["Nesta pesquisa: 83 trechos citados, nenhum retirado, 3 de apoio fraco", "Ajuste «Conferir o apoio», ligado por padrão"], code: "citations.py · CitationBank.support" },
-    ["Sem mudança de método."]
+    ["Responde às perguntas que a porteira leu na consulta."],
+    ["Recebe até oito itens por bloco, os trechos fixos e uma seleção de trechos por subpergunta. A Decisions verifica cada afirmação; uma revisão em lote tenta recuperar os pontos que ficaram sem confirmação."],
+    { list: ["Nesta pesquisa: a consulta não trazia pergunta; o Foco não rodou"], code: "run_focus.py" },
+    ["Mudou: a revisão em lote e o aproveitamento de afirmações de outros blocos que passam pela conferência."]
    ] },
- { id: "abas", t: "Abas do resultado", m: "16 abas em 5 blocos", k: "regra", box: [284, 572, 126, 378],
+ { id: "abas", t: "Abas do resultado", m: "grupos em dois níveis", k: "regra", box: [284, 572, 126, 378],
    L: [
-    ["Onde cada parte da pesquisa aparece, e como auditar cada card."],
-    ["<b>Síntese:</b> Visão geral, Terminologia, Compreensão, Interrelações e Sistematização. <b>Leituras do corpus:</b> Busca léxica, Léxica expandida e Busca semântica. <b>Seleções:</b> Verbetes e Pensatas. <b>Explorar:</b> Thesaurus, Família Léxica e Grafos. <b>Bastidores e entrega:</b> Canônica, Relatório e Caderno.",
-     "Cada card tem um ícone discreto que o vira: no verso, a base de trechos e a seleção, um resumo do prompt, o modelo, o esforço, o tempo, as chamadas, os tokens, o custo e os Ajustes que pesaram, com «Ver pedido completo»."],
-    { list: ["O Relatório mostra o custo completo, por etapa e por card", "O Caderno sai no modelo comum ou no Megacons, cada um com o seu template do Word"], code: "Results.tsx · CardBack.tsx · lib/audit.ts · CadernoView.tsx" },
-    ["Mudou: o verso dos cards (1.4.121), o custo completo (1.4.105–1.4.107), as abas Sistematização e Léxica expandida e o Megacons com as seções marcadas (1.4.128)."]
+    ["Onde cada parte da pesquisa aparece."],
+    ["<b>Bases:</b> Visão geral, Léxica, Léxica expandida, Semântica, Canônica. <b>Termo:</b> Formas, Terminologia, Grafos. <b>Verpon:</b> Neologia. <b>Vitrines:</b> Verbetes, Pensatas. <b>Blocos:</b> uma aba por card-receita (Síntese, Limites, Funcionamento, Manifestação, A consciência, Prática, Valores, Campos), Dimensões e Interrelações. <b>Saída:</b> Mapa, Relatório, Caderno.",
+     "Ao lado: o <b>Modo BOT</b> conversa sobre o corpus ou sobre a pesquisa anexada, com a sua base da conversa, e não grava nada nela. Sobre uma Busca Corpus anexada, lê os trechos da busca."],
+    { list: ["Grupo sem aba nesta pesquisa não aparece", "Dimensões: os itens dos blocos reunidos pelo rótulo (Exige, Mobiliza, Favorece…)", "O resultado é declarado num contrato (contrato.py) e os cards num registro (cards.py); a tela lê os arquivos gerados deles"], code: "TabBar.tsx · BlocosDoCard · DimensoesView · contrato.py · cards.py · app/bot/" },
+    ["Mudou: a barra em dois níveis (1.6.008), as abas por card-receita (1.6.009), Dimensões (1.6.011), o contrato do resultado e o Modo BOT ligado no padrão (1.7.050)."]
    ] },
- { id: "encerramento", t: "Encerramento", m: "66 s · Word", k: "regra", box: [284, 972, 126, 58],
+ { id: "encerramento", t: "Encerramento", m: "49 s", k: "regra", box: [284, 972, 126, 58],
    L: [
     ["Junta tudo, grava e entrega."],
-    ["Recolhe o Thesaurus e as vitrines, registra os avisos, o uso da IA por etapa e por card e as citações retiradas, monta o Caderno em Word e grava o result.json e os pedidos completos (prompts.json). O grafo termina em segundo plano."],
-    { list: ["Nesta pesquisa: 66 s do início ao fim", "24 chamadas ao LLM, nenhuma do cache: 937 mil tokens de entrada (a maior parte da Decisions API e do grafo) e 16,7 mil de saída", "Custo: US$ 0,26: Decisions API 0,062, Sistematização 0,058, seções 0,054, grafo 0,044, compreensão 0,039", "71 chamadas à Decisions API, nenhuma lenta (a mais longa, 2,0 s)", "Word montado em 0,7 s"], code: "pipeline.py · report_docx.py · megacons.py" },
-    ["Mudou: os pedidos completos gravados para o verso dos cards (1.4.121) e o Megacons com template próprio (1.4.128)."]
+    ["Registra os avisos, o uso da IA por etapa e por card e as citações, grava o resultado e, com a aba Caderno ligada, monta o Word (comum ou MEGACONS). A Ontologia Viva do BOT aprende com a pesquisa, sem IA."],
+    { list: ["Nesta pesquisa: 49 s do início ao fim", "3 chamadas ao LLM e 18 à Decisions API (954 perguntas, a mais longa 0,8 s), nenhuma do cache", "Custo: US$ 0,043, 89% da Decisions API (notas 0,015, sentido 0,017)", "Sem o Word: a aba Caderno estava desligada (sai sob demanda, na aba)"], code: "pipeline.py · usage.py · report_docx.py · bot/ontology.py" },
+    ["Mudou: o Caderno sob demanda quando a aba está desligada, e a Ontologia Viva aprende também da síntese e da relação (1.7.051)."]
    ] },
 ];
 const byId = Object.fromEntries(N.map((n) => [n.id, n]));
 const ORDER = N.map((n) => n.id);
 
 // linha do tempo (segundos): durações registradas; inícios pelas dependências (a pesquisa não grava o início)
-const T_END = 67;
+const T_END = 50;
 const G = [
- { id: "sentido", label: "Sentido", a: 0.10, b: 0.30 },
- { id: "thesaurus", label: "Thesaurus", a: 0.10, b: 4.80 },
- { id: "semantica", label: "Semântica", a: 0.10, b: 14.05 },
- { id: "lexica", label: "Léxica + notas", a: 0.20, b: 14.05 },
- { id: "vitrines", label: "Vitrines", a: 14.10, b: 17.80 },
- { id: "secoes", label: "13 seções", a: 14.10, b: 29.40 },
- { id: "sistema", label: "Sistematização", a: 14.10, b: 64.60 },
- { id: "dossie", label: "Base + compreensão", a: 0.30, b: 64.70 },
- { id: "encerramento", label: "Word", a: 65.20, b: 65.90 },
+ { id: "sentido", label: "Contexto e sentido", a: 0.10, b: 1.20 },
+ { id: "lexica", label: "Léxica", a: 0.20, b: 0.80 },
+ { id: "thesaurus", label: "Thesaurus", a: 0.10, b: 6.50 },
+ { id: "semantica", label: "Semântica", a: 0.10, b: 26.10 },
+ { id: "base", label: "Notas + canônica", a: 0.40, b: 26.80 },
+ { id: "vitrines", label: "Vitrines", a: 26.80, b: 30.80 },
+ { id: "lotes", label: "Blocos", a: 26.80, b: 45.60 },
+ { id: "encerramento", label: "Encerramento", a: 45.60, b: 49.00 },
 ];
 
 const LEVERS = [
- { t: "A porteira lê a consulta", p: "A IA dá à consulta um tipo (conceito, relação, contraponto, área, contexto, pergunta), a intenção e as perguntas; uma frase deixa de ser buscada como frase.", fx: "1.4.61–1.4.66", n: ["porteira", "orquestrador"] },
- { t: "Orquestrador das abas", p: "Uma tabela por tipo de consulta e um diretor em gpt-6.1-terra decidem o escopo, os termos, as perguntas e as lentes de cada aba e de cada bloco.", fx: "1.4.71 · 1.4.101 · 1.4.117", n: ["orquestrador", "triagem", "secoes"] },
- { t: "A ideia do termo", p: "O campo semântico (flexões, família, vizinhança e sinônimos da IA) e a busca semântica do termo valem para todo termo, não só o raro, na base, nas vitrines e nos blocos.", fx: "«Cadeira»: pensatas 5 → 12", n: ["campo", "lexica", "semantica", "base", "vitrines"] },
- { t: "Léxica literal e expandida", p: "A Busca léxica fica com o termo e as flexões; a Léxica expandida mostra as demais formas, com filtro por forma; o Panorama ganha a barra esmaecida do campo.", fx: "«Recin»: 96 literais, 61 expandidos", n: ["lexica", "abas"] },
- { t: "Porteira em órbitas", p: "O termo literal e a ideia lado a lado, com as órbitas do campo, barras na mesma escala e palavras que se tiram com um toque; tudo numa tela só.", fx: "1.4.127–1.4.129", n: ["escolha", "porteira"] },
- { t: "Sistematização", p: "Uma aba nova organiza o que o corpus diz do conceito nas 8 seções do padrão do verbete, sobre a base canônica.", fx: "8 seções · US$ 0,058", n: ["sistema", "abas"] },
- { t: "Vários conceitos pelo mesmo caminho", p: "«Cada conceito» segue o caminho do termo simples; a base da relação ficou ampla, a relação sem trechos em comum lê cada conceito, e os sinônimos saem uma vez por conceito.", fx: "metade das chamadas de sinônimos", n: ["campo", "base", "vitrines"] },
- { t: "Auditoria de cada card", p: "O verso de cada card mostra a base que ele leu, o resumo do prompt, o modelo, o esforço, o tempo e o custo; o Relatório mostra o custo completo.", fx: "1.4.105–1.4.107 · 1.4.121", n: ["abas", "encerramento"] },
- { t: "Megacons", p: "O Caderno no padrão MEGACONS inclui as seções marcadas e aceita um template próprio, separado do caderno comum.", fx: "1.4.128", n: ["encerramento", "abas"] },
- { t: "Próximo: o caminho crítico", p: "A compreensão (50 s) e a Sistematização (50 s) correm juntas e definem o fim da pesquisa; as seções terminam 35 s antes.", fx: "a medir", n: ["dossie", "sistema"], next: true },
- { t: "Próximo: o custo da Decisions API", p: "73 chamadas e 617 mil tokens de entrada: 24% do custo. As notas da base, da triagem e das citações releem os mesmos trechos.", fx: "a estudar", n: ["base", "triagem", "citacoes"], next: true },
- { t: "Próximo: Venn para vários conceitos", p: "A porteira de vários conceitos ainda é a árvore; as órbitas cruzadas mostrariam de relance o que cada conceito traz e o que os une.", fx: "proposto", n: ["porteira", "escolha"], next: true },
+ { t: "Compreensão em blocos", p: "O texto da compreensão redigido à parte, as Analogias e a Sistematização saíram: os blocos, lidos pela ficha de cada trecho, são o único caminho.", fx: "1.6.000 · ADR 0004 e 0005", n: ["planejador", "ficha", "lotes"] },
+ { t: "Conferência dos blocos", p: "Cada citação de cada item é conferida (integral, parcial, contradição, sem evidência); repetidos saem, itens de fronteira são marcados, o bloco ganha nota e o reprovado é refeito.", fx: "integral ≥ 0,50 · 1.7.032", n: ["conferencia", "sintese"] },
+ { t: "Abas por card-receita", p: "A barra em dois níveis na ordem do pipeline; cada card é uma receita de blocos, com a sua aba; Dimensões reúne os itens pelo rótulo.", fx: "1.6.008 · 1.6.009 · 1.6.011", n: ["abas"] },
+ { t: "Locução como unidade", p: "As palavras que o corpus usa juntas são uma expressão só: a busca lê as suas formas e nunca as palavras soltas, na pesquisa, na Busca Corpus e no BOT.", fx: "1.7.042 · regra 27", n: ["porteira", "escolha", "lexica"] },
+ { t: "Busca Corpus híbrida", p: "A léxica e a semântica sem redação; a aba Híbrida junta as duas numa lista só, sem repetição, em blocos retráteis por obra, e vai ao Caderno.", fx: "1.7.045–1.7.049", n: ["lexica", "semantica"] },
+ { t: "Modo BOT ligado", p: "A conversa sobre o corpus ou sobre a pesquisa anexada, com a sua base da conversa; sobre a Busca Corpus, lê os trechos da busca. A Ontologia Viva aprende das pesquisas, sem IA.", fx: "1.7.050 · 1.7.051", n: ["abas", "encerramento"] },
+ { t: "Padrões mais leves", p: "Blocos desligados no padrão, vitrines da base de entrada e tabelas comparativas só quando ligadas: a pesquisa sai mais barata e rápida.", fx: "decisão de 06/12", n: ["planejador", "vitrines"] },
+ { t: "Contrato do resultado", p: "O que o backend grava e a tela lê está declarado num lugar só; os tipos da tela são gerados dele, e um teste falha com chave não declarada.", fx: "1.7.032", n: ["abas", "encerramento"] },
+ { t: "A estudar: a espera da semântica", p: "Num termo raro, a base canônica espera 26 s pela semântica; a léxica termina em 0,6 s.", fx: "a medir", n: ["semantica", "base"], next: true },
+ { t: "A estudar: o custo da Decisions API", p: "954 perguntas e 385 mil tokens de entrada: 89% do custo. O sentido pelo corpus (400 perguntas) e as notas (326) leem quase os mesmos trechos.", fx: "a estudar", n: ["sentido", "base"], next: true },
 ];
 
 // --------------------------------------------------------------- mapa
@@ -580,15 +566,15 @@ const mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: "8", refY: "5", 
 el("path", { d: "M1 1L8 5L1 9", fill: "none", stroke: "context-stroke", "stroke-width": "1.6", "stroke-linecap": "round" }, mk);
 
 el("rect", { class: "box-dash", x: 6, y: 344, width: 412, height: 172, rx: 12 });
-el("text", { class: "lbl", x: 16, y: 363 }).textContent = "COLETA EM PARALELO";
+el("text", { class: "lbl", x: 16, y: 363 }).textContent = "BASE DE ENTRADA E FONTES EM PARALELO";
 const wires = [
   "M212 66 L212 94", "M212 156 L212 184", "M212 238 L212 251 L109 251 L109 264", "M212 251 L315 251 L315 264",
   "M109 318 L109 342", "M315 318 L315 342",
-  "M141 516 L141 570", "M347 516 L347 570", "M75 630 L75 650", "M207 630 L207 650", "M207 710 L207 730",
-  "M75 790 L75 810", "M207 790 L207 810", "M141 870 L141 890", "M141 950 L141 1001 L282 1001",
+  "M141 516 L141 570", "M347 516 L347 570", "M75 630 L75 650", "M207 630 L207 650", "M75 710 L75 730", "M207 710 L207 730",
+  "M141 790 L141 810", "M75 870 L75 890", "M207 870 L207 890", "M75 950 L75 1001 L282 1001", "M207 950 L207 1001",
 ];
 wires.forEach((d) => el("path", { class: "wire", d, "marker-end": "url(#ah)" }));
-el("text", { class: "lbl", x: 148, y: 547 }).textContent = "+ campo semântico · notas da IA";
+el("text", { class: "lbl", x: 148, y: 547 }).textContent = "+ notas da Decisions";
 
 const nodeEls = {};
 N.forEach((n, i) => {
@@ -598,7 +584,7 @@ N.forEach((n, i) => {
   const cy = n.id === "abas" ? y + 22 : y + h / 2 - 7;
   el("text", { class: "t", x: x + w / 2, y: cy, "text-anchor": "middle", "dominant-baseline": "central" }, g).textContent = n.t;
   if (n.id === "abas") {
-    ["Visão geral", "Terminologia", "Compreensão", "Interrelações", "Sistematização", "Buscas (3)", "Verbetes · Pensatas", "Explorar (3)", "Bastidores e Word"].forEach((s, j) =>
+    ["Bases (5)", "Termo (3)", "Verpon", "Vitrines (2)", "Síntese", "Cards-receita (7)", "Dimensões", "Interrelações", "Saída (3)"].forEach((s, j) =>
       el("text", { class: "m", x: x + w / 2, y: y + 64 + j * 36, "text-anchor": "middle", "dominant-baseline": "central" }, g).textContent = s);
   } else {
     el("text", { class: "m", x: x + w / 2, y: y + h / 2 + 11, "text-anchor": "middle", "dominant-baseline": "central" }, g).textContent = n.m;
@@ -691,7 +677,7 @@ G.forEach((r) => {
   gantt.append(lb, tr);
 });
 const axis = document.createElement("div"); axis.className = "g-axis";
-[0, 10, 20, 30, 40, 50, 60].forEach((s) => { const sp = document.createElement("span"); sp.style.left = pct(s) + "%"; sp.textContent = s + " s"; axis.appendChild(sp); });
+[0, 10, 20, 30, 40, 50].forEach((s) => { const sp = document.createElement("span"); sp.style.left = pct(s) + "%"; sp.textContent = s + " s"; axis.appendChild(sp); });
 gantt.append(document.createElement("span"), axis);
 const head = document.createElement("div"); head.className = "playhead"; gantt.appendChild(head);
 function placeHead(t) {
@@ -700,15 +686,17 @@ function placeHead(t) {
   head.style.left = left + "px";
 }
 const NOW = [
-  [0, "Tudo o que depende só do termo começa no primeiro instante: o Orquestrador, o sentido, a léxica, a semântica, o Thesaurus, os termos associados e o grafo."],
-  [0.30, "Verbete nº 569 e glossário prontos. A léxica junta o termo e o campo semântico e pede as notas da IA."],
-  [4.80, "Thesaurus pronto: 5 formas e 11 relacionados."],
-  [14.05, "A semântica termina (89 trechos para a base): a base canônica fica com 164. A compreensão e a Sistematização partem lendo a base; a triagem pergunta a cada trecho o que é de cada bloco."],
-  [17.80, "Vitrines prontas: 12 verbetes e 12 pensatas."],
-  [29.40, "As 13 seções estão prontas. A compreensão e a Sistematização seguem sendo escritas."],
-  [64.60, "Sistematização pronta: 8 seções."],
-  [64.70, "Compreensão pronta (50 s) e citações conferidas: 83 citados, nenhum retirado. O Word é montado."],
-  [65.90, "Pronto: 66 s do clique ao Caderno de Estudos."],
+  [0, "Tudo o que depende só da consulta começa no primeiro instante: o Orquestrador, o contexto, a léxica, a semântica e o Thesaurus."],
+  [0.80, "A léxica termina: 5 parágrafos, todos no Dicionário de Argumentos. As notas da Decisions começam pela base de entrada."],
+  [1.20, "Contexto e sentido prontos: sem verbete homônimo; 200 trechos avaliados, nenhum define a locução."],
+  [6.50, "Thesaurus pronto: a locução está fora do tesauro; 15 termos relacionados."],
+  [26.10, "A semântica termina: 200 candidatos, 10 inéditos na aba e 39 trechos para a base."],
+  [26.80, "Base canônica pronta: 187 avaliados, 44 na base. A ficha lê cada trecho, o planejador pergunta a pertinência e as vitrines partem."],
+  [30.80, "Vitrines prontas: 12 verbetes e 12 pensatas."],
+  [40.00, "O lote do núcleo volta (12,5 s): 4 itens no bloco Relações. A conferência confere cada citação."],
+  [43.50, "Conferência pronta: 5 afirmações, nenhuma citação removida, 1 item movido. A Síntese é redigida e conferida."],
+  [45.60, "Blocos e Síntese prontos. O resultado é gravado."],
+  [49.00, "Pronto: 49 s do clique ao fim, US$ 0,043."],
 ];
 let t = 0, playing = false, real = false, last = 0;
 function tick(t) {
@@ -716,12 +704,10 @@ function tick(t) {
   placeHead(t);
   $("tlnow").textContent = [...NOW].reverse().find(([s]) => t >= s)[1];
   const live = new Set(G.filter((r) => t >= r.a && t < r.b).map((r) => r.id));
-  if (t >= 13.6 && t < 14.6) live.add("base");
-  if (t >= 0.1 && t < 4.8) live.add("campo");
-  if (t < 2.5) { live.add("orquestrador"); live.add("associados"); }
-  if (t >= 0.2 && t < 14) live.add("grafo");
-  if (t >= 14.1 && t < 18) live.add("triagem");
-  if ((t >= 25 && t < 29.4) || (t >= 63.5 && t < 64.7)) live.add("citacoes");
+  if (t < 1.5) live.add("orquestrador");
+  if (t >= 26.8 && t < 30) { live.add("ficha"); live.add("planejador"); }
+  if (t >= 40 && t < 43.5) live.add("conferencia");
+  if (t >= 43.5 && t < 45.6) live.add("sintese");
   Object.entries(nodeEls).forEach(([id, g]) => g.classList.toggle("live", playing && live.has(id)));
 }
 function loop(now) {
@@ -757,15 +743,14 @@ window.addEventListener("resize", () => placeHead(t));
 
 // --------------------------------------------------------------- funil
 const F = [
-  { n: 76, t: "parágrafos com «gratidão» e as flexões, nas 4 obras" },
-  { n: 12, t: "+ das outras formas do campo semântico (família e sinônimos), lidos pela base", extra: true },
-  { n: 89, t: "+ da busca semântica, lidos pela base (de 200 candidatos)", extra: true },
-  { n: 176, t: "avaliados pela IA (nota de 0 a 10 e aspecto)" },
-  { n: 14, t: "fora: 7 abaixo do corte 1 e 7 repetidos", ghost: true },
-  { n: 164, t: "na base canônica (a compreensão lê todos): o verbete fixo e 163 trechos" },
-  { n: 165, t: "no conjunto da Sistematização, distribuídos pelas 8 seções" },
-  { n: 60, t: "lugares nas bases temáticas dos 7 blocos (somados; um trecho pode servir a mais de um)" },
-  { n: 83, t: "citados na compreensão, na Sistematização e nas seções" },
+  { n: 5, t: "parágrafos com «recuperação de megacons» e as flexões, nas 8 obras (todos no Dicionário de Argumentos)" },
+  { n: 200, t: "candidatos da busca semântica, pelo vetor da consulta", extra: true },
+  { n: 160, t: "descartados pela IA na semântica (26 já vinham da léxica)", ghost: true },
+  { n: 187, t: "avaliados pela Decisions na base de entrada (nota de 0 a 10)" },
+  { n: 143, t: "fora: abaixo do corte 2", ghost: true },
+  { n: 44, t: "na base canônica: 5 da léxica e 39 da semântica, numerados [T#]" },
+  { n: 4, t: "itens no bloco Relações, depois da conferência" },
+  { n: 4, t: "trechos citados na Síntese" },
 ];
 const fbox = $("funnel");
 F.forEach((f) => {
@@ -775,7 +760,7 @@ F.forEach((f) => {
   fbox.appendChild(row);
 });
 const fn = document.createElement("p"); fn.className = "f-note";
-fn.textContent = "Contagens do resultado gravado, na escala de 200 (o teto da base). Os parágrafos do campo e da semântica já vêm sem os que o termo trouxe. Na anatomia de 26/10 («Paradireito», 2 obras, só léxica): 144 candidatos, 107 na base, 58 citados.";
+fn.textContent = "Contagens do resultado gravado, na escala de 200. Um termo raro: a léxica traz pouco e a semântica completa a base. Na anatomia de 06/11 («gratidão», 4 obras, corte 1): 176 avaliados, 164 na base, 83 citados.";
 fbox.appendChild(fn);
 const fill = () => fbox.querySelectorAll(".f-fill").forEach((d) => (d.style.width = d.dataset.w + "%"));
 requestAnimationFrame(() => requestAnimationFrame(fill));
