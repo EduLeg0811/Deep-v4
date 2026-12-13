@@ -47,9 +47,11 @@ export function hybridGroups(items: HybridItem[]): HybridGroup[] {
   return [...by.values()].sort((a, b) => b.items.length - a.items.length || a.items[0].rank - b.items[0].rank);
 }
 
-/** Uma obra da base híbrida, retrátil como o bloco da busca léxica (`SourceBlock`). */
-export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, active, onRead }: {
+/** Uma obra da base híbrida (ou da busca semântica), retrátil como o bloco da busca léxica (`SourceBlock`). */
+export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, active, onRead, semantic = false }: {
   group: HybridGroup;
+  /** Os trechos são só da busca semântica (aba Semântica): sem a origem e com a similaridade no cabeçalho. */
+  semantic?: boolean;
   /** A posição da obra na pesquisa: dá a cor, a mesma da aba Léxica. */
   index: number;
   open: boolean;
@@ -68,8 +70,9 @@ export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, act
   const both = items.filter(({ it }) => it.lexPos != null && it.semPos != null).length;
   const sem = items.filter(({ it }) => it.origin === "semantica").length;
   const lexOnly = items.length - sem - both;
+  const best = Math.max(...items.map(({ it }) => it.similarity ?? 0));
   return (
-    <section id={`hib-${indexId}`} style={toneVars(tone)}
+    <section id={`${semantic ? "sem" : "hib"}-${indexId}`} style={toneVars(tone)}
       className={cx("scroll-mt-20", !text && "overflow-hidden rounded-2xl border border-line bg-surface")}>
       <button onClick={onToggle}
         className={cx("flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left",
@@ -78,8 +81,9 @@ export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, act
         <h3 className="font-serif text-[18px] font-semibold">{label}</h3>
         <Pill tone={tone}>{items.length} trechos</Pill>
         <span className="text-xs text-muted">
-          {[lexOnly ? `${lexOnly} da léxica` : "", both ? `${both} das duas` : "", sem ? `${sem} da semântica` : ""]
-            .filter(Boolean).join(" · ")}
+          {semantic ? `similaridade máxima ${best.toFixed(3)}`
+            : [lexOnly ? `${lexOnly} da léxica` : "", both ? `${both} das duas` : "", sem ? `${sem} da semântica` : ""]
+              .filter(Boolean).join(" · ")}
         </span>
         <ChevronDown size={16} className={cx("ml-auto text-muted transition-transform", open && "rotate-180")} />
       </button>
@@ -97,7 +101,7 @@ export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, act
               cards && "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 !pt-4")}>
               {visible.map(({ it, rank }) => {
                 const on = active === it.key;
-                const where = [it.lexPos != null ? `${it.lexPos}.º na léxica` : "", it.semPos != null ? `${it.semPos}.º na semântica` : ""]
+                const where = semantic ? "" : [it.lexPos != null ? `${it.lexPos}.º na léxica` : "", it.semPos != null ? `${it.semPos}.º na semântica` : ""]
                   .filter(Boolean).join(" · ");
                 return (
                   <article key={it.key} data-item={onRead ? it.key : undefined}
@@ -115,8 +119,8 @@ export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, act
                     <div className={cx(mode === "lines" && "border-l-2 border-[var(--tone-bd)] pl-4")}>
                       <div className="mb-1 flex items-center gap-2">
                         <span className="font-serif text-[13px] font-semibold text-[var(--tone)]"
-                          title="A posição do trecho na base híbrida inteira">{rank}.º</span>
-                        <Origin it={it} />
+                          title={semantic ? "A posição do trecho na busca semântica" : "A posição do trecho na base híbrida inteira"}>{rank}.º</span>
+                        {!semantic && <Origin it={it} />}
                       </div>
                       <CorpusText text={it.text} re={it.origin === "lexica" ? lexRe : re} />
                       <MetaLine parts={[label, it.title, ...metaParts(it.meta), where,

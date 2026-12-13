@@ -35,7 +35,7 @@ import { SearchTerms } from "./results/SearchTerms";
 import { PorteiraXray } from "./results/PorteiraXray";
 import { FocusCard } from "./results/FocusCard";
 import { commonTerms, PairLinks } from "./results/PairLinks";
-import { semCitations, SemanticList } from "./results/semantic";
+import { semCitations } from "./results/semantic";
 import { hybridGroups, HybridSourceBlock } from "./results/hybrid";
 import { fuseHybrid, HYBRID_LEX_MAX, hybridBySource } from "../lib/hybrid";
 import { GlossaryDefinitionCard, LiteralPill, RelationDefinitionCard, unlabeled } from "./results/Definologia";
@@ -222,6 +222,9 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   [hybridOn, lexSources, r.semantic, extraBySource]);
   const readSem = tab === "hibrida" && !!readOpen?.startsWith("sem:");
   const hybridBlocks = useMemo(() => hybridGroups(hybridItems), [hybridItems]);
+  // a Semântica em blocos por obra: a mesma fusão, só com a lista dela (a ordem e as chaves `semKey` não mudam)
+  const semFused = useMemo(() => fuseHybrid([], [...(r.semantic?.items ?? []), ...(r.semantic?.more ?? [])]), [r.semantic]);
+  const semBlocks = useMemo(() => hybridGroups(semFused), [semFused]);
   // as pensatas: o § é o nº do parágrafo no Léxico de Ortopensatas (as vizinhas são as pensatas ao lado)
   const thoughtCites = useMemo(() => new Map([...(r.pensatas ?? []), ...(r.pensatasMore ?? [])].map((it): [string, Citation] => [it.id, {
     id: it.id, source: "Léxico de Ortopensatas", indexId: "lo", row: it.number ?? null, title: it.title ?? "", page: it.page,
@@ -373,6 +376,13 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const hybKey = (id: string) => openKey(`hib:${id}`);
   const isHybOpen = (id: string) => openSrc[hybKey(id)] ?? false;
   const allHybOpen = hybridBlocks.every((g) => isHybOpen(g.indexId));
+  const semBKey = (id: string) => openKey(`sem:${id}`);
+  const isSemOpen = (id: string) => openSrc[semBKey(id)] ?? false;
+  const allSemOpen = semBlocks.every((g) => isSemOpen(g.indexId));
+  const pickSemantic = (id: string) => {
+    setOpenSrc((o) => ({ ...o, [semBKey(id)]: true }));
+    setTimeout(() => document.getElementById(`sem-${id}`)?.scrollIntoView({ behavior: "smooth" }), 120);
+  };
   const pickHybrid = (id: string) => {
     setOpenSrc((o) => ({ ...o, [hybKey(id)]: true }));
     setTimeout(() => document.getElementById(`hib-${id}`)?.scrollIntoView({ behavior: "smooth" }), 120);
@@ -1230,8 +1240,28 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                                 </span>
                               </div>
                             )}
-                            {semItems.length ? <SemanticList items={semItems} more={r.semantic?.more} re={re} sourceIndex={sourceIndex} active={readOpen}
-                              onRead={(id) => { if (corpusSemantic) setCiteOpen(null); setReadOpen(id); }} /> :
+                            {semItems.length ? (
+                              <>
+                                <ResultsLayout>
+                                  <Panorama sources={hybridBySource(semFused)} unit="trechos" onPick={pickSemantic}
+                                    title="Panorama por obra · busca semântica" />
+                                </ResultsLayout>
+                                <div className="flex justify-end">
+                                  <button
+                                    className="text-xs text-muted hover:text-clay"
+                                    onClick={() => setOpenSrc((o) => ({ ...o, ...Object.fromEntries(semBlocks.map((g) => [semBKey(g.indexId), !allSemOpen])) }))}
+                                  >
+                                    {allSemOpen ? "recolher todas" : "expandir todas"}
+                                  </button>
+                                </div>
+                                {semBlocks.map((g, i) => (
+                                  <HybridSourceBlock key={semBKey(g.indexId)} group={g} semantic index={sourceIndex.get(g.indexId) ?? i}
+                                    open={isSemOpen(g.indexId)} onToggle={() => setOpenSrc((o) => ({ ...o, [semBKey(g.indexId)]: !isSemOpen(g.indexId) }))}
+                                    lexRe={re} re={re} active={readOpen}
+                                    onRead={(id) => { if (corpusSemantic) setCiteOpen(null); setReadOpen(id); }} />
+                                ))}
+                              </>
+                            ) :
                               running ? <Skeleton lines={6} /> :
                                 <p className="text-sm text-muted">{r.semantic?.skipped ? "Busca semântica não executada: o tipo de pesquisa era «léxica»." : r.semantic?.error ?? "Nenhum trecho semântico inédito acima do limiar."}</p>}
                           </>
