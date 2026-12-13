@@ -61,7 +61,6 @@ const nParas = (n: number) => `${n.toLocaleString("pt-BR")} parágrafo${n === 1 
 // abas pesadas ou secundárias só são baixadas sob demanda
 const GraphView = lazy(() => import("./GraphView").then((m) => ({ default: m.GraphView })));
 const FamilyView = lazy(() => import("./FamilyView").then((m) => ({ default: m.FamilyView })));
-const ResearchBotPane = lazy(() => import("./bot/ResearchBotPane").then((m) => ({ default: m.ResearchBotPane })));
 const CanonView = lazy(() => import("./CanonView").then((m) => ({ default: m.CanonView })));
 const ReportView = lazy(() => import("./ReportView").then((m) => ({ default: m.ReportView })));
 const CadernoView = lazy(() => import("./CadernoView").then((m) => ({ default: m.CadernoView })));
@@ -80,7 +79,7 @@ const BLOCO_ICONS: Record<BlocoTab, typeof Brain> = {
 };
 const REL_ONLY_SYNTH = "Na relação «A e B», os blocos da relação estão na aba Síntese; os outros cards são de cada conceito";
 
-export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, allSources = [], graphState = null, prices, onSaved, botEnabled = false, onRefineCorpus, refiningCorpus = false, onDeepResearch, onOpenSettings, onOpenVitrines }: {
+export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, allSources = [], graphState = null, prices, onSaved, onRefineCorpus, refiningCorpus = false, onDeepResearch, onOpenSettings, onOpenVitrines }: {
   research: Research;
   /** Tabela de preços da OpenAI (Relatório). */
   prices?: Prices;
@@ -94,8 +93,6 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   /** A mesma pesquisa em todas as obras (termo raro nas marcadas). */
   onResearchAll?: (term: string) => void;
   onSaved?: (id: string) => Promise<void>;
-  /** Feature flag do backend (`options.features.bot`): oculta o BOT completamente quando desligada. */
-  botEnabled?: boolean;
   /** Busca Corpus: refina termo e/ou filtros inline mantendo o modo Busca Corpus. */
   onRefineCorpus?: (term: string, patch?: Partial<Settings>) => void;
   /** Busca Corpus: refinamento incremental em andamento. */
@@ -120,8 +117,6 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
         : corpus && rawTab === "hibrida" && research.settings.searchType !== "hybrid"
           ? research.settings.searchType === "semantic" ? "semantica" : "lexica"
           : rawTab;
-  const [botOpen, setBotOpen] = useState(false);
-  const [botCitations, setBotCitations] = useState<Citation[]>([]);
   const { data: arranjos } = useFetch<Arranjos>(corpus ? null : "arranjos", api.arranjos);
   // exibição própria de cada aba (vence a global até "seguir o ajuste global"); lembrada no navegador
   const [tabViews, setTabViews] = useState<Partial<Record<Tab, ViewMode>>>(() => {
@@ -577,7 +572,6 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     );
   };
 
-  const canBot = botEnabled && research.status === "done" && !research.id.startsWith("pending-");
   const mergedCitations = useMemo(() => {
     const base = (rAll.citations ?? []).map((citation) => ({ ...citation, researchId: research.id }));
     const seen = new Set(base.map((c) => c.id));
@@ -598,9 +592,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
         researchId: research.id,
       });
     }
-    const extraBot = botCitations.filter((c) => !seen.has(c.id));
-    return [...base, ...canonFallback, ...extraBot];
-  }, [rAll.citations, rAll.canon, botCitations, research.id]);
+    return [...base, ...canonFallback];
+  }, [rAll.citations, rAll.canon, research.id]);
 
   return (
     <div className="space-y-6">
@@ -608,8 +601,6 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
         research={research}
         result={rAll}
         displayTerm={displayTerm}
-        botOpen={botOpen}
-        onToggleBot={canBot ? () => setBotOpen((v) => !v) : undefined}
         onDeepResearch={corpus ? onDeepResearch : undefined}
         onOpenCaderno={corpus ? () => setTab("caderno") : undefined}
       />
@@ -686,19 +677,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
 
       <ViewModeContext.Provider value={mode}>
         <AuditContext.Provider value={auditEnv}>
-          <CitationsProvider items={mergedCitations} onOpen={citeTab || botOpen ? openCite : undefined} active={citeTab || botOpen ? citeOpen : null}>
-            {canBot && botOpen && (
-              <Suspense fallback={<Skeleton lines={4} />}>
-                <ResearchBotPane
-                  key={research.id}
-                  researchId={research.id}
-                  term={displayTerm}
-                  corpus={corpus}
-                  onCitations={setBotCitations}
-                  onClose={() => setBotOpen(false)}
-                />
-              </Suspense>
-            )}
+          <CitationsProvider items={mergedCitations} onOpen={citeTab ? openCite : undefined} active={citeTab ? citeOpen : null}>
             <AnimatePresence mode="wait">
               <motion.div
                 key={tab}
@@ -746,7 +725,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                         <div className="hidden lg:block">
                           <NeoHitsPane spec={neoHits} canon={multi ? neoPart?.canon : rAll.canon} onClose={() => setNeoHitsAt(null)} />
                         </div>
-                      ) : (citeTab || botOpen) && citeOpen ? (
+                      ) : citeTab && citeOpen ? (
                         // em tela estreita, o trecho abre na janela junto à marca: o painel desceria para o fim da página
                         <div className="hidden lg:block">
                           <CitationPane id={citeOpen} onPick={setCiteOpen} onClose={() => setCiteOpen(null)} />

@@ -64,7 +64,6 @@ export interface BotRetrievalReport {
     lexicalEc: number;
     semantic: number;
     semanticBoost: number;
-    ontology: number;
   };
   pipeline: {
     rawTotal: number;
@@ -94,14 +93,13 @@ export interface BotRetrievalReport {
 
 export interface BotMessage {
   evidenceState?: "respondida" | "parcial" | "insuficiente" | "indisponivel";
-  acepcoes?: string[];
   publishedClaims?: { id: string; text: string; citations: string[] }[];
   retrievalReport?: BotRetrievalReport;
   role: "user" | "assistant";
   content: string;
   at: string;
   style?: BotStyle;
-  route?: "followup" | "simples" | "analitica" | "pesquisa";
+  route?: "followup" | "simples" | "analitica";
   concepts?: string[];
   model?: string;
   effort?: string;
@@ -120,8 +118,6 @@ export interface BotMessage {
 export interface BotSession {
   id: string;
   title: string;
-  mode?: "research" | "open";
-  researchIds: string[];
   sources?: string[];
   terms: string[];
   style: BotStyle;
@@ -136,8 +132,6 @@ export interface BotSession {
 export interface BotSessionSummary {
   id: string;
   title: string;
-  mode?: "research" | "open";
-  researchIds: string[];
   sources?: string[];
   terms: string[];
   style: BotStyle;

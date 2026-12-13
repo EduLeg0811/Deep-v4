@@ -264,23 +264,13 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(graph),
     }).then((r) => json<{ ok: boolean; docxStale?: boolean }>(r)),
-  botSessions: (researchId?: string) =>
-    fetch(researchId ? `/api/bot/sessions?researchId=${encodeURIComponent(researchId)}` : "/api/bot/sessions")
-      .then((r) => json<{ items: BotSessionSummary[] }>(r)),
-  botCreateSession: (
-    researchIds: string[],
-    style: BotStyle = "analitico",
-    model?: string,
-    effort?: string,
-    opts?: { mode?: "research" | "open"; sources?: string[] },
-  ) =>
+  botSessions: () => fetch("/api/bot/sessions").then((r) => json<{ items: BotSessionSummary[] }>(r)),
+  botCreateSession: (style: BotStyle = "analitico", model?: string, effort?: string, sources?: string[]) =>
     fetch("/api/bot/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        mode: opts?.mode ?? (researchIds.length ? "research" : "open"),
-        researchIds,
-        ...(opts?.sources?.length ? { sources: opts.sources } : {}),
+        ...(sources?.length ? { sources } : {}),
         style,
         ...(model ? { model } : {}),
         ...(effort ? { effort } : {}),
@@ -291,10 +281,6 @@ export const api = {
   botDeleteSession: (chatId: string) =>
     fetch(`/api/bot/sessions/${encodeURIComponent(chatId)}`, { method: "DELETE" }).then((r) => json<{ ok: boolean }>(r)),
   botDocxUrl: (chatId: string) => `/api/bot/sessions/${encodeURIComponent(chatId)}/docx`,
-  botOntologyStats: () =>
-    fetch("/api/bot/ontology/stats").then((r) => json<{ concepts: number; assertions: number; edges: number; eligible: number; evidences: number; updatedAt: number | null }>(r)),
-  botOntologyRebuild: () =>
-    fetch("/api/bot/ontology/rebuild", { method: "POST" }).then((r) => json<{ ok: boolean; stats: { concepts: number; assertions: number; edges: number; eligible: number; evidences: number } }>(r)),
   botCompare: (payload: {
     question: string;
     history?: { role: "user" | "assistant"; content: string }[];

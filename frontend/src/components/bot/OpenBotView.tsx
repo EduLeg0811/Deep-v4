@@ -1,10 +1,9 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, BookOpen, Columns2, Download, Layers, Loader2, MessageSquareText, Plus, RotateCcw, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { ArrowUp, Columns2, Download, Layers, Loader2, MessageSquareText, Plus, RotateCcw, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
-import { titleCase } from "../../lib/text";
-import type { BotJudgeResult, BotSession, BotSettings, BotStyle, Citation, HistoryItem, SourceOption } from "../../lib/types";
+import type { BotJudgeResult, BotSession, BotSettings, BotStyle, Citation, SourceOption } from "../../lib/types";
 import { CitationPane } from "../CitationPane";
 import { cx, Markdown } from "../ui";
 import { DEFAULT_TYPO, type Typography } from "../ViewToolbar";
@@ -48,7 +47,6 @@ export function OpenBotView({
   botSettings = DEFAULT_BOT_SETTINGS,
   onBotSettings,
   onOpenSettings,
-  history,
   typo = DEFAULT_TYPO,
   widthClass = "max-w-5xl",
   canPin = false,
@@ -65,7 +63,6 @@ export function OpenBotView({
   botSettings?: BotSettings;
   onBotSettings?: (next: BotSettings) => void;
   onOpenSettings?: () => void;
-  history: HistoryItem[];
   typo?: Typography;
   widthClass?: string;
   canPin?: boolean;
@@ -79,7 +76,6 @@ export function OpenBotView({
   const [session, setSession] = useState<BotSession | null>(null);
   const [citations, setCitations] = useState<Citation[]>([]);
   const [citeOpen, setCiteOpen] = useState<string | null>(null);
-  const [attachedIds, setAttachedIds] = useState<string[]>([]);
   const [localStyle, setLocalStyle] = useState<BotStyle>(botSettings.style);
   const [localCompareOpen, setLocalCompareOpen] = useState(botSettings.compareEnabled);
   const [input, setInput] = useState("");
@@ -90,8 +86,6 @@ export function OpenBotView({
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const toggleFlip = (cardKey: string) =>
     setFlippedCards((cur) => ({ ...cur, [cardKey]: !cur[cardKey] }));
-  const [ontoStats, setOntoStats] = useState<{ concepts: number; assertions: number; edges: number; eligible?: number } | null>(null);
-  const [rebuildingOnto, setRebuildingOnto] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPinned, setDrawerPinned] = useState(false);
   const [compareTurns, setCompareTurns] = useState<CompareTurn[]>([]);
@@ -125,17 +119,6 @@ export function OpenBotView({
     compareAbortRef.current?.abort();
   }, []);
 
-  const doneHistory = useMemo(
-    () => history.filter((h) => h.status === "done" && !h.archived).slice(0, 12),
-    [history],
-  );
-
-  useEffect(() => {
-    let live = true;
-    api.botOntologyStats().then((s) => { if (live) setOntoStats(s); }).catch(() => undefined);
-    return () => { live = false; };
-  }, []);
-
   // Carrega a conversa selecionada pela barra lateral
   useEffect(() => {
     if (!sessionId || session?.id === sessionId) return;
@@ -150,7 +133,6 @@ export function OpenBotView({
         if (!live) return;
         setSession(loaded.session);
         setStyleRef.current(loaded.session.style);
-        setAttachedIds(loaded.session.researchIds ?? []);
         setCitations(loaded.citations);
         setCiteOpen(null);
         setError(null);
@@ -163,24 +145,13 @@ export function OpenBotView({
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [session?.messages.length, busy]);
 
-  const toggleAttach = (id: string) => {
-    if (session && session.messages.length > 0) return;
-    setAttachedIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < 5 ? [...cur, id] : cur));
-  };
-
   const ensureSession = useCallback(async (): Promise<BotSession> => {
     if (session) return session;
-    const created = await api.botCreateSession(
-      attachedIds,
-      style,
-      botSettings.model,
-      botSettings.effort,
-      { mode: "open", sources },
-    );
+    const created = await api.botCreateSession(style, botSettings.model, botSettings.effort, sources);
     setSession(created.session);
     onSessionChange?.(created.session.id);
     return created.session;
-  }, [session, attachedIds, style, botSettings.model, botSettings.effort, sources, onSessionChange]);
+  }, [session, style, botSettings.model, botSettings.effort, sources, onSessionChange]);
 
   const runCompare = useCallback(async (q: string) => {
     compareAbortRef.current?.abort();
@@ -385,15 +356,6 @@ export function OpenBotView({
       setJudgeBusy(false);
     }
   };
-  const rebuildOnto = async () => {
-    setRebuildingOnto(true);
-    try {
-      const r = await api.botOntologyRebuild();
-      setOntoStats(r.stats);
-    } finally {
-      setRebuildingOnto(false);
-    }
-  };
   const typoStyle = {
     zoom: typo.fontScale,
     ["--prose-lh" as string]: typo.lineHeight,
@@ -584,32 +546,6 @@ export function OpenBotView({
                   selecionadas e verificando todas as citações <code className="text-xs">[T#]</code>.
                 </p>
 
-                {doneHistory.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="inline-flex items-center gap-1 text-muted">
-                      <BookOpen size={12} className="text-clay/80" /> Anexar pesquisas salvas:
-                    </span>
-                    {doneHistory.slice(0, 6).map((h) => {
-                      const on = attachedIds.includes(h.id);
-                      return (
-                        <button
-                          key={h.id}
-                          type="button"
-                          onClick={() => toggleAttach(h.id)}
-                          className={cx(
-                            "rounded-full border px-2.5 py-0.5 text-[11.5px] transition",
-                            on
-                              ? "border-clay/40 bg-clay-soft font-medium text-clay"
-                              : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink",
-                          )}
-                        >
-                          {on ? "✓ " : "+ "}{titleCase(h.term)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
                 <div className="grid gap-2 sm:grid-cols-3">
                   {STARTERS.map((q) => (
                     <button
@@ -693,7 +629,6 @@ export function OpenBotView({
                           <div className="prose-sm max-w-none pr-10">
                             <Markdown>{m.content}</Markdown>
                           </div>
-                          {!!m.acepcoes?.length && <p className="mt-2 text-xs text-muted">Acepções na memória consultada: {m.acepcoes.join(" · ")}</p>}
                           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line/60 pt-2.5 text-[11px] text-muted">
                             {m.route && (
                               <span className="rounded-full bg-clay-soft/70 px-2 py-0.5 font-medium text-clay">
@@ -880,9 +815,6 @@ export function OpenBotView({
           sources={sources}
           allSources={allSources}
           citations={citations}
-          ontoStats={ontoStats}
-          rebuildingOnto={rebuildingOnto}
-          onRebuildOnto={() => void rebuildOnto()}
           onPickCitation={(id) => {
             setCiteOpen(id);
             if (!drawerPinned) setDrawerOpen(false);

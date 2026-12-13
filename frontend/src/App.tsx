@@ -302,7 +302,7 @@ export default function App() {
     const res = await api.clearHistory();
     let botDeleted = 0;
     let botFailed = 0;
-    const toDelete = botSessions.filter((s) => s.mode === "open" || !s.researchIds.length);
+    const toDelete = botSessions;
     if (toDelete.length) {
       const settled = await Promise.allSettled(toDelete.map((s) => api.botDeleteSession(s.id)));
       for (const r of settled) {
@@ -532,7 +532,6 @@ export default function App() {
                     botSettings={botSettings}
                     onBotSettings={setBotSettings}
                     onOpenSettings={() => openSettingsAt("sources")}
-                    history={history}
                     typo={typo}
                     widthClass={WIDTH_CLASSES[widthLevel]}
                     canPin={wide}
@@ -722,7 +721,6 @@ export default function App() {
                   ) : (
                     <Results research={current} typo={typo} viewMode={settings.viewMode} onResearch={start} onResearchAll={startAll}
                       allSources={options?.sources ?? []} graphState={graphState} prices={options?.prices}
-                      botEnabled={Boolean(options?.features?.bot)}
                       onOpenSettings={() => openSettingsAt("sources")}
                     onOpenVitrines={() => openSettingsAt("produce")}
                       refiningCorpus={refiningCorpus}

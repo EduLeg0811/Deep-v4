@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Activity, BookOpen, Database, Loader2, Pin, PinOff, RefreshCw, TriangleAlert, X } from "lucide-react";
+import { Activity, BookOpen, Loader2, Pin, PinOff, TriangleAlert, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { shortSourceLabel } from "../../lib/config";
 import type { BotMessage, BotSession, BotStyle, Citation, SourceOption } from "../../lib/types";
@@ -53,7 +53,7 @@ export function BotDrawerTrigger({
         "fixed top-[3.6rem] right-4 z-30 flex items-center gap-2 rounded-xl border border-line bg-surface/92 text-muted shadow-[0_4px_16px_-8px_rgba(30,25,15,0.25)] backdrop-blur-md transition-all hover:border-[var(--line-strong)] hover:text-ink",
         busy ? "px-2.5 py-1.5 text-xs" : "p-2",
       )}
-      title="Painel do BOT: escopo, Mini-Funil, Ontologia Viva e citações"
+      title="Painel do BOT: escopo, Mini-Funil e citações"
       aria-label="Abrir Painel do BOT"
     >
       {busy ? (
@@ -90,9 +90,6 @@ export function BotDrawer({
   sources,
   allSources,
   citations,
-  ontoStats,
-  rebuildingOnto,
-  onRebuildOnto,
   onPickCitation,
 }: {
   open: boolean;
@@ -107,9 +104,6 @@ export function BotDrawer({
   sources: string[];
   allSources: SourceOption[];
   citations: Citation[];
-  ontoStats: { concepts: number; assertions: number; edges: number; eligible?: number } | null;
-  rebuildingOnto: boolean;
-  onRebuildOnto: () => void;
   onPickCitation: (id: string) => void;
 }) {
   const lastAssistant: BotMessage | null =
@@ -181,33 +175,6 @@ export function BotDrawer({
                 )}
               </div>
             </div>
-          </div>
-        </Block>
-
-        <Block
-          title="Ontologia Viva"
-          aside={
-            <button
-              type="button"
-              disabled={rebuildingOnto}
-              onClick={onRebuildOnto}
-              title="Reindexar pesquisas concluídas na Ontologia Viva"
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] text-clay hover:bg-clay-soft disabled:opacity-50"
-            >
-              <RefreshCw size={11} className={rebuildingOnto ? "animate-spin" : ""} /> Reindexar
-            </button>
-          }
-        >
-          <div className="flex items-center gap-2 text-[11.5px] text-ink-soft">
-            <Database size={13} className="shrink-0 text-clay/80" />
-            {ontoStats ? (
-              <span>
-                <strong>{ontoStats.concepts}</strong> acepções indexadas · <strong>{ontoStats.eligible ?? 0}</strong> afirmações elegíveis ·{" "}
-                <strong>{ontoStats.edges}</strong> relações candidatas
-              </span>
-            ) : (
-              <span className="text-muted">Carregando estatísticas…</span>
-            )}
           </div>
         </Block>
 

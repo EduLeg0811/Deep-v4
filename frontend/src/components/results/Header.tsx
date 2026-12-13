@@ -1,17 +1,15 @@
-import { ChevronDown, Download, ExternalLink, MessageSquareText, NotebookPen, Sparkles, TriangleAlert } from "lucide-react";
+import { ChevronDown, Download, ExternalLink, NotebookPen, Sparkles, TriangleAlert } from "lucide-react";
 import { api } from "../../lib/api";
 import { titleCase } from "../../lib/text";
 import type { Research, ResearchResult } from "../../lib/types";
-import { cx, Pill } from "../ui";
+import { Pill } from "../ui";
 
 /** Cabeçalho do Caderno: termo, data, marcas da pesquisa, avisos e botões do Word. */
-export function ResultsHeader({ research, result, displayTerm, botOpen, onToggleBot, onDeepResearch, onOpenCaderno }: {
+export function ResultsHeader({ research, result, displayTerm, onDeepResearch, onOpenCaderno }: {
   research: Research;
   /** Resultado da consulta inteira (com vários conceitos, não o do conceito escolhido). */
   result: ResearchResult;
   displayTerm: string;
-  botOpen?: boolean;
-  onToggleBot?: () => void;
   /** Busca Corpus: promove o termo atual diretamente para o Deep Research. */
   onDeepResearch?: (term: string) => void;
   /** Busca Corpus: leva à aba Caderno para montar o Word / MEGACONS sob demanda. */
@@ -21,7 +19,7 @@ export function ResultsHeader({ research, result, displayTerm, botOpen, onToggle
   const multi = r.multi;
   const warnings = r.warnings ?? [];
   const corpus = research.settings.researchMode === "corpus";
-  const showActions = Boolean(r.docx || onToggleBot || (corpus && (onDeepResearch || onOpenCaderno)));
+  const showActions = Boolean(r.docx || (corpus && (onDeepResearch || onOpenCaderno)));
   return (
     <div className="flex flex-wrap items-end gap-4">
       <div className="min-w-0 flex-1">
@@ -68,21 +66,6 @@ export function ResultsHeader({ research, result, displayTerm, botOpen, onToggle
               className="inline-flex items-center gap-1.5 rounded-xl border border-clay/35 bg-clay-soft px-3 py-2 text-sm font-medium text-clay transition hover:brightness-[0.97]"
             >
               <Sparkles size={15} /> Aprofundar no Deep Research
-            </button>
-          )}
-          {onToggleBot && (
-            <button
-              type="button"
-              onClick={onToggleBot}
-              aria-pressed={botOpen}
-              className={cx(
-                "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition",
-                botOpen
-                  ? "border-clay/40 bg-clay-soft text-clay"
-                  : "border-line bg-surface text-ink-soft hover:bg-paper hover:text-ink",
-              )}
-            >
-              <MessageSquareText size={15} /> Conversar
             </button>
           )}
           {corpus && !r.docx && onOpenCaderno && research.status === "done" && (

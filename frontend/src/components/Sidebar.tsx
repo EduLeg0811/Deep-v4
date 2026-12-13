@@ -113,7 +113,7 @@ export function Sidebar({
   const telemetry = summarizeTelemetry(runtime);
   const [filter, setFilter] = useState<HistoryFilter>("all");
   const openBots = useMemo(
-    () => (botEnabled ? botSessions.filter((s) => s.mode === "open" || !s.researchIds.length) : []),
+    () => (botEnabled ? botSessions : []),
     [botEnabled, botSessions],
   );
   const unified = useMemo(() => {
