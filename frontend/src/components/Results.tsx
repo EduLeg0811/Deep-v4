@@ -36,7 +36,7 @@ import { PorteiraXray } from "./results/PorteiraXray";
 import { FocusCard } from "./results/FocusCard";
 import { commonTerms, PairLinks } from "./results/PairLinks";
 import { semCitations, SemanticList } from "./results/semantic";
-import { HybridList } from "./results/hybrid";
+import { hybridGroups, HybridSourceBlock } from "./results/hybrid";
 import { fuseHybrid, HYBRID_LEX_MAX, hybridBySource } from "../lib/hybrid";
 import { GlossaryDefinitionCard, LiteralPill, RelationDefinitionCard, unlabeled } from "./results/Definologia";
 import { InlineCorpus } from "../lib/text";
@@ -221,6 +221,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     ? fuseHybrid(lexSources, [...(r.semantic?.items ?? []), ...(r.semantic?.more ?? [])], extraBySource) : [],
   [hybridOn, lexSources, r.semantic, extraBySource]);
   const readSem = tab === "hibrida" && !!readOpen?.startsWith("sem:");
+  const hybridBlocks = useMemo(() => hybridGroups(hybridItems), [hybridItems]);
   // as pensatas: o § é o nº do parágrafo no Léxico de Ortopensatas (as vizinhas são as pensatas ao lado)
   const thoughtCites = useMemo(() => new Map([...(r.pensatas ?? []), ...(r.pensatasMore ?? [])].map((it): [string, Citation] => [it.id, {
     id: it.id, source: "Léxico de Ortopensatas", indexId: "lo", row: it.number ?? null, title: it.title ?? "", page: it.page,
@@ -293,7 +294,6 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
       count: sel === REL ? undefined : neologiaCount(neo, [...NEO_MODULES, "termos_associados"].filter((k) => !!neoMods[k]?.content?.trim()).length)
     },
     { id: "terminologia", label: "Terminologia", icon: <Languages size={14} />, tone: "sage", count: Object.keys(termMods).filter((k) => !APROF_MODULES.includes(k) && k !== "termos_associados" && !!termMods[k]?.content?.trim()).length || undefined },
-    { id: "hibrida", label: "Híbrida", icon: <GitMerge size={14} />, tone: "olive", count: hybridItems.length || undefined },
     { id: "lexica", label: "Léxica", icon: <Search size={14} />, tone: "sky", count: r.lexical?.totalFound },
     // as outras formas do campo semântico (a Busca léxica fica com o termo e as flexões): só na consulta de um conceito
     ...(!multi && (expanded.also.length || expanded.forms.length) ? [
@@ -303,6 +303,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     ...(research.settings.searchType === "lexical" || stepStatus("semantica") === "skipped" ? [] : [
       { id: "semantica", label: "Semântica", icon: <Network size={14} />, tone: "teal", count: semItems.length || undefined } as TabSpec,
     ]),
+    { id: "hibrida", label: "Híbrida", icon: <GitMerge size={14} />, tone: "olive", count: hybridItems.length || undefined },
     { id: "verbetes", label: "Verbetes", icon: <Library size={14} />, tone: "amber", count: r.verbetes?.length || undefined },
     { id: "pensatas", label: "Pensatas", icon: <Lightbulb size={14} />, tone: "rose", count: r.pensatas?.length || undefined },
     // 1.6.006: o Thesaurus e a Família numa aba só (no conceito de uma consulta «A e B», o Thesaurus só conta aberto)
@@ -367,6 +368,14 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     setTab("lexica");
     setOpenSrc((o) => ({ ...o, [openKey(id)]: true }));
     setTimeout(() => document.getElementById(`src-${id}`)?.scrollIntoView({ behavior: "smooth" }), 120);
+  };
+  // a Híbrida tem os seus blocos por obra, abertos e fechados à parte dos da Léxica
+  const hybKey = (id: string) => openKey(`hib:${id}`);
+  const isHybOpen = (id: string) => openSrc[hybKey(id)] ?? false;
+  const allHybOpen = hybridBlocks.every((g) => isHybOpen(g.indexId));
+  const pickHybrid = (id: string) => {
+    setOpenSrc((o) => ({ ...o, [hybKey(id)]: true }));
+    setTimeout(() => document.getElementById(`hib-${id}`)?.scrollIntoView({ behavior: "smooth" }), 120);
   };
   const mode = tabViews[tab] ?? viewMode;
   const isSourceOpen = (id: string) => openSrc[openKey(id)] ?? false;
@@ -934,7 +943,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                             {lexSources.length > 0 || semItems.length > 0 ? (
                               <>
                                 <ResultsLayout>
-                                  <Panorama sources={hybridBySource(hybridItems)} unit="trechos"
+                                  <Panorama sources={hybridBySource(hybridItems)} unit="trechos" onPick={pickHybrid}
                                     title="Panorama por obra · base híbrida" />
                                 </ResultsLayout>
                                 <p style={toneVars("olive")}
@@ -951,8 +960,19 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                                         : <> Carregando os demais parágrafos da léxica ({hybridLexLoaded} de {hybridLexTotal})…</>)}
                                   </span>
                                 </p>
-                                <HybridList items={hybridItems} lexRe={lexRe} re={re} sourceIndex={sourceIndex} active={readOpen}
-                                  onRead={setReadOpen} />
+                                <div className="flex justify-end">
+                                  <button
+                                    className="text-xs text-muted hover:text-clay"
+                                    onClick={() => setOpenSrc((o) => ({ ...o, ...Object.fromEntries(hybridBlocks.map((g) => [hybKey(g.indexId), !allHybOpen])) }))}
+                                  >
+                                    {allHybOpen ? "recolher todas" : "expandir todas"}
+                                  </button>
+                                </div>
+                                {hybridBlocks.map((g, i) => (
+                                  <HybridSourceBlock key={hybKey(g.indexId)} group={g} index={sourceIndex.get(g.indexId) ?? i}
+                                    open={isHybOpen(g.indexId)} onToggle={() => setOpenSrc((o) => ({ ...o, [hybKey(g.indexId)]: !isHybOpen(g.indexId) }))}
+                                    lexRe={lexRe} re={re} active={readOpen} onRead={setReadOpen} />
+                                ))}
                               </>
                             ) : running ? <Skeleton lines={6} /> : (
                               <p className="text-sm text-muted">Nenhum trecho nas duas buscas.</p>

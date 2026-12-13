@@ -1,15 +1,15 @@
-import { motion } from "motion/react";
-import { Network, Search } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronDown, Network, Search } from "lucide-react";
 import type { HybridItem } from "../../lib/hybrid";
 import { CorpusText } from "../../lib/text";
 import { sourceTone, toneVars } from "../../lib/tones";
 import { useViewMode } from "../../lib/viewMode";
 import { useReveal } from "../ShowMore";
-import { cx, MetaLine } from "../ui";
+import { cx, MetaLine, Pill } from "../ui";
 import { metaParts } from "./shared";
 
-/** Quantos trechos a aba mostra antes do «Mostrar mais». */
-const FIRST = 30;
+/** Quantos trechos cada obra mostra antes do «Mostrar mais». */
+const FIRST = 10;
 
 /** A origem do trecho: a busca que o trouxe (e as duas, quando ele está nas duas). */
 function Origin({ it }: { it: HybridItem }) {
@@ -28,63 +28,108 @@ function Origin({ it }: { it: HybridItem }) {
   );
 }
 
-/** A base híbrida: os trechos da léxica e da semântica numa lista só, pela fusão por posição (`lib/hybrid.ts`). */
-export function HybridList({ items: all, lexRe, re, sourceIndex, active, onRead }: {
-  items: HybridItem[];
+interface HybridGroup {
+  indexId: string;
+  label: string;
+  /** Os trechos da obra pela nota da fusão, com a posição de cada um na base híbrida inteira. */
+  items: { it: HybridItem; rank: number }[];
+}
+
+/** Os trechos da base híbrida agrupados por obra: as obras com mais trechos primeiro (como o panorama) e, em cada
+ *  uma, os trechos na ordem da fusão (`lib/hybrid.ts`). */
+export function hybridGroups(items: HybridItem[]): HybridGroup[] {
+  const by = new Map<string, HybridGroup>();
+  items.forEach((it, i) => {
+    const g = by.get(it.indexId) ?? { indexId: it.indexId, label: it.source, items: [] };
+    g.items.push({ it, rank: i + 1 });
+    by.set(it.indexId, g);
+  });
+  return [...by.values()].sort((a, b) => b.items.length - a.items.length || a.items[0].rank - b.items[0].rank);
+}
+
+/** Uma obra da base híbrida, retrátil como o bloco da busca léxica (`SourceBlock`). */
+export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, active, onRead }: {
+  group: HybridGroup;
+  /** A posição da obra na pesquisa: dá a cor, a mesma da aba Léxica. */
+  index: number;
+  open: boolean;
+  onToggle: () => void;
   /** O realce da léxica (o termo e as formas) e o da semântica. */
   lexRe: RegExp | null;
   re: RegExp | null;
-  sourceIndex: Map<string, number>;
   active?: string | null;
   onRead?: (key: string | null) => void;
 }) {
-  const { visible: items, footer } = useReveal(all.slice(0, FIRST), all.slice(FIRST));
-  const max = Math.max(...all.map((i) => i.score), 0.0001);
+  const { indexId, label, items } = group;
+  const tone = sourceTone(index);
   const mode = useViewMode();
+  const text = mode === "text", cards = mode === "cards";
+  const { visible, footer } = useReveal(items.slice(0, FIRST), items.slice(FIRST));
+  const both = items.filter(({ it }) => it.lexPos != null && it.semPos != null).length;
+  const sem = items.filter(({ it }) => it.origin === "semantica").length;
+  const lexOnly = items.length - sem - both;
   return (
-    <>
-      <ol className={mode === "cards" ? "grid gap-5 md:grid-cols-2 2xl:grid-cols-3" : mode === "text" ? "space-y-6" : "space-y-5"}>
-        {items.map((it, i) => {
-          const tone = sourceTone(sourceIndex.get(it.indexId) ?? i);
-          const on = active === it.key;
-          const where = [it.lexPos != null ? `${it.lexPos}.º na léxica` : "", it.semPos != null ? `${it.semPos}.º na semântica` : ""]
-            .filter(Boolean).join(" · ");
-          return (
-            <motion.li
-              key={it.key}
-              data-item={onRead ? it.key : undefined}
-              onClick={onRead ? (e) => {
-                if (window.getSelection()?.toString().trim() || (e.target as HTMLElement).closest("a, button")) return;
-                onRead(on ? null : it.key);
-              } : undefined}
-              title={onRead ? "Abrir o trecho com os vizinhos no painel" : undefined}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(i * 0.02, 0.4) }}
-              style={toneVars(tone)}
-              className={cx("flex gap-4",
-                mode === "text" ? "border-b border-dashed border-line pb-5" : "card-3d rounded-2xl border border-line bg-surface px-5 py-4",
-                onRead && "lg:cursor-pointer lg:transition-colors",
-                onRead && mode !== "text" && "lg:hover:border-[var(--tone-bd)]",
-                on && (mode === "text" ? "lg:rounded-lg lg:bg-[var(--tone-bg)]/60" : "lg:border-[var(--tone)] lg:bg-[var(--tone-bg)]/40"))}
-            >
-              <div className="flex w-12 shrink-0 flex-col items-center gap-1.5 pt-0.5" title={`Fusão por posição: ${where}`}>
-                <span className="font-serif text-lg font-semibold text-[var(--tone)]">{String(i + 1).padStart(2, "0")}</span>
-                <span className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--tone-bg)]">
-                  <span className="block h-full rounded-full bg-[var(--tone)]" style={{ width: `${(it.score / max) * 100}%` }} />
-                </span>
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="mb-1.5"><Origin it={it} /></div>
-                <CorpusText text={it.text} re={it.origin === "lexica" ? lexRe : re} />
-                <MetaLine parts={[it.source, it.title, ...metaParts(it.meta), where,
-                  ...(it.similarity != null ? [`similaridade ${it.similarity.toFixed(3)}`] : [])]} />
-              </div>
-            </motion.li>
-          );
-        })}
-      </ol>
-      {footer}
-    </>
+    <section id={`hib-${indexId}`} style={toneVars(tone)}
+      className={cx("scroll-mt-20", !text && "overflow-hidden rounded-2xl border border-line bg-surface")}>
+      <button onClick={onToggle}
+        className={cx("flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left",
+          text ? "border-b border-dashed border-[var(--tone-bd)] px-0 py-2" : "px-5 py-3.5 hover:bg-paper/60")}>
+        <span className="h-6 w-1.5 rounded-full bg-[var(--tone)] opacity-70" />
+        <h3 className="font-serif text-[18px] font-semibold">{label}</h3>
+        <Pill tone={tone}>{items.length} trechos</Pill>
+        <span className="text-xs text-muted">
+          {[lexOnly ? `${lexOnly} da léxica` : "", both ? `${both} das duas` : "", sem ? `${sem} da semântica` : ""]
+            .filter(Boolean).join(" · ")}
+        </span>
+        <ChevronDown size={16} className={cx("ml-auto text-muted transition-transform", open && "rotate-180")} />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            className="overflow-hidden"
+          >
+            <div className={cx("lex-compact",
+              text ? "pt-1 pb-2" : "border-t border-line px-5 pt-1 pb-4",
+              cards && "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 !pt-4")}>
+              {visible.map(({ it, rank }) => {
+                const on = active === it.key;
+                const where = [it.lexPos != null ? `${it.lexPos}.º na léxica` : "", it.semPos != null ? `${it.semPos}.º na semântica` : ""]
+                  .filter(Boolean).join(" · ");
+                return (
+                  <article key={it.key} data-item={onRead ? it.key : undefined}
+                    onClick={onRead ? (e) => {
+                      // selecionar texto (copiar um trecho) ou seguir um link não abre o painel
+                      if (window.getSelection()?.toString().trim() || (e.target as HTMLElement).closest("a, button")) return;
+                      onRead(on ? null : it.key);
+                    } : undefined}
+                    title={onRead ? "Abrir o trecho com os vizinhos no painel" : undefined}
+                    className={cx(cards && "min-w-0 rounded-xl border border-[var(--tone-bd)] bg-paper/60 p-4",
+                      onRead && "lg:cursor-pointer lg:rounded-lg lg:transition-colors lg:hover:bg-[var(--tone-bg)]/50",
+                      onRead && !cards && "lg:-mx-2 lg:px-2",
+                      on && "lg:bg-[var(--tone-bg)]/70")}
+                    style={cards ? undefined : { paddingTop: "calc(0.6rem * max(var(--prose-pgap, 1), 0.5))" }}>
+                    <div className={cx(mode === "lines" && "border-l-2 border-[var(--tone-bd)] pl-4")}>
+                      <div className="mb-1 flex items-center gap-2">
+                        <span className="font-serif text-[13px] font-semibold text-[var(--tone)]"
+                          title="A posição do trecho na base híbrida inteira">{rank}.º</span>
+                        <Origin it={it} />
+                      </div>
+                      <CorpusText text={it.text} re={it.origin === "lexica" ? lexRe : re} />
+                      <MetaLine parts={[label, it.title, ...metaParts(it.meta), where,
+                        ...(it.similarity != null ? [`similaridade ${it.similarity.toFixed(3)}`] : [])]} />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+            <div className={text ? "" : "px-5 pb-4"}>{footer}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
   );
 }

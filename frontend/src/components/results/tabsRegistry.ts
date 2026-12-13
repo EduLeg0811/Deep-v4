@@ -41,7 +41,7 @@ export const TAB_REGISTRY: Record<Tab, TabDeclaration> = {
     modes: ["deep"], citationPolicy: "none", counted: false,
   },
   hibrida: {
-    id: "hibrida", label: "Híbrida", group: "bases", order: 2.5, tone: "olive",
+    id: "hibrida", label: "Híbrida", group: "bases", order: 5.5, tone: "olive",
     intro: { title: "Base híbrida", text: "Os trechos da busca léxica e da semântica numa lista só, sem repetição, pela fusão por posição: cada trecho soma pontos pela posição que tem em cada lista, porque as notas das duas buscas não se comparam." },
     modes: ["corpus"], citationPolicy: "none", counted: true, ownTone: true,
   },
