@@ -1,4 +1,4 @@
-"""O banco SQLite local da memória do BOT (`bot/ontology.py`) e do catálogo TEC (`tec/catalog.py`): a conexão com o
+"""O banco SQLite local do catálogo TEC (`tec/catalog.py`): a conexão com o
 esquema conferido, o esvaziamento e a retirada de uma pesquisa."""
 from __future__ import annotations
 

@@ -17,10 +17,8 @@ from ..config import MODELS, active_template, effort_ok, role_model
 from . import editorial
 from .benchmark import append_log, clear_logs, log_path, log_stats, read_logs, runner as benchmark_runner
 from .compare import VectorStoreMode, run_compare, run_judge
-from .context import MAX_RESEARCHES, build_session_context
 from .engine import in_scope, run_turn
 from .mini_funnel import BOT_DEFAULT_SOURCES
-from .ontology import rebuild_all as rebuild_ontology, stats as ontology_stats
 from .prompts import BotStyle
 from .store import CHAT_ID_PATTERN, store as chat_store
 
@@ -29,8 +27,6 @@ ChatId = Annotated[str, Path(pattern=CHAT_ID_PATTERN)]
 
 
 class CreateSessionRequest(BaseModel):
-    mode: Literal["research", "open"] = "research"
-    researchIds: list[str] = Field(default_factory=list, max_length=MAX_RESEARCHES)
     sources: list[str] = Field(default_factory=list, max_length=40)
     acepcao: str | None = Field(default=None, max_length=320)
     style: BotStyle = "analitico"
@@ -123,30 +119,16 @@ def _validate_model(model: str | None, effort: str | None) -> tuple[str, str]:
 
 @router.post("/sessions")
 def create_session(payload: CreateSessionRequest) -> dict[str, Any]:
-    model, effort = _validate_model(payload.model, payload.effort)
-    mode = payload.mode if payload.researchIds else "open"
-    research_ids: list[str] = []
-    terms: list[str] = []
-    if payload.researchIds:
-        try:
-            ctx = build_session_context(payload.researchIds)
-        except ValueError as exc:
-            raise HTTPException(404, str(exc)) from None
-        research_ids = ctx.research_ids
-        terms = ctx.terms
-    elif payload.mode == "research":
-        raise HTTPException(400, "Informe ao menos uma pesquisa concluída ou use mode='open'.")
     from .store import new_chat_id
 
+    model, effort = _validate_model(payload.model, payload.effort)
     cid = new_chat_id()
-    default_title = f"Conversa · {', '.join(terms[:2])}" if terms else "Conversa aberta"
     saved = chat_store().save(cid, {
-        "title": payload.title.strip() or default_title,
-        "mode": mode,
-        "researchIds": research_ids,
+        "title": payload.title.strip() or "Conversa aberta",
+        "mode": "open",
         "sources": list(dict.fromkeys(s.strip() for s in payload.sources if s and s.strip())),
         "acepcao": payload.acepcao.strip() if payload.acepcao is not None else None,
-        "terms": terms,
+        "terms": [],
         "style": payload.style,
         "model": model,
         "effort": effort,
@@ -158,8 +140,8 @@ def create_session(payload: CreateSessionRequest) -> dict[str, Any]:
 
 
 @router.get("/sessions")
-def list_sessions(researchId: str | None = None) -> dict[str, Any]:
-    return {"items": chat_store().list(research_id=researchId)}
+def list_sessions() -> dict[str, Any]:
+    return {"items": chat_store().list()}
 
 
 @router.get("/sessions/{chat_id}")
@@ -167,23 +149,13 @@ def get_session(chat_id: ChatId) -> dict[str, Any]:
     session = chat_store().read(chat_id)
     if session is None:
         raise HTTPException(404, "Conversa não encontrada.")
-    by_id: dict[str, dict[str, Any]] = {}
-    if session.get("researchIds"):
-        try:
-            ctx = build_session_context(session.get("researchIds") or [])
-            by_id.update(ctx.by_id)
-        except ValueError:
-            pass
-    for rec in session.get("liveCitations") or []:
-        if isinstance(rec, dict) and rec.get("id"):
-            by_id.setdefault(str(rec["id"]), rec)
+    by_id = {str(rec["id"]): rec for rec in session.get("liveCitations") or [] if isinstance(rec, dict) and rec.get("id")}
     used = {cid for m in session.get("messages") or [] for cid in (*(m.get("citations") or []), *(m.get("retrievedIds") or []))}
     session_sources = session.get("sources") or []
     scope_st = {"sources": session_sources} if session_sources else {}
-    allowed = (set(acepcao.resolve_scope(scope_st, default_sources=list(BOT_DEFAULT_SOURCES))["sources"])
-               if session.get("mode") == "open" else None)
+    allowed = set(acepcao.resolve_scope(scope_st, default_sources=list(BOT_DEFAULT_SOURCES))["sources"])
     exported = [by_id[cid] for cid in sorted(used, key=lambda x: int(x[1:]) if x[1:].isdigit() else 9999)
-                if cid in by_id and (allowed is None or in_scope(by_id[cid], allowed))]
+                if cid in by_id and in_scope(by_id[cid], allowed)]
     return {"session": session, "citations": exported}
 
 
@@ -231,7 +203,7 @@ def export_session_docx(chat_id: ChatId) -> Response:
     # Limpa corpo do template preservando estilos, cabeçalho e rodapé
     for p in list(doc.paragraphs):
         p._element.getparent().remove(p._element)
-    doc.add_heading(str(session.get("title") or "Conversa BOT Ontológico"), level=1)
+    doc.add_heading(str(session.get("title") or "Conversa com o BOT"), level=1)
     terms = session.get("terms") or []
     meta_bits = [
         f"Estilo: {session.get('style') or 'analitico'}",
@@ -266,16 +238,6 @@ def export_session_docx(chat_id: ChatId) -> Response:
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
-
-
-@router.get("/ontology/stats")
-def get_ontology_stats() -> dict[str, Any]:
-    return ontology_stats()
-
-
-@router.post("/ontology/rebuild")
-def post_ontology_rebuild() -> dict[str, Any]:
-    return {"ok": True, "indexed": rebuild_ontology(), "stats": ontology_stats()}
 
 
 @router.post("/compare")

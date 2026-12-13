@@ -162,7 +162,7 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
     client = TestClient(main.app)
 
     # Cria sessão aberta (sem nenhuma pesquisa prévia)
-    created = client.post("/api/bot/sessions", json={"mode": "open", "sources": ["ec_wv", "dac"]})
+    created = client.post("/api/bot/sessions", json={"sources": ["ec_wv", "dac"]})
     assert created.status_code == 200
     chat_id = created.json()["session"]["id"]
 

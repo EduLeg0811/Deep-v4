@@ -1,4 +1,4 @@
-"""Orquestração de turno do Modo BOT (Fase 1 — pesquisas salvas)."""
+"""O turno do Modo BOT: busca no corpus, redação citada e conferência das citações."""
 from __future__ import annotations
 
 import logging
@@ -12,10 +12,9 @@ from typing import Any
 
 from .. import acepcao, citations as cit_mod, evidence, mainserver as ms
 from ..config import DEFAULTS, effort_for, role_model, usage_cost
-from .context import SessionContext, build_session_context, excerpt_text, format_excerpts, pretty_source_name, retrieve_excerpts
+from .context import excerpt_text, format_excerpts, pretty_source_name
 from .editorial import passage_key
 from .mini_funnel import BOT_DEFAULT_SOURCES, run_mini_funnel
-from .ontology import SchemaMismatch, query_ontology
 from .prompts import BotStyle, build_system
 from .store import chat_lock, store as chat_store
 
@@ -335,106 +334,61 @@ def _run_turn(
         session["effort"] = effort
 
     active_style: BotStyle = session.get("style") or "analitico"
-    research_ids = session.get("researchIds") or []
-    mode = session.get("mode") or ("research" if research_ids else "open")
     prior_messages = session.get("messages") or []
 
     t0 = time.perf_counter()
-    by_id: dict[str, dict[str, Any]] = {}
-    static_text = ""
-    terms = list(session.get("terms") or [])
-    excerpts: list[dict[str, Any]] = []
-    route = "pesquisa"
-    concepts: list[str] = []
-    low_coverage = False
-    candidates_before = 0
-    continuity_expanded = 0
     sources_used: list[str] = list(session.get("sources") or [])
-    is_open = mode == "open" or not research_ids
     scope_st = {"sources": sources_used} if sources_used else {}
     allowed = set(acepcao.resolve_scope(scope_st, default_sources=list(BOT_DEFAULT_SOURCES))["sources"])
     live_citations: list[dict[str, Any]] = list(session.get("liveCitations") or [])
-
-    if research_ids:
-        if on_status:
-            on_status("Carregando os trechos das pesquisas anexadas…")
-        ctx: SessionContext = build_session_context(research_ids)
-        by_id.update(ctx.by_id)
-        if is_open:
-            ctx.canon_pool = [item for item in ctx.canon_pool if in_scope(item, allowed)]
-        static_text = ctx.static_text
-        terms = ctx.terms
-        if on_status:
-            on_status("Selecionando os trechos mais pertinentes…")
-        excerpts = retrieve_excerpts(ctx, q)
-
+    by_id: dict[str, dict[str, Any]] = {}
     for rec in live_citations:
         if isinstance(rec, dict) and rec.get("id"):
             by_id.setdefault(str(rec["id"]), rec)
 
-    glossary_notes: list[str] = []
-    funnel_stats: dict[str, Any] = {}
-    onto_excerpts_count = 0
-    if is_open:
-        if on_status:
-            on_status("Lendo consulta, expandindo continuidade e filtrando relevância…")
-        fc = funnel_cfg or {}
-        cand_budget = fc.get("candidateBudget")
-        res_limit = fc.get("resultLimit")
-        if cand_budget is not None and res_limit is not None and int(res_limit) > int(cand_budget):
-            res_limit = int(cand_budget)
-        mf = run_mini_funnel(
-            q,
-            session.get("sources") or None,
-            has_history=bool(prior_messages),
-            acepcao=session.get("acepcao"),
-            lex_limit=fc.get("lexLimit"),
-            sem_limit=fc.get("semLimit"),
-            candidate_budget=cand_budget,
-            result_limit=res_limit,
-            min_relevance=(float(fc["minRelevance"]) / 10.0) if fc.get("minRelevance") is not None else None,
-        )
-        route = mf["route"]
-        concepts = mf["concepts"]
-        glossary_notes = list(mf.get("glossary") or [])
-        low_coverage = bool(mf.get("lowCoverage"))
-        candidates_before = int(mf.get("candidatesBeforeFilter") or 0)
-        continuity_expanded = int(mf.get("continuityExpanded") or 0)
-        sources_used = list(mf.get("sourcesUsed", sources_used))
-        funnel_stats = dict(mf.get("funnelStats") or {})
-        onto: dict[str, Any] = {"assertions": [], "excerpts": []}
-        if route != "followup" and concepts:
-            try:
-                onto = query_ontology(concepts, sources=sorted(allowed), acepcao=session.get("acepcao"))
-            except SchemaMismatch:
-                log.info("Memória em esquema anterior; usando a recuperação ao vivo.")
-        onto_excerpts_count = len(onto.get("excerpts") or [])
-        incoming = [item for item in [*onto["excerpts"], *mf["excerpts"]] if in_scope(item, allowed)]
-        live_citations, live_turn = _merge_live_citations(live_citations, by_id, incoming)
-        shown_ids = {_location(rec): rec["id"] for rec in live_turn}
-        notes = []
-        for item in onto["assertions"]:
-            refs = [shown_ids.get(_location(rec)) for rec in item["evidence"]]
-            if all(refs):
-                notes.append(f"- **{item['term']} ({item['acepcao']})**: {item['text']} [{', '.join(refs)}]")
-        if notes:
-            onto_block = "ONTOLOGIA VIVA (ITENS CONFERIDOS DE PESQUISAS ANTERIORES):\n" + "\n".join(notes)
-            static_text = "\n\n---\n\n".join(x for x in (static_text, onto_block) if x.strip())
-        if route != "followup":
-            excerpts = [*excerpts, *live_turn]
-            low_coverage = low_coverage and len(excerpts) < 3
-        elif not excerpts and live_citations:
-            excerpts = [rec for rec in live_citations if in_scope(rec, allowed)][-12:]
-        if concepts and not terms:
-            terms = concepts[:3]
+    if on_status:
+        on_status("Lendo consulta, expandindo continuidade e filtrando relevância…")
+    fc = funnel_cfg or {}
+    cand_budget = fc.get("candidateBudget")
+    res_limit = fc.get("resultLimit")
+    if cand_budget is not None and res_limit is not None and int(res_limit) > int(cand_budget):
+        res_limit = int(cand_budget)
+    mf = run_mini_funnel(
+        q,
+        session.get("sources") or None,
+        has_history=bool(prior_messages),
+        acepcao=session.get("acepcao"),
+        lex_limit=fc.get("lexLimit"),
+        sem_limit=fc.get("semLimit"),
+        candidate_budget=cand_budget,
+        result_limit=res_limit,
+        min_relevance=(float(fc["minRelevance"]) / 10.0) if fc.get("minRelevance") is not None else None,
+    )
+    route = mf["route"]
+    concepts: list[str] = mf["concepts"]
+    glossary_notes = list(mf.get("glossary") or [])
+    low_coverage = bool(mf.get("lowCoverage"))
+    candidates_before = int(mf.get("candidatesBeforeFilter") or 0)
+    continuity_expanded = int(mf.get("continuityExpanded") or 0)
+    sources_used = list(mf.get("sourcesUsed", sources_used))
+    funnel_stats = dict(mf.get("funnelStats") or {})
+    incoming = [item for item in mf["excerpts"] if in_scope(item, allowed)]
+    live_citations, live_turn = _merge_live_citations(live_citations, by_id, incoming)
+    if route == "followup":
+        # o acompanhamento não busca: reaproveita os últimos trechos da conversa
+        excerpts = [rec for rec in live_citations if in_scope(rec, allowed)][-12:]
+    else:
+        excerpts = live_turn
+        low_coverage = low_coverage and len(excerpts) < 3
+    terms = list(session.get("terms") or []) or concepts[:3]
 
     use_model, use_effort = _resolve_model(session, route=route, explicit_model=model)
     excerpts = list({rec["id"]: rec for rec in excerpts if excerpt_text(rec)}.values())
     presented = {rec["id"]: _presented_text(rec) for rec in excerpts}
 
-    system = build_system(active_style, static_text, mode=mode, has_attached=bool(research_ids))
-    scoped_ids = {cid for cid, rec in by_id.items() if not is_open or in_scope(rec, allowed)}
-    prior = _history_block([m for m in prior_messages if not is_open or m.get("role") == "user"
+    system = build_system(active_style)
+    scoped_ids = {cid for cid, rec in by_id.items() if in_scope(rec, allowed)}
+    prior = _history_block([m for m in prior_messages if m.get("role") == "user"
                             or (m.get("evidenceState") in ("respondida", "parcial")
                                 and set(m.get("citations") or []) <= scoped_ids)])
     gloss_block = (
@@ -452,7 +406,7 @@ def _run_turn(
             "trouxe poucos elementos.\n\n"
         )
     user_prompt = (
-        f"{prior}{gloss_block}{coverage_block}TRECHOS DA BASE CANÔNICA SELECIONADOS PARA ESTA PERGUNTA:\n"
+        f"{prior}{gloss_block}{coverage_block}TRECHOS DO CORPUS SELECIONADOS PARA ESTA PERGUNTA:\n"
         f"{format_excerpts(excerpts) or '(nenhum trecho adicional)'}\n\n"
         f"PERGUNTA DO USUÁRIO:\n{q}"
     )
@@ -535,7 +489,6 @@ def _run_turn(
             "lexicalEc": int(fs_channels.get("lexicalEc") or 0),
             "semantic": int(fs_channels.get("semantic") or 0),
             "semanticBoost": int(fs_channels.get("semanticBoost") or 0),
-            "ontology": onto_excerpts_count,
         },
         "pipeline": {
             "rawTotal": int(fs_pipeline.get("rawTotal") or len(excerpts)),
@@ -569,7 +522,6 @@ def _run_turn(
         "evidenceClaims": dict(claims),
         "publishedClaims": published,
         "responseVersion": "bot/2",
-        "acepcoes": list(dict.fromkeys(item["acepcao"] for item in onto["assertions"])) if is_open else [],
         "retrievedCount": len(excerpts),
         "retrievedIds": [e["id"] for e in excerpts],
         "retrievalReport": retrieval_report,
@@ -586,7 +538,7 @@ def _run_turn(
     messages = [*prior_messages, user_msg, assistant_msg]
     if session.get("title") in (None, "", "Nova conversa", "Conversa aberta"):
         session["title"] = q[:72] + ("…" if len(q) > 72 else "")
-    session["mode"] = mode
+    session["mode"] = "open"
     session["messages"] = messages
     session["terms"] = terms
     used_ids = {cid for m in messages for cid in (*(m.get("citations") or []), *(m.get("retrievedIds") or []))}

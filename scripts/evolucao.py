@@ -1,4 +1,4 @@
-"""Auditoria local da evolução do Deep-v3 sobre pesquisas ou capturas previamente guardadas."""
+"""Auditoria local da evolução do Deep-v3 sobre capturas previamente guardadas."""
 from __future__ import annotations
 
 import argparse
@@ -7,44 +7,11 @@ import statistics
 import sys
 from collections import Counter
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app import config, pipeline  # noqa: E402
 from tools import proposition_pilot  # noqa: E402
-from app.bot import ontology  # noqa: E402
-
-
-def memory(reports: Path) -> dict:
-    with TemporaryDirectory(prefix="deep-v3-audit-") as directory:
-        db = Path(directory) / "memory.sqlite3"
-        runs = []
-        for _ in range(2):
-            counts = ontology.rebuild_all(reports_dir=reports, db_path=db)
-            state = ontology.stats(db_path=db)
-            state.pop("updatedAt", None)
-            runs.append({"importacao": counts, "indice": state})
-        if runs[0] != runs[1]:
-            raise RuntimeError("As duas importações produziram contagens diferentes.")
-        researches = {}
-        for folder in sorted(reports.iterdir()):
-            path = folder / "result.json"
-            if not pipeline._valid_id(folder.name) or not path.is_file():
-                continue
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if data.get("status") != "done":
-                continue
-            row = ontology.ingest_research(folder.name, data, db_path=db)
-            if row["assertions"]:
-                provenance = data["result"].get("provenance") or {}
-                researches[folder.name] = {"estados": row["states"], "exclusoes": row["exclusions"],
-                                           "proveniencia": provenance}
-        return {"execucoes": runs, "pesquisas": researches, "defaults": {
-            k: config.DEFAULTS[k] for k in ("sources", "model", "reasoningModel", "semanticMinScore",
-                                           "aiPool", "aiTotal", "aiCanon", "llmCache")
-        }}
 
 
 EDITORIAL_COUNTERS = (
@@ -207,8 +174,6 @@ def compare_variants(cases: list[dict], *, baseline: str = "baseline", variant: 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    audit = actions.add_parser("memoria", help="Reconstrói duas vezes em SQLite temporário")
-    audit.add_argument("--reports", type=Path, default=ROOT / "reports")
     metrics = actions.add_parser("recuperacao", help="Mede capturas offline por pergunta e variante")
     metrics.add_argument("capture", type=Path)
     comp = actions.add_parser("comparacao", help="Compara linha de base e variante com o mesmo orçamento")
@@ -216,16 +181,13 @@ def main() -> None:
     ideas = actions.add_parser("proposicoes", help="Compara um índice piloto com a fusão de referência")
     ideas.add_argument("capture", type=Path)
     args = parser.parse_args()
-    if args.action == "memoria":
-        result = memory(args.reports)
+    capture = json.loads(args.capture.read_text(encoding="utf-8"))
+    if args.action == "recuperacao":
+        result = retrieval(capture)
+    elif args.action == "comparacao":
+        result = compare_variants(capture)
     else:
-        capture = json.loads(args.capture.read_text(encoding="utf-8"))
-        if args.action == "recuperacao":
-            result = retrieval(capture)
-        elif args.action == "comparacao":
-            result = compare_variants(capture)
-        else:
-            result = proposition_pilot.rank(capture)
+        result = proposition_pilot.rank(capture)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

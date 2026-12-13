@@ -27,7 +27,7 @@ STYLE_GUIDANCE: dict[BotStyle, str] = {
 }
 
 BASE_SYSTEM = """Você é um consultor ontológico da Conscienciologia trabalhando sobre os trechos fornecidos do corpus
-(numerados [T#]) e eventuais pesquisas anexadas.
+(numerados [T#]).
 
 REGRAS DE SÍNTESE ONTOLÓGICA E RIGOR EPISTEMOLÓGICO:
 1. **Síntese articulada (nunca colagem de fichamento):** integre os trechos [T#] em uma explicação coesa, didática e
@@ -52,18 +52,10 @@ REGRAS DE SÍNTESE ONTOLÓGICA E RIGOR EPISTEMOLÓGICO:
 {style_guide}"""
 
 
-def build_system(style: BotStyle, static_context: str, *, mode: str = "research", has_attached: bool = True) -> str:
+def build_system(style: BotStyle) -> str:
     guide = STYLE_GUIDANCE.get(style) or STYLE_GUIDANCE["analitico"]
     header = BASE_SYSTEM.replace("{style_guide}", guide)
-    if mode == "open" and not static_context.strip():
-        return (
-            f"{header}\n\n---\nMODO BOT ABERTO: os trechos [T#] recuperados ao vivo do corpus para esta consulta "
-            "estão listados na mensagem do usuário (com obra e verbete/capítulo entre parênteses). "
-            "Baseie-se exclusivamente neles e no histórico da conversa."
-        )
-    section_title = (
-        "BASE ESTRUTURADA DAS PESQUISAS ANEXADAS"
-        if has_attached
-        else "MEMÓRIA ESTRUTURADA DA ONTOLOGIA VIVA"
+    return (
+        f"{header}\n\n---\nOs trechos [T#] recuperados do corpus para esta consulta estão listados na mensagem do "
+        "usuário (com obra e verbete/capítulo entre parênteses). Baseie-se exclusivamente neles e no histórico da conversa."
     )
-    return f"{header}\n\n---\n{section_title}:\n{static_context}"

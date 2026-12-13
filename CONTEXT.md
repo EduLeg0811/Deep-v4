@@ -49,7 +49,7 @@ Um dos 4 a 8 conjuntos de trechos da base canônica que a aba Taxonomia descobre
 _Evitar_: bloco (na Taxonomia), categoria, estrato
 
 **Base da conversa**:
-Os trechos que o Modo BOT Aberto busca por conta própria no corpus para responder a uma pergunta (ADR 0006). Não é a base canônica de nenhuma pesquisa e não dá número [T#].
+Os trechos que o Modo BOT busca por conta própria no corpus para responder a uma pergunta (ADR 0006). Não é a base canônica de nenhuma pesquisa e não dá número [T#].
 _Evitar_: Mini Base Canônica, canônica do BOT
 
 **Trecho fixo**:

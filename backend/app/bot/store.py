@@ -72,7 +72,7 @@ class ChatStore:
                 return True
             return False
 
-    def list(self, research_id: str | None = None) -> list[dict[str, Any]]:
+    def list(self) -> list[dict[str, Any]]:
         if not self.root.is_dir():
             return []
         items: list[dict[str, Any]] = []
@@ -85,15 +85,12 @@ class ChatStore:
                 continue
             if not isinstance(data, dict):
                 continue
-            rids = data.get("researchIds") or []
-            if research_id and research_id not in rids:
-                continue
+            if data.get("researchIds"):
+                continue  # conversa antiga sobre pesquisas anexadas: o BOT só conversa no modo aberto
             msgs = data.get("messages") or []
             items.append({
                 "id": data.get("id") or p.stem,
                 "title": data.get("title") or "Nova conversa",
-                "mode": data.get("mode") or ("research" if rids else "open"),
-                "researchIds": rids,
                 "sources": data.get("sources") or [],
                 "terms": data.get("terms") or [],
                 "style": data.get("style") or "analitico",

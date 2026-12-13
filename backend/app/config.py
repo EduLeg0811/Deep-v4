@@ -259,13 +259,12 @@ LLM_CACHE_TTL_DAYS = int(os.getenv("DEEPRESEARCH_LLM_CACHE_DAYS", "60"))
 HTTP_TIMEOUT = 120
 
 # Modo BOT (docs/DECISOES.md, 0006): plugável e desligável sem afetar Busca Corpus nem Deep Research.
-# Ligado no padrão; DEEPRESEARCH_BOT_ENABLED=0 desliga as rotas, a Ontologia Viva e a tela.
+# Ligado no padrão; DEEPRESEARCH_BOT_ENABLED=0 desliga as rotas e a tela.
 BOT_ENABLED = os.getenv("DEEPRESEARCH_BOT_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
 # Catálogo Global TEC (ADR 0007): produto à parte, opcional; desligado no padrão. DEEPRESEARCH_TEC_ENABLED=1 liga
 # (as rotas /api/tec, o ícone no rodapé do painel lateral e a ingestão de cada pesquisa concluída).
 TEC_ENABLED = os.getenv("DEEPRESEARCH_TEC_ENABLED", "0").strip().lower() not in ("0", "false", "no", "off")
 BOT_CHATS_DIR = Path(os.getenv("DEEPRESEARCH_BOT_CHATS", ROOT_DIR / "data" / "chats"))
-BOT_ONTOLOGY_DB = Path(os.getenv("DEEPRESEARCH_BOT_ONTOLOGY", ROOT_DIR / "data" / "ontology-v2.sqlite3"))
 TEC_CATALOG_DB = Path(os.getenv("DEEPRESEARCH_TEC_CATALOG", ROOT_DIR / "data" / "tec_catalog.sqlite3"))
 INVENTORY_MAX_SECONDS = float(os.getenv("DEEPRESEARCH_INVENTORY_MAX_SECONDS", "900"))
 INVENTORY_MAX_USD = float(os.getenv("DEEPRESEARCH_INVENTORY_MAX_USD", "0.25"))

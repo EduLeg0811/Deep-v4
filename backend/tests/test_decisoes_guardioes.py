@@ -1,11 +1,11 @@
 """Guardiões das regras de `docs/DECISOES.md` que não tinham teste: cada teste diz a regra que guarda.
 
 Sem rede: os padrões leem `config`, o Orquestrador e as Relações Interdisciplinares rodam com a IA simulada, e o BOT
-conversa sobre uma pesquisa gravada num diretório temporário.
+conversa num diretório temporário.
 """
 from __future__ import annotations
 
-import hashlib
+import ast
 import json
 import os
 import subprocess
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app import config, interdisciplinar, interpret, main, mainserver as ms, orchestrator, pipeline
+from app import config, interdisciplinar, interpret, main, mainserver as ms, orchestrator
 from app.config import DEFAULTS
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -97,38 +97,20 @@ def test_regras_8_e_16_o_que_o_diretor_manda_alem_das_lentes_e_ignorado(monkeypa
 
 # -- regra 22: o BOT só lê as pesquisas anexadas -------------------------------------------------------------------
 
-def _hashes(root: Path) -> dict[str, str]:
-    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob("*") if p.is_file()}
-
-
-def test_regra_22_o_bot_nao_altera_a_pesquisa_anexada(tmp_path, monkeypatch):
-    reports = tmp_path / "reports"
-    monkeypatch.setattr(pipeline, "REPORTS_DIR", reports)
+def test_regra_22_o_bot_so_conversa_no_modo_aberto(tmp_path, monkeypatch):
+    # nenhum módulo do BOT lê pesquisa salva
+    proibidos = {"pipeline", "load_saved", "read_snapshot", "REPORTS_DIR"}
+    for path in (BACKEND / "app" / "bot").glob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        nomes = {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+        nomes |= {a.name for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+        nomes |= {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+        nomes |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+        assert not proibidos & nomes, f"{path.name}: {sorted(proibidos & nomes)}"
+    # a rota ignora a pesquisa anexada: a conversa nasce aberta
     monkeypatch.setattr(config, "BOT_CHATS_DIR", tmp_path / "chats")
-    rid = "20261207-090000-aaaaaa"
-    item = {"id": "T1", "source": "EC", "indexId": "ec", "row": 10, "title": "Recin",
-            "text": "A recin é a reciclagem intraconsciencial promovida pela vontade."}
-    (reports / rid).mkdir(parents=True)
-    (reports / rid / "result.json").write_text(json.dumps({
-        "id": rid, "term": "Recin", "query": "Recin", "status": "done", "createdAt": "2026-12-07T09:00:00",
-        "settings": {"sources": ["ec_wv"]},
-        "result": {"schema": 4, "canon": {"items": [item]}, "citations": [item],
-                   "blocos": {"Recin": {"definologia": {"nome": "Definologia", "itens": [
-                       {"titulo": "Definição", "texto": "a recin é a reciclagem [T1].", "sustentacao": "conferida"}]}}},
-                   "sinteses": {"Recin": {"sintese": {"texto": "Recin é reciclagem [T1]."}}}},
-    }, ensure_ascii=False), encoding="utf-8")
-    antes = _hashes(reports)
-    assert antes
-    monkeypatch.setattr(ms, "embed", lambda _t: (_ for _ in ()).throw(RuntimeError("offline")))
-    monkeypatch.setattr(ms, "decide", lambda _p, qs: [
-        {"name": q["name"], "probabilities": [{"value": "integral", "probability": 1}]} for q in qs])
-    monkeypatch.setattr(ms, "llm", lambda system, user, **kw: "A recin é a reciclagem intraconsciencial [T1].")
-
     client = TestClient(main.app)
-    chat = client.post("/api/bot/sessions", json={"researchIds": [rid]})
+    chat = client.post("/api/bot/sessions", json={"mode": "research", "researchIds": ["20261207-090000-aaaaaa"]})
     assert chat.status_code == 200
-    chat_id = chat.json()["session"]["id"]
-    turn = client.post(f"/api/bot/sessions/{chat_id}/messages", json={"question": "O que é a recin?", "stream": False})
-    assert turn.status_code == 200 and "[T1]" in turn.json()["message"]["content"]
-    assert client.delete(f"/api/bot/sessions/{chat_id}").status_code == 200
-    assert _hashes(reports) == antes
+    session = chat.json()["session"]
+    assert session["mode"] == "open" and "researchIds" not in session

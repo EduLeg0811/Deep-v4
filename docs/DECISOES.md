@@ -50,7 +50,7 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
 7. **Uma porta só.** Toda leitura do corpus pelo cliente do MainServer passa por `backend/app/corpus_gate.py`, que só
    expõe a cada categoria as leituras que ela permite. A exceção é o cliente de contagens do Thesaurus local
    (`thesaurus.service._corpus`): leitura da língua, com a lista dos módulos que o usam no mesmo guardião. O Mini-Funil
-   do BOT usa a porta de conteúdo, que tem as leituras de que ele precisa; o que o separa da pesquisa é a regra 22.
+   do BOT usa a porta de conteúdo, que tem as leituras de que ele precisa; o que o separa da pesquisa são as regras 20 e 22.
    Um módulo novo que lê o corpus é decisão do dono.
    *Por quê:* a regra 6 só vale se a categoria estiver na chamada, e não num comentário.
    *Guardião:* `test_arquitetura_bases.py`.
@@ -143,14 +143,17 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
 20. **Ferramenta à parte, de consulta livre.** A base que o Mini-Funil monta é a *base da conversa*, não uma
     canônica, e as respostas não são citáveis como a pesquisa.
     *Por quê:* evita uma terceira «canônica» concorrendo com a da pesquisa.
-    *Guardião:* `test_bot_phase1.py`, `test_bot_phase2.py`, `test_bot_ontology.py` (o comportamento do BOT).
-21. **Ligado no padrão** (`DEEPRESEARCH_BOT_ENABLED=0` desliga as rotas, a Ontologia Viva e a tela). Ele só gasta
-    IA quando se conversa com ele; a Ontologia Viva grava num SQLite local, sem IA (decisão do dono, 12/12/2026).
+    *Guardião:* `test_bot_phase1.py`, `test_bot_phase2.py` (o comportamento do BOT).
+21. **Ligado no padrão** (`DEEPRESEARCH_BOT_ENABLED=0` desliga as rotas e a tela). Ele só gasta IA quando se
+    conversa com ele (decisão do dono, 12/12/2026).
     *Guardião:* `test_decisoes_guardioes.py` (sem a variável, as rotas existem; com 0, não).
-22. **Sobre pesquisas anexadas, só leitura.** O BOT não cria trecho, [T#], base temática nem item de bloco da
-    pesquisa. Numa Busca Corpus anexada, que não tem base canônica, a base da conversa são os trechos da busca (a
-    léxica e a semântica na fusão da aba «Híbrida»), numerados só na conversa.
-    *Guardião:* `test_decisoes_guardioes.py` (uma conversa sobre a pesquisa anexada não altera nenhum arquivo dela).
+22. **Só o modo aberto.** O BOT responde com o que o Mini-Funil acha no corpus a cada pergunta e não lê pesquisa
+    salva: não há pesquisa nem Busca Corpus anexada, nem memória das pesquisas concluídas (a Ontologia Viva saiu).
+    As conversas antigas sobre pesquisas anexadas ficam em `data/chats/`, fora da lista (decisão do dono, 13/12/2026).
+    *Por quê:* um caminho só no turno; a memória só achava o termo idêntico, nunca lia as relações que gravava e
+    trazia trechos que o Mini-Funil já acha; e o BOT deixa de depender do ciclo das pesquisas.
+    *Guardião:* `test_decisoes_guardioes.py` (nenhum módulo de `app/bot/` lê pesquisa salva; a rota ignora a
+    pesquisa anexada e a conversa nasce aberta).
 
 ## 0007 · Catálogo TEC
 

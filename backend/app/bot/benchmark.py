@@ -214,11 +214,10 @@ class BenchmarkRunner:
 
                     temp_cid = new_chat_id()
                     try:
-                        # Cria sessão efêmera para rodar o pipeline completo do BOT Ontológico e apaga depois
+                        # Cria sessão efêmera para rodar o turno completo do BOT e apaga depois
                         st_store.save(temp_cid, {
                             "title": f"[Benchmark] {q[:60]}",
                             "mode": "open",
-                            "researchIds": [],
                             "sources": works,
                             "terms": [],
                             "style": st_style,

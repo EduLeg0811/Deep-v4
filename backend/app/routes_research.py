@@ -16,7 +16,7 @@ from pydantic import AfterValidator, BaseModel, Field, create_model
 from . import mainserver as ms, mainserver_cache as ms_cache
 from . import pipeline, schema, speller
 from .casing import normalize_term
-from .config import (AI_ROLES, BOT_ENABLED, TEC_ENABLED, DEFAULTS, PAPEIS, TABS_PADRAO, MAX_QUERY_LENGTH,
+from .config import (AI_ROLES, TEC_ENABLED, DEFAULTS, PAPEIS, TABS_PADRAO, MAX_QUERY_LENGTH,
                      MODELS, REPORTS_DIR, effort_ok, role_model)
 from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
 from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
@@ -368,13 +368,6 @@ def prompts_get(job_id: JobId, step: str, part: str = "") -> dict[str, Any]:
 def clear_history() -> dict[str, Any]:
     """Apaga todas as pesquisas salvas (as em andamento ficam)."""
     out = pipeline.delete_all_saved()
-    if BOT_ENABLED and out.get("deleted"):
-        try:
-            from .bot import ontology
-
-            ontology.clear_all()
-        except Exception:  # noqa: BLE001
-            log.warning("Ontologia Viva: falha ao limpar após apagar histórico", exc_info=True)
     if TEC_ENABLED and out.get("deleted"):
         try:
             from .tec import clear_all as _clear_tec
@@ -393,13 +386,6 @@ def delete(job_id: JobId) -> dict[str, Any]:
         return {"ok": True, "cancelled": True}
     with _lock(job_id):
         ok = pipeline.delete_saved(job_id)
-    if ok and BOT_ENABLED:
-        try:
-            from .bot import ontology
-
-            ontology.remove_research(job_id)
-        except Exception:  # noqa: BLE001
-            log.warning("Ontologia Viva: falha ao remover %s", job_id, exc_info=True)
     if ok and TEC_ENABLED:
         try:
             from .tec import remove_research as _remove_tec
@@ -512,13 +498,6 @@ def blocos_gerar(job_id: JobId, payload: BlocosRequest) -> dict[str, Any]:
             save_revision(job_id, data, expected=revision)
             if res.get("docx"):
                 (REPORTS_DIR / job_id / DOCX_STALE).touch()
-    if BOT_ENABLED:
-        from .bot.ontology import ingest_after_done as ingest_ontology
-
-        try:
-            ingest_ontology(job_id)
-        except Exception:  # noqa: BLE001
-            log.warning("Ontologia Viva: falha ao reindexar após gerar blocos em %s", job_id, exc_info=True)
     if TEC_ENABLED:
         from .tec import ingest_after_done as ingest_tec
 
