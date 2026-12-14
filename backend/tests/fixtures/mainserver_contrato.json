@@ -7,7 +7,8 @@
   "«@DECISIONS_MODEL» no pedido vira config.DECISIONS_MODEL (nome de modelo só no config).",
   "Offline, tests/test_mainserver_contrato.py confere que todo endpoint chamado pelo app está aqui; com o MainServer no ar, confere cada campo.",
   "Ao passar a ler um campo novo do MainServer, acrescente-o aqui.",
-  "«@VETOR» no pedido: o vetor de um parágrafo (lo/20049, de /api/semantic/vectors), para a busca semântica não depender da OpenAI."
+  "«@VETOR» no pedido: o vetor de um parágrafo (lo/20049, de /api/semantic/vectors), para a busca semântica não depender da OpenAI.",
+  "«semantico»: true pede um índice semântico no MainServer; com o inventário vazio, a gravação e a conferência ao vivo pulam a rota e a resposta gravada antes fica."
  ],
  "endpoints": {
   "GET /api/health": {
@@ -19,7 +20,8 @@
    "campos": [
     "indexes[].id",
     "indexes[].label"
-   ]
+   ],
+   "semantico": true
   },
   "GET /api/lexical/sources": {
    "pedido": {},
@@ -28,7 +30,10 @@
     "sources[].label",
     "sources[].indexId",
     "sources[].fileStem",
-    "sources[].recordCount"
+    "sources[].recordCount",
+    "corpusFingerprint",
+    "documents[].index_id",
+    "documents[].metadata"
    ]
   },
   "GET /api/cons/termo_contexto": {
@@ -53,7 +58,7 @@
    "pedido": {
     "term": "Proéxis",
     "sourceIds": [
-     "lo"
+     "lo-tab"
     ],
     "ordering": "bm25",
     "pageSize": 2
@@ -68,12 +73,13 @@
     "results[].page",
     "results[].text",
     "results[].score",
-    "results[].metadata"
+    "results[].metadata",
+    "corpusFingerprint"
    ]
   },
   "POST /api/lexical/search": {
    "pedido": {
-    "book": "lo",
+    "book": "lo-tab",
     "term": "proéxis",
     "limit": 2
    },
@@ -82,12 +88,13 @@
     "results[].row",
     "results[].title",
     "results[].text",
-    "results[].data"
+    "results[].data",
+    "results[].data.id"
    ]
   },
   "GET /api/lexical/paragraphs": {
    "pedido": {
-    "sourceIds": "lo",
+    "sourceIds": "lo-tab",
     "afterId": 0,
     "limit": 2
    },
@@ -97,7 +104,8 @@
     "results[].sourceId",
     "results[].paragraph",
     "results[].title",
-    "results[].text"
+    "results[].text",
+    "results[].recordId"
    ]
   },
   "POST /api/lexical/verbetes/search": {
@@ -125,6 +133,9 @@
    "pedido": {
     "forms": [
      "proéxis"
+    ],
+    "sourceIds": [
+     "lo-tab"
     ]
    },
    "campos": [
@@ -155,7 +166,8 @@
     "groups[].matches[].metadata",
     "groups[].matches[].score",
     "groups[].matches[].semantic_score"
-   ]
+   ],
+   "semantico": true
   },
   "POST /api/semantic/vectors": {
    "pedido": {
@@ -169,7 +181,8 @@
    },
    "campos": [
     "items[].vector"
-   ]
+   ],
+   "semantico": true
   },
   "POST /api/semantic/embed": {
    "pedido": {

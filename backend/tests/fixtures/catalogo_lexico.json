@@ -1,0 +1,792 @@
+{
+ "sources": [
+  {
+   "id": "tea",
+   "label": "200 TeÃ¡ticas da Conscienciologia",
+   "indexId": "tea",
+   "recordCount": 3104
+  },
+  {
+   "id": "book-700-exp",
+   "label": "700 Experimentos da Conscienciologia",
+   "indexId": "book-700-exp",
+   "recordCount": 14184
+  },
+  {
+   "id": "mini-arlindo",
+   "label": "AnotaÃ§Ãµes de MinitertÃºlias â€” Arlindo",
+   "indexId": "mini-arlindo",
+   "recordCount": 11863
+  },
+  {
+   "id": "mini-edu",
+   "label": "AnotaÃ§Ãµes de MinitertÃºlias â€” EDU",
+   "indexId": "mini-edu",
+   "recordCount": 3622
+  },
+  {
+   "id": "anotacoes-verbetes-edu",
+   "label": "AnotaÃ§Ãµes de verbetes â€” EDU",
+   "indexId": "anotacoes-verbetes-edu",
+   "recordCount": 822
+  },
+  {
+   "id": "blog-tertulias",
+   "label": "Blog TertÃºlias",
+   "indexId": "blog-tertulias",
+   "recordCount": 24256
+  },
+  {
+   "id": "ccg",
+   "label": "Conscienciograma",
+   "indexId": "ccg",
+   "recordCount": 2373
+  },
+  {
+   "id": "curso-evoluciologos",
+   "label": "Curso EvoluciÃ³logos",
+   "indexId": "curso-evoluciologos",
+   "recordCount": 156
+  },
+  {
+   "id": "circulo-mentalsomatico",
+   "label": "CÃ­rculo MentalsomÃ¡tico",
+   "indexId": "circulo-mentalsomatico",
+   "recordCount": 662
+  },
+  {
+   "id": "dac",
+   "label": "DicionÃ¡rio de Argumentos da Conscienciologia",
+   "indexId": "dac",
+   "recordCount": 12067
+  },
+  {
+   "id": "dicionario-de-neologismos",
+   "label": "DicionÃ¡rio de Neologismos da Conscienciologia",
+   "indexId": "dicionario-de-neologismos",
+   "recordCount": 1977
+  },
+  {
+   "id": "ecwv",
+   "label": "EnciclopÃ©dia da Conscienciologia",
+   "indexId": "ecwv",
+   "recordCount": 79064
+  },
+  {
+   "id": "entrevistas-zefiro",
+   "label": "Entrevistas com Waldo Vieira sobre ZÃ©firo",
+   "indexId": "entrevistas-zefiro",
+   "recordCount": 920
+  },
+  {
+   "id": "glossary-en",
+   "label": "GlossÃ¡rio da Conscienciologia â€” inglÃªs",
+   "indexId": "glossary-en",
+   "recordCount": 599
+  },
+  {
+   "id": "glossary-pt",
+   "label": "GlossÃ¡rio da Conscienciologia â€” portuguÃªs",
+   "indexId": "glossary-pt",
+   "recordCount": 599
+  },
+  {
+   "id": "hsp",
+   "label": "Homo sapiens pacificus",
+   "indexId": "hsp",
+   "recordCount": 20925
+  },
+  {
+   "id": "hsr",
+   "label": "Homo sapiens reurbanisatus",
+   "indexId": "hsr",
+   "recordCount": 23952
+  },
+  {
+   "id": "pillars",
+   "label": "LISTAGEM DOS PILARES",
+   "indexId": "pillars",
+   "recordCount": 312
+  },
+  {
+   "id": "listas-conscienciologia",
+   "label": "Listas Conscienciologia",
+   "indexId": "listas-conscienciologia",
+   "recordCount": 295
+  },
+  {
+   "id": "lo-intro",
+   "label": "LÃ©xico de Ortopensatas",
+   "indexId": "lo-intro",
+   "recordCount": 817
+  },
+  {
+   "id": "lo-tab",
+   "label": "LÃ©xico de Ortopensatas",
+   "indexId": "lo-tab",
+   "recordCount": 25185
+  },
+  {
+   "id": "dupla",
+   "label": "Manual da Dupla Evolutiva",
+   "indexId": "dupla",
+   "recordCount": 1523
+  },
+  {
+   "id": "prox",
+   "label": "Manual da ProÃ©xis",
+   "indexId": "prox",
+   "recordCount": 1288
+  },
+  {
+   "id": "tnp",
+   "label": "Manual da Tenepes",
+   "indexId": "tnp",
+   "recordCount": 744
+  },
+  {
+   "id": "mr",
+   "label": "Manual de RedaÃ§Ã£o",
+   "indexId": "mr",
+   "recordCount": 2333
+  },
+  {
+   "id": "mmt",
+   "label": "Manual dos Megapensenes Trivocabulares",
+   "indexId": "mmt",
+   "recordCount": 2844
+  },
+  {
+   "id": "mmt-minidicionario",
+   "label": "MinidicionÃ¡rio de Megapensenes Trivocabulares",
+   "indexId": "mmt-minidicionario",
+   "recordCount": 4672
+  },
+  {
+   "id": "ne",
+   "label": "Nossa EvoluÃ§Ã£o",
+   "indexId": "ne",
+   "recordCount": 1203
+  },
+  {
+   "id": "oque",
+   "label": "O que Ã© a Conscienciologia",
+   "indexId": "oque",
+   "recordCount": 2076
+  },
+  {
+   "id": "paraelencologia",
+   "label": "Paraelencologia",
+   "indexId": "paraelencologia",
+   "recordCount": 308
+  },
+  {
+   "id": "proj1986",
+   "label": "Projeciologia",
+   "indexId": "proj1986",
+   "recordCount": 8665
+  },
+  {
+   "id": "projeciologia",
+   "label": "Projeciologia",
+   "indexId": "projeciologia",
+   "recordCount": 18805
+  },
+  {
+   "id": "pc",
+   "label": "ProjeÃ§Ãµes da ConsciÃªncia",
+   "indexId": "pc",
+   "recordCount": 1317
+  },
+  {
+   "id": "pc1981",
+   "label": "ProjeÃ§Ãµes da ConsciÃªncia",
+   "indexId": "pc1981",
+   "recordCount": 1390
+  },
+  {
+   "id": "quest",
+   "label": "QuestÃµes da MinitertÃºlia",
+   "indexId": "quest",
+   "recordCount": 3790
+  },
+  {
+   "id": "quest-tab-ord",
+   "label": "QuestÃµes da MinitertÃºlia â€” tabela ordenada",
+   "indexId": "quest-tab-ord",
+   "recordCount": 3800
+  },
+  {
+   "id": "tc",
+   "label": "Temas da Conscienciologia",
+   "indexId": "tc",
+   "recordCount": 2227
+  },
+  {
+   "id": "transcricoes-tertulias",
+   "label": "TranscriÃ§Ãµes de TertÃºlias",
+   "indexId": "transcricoes-tertulias",
+   "recordCount": 395
+  },
+  {
+   "id": "zf",
+   "label": "ZÃ©firo",
+   "indexId": "zf",
+   "recordCount": 1267
+  }
+ ],
+ "documents": [
+  {
+   "index_id": "anotacoes-verbetes-edu",
+   "metadata": {
+    "id": "anotacoes-verbetes-edu",
+    "record_model": "entry_notes",
+    "title": "AnotaÃ§Ãµes de verbetes â€” EDU"
+   }
+  },
+  {
+   "index_id": "blog-tertulias",
+   "metadata": {
+    "id": "blog-tertulias",
+    "record_model": "session_notes",
+    "title": "Blog TertÃºlias"
+   }
+  },
+  {
+   "index_id": "book-700-exp",
+   "metadata": {
+    "id": "book-700-exp",
+    "record_model": "book",
+    "title": "700 Experimentos da Conscienciologia",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "3Âª ediÃ§Ã£o revista e ampliada, 2013 (PDF de referÃªncia)",
+    "year": 2013
+   }
+  },
+  {
+   "index_id": "ccg",
+   "metadata": {
+    "id": "ccg",
+    "record_model": "book",
+    "title": "Conscienciograma",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "1Âª ediÃ§Ã£o, 1996",
+    "year": 1996
+   }
+  },
+  {
+   "index_id": "circulo-mentalsomatico",
+   "metadata": {
+    "id": "circulo-mentalsomatico",
+    "record_model": "session_notes",
+    "title": "CÃ­rculo MentalsomÃ¡tico"
+   }
+  },
+  {
+   "index_id": "curso-evoluciologos",
+   "metadata": {
+    "id": "curso-evoluciologos",
+    "record_model": "course_transcript",
+    "title": "Curso EvoluciÃ³logos",
+    "credits": [
+     {
+      "role": "speaker",
+      "name": "Waldo Vieira"
+     },
+     {
+      "role": "transcriber",
+      "name": "Eduardo Azevedo"
+     }
+    ]
+   }
+  },
+  {
+   "index_id": "dac",
+   "metadata": {
+    "id": "dac",
+    "record_model": "book",
+    "title": "DicionÃ¡rio de Argumentos da Conscienciologia",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "1Âª ediÃ§Ã£o, 2014",
+    "year": 2014
+   }
+  },
+  {
+   "index_id": "dicionario-de-neologismos",
+   "metadata": {
+    "id": "dicionario-de-neologismos",
+    "record_model": "dictionary",
+    "title": "DicionÃ¡rio de Neologismos da Conscienciologia",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     },
+     {
+      "role": "organizer",
+      "name": "Lourdes Pinheiro"
+     }
+    ],
+    "edition": 1,
+    "year": 2014
+   }
+  },
+  {
+   "index_id": "dupla",
+   "metadata": {
+    "id": "dupla",
+    "record_model": "book",
+    "title": "Manual da Dupla Evolutiva",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "PDF de referÃªncia: 3Âª ediÃ§Ã£o, 2012.",
+    "year": 2012
+   }
+  },
+  {
+   "index_id": "ecwv",
+   "metadata": {
+    "id": "ecwv",
+    "record_model": "structured_book",
+    "title": "EnciclopÃ©dia da Conscienciologia",
+    "credits": [
+     {
+      "role": "editor",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "10Âª ediÃ§Ã£o, 2023, compilaÃ§Ã£o selecionada",
+    "year": 2023
+   }
+  },
+  {
+   "index_id": "entrevistas-zefiro",
+   "metadata": {
+    "id": "entrevistas-zefiro",
+    "record_model": "interviews",
+    "title": "Entrevistas com Waldo Vieira sobre ZÃ©firo"
+   }
+  },
+  {
+   "index_id": "glossary-en",
+   "metadata": {
+    "id": "glossary-en",
+    "record_model": "glossary",
+    "title": "GlossÃ¡rio da Conscienciologia â€” inglÃªs"
+   }
+  },
+  {
+   "index_id": "glossary-pt",
+   "metadata": {
+    "id": "glossary-pt",
+    "record_model": "glossary",
+    "title": "GlossÃ¡rio da Conscienciologia â€” portuguÃªs"
+   }
+  },
+  {
+   "index_id": "hsp",
+   "metadata": {
+    "id": "hsp",
+    "record_model": "book",
+    "title": "Homo sapiens pacificus",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "2007 (ediÃ§Ã£o do PDF de referÃªncia)",
+    "year": 2007
+   }
+  },
+  {
+   "index_id": "hsr",
+   "metadata": {
+    "id": "hsr",
+    "record_model": "book",
+    "title": "Homo sapiens reurbanisatus",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "4Âª ediÃ§Ã£o revista e ampliada, 2005 (folha de rosto do PDF)",
+    "year": 2005
+   }
+  },
+  {
+   "index_id": "listas-conscienciologia",
+   "metadata": {
+    "id": "listas-conscienciologia",
+    "record_model": "list_collection",
+    "title": "Listas Conscienciologia"
+   }
+  },
+  {
+   "index_id": "lo-intro",
+   "metadata": {
+    "id": "lo-intro",
+    "record_model": "book",
+    "title": "LÃ©xico de Ortopensatas",
+    "work_id": "lexico-de-ortopensatas",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "2Âª ediÃ§Ã£o revisada e aumentada, 2019",
+    "part": "INTRO",
+    "year": 2019
+   }
+  },
+  {
+   "index_id": "lo-tab",
+   "metadata": {
+    "id": "lo-tab",
+    "record_model": "book",
+    "title": "LÃ©xico de Ortopensatas",
+    "work_id": "lexico-de-ortopensatas",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "2Âª ediÃ§Ã£o revisada e aumentada, 2019",
+    "part": "TAB",
+    "year": 2019
+   }
+  },
+  {
+   "index_id": "mini-arlindo",
+   "metadata": {
+    "id": "mini-arlindo",
+    "record_model": "session_notes",
+    "title": "AnotaÃ§Ãµes de MinitertÃºlias â€” Arlindo"
+   }
+  },
+  {
+   "index_id": "mini-edu",
+   "metadata": {
+    "id": "mini-edu",
+    "record_model": "session_notes",
+    "title": "AnotaÃ§Ãµes de MinitertÃºlias â€” EDU"
+   }
+  },
+  {
+   "index_id": "mmt",
+   "metadata": {
+    "id": "mmt",
+    "record_model": "book",
+    "title": "Manual dos Megapensenes Trivocabulares",
+    "work_id": "manual-dos-megapensenes-trivocabulares",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "1Âª ediÃ§Ã£o, 2009",
+    "year": 2009
+   }
+  },
+  {
+   "index_id": "mmt-minidicionario",
+   "metadata": {
+    "id": "mmt-minidicionario",
+    "record_model": "phrase_collection",
+    "title": "MinidicionÃ¡rio de Megapensenes Trivocabulares",
+    "work_id": "manual-dos-megapensenes-trivocabulares",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "1Âª ediÃ§Ã£o, 2009",
+    "year": 2009
+   }
+  },
+  {
+   "index_id": "mr",
+   "metadata": {
+    "id": "mr",
+    "record_model": "book",
+    "title": "Manual de RedaÃ§Ã£o",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "2Âª ediÃ§Ã£o revisada, 2002",
+    "year": 2002
+   }
+  },
+  {
+   "index_id": "ne",
+   "metadata": {
+    "id": "ne",
+    "record_model": "book",
+    "title": "Nossa EvoluÃ§Ã£o",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "3Âª ediÃ§Ã£o, 2010",
+    "year": 2010
+   }
+  },
+  {
+   "index_id": "omnia-waldo-vieira",
+   "metadata": {
+    "id": "omnia-waldo-vieira",
+    "record_model": "bibliographic_catalog",
+    "title": "Omnia Waldo Vieira"
+   }
+  },
+  {
+   "index_id": "oque",
+   "metadata": {
+    "id": "oque",
+    "record_model": "book",
+    "title": "O que Ã© a Conscienciologia",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "4Âª ediÃ§Ã£o eletrÃ´nica, 2012",
+    "year": 2012
+   }
+  },
+  {
+   "index_id": "paraelencologia",
+   "metadata": {
+    "id": "paraelencologia",
+    "record_model": "account_collection",
+    "title": "Paraelencologia"
+   }
+  },
+  {
+   "index_id": "pc",
+   "metadata": {
+    "id": "pc",
+    "record_model": "book",
+    "title": "ProjeÃ§Ãµes da ConsciÃªncia",
+    "work_id": "projecoes-da-consciencia",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "PDF de referÃªncia: 9Âª ediÃ§Ã£o eletrÃ´nica, 2013",
+    "year": 2013
+   }
+  },
+  {
+   "index_id": "pc1981",
+   "metadata": {
+    "id": "pc1981",
+    "record_model": "book",
+    "title": "ProjeÃ§Ãµes da ConsciÃªncia",
+    "work_id": "projecoes-da-consciencia",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "1Âª ediÃ§Ã£o, 1981",
+    "year": 1981
+   }
+  },
+  {
+   "index_id": "pillars",
+   "metadata": {
+    "id": "pillars",
+    "record_model": "pillars",
+    "title": "LISTAGEM DOS PILARES",
+    "year": 2002,
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira & Equipe"
+     }
+    ]
+   }
+  },
+  {
+   "index_id": "proj1986",
+   "metadata": {
+    "id": "proj1986",
+    "record_model": "book",
+    "title": "Projeciologia",
+    "work_id": "projeciologia",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "1Âª ediÃ§Ã£o, 1986",
+    "year": 1986
+   }
+  },
+  {
+   "index_id": "projeciologia",
+   "metadata": {
+    "id": "projeciologia",
+    "record_model": "book",
+    "title": "Projeciologia",
+    "work_id": "projeciologia",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "10Âª ediÃ§Ã£o, 2008",
+    "year": 2008
+   }
+  },
+  {
+   "index_id": "prox",
+   "metadata": {
+    "id": "prox",
+    "record_model": "book",
+    "title": "Manual da ProÃ©xis",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "PDF de referÃªncia: 5Âª ediÃ§Ã£o, 2011. DOCX exportado conforme a compilaÃ§Ã£o fornecida.",
+    "year": 2011
+   }
+  },
+  {
+   "index_id": "quest",
+   "metadata": {
+    "id": "quest",
+    "record_model": "qa_sessions",
+    "title": "QuestÃµes da MinitertÃºlia"
+   }
+  },
+  {
+   "index_id": "quest-tab-ord",
+   "metadata": {
+    "id": "quest-tab-ord",
+    "record_model": "qa_collection",
+    "title": "QuestÃµes da MinitertÃºlia â€” tabela ordenada"
+   }
+  },
+  {
+   "index_id": "tc",
+   "metadata": {
+    "id": "tc",
+    "record_model": "book",
+    "title": "Temas da Conscienciologia",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "1Âª ediÃ§Ã£o, 1997",
+    "year": 1997
+   }
+  },
+  {
+   "index_id": "tea",
+   "metadata": {
+    "id": "tea",
+    "record_model": "book",
+    "title": "200 TeÃ¡ticas da Conscienciologia",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "1Âª ediÃ§Ã£o, 1997",
+    "year": 1997
+   }
+  },
+  {
+   "index_id": "tnp",
+   "metadata": {
+    "id": "tnp",
+    "record_model": "book",
+    "title": "Manual da Tenepes",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Waldo Vieira"
+     }
+    ],
+    "edition": "PDF de referÃªncia: 3Âª ediÃ§Ã£o, 2011.",
+    "year": 2011
+   }
+  },
+  {
+   "index_id": "transcricoes-tertulias",
+   "metadata": {
+    "id": "transcricoes-tertulias",
+    "record_model": "transcript_collection",
+    "title": "TranscriÃ§Ãµes de TertÃºlias"
+   }
+  },
+  {
+   "index_id": "verbetografos",
+   "metadata": {
+    "id": "verbetografos",
+    "record_model": "people_directory",
+    "title": "VerbetÃ³grafos"
+   }
+  },
+  {
+   "index_id": "zf",
+   "metadata": {
+    "id": "zf",
+    "record_model": "book",
+    "title": "ZÃ©firo",
+    "credits": [
+     {
+      "role": "author",
+      "name": "Mabel Teles"
+     }
+    ],
+    "edition": "2Âª ediÃ§Ã£o, 2019",
+    "year": 2019
+   }
+  }
+ ],
+ "corpusFingerprint": "a2029c348ddf953ce966f5a41318ad0de3b18ac092610d619b7b5245a8be755b"
+}

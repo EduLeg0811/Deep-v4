@@ -1,1 +1,1 @@
-{"endpoint": "POST /api/lexical/counts", "resposta": {"ok": true, "counts": {"proéxis": 1869}}}
+{"endpoint": "POST /api/lexical/counts", "resposta": {"ok": true, "counts": {"proéxis": 125}}}
