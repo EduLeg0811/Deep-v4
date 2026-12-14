@@ -134,3 +134,15 @@ def test_record_id_esperado_e_ausente_no_retorno_nao_abre(monkeypatch, revisao_n
     assert not out["available"] and out["reason"] == cc.OUTRO_REGISTRO
     _fake(monkeypatch, [{**p, "recordId": f"lo:tab:{p['paragraph']:04X}"} for p in PARAS])
     assert cc.context("lo-tab", 10, 1, revision="rev-a", record_id="lo:tab:000A")["available"]
+
+
+def test_falha_do_mainserver_na_leitura_deixa_o_entorno_indisponivel(monkeypatch):
+    import requests
+
+    cc._first.clear()
+
+    def fora(*_a, **_k):
+        raise requests.ConnectTimeout("tempo esgotado")
+    monkeypatch.setattr(corpus_gate.ms, "paragraphs", fora)
+    out = cc.context("lo-tab", 10, 1, revision=_atual())
+    assert not out["available"] and out["reason"] == cc.SEM_LEITURA

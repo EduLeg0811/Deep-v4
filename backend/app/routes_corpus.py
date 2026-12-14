@@ -147,7 +147,7 @@ def build_router() -> APIRouter:
         extra_rows = [int(x) for x in extra.split(",") if x.strip().isdigit()] if extra else None
         try:
             return cc.context(source, row, n, extra=extra_rows, revision=revision or None, record_id=recordId or None)
-        except ms.MainServerError as e:
+        except ms.SERVICE_ERRORS as e:
             raise HTTPException(502, str(e)) from e
 
     @router.get("/api/corpus/integridade")

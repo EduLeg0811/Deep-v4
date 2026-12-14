@@ -23,6 +23,7 @@ SEM_REVISAO = "trecho sem a revisão do corpus em que foi lido: a posição dele
 FORA_DO_CATALOGO = "fonte fora do corpus atual"
 OUTRO_REGISTRO = "o trecho nessa posição do corpus não é mais o citado"
 SEM_CONFIRMACAO = "a revisão atual do corpus não pôde ser conferida no MainServer"
+SEM_LEITURA = "o MainServer não respondeu à leitura do entorno"
 MUDOU_NA_LEITURA = "o corpus mudou de revisão durante a leitura do entorno"
 
 
@@ -94,7 +95,7 @@ def context(source: str, row: Any, n: int = CONTEXT_MAX, extra: list[int] | None
     sem `revision`, com ela diferente da revisão atual, sem como confirmar a atual, com troca de revisão durante a
     leitura, com `record_id` que o parágrafo da posição não traz exatamente, ou se o corpus não confirmar o número.
     A revisão atual é confirmada no MainServer (`confirm_within` segundos de tolerância; 0 consulta agora) antes da
-    leitura e de novo depois dela."""
+    leitura e de novo depois dela. Uma falha do MainServer na leitura também deixa o entorno indisponível."""
     pos = parse_row(row)
     if not source or not pos:
         return {"available": False, "reason": "sem posição no corpus"}
@@ -110,25 +111,28 @@ def context(source: str, row: Any, n: int = CONTEXT_MAX, extra: list[int] | None
         return {"available": False, "reason": OUTRA_REVISAO}
     num, span = pos
     n = max(0, min(CONTEXT_MAX, int(n)))
-    first = _first_id(source, current)
-    if first is None:
-        return {"available": False, "reason": "obra sem parágrafos"}
-    start = max(1, num - n)
-    rows = corpus_gate.apoio.paragraphs(source, first + start - 2, num - start + 1 + n)
-    by_p: dict[int, dict[str, Any]] = {}
-    cited_record: str | None = None
-    for r in rows:
-        if r.get("sourceId") not in (None, source):
-            continue
-        p = int(r.get("paragraph") or 0)
-        if p > 0:
-            by_p[p] = {"paragraph": p, "title": r.get("title") or "", "text": r.get("text") or "", "cited": p == num}
-            if p == num:
-                cited_record = str(r.get("recordId") or "") or None
-    need_extra = [int(x) for x in (extra or []) if isinstance(x, int) and x > 0 and x not in by_p and abs(x - num) <= 30]
-    if num in by_p and need_extra:
-        for p, r in fetch_paragraphs(source, need_extra, current).items():
-            by_p.setdefault(p, {"paragraph": p, "title": r.get("title") or "", "text": r.get("text") or "", "cited": p == num})
+    try:
+        first = _first_id(source, current)
+        if first is None:
+            return {"available": False, "reason": "obra sem parágrafos"}
+        start = max(1, num - n)
+        rows = corpus_gate.apoio.paragraphs(source, first + start - 2, num - start + 1 + n)
+        by_p: dict[int, dict[str, Any]] = {}
+        cited_record: str | None = None
+        for r in rows:
+            if r.get("sourceId") not in (None, source):
+                continue
+            p = int(r.get("paragraph") or 0)
+            if p > 0:
+                by_p[p] = {"paragraph": p, "title": r.get("title") or "", "text": r.get("text") or "", "cited": p == num}
+                if p == num:
+                    cited_record = str(r.get("recordId") or "") or None
+        need_extra = [int(x) for x in (extra or []) if isinstance(x, int) and x > 0 and x not in by_p and abs(x - num) <= 30]
+        if num in by_p and need_extra:
+            for p, r in fetch_paragraphs(source, need_extra, current).items():
+                by_p.setdefault(p, {"paragraph": p, "title": r.get("title") or "", "text": r.get("text") or "", "cited": p == num})
+    except ms.SERVICE_ERRORS:
+        return {"available": False, "reason": SEM_LEITURA}
     try:  # a leitura não diz a revisão: confere de novo depois dela
         after = ms.confirmed_fingerprint()
     except ms.SERVICE_ERRORS:

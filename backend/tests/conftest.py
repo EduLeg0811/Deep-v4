@@ -31,7 +31,7 @@ CATALOGO = Path(__file__).resolve().parent / "fixtures" / "catalogo_lexico.json"
 @pytest.fixture(autouse=True)
 def catalogo_oficial(request, monkeypatch):
     """O catálogo léxico gravado (as 39 fontes do corpus oficial, `documents[].metadata` e `corpusFingerprint`) e um
-    inventário semântico com um índice: a validação dos IDs não vai à rede. Os testes que usam o MainServer de
+    inventário semântico com um índice: a validação dos IDs não vai à rede, nem quando renova o catálogo. Os testes que usam o MainServer de
     verdade (`mainserver`) leem o catálogo dele. Um teste muda o inventário com `ms._sem_inventory`."""
     import json
     import time
@@ -48,6 +48,17 @@ def catalogo_oficial(request, monkeypatch):
     monkeypatch.setattr(ms, "CATALOG_TTL", 1e12)
     monkeypatch.setattr(ms, "_catalog", {"at": time.monotonic(), "data": data})
     monkeypatch.setattr(ms, "_sem_inventory", {"at": time.monotonic(), "indexes": [{"id": "teste"}]})
+    get_real = ms._session.get
+
+    class _Catalogo:  # a renovação do catálogo lê o gravado: nenhum teste offline sai à rede por ele
+        ok, status_code = True, 200
+
+        def json(self):
+            return raw
+
+    def get(url, *a, **k):
+        return _Catalogo() if str(url).endswith("/api/lexical/sources") else get_real(url, *a, **k)
+    monkeypatch.setattr(ms._session, "get", get)
     if "revisao_no_mainserver" not in request.fixturenames:  # a revisão confirmada é a do catálogo gravado
         monkeypatch.setattr(ms, "confirmed_fingerprint", lambda max_age=0.0: ms.corpus_fingerprint())
 

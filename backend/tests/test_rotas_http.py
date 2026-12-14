@@ -4,6 +4,7 @@ O serviço por trás de cada rota é simulado: o que se confere aqui é a rota (
 entrada inválida, 502 quando o MainServer falha, 404 quando falta a pesquisa), não o serviço, que tem testes próprios.
 """
 import pytest
+import requests
 from fastapi.testclient import TestClient
 
 from app import clusters, family, graph, main, mainserver as ms, pipeline
@@ -63,6 +64,12 @@ def test_contexto_do_corpus_mapeia_falha_do_mainserver(client, monkeypatch):
         raise ms.MainServerError("fora do ar")
 
     monkeypatch.setattr(corpus_context, "context", falha)
+    assert client.get("/api/corpus-context", params={"source": "ec", "row": "3"}).status_code == 502
+
+    def tempo(*_a, **_k):
+        raise requests.ConnectTimeout("tempo esgotado")
+
+    monkeypatch.setattr(corpus_context, "context", tempo)
     assert client.get("/api/corpus-context", params={"source": "ec", "row": "3"}).status_code == 502
     monkeypatch.setattr(corpus_context, "context", lambda s, r, n, extra=None, **_k: {"source": s, "extra": extra})
     got = client.get("/api/corpus-context", params={"source": "ec", "row": "3", "extra": "4,x,5"}).json()
