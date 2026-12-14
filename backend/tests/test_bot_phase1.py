@@ -78,6 +78,9 @@ def test_bot_sessao_turno_verifica_citacoes_e_sse(tmp_path: Path, monkeypatch):
 
     got = client.get(f"/api/bot/sessions/{chat_id}")
     assert got.status_code == 200 and len(got.json()["session"]["messages"]) == 4
+    # o acompanhamento não busca: refaz a resposta anterior com os trechos dela
+    acompanhamento = got.json()["session"]["messages"][3]
+    assert acompanhamento["route"] == "followup" and acompanhamento["retrievedIds"] == ["T1", "T2"]
     assert {c["id"] for c in got.json()["citations"]} == {"T1", "T2"}
 
     deleted = client.delete(f"/api/bot/sessions/{chat_id}")

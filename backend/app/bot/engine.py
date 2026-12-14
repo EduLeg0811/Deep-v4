@@ -375,8 +375,11 @@ def _run_turn(
     incoming = [item for item in mf["excerpts"] if in_scope(item, allowed)]
     live_citations, live_turn = _merge_live_citations(live_citations, by_id, incoming)
     if route == "followup":
-        # o acompanhamento não busca: reaproveita os últimos trechos da conversa
-        excerpts = [rec for rec in live_citations if in_scope(rec, allowed)][-12:]
+        # o acompanhamento não busca: refaz a resposta anterior com os trechos dela
+        last = next((m for m in reversed(prior_messages) if m.get("role") == "assistant" and m.get("retrievedIds")), {})
+        excerpts = [by_id[cid] for cid in last.get("retrievedIds") or [] if cid in by_id and in_scope(by_id[cid], allowed)]
+        if not excerpts:
+            excerpts = [rec for rec in live_citations if in_scope(rec, allowed)][-12:]
     else:
         excerpts = live_turn
         low_coverage = low_coverage and len(excerpts) < 3
@@ -386,7 +389,7 @@ def _run_turn(
     excerpts = list({rec["id"]: rec for rec in excerpts if excerpt_text(rec)}.values())
     presented = {rec["id"]: _presented_text(rec) for rec in excerpts}
 
-    system = build_system(active_style)
+    system = build_system(active_style, route)
     scoped_ids = {cid for cid, rec in by_id.items() if in_scope(rec, allowed)}
     prior = _history_block([m for m in prior_messages if m.get("role") == "user"
                             or (m.get("evidenceState") in ("respondida", "parcial")

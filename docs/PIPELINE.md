@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 13/12/2026, versão 1.7.054 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 13/12/2026, versão 1.7.055 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -303,7 +303,7 @@ Entraram depois da 1.7.000. O status de cada uma foi decidido pelo dono em 06/12
 
 | Frente | Onde | Ligada no padrão? | Status |
 | :-- | :-- | :-- | :-- |
-| Modo BOT (Mini-Funil, conversa) | `app/bot/`, frontend `components/bot/` | sim (`DEEPRESEARCH_BOT_ENABLED=0` desliga) | ferramenta à parte (ADR 0006), só no modo aberto (regra 22): a cada pergunta, o Mini-Funil busca no corpus e a base dela é a base da conversa; a resposta cita os trechos por [T#], conferidos, e o [T#] abre o trecho. O Mini-Funil lê a frase curta pela coesão da Porteira: a locução é um conceito só e a léxica busca as formas dela, sem as palavras soltas (regra 27). O acompanhamento («resuma», «em tabela») não busca: reaproveita os últimos trechos da conversa. Não lê pesquisa salva nem guarda memória delas |
+| Modo BOT (Mini-Funil, conversa) | `app/bot/`, frontend `components/bot/` | sim (`DEEPRESEARCH_BOT_ENABLED=0` desliga) | ferramenta à parte (ADR 0006), só no modo aberto (regra 22): a cada pergunta, o Mini-Funil busca no corpus e a base dela é a base da conversa; a resposta cita os trechos por [T#], conferidos, e o [T#] abre o trecho. O Mini-Funil lê a frase curta pela coesão da Porteira: a locução é um conceito só e a léxica busca as formas dela, sem as palavras soltas (regra 27). O acompanhamento («resuma», «em tabela») não busca: refaz a resposta anterior com os trechos dela. O prompt (`bot/prompts.py`) só aceita os [T#] da mensagem como fonte e ajusta a extensão à rota (simples, analítica, acompanhamento). Não lê pesquisa salva nem guarda memória delas |
 | Catálogo Global TEC (técnicas das pesquisas concluídas) | `app/tec/`, `components/tec/`, rotas `/api/tec` | não (`DEEPRESEARCH_TEC_ENABLED=1` liga) | produto à parte, opcional (ADR 0007) |
 | Taxonomia (grupos taxonômicos da canônica) | `taxonomia.py`, aba «Taxonomia» | não (aba opcional) | núcleo: substitui o bloco Taxologia (ADR 0008) |
 | Busca Corpus (consulta livre) | `routes_corpus.py`; o refinamento refaz a léxica e/ou a semântica por `ResearchRun.rebuscar`, com o cache dos Ajustes e o cancelamento; a semântica se refaz também quando a léxica muda ou o tipo troca entre híbrida e só semântica; na tela, os parâmetros do card só valem ao clicar «Refazer a Busca»; na busca híbrida, a aba «Híbrida» (aberta primeiro) junta a léxica e a semântica sem repetição, pela fusão por posição, em blocos retráteis por obra como os da Léxica, e a aba «Semântica» mostra o mesmo panorama e os mesmos blocos por obra (`frontend/src/lib/hybrid.ts`, RRF com k = 60), e pede à léxica os parágrafos que faltam (até 500); o caderno tem a seção «Base Híbrida», a mesma fusão sobre os trechos guardados (`hibrida.py`) | sim | aceita: quarto modo da ADR 0001 (emenda de 06/12) |
