@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import clusters
+from .. import clusters, fontes
 from ..textutil import plain
 
 MAX_EXCERPT_CHARS = 1_100
@@ -15,38 +15,45 @@ def excerpt_text(item: dict[str, Any]) -> str:
     return plain(clusters.item_text(item)).strip()[:limit]
 
 
+# O título editorial de cada fonte do catálogo oficial, para o texto do BOT. Os IDs antigos das conversas salvas
+# chegam aqui pela migração (`fontes.LEGADO`).
 SOURCE_DISPLAY_NAMES: dict[str, str] = {
-    "ec": "Enciclopédia da Conscienciologia",
-    "ec_wv": "Enciclopédia da Conscienciologia",
-    "ec_authors": "Enciclopédia da Conscienciologia",
-    "lo": "Léxico de Ortopensatas",
+    "ecwv": "Enciclopédia da Conscienciologia",
+    "lo-tab": "Léxico de Ortopensatas",
+    "lo-intro": "Léxico de Ortopensatas",
     "dac": "Dicionário de Argumentos da Conscienciologia",
-    "proj": "Projeciologia",
+    "projeciologia": "Projeciologia",
     "proj1986": "Projeciologia (1986)",
-    "700exp": "700 Experimentos da Conscienciologia",
-    "200teat": "200 Teáticas da Conscienciologia",
+    "book-700-exp": "700 Experimentos da Conscienciologia",
+    "tea": "200 Teáticas da Conscienciologia",
     "hsr": "Homo sapiens reurbanisatus",
     "hsp": "Homo sapiens pacificus",
     "tnp": "Manual da Tenepes",
-    "proexis": "Manual da Proéxis",
+    "prox": "Manual da Proéxis",
     "dupla": "Manual da Dupla Evolutiva",
-    "temas": "Temas da Conscienciologia",
+    "tc": "Temas da Conscienciologia",
     "ccg": "Conscienciograma",
-    "zefiro": "Zéfiro",
-    "mini_arlindo": "Minitertúlias",
+    "zf": "Zéfiro",
+    "mini-arlindo": "Minitertúlias",
     "quest": "Questões das Minitertúlias",
 }
+_SHORT_CODES = frozenset({"ec", "ecwv", "lo", "dac", "proj", "hsr", "hsp", "tnp", "ccg"})
+
+
+def _official(code: str) -> str:
+    code = code.strip()
+    return fontes.LEGADO.get(code, fontes.LEGADO.get(code.lower(), code.lower()))
 
 
 def pretty_source_name(source: Any = "", index_id: Any = "") -> str:
-    """Resolve códigos curtos de obra (ex.: `lo`, `dac`, `ec_wv`) para o título editorial legível."""
-    idx = str(index_id or "").strip().lower()
+    """Resolve códigos curtos de obra (ex.: `lo-tab`, `dac`, `ecwv`) para o título editorial legível."""
+    idx = _official(str(index_id or ""))
     raw = str(source or "").strip()
     if idx in SOURCE_DISPLAY_NAMES:
-        if not raw or raw.lower() in (idx, "ec", "lo", "dac", "proj", "hsr", "hsp", "tnp", "ccg"):
+        if not raw or raw.lower() in _SHORT_CODES or _official(raw) == idx:
             return SOURCE_DISPLAY_NAMES[idx]
-    if raw.lower() in SOURCE_DISPLAY_NAMES:
-        return SOURCE_DISPLAY_NAMES[raw.lower()]
+    if _official(raw) in SOURCE_DISPLAY_NAMES:
+        return SOURCE_DISPLAY_NAMES[_official(raw)]
     return raw or idx.upper()
 
 

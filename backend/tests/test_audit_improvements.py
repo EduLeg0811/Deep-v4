@@ -290,7 +290,9 @@ def test_graph_dossie_relations_direcao_e_ruido_locucao():
     assert graph_extract.is_noisy_locucao("paradireito significa", ["conceito"]) is False
 
 
-def test_mainserver_occurrences_nao_entra_em_loop_e_filtra_ec_wv(monkeypatch):
+def test_mainserver_occurrences_nao_entra_em_loop_e_recusa_o_id_antigo(monkeypatch):
+    import pytest
+
     from app import mainserver as ms
 
     calls = []
@@ -307,33 +309,20 @@ def test_mainserver_occurrences_nao_entra_em_loop_e_filtra_ec_wv(monkeypatch):
 
     def fake_post(url, json=None, timeout=None):
         calls.append((url, json))
-        if len(calls) <= 2:
-            # Simula resposta com 0 resultados mas nextCursor repetido (loop infinito antigo)
-            return FakeResp({"totalFound": 266, "results": [], "nextCursor": "same-cursor"})
-        return FakeResp({"totalFound": 2, "results": [
-            {"sourceId": "ec", "title": "A", "metadata": {"author": "Waldo Vieira"}},
-            {"sourceId": "ec", "title": "B", "metadata": {"author": "Outro Autor"}},
-        ], "nextCursor": ""})
+        # 0 resultados com o mesmo nextCursor (o laço infinito antigo)
+        return FakeResp({"totalFound": 266, "results": [], "nextCursor": "same-cursor"})
 
     monkeypatch.setattr(ms._session, "post", fake_post)
-    out = ms.occurrences("paradireito", "ec_wv", 5)
-    assert len(calls) == 1  # para imediatamente quando raw_rows vem vazio
-    assert out["results"] == []
+    out = ms.occurrences("paradireito", "ecwv", 5)
+    assert len(calls) == 1 and out["results"] == []  # para quando a página vem vazia
+    assert calls[0][1]["sourceIds"] == ["ecwv"]
 
     calls.clear()
-    # Agora força o 3º retorno direto:
-    def fake_post_ec(url, json=None, timeout=None):
-        calls.append((url, json))
-        return FakeResp({"totalFound": 2, "results": [
-            {"sourceId": "ec", "title": "A", "metadata": {"author": "Waldo Vieira"}},
-            {"sourceId": "ec", "title": "B", "metadata": {"author": "Outro Autor"}},
-        ], "nextCursor": ""})
+    for antigo in ("ec", "ec_wv"):  # o MainServer devolveria o total do corpus inteiro: nem chega a ele
+        with pytest.raises(ms.FonteInvalida):
+            ms.occurrences("paradireito", antigo, 5)
+    assert calls == []
 
-    monkeypatch.setattr(ms._session, "post", fake_post_ec)
-    out2 = ms.occurrences("paradireito", "ec_wv", 5)
-    assert calls[0][1]["sourceIds"] == ["ec"]
-    assert [r["title"] for r in out2["results"]] == ["A"]
-    assert out2["totalFound"] == 1
 
 
 def test_specialty_form_consistente_para_especialista_feminino_e_masculino(monkeypatch):
@@ -536,6 +525,9 @@ def test_thesaurus_builder_preserva_prefixados_cabecas_elisao_e_curtas(tmp_path,
     class FakeStats:
         base = "fake"
         total_docs = 5000
+        def fingerprint(self):
+            return "fp-teste"
+
 
         def vocab(self):
             return dict(vocab)

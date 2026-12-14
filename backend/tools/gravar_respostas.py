@@ -2,7 +2,8 @@
 tests/fixtures/mainserver_respostas/. Antes de gravar, confere se a resposta traz os campos que o app lê. O teste
 offline `test_mainserver_respostas.py` passa cada resposta gravada pela função do cliente que a lê.
 
-As rotas marcadas «pago» chamam a OpenAI e só são gravadas com DEEPRESEARCH_CONTRATO_PAGO=1.
+As rotas marcadas «pago» chamam a OpenAI e só são gravadas com DEEPRESEARCH_CONTRATO_PAGO=1. As marcadas «semantico»
+pedem um índice semântico: com o inventário do MainServer vazio, ficam de fora e a resposta gravada delas não muda.
 
 Uso (na pasta backend, com o MainServer no ar): python -m tools.gravar_respostas
 """
@@ -64,14 +65,32 @@ def aparada(dado: Any) -> Any:
     return dado
 
 
+VETOR_DE_EXEMPLO = {"sourceId": "lo", "row": 20049}  # o parágrafo do índice semântico gravado
+
+
+def tem_indice_semantico(sess: requests.Session) -> bool:
+    """Se o MainServer tem algum índice semântico no inventário."""
+    res = sess.get(config.MAINSERVER_URL + "/api/semantic/indexes", timeout=60)
+    res.raise_for_status()
+    return bool(res.json().get("indexes"))
+
+
+def vetor_de_exemplo(sess: requests.Session) -> str:
+    """O vetor de um parágrafo já no índice, para a busca semântica do contrato não chamar a OpenAI (o «@VETOR»)."""
+    res = sess.post(config.MAINSERVER_URL + "/api/semantic/vectors", timeout=60,
+                    json={"items": [VETOR_DE_EXEMPLO], "rowBase": "lexical"})
+    res.raise_for_status()
+    vetor = res.json()["items"][0].get("vector")
+    if not vetor:
+        raise RuntimeError(f"sem o vetor de {VETOR_DE_EXEMPLO} no índice semântico")
+    return vetor
+
+
 def pedido_resolvido(spec: dict[str, Any], sess: requests.Session) -> dict[str, Any]:
     """O pedido do contrato com «@DECISIONS_MODEL» e «@VETOR» trocados pelos valores reais."""
     pedido = json.loads(json.dumps(spec["pedido"]).replace('"@DECISIONS_MODEL"', json.dumps(config.DECISIONS_MODEL)))
     if pedido.get("vector") == "@VETOR":
-        res = sess.post(config.MAINSERVER_URL + "/api/semantic/vectors", timeout=60,
-                        json={"items": [{"sourceId": "lo", "row": 20049}], "rowBase": "lexical"})
-        res.raise_for_status()
-        pedido["vector"] = res.json()["items"][0]["vector"]
+        pedido["vector"] = vetor_de_exemplo(sess)
     return pedido
 
 
@@ -80,9 +99,13 @@ def gravar(pago: bool) -> int:
     RESPOSTAS.mkdir(exist_ok=True)
     sess = requests.Session()
     erros = 0
+    semantico = tem_indice_semantico(sess)
     for endpoint, spec in sorted(endpoints.items()):
         if spec.get("pago") and not pago:
             print(f"pulado (pago): {endpoint}")
+            continue
+        if spec.get("semantico") and not semantico:
+            print(f"pulado (sem índice semântico no MainServer; fica a resposta gravada): {endpoint}")
             continue
         metodo, caminho = endpoint.split(" ", 1)
         pedido = pedido_resolvido(spec, sess)

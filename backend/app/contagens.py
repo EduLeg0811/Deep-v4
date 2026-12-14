@@ -83,7 +83,11 @@ def counts_by_source(forms: list[str], sources: list[str]) -> dict[str, dict[str
 
 def form_total(form: str, sources: tuple[str, ...]) -> int:
     """Parágrafos com `form` nas obras `sources` (a medida do genérico dos Termos Associados)."""
-    key = f"{form}|{','.join(sources)}"
+    try:
+        corpus = ms.corpus_fingerprint() or ""
+    except ms.SERVICE_ERRORS:
+        corpus = ""
+    key = f"{corpus}|{form}|{','.join(sources)}"
     with _TOTALS_LOCK:
         if key in _TOTALS:
             return _TOTALS[key]

@@ -293,6 +293,8 @@ def advance(
     rev_info = corpus_integrity.revision_details(res)
     revision = rev_info["revision"]
     revision_label = rev_info["label"]
+    # a revisão em que os trechos foram lidos: o entorno da citação só abre nela
+    read_in = ((res.get("provenance") or {}).get("corpusFingerprint")) or revision
     resolved_sense = acepcao.resolved_sense(term, settings, main_term=data.get("term"), result=res)
     sense = resolved_sense or "acepção não informada"
     scope_sources = _sources(data)
@@ -420,7 +422,7 @@ def advance(
             known[key] = cid
             if loc[0] and loc[1]:
                 known_by_loc[loc] = cid
-            new_citations.append({**rec, "id": cid, "corpusRevision": revision, "excerptHash": rec["hash"],
+            new_citations.append({**rec, "id": cid, "corpusRevision": read_in, "excerptHash": rec["hash"],
                                   "researchId": data["id"]})
         for item in read[rec["id"]]:
             # Sem demonstração de equivalência, reúna somente repetições do mesmo enunciado literal.

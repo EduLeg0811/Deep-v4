@@ -24,7 +24,7 @@ from .compound import reading as compound_reading
 from .config import DEFAULTS, role_model
 from .handoff import Handoffs, MOSTRADOS, NUMERADA
 from .rerank import Warnings
-from .run_common import (EARLY_GRAPHS, REPORT_TYPICAL_MS, SEM_POOL_MAX, StepTrace, bank_entries, glossary_primary, log, one_encyclopedia,
+from .run_common import (EARLY_GRAPHS, REPORT_TYPICAL_MS, SEM_POOL_MAX, StepTrace, bank_entries, glossary_primary, log,
                          thesaurus_funnel_forms)
 from .run_concept import ConceptSteps
 from .run_context import ContextSteps
@@ -44,7 +44,7 @@ if TYPE_CHECKING:
     from .pipeline import Job
 
 # pipeline, main e os testes importam daqui também os auxiliares que ficaram em run_common
-__all__ = ["EARLY_GRAPHS", "ResearchRun", "StepTrace", "bank_entries", "glossary_primary", "one_encyclopedia",
+__all__ = ["EARLY_GRAPHS", "ResearchRun", "StepTrace", "bank_entries", "glossary_primary",
            "thesaurus_funnel_forms"]
 
 def _tamanhos(st: dict[str, Any], do_lex: bool, corpus_only: bool) -> Tamanhos:

@@ -69,17 +69,18 @@ def _nao_vazio(x: Any) -> bool:
 LEITURAS: dict[str, Callable[[_Sessao], Any]] = {
     "GET /api/health": lambda _s: ms.health()["ok"],
     "GET /api/semantic/indexes": lambda _s: ms.semantic_indexes(),
-    "GET /api/lexical/sources": lambda _s: ms.lexical_sources(),
+    "GET /api/lexical/sources": lambda _s: [c for c in [ms.lexical_catalog(refresh=True)]
+                                           if c["sources"] and c["documents"] and c["corpusFingerprint"]],
     "GET /api/cons/termo_contexto": lambda _s: ms.term_context("Proéxis").get("definitions"),
-    "POST /api/lexical/occurrences": lambda _s: ms.occurrences("Proéxis", "lo", 2)["results"],
-    "POST /api/lexical/search": lambda _s: ms.boolean_search("proéxis", "lo", 2)["results"],
-    "GET /api/lexical/paragraphs": lambda _s: ms.paragraphs("lo", 0, 2),
+    "POST /api/lexical/occurrences": lambda _s: ms.occurrences("Proéxis", "lo-tab", 2)["results"],
+    "POST /api/lexical/search": lambda _s: ms.boolean_search("proéxis", "lo-tab", 2)["results"],
+    "GET /api/lexical/paragraphs": lambda _s: ms.paragraphs("lo-tab", 0, 2),
     "POST /api/lexical/verbetes/search": lambda _s: ms.verbete_full(
         _gravada("POST /api/lexical/verbetes/search")["results"][0]["title"]),
     "GET /api/lexical/vocab": lambda s: _stats(s).vocab(),
-    "POST /api/lexical/counts": lambda s: _stats(s).scoped_counts(["proéxis"], ["lo"])["proéxis"],
+    "POST /api/lexical/counts": lambda s: _stats(s).scoped_counts(["proéxis"], ["lo-tab"])["proéxis"],
     "POST /api/semantic/overview": lambda _s: [m for g in ms.semantic_overview("Proéxis", 2, 0.3, use_rag=False,
-                                                                               source_ids=["lo"])["groups"]
+                                                                               source_ids=["lo-tab"])["groups"]
                                                for m in g["matches"]],
     "POST /api/semantic/vectors": lambda _s: ms.vectors([("lo", 20024)])[("lo", 20024)],
     "POST /api/semantic/embed": lambda _s: ms.embed(["proéxis"])[0],

@@ -35,6 +35,11 @@ export interface LexicalItem {
   /** Consulta com vários conceitos: a que conceito o trecho pertence. */
   part?: string;
   meta: Meta[];
+  /** O ID nativo do registro no corpus (`metadata.id`); sem ele, `row` só identifica o trecho na mesma revisão. */
+  recordId?: string;
+  /** Enciclopédia (Seleta): o verbete do bloco (`metadata.entry_id`) e a seção dele (`metadata.kind`). */
+  entryId?: string;
+  kind?: string;
   /** Léxica expandida: a forma que trouxe o parágrafo e de onde veio (thesaurus, sinonimo, semantic). */
   form?: string;
   via?: string;
@@ -191,7 +196,12 @@ export interface Citation {
   id: string;
   source: string;
   indexId?: string;
+  /** A revisão do corpus em que o trecho foi lido (`corpusFingerprint`): o entorno só abre na mesma revisão. */
   corpusRevision?: string | null;
+  /** O ID nativo do registro, quando o corpus o tem. */
+  recordId?: string;
+  /** A outra base que completou o texto do trecho (na Seleta, a Verbetoteca); a posição segue a do trecho. */
+  complemento?: string;
   excerptHash?: string;
   researchId?: string;
   /** Número do parágrafo na obra; nos livros, «402:0-398» (o parágrafo e o pedaço citado). */
@@ -237,6 +247,8 @@ export interface SuggestedEntry {
   by: string[];
   /** A forma do léxico que trouxe o verbete (o termo, uma forma do Thesaurus ou um sinônimo); sem ela, a semântica. */
   form?: string;
+  /** A base de onde vieram as seções além da Definologia (a Verbetoteca do MainServer), quando vieram. */
+  complemento?: string;
 }
 
 export interface SelectedThought {
@@ -954,6 +966,10 @@ export interface ResearchResultProvenance {
   mainServerVersion?: string | null;
   corpusRevision?: string | null;
   corpusRevisions?: string[];
+  /** A revisão do corpus lida (`corpusFingerprint` do catálogo léxico do MainServer). */
+  corpusFingerprint?: string | null;
+  /** Sem índice semântico no MainServer: a pesquisa rodou sem a recuperação semântica. */
+  semanticUnavailable?: boolean;
   catalogFingerprint?: string;
   sources?: ResearchResultProvenanceSources[];
   semanticIndexes?: ResearchResultProvenanceSemanticIndexes[];

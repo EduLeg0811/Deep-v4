@@ -381,6 +381,7 @@ def _validate_inline_equivalences(candidates: list[tuple[str, str, int, str]],
 # ---------------------------------------------------------------- construção
 def build(stats: CorpusStats, glossary: Iterable[dict[str, Any]], glossary_label: str = "",
           log=print, *, use_decisions: bool = False, decide_fn=None) -> dict[str, Any]:
+    corpus = stats.fingerprint()  # antes da leitura: o tesauro vale para a revisão em que foi lido
     vocab = stats.vocab()
     log(f"vocabulário: {len(vocab)} palavras, {stats.total_docs} parágrafos")
 
@@ -547,6 +548,7 @@ def build(stats: CorpusStats, glossary: Iterable[dict[str, Any]], glossary_label
         "meta": {
             "corpus_db": stats.base,
             "corpus_paragraphs": stats.total_docs,
+            "corpusFingerprint": corpus,
             "head_terms": len(terms),
             "acronyms": kept,
             "glossary": glossary_label,

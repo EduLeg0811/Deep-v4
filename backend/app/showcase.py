@@ -1,10 +1,12 @@
 """Vitrines: verbetes da Enciclopédia e pensatas do Léxico de Ortopensatas mais afins ao tema.
 
 Sem busca própria (1.4.179): as vitrines leem os encontrados da pesquisa — os parágrafos que o funil avaliou para
-cada conceito (a base ampla, léxica e semântica, com a nota da Decisions API) — e escolhem os da Enciclopédia (na
-divisão das obras escolhidas) e os do Léxico de Ortopensatas, na ordem da nota. Fica de fora o que está abaixo de
+cada conceito (a base ampla, léxica e semântica, com a nota da Decisions API) — e escolhem os da Enciclopédia (a
+Seleta, `ecwv`) e os do Léxico de Ortopensatas (`lo-tab`), na ordem da nota. Fica de fora o que está abaixo de
 `RATE_MIN`; sem nota (a API falhou), vale a ordem da busca. Sem a Enciclopédia ou o Léxico entre as obras, a vitrine
-correspondente fica vazia. Do verbete escolhido, o texto completo vem do MainServer pelo título.
+correspondente fica vazia. Os blocos da Seleta se agrupam por verbete (`entry_id`); a definição é o bloco da
+Definologia (`metadata.kind`). As demais seções do verbete vêm da Verbetoteca do MainServer, pelo título, e o item
+diz essa proveniência (`complemento`).
 """
 from __future__ import annotations
 
@@ -13,12 +15,12 @@ import re
 from typing import Any
 
 from . import corpus_gate, mainserver as ms
-from .encyclopedia import EC_INDEXES, in_division
+from .encyclopedia import EC, VERBETOTECA, entry_key, is_definologia
 from .textutil import norm
 
 log = logging.getLogger("deepresearch.showcase")
 
-EC, LO = "ec", "lo"
+LO = "lo-tab"
 RATE_MIN = 0.5  # nota mínima (0–1): «afim ao tema» para cima
 
 # Pergunta própria de afinidade temática para Vitrines (Verbetes e Pensatas): diferente de EXPLAIN_Q (feita para
@@ -44,24 +46,19 @@ def score_candidates(
     source: str,
     rate_input: str,
     *,
-    index: str | None = None,
     max_candidates: int = 48,
 ) -> list[dict[str, Any]]:
-    """Filtra pela obra/divisão, deduplica e avalia candidatos de Vitrine com `SHOWCASE_Q` + `SHOWCASE_LEVELS`
+    """Filtra pela obra, deduplica e avalia candidatos de Vitrine com `SHOWCASE_Q` + `SHOWCASE_LEVELS`
     (afinidade temática real), operando sobre cópias rasas para nunca alterar as notas da Base Canônica."""
     from . import funnel
 
-    ids = EC_INDEXES if source == EC else {source}
     deduped: list[dict[str, Any]] = []
     seen_keys: set[str] = set()
     for e in entries:
-        if str(e.get("indexId") or "").lower() not in ids:
+        if str(e.get("indexId") or "").lower() != source:
             continue
         it = e.get("item") or {}
-        row_obj = _row(it)
-        if source == EC and index and not in_division(row_obj, index):
-            continue
-        k = _key(row_obj, source)
+        k = _key(_row(it), source)
         if k not in seen_keys:
             seen_keys.add(k)
             deduped.append({**e, "item": {**it}})
@@ -90,13 +87,17 @@ def _row(item: dict[str, Any]) -> dict[str, Any]:
     """O item dos encontrados no formato de uma linha do MainServer (título, texto e metadados)."""
     md = {m["key"]: m["value"] for m in item.get("meta") or [] if m.get("key")}
     md.update(title=item.get("title") or md.get("title") or "", link=item.get("link") or md.get("link") or "")
+    if item.get("entryId"):
+        md["entry_id"] = item["entryId"]
+    if item.get("kind"):
+        md["kind"] = item["kind"]
     return {"title": md["title"], "text": item.get("text") or "", "row": item.get("row"), "metadata": md}
 
 
 def _key(row: dict[str, Any], source: str) -> str:
     md = row.get("metadata") or {}
-    if source == EC:  # o verbete é um só, achado pela léxica ou pela semântica: o título o identifica
-        return f"{source}:{norm(md.get('title') or row.get('title') or '')}"
+    if source == EC:  # os blocos de um verbete são um só item: o `entry_id` (ou, sem ele, o título) o identifica
+        return f"{source}:{norm(entry_key(row))}"
     num = md.get("number") if md.get("number") not in (None, "") else row.get("row")
     return f"{source}:{num}" if num not in (None, "") else f"{source}:{norm(md.get('title') or row.get('title') or '')}"
 
@@ -117,6 +118,8 @@ def _meta_list(md: dict[str, Any]) -> list[dict[str, Any]]:
         ("author", md.get("author")),
         ("date", md.get("date")),
         ("link", md.get("link")),
+        ("entry_id", md.get("entry_id")),
+        ("kind", md.get("kind")),
     )
     return [{"key": k, "label": k, "value": v} for k, v in pairs if v not in (None, "")]
 
@@ -143,19 +146,19 @@ def semantic_entries(sem: dict[str, Any], default_source: str) -> list[dict[str,
     return entries
 
 
-def from_found(found: list[dict[str, Any]], source: str, index: str | None = None,
-               min_rate: float = RATE_MIN) -> list[dict[str, Any]]:
+def from_found(found: list[dict[str, Any]], source: str, min_rate: float = RATE_MIN) -> list[dict[str, Any]]:
     """Os registros da obra (`source`: EC ou LO) entre os encontrados, um por verbete ou pensata, do mais bem
-    avaliado ao menos: [{"row", "score" (0–1), "by", "form"?, "relevance"?}]. `index`: a divisão da Enciclopédia."""
-    ids = EC_INDEXES if source == EC else {source}
+    avaliado ao menos: [{"row", "score" (0–1), "by", "form"?, "relevance"?}]. Na Enciclopédia, o verbete fica com a
+    nota do seu melhor bloco e, para a definição, com o bloco da Definologia quando ele está entre os encontrados."""
     best: dict[str, dict[str, Any]] = {}
+    defin: dict[str, dict[str, Any]] = {}
     for e in found:
         it = e.get("item") or {}
-        if str(e.get("indexId") or "").lower() not in ids:
+        if str(e.get("indexId") or "").lower() != source:
             continue
         row = _row(it)
-        if source == EC and index and not in_division(row, index):
-            continue
+        if source == EC and is_definologia(row):
+            defin.setdefault(_key(row, source), row)
         rel = it.get("relevance")
         slot = {"row": row, "relevance": rel, "bm25": float(it.get("score") or 0),
                 "by": ["semantic" if it.get("via") == "semantic" else "lexical"],
@@ -170,6 +173,9 @@ def from_found(found: list[dict[str, Any]], source: str, index: str | None = Non
             best[key] = slot
         elif slot["by"][0] not in old["by"]:
             old["by"] = sorted(set(old["by"]) | set(slot["by"]))
+    for key, row in defin.items():
+        if key in best:
+            best[key]["definologia"] = row
     rated = any(s["relevance"] is not None for s in best.values())
     slots = [s for s in best.values() if not rated or (s["relevance"] or 0) >= min_rate]
     slots.sort(key=lambda s: (-(s["relevance"] if s["relevance"] is not None else -1), -s["bm25"]))
@@ -196,12 +202,12 @@ def _argumento(full: dict[str, Any]) -> tuple[str, str]:
 
 
 def _entry(slot: dict[str, Any]) -> dict[str, Any]:
-    row = slot["row"]
+    row = slot.get("definologia") or slot["row"]
     md = row.get("metadata") or {}
     title = str(md.get("title") or row.get("title") or "")
-    definition = _DEFIN_PREFIX.sub("", _clean(row.get("text") or md.get("text") or ""))
+    definition = _DEFIN_PREFIX.sub("", _clean(row.get("text") or md.get("text") or "")) if is_definologia(row) else ""
     item: dict[str, Any] = {
-        "id": _key(row, EC),
+        "id": _key(slot["row"], EC),
         "title": title,
         "definition": definition,
         "area": md.get("area") or "",
@@ -228,6 +234,8 @@ def _entry(slot: dict[str, Any]) -> dict[str, Any]:
         full = None
     if full:
         d = full.get("data") or {}
+        item["complemento"] = VERBETOTECA
+        item["definition"] = item["definition"] or _DEFIN_PREFIX.sub("", str(d.get("definicao") or full.get("text") or ""))
         item["exemplologia"], item["argumentologia"] = _argumento(d)
         item.update(
             emphatic=str(d.get("frase_enfatica") or ""),
@@ -235,15 +243,14 @@ def _entry(slot: dict[str, Any]) -> dict[str, Any]:
             fatologia=str(d.get("fatologia") or ""),
             parafatologia=str(d.get("parafatologia") or ""),
         )
-        for key, src in (("area", "area"), ("theme", "theme"), ("author", "author"), ("date", "date"), ("link", "link")):
+        for key, src in (("area", "area"), ("theme", "theme"), ("date", "date"), ("link", "link")):
             item[key] = item[key] or d.get(src) or ""
     return item
 
 
-def suggested_entries(found: list[dict[str, Any]], n: int, index: str | None = None,
-                      min_rate: float = RATE_MIN) -> list[dict[str, Any]]:
-    """Os `n` verbetes da Enciclopédia (da divisão `index`, se dada) mais bem avaliados entre os encontrados."""
-    slots = from_found(found, EC, index, min_rate=min_rate)[:n]
+def suggested_entries(found: list[dict[str, Any]], n: int, min_rate: float = RATE_MIN) -> list[dict[str, Any]]:
+    """Os `n` verbetes da Enciclopédia (a Seleta) mais bem avaliados entre os encontrados."""
+    slots = from_found(found, EC, min_rate=min_rate)[:n]
     with ms.ContextPool(max_workers=6) as ex:
         return list(ex.map(_entry, slots))
 

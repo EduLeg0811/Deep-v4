@@ -19,7 +19,7 @@ import re
 from typing import Any, Literal
 
 from .. import clusters, compound, glossary, interpret, corpus_gate, mainserver as ms
-from ..encyclopedia import EC, EC_AUTHORS, EC_WV, in_division
+from ..encyclopedia import EC, VERBETOTECA
 from ..rerank import CONTRIB_LEVELS
 from ..textutil import norm, plain
 
@@ -34,8 +34,9 @@ MAX_ANCHOR_EXTRA_PARAS = 10
 MAX_EC_ANCHOR_VERBETES = 2
 MAX_UNIT_FORMS = 3  # flexões de uma locução buscadas além da forma digitada (regra 27)
 BOT_DEFAULT_SOURCES: tuple[str, ...] = (
-    "ec_wv", "lo", "dac", "proj", "700exp", "200teat", "hsp", "hsr", "tnp", "proexis", "dupla", "temas", "ccg",
+    "ecwv", "lo-tab", "dac", "projeciologia", "book-700-exp", "tea", "hsp", "hsr", "tnp", "prox", "dupla", "tc", "ccg",
 )
+LO = "lo-tab"  # as pensatas: curtas, ganham teto para não monopolizar a base da conversa
 BOT_CLUSTER_CFG: dict[str, Any] = {
     "maxPrevSteps": 2,
     "maxNextSteps": 2,
@@ -227,16 +228,13 @@ def fuse_candidates(
     return [{**row["best"], "retrievalRanks": row["ranks"]} for row in entries[:limit]]
 
 
-def _normalize_row(raw: dict[str, Any], *, via: str, ec_div: str | None = None) -> dict[str, Any] | None:
+def _normalize_row(raw: dict[str, Any], *, via: str) -> dict[str, Any] | None:
     text = plain(str(raw.get("text") or raw.get("excerpt") or "")).strip()
     if not text:
         return None
     md = raw.get("metadata") if isinstance(raw.get("metadata"), dict) else {}
-    idx = str(raw.get("indexId") or raw.get("sourceId") or raw.get("index_id") or "").lower()
-    if idx == EC and ec_div in (EC_WV, EC_AUTHORS):
-        if (md.get("author") or raw.get("author")) and not in_division(raw, ec_div):
-            return None
-        idx = ec_div
+    entry = md.get("entry_context") if isinstance(md.get("entry_context"), dict) else {}
+    idx = str(raw.get("indexId") or raw.get("sourceId") or raw.get("index_id") or "")
     row = raw.get("lexicalRow", raw.get("lexical_row"))
     if row is None:
         row = raw.get("row")
@@ -253,6 +251,9 @@ def _normalize_row(raw: dict[str, Any], *, via: str, ec_div: str | None = None) 
         "text": text,
         "via": via,
         "score": float(raw.get("score") or raw.get("relevance") or 0.0),
+        **({"recordId": str(md["id"])} if md.get("id") else {}),
+        **({"entryId": str(md["entry_id"])} if md.get("entry_id") else {}),
+        **({"entryDate": str(entry["date"])} if entry.get("date") else {}),
     }
 
 
@@ -333,80 +334,62 @@ def _format_verbete_sections(data: dict[str, Any], fallback_text: str = "") -> s
     return merged[:2200]
 
 
+def _data_iso(value: Any) -> str:
+    """«28/12/2008» ou «2008-12-28» → «2008-12-28»; vazio se não for data."""
+    txt = str(value or "").strip()
+    if m := re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", txt):
+        return f"{m[3]}-{m[2]}-{m[1]}"
+    return txt if re.fullmatch(r"\d{4}-\d{2}-\d{2}", txt) else ""
+
+
+def _mesmo_verbete(bloco: dict[str, Any], verbete: dict[str, Any]) -> bool:
+    """O verbete da Verbetoteca é o da entrada da Seleta a que o bloco pertence: mesmo título, de Waldo Vieira e com a
+    mesma data. Sem data dos dois lados não dá para separar os homônimos: não confirma."""
+    if norm(str(verbete.get("title") or "")) != norm(str(bloco.get("title") or "")):
+        return False
+    autor = norm(str(verbete.get("author") or ""))
+    if autor and autor != norm("Waldo Vieira"):
+        return False
+    data_bloco, data_verbete = _data_iso(bloco.get("entryDate")), _data_iso(verbete.get("date"))
+    return bool(data_bloco) and data_bloco == data_verbete
+
+
 def _expand_encyclopedia_verbetes(
     candidates: list[dict[str, Any]],
     concepts: list[str],
     allowed: set[str],
-    ec_div: str | None,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Expande verbetes-âncora da Enciclopédia (`ec`/`ec_wv`/`ec_authors`) via `ms.verbete_full`,
-    enriquecendo candidatos existentes ou incorporando o verbete exato dentro da divisão permitida."""
-    ec_idx = next((idx for idx in (ec_div, EC_WV, EC_AUTHORS, EC) if idx and idx in allowed), None)
-    if not ec_idx:
+    """Completa blocos da Seleta (`ecwv`) cujo verbete é âncora da pergunta com as seções do verbete inteiro, lido na
+    Verbetoteca (`verbete_full`). O bloco fica com a sua obra, posição e ID nativo; o texto completado leva a
+    proveniência (`complemento`). A Verbetoteca não é fonte do catálogo: o verbete que só ela tem não entra na base."""
+    if EC not in allowed:
         return candidates, 0
-
-    titles_to_fetch: list[str] = []
-    seen_titles: set[str] = set()
-    by_ec_title: dict[str, dict[str, Any]] = {}
+    by_title: dict[str, list[dict[str, Any]]] = {}
     for it in candidates:
-        idx = str(it.get("indexId") or "").lower()
         title = str(it.get("title") or "").strip()
-        if idx in (EC, EC_WV, EC_AUTHORS) and title:
-            tn = norm(title)
-            by_ec_title.setdefault(tn, it)
-            if tn not in seen_titles and clusters.title_matches_concepts(title, concepts):
-                seen_titles.add(tn)
-                titles_to_fetch.append(title)
-    for c in concepts:
-        cn = norm(c)
-        if cn and cn not in seen_titles:
-            seen_titles.add(cn)
-            titles_to_fetch.append(c)
-
-    if not titles_to_fetch:
-        return candidates, 0
-
-    added: list[dict[str, Any]] = []
+        if (str(it.get("indexId") or "").lower() == EC and title and it.get("entryDate")
+                and clusters.title_matches_concepts(title, concepts)):
+            by_title.setdefault(norm(title), []).append(it)
     enriched = 0
-    for title in titles_to_fetch[:MAX_EC_ANCHOR_VERBETES]:
+    for blocos in list(by_title.values())[:MAX_EC_ANCHOR_VERBETES]:
         try:
-            full = corpus_gate.conteudo.verbete_full(title)
+            full = corpus_gate.conteudo.verbete_full(str(blocos[0]["title"]))
         except ms.SERVICE_ERRORS:
             continue
         if not isinstance(full, dict):
             continue
         d = full.get("data") if isinstance(full.get("data"), dict) else full
-        if ec_div in (EC_WV, EC_AUTHORS) and d.get("author") and not in_division({"author": d.get("author")}, ec_div):
+        verbete = {**d, "title": full.get("title") or d.get("title")}
+        alvo = next((b for b in blocos if _mesmo_verbete(b, verbete)), None)
+        if alvo is None:
             continue
-        full_title = str(full.get("title") or d.get("title") or title).strip()
-        tn = norm(full_title)
-        existing = by_ec_title.get(tn)
-        rich = _format_verbete_sections(d, fallback_text=str(existing.get("text") or "") if existing else "")
-        if not rich:
-            continue
-        if existing is not None:
-            if len(rich) > len(str(existing.get("contextText") or existing.get("text") or "")) + 40:
-                existing["contextText"] = rich
-                existing["anchorChapter"] = True
-                enriched += 1
-        else:
-            row_val = full.get("row") or d.get("row") or d.get("number")
-            added.append({
-                "indexId": ec_idx,
-                "source": "Enciclopédia da Conscienciologia",
-                "row": row_val if row_val is not None else f"verbete:{tn}",
-                "title": full_title,
-                "page": str(d.get("page") or ""),
-                "text": plain(str(d.get("definologia") or rich[:900])).strip(),
-                "contextText": rich,
-                "via": "verbete_ancora",
-                "anchorChapter": True,
-                "score": 1.0,
-            })
+        rich = _format_verbete_sections(d, fallback_text=str(alvo.get("text") or ""))
+        if rich and len(rich) > len(str(alvo.get("contextText") or alvo.get("text") or "")) + 40:
+            alvo["contextText"] = rich
+            alvo["complemento"] = VERBETOTECA
+            alvo["anchorChapter"] = True
             enriched += 1
-    if not added:
-        return candidates, enriched
-    return [*added, *candidates], enriched
+    return candidates, enriched
 
 
 def _balance_sources(approved: list[tuple[float, int, dict[str, Any]]], max_final: int) -> list[dict[str, Any]]:
@@ -421,14 +404,14 @@ def _balance_sources(approved: list[tuple[float, int, dict[str, Any]]], max_fina
         return [x[2] for x in approved[:max_final]]
 
     lo_cap = max(4, max_final // 3)
-    has_non_lo = any(s != "lo" for s in by_src)
+    has_non_lo = any(s != LO for s in by_src)
     picked: list[dict[str, Any]] = []
     picked_ids: set[int] = set()
     src_counts: dict[str, int] = {}
 
     # 1. Garante ao menos os 2 melhores de cada fonte (respeitando ordem global de relevância)
     for src, group in sorted(by_src.items(), key=lambda kv: -kv[1][0][0]):
-        quota = 2 if src != "lo" else min(2, lo_cap)
+        quota = 2 if src != LO else min(2, lo_cap)
         for _rel, _idx, item in group[:quota]:
             if len(picked) >= max_final:
                 break
@@ -443,7 +426,7 @@ def _balance_sources(approved: list[tuple[float, int, dict[str, Any]]], max_fina
         if id(item) in picked_ids:
             continue
         src = str(item.get("indexId") or item.get("source") or "").lower()
-        if src == "lo" and has_non_lo and src_counts.get("lo", 0) >= lo_cap:
+        if src == LO and has_non_lo and src_counts.get(LO, 0) >= lo_cap:
             continue
         picked.append(item)
         picked_ids.add(id(item))
@@ -580,7 +563,7 @@ def run_mini_funnel(
 ) -> dict[str, Any]:
     """Executa o Mini-Funil v2 ao vivo respeitando estritamente as `sources` selecionadas."""
     works = list(sources) if sources else list(BOT_DEFAULT_SOURCES)
-    works = list(dict.fromkeys(s.strip().lower() for s in works if s.strip() and s != "__none__"))
+    works = list(dict.fromkeys(s.strip() for s in works if s.strip() and s != "__none__"))
     allowed = set(works)
     route = classify_turn(question, has_history=has_history)
     if route == "followup":
@@ -609,11 +592,6 @@ def run_mini_funnel(
     if min(max_candidates, max_final) < 1 or max_final > max_candidates:
         raise ValueError("Orçamento de recuperação inválido.")
 
-    ec_div = (
-        EC_WV if EC_WV in allowed and EC not in allowed and EC_AUTHORS not in allowed
-        else EC_AUTHORS if EC_AUTHORS in allowed and EC not in allowed and EC_WV not in allowed
-        else None
-    )
     glossary_notes: list[str] = []
 
     def fetch_glossary(term: str) -> str:
@@ -639,7 +617,7 @@ def run_mini_funnel(
             rows = res.get("results") or []
             out = []
             for r in rows:
-                normed = _normalize_row(r, via="lexica", ec_div=ec_div)
+                normed = _normalize_row(r, via="lexica")
                 if normed:
                     out.append(normed)
             return out
@@ -659,7 +637,7 @@ def run_mini_funnel(
                 g_src = str(g.get("label") or g.get("source") or g_idx)
                 for m in g.get("matches") or g.get("results") or []:
                     row = {**m, "indexId": m.get("indexId") or g_idx, "source": m.get("source") or g_src}
-                    normed = _normalize_row(row, via="semantica", ec_div=ec_div)
+                    normed = _normalize_row(row, via="semantica")
                     if normed:
                         out.append(normed)
             return out
@@ -671,6 +649,10 @@ def run_mini_funnel(
         return {"route": route, "concepts": concepts, "focusTerms": focus_terms, "glossary": [],
                 "excerpts": [], "lowCoverage": True, "sourcesUsed": [], "candidatesBeforeFilter": 0,
                 "continuityExpanded": 0}
+    if retrieval == "semantica" and not ms.semantic_available():  # o modo só semântico, sem índice no MainServer
+        return {"route": route, "concepts": concepts, "focusTerms": focus_terms, "glossary": [],
+                "excerpts": [], "lowCoverage": True, "sourcesUsed": works, "candidatesBeforeFilter": 0,
+                "continuityExpanded": 0, "semanticUnavailable": True}
     search_terms = list(concepts[: (2 if route == "simples" else 3)]) or [question.strip()[:80]]
     # Locução curta quebrada em 2+ conceitos (ex.: "infiltração cosmoética"): busca também a frase composta
     q_clean = question.strip().rstrip("?!.")
@@ -692,7 +674,7 @@ def run_mini_funnel(
     sem_query = f"{question.strip()} ({', '.join(extra_sem_bits)})" if extra_sem_bits else question.strip()
     aspect_query = " ".join([*concepts[:2], acepcao or "", *focus_terms[:3]]).strip() if focus_terms else ""
 
-    ec_in_scope = [s for s in works if s in (EC, EC_WV, EC_AUTHORS)]
+    ec_in_scope = [s for s in works if s == EC]
     want_ec_dedicated = bool(ec_in_scope) and len(works) > 2 and retrieval != "semantica"
 
     with ms.ContextPool(max_workers=min(8, 3 + len(lex_terms) * 2), thread_name_prefix="bot-mf") as pool:
@@ -748,7 +730,7 @@ def run_mini_funnel(
         audit.update(retrieval=rankings, fusion=list(candidates), candidateLimit=max_candidates, finalLimit=max_final)
 
     # Expansão de verbetes-âncora da Enciclopédia (Especialidade, Definologia, Fatologia, Argumentologia...)
-    candidates, ec_anchor_added = _expand_encyclopedia_verbetes(candidates, concepts, allowed, ec_div)
+    candidates, ec_anchor_added = _expand_encyclopedia_verbetes(candidates, concepts, allowed)
 
     # Expansão de capítulo/verbete-âncora em obras sequenciais (ex.: DAC · Inacabamentologia inteiro)
     candidates, anchor_added = _expand_anchor_chapters(candidates, concepts, seen)
@@ -766,6 +748,13 @@ def run_mini_funnel(
     if audit is not None:
         audit.update(screened=final_excerpts)
     low_coverage = len(final_excerpts) < LOW_COVERAGE_THRESHOLD
+    try:  # a revisão em que os trechos foram lidos: o entorno da citação só abre nela
+        revisao = ms.corpus_fingerprint()
+    except ms.SERVICE_ERRORS:
+        revisao = None
+    if revisao:
+        for item in final_excerpts:
+            item.setdefault("corpusRevision", revisao)
 
     return {
         "route": route,

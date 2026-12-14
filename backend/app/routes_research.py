@@ -14,14 +14,14 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import AfterValidator, BaseModel, Field, create_model
 
 from . import mainserver as ms, mainserver_cache as ms_cache
-from . import pipeline, schema, speller
+from . import fontes, pipeline, schema, speller
 from .casing import normalize_term
 from .config import (AI_ROLES, TEC_ENABLED, DEFAULTS, PAPEIS, TABS_PADRAO, MAX_QUERY_LENGTH,
                      MODELS, REPORTS_DIR, effort_ok, role_model)
 from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
 from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
 from .routes_common import JobId
-from .routes_corpus import form_display, spelled
+from .routes_corpus import form_display, selecao, spelled
 
 
 # o termo de cada pedido: todo em maiúsculas, a sigla fica e o resto vai para minúsculas (casing.py)
@@ -148,7 +148,6 @@ class ResearchRequest(_AIRoleFields):
     showcaseTotal: int = Field(default=DEFAULTS["showcaseTotal"], ge=0, le=60)
     showcaseMode: Literal["canon", "independent"] = DEFAULTS["showcaseMode"]
     showcaseCut: int = Field(default=DEFAULTS["showcaseCut"], ge=0, le=10)
-    encMode: Literal["wv", "authors", "all"] | None = None
     comparisonTables: bool = DEFAULTS["comparisonTables"]
     termScope: Literal["ask", "campo", "literal"] = DEFAULTS["termScope"]
     # campo semântico conferido na porteira: os sinônimos marcados (None = a pesquisa os pede à IA) e as formas
@@ -205,6 +204,17 @@ class CheckTermRequest(BaseModel):
     llmCache: bool = DEFAULTS["llmCache"]
 
 
+def selecao_pesquisa(ids: list[str]) -> list[str]:
+    """As obras da pesquisa conferidas no catálogo: «nenhuma» (`__none__`) passa; ID fora do catálogo ou da
+    Enciclopédia anterior, 422 com o motivo."""
+    try:
+        return fontes.selecao_pesquisa(ids)
+    except fontes.SelecaoFontes as exc:
+        raise HTTPException(422, exc.detalhe()) from exc
+    except ms.SERVICE_ERRORS as exc:
+        raise HTTPException(502, f"Catálogo do corpus indisponível: {exc}") from exc
+
+
 def decisions_cache_mode(on: bool):
     """O Ajuste «Respostas em cache» também nas perguntas à Decisions deste pedido (fora de uma pesquisa)."""
     return ms_cache.cache_decisions("use" if on else "refresh")
@@ -214,6 +224,7 @@ def decisions_cache_mode(on: bool):
 def check_term(payload: CheckTermRequest) -> dict[str, Any]:
     """Porteira ortográfica: devolve o termo corrigido (ou o mesmo, se já estava certo) e, em `glossary`,
     as opções quando o glossário conhece o termo sob outra forma (o usuário escolhe)."""
+    payload.sources = selecao(payload.sources)
     settings = payload.model_dump()
     roles = ("corretor",) if payload.porteiraMode == "grafia" else ("leitura", "leitura_pergunta", "corretor")
     check_roles(settings, roles)
@@ -251,6 +262,7 @@ def check_roles(st: dict[str, Any], roles: Iterable[str] = PAPEIS) -> None:
 def corpus_match(payload: CorpusMatchRequest) -> dict[str, Any]:
     """Porteira: o termo não aparece nas obras; as formas literais do corpus que lhe correspondem (variações sem
     IA e, com `useAi`, a IA com busca nos arquivos), cada uma com os parágrafos nas obras e no corpus."""
+    payload.sources = selecao(payload.sources)
     st = payload.model_dump()
     check_roles(st, ("conferencia", "conferencia2"))
     model, effort = role_model(st, "conferencia")
@@ -315,6 +327,10 @@ def term_field(payload: FieldRequest) -> dict[str, Any]:
 @router.post("/api/research")
 def create(payload: ResearchRequest) -> dict[str, Any]:
     settings = payload.model_dump()
+    settings["sources"] = selecao_pesquisa(payload.sources)
+    if payload.searchType == "semantic" and not ms.semantic_available():
+        raise HTTPException(409, "A busca semântica está indisponível: o MainServer não tem índice semântico. "
+                                 "Use a busca léxica ou a híbrida.")
     if payload.researchMode == "deep":
         check_roles(settings)
     elif "ordering" not in payload.model_fields_set:

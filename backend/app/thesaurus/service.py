@@ -1,10 +1,18 @@
-"""Consulta ao tesauro para a API: carrega o JSON (recarrega se o arquivo mudar) e agrupa as formas por tipo."""
+"""Consulta ao tesauro para a API: carrega o JSON e agrupa as formas por tipo.
+
+O tesauro vale para a revisão do corpus em que foi construído (`meta.corpusFingerprint`). Sem assinatura, com outra
+revisão ou sem como conferir a atual, ele fica indisponível (vazio, com o motivo em `meta`): as contagens, as
+sugestões e as origens dele não aparecem, e a busca léxica segue sem as formas dele. A revisão atual é confirmada
+no MainServer a cada uso, com tolerância de `FINGERPRINT_MAX_AGE` segundos; o cache recarrega quando o arquivo muda
+ou quando a revisão muda."""
 from __future__ import annotations
 
 import logging
 import threading
+import time
 from typing import Any, Callable
 
+from .. import mainserver as ms
 from . import hyphen
 from .config import KIND_ORDER, THESAURUS_PATH
 from .text import normalize_for_match
@@ -13,8 +21,34 @@ from .thesaurus import Thesaurus
 log = logging.getLogger("deepresearch.thesaurus")
 
 _lock = threading.Lock()
-_cache: tuple[float, Thesaurus] | None = None
+_cache: tuple[tuple[float, str | None], float, Thesaurus] | None = None
 FETCH_SHARE = 0.4  # parte do andamento do mapa de relações que vai para a busca dos parágrafos (o resto, a varredura)
+UNCONFIRMED_RETRY = 60.0  # s: sem a revisão do corpus (MainServer fora), espera isto antes de perguntar de novo
+SEM_ASSINATURA = "o tesauro não diz de que revisão do corpus foi construído: reconstrua-o"
+OUTRA_REVISAO = "o tesauro foi construído com outra revisão do corpus: reconstrua-o"
+SEM_REVISAO = "a revisão do corpus não pôde ser conferida no MainServer"
+
+
+def _revisao() -> str | None:
+    """A revisão atual, confirmada no MainServer há no máximo `FINGERPRINT_MAX_AGE` segundos (não a do catálogo em
+    cache, que pode atrasar minutos); None sem resposta."""
+    try:
+        return ms.confirmed_fingerprint(ms.FINGERPRINT_MAX_AGE)
+    except ms.SERVICE_ERRORS:
+        return None
+
+
+def compativel(th: Thesaurus, revisao: str | None) -> Thesaurus:
+    """O tesauro, se foi construído na `revisao` do corpus; senão, um tesauro vazio com o motivo em `meta`."""
+    if not len(th):
+        return th
+    assinatura = th.meta.get("corpusFingerprint")
+    motivo = (SEM_ASSINATURA if not assinatura else SEM_REVISAO if not revisao
+              else OUTRA_REVISAO if assinatura != revisao else "")
+    if not motivo:
+        return th
+    log.warning("Tesauro indisponível: %s", motivo)
+    return Thesaurus({}, {**th.meta, "unavailable": motivo, "corpusFingerprintAtual": revisao})
 
 
 def current() -> Thesaurus:
@@ -24,9 +58,15 @@ def current() -> Thesaurus:
     except OSError:
         mtime = -1.0
     with _lock:
-        if _cache is None or _cache[0] != mtime:
-            _cache = (mtime, Thesaurus.load(THESAURUS_PATH))
-        return _cache[1]
+        cached = _cache
+    if (cached is not None and cached[0] == (mtime, None)
+            and time.monotonic() - cached[1] < UNCONFIRMED_RETRY):
+        return cached[2]
+    key = (mtime, _revisao())
+    with _lock:
+        if _cache is None or _cache[0] != key:
+            _cache = (key, time.monotonic(), compativel(Thesaurus.load(THESAURUS_PATH), key[1]))
+        return _cache[2]
 
 
 def lookup(term: str, source_ids: list[str] | None = None) -> dict[str, Any]:

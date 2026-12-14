@@ -8,7 +8,11 @@ from __future__ import annotations
 from typing import Any
 
 from . import cards as cards_mod
+from . import mainserver as ms
 from .config import DEFAULTS
+
+
+SEM_INDISPONIVEL = "sem índice semântico no MainServer"
 
 
 def puladas(st: dict[str, Any]) -> dict[str, str]:
@@ -17,6 +21,8 @@ def puladas(st: dict[str, Any]) -> dict[str, str]:
     kind = st.get("searchType") or "lexical"
     if kind == "lexical":
         out["semantica"] = "tipo de pesquisa léxica"
+    elif not ms.semantic_available():
+        out["semantica"] = SEM_INDISPONIVEL
     if st.get("researchMode") == "corpus":
         out.update(dict.fromkeys(("definologia", "canonica", "taxonomia", "modulos", "blocos", "tesauro", "neologia", "grafo"), "modo Busca Corpus"))
         if kind == "semantic":

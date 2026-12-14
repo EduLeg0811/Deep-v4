@@ -562,6 +562,7 @@ def _run_turn(
             "cited": is_cited,
             "expanded": bool(rec.get("contextText") or rec.get("anchorChapter") or (isinstance(rec.get("contextRows"), list) and len(rec["contextRows"]) > 1)),
             "snippet": excerpt_text(rec)[:200],
+            **({"complemento": str(rec["complemento"])} if rec.get("complemento") else {}),
         })
     by_src_list = sorted(by_src_map.values(), key=lambda x: (-x["cited"], -x["retrieved"], x["label"]))
     fs_channels = dict(funnel_stats.get("channels") or {})

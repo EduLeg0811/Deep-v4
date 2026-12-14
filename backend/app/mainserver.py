@@ -24,7 +24,6 @@ from requests.adapters import HTTPAdapter
 
 from .config import (DECISIONS_MAX_CONCURRENT, DECISIONS_MODEL, HTTP_TIMEOUT, LLM_MAX_CONCURRENT,
                      LLM_TIMEOUT, MAINSERVER_URL, VECTOR_STORE_ID, VECTOR_STORE_LABEL)
-from .encyclopedia import EC, EC_AUTHORS, EC_WV, in_division
 from . import mainserver_cache as ms_cache, mainserver_telemetria as telemetria
 from .textutil import sem_enfase_partida
 
@@ -194,24 +193,97 @@ def health() -> dict[str, Any]:
     return _check(_session.get(_url("/api/health"), timeout=5), "health")
 
 
+CATALOG_TTL = 300.0  # segundos em que o catálogo léxico e o inventário semântico valem sem nova consulta
+_catalog_lock = threading.Lock()
+_catalog: dict[str, Any] = {"at": 0.0, "data": None}
+_sem_inventory: dict[str, Any] = {"at": 0.0, "indexes": None}
+
+
+class FonteInvalida(MainServerError):
+    """Um ID de fonte que o catálogo léxico (`/api/lexical/sources`) não tem. O MainServer não recusa o ID
+    desconhecido em `/api/lexical/occurrences`: devolve zero trechos com o total do corpus inteiro e um cursor dele.
+    Por isso o cliente confere os IDs antes de cada chamada."""
+
+
 def semantic_indexes() -> list[dict[str, Any]]:
     data = _check(_session.get(_url("/api/semantic/indexes"), timeout=HTTP_TIMEOUT), "índices semânticos")
-    return list(data.get("indexes") or [])
+    indexes = list(data.get("indexes") or [])
+    with _catalog_lock:
+        _sem_inventory.update(at=time.monotonic(), indexes=indexes)
+    return indexes
+
+
+def semantic_available() -> bool:
+    """Há índice semântico para a recuperação no corpus? Consulta o inventário (`/api/semantic/indexes`) no máximo
+    a cada `CATALOG_TTL`. Com zero índices, `semantic_overview` e `vectors` respondem vazio sem chamar o MainServer.
+    Sem resposta do inventário, a recuperação semântica fica indisponível."""
+    with _catalog_lock:
+        fresh = _sem_inventory["indexes"] is not None and time.monotonic() - _sem_inventory["at"] < CATALOG_TTL
+        if fresh:
+            return bool(_sem_inventory["indexes"])
+    try:
+        return bool(semantic_indexes())
+    except SERVICE_ERRORS:
+        log.warning("Inventário semântico indisponível: a recuperação semântica fica de fora", exc_info=True)
+        return False
+
+
+def lexical_catalog(refresh: bool = False) -> dict[str, Any]:
+    """O catálogo léxico do MainServer: `sources` (as fontes pesquisáveis, por `indexId`), `documents` (o
+    inventário, com `metadata` de cada obra), `corpusFingerprint` (a revisão do corpus) e `ids` (os `indexId`
+    pesquisáveis). Vale por `CATALOG_TTL`; `refresh` pede de novo."""
+    with _catalog_lock:
+        data = _catalog["data"]
+        if data is not None and not refresh and time.monotonic() - _catalog["at"] < CATALOG_TTL:
+            return data
+    raw = _check(_session.get(_url("/api/lexical/sources"), timeout=HTTP_TIMEOUT), "fontes léxicas")
+    sources = [s for s in raw.get("sources") or [] if isinstance(s, dict) and s.get("indexId")]
+    data = {
+        "sources": sources,
+        "documents": [d for d in raw.get("documents") or [] if isinstance(d, dict)],
+        "corpusFingerprint": str(raw.get("corpusFingerprint") or "") or None,
+        "ids": frozenset(str(s["indexId"]) for s in sources),
+    }
+    with _catalog_lock:
+        _catalog.update(at=time.monotonic(), data=data)
+    return data
 
 
 def lexical_sources() -> list[dict[str, Any]]:
-    data = _check(_session.get(_url("/api/lexical/sources"), timeout=HTTP_TIMEOUT), "fontes léxicas")
-    sources = list(data.get("sources") or [])
-    ids = {s.get("indexId") for s in sources}
-    ec_src = next((s for s in sources if s.get("indexId") == EC), None)
-    if ec_src:
-        if EC_WV not in ids:
-            sources.append({**ec_src, "indexId": EC_WV, "id": EC_WV,
-                            "label": "Enciclopédia da Conscienciologia — Waldo Vieira"})
-        if EC_AUTHORS not in ids:
-            sources.append({**ec_src, "indexId": EC_AUTHORS, "id": EC_AUTHORS,
-                            "label": "Enciclopédia da Conscienciologia — Demais autores"})
-    return sources
+    """As fontes pesquisáveis do catálogo léxico. Os documentos só do inventário ficam fora."""
+    return list(lexical_catalog()["sources"])
+
+
+def corpus_fingerprint() -> str | None:
+    """A revisão do corpus pelo catálogo em cache (até `CATALOG_TTL` de atraso): serve a quem tolera o atraso. Quem
+    decide se uma posição ainda vale usa `confirmed_fingerprint`."""
+    return lexical_catalog()["corpusFingerprint"]
+
+
+FINGERPRINT_MAX_AGE = 5.0  # s: a revisão confirmada que o tesauro e as leituras internas aceitam sem nova consulta
+
+
+def confirmed_fingerprint(max_age: float = 0.0) -> str | None:
+    """A revisão do corpus confirmada no MainServer há no máximo `max_age` segundos (0: consulta agora). A consulta
+    renova o catálogo em cache. Sem resposta, `SERVICE_ERRORS`."""
+    if max_age > 0:
+        with _catalog_lock:
+            data = _catalog["data"]
+            if data is not None and time.monotonic() - _catalog["at"] < max_age:
+                return data["corpusFingerprint"]
+    return lexical_catalog(refresh=True)["corpusFingerprint"]
+
+
+def check_sources(source_ids: list[str] | tuple[str, ...]) -> list[str]:
+    """Os IDs, se todos estão no catálogo; senão, `FonteInvalida`. Um ID desconhecido renova o catálogo uma vez
+    antes da recusa (a revisão pode ter mudado)."""
+    ids = [str(s) for s in source_ids]
+    unknown = [s for s in ids if s not in lexical_catalog()["ids"]]
+    if unknown:
+        unknown = [s for s in unknown if s not in lexical_catalog(refresh=True)["ids"]]
+    if unknown:
+        raise FonteInvalida(f"fonte fora do catálogo léxico: {', '.join(unknown)}")
+    return ids
 
 
 def term_context(term: str, mode: str = "full", version: str = "active") -> dict[str, Any]:
@@ -222,20 +294,14 @@ def term_context(term: str, mode: str = "full", version: str = "active") -> dict
     )
 
 
-EC_COUNT_PAGES = 50  # páginas de 200 lidas só para contar o autor (a Enciclopédia inteira cabe com folga)
-
-
 def occurrences(term: str, source_id: str, page_size: int, ordering: str = "bm25", whole: int = 0,
                 variants: list[str] | None = None) -> dict[str, Any]:
     """Parágrafos completos que contêm o termo (ou, com `variants`, qualquer das suas formas), numa fonte, com total e
     metadados. O MainServer devolve até 200 por página: acima disso, as páginas seguintes vêm pelo cursor, até
-    `page_size` ou o fim. Se a obra tem até `whole` parágrafos com o termo, vêm todos. Para divisões virtuais da
-    Enciclopédia (`ec_wv`/`ec_authors`), consulta `ec` e filtra pelo autor."""
-    is_div = source_id in (EC_WV, EC_AUTHORS)
-    actual_id = EC if is_div else source_id
+    `page_size` ou o fim. Se a obra tem até `whole` parágrafos com o termo, vêm todos."""
+    check_sources([source_id])
     want = max(1, int(page_size), int(whole))
-    req_page = 200 if is_div else min(200, want)
-    payload = {"term": term, "sourceIds": [actual_id], "ordering": ordering, "pageSize": req_page,
+    payload = {"term": term, "sourceIds": [source_id], "ordering": ordering, "pageSize": min(200, want),
                **({"variants": list(variants)} if variants else {})}
     data = _check(
         _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
@@ -243,186 +309,90 @@ def occurrences(term: str, source_id: str, page_size: int, ordering: str = "bm25
     )
     if int(data.get("totalFound") or 0) > whole:
         want = max(1, int(page_size))
-    raw_rows = list(data.get("results") or [])
-    rows = [r for r in raw_rows if in_division(r, source_id)] if is_div else raw_rows
-    found = len(rows)  # na divisão, o total do autor: as páginas seguem até o fim, só para contar
+    rows = list(data.get("results") or [])
     seen_cursors: set[str] = set()
     cursor = str(data.get("nextCursor") or "")
-    while (is_div or len(rows) < want) and cursor and raw_rows and cursor not in seen_cursors:
-        counting = len(rows) >= want  # limite cheio: a página só serve para o total do autor
-        if counting and len(seen_cursors) >= EC_COUNT_PAGES:
-            break
+    page = rows
+    while len(rows) < want and cursor and page and cursor not in seen_cursors:
         seen_cursors.add(cursor)
-        next_page = 200 if is_div else min(200, want - len(rows))
-        payload = {**payload, "cursor": cursor, "pageSize": next_page}
-        try:
-            data = _check(
-                _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
-                f"busca léxica em {source_id}",
-            )
-        except SERVICE_ERRORS as exc:
-            if not counting:
-                raise
-            log.warning("Busca léxica em %s: contagem do autor interrompida: %s", source_id, exc)
-            break
-        raw_rows = list(data.get("results") or [])
-        page = [r for r in raw_rows if in_division(r, source_id)] if is_div else raw_rows
-        found += len(page)
+        payload = {**payload, "cursor": cursor, "pageSize": min(200, want - len(rows))}
+        data = _check(
+            _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
+            f"busca léxica em {source_id}",
+        )
+        page = list(data.get("results") or [])
         rows += page[:max(0, want - len(rows))]
         cursor = str(data.get("nextCursor") or "")
-    out = {**data, "results": rows[:want]}
-    if is_div and not cursor:
-        out["totalFound"] = found
-    elif is_div:  # contagem incompleta: o que se contou do autor, e o aviso de que é um piso
-        out.update(totalFound=found, totalIsLowerBound=True)
-    return out
-
-
-def _map_ec_sources(source_ids: list[str] | None) -> tuple[list[str], str | None]:
-    raw = [str(s) for s in (source_ids or [])]
-    low = {s.lower() for s in raw}
-    div = (EC_WV if EC_WV in low and EC not in low and EC_AUTHORS not in low
-           else EC_AUTHORS if EC_AUTHORS in low and EC not in low and EC_WV not in low
-           else None)
-    actual = list(dict.fromkeys(EC if s.lower() in (EC_WV, EC_AUTHORS) else s for s in raw))
-    return actual, div
-
-
-def _filter_ec_results(data: dict[str, Any], div: str | None) -> dict[str, Any]:
-    if not div:
-        return data
-    out_rows = []
-    for r in data.get("results") or []:
-        sid = str(r.get("sourceId") or r.get("indexId") or "").lower()
-        if sid == EC:
-            if not in_division(r, div):
-                continue
-            r = {**r, "sourceId": div, **({"indexId": div} if "indexId" in r else {})}
-        out_rows.append(r)
-    return {**data, "results": out_rows}
+    return {**data, "results": rows[:want]}
 
 
 def occurrences_forms(term: str, variants: list[str], page_size: int = 100, cursor: str = "",
                       source_ids: list[str] | None = None) -> dict[str, Any]:
-    """Parágrafos (obras dadas; vazio = corpus inteiro, BM25) que contêm o termo ou qualquer uma das variantes."""
-    actual, div = _map_ec_sources(source_ids)
+    """Parágrafos (obras dadas; vazio = corpus inteiro, de propósito, BM25) que contêm o termo ou qualquer uma das
+    variantes."""
     payload = {"term": term, "variants": variants, "ordering": "bm25",
-               "pageSize": max(1, min(200, page_size)), "cursor": cursor, "sourceIds": actual}
-    return _filter_ec_results(
-        _check(_session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT), f"busca léxica ({term})"),
-        div,
-    )
+               "pageSize": max(1, min(200, page_size)), "cursor": cursor, "sourceIds": check_sources(source_ids or [])}
+    return _check(_session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
+                  f"busca léxica ({term})")
 
 
 def occurrences_ordered(term: str, variants: list[str], source_ids: list[str], page_size: int = 1,
                         ordering: str = "source_order", cursor: str = "",
                         timeout: float | None = None) -> dict[str, Any]:
     """Parágrafos com o termo ou as variantes, na ordem da obra (o primeiro é o mais antigo nela), e o total.
-    `source_ids` vazio é o corpus inteiro; `cursor` pede a página seguinte (`nextCursor` da anterior)."""
-    actual, div = _map_ec_sources(source_ids)
+    `source_ids` vazio é o corpus inteiro, de propósito; `cursor` pede a página seguinte (`nextCursor` da anterior)."""
     payload = {"term": term, "variants": variants, "ordering": ordering, "pageSize": max(1, min(200, page_size)),
-               "sourceIds": actual, "cursor": cursor}
-    return _filter_ec_results(
-        _check(_session.post(_url("/api/lexical/occurrences"), json=payload, timeout=timeout or HTTP_TIMEOUT),
-               f"busca léxica ordenada ({term})"),
-        div,
-    )
+               "sourceIds": check_sources(source_ids or []), "cursor": cursor}
+    return _check(_session.post(_url("/api/lexical/occurrences"), json=payload, timeout=timeout or HTTP_TIMEOUT),
+                  f"busca léxica ordenada ({term})")
 
 
 def occurrences_multi(term: str, source_ids: list[str], page_size: int = 200, ordering: str = "bm25") -> dict[str, Any]:
-    """Uma única consulta em várias obras (lista vazia = corpus inteiro), ranqueada por BM25."""
-    actual, div = _map_ec_sources(source_ids)
-    req_size = 200 if div else max(1, min(200, page_size))
-    payload = {"term": term, "sourceIds": actual, "ordering": ordering, "pageSize": req_size}
-    data = _check(
-        _session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
-        f"busca léxica ({term})",
-    )
-    if not div:
-        return data
-    filtered = _filter_ec_results(data, div)
-    return {**filtered, "results": filtered["results"][:max(1, min(200, page_size))]}
+    """Uma única consulta em várias obras (lista vazia = corpus inteiro, de propósito), ranqueada por BM25."""
+    payload = {"term": term, "sourceIds": check_sources(source_ids or []), "ordering": ordering,
+               "pageSize": max(1, min(200, page_size))}
+    return _check(_session.post(_url("/api/lexical/occurrences"), json=payload, timeout=HTTP_TIMEOUT),
+                  f"busca léxica ({term})")
 
 
 def boolean_search(query: str, source_id: str, limit: int) -> dict[str, Any]:
-    """Busca booleana (& | ! "frase" curinga*) numa obra — o mecanismo de `/api/lexical/search`."""
-    is_div = source_id in (EC_WV, EC_AUTHORS)
-    actual_id = EC if is_div else source_id
-    req_limit = max(int(limit), 200) if is_div else int(limit)
+    """Busca booleana (& | ! "frase" curinga*) numa obra — o mecanismo de `/api/lexical/search`. O `id` de cada
+    resultado é o ID nativo do registro (`data.id`); sem ele, a posição (`fonte:row`), que só vale na mesma revisão."""
+    check_sources([source_id])
     data = _check(
-        _session.post(_url("/api/lexical/search"), json={"book": actual_id, "term": query, "limit": req_limit},
+        _session.post(_url("/api/lexical/search"), json={"book": source_id, "term": query, "limit": int(limit)},
                       timeout=HTTP_TIMEOUT),
         f"busca booleana em {source_id}",
     )
     results = []
     for row in data.get("results") or []:
         md = dict(row.get("data") or {})
-        item = {
-            "id": f"{source_id}:{row.get('row')}",
+        results.append({
+            "id": str(md.get("id") or f"{source_id}:{row.get('row')}"),
             "row": row.get("row"),
             "title": row.get("title") or md.get("title"),
             "page": md.get("page") or row.get("pagina"),
             "text": md.get("text") or row.get("text"),
             "score": 0,
             "metadata": md,
-        }
-        if is_div and not in_division(item, source_id):
-            continue
-        results.append(item)
-    total = len(results) if is_div else int(data.get("totalFound") or 0)
-    return {"totalFound": total, "results": results[:int(limit)]}
+        })
+    return {"totalFound": int(data.get("totalFound") or 0), "results": results[:int(limit)]}
 
 
 def paragraphs(source_id: str, after_id: int, limit: int) -> list[dict[str, Any]]:
-    """Parágrafos de uma obra na ordem do corpus (id, paragraph, title, text), a partir do id seguinte a `after_id`."""
-    actual_id = EC if str(source_id).lower() in (EC_WV, EC_AUTHORS) else source_id
+    """Parágrafos de uma obra na ordem do corpus, a partir do seguinte a `after_id`. Cada um traz `id` (o cursor da
+    paginação, não uma identidade), `paragraph` (a posição na revisão consultada), `title`, `text` e, quando o
+    registro tem, `recordId` (o ID nativo)."""
+    check_sources([source_id])
     data = _check(
-        _session.get(_url("/api/lexical/paragraphs"), params={"sourceIds": actual_id, "afterId": max(0, int(after_id)),
+        _session.get(_url("/api/lexical/paragraphs"), params={"sourceIds": source_id, "afterId": max(0, int(after_id)),
                                                                "limit": int(limit)}, timeout=HTTP_TIMEOUT),
         f"parágrafos de {source_id}",
     )
     return list(data.get("results") or [])
 
 
-def _filter_ec_semantic(data: dict[str, Any], div: str | None) -> dict[str, Any]:
-    """Filtra resultados de `/api/semantic/overview` pela divisão da Enciclopédia (`ec_wv` / `ec_authors`) e
-    reetiqueta `index_id` de `ec` para a divisão selecionada."""
-    if not div or not isinstance(data, dict):
-        return data
-    groups = data.get("groups")
-    if not isinstance(groups, list):
-        return data
-    new_groups = []
-    for g in groups:
-        if not isinstance(g, dict):
-            new_groups.append(g)
-            continue
-        ng = dict(g)
-        if str(ng.get("index_id") or ng.get("indexId") or "").lower() == EC:
-            if "index_id" in ng:
-                ng["index_id"] = div
-            if "indexId" in ng:
-                ng["indexId"] = div
-        for key in ("matches", "results"):
-            if isinstance(ng.get(key), list):
-                kept = []
-                for m in ng[key]:
-                    if not isinstance(m, dict):
-                        kept.append(m)
-                        continue
-                    sid = str(m.get("index_id") or m.get("indexId") or "").lower()
-                    if sid == EC:
-                        if not in_division(m, div):
-                            continue
-                        m = {
-                            **m,
-                            **({"index_id": div} if "index_id" in m else {"index_id": div}),
-                            **({"indexId": div} if "indexId" in m else {}),
-                        }
-                    kept.append(m)
-                ng[key] = kept
-        new_groups.append(ng)
-    return {**data, "groups": new_groups}
+SEMANTIC_UNAVAILABLE = {"groups": [], "totalFound": 0, "semanticUnavailable": True}
 
 
 def semantic_overview(
@@ -439,8 +409,10 @@ def semantic_overview(
     ignore_base_calibration: bool = True,
 ) -> dict[str, Any]:
     """Com `vector` (ADR 0004, fase 2) a consulta não é vetorizada nem expandida no MainServer: o `term` só serve
-    ao filtro léxico e ao reordenamento. Os resultados trazem `lexical_row` (o row da busca léxica)."""
-    mapped_sources, div = _map_ec_sources(source_ids)
+    ao filtro léxico e ao reordenamento. Os resultados trazem `lexical_row` (o row da busca léxica). Sem índice
+    semântico no MainServer, devolve `SEMANTIC_UNAVAILABLE` sem chamar a rota."""
+    if not semantic_available():
+        return {**SEMANTIC_UNAVAILABLE, "groups": []}
     payload: dict[str, Any] = {
         "term": term,
         "limit": int(limit),
@@ -449,7 +421,7 @@ def semantic_overview(
         "excludeLexicalDuplicates": exclude_lexical,
         "useRagContext": use_rag,
         "vectorStoreIds": [VECTOR_STORE_ID] if use_rag else [],
-        "sourceIds": mapped_sources,  # vazio = corpus inteiro
+        "sourceIds": check_sources(source_ids or []),  # vazio = corpus inteiro
     }
     # Modelo/esforço da expansão da consulta (RAG) — o mesmo escolhido nos Ajustes.
     if context_model:
@@ -461,18 +433,18 @@ def semantic_overview(
         payload["useRagContext"] = False
         payload["vectorStoreIds"] = []
     mode = ms_cache.normalize_mode(ms_cache.decisions_cache.get())
-    cache_key = {"_kind": "semantic_overview", **payload}
+    cache_key = {"_kind": "semantic_overview", "corpus": corpus_fingerprint(), **payload}
     if mode == "use":
         hit = ms_cache.json_get(cache_key)
         if hit is not None:
-            return _filter_ec_semantic(hit, div)
+            return hit
     out = _check(
         _session.post(_url("/api/semantic/overview"), json=payload, timeout=LLM_TIMEOUT + 60),
         "busca semântica",
     )
     if mode != "off":
         ms_cache.json_put(cache_key, out)
-    return _filter_ec_semantic(out, div)
+    return out
 
 
 SEM_VECTORS_BATCH = 500  # o teto de `/api/semantic/vectors`
@@ -483,37 +455,30 @@ def _f16(b64: str) -> np.ndarray:
     return np.frombuffer(base64.b64decode(b64), dtype="<f2").astype(np.float32)
 
 
-def _actual_sem_source(src: str) -> str:
-    s = str(src).strip().lower()
-    return EC if s in (EC_WV, EC_AUTHORS) else s
-
-
 def vectors(items: list[tuple[str, int]], row_base: Literal["lexical", "semantic"] = "lexical"
             ) -> dict[tuple[str, int], np.ndarray | None]:
     """ADR 0004, fase 2: o vetor de cada parágrafo (obra, row) — a média normalizada dos seus pedaços no índice
     semântico, sem chamada à OpenAI. `row_base="lexical"`: os rows da busca léxica (o MainServer converte); os da
-    semântica (`row` do resultado) com `"semantic"`. Parágrafo sem vetor → None. Cache local em lote por parágrafo,
-    traduzindo divisões virtuais da Enciclopédia (`ec_wv`/`ec_authors` → `ec`)."""
+    semântica (`row` do resultado) com `"semantic"`. Parágrafo sem vetor → None. Sem índice semântico, todos None, sem
+    chamar a rota. Cache local em lote por parágrafo, na revisão do corpus."""
     out: dict[tuple[str, int], np.ndarray | None] = {}
     if not items:
         return out
+    req_pairs = list(dict.fromkeys((str(s).strip().lower(), int(r)) for s, r in items))
+    if not semantic_available():
+        return {pair: None for pair in req_pairs}
     mode = ms_cache.normalize_mode(ms_cache.decisions_cache.get())
-    req_pairs = list(dict.fromkeys((str(s).lower(), int(r)) for s, r in items))
-    actual_to_orig: dict[tuple[str, int], list[tuple[str, int]]] = {}
-    for orig_src, row in req_pairs:
-        actual_to_orig.setdefault((_actual_sem_source(orig_src), row), []).append((orig_src, row))
+    corpus = corpus_fingerprint()
 
-    actual_pairs = list(actual_to_orig.keys())
-    cache_payloads = [{"_kind": "semantic_vector", "s": s, "r": r, "b": row_base} for s, r in actual_pairs]
-    cached_by_idx = ms_cache.json_get_many(cache_payloads) if mode == "use" else {}
+    def key(s: str, r: int) -> dict[str, Any]:
+        return {"_kind": "semantic_vector", "corpus": corpus, "s": s, "r": r, "b": row_base}
 
+    cached_by_idx = ms_cache.json_get_many([key(s, r) for s, r in req_pairs]) if mode == "use" else {}
     want: list[tuple[str, int]] = []
-    for idx, pair in enumerate(actual_pairs):
+    for idx, pair in enumerate(req_pairs):
         hit = cached_by_idx.get(idx)
         if hit is not None:
-            vec = _f16(hit["v"]) if hit.get("v") else None
-            for orig in actual_to_orig[pair]:
-                out[orig] = vec
+            out[pair] = _f16(hit["v"]) if hit.get("v") else None
         else:
             want.append(pair)
 
@@ -525,13 +490,11 @@ def vectors(items: list[tuple[str, int]], row_base: Literal["lexical", "semantic
                 "items": [{"sourceId": s, "row": r} for s, r in part], "rowBase": row_base}),
             "vetores dos parágrafos",
         )
-        for (act_src, row), got in zip(part, data.get("items") or []):
+        for (src, row), got in zip(part, data.get("items") or []):
             v = got.get("vector")
-            vec = _f16(v) if v else None
-            for orig in actual_to_orig[(act_src, row)]:
-                out[orig] = vec
+            out[(src, row)] = _f16(v) if v else None
             if mode != "off" and (v or "sem vetor" in str(got.get("error") or "")):
-                to_store.append(({"_kind": "semantic_vector", "s": act_src, "r": row, "b": row_base}, {"v": v}))
+                to_store.append((key(src, row), {"v": v}))
     if to_store:
         ms_cache.json_put_many(to_store)
     return out
@@ -539,7 +502,7 @@ def vectors(items: list[tuple[str, int]], row_base: Literal["lexical", "semantic
 
 def embed(texts: list[str]) -> list[np.ndarray]:
     """ADR 0004, fase 2: o vetor de textos curtos (centro do conceito, frases de escopo) com o modelo do índice.
-    Cache local em lote por texto."""
+    Não lê o corpus: a conferência dos blocos o usa mesmo sem índice semântico. Cache local em lote por texto."""
     if not texts:
         return []
     mode = ms_cache.normalize_mode(ms_cache.decisions_cache.get())

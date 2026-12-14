@@ -23,7 +23,7 @@ def test_cache_decisions_bool_normalization_and_context_reset():
     assert ms_cache.decisions_cache.get() == before
 
 
-def test_vectors_maps_virtual_encyclopedia_ids(monkeypatch):
+def test_vectors_le_os_ids_oficiais_sem_remapear(monkeypatch):
     seen_payloads: list[dict] = []
 
     class FakeResp:
@@ -44,26 +44,26 @@ def test_vectors_maps_virtual_encyclopedia_ids(monkeypatch):
 
     monkeypatch.setattr(ms._session, "post", fake_post)
     with ms_cache.cache_decisions("off"):
-        out = ms.vectors([("ec_wv", 10), ("ec_authors", 20)], row_base="lexical")
+        out = ms.vectors([("ecwv", 10), ("lo-tab", 20)], row_base="lexical")
 
     assert seen_payloads[0]["items"] == [
-        {"sourceId": "ec", "row": 10},
-        {"sourceId": "ec", "row": 20},
+        {"sourceId": "ecwv", "row": 10},
+        {"sourceId": "lo-tab", "row": 20},
     ]
-    assert out[("ec_wv", 10)] is not None
-    assert out[("ec_authors", 20)] is not None
+    assert out[("ecwv", 10)] is not None
+    assert out[("lo-tab", 20)] is not None
 
 
-def test_corpus_context_accepts_virtual_encyclopedia_records(monkeypatch):
+def test_corpus_context_le_a_seleta_pelo_id_oficial(monkeypatch):
     monkeypatch.setattr(
         ms,
         "paragraphs",
         lambda src, after_id, limit: [
-            {"id": 100, "paragraph": 10, "sourceId": "ec", "title": "Verbete", "text": "Texto do verbete."}
-        ] if src == "ec" else [],
+            {"id": 100, "paragraph": 10, "sourceId": "ecwv", "title": "Verbete", "text": "Texto do verbete."}
+        ] if src == "ecwv" else [],
     )
     corpus_context._first.clear()
-    rows = corpus_context.fetch_paragraphs("ec_wv", [10])
+    rows = corpus_context.fetch_paragraphs("ecwv", [10])
     assert len(rows) == 1
     assert rows[10]["paragraph"] == 10
     assert rows[10]["text"] == "Texto do verbete."
@@ -71,7 +71,7 @@ def test_corpus_context_accepts_virtual_encyclopedia_records(monkeypatch):
 
 def test_bot_verify_drops_sentence_with_only_hallucinated_citation():
     presented = {"T1": "A recin é a reciclagem intraconsciencial."}
-    by_id = {"T1": {"id": "T1", "indexId": "ec_wv", "row": 1, "text": presented["T1"]}}
+    by_id = {"T1": {"id": "T1", "indexId": "ecwv", "row": 1, "text": presented["T1"]}}
     draft = "Afirmação inventada sem base real [T999]."
     text, published, cited, state, _claims, removed = bot_engine._verify_bot_draft(draft, presented, by_id)
     assert removed == 1
@@ -161,7 +161,7 @@ def test_bases_da_ficha_mmr_preserves_top_and_diversifies():
 
 def test_bot_verify_nao_deixa_ponto_e_virgula_pendurado(monkeypatch):
     presented = {"T1": "A recin é a reciclagem intraconsciencial."}
-    by_id = {"T1": {"id": "T1", "indexId": "ec_wv", "row": 1, "text": presented["T1"]}}
+    by_id = {"T1": {"id": "T1", "indexId": "ecwv", "row": 1, "text": presented["T1"]}}
 
     def fake_check(jobs, _presented, **_kw):
         ok = {"claims": {"integral": 1}, "text": jobs[0][0], "citations": ["T1"]}
@@ -175,7 +175,7 @@ def test_bot_verify_nao_deixa_ponto_e_virgula_pendurado(monkeypatch):
 
 def test_bot_verify_frase_sem_citacao_herda_a_seguinte_e_so_cai_se_contradiz(monkeypatch):
     presented = {"T1": "A recin é a reciclagem intraconsciencial."}
-    by_id = {"T1": {"id": "T1", "indexId": "ec_wv", "row": 1, "text": presented["T1"]}}
+    by_id = {"T1": {"id": "T1", "indexId": "ecwv", "row": 1, "text": presented["T1"]}}
     seen: list[str] = []
 
     def fake_check(jobs, _presented, **_kw):

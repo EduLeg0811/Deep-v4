@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app import clusters  # noqa: E402
+from app import clusters, mainserver as ms  # noqa: E402
 
 
 def main() -> None:
@@ -29,14 +29,16 @@ def main() -> None:
     wanted = [s.strip() for s in args.sources.split(",") if s.strip()] or list(cfg["sources"])
     t0 = time.time()
     store = dict(clusters.load_store())
-    mapped = (store.get("meta") or {}).get("sources") or {}
+    links_map, mapped = clusters.current_links(store)
+    store["links"] = links_map
+    store["meta"] = {**(store.get("meta") or {}), "sources": mapped, "corpus": ms.corpus_fingerprint()}
     if not args.rebuild:
         wanted = [s for s in wanted if s not in mapped]
     for sid in wanted:
         rows = clusters._read_all_paragraphs(sid)
         links, summary = clusters.analyze_source(sid, rows, cfg)
-        store.setdefault("links", {})[sid] = links
-        store.setdefault("meta", {}).setdefault("sources", {})[sid] = summary
+        links_map[sid] = links
+        mapped[sid] = summary
         clusters.save_store(store)
         print(f"{sid:10s} | reg={summary['records']:5d} | vinculos={summary['links']:4d} | listas={summary['listItems']:4d} | pares={summary['pairsEvaluated']:5d}")
     print(f"Concluído em {time.time() - t0:.1f}s -> {clusters.clusters_path()}")

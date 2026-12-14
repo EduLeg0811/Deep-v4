@@ -36,7 +36,7 @@ class ThesaurusParagraphs(BaseModel):
     withForms: list[str] = Field(default_factory=list, max_length=80)
     alsoForms: list[str] = Field(default_factory=list, max_length=80)
     limit: int = Field(default=30, ge=1, le=100)
-    sourceIds: list[str] = Field(default_factory=list, max_length=40)
+    sourceIds: list[str] = Field(default_factory=list, max_length=80)
 
 
 class ClusterConfigRequest(BaseModel):
@@ -55,7 +55,7 @@ class ClusterConfigRequest(BaseModel):
 
 
 class ClusterBuildRequest(BaseModel):
-    sources: list[str] = Field(default_factory=list, max_length=30)
+    sources: list[str] = Field(default_factory=list, max_length=80)
     rebuild: bool = True
 
 
@@ -77,6 +77,23 @@ class CorpusRefineRequest(BaseModel):
     corpusExpandView: Literal["unified", "separated"] | None = None
 
 
+def selecao(ids: list[str]) -> list[str]:
+    """As fontes do pedido conferidas no catálogo (vazia = corpus inteiro); 422 com o motivo se alguma não vale,
+    502 se o catálogo não responde."""
+    from . import fontes
+
+    try:
+        return fontes.conferir(ids)
+    except fontes.SelecaoFontes as exc:
+        raise HTTPException(422, exc.detalhe()) from exc
+    except ms.SERVICE_ERRORS as exc:
+        raise HTTPException(502, f"Catálogo do corpus indisponível: {exc}") from exc
+
+
+def _csv(sources: str) -> list[str]:
+    return selecao([s.strip() for s in sources.split(",")[:80] if s.strip()])
+
+
 def build_router() -> APIRouter:
     router = APIRouter()
 
@@ -84,8 +101,9 @@ def build_router() -> APIRouter:
     def thesaurus_lookup(term: str, sources: str = "") -> dict[str, Any]:
         from .thesaurus import service
 
+        ids = _csv(sources)
         try:
-            return spelled(service.lookup(term[:300], [s for s in sources.split(",")[:40] if s.strip()]))
+            return spelled(service.lookup(term[:300], ids))
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Contagem por obra indisponível: {exc}") from exc
 
@@ -93,8 +111,9 @@ def build_router() -> APIRouter:
     def lexical_family(term: str, sources: str = "") -> dict[str, Any]:
         from . import family
 
+        ids = _csv(sources)
         try:
-            return family.build(term[:300], [s for s in sources.split(",")[:40] if s.strip()])
+            return family.build(term[:300], ids)
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Família léxica indisponível: {exc}") from exc
 
@@ -102,9 +121,10 @@ def build_router() -> APIRouter:
     def thesaurus_paragraphs(payload: ThesaurusParagraphs) -> dict[str, Any]:
         from .thesaurus import service
 
+        ids = selecao([s[:40] for s in payload.sourceIds])
         try:
             return service.paragraphs([f[:100] for f in payload.forms], [f[:100] for f in payload.withForms], payload.limit,
-                                       [s[:40] for s in payload.sourceIds], [f[:100] for f in payload.alsoForms])
+                                       ids, [f[:100] for f in payload.alsoForms])
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Busca indisponível: {exc}") from exc
 
@@ -112,19 +132,21 @@ def build_router() -> APIRouter:
     def thesaurus_expand(q: str, related: bool = False, sources: str = "", limit: int = DEFAULTS["thesaurusRelated"]) -> dict[str, Any]:
         from .thesaurus import service
 
+        ids = _csv(sources)
         try:
-            return spelled(service.expand(q[:300], related, [s for s in sources.split(",")[:40] if s.strip()],
+            return spelled(service.expand(q[:300], related, ids,
                                            max(10, min(limit, 200))))
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Mapa de relações indisponível: {exc}") from exc
 
     @router.get("/api/corpus-context")
-    def corpus_context(source: str, row: str, n: int = 5, extra: str = "") -> dict[str, Any]:
+    def corpus_context(source: str, row: str, n: int = 5, extra: str = "", revision: str = "",
+                       recordId: str = "") -> dict[str, Any]:
         from . import corpus_context as cc
 
         extra_rows = [int(x) for x in extra.split(",") if x.strip().isdigit()] if extra else None
         try:
-            return cc.context(source, row, n, extra=extra_rows)
+            return cc.context(source, row, n, extra=extra_rows, revision=revision or None, record_id=recordId or None)
         except ms.MainServerError as e:
             raise HTTPException(502, str(e)) from e
 
@@ -134,8 +156,7 @@ def build_router() -> APIRouter:
         limit: Annotated[int, Query(ge=1, le=500)] = 200, researchId: str | None = None,
     ) -> dict[str, Any]:
         from . import corpus_context as cc
-        from . import corpus_integrity
-        from .config import SOURCE_EDITIONS
+        from . import corpus_integrity, fontes
 
         try:
             lexical = next((r for r in ms.lexical_sources() if r.get("indexId") == source), None)
@@ -149,9 +170,12 @@ def build_router() -> APIRouter:
         if researchId and not snapshot:
             raise HTTPException(404, "Pesquisa salva não encontrada.")
         saved = [c for c in ((snapshot or {}).get("result") or {}).get("citations") or [] if c.get("indexId") == source]
-        edition = SOURCE_EDITIONS.get(source)
+        try:
+            edition = fontes.descricao(source).get("edition")
+        except ms.SERVICE_ERRORS:
+            edition = None
         return {
-            **corpus_integrity.diagnosis({**lexical, "edition": edition[2] if edition else None}, vector, rows, saved),
+            **corpus_integrity.diagnosis({**lexical, "edition": edition}, vector, rows, saved),
             "nextAfterId": rows[-1].get("id") if len(rows) == limit else None,
         }
 
@@ -174,7 +198,7 @@ def build_router() -> APIRouter:
         from . import clusters
 
         req = payload or ClusterBuildRequest()
-        return clusters.builder.start(req.sources or None, rebuild=req.rebuild)
+        return clusters.builder.start(selecao(req.sources) or None, rebuild=req.rebuild)
 
     @router.post("/api/clusters/cancel")
     def clusters_cancel() -> dict[str, Any]:
@@ -188,6 +212,7 @@ def build_router() -> APIRouter:
         from . import clusters, steps
         from .textutil import is_boolean, term_regexes, to_engine_syntax
 
+        selecao([payload.indexId])
         q = to_engine_syntax(payload.query.strip())
         want = min(5000, payload.offset + payload.limit + 40)
         try:

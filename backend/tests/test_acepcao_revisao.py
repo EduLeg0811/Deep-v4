@@ -16,6 +16,7 @@ from app import (
     report_docx,
     research_compare,
 )
+from app.citations import CitationBank
 from app.run_context import ContextSteps
 
 
@@ -45,22 +46,22 @@ def test_resolve_sense_precedence_and_absence():
 
 def test_resolve_scope_explicit_empty_vs_missing_and_post_edit():
     # Explicit empty [] or ["__none__"] must stay empty, never fall back to defaults
-    assert acepcao.resolve_scope({"sources": []}, default_sources=["ec", "lo"]) == {
+    assert acepcao.resolve_scope({"sources": []}, default_sources=["ecwv", "lo-tab"]) == {
         "sources": [], "explicitEmpty": True, "origin": "settings.empty"
     }
-    assert acepcao.resolve_scope({"sources": ["__none__"]}, default_sources=["ec", "lo"]) == {
+    assert acepcao.resolve_scope({"sources": ["__none__"]}, default_sources=["ecwv", "lo-tab"]) == {
         "sources": [], "explicitEmpty": True, "origin": "settings.empty"
     }
     # Missing sources in old file falls back
-    assert acepcao.resolve_scope({}, default_sources=["ec", "lo"]) == {
-        "sources": ["ec", "lo"], "explicitEmpty": False, "origin": "fallback"
+    assert acepcao.resolve_scope({}, default_sources=["ecwv", "lo-tab"]) == {
+        "sources": ["ecwv", "lo-tab"], "explicitEmpty": False, "origin": "fallback"
     }
     # Post-edit gives precedence to recorded provenance/scope over settings
-    res = {"provenance": {"sources": [{"indexId": "lo"}]}, "scope": {"sources": ["lo"], "explicitEmpty": False}}
-    assert acepcao.resolve_scope({"sources": ["ec"]}, result=res)["sources"] == ["lo"]
+    res = {"provenance": {"sources": [{"indexId": "lo-tab"}]}, "scope": {"sources": ["lo-tab"], "explicitEmpty": False}}
+    assert acepcao.resolve_scope({"sources": ["ecwv"]}, result=res)["sources"] == ["lo-tab"]
     # Explicit empty saved in result.scope stays empty
     res_empty = {"scope": {"sources": [], "explicitEmpty": True}}
-    assert acepcao.resolve_scope({"sources": ["ec"]}, result=res_empty) == {
+    assert acepcao.resolve_scope({"sources": ["ecwv"]}, result=res_empty) == {
         "sources": [], "explicitEmpty": True, "origin": "result.scope"
     }
 
@@ -161,30 +162,31 @@ def test_revisao_das_fontes_conhecida_ausente_multipla_e_divergente(monkeypatch)
             self.corpus_only = True
             self.gl_mode = "off"
             self.pool = FakePool()
+            self.bank = CitationBank()
 
     monkeypatch.setattr(ms, "health", lambda: {"version": "2.0"})
     monkeypatch.setattr(ms, "lexical_sources", lambda: [
-        {"indexId": "ec", "label": "EC", "fileStem": "ec", "recordCount": 100, "sourceRevision": "ec-rev-2"},
-        {"indexId": "lo", "label": "LO", "fileStem": "lo", "recordCount": 50, "sourceRevision": "lo-rev-1"},
+        {"indexId": "ecwv", "label": "EC", "fileStem": "ecwv", "recordCount": 100, "sourceRevision": "ec-rev-2"},
+        {"indexId": "lo-tab", "label": "LO", "fileStem": "lo-tab", "recordCount": 50, "sourceRevision": "lo-rev-1"},
     ])
     monkeypatch.setattr(ms, "semantic_indexes", lambda: [
-        {"indexId": "ec", "sourceRevision": "ec-rev-2", "fingerprint": "fp-ec", "sourceRows": 100},
+        {"indexId": "ecwv", "sourceRevision": "ec-rev-2", "fingerprint": "fp-ec", "sourceRows": 100},
     ])
-    run = DummyRun({"sources": ["ec", "lo"], "acepcao": "o ser"})
+    run = DummyRun({"sources": ["ecwv", "lo-tab"], "acepcao": "o ser"})
     run.start_context()
     prov = run.r["provenance"]
     assert prov["corpusRevisions"] == ["ec-rev-2", "lo-rev-1"]
     assert len(prov["semanticIndexes"]) == 1
-    assert "ec=ec-rev-2" in corpus_integrity.format_revision(run.r)
-    assert "lo=lo-rev-1" in corpus_integrity.format_revision(run.r)
+    assert "ecwv=ec-rev-2" in corpus_integrity.format_revision(run.r)
+    assert "lo-tab=lo-rev-1" in corpus_integrity.format_revision(run.r)
     assert run.r["acepcoes"]["Consciência"]["acepcao"] == "o ser"
 
     # 2. Ausente -> revisão desconhecida
-    assert corpus_integrity.format_revision({"provenance": {"sources": [{"indexId": "ec"}]}}) == "revisão desconhecida"
+    assert corpus_integrity.format_revision({"provenance": {"sources": [{"indexId": "ecwv"}]}}) == "revisão desconhecida"
 
     # 3. Índice atualizado após pesquisa -> diagnóstico preserva excerto salvo e detecta divergência
     diag = corpus_integrity.diagnosis(
-        {"indexId": "ec", "recordCount": 2, "sourceRevision": "ec-rev-3"},
+        {"indexId": "ecwv", "recordCount": 2, "sourceRevision": "ec-rev-3"},
         {"sourceRevision": "ec-rev-2", "sourceRows": 2, "fingerprint": "fp-old"},
         [{"paragraph": 10, "text": "Parágrafo reescrito após atualização."}],
         [{"id": "T3", "row": 10, "text": "Texto original salvo na pesquisa."}],
@@ -197,10 +199,10 @@ def test_revisao_das_fontes_conhecida_ausente_multipla_e_divergente(monkeypatch)
     # 4. research_compare usa identidade de passagem (T1 vs T9 no mesmo trecho) e reporta revisões
     snap_a = {
         "id": "a", "term": "Consciência", "query": "Consciência",
-        "settings": {"acepcao": "o ser", "sources": ["ec"]},
+        "settings": {"acepcao": "o ser", "sources": ["ecwv"]},
         "result": {
-            "provenance": {"corpusRevision": "rev-1", "sources": [{"indexId": "ec"}]},
-            "citations": [{"id": "T1", "indexId": "ec", "row": 5, "text": "Definição X."}],
+            "provenance": {"corpusRevision": "rev-1", "sources": [{"indexId": "ecwv"}]},
+            "citations": [{"id": "T1", "indexId": "ecwv", "row": 5, "text": "Definição X."}],
             "blocos": {"Consciência": {"definologia": {"itens": [
                 {"titulo": "Ser", "texto": "é o ser [T1]", "citacoes": ["T1"], "sustentacao": "conferida"}
             ]}}},
@@ -208,10 +210,10 @@ def test_revisao_das_fontes_conhecida_ausente_multipla_e_divergente(monkeypatch)
     }
     snap_b = {
         "id": "b", "term": "Consciência", "query": "Consciência",
-        "settings": {"acepcao": "o ser", "sources": ["ec"]},
+        "settings": {"acepcao": "o ser", "sources": ["ecwv"]},
         "result": {
-            "provenance": {"sources": [{"indexId": "ec"}]},
-            "citations": [{"id": "T9", "indexId": "ec", "row": 5, "text": "Definição X."}],
+            "provenance": {"sources": [{"indexId": "ecwv"}]},
+            "citations": [{"id": "T9", "indexId": "ecwv", "row": 5, "text": "Definição X."}],
             "blocos": {"Consciência": {"definologia": {"itens": [
                 {"titulo": "Ser", "texto": "é o ser [T9]", "citacoes": ["T9"], "sustentacao": "conferida"}
             ]}}},

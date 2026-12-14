@@ -68,6 +68,7 @@ class CitationBank:
         self._support_cache: dict[tuple[str, str], float] = {}  # (norm(claim), cid) -> probabilidade de apoio
         self.cited: set[str] = set()  # números citados em algum texto da pesquisa (só esses vão ao resultado)
         self.check_support = check_support  # também confere se o trecho sustenta a frase (ver `support`)
+        self.corpus: str | None = None  # a revisão do corpus da pesquisa (`corpusFingerprint`), gravada em cada trecho
         self.stats = {"removed": 0, "weak": 0}  # números retirados em toda a pesquisa: inexistentes e sem apoio
         # 1.4.197 (ADR 0001): selado depois das bases canônicas, o banco não dá número a trecho de fora delas: `add`
         # devolve None e conta a recusa (outsideCanon)
@@ -207,6 +208,8 @@ class CitationBank:
                 **({"contextRows": [int(x) for x in crows]} if isinstance(crows, list) and len(crows) > 1 else {}),
                 **({"leadRow": int(item["leadRow"])} if item.get("leadRow") is not None else {}),
                 **({"provenance": item["provenance"]} if item.get("provenance") else {}),
+                **({"recordId": str(item["recordId"])} if item.get("recordId") else {}),
+                **({"corpusRevision": self.corpus} if self.corpus else {}),
             })
             self._by_key[key] = cid
             if same is not None:

@@ -1,6 +1,7 @@
 """Acesso ao corpus pelo MainServer (HTTP): esconde o formato por trás de `CorpusStats`.
 
-O corpus é só lido; vocabulário, contagens e parágrafos vêm de /api/lexical/{vocab,counts,paragraphs}.
+O corpus é só lido; vocabulário, contagens e parágrafos vêm de /api/lexical/{vocab,counts,paragraphs}. Os caches
+valem para uma revisão do corpus (`corpusFingerprint` do catálogo léxico): com outra, recomeçam.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from typing import Any, Callable, Iterable, Iterator
 import requests
 from requests.adapters import HTTPAdapter
 
+from .. import mainserver as ms
 from .config import MAINSERVER_URL
 
 _BATCH = 1000
@@ -27,7 +29,21 @@ class CorpusStats:
         self._words: list[str] | None = None
         self._counts: dict[str, int] = {}
         self._total: int | None = None
+        self._corpus: str | None = None
         self.last_total: int = 0
+
+    def _sync(self) -> None:
+        """Esvazia os caches se a revisão do corpus mudou desde que foram preenchidos."""
+        try:
+            current = ms.corpus_fingerprint()
+        except ms.SERVICE_ERRORS:
+            return
+        with self._lock:
+            if current and current != self._corpus:
+                if self._corpus is not None:
+                    self._vocab, self._words, self._total = None, None, None
+                    self._counts = {}
+                self._corpus = current
 
     @property
     def _session(self) -> requests.Session:
@@ -50,8 +66,13 @@ class CorpusStats:
         res.raise_for_status()
         return res.json()
 
+    def fingerprint(self) -> str | None:
+        """A revisão do corpus deste MainServer (`corpusFingerprint` do catálogo léxico)."""
+        return str(self._get("/api/lexical/sources").get("corpusFingerprint") or "") or None
+
     @property
     def total_docs(self) -> int:
+        self._sync()
         with self._lock:
             if self._total is not None:
                 return self._total
@@ -62,6 +83,7 @@ class CorpusStats:
 
     def vocab(self) -> dict[str, int]:
         """palavra normalizada -> parágrafos que a contêm (em cache)."""
+        self._sync()
         with self._lock:
             if self._vocab is not None:
                 return self._vocab

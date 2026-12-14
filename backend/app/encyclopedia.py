@@ -1,32 +1,39 @@
-"""A Enciclopédia da Conscienciologia nas suas três divisões: a inteira (`ec`), só a de Waldo Vieira (`ec_wv`) e a dos
-demais autores (`ec_authors`). Quem busca verbetes por conta própria (vitrine, Remissiologia, verbete do termo, verbetes
-do par, grafo) segue a divisão escolhida nas obras."""
+"""A Enciclopédia da Conscienciologia no corpus oficial: a Seleta (`ecwv`), uma fonte só, com os verbetes em blocos.
+
+Cada bloco é um parágrafo de um verbete: `metadata.entry_id` diz o verbete, `metadata.kind` a seção
+(`definologia`, `sinonimologia`…). Quem lê verbetes (vitrine, Remissiologia, verbete do termo, verbetes do par,
+grafo) agrupa os blocos por `entry_id`. Na Seleta, Waldo Vieira tem o crédito de editor; os blocos não trazem
+autoria individual.
+
+O complemento do verbete inteiro (frase enfática, Questionologia…) vem da Verbetoteca do MainServer
+(`/api/lexical/verbetes/search`), outra base: quem o mostra diz a proveniência (`VERBETOTECA`)."""
 from __future__ import annotations
 
 from typing import Any, Iterable
 
-from .textutil import norm
-
-EC, EC_WV, EC_AUTHORS = "ec", "ec_wv", "ec_authors"
-EC_INDEXES = (EC, EC_AUTHORS, EC_WV)
-ENC_MODE_INDEX = {"wv": EC_WV, "authors": EC_AUTHORS, "all": EC}
-WV_AUTHOR = norm("Waldo Vieira")
-
-
-def ec_index(source_ids: Iterable[str]) -> str:
-    """A divisão da Enciclopédia entre as obras da pesquisa; sem nenhuma, a inteira."""
-    return next((i for i in source_ids if i in EC_INDEXES), EC)
+EC = "ecwv"
+EC_INDEXES = (EC,)
+EC_LABEL = "Enciclopédia — Seleta"
+VERBETOTECA = "Verbetoteca"
+DEFINOLOGIA = "definologia"
 
 
-def mode_index(enc_mode: str | None, source_ids: Iterable[str]) -> str:
-    """A divisão da Enciclopédia pelo ajuste `encMode` (`wv` / `authors` / `all`), ou pelas obras selecionadas."""
-    return ENC_MODE_INDEX.get(enc_mode or "", "") or ec_index(source_ids)
+def ec_index(source_ids: Iterable[str] = ()) -> str:
+    """A Enciclopédia da pesquisa: a Seleta (a única no corpus oficial)."""
+    return EC
 
 
-def in_division(row: dict[str, Any], index: str) -> bool:
-    """O registro (de qualquer índice da Enciclopédia) pertence à divisão? O índice semântico só tem a inteira: o
-    autor, que vem em cada registro, separa as divisões."""
-    if index not in (EC_WV, EC_AUTHORS):
-        return True
-    author = norm(str((row.get("metadata") or {}).get("author") or row.get("author") or ""))
-    return (author == WV_AUTHOR) == (index == EC_WV)
+def entry_key(row: dict[str, Any]) -> str:
+    """O verbete de um bloco da Seleta: `metadata.entry_id`, ou o título quando o registro não o traz."""
+    md = row.get("metadata") or {}
+    return str(md.get("entry_id") or row.get("entry_id") or md.get("title") or row.get("title") or "")
+
+
+def is_definologia(row: dict[str, Any]) -> bool:
+    """O bloco é a Definologia do verbete? Pelo `metadata.kind`; sem ele, pelo rótulo no começo do texto."""
+    md = row.get("metadata") or {}
+    kind = str(md.get("kind") or row.get("kind") or "").strip().lower()
+    if kind:
+        return kind == DEFINOLOGIA
+    text = str(row.get("text") or md.get("text") or "").lstrip("*_ ").lower()
+    return text.startswith("definologia")

@@ -206,7 +206,7 @@ def test_canonical_sinonimia_separa_subentradas_e_extrai_equivalentes(monkeypatc
         {"sourceId": "proexis", "row": 50, "title": "17. Antiproéxis",
          "text": "**Sinonímia.** Expressão equivalente para *antiproéxis: autodesorganização existencial.*"},
     ])
-    monkeypatch.setattr(cc, "context", lambda src, row, n=1: {
+    monkeypatch.setattr(cc, "context", lambda src, row, n=1, **_kw: {
         "paragraphs": [
             {"paragraph": 1594, "text": "**Neologística.** O termo *eventex* é neologismo técnico."},
         ] if int(row) == 1593 else [

@@ -13,11 +13,11 @@ from .citations import prompt_ids
 from .config import DEFAULTS
 from .prompts_common import canon_system, with_citations
 from .prompts_multi import FOCO_SCHEMA, RELACAO_SCHEMA, RELACAO_SYSTEM, blocos_markdown, plan_focus, relacao_user
-from .encyclopedia import ec_index
+from .encyclopedia import EC_INDEXES, ec_index
 from .rerank import concept_blocks, sense_input
 from .run_lexical import PlanoEntrada
 from .bases import public_base
-from .run_common import (CARD_PART, form_pats, by_source as concept_sources, matched_form, unlabeled, EC_INDEXES, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
+from .run_common import (CARD_PART, form_pats, by_source as concept_sources, matched_form, unlabeled, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, MULTI_TYPICAL_MS,
                          REL_DEF_ASPECTS, REL_DEF_PREF_MIN, REL_DEF_Q, REL_Q, REL_Q_PLAN, REL_SEM_WAIT, SECTIONS_MULTI_TYPICAL_MS, TABLES_SHARE, bank_entries, definologia_entry,
                          log, reading_of, thesaurus_funnel_forms)
 from .tabelas import comparison_tables
@@ -608,7 +608,7 @@ class MultiSteps:
 
             # verbetes da Enciclopédia cujo título reúne os conceitos («Ciclo Recéxis-Recin»), se ela está entre as obras
             with_ec = any(src["indexId"] in EC_INDEXES for src in self.search_ids)
-            ec = ec_index(self.selected)  # a divisão escolhida (só Waldo Vieira, só os demais autores ou a inteira)
+            ec = ec_index(self.selected)
             with ms.ContextPool(max_workers=6) as ex:
                 pair_fut = ex.submit(pair_verbetes, parts, ec) if with_ec and not scoped_only else None
                 verb_futs = [ex.submit(self.concept_verbete, p) for p in parts]  # o verbete de cada conceito

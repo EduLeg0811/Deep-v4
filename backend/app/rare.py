@@ -435,7 +435,8 @@ def canonical_sinonimia(term: str, sources: list[str], have: list[str] | tuple[s
             src, row_num = r["sourceId"], r["row"]
             if src and row_num:
                 try:
-                    ctx = cc.context(src, row_num, n=1)
+                    ctx = cc.context(src, row_num, n=1, revision=ms.corpus_fingerprint(),  # a busca de agora
+                                     confirm_within=ms.FINGERPRINT_MAX_AGE)
                     pars = {int(p["paragraph"]): plain(str(p.get("text") or "")).strip() for p in (ctx.get("paragraphs") or [])}
                     rn = int(str(row_num).split(":")[0])
                     p_prev, p_next = pars.get(rn - 1, ""), pars.get(rn + 1, "")

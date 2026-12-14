@@ -147,7 +147,11 @@ def build_semantic_query(
 
     ctx_sources: list[str] = []
     vec: np.ndarray | None = None
+    # Sem índice semântico no MainServer o vetor não teria onde buscar: nenhum embedding é pedido para ele.
+    available = ms.semantic_available()
 
+    if not available:
+        centroid, decl_text = None, ""
     if centroid is not None and decl_text:
         try:
             ctx_embed = _unit(ms.embed([f"{query}: {decl_text[:1400]}"])[0])
@@ -186,6 +190,7 @@ def build_semantic_query(
 
     return {
         "vector": vec,
+        **({} if available else {"semanticUnavailable": True}),
         "contextSources": ctx_sources,
         "anchorText": anchor_text,
         "rateInput": sense_input(term, anchor_text) if term.strip() else "",

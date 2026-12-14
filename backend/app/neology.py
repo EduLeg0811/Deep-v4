@@ -26,7 +26,7 @@ from .textutil import inline_runs, is_inflection, norm, plain
 
 log = logging.getLogger("deepresearch.neology")
 
-DATED = ("ec", "ec_wv", "ec_authors", "quest", "mini_arlindo")  # obras com a data de cada registro
+DATED = ("ecwv", "quest", "mini-arlindo")  # obras com a data de cada registro
 DATED_SCAN = 200       # registros lidos para achar o mais antigo numa obra datada
 FIRST_CHARS = 700      # texto guardado do primeiro parágrafo de cada obra
 TEXTS_MAX = 1500       # parágrafos com o termo lidos para achar as locuções
@@ -210,18 +210,23 @@ def _date_key(date: Any) -> tuple[int, int, int]:
 
 
 def source_year(index_id: str) -> int | None:
-    e = SOURCE_EDITIONS.get(index_id.lower())
+    e = SOURCE_EDITIONS.get(index_id)
     return e[1] if e else None
 
 
 def source_order(index_id: str) -> int:
-    e = SOURCE_EDITIONS.get(index_id.lower())
+    e = SOURCE_EDITIONS.get(index_id)
     return e[0] if e else 999
 
 
 def source_edition(index_id: str) -> str:
-    e = SOURCE_EDITIONS.get(index_id.lower())
-    return e[2] if e else ""
+    """A edição pesquisada, do catálogo do MainServer; vazia se ele não responde."""
+    from . import fontes
+
+    try:
+        return str(fontes.descricao(index_id).get("edition") or "")
+    except ms.SERVICE_ERRORS:
+        return ""
 
 
 # -- MainServer ---------------------------------------------------------------------------------------------------

@@ -23,9 +23,9 @@ def client(monkeypatch):
 def test_thesaurus_passa_termo_e_obras(client, monkeypatch):
     seen = {}
     monkeypatch.setattr(service, "lookup", lambda term, srcs: seen.update(term=term, srcs=srcs) or {"term": term})
-    got = client.get("/api/thesaurus", params={"term": "proéxis", "sources": "ec,lo, "}).json()
+    got = client.get("/api/thesaurus", params={"term": "proéxis", "sources": "ecwv,lo-tab, "}).json()
     assert got["term"] == "proéxis" and got["formDisplay"] == {}
-    assert seen == {"term": "proéxis", "srcs": ["ec", "lo"]}
+    assert seen == {"term": "proéxis", "srcs": ["ecwv", "lo-tab"]}
 
 
 def test_thesaurus_indisponivel_vira_502(client, monkeypatch):
@@ -39,7 +39,7 @@ def test_thesaurus_indisponivel_vira_502(client, monkeypatch):
 
 def test_familia(client, monkeypatch):
     monkeypatch.setattr(family, "build", lambda term, srcs: {"term": term, "sources": srcs})
-    assert client.get("/api/family", params={"term": "recin", "sources": "ec"}).json() == {"term": "recin", "sources": ["ec"]}
+    assert client.get("/api/family", params={"term": "recin", "sources": "ecwv"}).json() == {"term": "recin", "sources": ["ecwv"]}
 
 
 def test_paragrafos_do_thesaurus_validam_a_entrada(client, monkeypatch):
@@ -64,7 +64,7 @@ def test_contexto_do_corpus_mapeia_falha_do_mainserver(client, monkeypatch):
 
     monkeypatch.setattr(corpus_context, "context", falha)
     assert client.get("/api/corpus-context", params={"source": "ec", "row": "3"}).status_code == 502
-    monkeypatch.setattr(corpus_context, "context", lambda s, r, n, extra=None: {"source": s, "extra": extra})
+    monkeypatch.setattr(corpus_context, "context", lambda s, r, n, extra=None, **_k: {"source": s, "extra": extra})
     got = client.get("/api/corpus-context", params={"source": "ec", "row": "3", "extra": "4,x,5"}).json()
     assert got == {"source": "ec", "extra": [4, 5]}
 
@@ -86,8 +86,8 @@ def test_clusters_construir_e_cancelar(client, monkeypatch):
     seen = {}
     monkeypatch.setattr(clusters.builder, "start", lambda srcs, rebuild: seen.update(srcs=srcs, rebuild=rebuild) or {"ok": 1})
     monkeypatch.setattr(clusters.builder, "cancel", lambda: {"cancelado": True})
-    assert client.post("/api/clusters/build", json={"sources": ["ec"], "rebuild": False}).json() == {"ok": 1}
-    assert seen == {"srcs": ["ec"], "rebuild": False}
+    assert client.post("/api/clusters/build", json={"sources": ["tnp"], "rebuild": False}).json() == {"ok": 1}
+    assert seen == {"srcs": ["tnp"], "rebuild": False}
     client.post("/api/clusters/build")
     assert seen == {"srcs": None, "rebuild": True}
     assert client.post("/api/clusters/cancel").json() == {"cancelado": True}
@@ -178,3 +178,15 @@ def test_inventario_de_tecnicas_em_conflito_de_identidade_e_409(client, monkeypa
     monkeypatch.setattr(inventario, "advance", conflito)
     r = client.post(f"/api/research/{JOB}/inventario/tecnicas", json={"term": "recin"})
     assert r.status_code == 409 and r.json()["detail"] == {"message": "acepção mudou", "campo": "acepcao"}
+
+
+def test_fonte_fora_do_catalogo_ou_retirada_e_422_com_o_motivo(client, monkeypatch):
+    monkeypatch.setattr(family, "build", lambda term, srcs: {"term": term, "sources": srcs})
+    r = client.get("/api/family", params={"term": "recin", "sources": "ec"})
+    assert r.status_code == 422 and r.json()["detail"]["motivo"] == "retirada"
+    r = client.get("/api/family", params={"term": "recin", "sources": "tnp,inexistente"})
+    assert r.status_code == 422 and r.json()["detail"] == {
+        "motivo": "invalida", "mensagem": "Fonte fora do catálogo do corpus: inexistente.", "ids": ["inexistente"]}
+    assert client.get("/api/family", params={"term": "recin"}).json() == {"term": "recin", "sources": []}
+    r = client.post("/api/clusters/build", json={"sources": ["lo"]})
+    assert r.status_code == 422 and r.json()["detail"]["ids"] == ["lo"]

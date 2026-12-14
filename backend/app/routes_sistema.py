@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from . import __version__, mainserver as ms, mainserver_telemetria as telemetria
-from . import pipeline
+from . import fontes, pipeline
 from .config import (BOT_ENABLED, TEC_ENABLED, DEFAULTS, EFFORTS, MAINSERVER_URL, MODEL_EFFORTS, MODELS, PRICES, PRICES_CHECKED, USD_BRL)
 from .steps import pretty_label
 
@@ -53,15 +53,18 @@ def metrics() -> dict[str, Any]:
 @router.get("/api/options")
 def options() -> dict[str, Any]:
     try:
+        labels = fontes.rotulos()
         sources = [
-            {"indexId": s["indexId"], "code": s["id"], "label": pretty_label(s["label"]),
-             "records": s.get("recordCount")}
+            {"indexId": s["indexId"], "code": s["id"], "label": pretty_label(labels.get(s["indexId"], s["label"])),
+             "records": s.get("recordCount"), **fontes.descricao(s["indexId"])}
             for s in ms.lexical_sources()
         ]
     except Exception:  # noqa: BLE001
         log.warning("Obras do MainServer indisponíveis", exc_info=True)
         sources = []
     return {"defaults": DEFAULTS, "models": MODELS, "efforts": EFFORTS, "modelEfforts": MODEL_EFFORTS, "sources": sources,
+            "semanticAvailable": ms.semantic_available(),
+            "legacySources": {"migrar": fontes.LEGADO, "retiradas": sorted(fontes.RETIRADAS)},
             "prices": {"models": PRICES, "checked": PRICES_CHECKED, "usdBrl": USD_BRL},
             "features": {"bot": BOT_ENABLED, "tec": TEC_ENABLED},
             "settingsKeys": sorted(ResearchRequest.model_fields)}  # o que a pesquisa aceita (scripts/benchmark.py)

@@ -54,7 +54,7 @@ def test_a_canonica_so_calcula(monkeypatch):
     """`bases.canonica` sem pesquisa: numera no banco que recebe, corta pela nota e não entrega nem sela nada."""
     monkeypatch.setattr(funnel, "tag_aspects", lambda *a, **k: None)
     monkeypatch.setattr(funnel, "same_idea", lambda *a, **k: set())
-    entries = [{"source": "LO", "indexId": "lo",
+    entries = [{"source": "LO", "indexId": "lo-tab",
                 "item": {"rank": i, "row": i, "text": f"A proéxis número {i} tem um traço próprio de número {i}.",
                          "relevance": 0.9 if i < 6 else 0.1, "aspects": {"definicao": 0.8}}} for i in range(10)]
     bank = CitationBank()
@@ -106,8 +106,8 @@ def test_semantica_tem_a_nota_e_o_aspecto_da_lexica(monkeypatch):
     monkeypatch.setattr(funnel, "rate_and_tag", rate)
     sem = {"groups": [{"matches": [
         {"text": f"Trecho semântico número {i} que fala do conceito com outras palavras e algum contexto.",
-         "score": 1 - i / 10, "index_id": "lo", "metadata": {"number": i}} for i in range(6)]}]}
-    got = steps.semantic_items(sem, [], [], 2, {"lo": "LO"}, "entrada", "proéxis", min_relevance=0.4,
+         "score": 1 - i / 10, "index_id": "lo-tab", "metadata": {"number": i}} for i in range(6)]}]}
+    got = steps.semantic_items(sem, [], [], 2, {"lo-tab": "LO"}, "entrada", "proéxis", min_relevance=0.4,
                                 cand_factor=3, pool_max=10)
     assert asked["q"] == steps.EXPLAIN_Q.format(term="proéxis")
     assert len(got["pool"]) == 6 and all(it["aspects"] == {"definicao": 0.8} for it in got["pool"])
@@ -140,9 +140,9 @@ def test_cada_um_le_a_base_de_entrada_sem_buscar_nem_avaliar_de_novo(tmp_path, m
     assert job.status == "done", job.error
     parts = [p["term"] for p in job.result["parts"]]
     for p in parts:  # cada conceito é buscado uma vez por obra (a busca léxica), não de novo no conceito
-        by_src = [sid for t, sid in fake.searches if t == p and sid != "ec"]  # ec: o verbete pelo título
+        by_src = [sid for t, sid in fake.searches if t == p and sid != "ecwv"]  # ec: o verbete pelo título
         assert by_src and len(by_src) == len(set(by_src)), (p, by_src)
-        verbete = [sid for t, sid in fake.searches if sid == "ec" and t.lower() == p.lower()]
+        verbete = [sid for t, sid in fake.searches if sid == "ecwv" and t.lower() == p.lower()]
         assert len(verbete) <= 2, (p, verbete)  # a busca léxica e o verbete (procurado uma vez)
     explain = [x for x in fake.rated if x.startswith("Quanto este trecho ACRESCENTA")]
     assert explain and len(explain) == len(set(explain))  # nenhum trecho avaliado duas vezes pela mesma pergunta
@@ -210,18 +210,15 @@ def test_trecho_de_dois_conceitos_tem_um_numero_e_as_duas_marcas():
 
 
 def test_escopo_de_obras_e_o_mesmo_em_todas_as_etapas():
-    """A18: semântica, Sentido pelo corpus, Grafo e Sistematização leem as obras de `selected` (uma Enciclopédia só),
-    como a léxica; sem escolha do usuário, todas ([])."""
+    """A18: semântica, Sentido pelo corpus, Grafo e Sistematização leem as obras de `selected`, como a léxica; sem
+    escolha do usuário, todas ([])."""
     from types import SimpleNamespace
 
-    from app.encyclopedia import EC_AUTHORS, EC_WV
-    from app.run_common import one_encyclopedia
     from app.run_context import ContextSteps
 
-    chosen = [EC_WV, "proj", EC_AUTHORS]
-    run = SimpleNamespace(st={"sources": chosen}, selected=one_encyclopedia(chosen))
-    assert ContextSteps.works(run) == ["ec", "proj"]
-    run = SimpleNamespace(st={}, selected=["ec", "proj"])
+    run = SimpleNamespace(st={"sources": ["ecwv", "projeciologia"]}, selected=["ecwv", "projeciologia"])
+    assert ContextSteps.works(run) == ["ecwv", "projeciologia"]
+    run = SimpleNamespace(st={}, selected=["ecwv", "projeciologia"])
     assert ContextSteps.works(run) == []
 
 

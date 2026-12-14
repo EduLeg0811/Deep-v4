@@ -5,11 +5,12 @@ from __future__ import annotations
 from ..config import MAINSERVER_URL as MAINSERVER_URL, THESAURUS_PATH as THESAURUS_PATH
 
 # Fontes cujos títulos de entrada viram termos-cabeça.
-TITLE_SOURCES = ("ec", "lo", "dac")
+TITLE_SOURCES = ("ecwv", "lo-tab", "dac")
 # Fontes com seção "Sinonímia" confiável (nas demais os grupos numerados são sinônimos de palavras soltas).
-SYNONYM_SOURCES = ("proj", "proj1986", "tnp", "proexis", "dupla", "dac", "700exp", "200teat", "temas")
-# Origens "fracas": incluem palavras do dia a dia, não são jargão do campo.
-WEAK_ORIGINS = ("lo",)
+SYNONYM_SOURCES = ("projeciologia", "proj1986", "tnp", "prox", "dupla", "dac", "book-700-exp", "tea", "tc")
+# Origens "fracas": incluem palavras do dia a dia, não são jargão do campo. O tesauro guarda termos, não posições:
+# um arquivo construído antes do catálogo oficial ainda traz a origem "lo", que vale como "lo-tab".
+WEAK_ORIGINS = ("lo-tab", "lo-intro", "lo")
 
 MIN_TERM_CHARS = 3
 MAX_TERM_WORDS = 5

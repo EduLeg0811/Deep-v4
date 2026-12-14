@@ -11,7 +11,7 @@ import pytest
 import requests
 
 from app import config
-from tools.gravar_respostas import faltam
+from tools.gravar_respostas import faltam, tem_indice_semantico, vetor_de_exemplo
 
 APP = Path(__file__).resolve().parents[1] / "app"
 CONTRATO = json.loads((Path(__file__).parent / "fixtures" / "mainserver_contrato.json").read_text(encoding="utf-8"))
@@ -62,14 +62,6 @@ def test_a_decisions_do_contrato_cobre_os_tres_tipos_de_pergunta():
     assert "answers[c].probabilities[].probability" in spec["campos"]
 
 
-def _vetor(sess) -> str:
-    """O vetor de um parágrafo, já no índice: a busca semântica o usa sem chamar a OpenAI."""
-    res = sess.post(config.MAINSERVER_URL + "/api/semantic/vectors", timeout=60,
-                    json={"items": [{"sourceId": "lo", "row": 20049}], "rowBase": "lexical"})
-    assert res.ok, f"vetor do pedido: HTTP {res.status_code} {res.text[:200]}"
-    return res.json()["items"][0]["vector"]
-
-
 @pytest.mark.parametrize("endpoint", sorted(ENDPOINTS))
 def test_o_mainserver_cumpre_o_contrato(mainserver, endpoint):
     spec = ENDPOINTS[endpoint]
@@ -79,8 +71,10 @@ def test_o_mainserver_cumpre_o_contrato(mainserver, endpoint):
     pedido = json.loads(json.dumps(spec["pedido"]).replace('"@DECISIONS_MODEL"', json.dumps(config.DECISIONS_MODEL)))
     url = config.MAINSERVER_URL + caminho
     sess = mainserver._session
+    if spec.get("semantico") and not tem_indice_semantico(sess):
+        pytest.skip(f"{endpoint}: o MainServer está sem índice semântico")
     if pedido.get("vector") == "@VETOR":
-        pedido["vector"] = _vetor(sess)
+        pedido["vector"] = vetor_de_exemplo(sess)
     try:
         res = sess.get(url, params=pedido, timeout=60) if metodo == "GET" else sess.post(url, json=pedido, timeout=120)
     except (requests.Timeout, requests.ConnectionError) as exc:  # falha passageira, não quebra do contrato

@@ -21,16 +21,16 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import corpus_context as cc
-from . import config, corpus_gate, mainserver as ms
+from . import config, corpus_gate, fontes, mainserver as ms
 from .textutil import norm, plain
 
 log = logging.getLogger("deepresearch.clusters")
 
 SEQUENTIAL_SOURCES: tuple[str, ...] = (
-    "hsp", "hsr", "proj", "proj1986", "dac", "700exp", "200teat", "temas", "dupla", "proexis", "tnp", "zefiro",
+    "hsp", "hsr", "projeciologia", "proj1986", "dac", "book-700-exp", "tea", "tc", "dupla", "prox", "tnp", "zf",
 )
-ATOMIC_SOURCES: tuple[str, ...] = ("lo", "ec", "ec_wv", "ec_authors", "mini_arlindo", "quest", "ccg")
-NARRATIVE_SOURCES: frozenset[str] = frozenset({"zefiro"})
+ATOMIC_SOURCES: tuple[str, ...] = ("lo-tab", "lo-intro", "ecwv", "mini-arlindo", "quest", "ccg")
+NARRATIVE_SOURCES: frozenset[str] = frozenset({"zf"})
 SOURCE_SET: frozenset[str] = frozenset(SEQUENTIAL_SOURCES)
 
 DEFAULT_CONFIG: dict[str, Any] = {
@@ -186,6 +186,7 @@ def expand_anchor_chapters(
                 "text": rtxt,
                 "via": "capitulo_ancora",
                 "anchorChapter": True,
+                **({"recordId": str(rec["recordId"])} if rec.get("recordId") else {}),
             })
             count += 1
             if count >= max_extra:
@@ -216,7 +217,8 @@ def normalize_config(raw: dict[str, Any] | None = None) -> dict[str, Any]:
     if "heuristicFallback" in src:
         out["heuristicFallback"] = bool(src["heuristicFallback"])
     if "sources" in src and isinstance(src["sources"], list):
-        valid = [str(s) for s in src["sources"] if str(s) in SOURCE_SET]
+        migrated, _ = fontes.migrar(src["sources"])
+        valid = [s for s in migrated if s in SOURCE_SET]
         out["sources"] = list(dict.fromkeys(valid))
     for key, lo, hi in (("prevMin", 0.30, 0.95), ("nextMin", 0.30, 0.95)):
         if key in src and isinstance(src[key], (int, float)):
@@ -293,6 +295,26 @@ def invalidate_cache() -> None:
     with _store_lock:
         _store_cache = None
         _store_mtime = -1.0
+
+
+def is_current(store: dict[str, Any]) -> bool:
+    """Se o mapa foi construído na revisão do corpus que o MainServer serve agora. As linhas (`row`) só valem dentro
+    de uma revisão: um mapa de outra, ou sem revisão gravada, fica indisponível até ser reconstruído. Sem resposta do
+    MainServer, também."""
+    built = (store.get("meta") or {}).get("corpus")
+    if not built:
+        return False
+    try:
+        return built == ms.corpus_fingerprint()
+    except ms.SERVICE_ERRORS:
+        return False
+
+
+def current_links(store: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """(vínculos por obra, resumo por obra) do mapa, vazios se ele é de outra revisão do corpus."""
+    if not is_current(store):
+        return {}, {}
+    return dict(store.get("links") or {}), dict((store.get("meta") or {}).get("sources") or {})
 
 
 def get_config(path: Path | None = None) -> dict[str, Any]:
@@ -546,6 +568,7 @@ class BuildManager:
             "config": store["config"],
             "updatedAt": store.get("updatedAt"),
             "meta": store.get("meta", {}),
+            "currentCorpus": is_current(store),
             "sequentialSources": list(SEQUENTIAL_SOURCES),
             "atomicSources": list(ATOMIC_SOURCES),
             "job": job,
@@ -562,7 +585,7 @@ class BuildManager:
         if not target_srcs:
             target_srcs = list(SEQUENTIAL_SOURCES)
         if not rebuild:
-            mapped = (load_store(path).get("meta") or {}).get("sources") or {}
+            mapped = current_links(load_store(path))[1]
             target_srcs = [s for s in target_srcs if s not in mapped]
         with self._lock:
             if self._state["running"]:
@@ -586,6 +609,7 @@ class BuildManager:
 
         def worker() -> None:
             try:
+                fingerprint = ms.corpus_fingerprint()
                 for idx, sid in enumerate(target_srcs):
                     check_cancel()
                     with self._lock:
@@ -602,12 +626,11 @@ class BuildManager:
 
                     slinks, ssummary = analyze_source(sid, rows, cfg, progress_cb=on_prog, cancel_check=check_cancel)
                     store = dict(load_store(path))
-                    links_map = dict(store.get("links") or {})
-                    meta_srcs = dict((store.get("meta") or {}).get("sources") or {})
+                    links_map, meta_srcs = current_links(store)
                     links_map[sid] = slinks
                     meta_srcs[sid] = ssummary
                     store["links"] = links_map
-                    store.setdefault("meta", {})["sources"] = meta_srcs
+                    store["meta"] = {**(store.get("meta") or {}), "sources": meta_srcs, "corpus": fingerprint}
                     save_store(store, path)
                     with self._lock:
                         self._state["doneSources"] = idx + 1
@@ -761,9 +784,9 @@ def enrich_items(
     if not items or not cfg["enabled"] or source_id not in SOURCE_SET or source_id not in cfg["sources"]:
         return items
 
-    store = load_store(path)
-    src_links = (store.get("links") or {}).get(source_id) or {}
-    has_map = source_id in ((store.get("meta") or {}).get("sources") or {})
+    links_all, meta_srcs = current_links(load_store(path))
+    src_links = links_all.get(source_id) or {}
+    has_map = source_id in meta_srcs
     if not has_map and not cfg["heuristicFallback"]:
         return items
 

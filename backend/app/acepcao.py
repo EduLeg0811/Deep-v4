@@ -147,13 +147,8 @@ def concept_senses(terms: list[str], st: dict[str, Any] | None = None, *, main_t
     return out
 
 
-def _normalize_sources(raw: list[Any], *, collapse_ec: bool = True) -> list[str]:
-    from .run_common import one_encyclopedia
-
-    cleaned = list(dict.fromkeys(
-        s for item in raw if (s := str(item or "").strip().lower()) and s != "__none__"
-    ))
-    return one_encyclopedia(cleaned) if collapse_ec else cleaned
+def _normalize_sources(raw: list[Any]) -> list[str]:
+    return list(dict.fromkeys(s for item in raw if (s := str(item or "").strip()) and s != "__none__"))
 
 
 def resolve_scope(st: dict[str, Any] | None = None, *, result: dict[str, Any] | None = None,

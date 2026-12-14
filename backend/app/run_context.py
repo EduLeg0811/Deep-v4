@@ -103,6 +103,8 @@ class ContextSteps:
             sem_all = ms.semantic_indexes()
         except Exception:  # noqa: BLE001 — índice semântico pode estar ausente ou desligado
             sem_all = []
+        fingerprint = ms.corpus_fingerprint()
+        self.bank.corpus = fingerprint
         selected_set = set(self.selected)
         catalog = [
             {k: s[k] for k in ("indexId", "fileStem", "recordCount", "sourceRevision", "revision",
@@ -120,6 +122,8 @@ class ContextSteps:
             "version": __version__,
             "mainServerVersion": (health or {}).get("version"),
             "corpusRevision": top_rev,
+            "corpusFingerprint": fingerprint,
+            **({} if sem_all else {"semanticUnavailable": True}),
             "catalogFingerprint": hashlib.sha256(json.dumps(
                 [{k: c[k] for k in ("indexId", "fileStem", "recordCount") if k in c} for c in catalog],
                 sort_keys=True,

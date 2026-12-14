@@ -10,10 +10,11 @@ from typing import Any
 
 from . import corpus_gate, mainserver as ms
 from .citations import CitationBank
+from .encyclopedia import EC, EC_LABEL, entry_key, is_definologia
 from .config import DEFAULTS, effort_for, role_model
 from .prompts_cards import JSON_CARDS, MODULES, module_task, module_user, task_text
 from . import clusters, funnel, radicais
-from .textutil import is_boolean, norm, plain, query_matches, trim_list_paragraph
+from .textutil import is_boolean, norm, query_matches, trim_list_paragraph
 
 log = logging.getLogger("deepresearch.pipeline")
 
@@ -164,6 +165,9 @@ def lexical_item(row: dict[str, Any], rank: int, pats) -> dict[str, Any]:
         "score": round(float(row.get("score") or 0), 3),
         "link": md.get("link"),
         "meta": _meta({**md, "page": row.get("page") or md.get("page")}),
+        **({"recordId": str(md["id"])} if md.get("id") else {}),
+        **({"entryId": str(md["entry_id"])} if md.get("entry_id") else {}),
+        **({"kind": str(md["kind"])} if md.get("kind") else {}),
     }
 
 
@@ -192,8 +196,8 @@ def _definologia_titles(term: str) -> list[str]:
     return titles
 
 
-def find_definologia(term: str, query: str, ec: str = "ec") -> dict[str, Any] | None:
-    """O verbete homônimo do termo (ou de uma expansão dele) na divisão `ec` da Enciclopédia."""
+def find_definologia(term: str, query: str, ec: str = EC) -> dict[str, Any] | None:
+    """O verbete homônimo do termo (ou de uma expansão dele) na Enciclopédia (a Seleta): o bloco da Definologia dele."""
     for title in _definologia_titles(term):
         found = _find_definologia_title(title, query if title == term else title, ec)
         if found:
@@ -201,7 +205,7 @@ def find_definologia(term: str, query: str, ec: str = "ec") -> dict[str, Any] | 
     return None
 
 
-def _find_definologia_title(term: str, query: str, ec: str = "ec") -> dict[str, Any] | None:
+def _find_definologia_title(term: str, query: str, ec: str = EC) -> dict[str, Any] | None:
     target = norm(term)
     for q in dict.fromkeys([term] + ([] if is_boolean(query) else [query])):
         try:
@@ -211,14 +215,14 @@ def _find_definologia_title(term: str, query: str, ec: str = "ec") -> dict[str, 
             continue
         rows = data.get("results") or []
         same = [x for x in rows if norm(x.get("title") or "") == target]
-        best = next((x for x in same if plain(x.get("text") or "").lower().startswith("definologia")), None)
+        best = next((x for x in same if is_definologia(x)), None)
         best = best or (same[0] if same else None)
         if best:
             md = best.get("metadata") or {}
             text = str(best.get("text") or "")
             text = re.sub(r"^\*\*Definologia\*\*\s*\.?\s*|^\*\*Definologia\.\*\*\s*", "", text).strip()
             return {
-                "fonte": "Enciclopédia da Conscienciologia",
+                "fonte": EC_LABEL,
                 "indexId": ec,
                 "verbete": md.get("title") or best.get("title"),
                 "especialidade": md.get("area") or "",
@@ -235,10 +239,10 @@ def _find_definologia_title(term: str, query: str, ec: str = "ec") -> dict[str, 
 PAIR_MAX = 4  # verbetes do par lidos na relação
 
 
-def pair_verbetes(parts: list[str], ec: str = "ec") -> list[dict[str, Any]]:
+def pair_verbetes(parts: list[str], ec: str = EC) -> list[dict[str, Any]]:
     """Verbetes da Enciclopédia cujo título reúne todos os conceitos, sob qualquer moldura («Ciclo Recéxis-Recin»,
-    «Crescendo Centrípeto Recéxis-Recin»): a definição deles trata da relação por inteiro. Linhas do índice `ec` (a
-    divisão da Enciclopédia escolhida; a Definologia de cada verbete), no máximo PAIR_MAX; vazio se a busca falhar.
+    «Crescendo Centrípeto Recéxis-Recin»): a definição deles trata da relação por inteiro. Blocos da Seleta, um por
+    verbete (`entry_id`), no máximo PAIR_MAX; vazio se a busca falhar.
     Duas buscas: os conceitos juntos (E) e o par hifenizado, em cada ordem, porque o índice lê «recéxis-recin» como
     uma palavra só (a busca E não o acha por «recin*»)."""
     from itertools import permutations
@@ -257,15 +261,16 @@ def pair_verbetes(parts: list[str], ec: str = "ec") -> list[dict[str, Any]]:
             rows += corpus_gate.conteudo.occurrences("-".join(seq), ec, 20, "bm25").get("results") or []
     except ms.SERVICE_ERRORS:
         log.warning("Verbetes do par %s indisponíveis", parts, exc_info=True)
-    out, seen = [], set()
+    by_entry: dict[str, dict[str, Any]] = {}
     for row in rows:
         title = str(row.get("title") or (row.get("metadata") or {}).get("title") or "")
         words = re.findall(r"[a-z0-9]+", norm(title))
-        if title in seen or not all(any(w.startswith(s) for w in words) for s in stems):
+        if not all(any(w.startswith(s) for w in words) for s in stems):
             continue
-        seen.add(title)
-        out.append(row)
-    return out[:PAIR_MAX]
+        key = norm(entry_key(row))
+        if key not in by_entry or (is_definologia(row) and not is_definologia(by_entry[key])):
+            by_entry[key] = row
+    return list(by_entry.values())[:PAIR_MAX]
 
 
 def multi_query(parts: list[str], st: dict[str, Any], mode: str) -> tuple[str, list[str]]:

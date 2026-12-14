@@ -25,6 +25,54 @@ def mainserver():
     return ms
 
 
+CATALOGO = Path(__file__).resolve().parent / "fixtures" / "catalogo_lexico.json"
+
+
+@pytest.fixture(autouse=True)
+def catalogo_oficial(request, monkeypatch):
+    """O catálogo léxico gravado (as 39 fontes do corpus oficial, `documents[].metadata` e `corpusFingerprint`) e um
+    inventário semântico com um índice: a validação dos IDs não vai à rede. Os testes que usam o MainServer de
+    verdade (`mainserver`) leem o catálogo dele. Um teste muda o inventário com `ms._sem_inventory`."""
+    import json
+    import time
+
+    from app import mainserver as ms
+
+    if "mainserver" in request.fixturenames:
+        monkeypatch.setattr(ms, "_catalog", {"at": 0.0, "data": None})
+        monkeypatch.setattr(ms, "_sem_inventory", {"at": 0.0, "indexes": None})
+        return
+    raw = json.loads(CATALOGO.read_text(encoding="utf-8"))
+    data = {"sources": raw["sources"], "documents": raw["documents"], "corpusFingerprint": raw["corpusFingerprint"],
+            "ids": frozenset(s["indexId"] for s in raw["sources"])}
+    monkeypatch.setattr(ms, "CATALOG_TTL", 1e12)
+    monkeypatch.setattr(ms, "_catalog", {"at": time.monotonic(), "data": data})
+    monkeypatch.setattr(ms, "_sem_inventory", {"at": time.monotonic(), "indexes": [{"id": "teste"}]})
+    if "revisao_no_mainserver" not in request.fixturenames:  # a revisão confirmada é a do catálogo gravado
+        monkeypatch.setattr(ms, "confirmed_fingerprint", lambda max_age=0.0: ms.corpus_fingerprint())
+
+
+@pytest.fixture
+def revisao_no_mainserver():
+    """Mantém `confirmed_fingerprint` de verdade, para o teste simular o MainServer (ver `catalogo_oficial`)."""
+
+
+@pytest.fixture(autouse=True)
+def tesauro_sem_revisao(request, monkeypatch):
+    """O `data/thesaurus.json` serve de dado de língua nos testes, construído numa revisão qualquer do corpus: aqui o
+    tesauro não é conferido com a revisão atual. Os testes da conferência pedem `tesauro_conferido`."""
+    if "tesauro_conferido" in request.fixturenames:
+        return
+    from app.thesaurus import service
+
+    monkeypatch.setattr(service, "compativel", lambda th, _revisao: th)
+
+
+@pytest.fixture
+def tesauro_conferido():
+    """Mantém a conferência da revisão do corpus no carregamento do tesauro (ver `tesauro_sem_revisao`)."""
+
+
 @pytest.fixture(autouse=True)
 def isolated_llm_cache(monkeypatch, tmp_path):
     """Cada teste tem o seu cache do LLM: respostas simuladas não vazam para outros testes nem para o app."""

@@ -167,7 +167,7 @@ def test_decisions_api_build_citacao_e_rotas_api(tmp_path, monkeypatch):
     cc._first.clear()
     paras = [{"id": 100 + i, "sourceId": "tnp", "paragraph": i, "title": "10. SENSAÇÕES", "text": f"p{i}"} for i in range(1, 15)]
     monkeypatch.setattr(corpus_gate.ms, "paragraphs", lambda sid, after, limit: [p for p in paras if p["id"] > after][:limit])
-    ctx = cc.context("tnp", 8, 1, extra=[1])
+    ctx = cc.context("tnp", 8, 1, extra=[1], revision=corpus_gate.ms.corpus_fingerprint())
     assert ctx["available"] and [p["paragraph"] for p in ctx["paragraphs"]] == [1, 7, 8, 9]
 
     # Rotas da nova aba Corpus (/api/clusters/*)

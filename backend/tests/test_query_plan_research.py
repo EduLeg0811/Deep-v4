@@ -10,7 +10,7 @@ PLAN = {"tipo": "relacao", "conceitos": ["Recin", "Recéxis"], "moldura": "inter
         "intencao": "Estudar como a recin e a recéxis se influenciam mutuamente.",
         "perguntas": ["Como a recin influi na recéxis?", "Como a recéxis influi na recin?"],
         "term": "Recin e Recéxis", "mode": "relation"}
-EC = {"indexId": "ec", "id": "ec", "label": "Enciclopedia da Conscienciologia"}
+EC = {"indexId": "ecwv", "id": "ecwv", "label": "Enciclopedia da Conscienciologia"}
 
 
 class PairMS(FakeMS):
@@ -30,12 +30,12 @@ class PairMS(FakeMS):
 
     def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
         term = " | ".join([term, *variants]) if variants else term
-        if sid == "ec":
+        if sid == "ecwv":
             if term == "Recéxis-Recin":
-                row = _row("ec", 77, "recéxis")
+                row = _row("ecwv", 77, "recéxis")
                 return {"totalFound": 1, "results": [{**row, "title": "Ciclo Recéxis-Recin",
                                                       "text": "**Definologia**. O ciclo recéxis-recin é a retroalimentação."}]}
-            return {"totalFound": 1, "results": [{**_row("ec", 5, term), "title": "Recin"}]}  # título sem o par
+            return {"totalFound": 1, "results": [{**_row("ecwv", 5, term), "title": "Recin"}]}  # título sem o par
         return super().occurrences(term, sid, size, ordering, whole)
 
     def decide(self, input_text, questions, **k):
@@ -54,7 +54,7 @@ class PairMS(FakeMS):
 
 def _go(tmp_path, monkeypatch, fake, **extra):
     return _run(tmp_path, monkeypatch, fake, term="Recin e Recéxis", multiMode="relation",
-                sources=["lo", "dac", "ec"], porteiraTyped="interação recin-recéxis", **extra)
+                sources=["lo-tab", "dac", "ecwv"], porteiraTyped="interação recin-recéxis", **extra)
 
 
 def test_relacao_le_o_foco_e_os_verbetes_do_par(tmp_path, monkeypatch):
@@ -115,14 +115,6 @@ def test_relacao_traz_a_terminologia_de_cada_conceito(tmp_path, monkeypatch):
         assert set(p["modules"]) == {"definicao_lexicografica", "etimologia", "sinonimia", "traducao", "cognatos"}
     texts = [x.text for x in docx.Document(str(tmp_path / job.id / job.result["docx"])).paragraphs]
     assert "Recin: Terminologia" in texts and "Recéxis: Terminologia" in texts
-
-
-def test_uma_enciclopedia_so():
-    from app.research import one_encyclopedia
-
-    assert one_encyclopedia(["lo", "ec_wv", "ec", "ec_authors"]) == ["lo", "ec"]
-    assert one_encyclopedia(["ec_authors", "lo", "ec_wv"]) == ["ec", "lo"]
-    assert one_encyclopedia(["lo", "ec_wv"]) == ["lo", "ec_wv"]
 
 
 def test_vitrines_da_relacao_leem_os_encontrados_do_par(tmp_path, monkeypatch):

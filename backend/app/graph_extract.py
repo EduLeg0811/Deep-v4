@@ -325,8 +325,7 @@ def metered(fn):
 
 def term_verbetes(term: str, root_paras: list[dict[str, Any]], scope: list[str]) -> list[dict[str, Any]]:
     """Verbetes da Enciclopédia em que o termo aparece (título, nº de parágrafos com o termo e o primeiro deles).
-    Com a Enciclopédia fora das obras do grafo, lê só ela: o verbete é a referência conceitual do corpus. Com uma
-    divisão dela entre as obras (só Waldo Vieira, só os demais autores), vale essa divisão."""
+    Lê os blocos da Seleta entre os parágrafos da base canônica: o verbete é a referência conceitual do corpus."""
     ec = ec_index(scope)
     rows = [p for p in root_paras if (p.get("ref") or {}).get("sourceId") == ec]  # os da canônica (1.4.198)
     count: Counter = Counter()

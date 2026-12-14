@@ -12,7 +12,7 @@ from app import pipeline, run_side
 from app.thesaurus import service as th_service
 from app import mainserver_cache as ms_cache
 
-SOURCES = [{"indexId": "lo", "id": "lo", "label": "Lexico de Ortopensatas"},
+SOURCES = [{"indexId": "lo-tab", "id": "lo-tab", "label": "Lexico de Ortopensatas"},
            {"indexId": "dac", "id": "dac", "label": "Dicionario de Argumentos da Conscienciologia"}]
 
 
@@ -74,7 +74,7 @@ class FakeMS:
         term = " | ".join([term, *variants]) if variants else term
         if sid in self.down:
             raise pipeline.ms.MainServerError(f"{sid} fora do ar")
-        if sid == "ec":
+        if sid == "ecwv":
             return {"totalFound": 0, "results": []}
         return {"totalFound": 3, "results": [_row(sid, i, term) for i in range(1, 4)]}
 
@@ -174,7 +174,7 @@ def _fill(schema):
 
 
 SETTINGS = {"searchType": "lexical", "ordering": "bm25", "showcaseTotal": 0,
-            "sources": ["lo", "dac"], "lexicalPerSource": 2}
+            "sources": ["lo-tab", "dac"], "lexicalPerSource": 2}
 
 
 def _run(tmp_path, monkeypatch, fake: FakeMS, term="Proéxis", **extra):
@@ -240,7 +240,7 @@ def test_busca_corpus_pula_redacao_e_gera_megacons(tmp_path, monkeypatch, kind):
             calls.append((use_rag, tuple(sorted(source_ids)), exclude_lexical))
             return {"groups": [{"matches": [{
                 "text": "Um trecho recuperado exclusivamente pela proximidade semântica da consulta nas obras.",
-                "index_id": "lo", "score": 0.8, "metadata": {"number": 10},
+                "index_id": "lo-tab", "score": 0.8, "metadata": {"number": 10},
             }]}]}
 
         def decide(self, *args, **kwargs):
@@ -260,13 +260,13 @@ def test_busca_corpus_pula_redacao_e_gera_megacons(tmp_path, monkeypatch, kind):
     assert all(step["status"] != "pending" for step in job.steps)
     assert bool(job.result["lexical"]["sources"]) == (kind != "semantic")
     assert bool(job.result["semantic"]["items"]) == (kind != "lexical")
-    assert calls == ([] if kind == "lexical" else [(False, ("dac", "lo"), kind == "hybrid")])
+    assert calls == ([] if kind == "lexical" else [(False, ("dac", "lo-tab"), kind == "hybrid")])
     snapshot = job.snapshot()
     assert caderno_megacons(snapshot)
     assert not caderno_megacons({**snapshot, "caderno": {"sections": ["semantica"], "megacons": False}})
     plan = initial_plan(snapshot, catalog(snapshot))
     assert ("semantica" in plan) == (kind != "lexical")
-    assert ("lex:lo" in plan) == (kind != "semantic")
+    assert ("lex:lo-tab" in plan) == (kind != "semantic")
     assert not job.result.get("docx")
     assert any(step["id"] == "relatorio" and step["status"] == "done" and "Sob demanda" in step["detail"] for step in job.steps)
     out_docx = tmp_path / job.id / "megacons-sob-demanda.docx"
@@ -366,7 +366,7 @@ def test_corpus_lexical_more_paginacao_real(monkeypatch):
     monkeypatch.setattr(ms, "occurrences", lambda q, src, limit, ordering="bm25": {"totalFound": 50, "results": rows[:limit]})
     client = TestClient(app)
     res = client.post("/api/corpus/lexical-more", json={
-        "indexId": "lo",
+        "indexId": "lo-tab",
         "query": "proéxis",
         "term": "proéxis",
         "ordering": "bm25",
@@ -393,7 +393,7 @@ def test_corpus_lexical_more_aceita_a_consulta_longa_da_locucao(monkeypatch):
     seen = []
     monkeypatch.setattr(ms, "boolean_search", lambda q, src, limit: seen.append(q) or {"totalFound": 1, "results": [
         {"row": 7, "text": "A recuperação dos cons 3 no parágrafo.", "title": "Cap"}]})
-    res = TestClient(app).post("/api/corpus/lexical-more", json={"indexId": "lo", "query": query, "term": "recuperação de cons",
+    res = TestClient(app).post("/api/corpus/lexical-more", json={"indexId": "lo-tab", "query": query, "term": "recuperação de cons",
                                                                  "offset": 10, "limit": 10})
     assert res.status_code == 200, res.text
     assert seen and [it["row"] for it in res.json()["items"]] == [7]
@@ -424,7 +424,7 @@ def test_corpus_refine_reaproveita_semantica_e_lexica(tmp_path, monkeypatch):
             sem_calls.append((term, exclude_lexical))
             return {"groups": [{"matches": [{
                 "text": "Trecho semântico guardado para reaproveitamento no refinamento.",
-                "index_id": "lo", "score": 0.78, "metadata": {"number": 42},
+                "index_id": "lo-tab", "score": 0.78, "metadata": {"number": 42},
             }]}]}
 
     upstream = TrackMS()
@@ -471,7 +471,7 @@ def test_busca_corpus_gera_so_a_vitrine_marcada(tmp_path, monkeypatch):
 
     job = _run(tmp_path, monkeypatch, CorpusMS(), researchMode="corpus", tabs=["pensatas"], showcaseTotal=12)
     assert job.status == "done", job.error
-    assert calls == [(False, ["lo"])]
+    assert calls == [(False, ["lo-tab"])]
     assert "pensatas" in job.result and "verbetes" not in job.result
     assert any(step["id"] == "vitrines" and step["status"] == "done" for step in job.steps)
 
@@ -498,7 +498,7 @@ def test_busca_corpus_contextualiza_apenas_definicao_verificada(tmp_path, monkey
                 "verification": "exact",
                 "definitions": [{
                     "id": "glossario-proexis", "text": text, "citation": "Waldo Vieira, p. 18",
-                    "source": {"work_title": "Enciclopédia", "source_id": "ec", "record_index": 18},
+                    "source": {"work_title": "Enciclopédia", "source_id": "ecwv", "record_index": 18},
                 }],
             }
 
@@ -532,7 +532,7 @@ def test_busca_corpus_contextualiza_apenas_definicao_verificada(tmp_path, monkey
 def test_obra_fora_do_ar_vira_aviso(tmp_path, monkeypatch):
     job = _run(tmp_path, monkeypatch, FakeMS(down={"dac"}))
     assert job.status == "done", job.error
-    assert [s["indexId"] for s in job.result["lexical"]["sources"]] == ["lo"]
+    assert [s["indexId"] for s in job.result["lexical"]["sources"]] == ["lo-tab"]
     assert any("Dicionário de Argumentos" in w for w in job.result["warnings"])
 
 
@@ -564,7 +564,7 @@ def test_a_obra_fora_do_ar_nao_segura_o_sentido_pelo_corpus(tmp_path, monkeypatc
 
 
 def test_todas_as_obras_fora_do_ar_e_erro(tmp_path, monkeypatch):
-    job = _run(tmp_path, monkeypatch, FakeMS(down={"lo", "dac"}))
+    job = _run(tmp_path, monkeypatch, FakeMS(down={"lo-tab", "dac"}))
     assert job.status == "error" and "todas as obras" in job.error
 
 
@@ -579,7 +579,7 @@ def test_varios_conceitos_com_obra_fora_do_ar(tmp_path, monkeypatch, mode):
     job = _run(tmp_path, monkeypatch, FakeMS(down={"dac"}), term="Paradireito e Cosmoética", multiMode=mode)
     assert job.status == "done", job.error
     rel = job.result["relation"]
-    assert rel["done"] and [s["indexId"] for s in rel["sources"]] == ["lo"]
+    assert rel["done"] and [s["indexId"] for s in rel["sources"]] == ["lo-tab"]
     if mode == "each":
         assert all(not p.get("error") for p in job.result["parts"])
 
@@ -676,11 +676,11 @@ def test_busca_por_obra_pagina_acima_de_200(monkeypatch):
 
     monkeypatch.setattr(mainserver._session, "post", post)
     monkeypatch.setattr(mainserver, "_check", lambda res, what: res.json())
-    got = mainserver.occurrences("x", "lo", 500)
+    got = mainserver.occurrences("x", "lo-tab", 500)
     assert len(got["results"]) == 450 and len(pages) == 3 and all(p["pageSize"] <= 200 for p in pages)
-    assert len(mainserver.occurrences("x", "lo", 120)["results"]) == 120
-    assert len(mainserver.occurrences("x", "lo", 120, whole=1000)["results"]) == 450  # a obra cabe: vêm todos
-    assert len(mainserver.occurrences("x", "lo", 120, whole=300)["results"]) == 120  # não cabe: só os primeiros
+    assert len(mainserver.occurrences("x", "lo-tab", 120)["results"]) == 120
+    assert len(mainserver.occurrences("x", "lo-tab", 120, whole=1000)["results"]) == 450  # a obra cabe: vêm todos
+    assert len(mainserver.occurrences("x", "lo-tab", 120, whole=300)["results"]) == 120  # não cabe: só os primeiros
 
 
 class LiteralMS(FakeMS):

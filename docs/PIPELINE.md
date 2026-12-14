@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 13/12/2026, versão 1.7.060 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 14/12/2026, versão 1.7.062 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -63,6 +63,15 @@ cada `start_*` com `ResearchRun.pula`) e `research.py` (`ResearchRun.run`, a ord
 
 `run_lexical.py`, `run_side.py`, `rare.py`, `compound.py`.
 
+**Fontes** (`fontes.py`, `mainserver.lexical_catalog`; regras 29 a 31 do `DECISOES.md`): as obras são as fontes
+pesquisáveis do catálogo léxico do MainServer, pelo `indexId` oficial (a Enciclopédia é a Seleta, `ecwv`; o Léxico de
+Ortopensatas tem a tabela, `lo-tab`, e a introdução, `lo-intro`). A rota confere a seleção antes de começar (422 com o
+motivo) e cada chamada léxica confere os IDs de novo. O `corpusFingerprint` do catálogo vai à proveniência e às chaves
+dos caches que guardam posições; o entorno de um trecho citado só abre na mesma revisão e com o mesmo ID nativo. O
+tesauro vale para a revisão em que foi construído: com outra, fica indisponível até `scripts/build_thesaurus.py`. Cada
+fonte tem um apelido (`frontend/src/lib/apelidos.ts`, pelo `indexId`), o nome dos lugares curtos: o card Fontes dos
+Ajustes (um ícone alterna apelidos e nomes completos), as obras da tela inicial, a Taxonomia e as listas do BOT.
+
 **Léxica** (MainServer, por obra, BM25):
 - o termo literal e as flexões dele, numa só busca ordenada por BM25, que pontua o termo e as flexões como um termo
   só; as formas de cada camada abaixo também (a consulta com E, NÃO, frase, curinga ou palavras diferentes por OU vai
@@ -79,6 +88,9 @@ Na busca **híbrida** (o padrão), entram só os trechos **sem** o termo literal
 os que a léxica mostrou e os que satisfazem a consulta léxica **inteira** (`textutil.query_matches`: `&` pede todas as
 partes, `|` uma delas, `!` nega). Com o vetor do termo, o MainServer recebe essa consulta para tirar os repetidos antes
 de escolher os candidatos (com o radical ligado, `recuperação* & de* & cons*`, e não só a frase do termo).
+Sem índice semântico no inventário do MainServer (`mainserver.semantic_available`, regra 32), a semântica não pede
+overview, vetores nem o embedding da consulta: a etapa termina com «sem índice semântico no MainServer», a
+proveniência marca `semanticUnavailable` e a léxica segue sozinha; a pesquisa só semântica é recusada (409).
 
 Tudo isso, mais os **trechos fixos** (o verbete e o glossário), forma a **base de entrada** (`bases.Entrada`).
 
@@ -206,7 +218,8 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
 
 - **Neologia** (`neology.py`, `run_neology.py`): o termo no corpus — cronologia, locuções, derivados, formas,
   definições (do sentido pelo corpus), quase sem IA.
-- **Vitrines** (`showcase.py`, `run_side.py`): verbetes e pensatas. No padrão (`showcaseMode="canon"`), escolhidos
+- **Vitrines** (`showcase.py`, `run_side.py`): verbetes da Seleta (um por `entry_id`) e pensatas do Léxico; o
+  verbete completado pela Verbetoteca mostra o complemento. No padrão (`showcaseMode="canon"`), escolhidos
   da base de entrada pela nota da Decisions; com `showcaseMode="independent"` (o padrão da Busca Corpus), fazem busca
   própria, semântica e léxica, sem citar [T#] (emenda de 06/12 à ADR 0001).
 - **Thesaurus e Família Léxica**: sem IA.
@@ -303,7 +316,7 @@ Entraram depois da 1.7.000. O status de cada uma foi decidido pelo dono em 06/12
 
 | Frente | Onde | Ligada no padrão? | Status |
 | :-- | :-- | :-- | :-- |
-| Modo BOT (Mini-Funil, conversa) | `app/bot/`, frontend `components/bot/` | sim (`DEEPRESEARCH_BOT_ENABLED=0` desliga) | ferramenta à parte (ADR 0006), só no modo aberto (regra 22): a cada pergunta, o Mini-Funil busca no corpus e a base dela é a base da conversa; a resposta cita os trechos por [T#], conferidos, e o [T#] abre o trecho. O Mini-Funil lê a frase curta pela coesão da Porteira: a locução é um conceito só e a léxica busca as formas dela, sem as palavras soltas (regra 27). O acompanhamento («resuma», «em tabela») não busca: refaz a resposta anterior com os trechos dela. O prompt (`bot/prompts.py`) só aceita os [T#] da mensagem como fonte e ajusta a extensão à rota (simples, analítica, acompanhamento); a pergunta de «como + verbo» (como recuperar, como fazer) vai para a analítica, que busca mais trechos e fecha com um primeiro passo prático. A conferência corta só o desvio: a frase que contradiz os trechos ou que eles não sustentam; a frase sem [T#] herda a citação da seguinte no parágrafo (regra 28). O juiz da comparação A/B é cego, com ordem sorteada. O benchmark tem a grade 2×2 (`bot/grade.py`): a mesma pergunta respondida com Vector Store e com Mini-Funil, cada um com o prompt padrão e com o Grounded (o Grounded sobre o Vector Store usa os pedaços que o file search trouxe), mesmo modelo e esforço, notas do juiz cego e o efeito médio de cada eixo. Não lê pesquisa salva nem guarda memória delas |
+| Modo BOT (Mini-Funil, conversa) | `app/bot/`, frontend `components/bot/` | sim (`DEEPRESEARCH_BOT_ENABLED=0` desliga) | ferramenta à parte (ADR 0006), só no modo aberto (regra 22): a cada pergunta, o Mini-Funil busca no corpus e a base dela é a base da conversa; a resposta cita os trechos por [T#], conferidos, e o [T#] abre o trecho. O Mini-Funil lê a frase curta pela coesão da Porteira: a locução é um conceito só e a léxica busca as formas dela, sem as palavras soltas (regra 27). O verbete-âncora da Seleta pode ser completado pela Verbetoteca, só quando é o mesmo verbete (título, autor e data): o trecho fica com a posição e o ID nativo da Seleta e mostra o complemento; o verbete que só a Verbetoteca tem não entra. O acompanhamento («resuma», «em tabela») não busca: refaz a resposta anterior com os trechos dela. O prompt (`bot/prompts.py`) só aceita os [T#] da mensagem como fonte e ajusta a extensão à rota (simples, analítica, acompanhamento); a pergunta de «como + verbo» (como recuperar, como fazer) vai para a analítica, que busca mais trechos e fecha com um primeiro passo prático. A conferência corta só o desvio: a frase que contradiz os trechos ou que eles não sustentam; a frase sem [T#] herda a citação da seguinte no parágrafo (regra 28). O juiz da comparação A/B é cego, com ordem sorteada. O benchmark tem a grade 2×2 (`bot/grade.py`): a mesma pergunta respondida com Vector Store e com Mini-Funil, cada um com o prompt padrão e com o Grounded (o Grounded sobre o Vector Store usa os pedaços que o file search trouxe), mesmo modelo e esforço, notas do juiz cego e o efeito médio de cada eixo. Não lê pesquisa salva nem guarda memória delas |
 | Catálogo Global TEC (técnicas das pesquisas concluídas) | `app/tec/`, `components/tec/`, rotas `/api/tec` | não (`DEEPRESEARCH_TEC_ENABLED=1` liga) | produto à parte, opcional (ADR 0007) |
 | Taxonomia (grupos taxonômicos da canônica) | `taxonomia.py`, aba «Taxonomia» | não (aba opcional) | núcleo: substitui o bloco Taxologia (ADR 0008) |
 | Busca Corpus (consulta livre) | `routes_corpus.py`; o refinamento refaz a léxica e/ou a semântica por `ResearchRun.rebuscar`, com o cache dos Ajustes e o cancelamento; a semântica se refaz também quando a léxica muda ou o tipo troca entre híbrida e só semântica; na tela, os parâmetros do card só valem ao clicar «Refazer a Busca»; na busca híbrida, a aba «Híbrida» (aberta primeiro) junta a léxica e a semântica sem repetição, pela fusão por posição, em blocos retráteis por obra como os da Léxica, e a aba «Semântica» mostra o mesmo panorama e os mesmos blocos por obra (`frontend/src/lib/hybrid.ts`, RRF com k = 60), e pede à léxica os parágrafos que faltam (até 500); o caderno tem a seção «Base Híbrida», a mesma fusão sobre os trechos guardados (`hibrida.py`) | sim | aceita: quarto modo da ADR 0001 (emenda de 06/12) |

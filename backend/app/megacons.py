@@ -24,7 +24,6 @@ from docx.shared import Pt, RGBColor
 
 from . import corpus_gate
 from .config import MEGACONS_TEMPLATE, active_template
-from .encyclopedia import ec_index
 from .report_docx_base import BLOCK_TITLES, Report
 from .report_docx_item import render_item
 from .report_docx_renders import docx_block, caderno_lex_items, lexexp_map, render_panorama
@@ -33,7 +32,11 @@ from .textutil import inline_runs, norm, plain
 
 log = logging.getLogger("deepresearch.megacons")
 
-DAC, LO = "dac", "lo"
+DAC = "dac"
+# a Enciclopédia e o Léxico de Ortopensatas pelo ID oficial e, nas pesquisas salvas de revisões anteriores, pelo ID
+# que elas guardam (o MEGACONS de uma pesquisa antiga lê o resultado dela como está)
+EC_IDS = ("ecwv", "ec_wv", "ec", "ec_authors")
+LO_IDS = ("lo-tab", "lo")
 EC_N, DAC_N, OTHERS_N, LO_N = 3, 10, 10, 50  # os mais bem colocados de cada bloco
 GREEN = RGBColor(0x38, 0x56, 0x23)  # a entrada da pensata no template
 PENSATA = Pt(11)
@@ -302,9 +305,10 @@ def build(snapshot: dict[str, Any], out_path: Path, plan: list[str], settings: d
 
     order = {**settings, "displayOrder": "rank"}  # os mais bem colocados primeiro
     sources = {s["indexId"]: s for s in (res.get("lexical") or {}).get("sources") or []}
-    ec = ec_index(sources)
+    ec = next((i for i in EC_IDS if i in sources), EC_IDS[0])
+    LO = next((i for i in LO_IDS if i in sources), LO_IDS[0])
     ec_n, dac_n = n_of("verbetes", f"lex:{ec}", default=EC_N), n_of("lex:dac", default=DAC_N)
-    lo_n = n_of("pensatas", "lex:lo", default=LO_N)
+    lo_n = n_of("pensatas", f"lex:{LO}", default=LO_N)
     picked = [sid[4:] for sid in plan if sid.startswith("lex:") and sid[4:] in sources]
 
     def take(sid: str, n: int) -> list[dict[str, Any]]:

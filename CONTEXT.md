@@ -10,6 +10,11 @@ Pesquisa conscienciológica sobre o corpus de obras do MainServer: a consulta do
 As obras disponíveis no MainServer; a única fonte de trechos.
 _Evitar_: PDFs, originais, acervo
 
+**Seleta**:
+A Enciclopédia da Conscienciologia no corpus oficial (`ecwv`), editada por Waldo Vieira; os blocos dela não têm autor
+próprio.
+_Evitar_: EC-WV, Enciclopédia dos demais autores
+
 **Trecho**:
 Um parágrafo de uma obra do corpus, com obra, número e texto.
 _Evitar_: passagem, entrada, registro

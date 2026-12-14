@@ -78,6 +78,46 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
 10. **Exceção aceita:** as Vitrines independentes (`showcaseMode="independent"`, opção nos Ajustes e padrão da Busca
     Corpus) fazem busca própria. Mostram verbetes e pensatas e não citam [T#].
     *Guardião:* `test_arquitetura_bases.py`, `test_showcase.py`.
+29. **As fontes são as do catálogo léxico do MainServer** (`/api/lexical/sources`: `sources[].indexId`,
+    `documents[].metadata`, `corpusFingerprint`), lido por `mainserver.lexical_catalog` e descrito por `fontes.py`.
+    Toda chamada léxica confere os IDs antes de sair (`mainserver.check_sources`) e as rotas respondem 422 com o
+    motivo (`fontes.SelecaoFontes`). Há três casos, distintos: *todas* de propósito (lista vazia nas contagens e no
+    Thesaurus), *nenhuma* de propósito (`__none__`, a pesquisa só com o glossário) e *inválida* (vazia onde a fonte é
+    obrigatória, ID fora do catálogo ou fonte retirada). Os documentos só de inventário não entram no seletor. Os IDs
+    antigos de correspondência clara trocam-se pelos oficiais uma vez (`fontes.LEGADO`, nas preferências da tela e
+    nas conversas do BOT); a pesquisa salva guarda os IDs e as posições com que foi feita. A data de 1ª publicação
+    fica em `config.SOURCE_EDITIONS`; a edição pesquisada, no catálogo.
+    *Por quê:* o MainServer aceita em silêncio um ID desconhecido nas ocorrências (o `ec` antigo dava zero trechos
+    com o total do corpus inteiro e um cursor): sem a conferência, a aba sai vazia com um número falso.
+    *Guardião:* `test_corpus_oficial.py`, `test_rotas_http.py`.
+30. **A Enciclopédia é a Seleta (`ecwv`).** Waldo Vieira é o editor; os blocos não têm autor próprio, e não há
+    filtro nem contagem por autor. O verbete reúne os blocos por `metadata.entry_id`; `metadata.kind` diz qual é a
+    Definologia. A Verbetoteca (`/api/lexical/verbetes/search`) não é fonte do catálogo: o verbete que só ela tem
+    não vira trecho nem [T#]. Ela só completa um bloco da Seleta do mesmo verbete (mesmo título, de Waldo Vieira e
+    com a mesma data); o bloco fica com a sua posição e o seu ID nativo, e o texto completado leva a proveniência
+    (`complemento`) na citação, no relatório de recuperação do BOT e na tela. A seleção com a Enciclopédia anterior
+    (`ec`, `ec_authors`) é recusada com aviso para escolher de novo.
+    *Por quê:* a Enciclopédia inteira e a dos demais autores saíram do corpus oficial; um homônimo de outra data
+    não pode emprestar texto a um bloco.
+    *Guardião:* `test_encyclopedia.py`, `test_showcase.py`, `test_bot_phase2.py`.
+31. **Posição só vale na revisão.** O `corpusFingerprint` vai à proveniência da pesquisa e às chaves dos caches que
+    guardam posições (vetores, totais, contagens do Thesaurus, Clusters); o derivado de outra revisão fica
+    indisponível até ser refeito. O ID nativo do trecho é `data.id` na busca booleana e `recordId` nos parágrafos; o
+    entorno de uma citação só abre se a obra e a revisão conferem e, quando a citação tem ID nativo, se o parágrafo
+    daquela posição tem o mesmo; sem revisão, não abre. A revisão atual que decide isso é confirmada no MainServer
+    (`mainserver.confirmed_fingerprint`), não tirada do catálogo em cache: o entorno a confere antes e depois da
+    leitura, e o tesauro e as leituras internas aceitam uma confirmação de até 5 s. O texto citado continua à vista. As citações da pesquisa, do
+    levantamento e do BOT levam a revisão em que foram lidas (`corpusRevision`). O tesauro (`data/thesaurus.json`)
+    guarda a revisão em que foi construído (`meta.corpusFingerprint`); sem ela, com outra ou sem como conferir a
+    atual, fica indisponível (sem formas, contagens, sugestões nem origens) e a busca léxica segue sem ele.
+    *Por quê:* `row` e `paragraph` mudam quando o corpus muda; o [T#] não pode abrir outro texto.
+    *Guardião:* `test_corpus_context.py`, `test_corpus_oficial.py`, `test_thesaurus.py`.
+32. **Sem índice semântico, a recuperação semântica pula sem travar.** O inventário (`/api/semantic/indexes`) é
+    consultado antes; com zero índices, a pesquisa não pede overview, vetores nem o embedding da consulta, a etapa
+    termina com o motivo e a proveniência marca `semanticUnavailable`. A léxica e o BOT seguem; a pesquisa só
+    semântica responde 409 e o BOT só semântico avisa.
+    *Por quê:* o corpus oficial ainda não tem índice semântico; cada chamada falharia ou voltaria vazia.
+    *Guardião:* `test_corpus_oficial.py`.
 
 ## 0003 · Porteira
 

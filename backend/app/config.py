@@ -28,25 +28,28 @@ def active_template(kind: str = "caderno") -> Path:
     if kind == "megacons":
         return CUSTOM_MEGACONS_TEMPLATE if CUSTOM_MEGACONS_TEMPLATE.is_file() else MEGACONS_TEMPLATE
     return CUSTOM_TEMPLATE if CUSTOM_TEMPLATE.is_file() else TEMPLATE_DOCX
-# As obras do corpus pela ordem de publicação (planilha docs/Datas_Livros_Cons.xlsx): índice do MainServer →
-# (ordem de publicação, ano da 1ª edição, edição que está no corpus). A aba Neologia ordena a cronologia do termo por aqui
-# (a 1ª publicação da obra); a data de cada verbete da Enciclopédia fica como detalhe. O Questionário e a Minitertúlia
-# não estão na planilha: valem as datas dos registros. Obra sem ano (o Zéfiro) vai para o fim.
-SOURCE_EDITIONS: dict[str, tuple[int, int, str]] = {
-    "proj1986": (1, 1986, "1ª ed., 1986"),
-    "proj": (2, 1986, "11ª ed., 2009"),
-    "700exp": (4, 1994, "3ª ed., 2013"),
-    "tnp": (6, 1995, "3ª ed., 2011"),
-    "ccg": (11, 1996, "1ª ed., 1996"),
-    "proexis": (12, 1997, "6ª ed., 2017"),
-    "200teat": (13, 1997, "1ª ed., 1997"),
-    "dupla": (16, 1997, "3ª ed., 2012"),
-    "temas": (17, 1997, "2ª ed., 1997"),
-    "hsr": (18, 2003, "4ª ed., 2005"),
-    "ec": (19, 2006, "10ª ed., 2023"), "ec_wv": (19, 2006, "10ª ed., 2023"), "ec_authors": (19, 2006, "10ª ed., 2023"),
-    "hsp": (20, 2007, "3ª ed., 2007"),
-    "dac": (23, 2014, "1ª ed., 2014"),
-    "lo": (24, 2014, "2ª ed., 2019"),
+# As obras do corpus pela ordem de publicação (planilha docs/Datas_Livros_Cons.xlsx): ID do catálogo léxico →
+# (ordem de publicação, ano da 1ª publicação da obra). A edição pesquisada, que pode ser outra, vem do catálogo do
+# MainServer (`documents[].metadata.edition`, em `fontes.descricao`). A aba Neologia ordena a cronologia do termo pela
+# 1ª publicação; a data de cada bloco da Enciclopédia fica como detalhe. O Questionário e a Minitertúlia não estão na
+# planilha: valem as datas dos registros. Obra fora desta lista vai para o fim.
+SOURCE_EDITIONS: dict[str, tuple[int, int]] = {
+    "pc1981": (0, 1981), "pc": (0, 1981),
+    "proj1986": (1, 1986),
+    "projeciologia": (2, 1986),
+    "book-700-exp": (4, 1994),
+    "tnp": (6, 1995),
+    "ccg": (11, 1996),
+    "prox": (12, 1997),
+    "tea": (13, 1997),
+    "dupla": (16, 1997),
+    "tc": (17, 1997),
+    "hsr": (18, 2003),
+    "ecwv": (19, 2006),
+    "hsp": (20, 2007),
+    "dac": (23, 2014),
+    "lo-intro": (24, 2014), "lo-tab": (24, 2014),
+    "zf": (25, 2014),
 }
 
 REPORTS_DIR = Path(os.getenv("DEEPRESEARCH_REPORTS", ROOT_DIR / "reports"))
@@ -55,7 +58,7 @@ CLUSTERS_PATH = Path(os.getenv("DEEPRESEARCH_CLUSTERS_PATH", ROOT_DIR / "data" /
 # o tesauro local (scripts/build_thesaurus.py) e o glossário que ele lê, nos dados do MainServer ao lado do Deep
 THESAURUS_PATH = Path(os.getenv("THESAURUS_PATH", ROOT_DIR / "data" / "thesaurus.json"))
 THESAURUS_GLOSSARY = Path(os.getenv("THESAURUS_GLOSSARY",
-                                    ROOT_DIR.parent / "MainServer" / "data" / "glossary" / "glossario-cons.ndjson"))
+                                    ROOT_DIR.parent / "MainServer-NEW" / "data" / "glossary" / "glossario-cons.ndjson"))
 # a revisão do corpus na proveniência, quando o MainServer não a informa
 CORPUS_REVISION = os.getenv("DEEPRESEARCH_CORPUS_REVISION") or None
 # grava o porquê de cada afirmação cortada pela conferência (evidence.py), para auditoria
@@ -177,7 +180,7 @@ DEFAULTS = {
     "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)
     "showcaseMode": "canon",  # canon (Base canônica) | independent (busca vetorial semântica própria)
     "showcaseCut": 5,  # nota mínima da IA (0–10) na Base canônica para entrar nas vitrines (5 = 0.50)
-    "sources": ["ec_wv", "lo", "dac"],  # Enciclopédia WV, Léxico de Ortopensatas e Dicionário de Argumentos
+    "sources": ["ecwv", "lo-tab", "dac"],  # Enciclopédia (Seleta), Léxico de Ortopensatas e Dicionário de Argumentos
 }
 
 

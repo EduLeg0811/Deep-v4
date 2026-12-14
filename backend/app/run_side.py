@@ -14,7 +14,8 @@ from .rerank import sense_input
 from .run_common import (Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, PENSATAS_POOL, REL_TERMS, REL_WAIT,
                          SEM_POOL_MAX, SEMANTIC_TYPICAL_MS, SHOWCASE_TYPICAL_MS, log)
 from .showcase import score_candidates, selected_thoughts, semantic_entries, suggested_entries
-from .encyclopedia import EC, EC_AUTHORS, EC_WV, ec_index, mode_index
+from .encyclopedia import EC
+from .showcase import LO
 from .steps import Cancelled, cache_mode, semantic_items, with_rag
 from .textutil import norm, plain
 from .handoff import MOSTRADOS, SEMANTICA
@@ -425,13 +426,13 @@ class SideSteps:
     def start_showcase(self) -> None:
         """Verbetes Sugeridos / Pensatas Selecionadas (showcase.py): na origem `canon`, escolhe na base canônica
         com corte configurável (`showcaseCut`); na origem `independent`, faz busca vetorial semântica dedicada na
-        Enciclopédia (sempre na divisão escolhida: WV / autores / inteira) e no Léxico de Ortopensatas."""
+        Enciclopédia (a Seleta) e no Léxico de Ortopensatas, com a léxica junto (sem índice semântico no MainServer,
+        só a léxica)."""
         if self.pula("vitrines"):
             self.show_n = 0
             return
         mode = str(self.st.get("showcaseMode") or DEFAULTS["showcaseMode"])
         cut = float(self.st.get("showcaseCut", DEFAULTS["showcaseCut"])) / 10.0
-        target_ec = ec_index(self.selected) if self.corpus_only else mode_index(self.st.get("encMode"), self.selected)
         is_ind = mode == "independent"
         self.job.step("vitrines", "running",
                       "Buscando verbetes e pensatas por semântica vetorial…" if is_ind
@@ -452,7 +453,6 @@ class SideSteps:
                     self.term,
                     source_id,
                     rate_in,
-                    index=extra.get("index"),
                     max_candidates=max(36, n * 2),
                 )
                 return fn(scored, n, min_rate=cut, **extra)
@@ -462,9 +462,7 @@ class SideSteps:
         def run_independent(key: str, fn, source_id: str, n: int, **extra: Any) -> list[dict[str, Any]]:
             def work() -> list[dict[str, Any]]:
                 query = self.tab("semantica").get("consulta") or self.term
-                target_div = extra.get("index") or source_id
-                # Ao filtrar uma divisão da EC (wv ou autores) a partir do índice inteiro, pede margem extra.
-                limit = min(SEM_POOL_MAX, max(40, n * 3 if target_div in (EC_WV, EC_AUTHORS) else n * 2))
+                limit = min(SEM_POOL_MAX, max(40, n * 2))
                 want_gl = not self.corpus_only or bool(self.st.get("semanticGlossaryContext", DEFAULTS["semanticGlossaryContext"]))
                 spec = self._semantic_spec(query, include_glossary=want_gl)
                 sem_kw: dict[str, Any] = {"source_ids": [source_id], "exclude_lexical": False}
@@ -479,15 +477,15 @@ class SideSteps:
                     None if self.corpus_only else self.st.get("effort") or "low",
                     **sem_kw,
                 )
-                # Pool híbrido (Léxica + Semântica): garante que verbetes da divisão escolhida (ex.: ec_wv) e
-                # pensatas literais do LO com o termo exato nunca fiquem fora da vitrine.
+                # Pool híbrido (Léxica + Semântica): garante que verbetes da Seleta e pensatas literais do LO com o
+                # termo exato nunca fiquem fora da vitrine.
                 lex_entries: list[dict[str, Any]] = []
                 try:
-                    lex_rows = corpus_gate.conteudo.occurrences(self.term, target_div, min(SEM_POOL_MAX, max(20, n * 2)), "bm25").get("results") or []
+                    lex_rows = corpus_gate.conteudo.occurrences(self.term, source_id, min(SEM_POOL_MAX, max(20, n * 2)), "bm25").get("results") or []
                     for row in lex_rows:
                         md = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
                         lex_entries.append({
-                            "indexId": target_div,
+                            "indexId": source_id,
                             "item": {
                                 "row": row.get("row") or md.get("number"),
                                 "title": str(row.get("title") or md.get("title") or ""),
@@ -504,6 +502,8 @@ class SideSteps:
                                     ("author", md.get("author")),
                                     ("date", md.get("date")),
                                     ("link", row.get("link") or md.get("link")),
+                                    ("entry_id", md.get("entry_id")),
+                                    ("kind", md.get("kind")),
                                 ) if v not in (None, "")],
                             },
                         })
@@ -514,7 +514,6 @@ class SideSteps:
                     self.term,
                     source_id,
                     spec["rateInput"],
-                    index=extra.get("index"),
                     max_candidates=max(36, n * 2),
                 )
                 return fn(entries, n, min_rate=cut, **extra)
@@ -523,25 +522,24 @@ class SideSteps:
 
         if self.corpus_only:
             self.show_futures = {}
-            if cards_mod.tab_on("verbetes", self.st) and target_ec in self.selected:
+            if cards_mod.tab_on("verbetes", self.st) and EC in self.selected:
                 self.show_futures["verbetes"] = self.pool.submit(
-                    run_independent, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3, index=target_ec)
-            if cards_mod.tab_on("pensatas", self.st) and "lo" in self.selected:
+                    run_independent, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3)
+            if cards_mod.tab_on("pensatas", self.st) and LO in self.selected:
                 self.show_futures["pensatas"] = self.pool.submit(
-                    run_independent, "vitrine_pensatas", selected_thoughts, "lo", max(self.show_n * 3, PENSATAS_POOL))
+                    run_independent, "vitrine_pensatas", selected_thoughts, LO, max(self.show_n * 3, PENSATAS_POOL))
             if not self.show_futures:
                 self.job.step("vitrines", "skipped", "Selecione as obras correspondentes às vitrines nos Ajustes")
             return
         if is_ind:
             self.show_futures = {
-                "verbetes": self.pool.submit(run_independent, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3, index=target_ec),
-                "pensatas": self.pool.submit(run_independent, "vitrine_pensatas", selected_thoughts, "lo", max(self.show_n * 3, PENSATAS_POOL)),
+                "verbetes": self.pool.submit(run_independent, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3),
+                "pensatas": self.pool.submit(run_independent, "vitrine_pensatas", selected_thoughts, LO, max(self.show_n * 3, PENSATAS_POOL)),
             }
         else:
-            # os verbetes seguem a divisão da Enciclopédia escolhida nas obras (só Waldo Vieira, só os demais autores)
             self.show_futures = {
-                "verbetes": self.pool.submit(run_canon, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3, index=ec_index(self.selected)),
-                "pensatas": self.pool.submit(run_canon, "vitrine_pensatas", selected_thoughts, "lo", max(self.show_n * 3, PENSATAS_POOL)),
+                "verbetes": self.pool.submit(run_canon, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3),
+                "pensatas": self.pool.submit(run_canon, "vitrine_pensatas", selected_thoughts, LO, max(self.show_n * 3, PENSATAS_POOL)),
             }
         for fut in self.show_futures.values():  # vale a que terminar por último
             fut.add_done_callback(self.showcase_finished)

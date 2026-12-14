@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import funnel, glossary
 from .citations import CitationBank
-from .encyclopedia import EC_INDEXES
+from .encyclopedia import EC, EC_LABEL
 from .textutil import contains_term, is_inflection, norm, plain, term_regexes
 
 if TYPE_CHECKING:
@@ -21,18 +21,6 @@ REL_Q = ("Quanto este trecho mostra a RELAÇÃO entre {parts} (como se articulam
          "semelhanças, diferenças), em vez de só mencioná-los juntos?")
 
 
-def one_encyclopedia(ids: list[str]) -> list[str]:
-    """Uma Enciclopédia só: a completa (`ec`) soma as outras duas, e juntas repetiam os parágrafos. Com mais de uma
-    entre as obras, fica a completa, no lugar da primeira delas."""
-    if sum(1 for i in ids if i in EC_INDEXES) <= 1:
-        return ids
-    out: list[str] = []
-    for i in ids:
-        if i not in EC_INDEXES:
-            out.append(i)
-        elif "ec" not in out:
-            out.append("ec")
-    return out
 # card «Foco da pesquisa» (área, contexto, pergunta): parágrafos com o conceito e o foco, mais os da base, pela intenção
 FOCUS_KINDS = ("area", "contexto", "pergunta")
 # com a leitura da consulta confirmada na porteira: a nota pesa o trecho pelo que se quer saber da relação
@@ -328,7 +316,7 @@ def unlabeled(d: dict[str, str] | None) -> dict[str, str] | None:
 
 def definologia_entry(d: dict[str, Any]) -> funnel.Entry:
     """O verbete (seção Definologia) como trecho do funil: entra fixo na base canônica, como T1."""
-    return {"source": d.get("fonte") or "Enciclopédia da Conscienciologia", "indexId": d.get("indexId") or "ec",
+    return {"source": d.get("fonte") or EC_LABEL, "indexId": d.get("indexId") or EC,
             "item": {"text": d.get("text") or "", "title": d.get("verbete") or "", "row": f"verbete:{d.get('numero') or d.get('verbete')}",
                      "via": "verbete", "link": d.get("link") or None,
                      "meta": [{"label": "Nº", "value": str(d.get("numero") or "")}]}}

@@ -65,6 +65,11 @@ class LexicalItem(TypedDict):
     #: Consulta com vários conceitos: a que conceito o trecho pertence.
     part: NotRequired[str]
     meta: list[Meta]
+    #: O ID nativo do registro no corpus (`metadata.id`); sem ele, `row` só identifica o trecho na mesma revisão.
+    recordId: NotRequired[str]
+    #: Enciclopédia (Seleta): o verbete do bloco (`metadata.entry_id`) e a seção dele (`metadata.kind`).
+    entryId: NotRequired[str]
+    kind: NotRequired[str]
     #: Léxica expandida: a forma que trouxe o parágrafo e de onde veio (thesaurus, sinonimo, semantic).
     form: NotRequired[str]
     via: NotRequired[str]
@@ -224,7 +229,12 @@ class Citation(TypedDict):
     id: str
     source: str
     indexId: NotRequired[str]
+    #: A revisão do corpus em que o trecho foi lido (`corpusFingerprint`): o entorno só abre na mesma revisão.
     corpusRevision: NotRequired[str | None]
+    #: O ID nativo do registro, quando o corpus o tem.
+    recordId: NotRequired[str]
+    #: A outra base que completou o texto do trecho (na Seleta, a Verbetoteca); a posição segue a do trecho.
+    complemento: NotRequired[str]
     excerptHash: NotRequired[str]
     researchId: NotRequired[str]
     #: Número do parágrafo na obra; nos livros, «402:0-398» (o parágrafo e o pedaço citado).
@@ -270,6 +280,8 @@ class SuggestedEntry(TypedDict):
     by: list[str]
     #: A forma do léxico que trouxe o verbete (o termo, uma forma do Thesaurus ou um sinônimo); sem ela, a semântica.
     form: NotRequired[str]
+    #: A base de onde vieram as seções além da Definologia (a Verbetoteca do MainServer), quando vieram.
+    complemento: NotRequired[str]
 
 
 class SelectedThought(TypedDict):
@@ -1000,6 +1012,10 @@ class ResearchResultProvenance(TypedDict):
     mainServerVersion: NotRequired[str | None]
     corpusRevision: NotRequired[str | None]
     corpusRevisions: NotRequired[list[str]]
+    #: A revisão do corpus lida (`corpusFingerprint` do catálogo léxico do MainServer).
+    corpusFingerprint: NotRequired[str | None]
+    #: Sem índice semântico no MainServer: a pesquisa rodou sem a recuperação semântica.
+    semanticUnavailable: NotRequired[bool]
     catalogFingerprint: NotRequired[str]
     sources: NotRequired[list[ResearchResultProvenanceSources]]
     semanticIndexes: NotRequired[list[ResearchResultProvenanceSemanticIndexes]]

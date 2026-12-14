@@ -66,7 +66,7 @@ def test_a_conferencia_segue_os_blocos_e_nao_tem_ajuste():
 
 
 # só da tela: o modo de exibição, a ordem da lista, a consulta digitada e a divisão da Enciclopédia na tela
-SO_DA_TELA = {"viewMode", "displayOrder", "lexicalQuery", "encMode"}
+SO_DA_TELA = {"viewMode", "displayOrder", "lexicalQuery"}
 
 
 def _ts_constantes() -> dict[str, str]:

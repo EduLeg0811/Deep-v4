@@ -84,7 +84,7 @@ def test_semantic_overview_cache_e_calibracao_empirica(tmp_path: Path, monkeypat
         ok = True
 
         def json(self):
-            return {"groups": [{"id": "ec", "results": [{"text": f"trecho {calls['n']}"}]}]}
+            return {"groups": [{"id": "ecwv", "results": [{"text": f"trecho {calls['n']}"}]}]}
 
     def fake_post(url, json=None, timeout=None):
         calls["n"] += 1
@@ -92,11 +92,11 @@ def test_semantic_overview_cache_e_calibracao_empirica(tmp_path: Path, monkeypat
 
     monkeypatch.setattr(ms._session, "post", fake_post)
     ms_cache.cache_decisions("refresh")
-    first = ms.semantic_overview("reurbex", 10, 0.45, True, "m", "low", ["ec"], True)
+    first = ms.semantic_overview("reurbex", 10, 0.45, True, "m", "low", ["ecwv"], True)
     assert calls["n"] == 1
 
     ms_cache.cache_decisions("use")
-    second = ms.semantic_overview("reurbex", 10, 0.45, True, "m", "low", ["ec"], True)
+    second = ms.semantic_overview("reurbex", 10, 0.45, True, "m", "low", ["ecwv"], True)
     assert calls["n"] == 1  # veio determinístico do cache local sem nova chamada RAG
     assert second == first
 

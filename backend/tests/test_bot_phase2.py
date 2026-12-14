@@ -59,7 +59,7 @@ def test_mini_funnel_v2_ia_continuidade_filtro_e_escopo_estrito(monkeypatch):
         return {"results": [
             {"indexId": "dac", "source": "DAC", "row": 2306, "title": "Neoverbete",
              "text": "Sento na primeira cadeira e relaxo física e mentalmente."},
-            {"indexId": "lo", "source": "LO", "row": 4350, "title": "Cadeiras",
+            {"indexId": "lo-tab", "source": "LO", "row": 4350, "title": "Cadeiras",
              "text": "Na liderança é melhor sentar numa cadeira democrática."},
         ]}
 
@@ -82,13 +82,13 @@ def test_mini_funnel_v2_ia_continuidade_filtro_e_escopo_estrito(monkeypatch):
     monkeypatch.setattr(ms, "semantic_overview", fake_sem)
     monkeypatch.setattr(clusters, "enrich_items", fake_enrich)
 
-    res = run_mini_funnel("Explique a técnica das 3 cadeiras", sources=["dac", "lo"], has_history=False)
+    res = run_mini_funnel("Explique a técnica das 3 cadeiras", sources=["dac", "lo-tab"], has_history=False)
     assert res["route"] == "analitica"
     assert res["concepts"] == ["Técnica das 3 Cadeiras"]
     # Escopo estritamente preservado (nunca ampliado!)
-    assert seen_lex_sources == [["dac", "lo"]]
-    assert seen_sem_sources == [["dac", "lo"]]
-    assert res["sourcesUsed"] == ["dac", "lo"]
+    assert seen_lex_sources == [["dac", "lo-tab"]]
+    assert seen_sem_sources == [["dac", "lo-tab"]]
+    assert res["sourcesUsed"] == ["dac", "lo-tab"]
     # Ruído filtrado pela Decisions API, sobrou apenas o trecho expandido do DAC
     assert len(res["excerpts"]) == 1
     assert res["excerpts"][0]["indexId"] == "dac"
@@ -137,8 +137,10 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
     def fake_occ(term, sources, limit, order):
         lex_calls.append(term)
         return {"results": [
-            {"indexId": "ec_wv", "source": "EC", "row": 100, "title": "Tenepes",
-             "text": "A tenepes exige horário fixo, local reservado e intencionalidade cosmoética."},
+            {"indexId": "ecwv", "source": "EC", "row": 100, "title": "Tenepes",
+             "text": "A tenepes exige horário fixo, local reservado e intencionalidade cosmoética.",
+             "metadata": {"id": "ecwv:entry:9:p:1", "entry_id": "ecwv:entry:9",
+                          "entry_context": {"date": "2006-05-01"}}},
         ]}
 
     def fake_sem(query, limit, min_score, **kw):
@@ -148,12 +150,16 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
             "matches": [
                 {"row": 200, "title": "Assistência", "text": "O acoplamento áurico sadio difere do assédio por preservar o discernimento."},
                 # Duplicata do mesmo (ec, 100) — deve ser deduplicada
-                {"indexId": "ec", "row": 100, "title": "Tenepes", "text": "duplicata"},
+                {"indexId": "ecwv", "row": 100, "title": "Tenepes", "text": "duplicata"},
             ],
         }]}
 
     monkeypatch.setattr(ms, "occurrences_multi", fake_occ)
     monkeypatch.setattr(ms, "semantic_overview", fake_sem)
+    monkeypatch.setattr(ms, "verbete_full", lambda title: {"title": "Tenepes", "data": {
+        "author": "Waldo Vieira", "date": "01/05/2006", "area": "Assistenciologia",
+        "definologia": "A tenepes é a tarefa energética pessoal, diária, com horário fixo e o amparo técnico.",
+        "fatologia": "O horário fixo; o local reservado; a intencionalidade cosmoética; a assistência anônima."}})
     monkeypatch.setattr(
         ms, "llm",
         lambda system, user, **kw: "A tenepes exige horário fixo [T1]. O acoplamento preserva discernimento [T2]. [T77]",
@@ -162,7 +168,7 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
     client = TestClient(main.app)
 
     # Cria sessão aberta (sem nenhuma pesquisa prévia)
-    created = client.post("/api/bot/sessions", json={"sources": ["ec_wv", "dac"]})
+    created = client.post("/api/bot/sessions", json={"sources": ["ecwv", "dac"]})
     assert created.status_code == 200
     chat_id = created.json()["session"]["id"]
 
@@ -177,9 +183,14 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
     assert body1["message"]["removedCitations"] == 1  # [T77] removido
     assert set(body1["message"]["citations"]) == {"T1", "T2"}
     assert body1["message"]["lowCoverage"] is True  # apenas 2 trechos retornados
-    assert body1["message"]["sourcesUsed"] == ["ec_wv", "dac"]
+    assert body1["message"]["sourcesUsed"] == ["ecwv", "dac"]
     assert len(body1["citations"]) == 2
     assert len(lex_calls) >= 1 and len(sem_calls) == 1
+    # o bloco da Seleta completado pela Verbetoteca: a citação e o relatório dizem de onde veio o texto
+    seleta = next(c for c in body1["citations"] if c["indexId"] == "ecwv")
+    assert (seleta["row"], seleta["recordId"], seleta["complemento"]) == (100, "ecwv:entry:9:p:1", "Verbetoteca")
+    itens = body1["message"]["retrievalReport"]["items"]
+    assert [i.get("complemento") for i in itens if i["indexId"] == "ecwv"] == ["Verbetoteca"]
 
     # Turno 2: follow-up → zero busca adicional no corpus!
     lex_before, sem_before = len(lex_calls), len(sem_calls)
@@ -285,7 +296,7 @@ def test_bot_benchmark_log_e_rotas(tmp_path: Path, monkeypatch):
         "origin": "manual",
         "question": "O que é inacabamento a maior?",
         "style": "analitico",
-        "sources": ["dac", "lo"],
+        "sources": ["dac", "lo-tab"],
         "bot": {"answer": "Resposta BOT [T1].", "route": "analitica"},
         "standard": {"answer": "Resposta padrão.", "vectorStore": "CONS_LIBRARY"},
         "judge": {"content": "### 1. Veredito\nEmpate técnico."},
@@ -314,10 +325,14 @@ def test_mini_funnel_expande_verbete_enciclopedia_balanceia_fontes_e_nomes_legiv
     from app.bot.context import pretty_source_name
     from app.bot.mini_funnel import _balance_sources
 
-    # 1. Nomes legíveis (nunca "lo" cru)
+    # 1. Nomes legíveis (nunca "lo-tab" cru)
+    assert pretty_source_name("lo-tab", "lo-tab") == "Léxico de Ortopensatas"
+    assert pretty_source_name("EC", "ecwv") == "Enciclopédia da Conscienciologia"
+    assert pretty_source_name("DAC", "dac") == "Dicionário de Argumentos da Conscienciologia"
+    # conversas salvas antes do catálogo oficial
     assert pretty_source_name("lo", "lo") == "Léxico de Ortopensatas"
     assert pretty_source_name("EC", "ec_wv") == "Enciclopédia da Conscienciologia"
-    assert pretty_source_name("DAC", "dac") == "Dicionário de Argumentos da Conscienciologia"
+    assert pretty_source_name("", "book-700-exp") == "700 Experimentos da Conscienciologia"
 
     # 2. Aprofundar/exemplificar não cai em followup sem busca
     assert classify_turn("Aprofunde isso com exemplos", has_history=True, use_ai=False) == "analitica"
@@ -325,19 +340,19 @@ def test_mini_funnel_expande_verbete_enciclopedia_balanceia_fontes_e_nomes_legiv
 
     # 3. Balanceamento impede que 12 pensatas de LO expulsem EC e DAC
     approved = [
-        *[(0.95 - i * 0.01, i, {"indexId": "lo", "row": i, "text": f"LO {i}"}) for i in range(12)],
-        (0.75, 20, {"indexId": "ec_wv", "row": 1, "text": "EC 1"}),
-        (0.74, 21, {"indexId": "ec_wv", "row": 2, "text": "EC 2"}),
+        *[(0.95 - i * 0.01, i, {"indexId": "lo-tab", "row": i, "text": f"LO {i}"}) for i in range(12)],
+        (0.75, 20, {"indexId": "ecwv", "row": 1, "text": "EC 1"}),
+        (0.74, 21, {"indexId": "ecwv", "row": 2, "text": "EC 2"}),
         (0.72, 22, {"indexId": "dac", "row": 1, "text": "DAC 1"}),
         (0.71, 23, {"indexId": "dac", "row": 2, "text": "DAC 2"}),
     ]
     balanced = _balance_sources(approved, max_final=12)
     by_src = [x["indexId"] for x in balanced]
-    assert by_src.count("ec_wv") == 2
+    assert by_src.count("ecwv") == 2
     assert by_src.count("dac") == 2
-    assert by_src.count("lo") < 12
+    assert by_src.count("lo-tab") < 12
 
-    # 4. Verbete-âncora da Enciclopédia enriquece `Paraconexão` respeitando divisão ec_wv
+    # 4. Verbete-âncora da Enciclopédia enriquece `Paraconexão` da Seleta
     monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: (
         [{"name": "route", "value": "simples"}]
         if qs and qs[0].get("name") == "route"
@@ -353,14 +368,17 @@ def test_mini_funnel_expande_verbete_enciclopedia_balanceia_fontes_e_nomes_legiv
     })
     monkeypatch.setattr(ms, "term_context", lambda _t: {})
     monkeypatch.setattr(ms, "occurrences_multi", lambda term, sources, limit, order: {"results": [
-        {"indexId": "ec_wv", "source": "EC", "row": 1065, "title": "Paraconexão",
-         "text": "Definologia. A paraconexão é a ligação extra e intrafísica interconsciencial."},
+        {"indexId": "ecwv", "source": "EC", "row": 44893, "title": "Paraconexão",
+         "text": "Definologia. A paraconexão é a ligação extra e intrafísica interconsciencial.",
+         "metadata": {"id": "ecwv:entry:1065:p:1", "entry_id": "ecwv:entry:1065", "kind": "definologia",
+                      "entry_context": {"date": "2008-12-28"}}},
     ]})
     monkeypatch.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
     monkeypatch.setattr(ms, "verbete_full", lambda title: {
         "title": "Paraconexão",
         "data": {
             "author": "Waldo Vieira",
+            "date": "28/12/2008",
             "area": "Interassistenciologia",
             "definologia": "A paraconexão é a ligação extra e intrafísica interconsciencial.",
             "fatologia": "A assistência mútua expande a autoconsciencialidade.",
@@ -369,8 +387,11 @@ def test_mini_funnel_expande_verbete_enciclopedia_balanceia_fontes_e_nomes_legiv
     })
     monkeypatch.setattr(clusters, "enrich_items", lambda src, items, **kw: items)
 
-    res = run_mini_funnel("paraconexão", sources=["ec_wv"], has_history=False)
+    res = run_mini_funnel("paraconexão", sources=["ecwv"], has_history=False)
     assert res["anchorParagraphsAdded"] >= 1
+    bloco = res["excerpts"][0]  # o bloco oficial, completado: a posição e o ID nativo continuam os da Seleta
+    assert (bloco["indexId"], bloco["row"], bloco["recordId"]) == ("ecwv", 44893, "ecwv:entry:1065:p:1")
+    assert bloco["complemento"] == "Verbetoteca" and bloco["corpusRevision"] == ms.corpus_fingerprint()
     formatted = format_excerpts([{**res["excerpts"][0], "id": "T1"}])
     assert "Enciclopédia da Conscienciologia" in formatted
     assert "Interassistenciologia" in formatted
@@ -396,7 +417,7 @@ def test_mini_funil_le_a_locucao_inteira_com_as_formas_e_sem_os_pedacos(monkeypa
     monkeypatch.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
     monkeypatch.setattr(clusters, "enrich_items", lambda src, items, **kw: items)
 
-    res = run_mini_funnel("recuperação de cons", sources=["lo"], has_history=False)
+    res = run_mini_funnel("recuperação de cons", sources=["lo-tab"], has_history=False)
     assert res["concepts"] == ["recuperação de cons"]
     assert sorted(searched) == ["recuperação de cons", "recuperação dos cons", "recuperações de cons"]
 
@@ -420,3 +441,43 @@ def test_juiz_cego_nao_revela_a_origem_e_devolve_o_placar_com_os_nomes(monkeypat
     assert res["scores"] == {"standard": 29, "bot": 33} and res["order"] == ["standard", "bot"]
     assert "BOT Grounded foi melhor que a BOT Padrão" in res["content"]
     assert "PLACAR" not in res["content"] and "Vencedor: BOT Grounded." in res["content"]
+
+
+def test_verbetoteca_nao_vira_trecho_da_seleta_nem_completa_homonimo(monkeypatch):
+    """O verbete que só a Verbetoteca tem não entra na base do BOT (ela não é fonte do catálogo); o homônimo de outra
+    data ou de outro autor não completa o bloco da Seleta."""
+    monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: [{"name": q["name"], "score": 4} for q in qs])
+    monkeypatch.setattr(interpret, "read", lambda q: {"tipo": "conceito", "conceitos": [{"termo": "Recin", "papel": "alvo"}],
+                                                      "termos_foco": []})
+    monkeypatch.setattr(ms, "term_context", lambda _t: {})
+    monkeypatch.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
+    monkeypatch.setattr(clusters, "enrich_items", lambda src, items, **kw: items)
+
+    def verbete(author: str, date: str):
+        return lambda title: {"title": title, "data": {
+            "author": author, "date": date, "area": "Experimentologia",
+            "definologia": "A recin é a reciclagem intraconsciencial, a renovação das ideias e da conduta.",
+            "fatologia": "A mudança de hábitos; a revisão das prioridades; a autocrítica cosmoética aplicada."}}
+
+    # 1. só na Verbetoteca: nenhum bloco da Seleta com o título
+    monkeypatch.setattr(ms, "occurrences_multi", lambda *a, **k: {"results": [
+        {"indexId": "dac", "row": 7, "title": "Outro", "text": "A recin aparece num argumento qualquer do dicionário."}]})
+    monkeypatch.setattr(ms, "verbete_full", verbete("Waldo Vieira", "08/08/2006"))
+    res = run_mini_funnel("recin", sources=["ecwv", "dac"], has_history=False)
+    assert not [e for e in res["excerpts"] if e["indexId"] == "ecwv" or e.get("complemento")]
+
+    # 2. homônimo: o bloco da Seleta é de outra data, ou o verbete da Verbetoteca é de outro autor
+    monkeypatch.setattr(ms, "occurrences_multi", lambda *a, **k: {"results": [
+        {"indexId": "ecwv", "row": 900, "title": "Recin", "text": "Definologia. A recin é a reciclagem intraconsciencial.",
+         "metadata": {"id": "ecwv:entry:308:p:1", "entry_id": "ecwv:entry:308",
+                      "entry_context": {"date": "2006-08-08"}}}]})
+    for author, date in (("Waldo Vieira", "01/01/2015"), ("Outro Autor", "08/08/2006")):
+        monkeypatch.setattr(ms, "verbete_full", verbete(author, date))
+        res = run_mini_funnel("recin", sources=["ecwv"], has_history=False)
+        assert res["anchorParagraphsAdded"] == 0
+        assert [e.get("complemento") for e in res["excerpts"]] == [None]
+
+    # 3. o mesmo verbete (mesmo título, autor e data): completa o bloco, que segue com a sua posição
+    monkeypatch.setattr(ms, "verbete_full", verbete("Waldo Vieira", "08/08/2006"))
+    res = run_mini_funnel("recin", sources=["ecwv"], has_history=False)
+    assert [(e["row"], e.get("complemento")) for e in res["excerpts"]] == [(900, "Verbetoteca")]

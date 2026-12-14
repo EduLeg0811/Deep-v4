@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Path
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from .. import acepcao, mainserver as ms
+from .. import acepcao, fontes, mainserver as ms
 from ..config import MODELS, active_template, effort_ok, role_model
 from . import editorial
 from .benchmark import append_log, clear_logs, log_path, log_stats, read_logs, runner as benchmark_runner
@@ -27,7 +27,7 @@ ChatId = Annotated[str, Path(pattern=CHAT_ID_PATTERN)]
 
 
 class CreateSessionRequest(BaseModel):
-    sources: list[str] = Field(default_factory=list, max_length=40)
+    sources: list[str] = Field(default_factory=list, max_length=80)
     acepcao: str | None = Field(default=None, max_length=320)
     style: BotStyle = "analitico"
     model: str | None = None
@@ -86,7 +86,7 @@ class BenchmarkLogRequest(BaseModel):
     origin: Literal["manual", "batch"] = "manual"
     question: str = Field(min_length=1, max_length=2000)
     style: BotStyle = "analitico"
-    sources: list[str] = Field(default_factory=list, max_length=40)
+    sources: list[str] = Field(default_factory=list, max_length=80)
     bot: dict[str, Any] = Field(default_factory=dict)
     standard: dict[str, Any] = Field(default_factory=dict)
     judge: dict[str, Any] | None = None
@@ -94,7 +94,7 @@ class BenchmarkLogRequest(BaseModel):
 
 class BenchmarkStartRequest(BaseModel):
     count: int = Field(default=5, ge=1, le=20)
-    sources: list[str] = Field(default_factory=list, max_length=40)
+    sources: list[str] = Field(default_factory=list, max_length=80)
     styles: list[BotStyle] = Field(default_factory=lambda: ["analitico", "enciclopedico", "autopesquisa"])
     vectorStores: list[VectorStoreMode] = Field(default_factory=lambda: ["default"])
     botModel: str | None = None
@@ -116,16 +116,43 @@ def _validate_model(model: str | None, effort: str | None) -> tuple[str, str]:
     return m, e
 
 
+def _selecao(sources: list[str]) -> list[str]:
+    """As fontes pedidas, validadas no catálogo; lista vazia = as fontes padrão do BOT."""
+    if not sources:
+        return []
+    try:
+        return fontes.validar(sources)
+    except fontes.SelecaoFontes as exc:
+        raise HTTPException(422, exc.detalhe()) from None
+    except ms.SERVICE_ERRORS as exc:
+        raise HTTPException(502, f"Catálogo de fontes indisponível: {exc}") from exc
+
+
+def _fontes_da_sessao(chat_id: str, session: dict[str, Any]) -> dict[str, Any]:
+    """A conversa com as fontes nos IDs oficiais: os antigos de correspondência clara trocados uma vez (e a conversa
+    regravada); a Enciclopédia antiga (`ec`, `ec_authors`) pede uma nova conversa, com nova seleção."""
+    old = [str(s) for s in session.get("sources") or []]
+    new, retiradas = fontes.migrar(old)
+    if retiradas:
+        raise HTTPException(409, {"motivo": "retirada", "ids": retiradas, "mensagem":
+                                  "Esta conversa usa a Enciclopédia anterior, que não está mais disponível. Abra uma "
+                                  "conversa nova e escolha as fontes de novo; a Enciclopédia agora é a Seleta."})
+    if new != old:
+        session = chat_store().save(chat_id, {**session, "sources": new})
+    return session
+
+
 @router.post("/sessions")
 def create_session(payload: CreateSessionRequest) -> dict[str, Any]:
     from .store import new_chat_id
 
     model, effort = _validate_model(payload.model, payload.effort)
+    sources = _selecao(payload.sources)
     cid = new_chat_id()
     saved = chat_store().save(cid, {
         "title": payload.title.strip() or "Conversa aberta",
         "mode": "open",
-        "sources": list(dict.fromkeys(s.strip() for s in payload.sources if s and s.strip())),
+        "sources": sources,
         "acepcao": payload.acepcao.strip() if payload.acepcao is not None else None,
         "terms": [],
         "style": payload.style,
@@ -315,7 +342,7 @@ def post_benchmark_start(payload: BenchmarkStartRequest) -> dict[str, Any]:
     c_model, c_effort = _validate_model(payload.compareModel or b_model, payload.compareEffort or b_effort)
     return benchmark_runner.start(
         count=payload.count,
-        sources=payload.sources or None,
+        sources=_selecao(payload.sources) or None,
         styles=payload.styles,
         vector_stores=payload.vectorStores,
         bot_model=b_model,
@@ -337,6 +364,7 @@ async def send_message(chat_id: ChatId, payload: SendMessageRequest) -> Any:
     session = chat_store().read(chat_id)
     if session is None:
         raise HTTPException(404, "Conversa não encontrada.")
+    _fontes_da_sessao(chat_id, session)
     model, effort = _validate_model(payload.model or session.get("model"), payload.effort or session.get("effort"))
 
     funnel_cfg = {

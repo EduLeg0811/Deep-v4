@@ -262,6 +262,9 @@ def test_mine_inline_equivalences_e_build_com_decisions():
     class FakeStats:
         base = "fake"
         total_docs = 2
+        def fingerprint(self):
+            return "fp-teste"
+
         def vocab(self):
             return {"megacons": 2, "cons": 2, "magnos": 2}
         def iter_texts(self):
@@ -279,3 +282,105 @@ def test_mine_inline_equivalences_e_build_com_decisions():
     )
     forms = {f["form"]: f["kind"] for f in data["terms"]["megacons"]["forms"]}
     assert forms.get("cons magnos") == "synonym"
+
+
+def test_tesauro_vale_so_para_a_revisao_em_que_foi_construido(tmp_path, monkeypatch, tesauro_conferido):
+    """Sem assinatura, com outra revisão ou sem como conferir a atual: indisponível, sem contagens, sugestões nem
+    origens. Na mesma revisão, disponível. Mudar a revisão invalida o cache, mesmo com o arquivo igual."""
+    import json
+
+    from app import mainserver as ms
+    from app.thesaurus import service
+
+    path = tmp_path / "t.json"
+    termos = {"tenepes": {"term": "Tenepes", "docs": 9, "origins": ["glossary"],
+                          "forms": [{"form": "tenepessista", "docs": 3, "kind": "variant"}]}}
+    monkeypatch.setattr(service, "THESAURUS_PATH", path)
+    monkeypatch.setattr(service, "_cache", None)
+    atual = ms.corpus_fingerprint()
+
+    def gravar(meta):
+        path.write_text(json.dumps({"meta": meta, "terms": termos}), encoding="utf-8")
+        monkeypatch.setattr(service, "_cache", None)
+
+    for meta, motivo in (({"built_at": "x"}, service.SEM_ASSINATURA),
+                         ({"corpusFingerprint": "revisao-antiga"}, service.OUTRA_REVISAO)):
+        gravar(meta)
+        res = service.lookup("Tenepes")
+        assert not res["available"] and not res.get("groups") and not res.get("suggestions")
+        assert service.current().meta["unavailable"] == motivo
+        assert service.lookup("tene").get("suggestions") in (None, [])
+
+    gravar({"corpusFingerprint": atual})
+    res = service.lookup("Tenepes")
+    assert res["available"] and res["found"] and res["origins"] == ["glossary"]
+
+    # a revisão do corpus muda, o arquivo não: o cache cai e o tesauro fica indisponível
+    monkeypatch.setattr(ms, "corpus_fingerprint", lambda: "revisao-nova")
+    assert not service.lookup("Tenepes")["available"]
+
+    # o MainServer fora: sem conferir, indisponível
+    def fora():
+        raise ms.SERVICE_ERRORS[0]("fora")
+    monkeypatch.setattr(ms, "corpus_fingerprint", fora)
+    monkeypatch.setattr(service, "_cache", None)
+    assert service.current().meta["unavailable"] == service.SEM_REVISAO
+
+
+def test_build_assina_a_revisao_do_corpus():
+    from app.thesaurus.builder import build
+
+    class Stats:
+        base = "fake"
+        total_docs = 1
+
+        def fingerprint(self):
+            return "fp-x"
+
+        def vocab(self):
+            return {"tenepes": 1}
+
+        def iter_texts(self):
+            yield ("dac", "Tenepes", "A tenepes.")
+
+        def doc_counts(self, terms):
+            return {t: 1 for t in terms}
+
+        def words_with_prefix(self, prefix):
+            return []
+
+    data = build(Stats(), [{"termo": "Tenepes"}], log=lambda _m: None)
+    assert data["meta"]["corpusFingerprint"] == "fp-x"
+
+
+def test_tesauro_cai_quando_o_mainserver_troca_de_revisao_com_o_cache_comum_antigo(
+        tmp_path, monkeypatch, tesauro_conferido, revisao_no_mainserver):
+    """O cache comum do catálogo ainda diz `rev-antiga` (dentro do prazo dele), o MainServer já está em `rev-nova`: o
+    tesauro assinado por `rev-antiga` deixa de ser servido sem limpar cache algum; o de `rev-nova` é servido."""
+    import json
+    import time
+
+    from app import mainserver as ms
+    from app.thesaurus import service
+    from tests.test_corpus_context import _cache_com, _Servidor
+
+    path = tmp_path / "t.json"
+    termos = {"tenepes": {"term": "Tenepes", "docs": 9, "origins": ["glossary"], "forms": []}}
+    path.write_text(json.dumps({"meta": {"corpusFingerprint": "rev-antiga"}, "terms": termos}), encoding="utf-8")
+    monkeypatch.setattr(service, "THESAURUS_PATH", path)
+    monkeypatch.setattr(service, "_cache", None)
+
+    _cache_com(monkeypatch, "rev-antiga")
+    servidor = _Servidor(monkeypatch, "rev-antiga")
+    assert service.lookup("Tenepes")["available"]  # confirmado agora há pouco: ainda é a revisão atual
+
+    servidor.revisao = "rev-nova"
+    _cache_com(monkeypatch, "rev-antiga")
+    monkeypatch.setattr(ms, "_catalog", {**ms._catalog, "at": time.monotonic() - ms.FINGERPRINT_MAX_AGE - 1})
+    res = service.lookup("Tenepes")
+    assert not res["available"] and service.current().meta["unavailable"] == service.OUTRA_REVISAO
+
+    servidor.revisao = None  # sem o MainServer: não confere, fica indisponível
+    monkeypatch.setattr(ms, "_catalog", {**ms._catalog, "at": 0.0})
+    monkeypatch.setattr(service, "_cache", None)
+    assert service.current().meta["unavailable"] == service.SEM_REVISAO

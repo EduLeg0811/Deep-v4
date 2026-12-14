@@ -10,7 +10,7 @@ from app import config, main, mainserver as ms
 from app.bot import engine
 
 TRECHOS = [
-    {"source": "EC", "indexId": "ec_wv", "row": 10, "title": "Consciência",
+    {"source": "EC", "indexId": "ecwv", "row": 10, "title": "Consciência",
      "text": "A consciência é o princípio inteligente do Cosmos.", "via": "lexica"},
     {"source": "DAC", "indexId": "dac", "row": 20, "title": "Recin",
      "text": "A recin é a reciclagem intraconsciencial promovida pela vontade.", "via": "semantica"},
@@ -20,7 +20,7 @@ TRECHOS = [
 def _mini_funil(question: str, *_a, **_kw) -> dict:
     route = "followup" if question.startswith("Resuma") else "analitica"
     return {"route": route, "concepts": ["Consciência", "Recin"], "excerpts": [] if route == "followup" else TRECHOS,
-            "sourcesUsed": ["ec_wv", "dac"]}
+            "sourcesUsed": ["ecwv", "dac"]}
 
 
 def test_bot_sessao_turno_verifica_citacoes_e_sse(tmp_path: Path, monkeypatch):
@@ -41,7 +41,7 @@ def test_bot_sessao_turno_verifica_citacoes_e_sse(tmp_path: Path, monkeypatch):
     client = TestClient(main.app)
     assert client.get("/api/options").json()["features"]["bot"] is True
 
-    created = client.post("/api/bot/sessions", json={"sources": ["ec_wv", "dac"], "style": "analitico"})
+    created = client.post("/api/bot/sessions", json={"sources": ["ecwv", "dac"], "style": "analitico"})
     assert created.status_code == 200
     session = created.json()["session"]
     assert session["mode"] == "open" and "researchIds" not in session
@@ -59,7 +59,7 @@ def test_bot_sessao_turno_verifica_citacoes_e_sse(tmp_path: Path, monkeypatch):
     assert "T99" not in msg["content"]
     assert msg["removedCitations"] == 1
     assert set(msg["citations"]) == {"T1", "T2"}
-    assert [c["indexId"] for c in body["citations"]] == ["ec_wv", "dac"]
+    assert [c["indexId"] for c in body["citations"]] == ["ecwv", "dac"]
     assert "ontology" not in msg["retrievalReport"]["channels"]
 
     with client.stream("POST", f"/api/bot/sessions/{chat_id}/messages", json={
