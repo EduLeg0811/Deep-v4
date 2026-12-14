@@ -157,3 +157,17 @@ def test_bases_da_ficha_mmr_preserves_top_and_diversifies():
     assert bases["campos"][0] == "T1"
     # Pelo menos um trecho diverso (T26..T29) deve superar paráfrases idênticas de T2..T25
     assert any(t in bases["campos"] for t in ("T26", "T27", "T28", "T29"))
+
+
+def test_bot_verify_nao_deixa_ponto_e_virgula_pendurado(monkeypatch):
+    presented = {"T1": "A recin é a reciclagem intraconsciencial."}
+    by_id = {"T1": {"id": "T1", "indexId": "ec_wv", "row": 1, "text": presented["T1"]}}
+
+    def fake_check(jobs, _presented, **_kw):
+        ok = {"claims": {"integral": 1}, "text": jobs[0][0], "citations": ["T1"]}
+        return [ok] + [{"claims": {"contradicao": 1}, "text": "", "citations": []} for _ in jobs[1:]]
+
+    monkeypatch.setattr(bot_engine.evidence, "check_texts", fake_check)
+    draft = "A recin é a reciclagem intraconsciencial [T1]. Isso pertence ao paradigma; a recin é inútil [T1]."
+    text, *_ = bot_engine._verify_bot_draft(draft, presented, by_id)
+    assert text == "A recin é a reciclagem intraconsciencial [T1]. Isso pertence ao paradigma."

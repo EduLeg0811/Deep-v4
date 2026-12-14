@@ -69,6 +69,8 @@ _ROUTE_INPUT = (
 
 
 _ANALYTICAL_CUE_RE = re.compile(r"\b(?:aprofund|exempl|compar|diferen|crit[ée]rio|t[ée]cnica|como\s+aplicar|passo\s+a\s+passo)", re.I)
+# «como + verbo no infinitivo» (como recuperar, como fazer, como desenvolver) pede meios e etapas
+_HOW_TO_RE = re.compile(r"^\s*como\s+(?:posso\s+|devo\s+|se\s+)?\w+(?:ar|er|ir|or)\b", re.I)
 
 
 def _classify_turn_fallback(question: str, *, has_history: bool) -> BotRoute:
@@ -76,7 +78,7 @@ def _classify_turn_fallback(question: str, *, has_history: bool) -> BotRoute:
     words = q.split()
     if has_history and len(words) <= 14 and _FOLLOWUP_RE.search(q):
         return "followup"
-    if _ANALYTICAL_CUE_RE.search(q):
+    if _ANALYTICAL_CUE_RE.search(q) or _HOW_TO_RE.search(q):
         return "analitica"
     if len(words) <= 10 and _SIMPLE_Q_RE.search(q):
         return "simples"
@@ -93,6 +95,8 @@ def classify_turn(question: str, *, has_history: bool, use_ai: bool = True) -> B
         return "simples"
     if not use_ai:
         return _classify_turn_fallback(q, has_history=has_history)
+    if _HOW_TO_RE.search(q) and not (has_history and _FOLLOWUP_RE.search(q)):
+        return "analitica"
 
     choices = (
         [{"value": "followup"}, {"value": "simples"}, {"value": "analitica"}]
@@ -103,7 +107,7 @@ def classify_turn(question: str, *, has_history: bool, use_ai: bool = True) -> B
         "Escolha a rota adequada para esta mensagem do usuário:\n"
         + ("- followup: pedido de acompanhamento sobre a resposta anterior (resumir, tabular, simplificar, reformular, continuar) sem precisar buscar novo tema no corpus.\n" if has_history else "")
         + "- simples: definição curta ou consulta direta sobre um único conceito.\n"
-        + "- analitica: pergunta aberta, explicação detalhada de técnica/processo, comparação, critérios ou caso prático.\n"
+        + "- analitica: pergunta aberta, «como» fazer ou alcançar algo, explicação de técnica/processo, comparação, critérios ou caso prático.\n"
         + f"Mensagem: «{q[:400]}»"
     )
     try:

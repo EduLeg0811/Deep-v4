@@ -134,6 +134,9 @@ def _verify_bot_draft(
                 continue
             status, text, refs = info
             if status == "drop":
+                # a oração removida depois de «;» não deixa a anterior pendurada
+                if kept_sents and kept_sents[-1].rstrip().endswith(";"):
+                    kept_sents[-1] = kept_sents[-1].rstrip()[:-1] + "."
                 continue
             kept_sents.append(text)
             if refs:
@@ -422,7 +425,7 @@ def _run_turn(
         user_prompt,
         model=use_model,
         effort=use_effort,
-        verbosity="medium",
+        verbosity="medium" if route == "followup" else "high",
         rag=False,
         trace=trace,
         cache="use",

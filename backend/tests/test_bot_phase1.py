@@ -108,3 +108,12 @@ def test_bot_nao_lista_a_conversa_antiga_sobre_pesquisa_anexada(tmp_path: Path, 
     client = TestClient(main.app)
     aberta = client.post("/api/bot/sessions", json={}).json()["session"]["id"]
     assert [s["id"] for s in client.get("/api/bot/sessions").json()["items"]] == [aberta]
+
+
+def test_pergunta_de_como_vai_para_a_rota_analitica():
+    from app.bot.mini_funnel import _classify_turn_fallback, classify_turn
+
+    for q in ("como recuperar cons?", "Como fazer a tenepes?", "como posso desenvolver a lucidez?"):
+        assert _classify_turn_fallback(q, has_history=False) == "analitica"
+        assert classify_turn(q, has_history=False) == "analitica"  # sem chamar a IA
+    assert _classify_turn_fallback("o que é recin?", has_history=False) == "simples"
