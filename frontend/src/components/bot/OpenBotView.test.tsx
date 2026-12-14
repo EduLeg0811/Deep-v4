@@ -11,7 +11,7 @@ describe("OpenBotView", () => {
         onBack={() => undefined}
       />,
     );
-    expect(html).toContain("BOT Ontológico");
+    expect(html).toContain("BOT Grounded");
     expect(html).toContain("via rápida");
     expect(html).toContain("Mini-Funil ao vivo");
     expect(html).not.toContain("Anexar pesquisas salvas");

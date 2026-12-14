@@ -259,7 +259,7 @@ export function Sidebar({
                       )}
                       onClick={() => onSelectBot?.(entry.id)}
                     >
-                      <span title="BOT Ontológico" className={cx("shrink-0", activeBotId === entry.id ? "text-clay" : "text-muted")}>
+                      <span title="BOT Grounded" className={cx("shrink-0", activeBotId === entry.id ? "text-clay" : "text-muted")}>
                         <MessageSquareText size={13} />
                       </span>
                       <div className="min-w-0 flex-1">

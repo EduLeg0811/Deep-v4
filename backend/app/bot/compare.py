@@ -1,7 +1,7 @@
-"""Comparação A/B (Responses API padrão) e Juiz imparcial para auditoria do BOT Ontológico.
+"""Comparação A/B (Responses API padrão) e Juiz imparcial para auditoria do BOT Grounded.
 
-Módulo estritamente analítico/benchmark: nunca alimenta cards, Base Canônica, citações `[T#]` nem Ontologia Viva.
-Permite comparar lado a lado a resposta do BOT Ontológico contra uma chamada direta à Responses API
+Módulo estritamente analítico/benchmark: nunca alimenta cards, Base Canônica nem citações `[T#]`.
+Permite comparar lado a lado a resposta do BOT Grounded contra uma chamada direta à Responses API
 (com Vector Store padrão do MainServer ou modelo puro) e pedir uma avaliação crítica sincera entre ambas.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ Quando houver consulta aos arquivos do acervo, fundamente a explicação nos con
 JUDGE_SYSTEM = """Você é um avaliador técnico e epistemológico rigoroso, totalmente imparcial, encarregado de comparar
 duas respostas para a mesma pergunta sobre Conscienciologia:
 
-- **Resposta A — BOT Ontológico:** gerada pelo pipeline proprietário (Mini-Funil v2: leitura semântica + busca híbrida
+- **Resposta A — BOT Grounded:** gerada pelo pipeline proprietário (Mini-Funil v2: leitura semântica + busca híbrida
   em escopo controlado de obras + expansão de verbete/capítulo-âncora e Mapa de Continuidade + filtro via Decisions API
   + citações [T#] verificadas). Nota importante: na interface do sistema, cada marcador [T#] da Resposta A é um link
   clicável e auditado que abre o parágrafo original exato da obra — ainda assim, citar o nome da obra/verbete na prosa
@@ -29,8 +29,8 @@ duas respostas para a mesma pergunta sobre Conscienciologia:
 - **Resposta B — BOT Padrão (Responses API):** gerada por chamada direta à Responses API (com Vector Store do MainServer
   ou conhecimento puro do modelo).
 
-SEJA COMPLETAMENTE SINCERO E CRÍTICO. Não favoreça o BOT Ontológico por padrão: se o BOT Padrão foi mais completo,
-mais didático ou encontrou informações que o BOT Ontológico perdeu, diga isso claramente.
+SEJA COMPLETAMENTE SINCERO E CRÍTICO. Não favoreça o BOT Grounded por padrão: se o BOT Padrão foi mais completo,
+mais didático ou encontrou informações que o BOT Grounded perdeu, diga isso claramente.
 
 Estruture sua avaliação em Markdown limpo exatamente nestas 5 seções curtas:
 ### 1. Veredito direto
@@ -43,15 +43,15 @@ Tabela Markdown avaliando de 0 a 10 (com 1 frase de justificativa) em:
 - Rastreabilidade e confiabilidade (evidências vs. risco de extrapolação)
 - Clareza e organização didática
 
-### 3. Onde o BOT Ontológico venceu
-Bullets objetivos do que o BOT Ontológico fez melhor.
+### 3. Onde o BOT Grounded venceu
+Bullets objetivos do que o BOT Grounded fez melhor.
 
-### 4. Onde o BOT Padrão superou (lacunas do BOT Ontológico)
-Bullets sinceros do que o BOT Padrão trouxe de melhor ou que faltou no BOT Ontológico.
+### 4. Onde o BOT Padrão superou (lacunas do BOT Grounded)
+Bullets sinceros do que o BOT Padrão trouxe de melhor ou que faltou no BOT Grounded.
 
-### 5. Sugestões práticas de melhoria para o BOT Ontológico
+### 5. Sugestões práticas de melhoria para o BOT Grounded
 3 a 5 sugestões concretas e acionáveis (ex.: leitura de consulta, expansão de continuidade, filtro Decisions, escopo de busca,
-ou redação/prompt) para o BOT Ontológico superar com folga o BOT Padrão neste tipo de pergunta."""
+ou redação/prompt) para o BOT Grounded superar com folga o BOT Padrão neste tipo de pergunta."""
 
 
 def _format_history(history: list[dict[str, str]]) -> str:
@@ -131,7 +131,7 @@ def run_judge(
     model: str | None = None,
     effort: str | None = None,
 ) -> dict[str, Any]:
-    """Avalia criticamente as duas respostas via Responses API e sugere melhorias concretas ao BOT Ontológico."""
+    """Avalia criticamente as duas respostas via Responses API e sugere melhorias concretas ao BOT Grounded."""
     q = question.strip()
     if not q or not bot_answer.strip() or not standard_answer.strip():
         raise ValueError("Informe a pergunta e as duas respostas para avaliar.")
@@ -154,7 +154,7 @@ def run_judge(
 
     user_prompt = (
         f"PERGUNTA DO USUÁRIO:\n{q}\n\n"
-        f"---\nRESPOSTA A — BOT ONTOLÓGICO ({meta_a}):\n{bot_answer.strip()}\n\n"
+        f"---\nRESPOSTA A — BOT GROUNDED ({meta_a}):\n{bot_answer.strip()}\n\n"
         f"---\nRESPOSTA B — BOT PADRÃO / RESPONSES API ({meta_b}):\n{standard_answer.strip()}"
     )
 

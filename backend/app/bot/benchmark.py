@@ -1,7 +1,7 @@
-"""LOG persistente de comparações A/B (BOT Ontológico × BOT Padrão) e rotina de testes programados.
+"""LOG persistente de comparações A/B (BOT Grounded × BOT Padrão) e rotina de testes programados.
 
 Grava cada comparação em JSONL (`data/bot_benchmark_log.jsonl`) para formar uma base auditável de melhoria
-contínua do BOT Ontológico (qualidade, profundidade, relevância, estilística e zero alucinação).
+contínua do BOT Grounded (qualidade, profundidade, relevância, estilística e zero alucinação).
 """
 from __future__ import annotations
 

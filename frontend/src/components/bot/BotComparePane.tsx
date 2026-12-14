@@ -115,7 +115,7 @@ export function BotComparePane({
         {turns.length === 0 && !busy && (
           <div className="rounded-2xl border border-dashed border-line bg-surface/40 p-5 text-center text-xs leading-relaxed text-muted">
             Envie uma pergunta no campo abaixo para comparar lado a lado o{" "}
-            <strong className="font-medium text-ink">BOT Ontológico</strong> com a{" "}
+            <strong className="font-medium text-ink">BOT Grounded</strong> com a{" "}
             <strong className="font-medium text-ink">Responses API padrão</strong>
             {canCompareLast ? ", ou clique em «Comparar última» acima." : "."}
           </div>
@@ -174,7 +174,7 @@ export function BotComparePane({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-clay">
                 <Scale size={14} />
-                <span>Avaliação crítica imparcial (BOT Ontológico × Responses API)</span>
+                <span>Avaliação crítica imparcial (BOT Grounded × Responses API)</span>
               </div>
               <button
                 type="button"

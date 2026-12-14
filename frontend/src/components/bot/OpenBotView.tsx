@@ -372,7 +372,7 @@ export function OpenBotView({
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-clay uppercase">
                   <MessageSquareText size={13} />
-                  <span>BOT Ontológico</span>
+                  <span>BOT Grounded</span>
                 </div>
                 <h1 className="truncate font-serif text-3xl font-semibold tracking-tight text-ink">
                   {session?.title && session.title !== "Conversa aberta" ? session.title : "Conversa com o Corpus"}
@@ -515,13 +515,13 @@ export function OpenBotView({
 
             {/* Fluxo aberto da conversa (coluna única ou 2 colunas simétricas no modo Comparar A/B) */}
             <div className={cx("flex min-h-0 flex-1 flex-col gap-6 overflow-hidden", compareOpen && "xl:flex-row")}>
-              <section aria-label="BOT Ontológico" className="flex min-w-0 flex-1 flex-col">
+              <section aria-label="BOT Grounded" className="flex min-w-0 flex-1 flex-col">
                 {compareOpen && (
                   <div className="mb-4 flex min-h-[46px] flex-wrap items-center justify-between gap-2 border-b border-line/80 pb-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-clay uppercase">
                         <MessageSquareText size={13} />
-                        <span>BOT Ontológico</span>
+                        <span>BOT Grounded</span>
                       </div>
                       <p className="mt-0.5 truncate text-[11.5px] text-muted">
                         <strong className="font-medium text-ink-soft">{botSettings.model}</strong> · esforço {EFFORT_LABELS[botSettings.effort] ?? botSettings.effort} ·{" "}

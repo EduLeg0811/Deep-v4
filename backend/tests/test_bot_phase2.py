@@ -229,7 +229,7 @@ def test_bot_compare_e_judge_endpoints(monkeypatch):
     # 3. Juiz imparcial compara as duas respostas
     rj = client.post("/api/bot/judge", json={
         "question": "Explique a técnica das 3 cadeiras",
-        "botAnswer": "Resposta do BOT Ontológico [T1].",
+        "botAnswer": "Resposta do BOT Grounded [T1].",
         "standardAnswer": "Resposta padrão da Responses API.",
         "botMeta": {"route": "analitica", "concepts": ["Técnica das 3 Cadeiras"]},
         "standardMeta": {"vectorStore": "CONS_LIBRARY"},

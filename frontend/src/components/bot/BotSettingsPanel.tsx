@@ -125,11 +125,11 @@ export function BotSettingsPanel({
   return (
     <div className="space-y-2.5 px-3 pb-4 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-1 [&_:focus-visible]:outline-clay">
       <div className="sticky top-0 z-10 -mx-3 flex items-center justify-between gap-2 border-b border-line/70 bg-sidebar/95 px-3 py-1.5 backdrop-blur-xs">
-        <span className="text-[11px] font-semibold tracking-wide text-clay uppercase">Ajustes · BOT Ontológico</span>
+        <span className="text-[11px] font-semibold tracking-wide text-clay uppercase">Ajustes · BOT Grounded</span>
         <button
           type="button"
           onClick={restoreBot}
-          title="Restaurar padrões do BOT Ontológico"
+          title="Restaurar padrões do BOT Grounded"
           aria-label="Restaurar padrões do BOT"
           className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
         >
@@ -226,11 +226,11 @@ export function BotSettingsPanel({
             <span className="text-[11px] text-muted">
               Modelo LLM
               <span className="ml-0.5 inline-block align-middle">
-                <InfoTip label="Sobre: Modelo LLM">Modelo de IA usado para redigir as respostas do BOT Ontológico.</InfoTip>
+                <InfoTip label="Sobre: Modelo LLM">Modelo de IA usado para redigir as respostas do BOT Grounded.</InfoTip>
               </span>
             </span>
             <select
-              aria-label="Modelo do BOT Ontológico"
+              aria-label="Modelo do BOT Grounded"
               value={models.includes(botSettings.model) ? botSettings.model : models[0]}
               onChange={(e) => patchBot({ model: e.target.value })}
               className={selectCls}
@@ -248,7 +248,7 @@ export function BotSettingsPanel({
               </span>
             </span>
             <select
-              aria-label="Esforço do BOT Ontológico"
+              aria-label="Esforço do BOT Grounded"
               value={effortsFor(botSettings.model).includes(botSettings.effort) ? botSettings.effort : effortsFor(botSettings.model)[0]}
               onChange={(e) => patchBot({ effort: e.target.value })}
               className={selectCls}
@@ -381,7 +381,7 @@ export function BotSettingsPanel({
               <span className="text-[12px] leading-tight text-ink-soft">
                 Habilitar comparação A/B
                 <span className="ml-0.5 inline-block align-middle">
-                  <InfoTip label="Sobre: Comparação A/B">Executa lado a lado o BOT Ontológico e a Responses API padrão para comparar qualidade e citações.</InfoTip>
+                  <InfoTip label="Sobre: Comparação A/B">Executa lado a lado o BOT Grounded e a Responses API padrão para comparar qualidade e citações.</InfoTip>
                 </span>
               </span>
               <button

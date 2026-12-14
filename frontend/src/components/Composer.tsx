@@ -21,8 +21,8 @@ const MODE_META: Record<EntryMode, { label: string; placeholder: string; hint: s
     hint: "Busca direta nos livros, sem redação por IA",
   },
   bot: {
-    label: "BOT Ontológico",
-    placeholder: "Pergunte ao BOT Ontológico sobre o corpus…",
+    label: "BOT Grounded",
+    placeholder: "Pergunte ao BOT Grounded sobre o corpus…",
     hint: "Conversa ao vivo com citações [T#] verificadas",
   },
 };
@@ -48,7 +48,7 @@ export function Composer({
   advanced?: boolean;
   /** Aviso "selecione os livros no menu Ajustes": some depois que o usuário mexe na seleção. */
   showSourcesHint?: boolean;
-  /** Modo unificado de entrada na tela inicial (Deep Research | Busca Corpus | BOT Ontológico). */
+  /** Modo unificado de entrada na tela inicial (Deep Research | Busca Corpus | BOT Grounded). */
   entryMode?: EntryMode;
   onEntryMode?: (mode: EntryMode) => void;
   botEnabled?: boolean;

@@ -522,8 +522,8 @@ export default function App() {
                 </Suspense>
               </ErrorBoundary>
             ) : botView && options?.features?.bot ? (
-              <ErrorBoundary label="o BOT Ontológico">
-                <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando BOT Ontológico…</p>}>
+              <ErrorBoundary label="o BOT Grounded">
+                <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">Carregando BOT Grounded…</p>}>
                   <OpenBotView
                     key="open-bot"
                     sources={botSettings.sources ?? DEFAULT_BOT_SETTINGS.sources!}
