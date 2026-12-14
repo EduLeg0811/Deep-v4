@@ -27,7 +27,7 @@ function makeResearch(overrides: Partial<Research> = {}): Research {
       lexicalStem: true,
       ordering: "explain",
       displayOrder: "source",
-      sources: ["lo", "hse"],
+      sources: ["lo-tab", "hse"],
       showcaseTotal: 10,
       thesaurusRelated: 12,
       comparisonTables: true,
@@ -100,7 +100,7 @@ describe("Progress & Drawer (Painel da pesquisa)", () => {
         onTogglePin={vi.fn()}
         onCancel={vi.fn()}
         onResume={vi.fn()}
-        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+        allSources={[{ indexId: "lo-tab", label: "Léxico de Ortopensatas" }]}
       />,
     );
     expect(html).toContain("Obras · nenhuma");

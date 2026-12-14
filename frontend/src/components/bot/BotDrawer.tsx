@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Activity, BookOpen, Loader2, Pin, PinOff, TriangleAlert, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { shortSourceLabel } from "../../lib/config";
+import { sourceNickname } from "../../lib/apelidos";
 import type { BotMessage, BotSession, BotStyle, Citation, SourceOption } from "../../lib/types";
 import { cx } from "../ui";
 
@@ -111,7 +111,7 @@ export function BotDrawer({
   const activeSources = lastAssistant?.sourcesUsed?.length ? lastAssistant.sourcesUsed : sources;
   const sourceLabels = activeSources.map((id) => {
     const found = allSources.find((s) => s.indexId === id);
-    return found ? shortSourceLabel(found.label) : id.toUpperCase();
+    return sourceNickname(id, found?.label ?? id.toUpperCase());
   });
 
   const body = (
@@ -260,7 +260,7 @@ export function BotDrawer({
                     {c.id}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[11px] text-ink-soft">
-                    <strong className="font-medium text-ink">{c.source}</strong>
+                    <strong className="font-medium text-ink" title={c.source}>{sourceNickname(c.indexId, c.source)}</strong>
                     {c.title ? ` · ${c.title}` : ""}
                   </span>
                 </button>

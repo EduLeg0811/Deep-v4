@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CanonView } from "./CanonView";
 import type { CanonBase } from "../lib/types";
 
-const item = (id: string, pinned = false) => ({ id, source: "700EXP", indexId: "700exp", title: "T", page: "9", number: "",
+const item = (id: string, pinned = false) => ({ id, source: "700EXP", indexId: "book-700-exp", title: "T", page: "9", number: "",
   text: "A recin e a recéxis.", level: 4, score: 8, via: "lexical", ...(pinned ? { pinned } : {}) });
 
 // sem DOM: só o que o primeiro desenho lê (a largura da janela e a largura guardada do painel)

@@ -18,7 +18,7 @@ vi.mock("./porteira/Tree", () => ({
 type Props = Parameters<typeof TermChoice>[0];
 
 const base = (over: Partial<Props> = {}): Props => ({
-  typed: "Recin", options: [], onPick: vi.fn(), onCancel: vi.fn(), sources: ["ec"], cache: true, ...over,
+  typed: "Recin", options: [], onPick: vi.fn(), onCancel: vi.fn(), sources: ["ecwv"], cache: true, ...over,
 });
 
 const relationPlan = { mode: "relation", conceitos: ["Paradireito", "Cosmoética"], sugestoes: [] } as unknown as QueryPlan;

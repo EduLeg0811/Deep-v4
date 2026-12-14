@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_ROLES, allRoles, DEFAULT_SETTINGS, fitToOptions, loadSettings, resetRoles } from "./settings";
 import type { Options } from "./types";
+import { defaultAllSourceIds, NO_SOURCES } from "./config";
+import { migrateSourceIds, RETIRED_NOTICE, takeSourcesNotice } from "./fontes";
 
 // localStorage de mentira (os testes rodam no Node)
 let store: Map<string, string>;
@@ -41,8 +43,7 @@ describe("ajustes guardados", () => {
 
   it("sem nada salvo: os padrões, e o formato fica na versão atual", () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
-    expect(DEFAULT_SETTINGS.sources).toEqual(["ec_wv", "lo", "dac"]);
-    expect(DEFAULT_SETTINGS.encMode).toBe("wv");
+    expect(DEFAULT_SETTINGS.sources).toEqual(["ecwv", "lo-tab", "dac"]);
     expect(DEFAULT_SETTINGS.glossaryMode).toBe("canonical");
     expect(Number(store.get("dr.settings.v"))).toBeGreaterThanOrEqual(1);
     expect([...store.keys()].filter((k) => k.startsWith("dr.migr.") || k === "dr.defaults.rev")).toEqual([]);
@@ -50,13 +51,12 @@ describe("ajustes guardados", () => {
 
   it("formato anterior: os passos da versão rodam uma vez e preservam o que não tocam", () => {
     store.set("dr.typo", JSON.stringify({ fontScale: 1.2, lineHeight: 1.7 }));
-    store.set("dr.settings", JSON.stringify({ aiCanon: 80, sources: ["ec"], lexicalPerSource: 25, compSplit: true,
+    store.set("dr.settings", JSON.stringify({ aiCanon: 80, sources: ["dac"], lexicalPerSource: 25, compSplit: true,
       graphInReport: true, viewMode: "cards" }));
     const s = loadSettings() as unknown as Record<string, unknown>;
     expect(s.aiCanon).toBe(DEFAULT_SETTINGS.aiCanon);  // passo 1: as bases voltam ao padrão
     expect(s.viewMode).toBe(DEFAULT_SETTINGS.viewMode);
-    expect(s.sources).toEqual(["ec"]);
-    expect(s.encMode).toBe("all");
+    expect(s.sources).toEqual(["dac"]);
     expect(s.lexicalPerSource).toBe(25);
     for (const k of ["compSplit", "graphInReport"]) expect(k in s).toBe(false);
     expect(JSON.parse(store.get("dr.typo")!)).toMatchObject({ fontScale: 1.2, lineHeight: 1.7 });
@@ -84,19 +84,39 @@ describe("ajustes guardados", () => {
 
   it("já migrado: o valor salvo vale e nada é regravado", () => {
     loadSettings();
-    store.set("dr.settings", JSON.stringify({ aiCanon: 120, sources: ["lo"] }));
+    store.set("dr.settings", JSON.stringify({ aiCanon: 120, sources: ["lo-tab"] }));
     const s = loadSettings();
     expect(s.aiCanon).toBe(120);
-    expect(s.sources).toEqual(["lo"]);
-    expect(saved()).toEqual({ aiCanon: 120, sources: ["lo"] });
+    expect(s.sources).toEqual(["lo-tab"]);
+    expect(saved()).toEqual({ aiCanon: 120, sources: ["lo-tab"] });
   });
 
-  it("várias Enciclopédias salvas viram uma só", () => {
-    loadSettings();
-    store.set("dr.settings", JSON.stringify({ sources: ["ec_wv", "ec_authors", "lo"], encMode: "all" }));
-    const s = loadSettings();
-    expect(s.sources).toEqual(["ec", "lo"]);
-    expect(saved().sources).toEqual(s.sources);
+  it("fontes antigas: os IDs oficiais, uma vez, na Pesquisa, na Busca Corpus e no BOT", () => {
+    store.set("dr.settings", JSON.stringify({ sources: ["ec_wv", "lo", "200teat", "proexis", "dac"], encMode: "wv" }));
+    store.set("dr.corpusSettings", JSON.stringify({ sources: ["proj", "temas", "zefiro", "mini_arlindo", "700exp"] }));
+    store.set("dr.botSettings", JSON.stringify({ sources: ["ec_wv", "lo", "hsp"], encMode: "wv", style: "analitico" }));
+    const s = loadSettings() as unknown as Record<string, unknown>;
+    expect(s.sources).toEqual(["ecwv", "lo-tab", "tea", "prox", "dac"]);
+    expect("encMode" in s).toBe(false);
+    expect(JSON.parse(store.get("dr.corpusSettings")!).sources).toEqual(["projeciologia", "tc", "zf", "mini-arlindo", "book-700-exp"]);
+    expect(JSON.parse(store.get("dr.botSettings")!)).toEqual({ sources: ["ecwv", "lo-tab", "hsp"], style: "analitico" });
+    expect(takeSourcesNotice()).toBeNull();
+    // a migração não roda de novo: um ID antigo gravado depois fica como está (o servidor o recusa)
+    store.set("dr.settings", JSON.stringify({ sources: ["lo"] }));
+    expect(loadSettings().sources).toEqual(["lo"]);
+  });
+
+  it("Enciclopédia retirada: sai da seleção, com aviso uma vez; sem outra fonte, a seleção fica vazia", () => {
+    store.set("dr.settings", JSON.stringify({ sources: ["ec", "dac"] }));
+    store.set("dr.botSettings", JSON.stringify({ sources: ["ec_authors"] }));
+    expect(loadSettings().sources).toEqual(["dac"]);
+    expect(JSON.parse(store.get("dr.botSettings")!).sources).toEqual([NO_SOURCES]);
+    expect(takeSourcesNotice()).toBe(RETIRED_NOTICE);
+    expect(takeSourcesNotice()).toBeNull();
+  });
+
+  it("migrateSourceIds: troca, tira repetidos e separa as retiradas", () => {
+    expect(migrateSourceIds(["lo", "lo-tab", "lo-intro", "ec", "tnp"])).toEqual({ ids: ["lo-tab", "lo-intro", "tnp"], retired: ["ec"] });
   });
 
   it("ajustes retirados do menu voltam ao padrão", () => {
@@ -179,5 +199,12 @@ describe("modelos e esforços", () => {
     expect(loadSettings().aiCanonCut).toBe(2);
     store.set("dr.settings", JSON.stringify({ aiCanonCut: 4 }));
     expect(loadSettings().aiCanonCut).toBe(4);
+  });
+});
+
+describe("botão Todas das fontes", () => {
+  it("marca a introdução do Léxico e deixa o Zéfiro e as primeiras edições de fora", () => {
+    const fontes = ["lo-tab", "lo-intro", "zf", "proj1986", "ecwv"].map((indexId) => ({ indexId, label: indexId }));
+    expect(defaultAllSourceIds(fontes)).toEqual(["lo-tab", "lo-intro", "ecwv"]);
   });
 });

@@ -120,7 +120,9 @@ export interface ClusterBuildJob {
 export interface ClusterStatus {
   config: ClusterConfig;
   updatedAt: string | null;
-  meta: { sources?: Record<string, ClusterSourceSummary> };
+  meta: { sources?: Record<string, ClusterSourceSummary>; corpus?: string };
+  /** O mapa é da revisão do corpus servida agora; senão fica fora da pesquisa até ser reconstruído. */
+  currentCorpus?: boolean;
   sequentialSources: string[];
   atomicSources: string[];
   job: ClusterBuildJob;
@@ -269,8 +271,6 @@ export interface HistoryItem {
   docx?: string | null;
 }
 
-/** Card Fontes, seção «Autores»: a Enciclopédia de Waldo Vieira, a dos demais autores ou a completa. */
-export type EncMode = "wv" | "authors" | "all";
 /** Abas extras (Verbetes e Pensatas): escolhidos na Base canônica ou por busca vetorial semântica própria. */
 export type ShowcaseMode = "canon" | "independent";
 export type ResearchMode = "deep" | "corpus";
@@ -353,7 +353,6 @@ export interface Settings {
   /** Busca Corpus: como exibir achados das variantes da raiz + sinônimos (unificados na Léxica ou separados em Léxica expandida). */
   corpusExpandView?: CorpusExpandView;
   /** Card Fontes, seção «Autores»: qual Enciclopédia o menu mostra (Waldo Vieira, demais autores ou a completa). */
-  encMode?: EncMode;
   /** Só no envio: a leitura da consulta confirmada na porteira. */
   queryPlan?: QueryPlan;
   /** Só nos relatórios antigos (a porteira em Auto saiu na 1.5.038). */

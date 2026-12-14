@@ -35,7 +35,7 @@ describe("ConceptsConfirm (Porteira multiconceito)", () => {
     const html = renderToStaticMarkup(
       <ConceptBlock
         term="curso intermissivo"
-        sources={["ec", "hsr"]}
+        sources={["ecwv", "hsr"]}
         cache
         initialField={SAMPLE_FIELD}
         onAnswer={vi.fn()}
@@ -55,7 +55,7 @@ describe("ConceptsConfirm (Porteira multiconceito)", () => {
     const html = renderToStaticMarkup(
       <ConceptBlock
         term="curso intermissivo"
-        sources={["ec", "hsr"]}
+        sources={["ecwv", "hsr"]}
         cache
         initialField={SAMPLE_FIELD}
         defaultOpen

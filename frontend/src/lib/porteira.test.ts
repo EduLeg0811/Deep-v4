@@ -39,7 +39,7 @@ describe("porteiraReducer", () => {
     s = porteiraReducer(s, { type: "CLOSE_CHOICE" });
     s = porteiraReducer(s, {
       type: "OPEN_FIELD",
-      field: { seq: 1, term: "proéxis", sources: ["lo"], args: [undefined, undefined] },
+      field: { seq: 1, term: "proéxis", sources: ["lo-tab"], args: [undefined, undefined] },
     });
     expect(porteiraPhase(s)).toBe("field");
 

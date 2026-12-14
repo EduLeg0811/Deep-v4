@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { BookOpen, CheckCircle2, Filter, Layers, Link2, Sparkles, Search, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
+import { sourceNickname } from "../../lib/apelidos";
 import type { BotMessage, Citation } from "../../lib/types";
 import { sourceTone, toneVars, type Tone } from "../../lib/tones";
 import { cx } from "../ui";
@@ -77,6 +78,7 @@ export function BotAnswerReport({
         cited: citedSet.has(c.id),
         expanded: false,
         snippet: (c.text || "").slice(0, 200),
+        ...(c.complemento ? { complemento: c.complemento } : {}),
       }));
   }, [message.citations, message.retrievedIds, citations]);
 
@@ -300,8 +302,9 @@ export function BotAnswerReport({
                       </span>
                     )}
                     <span className="min-w-0 flex-1 truncate text-[11px] text-ink">
-                      <strong className="font-medium">{it.source}</strong>
+                      <strong className="font-medium" title={it.source}>{sourceNickname(it.indexId, it.source)}</strong>
                       {it.title ? <span className="text-muted"> · {it.title}</span> : null}
+                      {it.complemento ? <span className="text-muted"> · completado pela {it.complemento}</span> : null}
                     </span>
                     {score10 && (
                       <span

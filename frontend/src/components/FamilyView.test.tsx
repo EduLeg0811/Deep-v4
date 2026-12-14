@@ -24,7 +24,7 @@ function mockFamily(): FamilyResult {
     headTerm: "Recin",
     root: "recin",
     rootDisplay: "recin",
-    scope: ["lo"],
+    scope: ["lo-tab"],
     members: [
       { form: "recin", term: "Recin", docs: 50, corpus: 50, kind: "base", prefixes: [], suffix: "", head: true, entry: true },
       { form: "autorecin", term: "Autorecin", docs: 12, corpus: 12, kind: "prefixo", prefixes: ["auto"], suffix: "", head: false, entry: false },
@@ -43,7 +43,7 @@ describe("FamilyView", () => {
         term="recin"
         family={{ data: mockFamily() }}
         modules={{}}
-        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+        allSources={[{ indexId: "lo-tab", label: "Léxico de Ortopensatas" }]}
       />,
     );
     expect(html.match(/Mapa da família/g)?.length).toBeGreaterThanOrEqual(1);
@@ -64,7 +64,7 @@ describe("FamilyView", () => {
         term="recin"
         family={{ data: mockFamily() }}
         modules={{}}
-        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+        allSources={[{ indexId: "lo-tab", label: "Léxico de Ortopensatas" }]}
       />,
     );
     expect(withoutCog).not.toContain("cognato, fora do corpus");
@@ -79,7 +79,7 @@ describe("FamilyView", () => {
         term="recin"
         family={{ data: mockFamily() }}
         modules={{ cognatos: { content: "**01.** **Reciclar:** tornar cíclico" } }}
-        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+        allSources={[{ indexId: "lo-tab", label: "Léxico de Ortopensatas" }]}
       />,
     );
     expect(withCog).not.toContain("cognato, fora do corpus");
@@ -117,7 +117,7 @@ describe("FamilyView", () => {
             content: "**Formação:** Derivação\n\n**Decomposição dos Elementos Formadores:**\n- **auto-**: si mesmo\n- **organiz-**: estruturar\n- **-ação**: ato ou efeito\n\n**Síntese Etimológica e Evolução:**\nEvolução.",
           },
         }}
-        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+        allSources={[{ indexId: "lo-tab", label: "Léxico de Ortopensatas" }]}
       />,
     );
     expect(html).toContain("família de «organização»");
@@ -146,7 +146,7 @@ describe("FamilyView", () => {
         term="auto-organização"
         family={{ data: fam }}
         modules={{}}
-        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+        allSources={[{ indexId: "lo-tab", label: "Léxico de Ortopensatas" }]}
       />,
     );
     expect(html).toContain(">auto-</span>");
@@ -161,7 +161,7 @@ describe("FamilyView", () => {
         term="recin"
         family={{ data: mockFamily() }}
         modules={{}}
-        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+        allSources={[{ indexId: "lo-tab", label: "Léxico de Ortopensatas" }]}
       />,
     );
     expect(radialHtml).toContain(">100%</span>");
@@ -172,7 +172,7 @@ describe("FamilyView", () => {
         term="recin"
         family={{ data: mockFamily() }}
         modules={{}}
-        allSources={[{ indexId: "lo", label: "Léxico de Ortopensatas" }]}
+        allSources={[{ indexId: "lo-tab", label: "Léxico de Ortopensatas" }]}
         initialMode="horizontal"
       />,
     );

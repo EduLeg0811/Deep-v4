@@ -9,7 +9,10 @@ async function json<T>(res: Response): Promise<T> {
     let msg = `Erro ${res.status}`;
     try {
       const data = await res.json();
-      msg = typeof data?.detail === "string" ? data.detail : JSON.stringify(data?.detail ?? data);
+      // a seleção de fontes recusada (vazia, fora do catálogo, Enciclopédia retirada) vem com a mensagem pronta
+      msg = typeof data?.detail === "string" ? data.detail
+        : typeof data?.detail?.mensagem === "string" ? data.detail.mensagem
+          : JSON.stringify(data?.detail ?? data);
     } catch {
       /* corpo não-JSON */
     }
@@ -96,8 +99,12 @@ export const api = {
       signal: AbortSignal.timeout(120_000), // dois modelos com file search, no pior caso
     }).then((r) => json<{ term: string; options: CorpusMatchOption[]; models: string[] }>(r)),
   /** Painel de citações: o parágrafo citado e até 5 vizinhos de cada lado (mais eventuais `extra` unidos), na ordem da obra. */
-  corpusContext: (source: string, row: string | number, extra?: number[]) => {
-    const q = extra?.length ? `&extra=${encodeURIComponent(extra.join(","))}` : "";
+  /** O entorno de um parágrafo; com `revision` e `recordId` (da citação), o servidor confere que o parágrafo ainda é
+   *  o citado (a posição só vale na mesma revisão do corpus). */
+  corpusContext: (source: string, row: string | number, extra?: number[], check?: { revision?: string | null; recordId?: string }) => {
+    const q = (extra?.length ? `&extra=${encodeURIComponent(extra.join(","))}` : "")
+      + (check?.revision ? `&revision=${encodeURIComponent(check.revision)}` : "")
+      + (check?.recordId ? `&recordId=${encodeURIComponent(check.recordId)}` : "");
     return fetch(`/api/corpus-context?source=${encodeURIComponent(source)}&row=${encodeURIComponent(String(row))}&n=5${q}`)
       .then((r) => json<CorpusContext>(r));
   },

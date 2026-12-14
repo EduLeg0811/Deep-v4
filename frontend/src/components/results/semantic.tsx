@@ -9,7 +9,7 @@ export function semCitations(items: SemanticItem[]): Map<string, Citation> {
   return new Map(items.map((it, i): [string, Citation] => {
     const meta = (k: string) => it.meta.find((m) => m.key === k)?.value;
     const num = meta("number");
-    const ec = it.indexId === "ec" || it.indexId.startsWith("ec_");
+    const ec = it.indexId === "ecwv" || it.indexId === "ec" || it.indexId.startsWith("ec_");
     return [semKey(i), {
       id: semKey(i), source: it.source, indexId: it.indexId, row: ec ? null : num ?? null, title: it.title.replace(/\*+/g, ""),
       page: meta("pagina"), number: num, text: it.text,

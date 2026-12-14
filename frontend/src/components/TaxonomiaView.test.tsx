@@ -5,9 +5,9 @@ import type { CanonBase, Citation, TaxonomiaResult } from "../lib/types";
 import { TaxonomiaView, taxonomiaCount, taxonomiaSubTabs } from "./TaxonomiaView";
 
 const CITATIONS: Citation[] = [
-  { id: "T1", source: "Enciclopédia da Conscienciologia — Waldo Vieira", indexId: "ec_wv", title: "Verbete A", page: "10", text: "**Planejamento.** Texto original do trecho T1 sobre mecanismos." },
+  { id: "T1", source: "Enciclopédia — Seleta", indexId: "ecwv", title: "Verbete A", page: "10", text: "**Planejamento.** Texto original do trecho T1 sobre mecanismos." },
   { id: "T2", source: "Dicionário de Argumentos da Conscienciologia", indexId: "dac", title: "Verbete B", page: "22", text: "Texto original do trecho T2 sobre execução." },
-  { id: "T3", source: "Léxico de Ortopensatas", indexId: "lo", title: "Pensata C", page: "45", text: "Texto original do trecho T3 singular." },
+  { id: "T3", source: "Léxico de Ortopensatas", indexId: "lo-tab", title: "Pensata C", page: "45", text: "Texto original do trecho T3 singular." },
 ];
 
 const CANON: CanonBase = {
@@ -15,7 +15,7 @@ const CANON: CanonBase = {
   max: 3,
   numbered: true,
   stats: { candidates: 3, rated: 3, belowMin: 0, duplicates: 0, canon: 3, pinned: 0 },
-  items: CITATIONS.map((c) => ({ ...c, indexId: c.indexId ?? "ec", page: c.page ?? "", number: c.number ?? "", score: 8.5, level: 5 })),
+  items: CITATIONS.map((c) => ({ ...c, indexId: c.indexId ?? "ecwv", page: c.page ?? "", number: c.number ?? "", score: 8.5, level: 5 })),
 };
 
 const SAMPLE: TaxonomiaResult = {
@@ -89,7 +89,7 @@ describe("TaxonomiaView", () => {
     expect(html).toContain("O planejamento antecede a ressoma e orienta o curso existencial.");
     expect(html).toContain(">Execução contínua.</strong>");
     expect(html).toContain("A prática diária consolida a programação no intrafísico.");
-    expect(html).toContain("EC-WV");
+    expect(html).toContain(">EC-WV<");
     expect(html).toContain("DAC");
   });
 
@@ -103,6 +103,6 @@ describe("TaxonomiaView", () => {
     expect(html).toContain("Aportes Singulares");
     expect(html).toContain(">Ângulo Paragenético.</strong>");
     expect(html).toContain("Traz uma relação única com a paragenética.");
-    expect(html).toContain(">LO<");
+    expect(html).toContain(">LO-tab<");
   });
 });

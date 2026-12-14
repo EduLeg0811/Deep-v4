@@ -1,9 +1,10 @@
-import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, LayoutGrid, Library, Minus, Plus, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, LayoutGrid, Library, Minus, Plus, RotateCcw, Search, SlidersHorizontal, Tags } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
-import type { EncMode, GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
+import type { GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
 import { toneVars, type Tone } from "../lib/tones";
-import { defaultAllSourceIds, ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../lib/config";
+import { sourceNickname, useFullSourceNames } from "../lib/apelidos";
+import { defaultAllSourceIds, menuSources, NO_SOURCES } from "../lib/config";
 import { AI_ROLES, allRoles, effortsFor, fitToOptions, resetRoles } from "../lib/settings";
 import { VIEW_MODES } from "../lib/viewMode";
 import { ALL_TABS, BLOCO_CARDS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type ChoiceTab } from "../lib/tabs";
@@ -14,7 +15,7 @@ export type SettingsGroupId = "sources" | "query" | "produce" | "advanced";
 type GroupId = SettingsGroupId;
 
 const GROUP_KEYS: Record<GroupId, [keyof Settings, string][]> = {
-  sources: [["sources", "obras"], ["encMode", "Enciclopédia"]],
+  sources: [["sources", "obras"]],
   query: [
     ["porteiraMode", "porteira"], ["termScope", "o que estudar"], ["corpusExpandView", "variantes e sinônimos"],
     ["searchType", "tipo de busca"], ["lexicalPerSource", "trechos por obra"], ["lexicalMatch", "correspondência"],
@@ -358,10 +359,8 @@ export function SettingsPanel({
   const allSources = options?.sources ?? [];
   const noneSelected = settings.sources.includes(NO_SOURCES);
   const selected = noneSelected ? [] : settings.sources.length ? settings.sources : allSources.map((s) => s.indexId);
-  const enc = settings.encMode ?? "all";
-  const hidden = hiddenEnc(enc);
   const toggleSource = (id: string) => {
-    const base = selected.filter((x) => !hidden.includes(x));
+    const base = selected;
     const next = base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
     set("sources", next.length === 0 ? [NO_SOURCES] : next.length === allSources.length ? [] : next);
   };
@@ -370,13 +369,10 @@ export function SettingsPanel({
     const ids = defaultAllSourceIds(visibleSources);
     set("sources", ids.length ? ids : [NO_SOURCES]);
   };
-  const setEnc = (mode: EncMode) => {
-    const encIds = Object.values(ENC_INDEX);
-    const rest = selected.filter((x) => !encIds.includes(x));
-    const next = selected.some((x) => encIds.includes(x)) ? [...rest, ENC_INDEX[mode]] : rest;
-    setSettings({ ...settings, encMode: mode, sources: next.length ? next : [NO_SOURCES] });
-  };
-  const visibleSources = menuSources(allSources, true, enc);
+  const visibleSources = menuSources(allSources, true);
+  const [fullNames, setFullNames] = useFullSourceNames();
+  const shownName = (s: { indexId: string; label: string }) => (fullNames ? s.label : sourceNickname(s.indexId, s.label));
+  const shownSources = [...visibleSources].sort((a, b) => shownName(a).localeCompare(shownName(b), "pt", { sensitivity: "base" }));
   const visibleSelected = visibleSources.filter((s) => selected.includes(s.indexId)).length;
 
   const efforts = (model: string) => effortsFor(options, model).map((e) => ({ value: e, label: EFFORT_LABELS[e] ?? e }));
@@ -448,17 +444,17 @@ export function SettingsPanel({
       {/* 1. Fontes */}
       <Group tone="fontes" icon={<Library size={11} />} title={`Fontes · ${visibleSelected}/${visibleSources.length || "–"} obras`} {...gp("sources")}>
         <div className="flex flex-wrap gap-1">
-          {visibleSources.map((s) => {
+          {shownSources.map((s) => {
             const on = selected.includes(s.indexId);
             return (
               <button key={s.indexId} type="button" aria-pressed={on} onClick={() => toggleSource(s.indexId)}
-                title={`${s.label} · ${s.records} registros`}
+                title={`${fullNames ? sourceNickname(s.indexId, s.label) : s.label} · ${s.records} trechos`}
                 className={cx(
                   "inline-flex min-h-6 max-w-full items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[11px] transition-colors",
                   on ? "border-line-strong bg-sidebar font-medium text-ink" : "border-line text-muted hover:border-line-strong hover:text-ink",
                 )}>
                 {on && <Check size={10} className="shrink-0 text-ink-soft" aria-hidden />}
-                <span className="truncate">{shortSourceLabel(s.label)}</span>
+                <span className="truncate">{shownName(s)}</span>
               </button>
             );
           })}
@@ -471,9 +467,13 @@ export function SettingsPanel({
         <div className="flex gap-3 text-[11px] text-muted">
           <button type="button" disabled={!visibleSources.length} className="min-h-6 hover:text-ink hover:underline disabled:opacity-50" onClick={selectAllSources}>Todas</button>
           <button type="button" className="min-h-6 hover:text-ink hover:underline" onClick={() => set("sources", [NO_SOURCES])}>Nenhuma</button>
+          <button type="button" onClick={() => setFullNames(!fullNames)} aria-pressed={fullNames}
+            aria-label={fullNames ? "Mostrar os apelidos das obras" : "Mostrar os nomes completos das obras"}
+            title={fullNames ? "Mostrar os apelidos" : "Mostrar os nomes completos"}
+            className="ml-auto grid size-6 place-items-center rounded-md text-muted/70 transition-colors hover:bg-line/60 hover:text-ink">
+            <Tags size={12} aria-hidden />
+          </button>
         </div>
-        <SubHead title="Enciclopédia" info="WV: só Waldo Vieira · Autores: demais autores · Todos: completa." />
-        <Segmented full compact value={enc} onChange={setEnc} options={[{ value: "wv", label: "WV" }, { value: "authors", label: "Autores" }, { value: "all", label: "Todos" }]} />
       </Group>
 
       {/* 2. Consulta e Busca */}

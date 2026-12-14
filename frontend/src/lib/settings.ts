@@ -1,6 +1,6 @@
 /** Ajustes da pesquisa e preferências guardados no navegador: padrões, migrações únicas e estado persistido. */
 import { useEffect, useState } from "react";
-import { ENC_INDEX, oneEncyclopedia } from "./config";
+import { migrateSourcePrefs } from "./fontes";
 import { ALL_TABS, DEFAULT_TABS, OLD_TAB_IDS, type ChoiceTab } from "./tabs";
 import type { BotSettings, Options, Settings } from "./types";
 import { MODELO_RACIOCINIO, MODELO_RAPIDO, MODELO_WEB } from "./modelos.gerado";
@@ -10,8 +10,7 @@ export const DEFAULT_BOT_SETTINGS: BotSettings = {
   style: "analitico",
   model: MODELO_RACIOCINIO,
   effort: "medium",
-  sources: ["ec_wv", "lo", "dac", "proj", "700exp", "200teat", "hsp", "hsr", "tnp", "proexis", "dupla", "temas", "ccg"],
-  encMode: "wv",
+  sources: ["ecwv", "lo-tab", "dac", "projeciologia", "book-700-exp", "tea", "hsp", "hsr", "tnp", "prox", "dupla", "tc", "ccg"],
   lexLimit: 80,
   semLimit: 80,
   candidateBudget: 120,
@@ -40,8 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ordering: "explain",
   displayOrder: "source",
   lexicalQuery: "",
-  sources: ["ec_wv", "lo", "dac"],
-  encMode: "wv",
+  sources: ["ecwv", "lo-tab", "dac"],
   tabs: [...DEFAULT_TABS],
   cardsBlocos: ["nenhum"],
   interdisciplinar: false,
@@ -209,18 +207,10 @@ function normalizeStored(stored: Partial<Settings>): boolean {
 
 export function loadSettings(): Settings {
   try {
+    migrateSourcePrefs();  // os IDs do catálogo oficial, uma vez (Pesquisa, Busca Corpus e BOT)
     const raw = localStorage.getItem("dr.settings");
     const stored = raw ? JSON.parse(raw) : {};
     let migrated = migrateStored(stored);
-    if (Array.isArray(stored.sources)) {  // uma Enciclopédia só (as três juntas repetiam os parágrafos)
-      if (!stored.encMode) {
-        stored.encMode = (Object.keys(ENC_INDEX) as (keyof typeof ENC_INDEX)[]).find((mode) => stored.sources!.includes(ENC_INDEX[mode]));
-        migrated ||= !!stored.encMode;
-      }
-      const one = oneEncyclopedia(stored.sources, stored.encMode);
-      migrated ||= one.length !== stored.sources.length;
-      stored.sources = one;
-    }
     const settings: Settings = { ...DEFAULT_SETTINGS, ...stored, researchMode: "deep", lexicalQuery: "" };
     // Alinhamento com os pisos validados pela API (EXPLAIN_POOL = 30, MENTION_FLOOR = 1.5, familyMax 1..40)
     if (settings.aiPool < 30) { settings.aiPool = 50; migrated = true; }

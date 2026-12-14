@@ -281,6 +281,7 @@ function EntryDetail({ it }: { it: SuggestedEntry }) {
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
           {it.author && <span>{it.author}</span>}
           {it.date && <span>{it.date}</span>}
+          {it.complemento && <span title="Seções completadas por outra base, fora do corpus pesquisado">Complemento: {it.complemento}</span>}
           <Relevance score={it.score} />
           <Origin by={it.by} />
         </div>

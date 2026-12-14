@@ -11,8 +11,9 @@ const N_KEY = "dr.citeContext1"; // chave nova: o padrão passou a 1 e vale tamb
 const N_MAX = 5; // o backend traz 5 de cada lado; o controle só recorta
 const N_DEFAULT = 1;
 
-// entorno já buscado (obra|parágrafo): reabrir um trecho ou trocar o N não volta ao servidor
-const cache = new Map<string, Promise<CorpusContext>>();
+// entorno sendo buscado: dois pedidos iguais ao mesmo tempo viram um. Pronta a resposta, sai daqui: cada abertura
+// volta ao backend, que confere a revisão do corpus (trocar o N não busca de novo: o painel recorta o que já tem)
+const pending = new Map<string, Promise<CorpusContext>>();
 
 function loadN(): number {
   try {
@@ -24,15 +25,16 @@ function loadN(): number {
   }
 }
 
-function fetchContext(c: Citation): Promise<CorpusContext> {
+export function fetchContext(c: Citation): Promise<CorpusContext> {
   if (!c.indexId || c.row == null || c.row === "") return Promise.resolve({ available: false, reason: "sem posição no corpus" });
   const extra = (c.contextRows ?? []).filter((x) => String(x) !== String(c.row));
-  const key = `${c.indexId}|${c.row}|${extra.join(",")}`;
-  let p = cache.get(key);
+  const key = `${c.indexId}|${c.row}|${extra.join(",")}|${c.corpusRevision ?? ""}|${c.recordId ?? ""}`;
+  let p = pending.get(key);
   if (!p) {
-    p = api.corpusContext(c.indexId, c.row, extra);
-    p.catch(() => cache.delete(key));
-    cache.set(key, p);
+    p = api.corpusContext(c.indexId, c.row, extra, { revision: c.corpusRevision, recordId: c.recordId });
+    const done = () => { pending.delete(key); };
+    p.then(done, done);
+    pending.set(key, p);
   }
   return p;
 }
@@ -216,6 +218,8 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
               <div className="mb-0.5 font-serif text-[15px] font-semibold leading-snug text-ink">{c.source}</div>
               {c.title && <div>{c.title}</div>}
               {loc && <div>{loc}</div>}
+              {c.complemento && <div title="Seções lidas em outra base; a posição e o entorno são os do trecho na obra">
+                Texto completado pela {c.complemento}</div>}
             </div>
           </div>
 

@@ -1,9 +1,10 @@
-import { Check, ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, RotateCcw, SlidersHorizontal, Tags } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../lib/api";
-import { defaultAllSourceIds, ENC_INDEX, hiddenEnc, menuSources, NO_SOURCES, shortSourceLabel } from "../../lib/config";
+import { sourceNickname, useFullSourceNames } from "../../lib/apelidos";
+import { defaultAllSourceIds, menuSources, NO_SOURCES } from "../../lib/config";
 import { toneVars, type Tone } from "../../lib/tones";
-import type { BotSettings, BotStyle, EncMode, Options, Settings } from "../../lib/types";
+import type { BotSettings, BotStyle, Options, Settings } from "../../lib/types";
 import { cx, InfoTip, Segmented } from "../ui";
 import { DEFAULT_BOT_SETTINGS } from "../../lib/settings";
 import { BotBenchmarkModal } from "./BotBenchmarkModal";
@@ -56,9 +57,11 @@ export function BotSettingsPanel({
   }, [benchOpen]);
 
   const allSources = options?.sources ?? [];
-  const enc: EncMode = botSettings.encMode ?? "wv";
   const botSources = botSettings.sources ?? DEFAULT_BOT_SETTINGS.sources!;
-  const visibleSources = menuSources(allSources, true, enc);
+  const visibleSources = menuSources(allSources, true);
+  const [fullNames, setFullNames] = useFullSourceNames();
+  const shownName = (s: { indexId: string; label: string }) => (fullNames ? s.label : sourceNickname(s.indexId, s.label));
+  const shownSources = [...visibleSources].sort((a, b) => shownName(a).localeCompare(shownName(b), "pt", { sensitivity: "base" }));
   const selected = botSources.includes(NO_SOURCES)
     ? []
     : botSources.length
@@ -83,16 +86,6 @@ export function BotSettingsPanel({
     const ids = defaultAllSourceIds(visibleSources);
     patchBot({ sources: ids.length ? ids : [NO_SOURCES] });
   };
-  const setEnc = (mode: EncMode) => {
-    const nextVisible = menuSources(allSources, true, mode);
-    const hide = new Set(hiddenEnc(mode));
-    const currentEncOn = selected.some((id) => id === ENC_INDEX.wv || id === ENC_INDEX.authors || id === ENC_INDEX.all);
-    const base = selected.filter((id) => !hide.has(id) && id !== ENC_INDEX.wv && id !== ENC_INDEX.authors && id !== ENC_INDEX.all);
-    const encId = ENC_INDEX[mode];
-    const next = currentEncOn && nextVisible.some((s) => s.indexId === encId) ? [...base, encId] : base;
-    patchBot({ encMode: mode, sources: next.length ? next : [NO_SOURCES] });
-  };
-
   const restoreBot = () => {
     const preferred = models.includes(MODELO_RACIOCINIO) ? MODELO_RACIOCINIO : (models[0] || DEFAULT_BOT_SETTINGS.model);
     const effs = effortsFor(preferred);
@@ -140,7 +133,7 @@ export function BotSettingsPanel({
       {/* 1. Fontes próprias do BOT (independentes da Busca Corpus e Deep Research) */}
       <Card tone="fontes" icon={<Library size={11} />} title={`Fontes do BOT · ${visibleSelected}/${visibleSources.length || "–"}`}>
         <div className="flex flex-wrap gap-1">
-          {visibleSources.map((s) => {
+          {shownSources.map((s) => {
             const on = selected.includes(s.indexId);
             return (
               <button
@@ -148,7 +141,7 @@ export function BotSettingsPanel({
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggleSource(s.indexId)}
-                title={`${s.label} · ${s.records} registros`}
+                title={`${fullNames ? sourceNickname(s.indexId, s.label) : s.label} · ${s.records} trechos`}
                 className={cx(
                   "inline-flex min-h-6 max-w-full items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[11px] transition-colors",
                   on
@@ -157,7 +150,7 @@ export function BotSettingsPanel({
                 )}
               >
                 {on && <Check size={10} className="shrink-0 text-ink-soft" aria-hidden />}
-                <span className="truncate">{shortSourceLabel(s.label)}</span>
+                <span className="truncate">{shownName(s)}</span>
               </button>
             );
           })}
@@ -174,25 +167,12 @@ export function BotSettingsPanel({
           <button type="button" className="min-h-6 hover:text-ink hover:underline" onClick={() => patchBot({ sources: [NO_SOURCES] })}>
             Nenhuma
           </button>
-        </div>
-        <div className="space-y-1 pt-0.5">
-          <div className="text-[10px] font-semibold tracking-wide text-[var(--tone)] uppercase">
-            Enciclopédia
-            <span className="ml-0.5 inline-block align-middle normal-case">
-              <InfoTip label="Sobre: Enciclopédia">WV: só Waldo Vieira · Autores: demais autores · Todos: completa.</InfoTip>
-            </span>
-          </div>
-          <Segmented<EncMode>
-            full
-            compact
-            value={enc}
-            onChange={setEnc}
-            options={[
-              { value: "wv", label: "WV" },
-              { value: "authors", label: "Autores" },
-              { value: "all", label: "Todos" },
-            ]}
-          />
+          <button type="button" onClick={() => setFullNames(!fullNames)} aria-pressed={fullNames}
+            aria-label={fullNames ? "Mostrar os apelidos das obras" : "Mostrar os nomes completos das obras"}
+            title={fullNames ? "Mostrar os apelidos" : "Mostrar os nomes completos"}
+            className="ml-auto grid size-6 place-items-center rounded-md text-muted/70 transition-colors hover:bg-line/60 hover:text-ink">
+            <Tags size={12} aria-hidden />
+          </button>
         </div>
       </Card>
 

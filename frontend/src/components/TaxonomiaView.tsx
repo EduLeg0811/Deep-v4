@@ -1,7 +1,7 @@
 import { ArrowRight, FolderTree, Layers, Sparkles } from "lucide-react";
 import { useMemo } from "react";
 import { CiteChip, citeNum, CiteText, splitCites, useCitationsMap } from "../lib/citations";
-import { sourceAbbr } from "../lib/config";
+import { sourceNickname } from "../lib/apelidos";
 import { InlineCorpus } from "../lib/text";
 import { sourceTone, toneVars, type Tone } from "../lib/tones";
 import type {
@@ -104,7 +104,7 @@ function resolveSourcesForItem(
     const key = (p.indexId || p.source || "").toLowerCase();
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    const abbr = p.indexId ? sourceAbbr(p.indexId, p.source) : p.source;
+    const abbr = p.indexId ? sourceNickname(p.indexId, p.source) : p.source;
     const idx = p.indexId && sourceIndex?.has(p.indexId)
       ? sourceIndex.get(p.indexId)!
       : stableSourceIdx(key);

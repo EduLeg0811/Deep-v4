@@ -1,4 +1,4 @@
-import type { Citation, EncMode } from "../types";
+import type { Citation } from "../types";
 
 export type BotStyle = "analitico" | "enciclopedico" | "autopesquisa";
 
@@ -7,7 +7,6 @@ export interface BotSettings {
   model: string;
   effort: string;
   sources?: string[];
-  encMode?: EncMode;
   lexLimit?: number;
   semLimit?: number;
   candidateBudget?: number;
@@ -67,6 +66,8 @@ interface BotRetrievalItem {
   cited: boolean;
   expanded: boolean;
   snippet: string;
+  /** A outra base que completou o texto do trecho (na Seleta, a Verbetoteca). */
+  complemento?: string;
 }
 
 export interface BotRetrievalReport {

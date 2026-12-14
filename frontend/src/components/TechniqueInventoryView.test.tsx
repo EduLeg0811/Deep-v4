@@ -64,11 +64,11 @@ describe("Inventário no Caderno", () => {
       estado: (i === 0 ? "indisponivel" : i === 1 ? "incerta" : "conferida") as "conferida" | "incerta" | "indisponivel",
     }));
     const inv: TechniqueInventory = {
-      term: "Consciência", acepcao: "a lucidez", sources: ["ec"], state: "concluido", tecVersion: "tec/2",
+      term: "Consciência", acepcao: "a lucidez", sources: ["ecwv"], state: "concluido", tecVersion: "tec/2",
       limit: "", examined: 5, pending: 0, batchCount: 1, batches: [{ number: 1 }], attempts: [{ state: "concluido" }],
       itens: [{
         id: "t1", nome: "Técnica da Vigília", vinculo: "mantém lucidez", procedimento: "",
-        evidencias: [{ citation: "T1", excerto: "Excerto", source: "EC", indexId: "ec", row: 10, tec: many }],
+        evidencias: [{ citation: "T1", excerto: "Excerto", source: "EC", indexId: "ecwv", row: 10, tec: many }],
       }],
     };
     const html = renderToStaticMarkup(

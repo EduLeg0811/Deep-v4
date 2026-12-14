@@ -6,7 +6,7 @@ describe("OpenBotView", () => {
   it("renderiza cabeçalho, estilos e sugestões, sem anexar pesquisas", () => {
     const html = renderToStaticMarkup(
       <OpenBotView
-        sources={["ec_wv", "dac"]}
+        sources={["ecwv", "dac"]}
         onDeepResearch={() => undefined}
         onBack={() => undefined}
       />,

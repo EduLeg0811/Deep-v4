@@ -6,8 +6,8 @@ describe("CorpusIntegrityView", () => {
   it("renderiza seletor de obras e ação de conferência", () => {
     const html = renderToStaticMarkup(
       <CorpusIntegrityView sources={[
-        { indexId: "ec", label: "Enciclopédia da Conscienciologia", code: "EC", records: 1000 },
-        { indexId: "lo", label: "Léxico de Ortopensatas", code: "LO", records: 500 },
+        { indexId: "ecwv", label: "Enciclopédia da Conscienciologia", code: "EC", records: 1000 },
+        { indexId: "lo-tab", label: "Léxico de Ortopensatas", code: "LO", records: 500 },
       ]} />,
     );
     expect(html).toContain("Integridade por obra");

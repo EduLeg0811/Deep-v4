@@ -1,7 +1,8 @@
 import { ArrowUp, MessageSquareText, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Settings } from "../lib/types";
-import { menuSources, NO_SOURCES, SHOW_HOME_EXTRAS, sourceAbbr } from "../lib/config";
+import { sourceNickname } from "../lib/apelidos";
+import { menuSources, NO_SOURCES, SHOW_HOME_EXTRAS } from "../lib/config";
 import { sourceTone, toneVars } from "../lib/tones";
 import { cx } from "./ui";
 
@@ -58,7 +59,7 @@ export function Composer({
   // settings.sources vazio = todas as obras
   const used = settings.sources.length ? sources.filter((s) => settings.sources.includes(s.indexId)) : sources;
   // ALL = todas as obras que o menu de Ajustes mostra no modo atual estão marcadas
-  const menu = menuSources(sources, advanced, settings.encMode);
+  const menu = menuSources(sources, advanced);
   const allUsed = menu.length > 0 && menu.every((m) => used.some((s) => s.indexId === m.indexId));
   const noneSelected = settings.sources.includes(NO_SOURCES);
   const [term, setTerm] = useState("");
@@ -203,7 +204,7 @@ export function Composer({
                         className="mx-2 inline-block size-[5px] rounded-full bg-clay/55"
                       />
                     )}
-                    <span>{sourceAbbr(s.indexId, s.label)}</span>
+                    <span title={s.label}>{sourceNickname(s.indexId, s.label)}</span>
                   </span>
                 ))}
               </span>

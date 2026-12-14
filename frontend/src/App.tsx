@@ -14,6 +14,7 @@ import { cx, Markdown } from "./components/ui";
 import { DEFAULT_TYPO, sanitizeTypo, ViewToolbar, type Typography } from "./components/ViewToolbar";
 import { api, follow } from "./lib/api";
 import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
+import { takeSourcesNotice } from "./lib/fontes";
 import { CORPUS_SETTINGS, DEFAULT_BOT_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadCorpusSettings, loadSettings, roleValues, useStoredState } from "./lib/settings";
 import { usePorteira } from "./lib/usePorteira";
 import { tabOn } from "./lib/tabs";
@@ -55,7 +56,8 @@ export default function App() {
   const fieldModels = useMemo(() => roleValues(settings, ["rapido"]), [settings.model, settings.effort]); // eslint-disable-line react-hooks/exhaustive-deps
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [current, setCurrent] = useState<Research | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // o aviso da migração das fontes (a Enciclopédia anterior saiu do corpus), uma vez
+  const [error, setError] = useState<string | null>(takeSourcesNotice);
   const [reconnecting, setReconnecting] = useState(false);
   const [serverOk, setServerOk] = useState<boolean | null>(null);
   const [runtime, setRuntime] = useState<RuntimeMetrics | null>(null);

@@ -17,10 +17,11 @@ describe("trechos da Busca semântica no painel", () => {
   });
 
   it("na Enciclopédia ficam sem posição: o número é o do verbete, não o de um parágrafo", () => {
-    const m = semCitations([item("ec", { number: "308" }), item("ec_2024", { number: "12" }), item("lo", {})]);
+    const m = semCitations([item("ec", { number: "308" }), item("ec_2024", { number: "12" }), item("lo", {}), item("ecwv", { number: "7" })]);
     expect(m.get(semKey(0))!.row).toBeNull();
     expect(m.get(semKey(1))!.row).toBeNull();
     expect(m.get(semKey(2))!.row).toBeNull(); // sem número, também sem posição
+    expect(m.get(semKey(3))!.row).toBeNull(); // a Seleta
   });
 });
 

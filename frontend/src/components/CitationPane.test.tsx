@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { selectContextParagraphs, type ContextPara } from "./CitationPane";
+import { describe, expect, it, vi } from "vitest";
+import { api } from "../lib/api";
+import type { Citation, CorpusContext } from "../lib/types";
+import { fetchContext, selectContextParagraphs, type ContextPara } from "./CitationPane";
 
 describe("selectContextParagraphs", () => {
   const paras: ContextPara[] = [
@@ -30,5 +32,24 @@ describe("selectContextParagraphs", () => {
     expect(out[0]).toMatchObject({ paragraph: 408, isJoined: true, isLead: false });
     expect(out[1].cited).toBe(true);
     expect(out[2].isJoined).toBe(false);
+  });
+});
+
+describe("fetchContext", () => {
+  const c = { id: "T1", source: "DAC", indexId: "dac", row: 10, title: "", text: "", corpusRevision: "rev-a" } as Citation;
+
+  it("junta pedidos simultâneos, mas cada nova abertura volta ao backend, que confere a revisão", async () => {
+    const respostas: CorpusContext[] = [
+      { available: true, paragraphs: [] },
+      { available: false, reason: "trecho de outra revisão do corpus" },
+    ];
+    const spy = vi.spyOn(api, "corpusContext").mockImplementation(() => Promise.resolve(respostas.shift()!));
+    const [a, b] = await Promise.all([fetchContext(c), fetchContext(c)]);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(a.available && b.available).toBe(true);
+    const depois = await fetchContext(c);  // o corpus mudou de revisão entre as aberturas
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(depois.available).toBe(false);
+    spy.mockRestore();
   });
 });

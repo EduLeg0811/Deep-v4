@@ -8,24 +8,23 @@ import { ToneCard } from "./ui";
 const SOURCE_LABELS: Record<string, string> = {
   hsp: "Homo sapiens pacificus",
   hsr: "Homo sapiens reurbanisatus",
-  proj: "Projeciologia",
+  projeciologia: "Projeciologia",
   proj1986: "Projeciologia (1986)",
   dac: "Dicionário de Argumentos da Conscienciologia",
-  "700exp": "700 Experimentos da Conscienciologia",
-  "200teat": "200 Teáticas da Conscienciologia",
-  temas: "Temas da Conscienciologia",
+  "book-700-exp": "700 Experimentos da Conscienciologia",
+  tea: "200 Teáticas da Conscienciologia",
+  tc: "Temas da Conscienciologia",
   dupla: "Manual da Dupla Evolutiva",
-  proexis: "Manual da Proéxis",
+  prox: "Manual da Proéxis",
   tnp: "Manual da Tenepes",
-  zefiro: "Zéfiro",
-  lo: "Léxico de Ortopensatas",
-  ec: "Enciclopédia da Conscienciologia",
-  ec_wv: "Enciclopédia — Waldo Vieira",
-  ec_authors: "Enciclopédia — Demais autores",
-  mini_arlindo: "Minitertúlia — Arlindo",
+  zf: "Zéfiro",
+  "lo-tab": "Léxico de Ortopensatas — pensatas",
+  "lo-intro": "Léxico de Ortopensatas — introdução",
+  ecwv: "Enciclopédia — Seleta",
+  "mini-arlindo": "Minitertúlia — Arlindo",
   quest: "Questões Mini",
   ccg: "Conscienciograma",
-};
+}
 
 function fmtTime(iso?: string | null) {
   if (!iso) return "Nunca";
@@ -158,7 +157,9 @@ export function CorpusClustersView({ sources, onBack }: { sources: SourceOption[
 
   const job = status?.job;
   const cfg = draft ?? status?.config;
-  const metaSources = status?.meta.sources ?? {};
+  // um mapa de outra revisão do corpus não vale (as posições mudaram): conta como nada mapeado
+  const stale = !!status && status.currentCorpus === false && Object.keys(status.meta.sources ?? {}).length > 0;
+  const metaSources = stale ? {} : status?.meta.sources ?? {};
   const seqSources = status?.sequentialSources ?? [];
   const atomSources = status?.atomicSources ?? [];
   const mappedCount = seqSources.filter((s) => Boolean(metaSources[s])).length;
@@ -262,6 +263,13 @@ export function CorpusClustersView({ sources, onBack }: { sources: SourceOption[
         <div className="mb-5 flex items-center gap-2 rounded-xl border border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)] px-4 py-2.5 text-xs text-[var(--tone-amber-fg)]">
           <TriangleAlert size={14} className="shrink-0" />
           <span>{job.error}</span>
+        </div>
+      )}
+
+      {stale && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-line bg-[var(--tone-rose-bg)] px-3 py-2 text-[12px] text-[var(--tone-rose-fg)]">
+          <TriangleAlert size={14} className="shrink-0" />
+          <span>O mapa gravado é de outra revisão do corpus e fica fora da pesquisa. Reconstrua as obras.</span>
         </div>
       )}
 

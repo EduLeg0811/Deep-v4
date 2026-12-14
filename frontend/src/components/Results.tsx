@@ -221,10 +221,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const semFused = useMemo(() => fuseHybrid([], [...(r.semantic?.items ?? []), ...(r.semantic?.more ?? [])]), [r.semantic]);
   const semBlocks = useMemo(() => hybridGroups(semFused), [semFused]);
   // as pensatas: o § é o nº do parágrafo no Léxico de Ortopensatas (as vizinhas são as pensatas ao lado)
+  // as pesquisas de antes do catálogo oficial (sem a revisão do corpus) guardam o Léxico como «lo»
+  const loIndex = research.result?.provenance?.corpusFingerprint ? "lo-tab" : "lo";
   const thoughtCites = useMemo(() => new Map([...(r.pensatas ?? []), ...(r.pensatasMore ?? [])].map((it): [string, Citation] => [it.id, {
-    id: it.id, source: "Léxico de Ortopensatas", indexId: "lo", row: it.number ?? null, title: it.title ?? "", page: it.page,
+    id: it.id, source: "Léxico de Ortopensatas", indexId: loIndex, row: it.number ?? null, title: it.title ?? "", page: it.page,
     number: it.number, text: it.text,
-  }])), [r.pensatas, r.pensatasMore]);
+  }])), [r.pensatas, r.pensatasMore, loIndex]);
   const running = research.status === "running";
   // as Relações Interdisciplinares nesta pesquisa (Ajuste próprio)
   const interOn = !!research.settings.interdisciplinar;
