@@ -257,7 +257,8 @@
    "campos": [
     "content",
     "model",
-    "usage"
+    "usage",
+    "raw.output[].type"
    ]
   }
  }

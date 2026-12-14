@@ -408,12 +408,12 @@ def test_juiz_cego_nao_revela_a_origem_e_devolve_o_placar_com_os_nomes(monkeypat
 
     def fake_llm(system, prompt, **_kw):
         sent["system"], sent["prompt"] = system, prompt
-        return ("### 1. Veredito direto\nA Resposta Y foi melhor que a Resposta X.\n\n"
-                "| Critério | Resposta X | Resposta Y |\nPLACAR: X=29; Y=33")
+        return ("### 1. Veredito direto\nA Resposta B foi melhor que a Resposta A.\n\n"
+                "| Critério | Resposta A | Resposta B |\nPLACAR: A=29; B=33")
 
     monkeypatch.setattr(compare.ms, "llm", fake_llm)
     res = compare.run_judge("como recuperar cons?", bot_answer="Resposta do BOT [T1].",
-                            standard_answer="Resposta padrão.", order=("standard", "bot"))
+                            standard_answer="Resposta padrão.", order=["standard", "bot"])
     for leak in ("Grounded", "Padrão", "Mini-Funil", "Vector Store"):
         assert leak not in sent["system"] and leak not in sent["prompt"]
     assert sent["prompt"].index("Resposta padrão.") < sent["prompt"].index("Resposta do BOT")

@@ -907,12 +907,15 @@ def llm(
     cache: ms_cache.CacheMode = "use",
     timeout: int = LLM_TIMEOUT,
     prompt_cache_key: str | None = None,
+    file_search_results: list[dict[str, Any]] | None = None,
 ) -> str:
     """Chama o LLM do MainServer. Se `trace` for dado, anexa o modelo/esforço que o servidor
     efetivamente usou (pode diferir do pedido se houver política ou rebaixamento de cota), os tokens
     gastos e se a resposta veio do cache. Sem `trace`, vale o do contexto (track_llm), se houver."""
     if trace is None:
         trace = _llm_trace.get()
+    if file_search_results is not None:
+        cache = "off"  # o cache guarda só o texto, sem os pedaços que o file search recuperou
     t0 = time.perf_counter()
     system, user = sem_enfase_partida(system), sem_enfase_partida(user)
     keep = getattr(trace, "keep", None)  # o verso do card (auditoria): o pedido inteiro, guardado à parte
@@ -998,10 +1001,24 @@ def llm(
     data = _hedged(call, effective_hedge, f"LLM ({model})", started=started)
     if web_documents is not None:
         web_documents.update(ms_cache.web_documents(data))
+    if file_search_results is not None:
+        file_search_results.extend(_file_search_results(data))
     downgraded = bool((data.get("rateLimit") or {}).get("modelDowngraded"))
     if cache != "off" and data.get("content") and not downgraded:  # resposta rebaixada não fica guardada
         ms_cache.llm_put(payload, data)
     return _clean(data.get("content") or "")
+
+
+def _file_search_results(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Os pedaços que o file search do Vector Store recuperou: arquivo, nota e texto, na ordem da busca."""
+    out: list[dict[str, Any]] = []
+    for item in (data.get("raw") or {}).get("output") or []:
+        if isinstance(item, dict) and item.get("type") == "file_search_call":
+            for res in item.get("results") or []:
+                if isinstance(res, dict) and str(res.get("text") or "").strip():
+                    out.append({"filename": str(res.get("filename") or ""), "score": res.get("score"),
+                                "text": str(res["text"])})
+    return out
 
 
 def _clean(content: Any) -> str:

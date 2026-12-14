@@ -330,6 +330,101 @@ def _history_block(messages: list[dict[str, Any]]) -> str:
     return "HISTÓRICO RECENTE DA CONVERSA:\n" + "\n\n".join(lines) + "\n\n---\n\n"
 
 
+def write_grounded(
+    q: str,
+    excerpts: list[dict[str, Any]],
+    *,
+    by_id: dict[str, dict[str, Any]],
+    style: BotStyle,
+    route: str,
+    model: str,
+    effort: str,
+    prior: str = "",
+    glossary_notes: list[str] | None = None,
+    low_coverage: bool = False,
+    sources_used: list[str] | None = None,
+    cache_key: str | None = None,
+    on_status: Callable[[str], None] | None = None,
+    trace: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """A redação do BOT Grounded sobre os trechos dados: prompt, chamada, conferência e reparo editorial.
+
+    Não busca nem grava nada: o turno e a grade 2×2 do benchmark a chamam com trechos de origens diferentes.
+    """
+    use_model, use_effort, active_style = model, effort, style
+    trace = trace if trace is not None else ms.LocalTrace("bot")
+    presented = {rec["id"]: _presented_text(rec) for rec in excerpts}
+
+    system = build_system(active_style, route)
+    glossary_notes = list(glossary_notes or [])
+    gloss_block = (
+        "REFERÊNCIA TERMINOLÓGICA DO GLOSSÁRIO (apoio conceitual de fundo; se usar informação exclusiva do glossário "
+        "que não consta nos trechos [T#], redija-a em frase própria sem atribuir um [T#] que não a contenha):\n"
+        + "\n".join(glossary_notes) + "\n\n"
+    ) if glossary_notes else ""
+    coverage_block = ""
+    if low_coverage:
+        obras_txt = ", ".join(pretty_source_name(s, s) for s in sources_used or []) or "selecionadas"
+        coverage_block = (
+            f"AVISO DE COBERTURA DO ESCOPO: a busca estrita nas obras selecionadas ({obras_txt}) retornou "
+            f"apenas {len(excerpts)} trecho(s) diretamente relevante(s). NÃO invente conteúdo fora dos trechos; "
+            "explique claramente o que os trechos disponíveis mostram e sinalize brevemente ao usuário que o escopo "
+            "trouxe poucos elementos.\n\n"
+        )
+    user_prompt = (
+        f"{prior}{gloss_block}{coverage_block}TRECHOS DO CORPUS SELECIONADOS PARA ESTA PERGUNTA:\n"
+        f"{format_excerpts(excerpts) or '(nenhum trecho adicional)'}\n\n"
+        f"PERGUNTA DO USUÁRIO:\n{q}"
+    )
+
+    if on_status:
+        on_status(f"Redigindo resposta com {len(excerpts)} trechos selecionados…")
+    raw = ms.llm(
+        system,
+        user_prompt,
+        model=use_model,
+        effort=use_effort,
+        verbosity="medium" if route == "followup" else "high",
+        rag=False,
+        trace=trace,
+        cache="use",
+        prompt_cache_key=cache_key[:64] if cache_key else None,
+    )
+
+    if on_status:
+        on_status("Conferindo citações [T#]…")
+    draft = str(raw or "").strip()
+    final_text, published, cited_ids, evidence_state, claims, removed_count = _verify_bot_draft(
+        draft, presented, by_id,
+    )
+    # Reparo editorial seletivo: só roda se houve início órfão ou perda substancial de frases factuais
+    if evidence_state == "parcial" and _needs_editorial_repair(final_text, claims, len(published)):
+        if on_status:
+            on_status("Ajustando coesão editorial após conferência…")
+        repaired_draft = _repair_partial_answer(q, final_text, excerpts, model=use_model, trace=trace)
+        if repaired_draft and repaired_draft != draft:
+            r_text, r_pub, r_cited, r_state, r_claims, r_rem = _verify_bot_draft(repaired_draft, presented, by_id)
+            if r_pub and r_text and r_state in ("respondida", "parcial"):
+                final_text, published, cited_ids, evidence_state, claims = r_text, r_pub, r_cited, r_state, r_claims
+                removed_count += r_rem
+    notices = {
+        "indisponivel": "A verificação de sustentação está indisponível para esta resposta.",
+        "insuficiente": "Os trechos examinados não sustentam uma resposta para esta pergunta.",
+    }
+    if evidence_state in notices:
+        final_text = "\n\n".join(filter(None, (final_text, notices[evidence_state])))
+    return {
+        "content": final_text,
+        "draft": draft,
+        "published": published,
+        "citations": cited_ids,
+        "evidenceState": evidence_state,
+        "claims": claims,
+        "removedCitations": removed_count,
+        "presented": presented,
+    }
+
+
 def run_turn(
     chat_id: str,
     question: str,
@@ -423,70 +518,19 @@ def _run_turn(
 
     use_model, use_effort = _resolve_model(session, route=route, explicit_model=model)
     excerpts = list({rec["id"]: rec for rec in excerpts if excerpt_text(rec)}.values())
-    presented = {rec["id"]: _presented_text(rec) for rec in excerpts}
-
-    system = build_system(active_style, route)
     scoped_ids = {cid for cid, rec in by_id.items() if in_scope(rec, allowed)}
     prior = _history_block([m for m in prior_messages if m.get("role") == "user"
                             or (m.get("evidenceState") in ("respondida", "parcial")
                                 and set(m.get("citations") or []) <= scoped_ids)])
-    gloss_block = (
-        "REFERÊNCIA TERMINOLÓGICA DO GLOSSÁRIO (apoio conceitual de fundo; se usar informação exclusiva do glossário "
-        "que não consta nos trechos [T#], redija-a em frase própria sem atribuir um [T#] que não a contenha):\n"
-        + "\n".join(glossary_notes) + "\n\n"
-    ) if glossary_notes else ""
-    coverage_block = ""
-    if low_coverage:
-        obras_txt = ", ".join(pretty_source_name(s, s) for s in sources_used) if sources_used else "selecionadas"
-        coverage_block = (
-            f"AVISO DE COBERTURA DO ESCOPO: a busca estrita nas obras selecionadas ({obras_txt}) retornou "
-            f"apenas {len(excerpts)} trecho(s) diretamente relevante(s). NÃO invente conteúdo fora dos trechos; "
-            "explique claramente o que os trechos disponíveis mostram e sinalize brevemente ao usuário que o escopo "
-            "trouxe poucos elementos.\n\n"
-        )
-    user_prompt = (
-        f"{prior}{gloss_block}{coverage_block}TRECHOS DO CORPUS SELECIONADOS PARA ESTA PERGUNTA:\n"
-        f"{format_excerpts(excerpts) or '(nenhum trecho adicional)'}\n\n"
-        f"PERGUNTA DO USUÁRIO:\n{q}"
-    )
-
-    if on_status:
-        on_status(f"Redigindo resposta com {len(excerpts)} trechos selecionados…")
     trace: list[dict[str, Any]] = ms.LocalTrace("bot")
-    raw = ms.llm(
-        system,
-        user_prompt,
-        model=use_model,
-        effort=use_effort,
-        verbosity="medium" if route == "followup" else "high",
-        rag=False,
-        trace=trace,
-        cache="use",
-        prompt_cache_key=f"bot:{chat_id}"[:64],
+    written = write_grounded(
+        q, excerpts, by_id=by_id, style=active_style, route=route, model=use_model, effort=use_effort,
+        prior=prior, glossary_notes=glossary_notes, low_coverage=low_coverage, sources_used=sources_used,
+        cache_key=f"bot:{chat_id}", on_status=on_status, trace=trace,
     )
-
-    if on_status:
-        on_status("Conferindo citações [T#]…")
-    draft = str(raw or "").strip()
-    final_text, published, cited_ids, evidence_state, claims, removed_count = _verify_bot_draft(
-        draft, presented, by_id,
-    )
-    # Reparo editorial seletivo: só roda se houve início órfão ou perda substancial de frases factuais
-    if evidence_state == "parcial" and _needs_editorial_repair(final_text, claims, len(published)):
-        if on_status:
-            on_status("Ajustando coesão editorial após conferência…")
-        repaired_draft = _repair_partial_answer(q, final_text, excerpts, model=use_model, trace=trace)
-        if repaired_draft and repaired_draft != draft:
-            r_text, r_pub, r_cited, r_state, r_claims, r_rem = _verify_bot_draft(repaired_draft, presented, by_id)
-            if r_pub and r_text and r_state in ("respondida", "parcial"):
-                final_text, published, cited_ids, evidence_state, claims = r_text, r_pub, r_cited, r_state, r_claims
-                removed_count += r_rem
-    notices = {
-        "indisponivel": "A verificação de sustentação está indisponível para esta resposta.",
-        "insuficiente": "Os trechos examinados não sustentam uma resposta para esta pergunta.",
-    }
-    if evidence_state in notices:
-        final_text = "\n\n".join(filter(None, (final_text, notices[evidence_state])))
+    final_text, presented = written["content"], written["presented"]
+    published, cited_ids, evidence_state = written["published"], written["citations"], written["evidenceState"]
+    claims, removed_count = written["claims"], written["removedCitations"]
 
     tok = {k: sum(int(t.get(k) or 0) for t in trace)
            for k in ("inputTokens", "cachedTokens", "cacheWriteTokens", "outputTokens")}
