@@ -78,8 +78,6 @@ class JudgeRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     botAnswer: str = Field(min_length=1, max_length=30000)
     standardAnswer: str = Field(min_length=1, max_length=30000)
-    botMeta: dict[str, Any] = Field(default_factory=dict)
-    standardMeta: dict[str, Any] = Field(default_factory=dict)
     model: str | None = None
     effort: str | None = None
 
@@ -268,8 +266,6 @@ async def post_judge(payload: JudgeRequest) -> dict[str, Any]:
             payload.question,
             bot_answer=payload.botAnswer,
             standard_answer=payload.standardAnswer,
-            bot_meta=payload.botMeta,
-            standard_meta=payload.standardMeta,
             model=model,
             effort=effort,
         )

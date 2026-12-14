@@ -333,19 +333,6 @@ export function OpenBotView({
         question: lastUserMsg.content,
         botAnswer: lastAssistant.content,
         standardAnswer: lastCompareTurn.result.content,
-        botMeta: {
-          route: lastAssistant.route,
-          concepts: lastAssistant.concepts,
-          retrievedCount: lastAssistant.retrievedCount,
-          citationsCount: lastAssistant.citations?.length ?? 0,
-          sourcesUsed: lastAssistant.sourcesUsed,
-        },
-        standardMeta: {
-          model: lastCompareTurn.result.model,
-          effort: lastCompareTurn.result.effort,
-          vectorStore: lastCompareTurn.result.vectorStore,
-          fileSearches: lastCompareTurn.result.fileSearches,
-        },
         model: botSettings.model,
         effort: botSettings.effort,
       });

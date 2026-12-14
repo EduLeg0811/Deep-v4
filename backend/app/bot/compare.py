@@ -6,6 +6,8 @@ Permite comparar lado a lado a resposta do BOT Grounded contra uma chamada diret
 """
 from __future__ import annotations
 
+import random
+import re
 import time
 from typing import Any, Literal
 
@@ -18,40 +20,51 @@ STANDARD_SYSTEM = """Você é um pesquisador especialista em Conscienciologia (o
 Responda à pergunta do usuário com clareza, profundidade técnica, fidelidade terminológica e boa estrutura em Markdown.
 Quando houver consulta aos arquivos do acervo, fundamente a explicação nos conteúdos encontrados; quando não houver certeza, sinalize com transparência."""
 
-JUDGE_SYSTEM = """Você é um avaliador técnico e epistemológico rigoroso, totalmente imparcial, encarregado de comparar
-duas respostas para a mesma pergunta sobre Conscienciologia:
+JUDGE_SYSTEM = """Você é um avaliador técnico e epistemológico rigoroso e imparcial. Compare duas respostas, «Resposta X»
+e «Resposta Y», para a mesma pergunta sobre Conscienciologia. Você não sabe como cada uma foi produzida, e a ordem foi
+sorteada: julgue só o texto.
 
-- **Resposta A — BOT Grounded:** gerada pelo pipeline proprietário (Mini-Funil v2: leitura semântica + busca híbrida
-  em escopo controlado de obras + expansão de verbete/capítulo-âncora e Mapa de Continuidade + filtro via Decisions API
-  + citações [T#] verificadas). Nota importante: na interface do sistema, cada marcador [T#] da Resposta A é um link
-  clicável e auditado que abre o parágrafo original exato da obra — ainda assim, citar o nome da obra/verbete na prosa
-  melhora a leitura direta.
-- **Resposta B — BOT Padrão (Responses API):** gerada por chamada direta à Responses API (com Vector Store do MainServer
-  ou conhecimento puro do modelo).
+Marcadores como [T#] remetem a trechos do corpus que o leitor pode abrir na interface; nenhuma das respostas foi
+conferida para você. Avalie a rastreabilidade pelo que cada resposta permite ao leitor verificar e pelo risco de
+extrapolação. Refira-se às respostas sempre como «Resposta X» e «Resposta Y».
 
-SEJA COMPLETAMENTE SINCERO E CRÍTICO. Não favoreça o BOT Grounded por padrão: se o BOT Padrão foi mais completo,
-mais didático ou encontrou informações que o BOT Grounded perdeu, diga isso claramente.
-
-Estruture sua avaliação em Markdown limpo exatamente nestas 5 seções curtas:
+Estruture a avaliação em Markdown limpo, nestas 5 seções curtas:
 ### 1. Veredito direto
-Quem entregou a melhor resposta global nesta pergunta e por quê (2–3 frases objetivas).
+Qual entregou a melhor resposta nesta pergunta e por quê (2 a 3 frases).
 
 ### 2. Comparação ponto a ponto
-Tabela Markdown avaliando de 0 a 10 (com 1 frase de justificativa) em:
+Tabela Markdown com as colunas «Critério», «Resposta X» e «Resposta Y», nota de 0 a 10 e uma frase de justificativa em:
 - Precisão terminológica conscienciológica
 - Profundidade e completude
 - Rastreabilidade e confiabilidade (evidências vs. risco de extrapolação)
 - Clareza e organização didática
 
-### 3. Onde o BOT Grounded venceu
-Bullets objetivos do que o BOT Grounded fez melhor.
+### 3. Pontos fortes de cada resposta
+Bullets objetivos, separados por resposta.
 
-### 4. Onde o BOT Padrão superou (lacunas do BOT Grounded)
-Bullets sinceros do que o BOT Padrão trouxe de melhor ou que faltou no BOT Grounded.
+### 4. O que faltou em cada resposta
+Bullets sinceros, separados por resposta.
 
-### 5. Sugestões práticas de melhoria para o BOT Grounded
-3 a 5 sugestões concretas e acionáveis (ex.: leitura de consulta, expansão de continuidade, filtro Decisions, escopo de busca,
-ou redação/prompt) para o BOT Grounded superar com folga o BOT Padrão neste tipo de pergunta."""
+### 5. Como melhorar cada resposta
+2 a 3 sugestões concretas para cada uma.
+
+Na última linha, sozinha, escreva o placar com a soma das quatro notas de cada resposta, exatamente neste formato:
+PLACAR: X=<soma>; Y=<soma>"""
+
+_SCORE_RE = re.compile(r"^\W*PLACAR:\s*X\s*=\s*(\d+(?:[.,]\d+)?)\s*;\s*Y\s*=\s*(\d+(?:[.,]\d+)?)\W*$", re.I | re.M)
+JUDGE_LABELS = {"bot": "BOT Grounded", "standard": "BOT Padrão"}
+
+
+def _unblind(content: str, order: tuple[str, str]) -> tuple[str, dict[str, float] | None]:
+    """Troca os rótulos cegos pelos nomes e tira o placar do texto, devolvendo-o à parte."""
+    scores = None
+    if m := _SCORE_RE.search(content):
+        x, y = (float(v.replace(",", ".")) for v in m.groups())
+        scores = {order[0]: x, order[1]: y}
+        content = (content[:m.start()] + content[m.end():]).rstrip()
+    for label, side in zip(("X", "Y"), order):
+        content = re.sub(rf"\bResposta {label}\b", JUDGE_LABELS[side], content)
+    return content, scores
 
 
 def _format_history(history: list[dict[str, str]]) -> str:
@@ -126,12 +139,11 @@ def run_judge(
     *,
     bot_answer: str,
     standard_answer: str,
-    bot_meta: dict[str, Any] | None = None,
-    standard_meta: dict[str, Any] | None = None,
     model: str | None = None,
     effort: str | None = None,
+    order: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Avalia criticamente as duas respostas via Responses API e sugere melhorias concretas ao BOT Grounded."""
+    """Juiz cego: as duas respostas vão sem rótulo de origem e em ordem sorteada; o resultado volta com os nomes."""
     q = question.strip()
     if not q or not bot_answer.strip() or not standard_answer.strip():
         raise ValueError("Informe a pergunta e as duas respostas para avaliar.")
@@ -140,22 +152,12 @@ def run_judge(
     use_model = model or default_model
     use_effort = effort_for(use_model, effort or default_effort)
 
-    bm = bot_meta or {}
-    sm = standard_meta or {}
-    meta_a = (
-        f"Rota: {bm.get('route') or '—'} | Conceitos: {', '.join(bm.get('concepts') or []) or '—'} | "
-        f"Trechos: {bm.get('retrievedCount', '—')} | Citações [T#]: {bm.get('citationsCount', '—')} | "
-        f"Escopo: {', '.join(bm.get('sourcesUsed') or []) or 'padrão'}"
-    )
-    meta_b = (
-        f"Modelo: {sm.get('model') or '—'} ({sm.get('effort') or '—'}) | "
-        f"Vector Store: {sm.get('vectorStore') or '—'} | Buscas file_search: {sm.get('fileSearches', 0)}"
-    )
-
+    use_order = order or tuple(random.sample(("bot", "standard"), 2))
+    answers = {"bot": bot_answer.strip(), "standard": standard_answer.strip()}
     user_prompt = (
         f"PERGUNTA DO USUÁRIO:\n{q}\n\n"
-        f"---\nRESPOSTA A — BOT GROUNDED ({meta_a}):\n{bot_answer.strip()}\n\n"
-        f"---\nRESPOSTA B — BOT PADRÃO / RESPONSES API ({meta_b}):\n{standard_answer.strip()}"
+        f"---\nRESPOSTA X:\n{answers[use_order[0]]}\n\n"
+        f"---\nRESPOSTA Y:\n{answers[use_order[1]]}"
     )
 
     t0 = time.perf_counter()
@@ -178,8 +180,18 @@ def run_judge(
     }
     cost = round(usage_cost(use_model, tok), 6)
 
+    content, scores = _unblind(str(raw or "").strip(), use_order)
+    if scores:
+        best = max(scores, key=scores.get) if scores["bot"] != scores["standard"] else None
+        content += (
+            f"\n\n**Placar (juiz cego, ordem sorteada):** {JUDGE_LABELS['bot']} {scores['bot']:g} · "
+            f"{JUDGE_LABELS['standard']} {scores['standard']:g}. "
+            + (f"Vencedor: {JUDGE_LABELS[best]}." if best else "Empate.")
+        )
     return {
-        "content": str(raw or "").strip(),
+        "content": content,
+        "scores": scores,
+        "order": list(use_order),
         "model": use_model,
         "effort": use_effort,
         "ms": ms_elapsed,

@@ -231,8 +231,6 @@ def test_bot_compare_e_judge_endpoints(monkeypatch):
         "question": "Explique a técnica das 3 cadeiras",
         "botAnswer": "Resposta do BOT Grounded [T1].",
         "standardAnswer": "Resposta padrão da Responses API.",
-        "botMeta": {"route": "analitica", "concepts": ["Técnica das 3 Cadeiras"]},
-        "standardMeta": {"vectorStore": "CONS_LIBRARY"},
     })
     assert rj.status_code == 200
     assert "Veredito" in rj.json()["content"]
@@ -401,3 +399,24 @@ def test_mini_funil_le_a_locucao_inteira_com_as_formas_e_sem_os_pedacos(monkeypa
     res = run_mini_funnel("recuperação de cons", sources=["lo"], has_history=False)
     assert res["concepts"] == ["recuperação de cons"]
     assert sorted(searched) == ["recuperação de cons", "recuperação dos cons", "recuperações de cons"]
+
+
+def test_juiz_cego_nao_revela_a_origem_e_devolve_o_placar_com_os_nomes(monkeypatch):
+    from app.bot import compare
+
+    sent: dict[str, str] = {}
+
+    def fake_llm(system, prompt, **_kw):
+        sent["system"], sent["prompt"] = system, prompt
+        return ("### 1. Veredito direto\nA Resposta Y foi melhor que a Resposta X.\n\n"
+                "| Critério | Resposta X | Resposta Y |\nPLACAR: X=29; Y=33")
+
+    monkeypatch.setattr(compare.ms, "llm", fake_llm)
+    res = compare.run_judge("como recuperar cons?", bot_answer="Resposta do BOT [T1].",
+                            standard_answer="Resposta padrão.", order=("standard", "bot"))
+    for leak in ("Grounded", "Padrão", "Mini-Funil", "Vector Store"):
+        assert leak not in sent["system"] and leak not in sent["prompt"]
+    assert sent["prompt"].index("Resposta padrão.") < sent["prompt"].index("Resposta do BOT")
+    assert res["scores"] == {"standard": 29, "bot": 33} and res["order"] == ["standard", "bot"]
+    assert "BOT Grounded foi melhor que a BOT Padrão" in res["content"]
+    assert "PLACAR" not in res["content"] and "Vencedor: BOT Grounded." in res["content"]

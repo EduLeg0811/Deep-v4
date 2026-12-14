@@ -299,8 +299,6 @@ export const api = {
     question: string;
     botAnswer: string;
     standardAnswer: string;
-    botMeta?: Record<string, unknown>;
-    standardMeta?: Record<string, unknown>;
     model?: string;
     effort?: string;
   }) =>

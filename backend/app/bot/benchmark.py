@@ -242,19 +242,6 @@ class BenchmarkRunner:
                                 q,
                                 bot_answer=str(bot_msg.get("content") or ""),
                                 standard_answer=str(std_res.get("content") or ""),
-                                bot_meta={
-                                    "route": bot_msg.get("route"),
-                                    "concepts": bot_msg.get("concepts"),
-                                    "retrievedCount": bot_msg.get("retrievedCount"),
-                                    "citationsCount": len(bot_msg.get("citations") or []),
-                                    "sourcesUsed": bot_msg.get("sourcesUsed"),
-                                },
-                                standard_meta={
-                                    "model": std_res.get("model"),
-                                    "effort": std_res.get("effort"),
-                                    "vectorStore": std_res.get("vectorStore"),
-                                    "fileSearches": std_res.get("fileSearches"),
-                                },
                                 model=b_model,
                                 effort=b_effort,
                             )

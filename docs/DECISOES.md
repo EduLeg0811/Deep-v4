@@ -161,6 +161,8 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     em cada frase (decisão do dono, 14/12/2026).
     *Por quê:* escrita mais fluida, sem deixar a prosa entre citações fora da conferência.
     *Guardião:* `test_auditoria_integral.py` (a frase sem [T#] herda a citação seguinte e só cai se contradiz).
+    O juiz da comparação A/B é cego: recebe «Resposta X» e «Resposta Y» em ordem sorteada, sem dizer qual é o BOT, e
+    o placar volta com os nomes (`test_bot_phase2.py`).
 
 ## 0007 · Catálogo TEC
 
