@@ -154,6 +154,13 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     trazia trechos que o Mini-Funil já acha; e o BOT deixa de depender do ciclo das pesquisas.
     *Guardião:* `test_decisoes_guardioes.py` (nenhum módulo de `app/bot/` lê pesquisa salva; a rota ignora a
     pesquisa anexada e a conversa nasce aberta).
+28. **A conferência do BOT corta só o desvio.** A frase citada sai se os trechos a contradizem ou não a sustentam
+    de forma alguma (`sem_evidencia`); a parcial e a incerta ficam. A frase sem [T#] seguida, no mesmo parágrafo, de
+    uma frase citada é conferida com os [T#] dela e só sai se contradisser; transição, pergunta, abertura de lista e
+    sugestão marcada («Para começar», «Exemplo hipotético») não são conferidas. Assim o prompt não precisa pôr um [T#]
+    em cada frase (decisão do dono, 14/12/2026).
+    *Por quê:* escrita mais fluida, sem deixar a prosa entre citações fora da conferência.
+    *Guardião:* `test_auditoria_integral.py` (a frase sem [T#] herda a citação seguinte e só cai se contradiz).
 
 ## 0007 · Catálogo TEC
 

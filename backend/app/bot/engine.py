@@ -38,6 +38,15 @@ def _presented_text(rec: dict[str, Any]) -> str:
     return f"({header}) {body}" if header else body
 
 
+_NOT_CHECKED_RE = re.compile(r"^\W*(?:exemplo hipot[ée]tico|para come[çc]ar)\b", re.I)
+
+
+def _inherits_check(sent: str) -> bool:
+    """Frase sem [T#] que afirma algo: nem pergunta, nem abertura de lista, nem sugestão ou exemplo marcados."""
+    text = sent.strip()
+    return len(text.split()) >= 4 and not text.endswith(("?", ":")) and not _NOT_CHECKED_RE.match(text)
+
+
 def _verify_bot_draft(
     draft: str,
     presented: dict[str, str],
@@ -48,6 +57,8 @@ def _verify_bot_draft(
     - Remove citações [T#] inexistentes em todo o texto.
     - Avalia afirmações com [T#] em conjunto (`joint=True`) contra os trechos (incluindo obra e título).
     - Remove afirmações com `contradicao` comprovada ou sem evidência alguma nas citações apontadas.
+    - A frase sem [T#] seguida, no mesmo parágrafo, de uma frase citada é conferida com os [T#] dela e só sai se
+      contradisser os trechos; transições, perguntas e sugestões práticas não são conferidas.
     - Preserva subtítulos, estrutura Markdown, perguntas de autopesquisa e frases com apoio integral/parcial/incerto,
       evitando amputação que deixa pronomes órfãos.
     """
@@ -60,6 +71,7 @@ def _verify_bot_draft(
     claims: Counter[str] = Counter()
     removed_factual = 0
     had_factual = False
+    inherited_jobs: list[tuple[int, int, str, list[str]]] = []
 
     for line_idx, raw_line in enumerate(lines):
         stripped = raw_line.strip()
@@ -86,6 +98,14 @@ def _verify_bot_draft(
                     removed_factual += 1
                     claims["sem_evidencia"] += 1
                 verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
+        cited_at = {j for (li, j, _, _) in factual_jobs if li == line_idx}
+        for sent_idx, sent in enumerate(sents):
+            if sent_idx in cited_at or (line_idx, sent_idx) in verdicts_by_pos or not _inherits_check(sent):
+                continue
+            nxt = next((j for j in sorted(cited_at) if j > sent_idx), None)
+            if nxt is not None:
+                refs = next(r for (li, j, _, r) in factual_jobs if li == line_idx and j == nxt)
+                inherited_jobs.append((line_idx, sent_idx, sent, refs))
         parsed.append(("sentences", (prefix, sents)))
 
     published: list[dict[str, Any]] = []
@@ -117,6 +137,19 @@ def _verify_bot_draft(
             else:
                 # sem_evidencia: remove a frase não sustentada
                 verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
+                removed_factual += 1
+
+    if inherited_jobs:
+        inherited_checks = evidence.check_texts(
+            [(f"{sent} {''.join(f'[{r}]' for r in refs)}", refs) for _, _, sent, refs in inherited_jobs],
+            presented,
+            joint=True,
+            stage="bot.sustentacao",
+        )
+        for (line_idx, sent_idx, _sent, _refs), checked in zip(inherited_jobs, inherited_checks):
+            if "contradicao" in checked["claims"]:
+                verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
+                claims["contradicao"] += 1
                 removed_factual += 1
 
     out_lines: list[str] = []

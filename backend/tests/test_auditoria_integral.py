@@ -171,3 +171,32 @@ def test_bot_verify_nao_deixa_ponto_e_virgula_pendurado(monkeypatch):
     draft = "A recin é a reciclagem intraconsciencial [T1]. Isso pertence ao paradigma; a recin é inútil [T1]."
     text, *_ = bot_engine._verify_bot_draft(draft, presented, by_id)
     assert text == "A recin é a reciclagem intraconsciencial [T1]. Isso pertence ao paradigma."
+
+
+def test_bot_verify_frase_sem_citacao_herda_a_seguinte_e_so_cai_se_contradiz(monkeypatch):
+    presented = {"T1": "A recin é a reciclagem intraconsciencial."}
+    by_id = {"T1": {"id": "T1", "indexId": "ec_wv", "row": 1, "text": presented["T1"]}}
+    seen: list[str] = []
+
+    def fake_check(jobs, _presented, **_kw):
+        out = []
+        for text, refs in jobs:
+            seen.append(text)
+            if "inútil" in text:
+                out.append({"claims": {"contradicao": 1}, "text": "", "citations": []})
+            elif "renovação" in text:
+                out.append({"claims": {"sem_evidencia": 1}, "text": "", "citations": []})
+            else:
+                out.append({"claims": {"integral": 1}, "text": text, "citations": refs})
+        return out
+
+    monkeypatch.setattr(bot_engine.evidence, "check_texts", fake_check)
+    draft = ("Os trechos indicam o seguinte:\n"
+             "A recin é inútil para a evolução. Ela traz renovação contínua à pessoa. "
+             "A recin é a reciclagem intraconsciencial [T1].")
+    text, published, _cited, state, claims, _removed = bot_engine._verify_bot_draft(draft, presented, by_id)
+    assert "inútil" not in text and claims["contradicao"] == 1 and state == "parcial"
+    assert "Ela traz renovação contínua à pessoa." in text  # sem evidência, mas sem contradição: fica
+    assert text.startswith("Os trechos indicam o seguinte:")
+    assert not any(t.startswith("Os trechos indicam") for t in seen)  # abertura de lista não é conferida
+    assert [c["citations"] for c in published] == [["T1"]]
