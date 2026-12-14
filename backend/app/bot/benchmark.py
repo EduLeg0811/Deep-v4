@@ -14,10 +14,11 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from .. import config
+from .. import config, mainserver as ms
 from ..config import effort_for, role_model
 from .compare import VectorStoreMode, run_compare, run_judge
 from .engine import run_turn
+from .grade import grid_summary, run_grid
 from .mini_funnel import BOT_DEFAULT_SOURCES
 from .prompts import BotStyle
 from .store import new_chat_id, store as chat_store
@@ -95,6 +96,8 @@ def log_stats(*, path: Path | None = None) -> dict[str, Any]:
         "manualCount": sum(1 for e in entries if e.get("origin") != "batch"),
         "batchCount": sum(1 for e in entries if e.get("origin") == "batch"),
         "withJudge": sum(1 for e in entries if isinstance(e.get("judge"), dict) and e["judge"].get("content")),
+        "gridCount": sum(1 for e in entries if isinstance(e.get("grid"), dict)),
+        "grid": grid_summary(entries),
         "path": str(target),
         "lastAt": entries[0].get("at") if entries else None,
     }
@@ -118,6 +121,7 @@ class BenchmarkRunner:
         self._cancel = threading.Event()
         self._state: dict[str, Any] = {
             "running": False,
+            "grid": False,
             "done": 0,
             "total": 0,
             "currentQuestion": "",
@@ -156,6 +160,7 @@ class BenchmarkRunner:
         compare_model: str | None = None,
         compare_effort: str | None = None,
         run_judge_flag: bool = True,
+        grid: bool = False,
         path: Path | None = None,
     ) -> dict[str, Any]:
         n = max(1, min(len(BENCHMARK_SUITE), int(count)))
@@ -188,7 +193,8 @@ class BenchmarkRunner:
                 "total": len(plan),
                 "currentQuestion": plan[0]["question"],
                 "currentStyle": plan[0]["style"],
-                "currentVectorStore": plan[0]["vectorStore"],
+                "currentVectorStore": "grade 2×2" if grid else plan[0]["vectorStore"],
+                "grid": grid,
                 "totalCostUsd": 0.0,
                 "errors": 0,
                 "lastError": "",
@@ -211,6 +217,23 @@ class BenchmarkRunner:
                         self._state["currentQuestion"] = q
                         self._state["currentStyle"] = st_style
                         self._state["currentVectorStore"] = vs_mode
+
+                    if grid:
+                        try:
+                            res = run_grid(q, style=st_style, model=b_model, effort=b_effort, sources=works,
+                                           run_judge=run_judge_flag)
+                            append_log({"origin": "batch", "kind": "grade2x2", "category": item.get("category") or "",
+                                        "question": q, "style": st_style, "sources": works, "grid": res}, path=path)
+                            with self._lock:
+                                self._state["totalCostUsd"] = round(float(self._state["totalCostUsd"]) + res["costUsd"], 6)
+                        except ms.SERVICE_ERRORS as exc:
+                            log.warning("Grade 2×2 falhou no caso %d (%r)", idx + 1, q, exc_info=True)
+                            with self._lock:
+                                self._state["errors"] = int(self._state["errors"]) + 1
+                                self._state["lastError"] = str(exc)[:240]
+                        with self._lock:
+                            self._state["done"] = idx + 1
+                        continue
 
                     temp_cid = new_chat_id()
                     try:

@@ -333,6 +333,7 @@ export const api = {
     compareModel?: string;
     compareEffort?: string;
     runJudge?: boolean;
+    grid?: boolean;
   }) =>
     fetch("/api/bot/benchmark/start", {
       method: "POST",

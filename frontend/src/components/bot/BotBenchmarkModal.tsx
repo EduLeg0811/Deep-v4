@@ -1,7 +1,7 @@
 import { Download, FlaskConical, Loader2, Play, Square, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
-import type { BotBenchmarkStatus, BotSettings, BotStyle } from "../../lib/types";
+import type { BotBenchmarkStatus, BotGridSummary, BotSettings, BotStyle } from "../../lib/types";
 import { cx } from "../ui";
 
 const ALL_STYLES: { id: BotStyle; label: string }[] = [
@@ -26,6 +26,7 @@ export function BotBenchmarkModal({
   const [styles, setStyles] = useState<BotStyle[]>(["analitico", "enciclopedico", "autopesquisa"]);
   const [vsMode, setVsMode] = useState<"default" | "none" | "both">("default");
   const [runJudge, setRunJudge] = useState(true);
+  const [grid, setGrid] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -70,6 +71,7 @@ export function BotBenchmarkModal({
         compareModel: botSettings.compareModel,
         compareEffort: botSettings.compareEffort,
         runJudge,
+        grid,
       });
       setStatus(next);
     } catch (e) {
@@ -204,8 +206,38 @@ export function BotBenchmarkModal({
               </div>
             </div>
 
+            <div>
+              <div className="mb-1.5 font-medium text-ink-soft">Tipo de bateria</div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { on: false, label: "A/B (BOT × Padrão)" },
+                  { on: true, label: "Grade 2×2 (busca × prompt)" },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    disabled={running}
+                    onClick={() => setGrid(opt.on)}
+                    className={cx(
+                      "rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors disabled:opacity-50",
+                      grid === opt.on ? "border-clay bg-clay/10 text-clay" : "border-line bg-paper text-muted hover:text-ink",
+                    )}
+                  >
+                    {grid === opt.on ? "✓ " : ""}{opt.label}
+                  </button>
+                ))}
+              </div>
+              {grid && (
+                <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+                  Cada pergunta gera 4 respostas com o modelo do BOT: Vector Store e Mini-Funil, cada um com o prompt
+                  padrão e com o Grounded. O Grounded sobre o Vector Store usa os mesmos pedaços que a busca padrão trouxe.
+                  O juiz cego dá nota às quatro.
+                </p>
+              )}
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
-              <div>
+              <div className={cx(grid && "invisible")}>
                 <div className="mb-1.5 font-medium text-ink-soft">Vector Store (BOT Padrão)</div>
                 <select
                   value={vsMode}
@@ -238,6 +270,8 @@ export function BotBenchmarkModal({
               <code className="text-[10.5px]">data/bot_benchmark_log.jsonl</code>.
             </p>
           </div>
+
+          {log?.grid && <GridSummary summary={log.grid} />}
 
           {/* Progresso ao vivo */}
           {job && (job.running || job.done > 0) && (
@@ -292,6 +326,51 @@ export function BotBenchmarkModal({
             )}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function signed(n: number) {
+  return `${n > 0 ? "+" : ""}${n.toFixed(1)}`;
+}
+
+/** O placar médio da grade 2×2: as quatro células e quanto cada eixo muda a nota, em média. */
+function GridSummary({ summary }: { summary: BotGridSummary }) {
+  const rows: [string, keyof BotGridSummary["cells"], keyof BotGridSummary["cells"]][] = [
+    ["Vector Store", "vs_padrao", "vs_grounded"],
+    ["Mini-Funil", "mf_padrao", "mf_grounded"],
+  ];
+  const fmt = (key: keyof BotGridSummary["cells"]) => {
+    const c = summary.cells[key];
+    return `${c.mean?.toFixed(1) ?? "—"} · ${c.wins} vitória${c.wins === 1 ? "" : "s"}`;
+  };
+  return (
+    <div className="space-y-2 rounded-xl border border-line bg-paper/70 p-3">
+      <div className="font-medium text-ink">
+        Grade 2×2 · placar médio do juiz cego ({summary.questions} pergunta{summary.questions === 1 ? "" : "s"}, máx. 40)
+      </div>
+      <table className="w-full text-[11.5px] tabular-nums">
+        <thead>
+          <tr className="text-left text-muted">
+            <th className="font-medium">Busca ↓ · Prompt →</th>
+            <th className="font-medium">Padrão</th>
+            <th className="font-medium">Grounded</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, a, b]) => (
+            <tr key={label}>
+              <td className="py-0.5 text-ink-soft">{label}</td>
+              <td className="py-0.5 text-ink">{fmt(a)}</td>
+              <td className="py-0.5 text-ink">{fmt(b)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="text-[11px] text-muted">
+        Efeito médio da busca (Mini-Funil − Vector Store): <b className="text-ink">{signed(summary.efeitoRecuperacao)}</b>
+        {" · "}do prompt (Grounded − padrão): <b className="text-ink">{signed(summary.efeitoRedacao)}</b>
       </div>
     </div>
   );

@@ -102,6 +102,7 @@ class BenchmarkStartRequest(BaseModel):
     compareModel: str | None = None
     compareEffort: str | None = None
     runJudge: bool = True
+    grid: bool = False  # grade 2×2: Vector Store × Mini-Funil cruzado com prompt padrão × Grounded
 
 
 def _validate_model(model: str | None, effort: str | None) -> tuple[str, str]:
@@ -322,6 +323,7 @@ def post_benchmark_start(payload: BenchmarkStartRequest) -> dict[str, Any]:
         compare_model=c_model,
         compare_effort=c_effort,
         run_judge_flag=payload.runJudge,
+        grid=payload.grid,
     )
 
 

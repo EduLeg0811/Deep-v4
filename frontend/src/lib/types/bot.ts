@@ -29,6 +29,7 @@ export interface BotBenchmarkStatus {
     currentQuestion: string;
     currentStyle: string;
     currentVectorStore: string;
+    grid?: boolean;
     totalCostUsd: number;
     errors: number;
     lastError: string;
@@ -40,10 +41,20 @@ export interface BotBenchmarkStatus {
     manualCount: number;
     batchCount: number;
     withJudge: number;
+    gridCount?: number;
+    grid?: BotGridSummary | null;
     path: string;
     lastAt: string | null;
   };
   suiteSize: number;
+}
+
+/** Resumo da grade 2×2: a média do placar de cada célula e o efeito médio de cada eixo. */
+export interface BotGridSummary {
+  questions: number;
+  cells: Record<"vs_padrao" | "vs_grounded" | "mf_padrao" | "mf_grounded", { label: string; mean: number | null; wins: number }>;
+  efeitoRecuperacao: number;
+  efeitoRedacao: number;
 }
 
 interface BotRetrievalItem {

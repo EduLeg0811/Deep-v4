@@ -385,6 +385,7 @@ export interface Options {
 
 export type {
   BotBenchmarkStatus,
+  BotGridSummary,
   BotCompareResult,
   BotJudgeResult,
   BotMessage,
