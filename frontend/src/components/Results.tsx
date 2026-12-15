@@ -739,6 +739,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                             item={(tab === "lexica" || tab === "expandida" || (tab === "hibrida" && !readSem) ? allLexItems
                               : tab === "semantica" || tab === "hibrida" ? semCites : thoughtCites).get(readOpen)}
                             title={tab === "pensatas" ? "Pensata no corpus" : "Trecho no corpus"} verify={tab === "semantica" || readSem}
+                            revision={rAll.provenance?.corpusFingerprint}
                             onPick={setReadOpen} onClose={() => setReadOpen(null)} />
                         </div>
                       ) : readOpen && tab === "verbetes" ? (

@@ -26,13 +26,16 @@ function loadN(): number {
   }
 }
 
-export function fetchContext(c: Citation): Promise<CorpusContext> {
+/** O entorno do trecho, lido na revisão do corpus em que ele foi lido: a do trecho ou, sem ela, `revision` (a da
+ *  pesquisa, nos trechos das listas). Sem nenhuma das duas, o backend recusa. */
+export function fetchContext(c: Citation, revision?: string | null): Promise<CorpusContext> {
   if (!c.indexId || c.row == null || c.row === "") return Promise.resolve({ available: false, reason: "sem posição no corpus" });
   const extra = (c.contextRows ?? []).filter((x) => String(x) !== String(c.row));
-  const key = `${c.indexId}|${c.row}|${extra.join(",")}|${c.corpusRevision ?? ""}|${c.recordId ?? ""}`;
+  const rev = c.corpusRevision ?? revision ?? null;
+  const key = `${c.indexId}|${c.row}|${extra.join(",")}|${rev ?? ""}|${c.recordId ?? ""}`;
   let p = pending.get(key);
   if (!p) {
-    p = api.corpusContext(c.indexId, c.row, extra, { revision: c.corpusRevision, recordId: c.recordId });
+    p = api.corpusContext(c.indexId, c.row, extra, { revision: rev, recordId: c.recordId });
     const done = () => { pending.delete(key); };
     p.then(done, done);
     pending.set(key, p);
@@ -137,7 +140,7 @@ function CitedParagraph({ text, excerpt, re, span }: { text: string; excerpt: st
  *  cinza). O N de vizinhos se ajusta na barra do painel; as setas passam às marcas anterior e seguinte do texto.
  *  Nas listas (Busca léxica, Busca semântica, Pensatas), o trecho clicado vem pronto (`item`), as setas seguem a lista
  *  (`attr`) e o termo vai destacado. */
-export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, title = "Citações do Corpus", verify }: {
+export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, title = "Citações do Corpus", verify, revision }: {
   id: string; onPick: (id: string) => void; onClose: () => void;
   /** O trecho já resolvido (sem marca [T#] na pesquisa). */
   item?: SemCitation;
@@ -149,6 +152,8 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
   /** Conferir o texto: o parágrafo da posição precisa conter o trecho (a busca semântica guarda o nº do parágrafo à
    *  parte do texto); se não contiver, o painel mostra só o trecho, sem um entorno errado. */
   verify?: boolean;
+  /** A revisão do corpus da pesquisa (`provenance.corpusFingerprint`): o entorno dos trechos que não trazem a sua. */
+  revision?: string | null;
 }) {
   const cited = useCitation(item ? null : id);
   const c = item ?? cited;
@@ -179,8 +184,8 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
     try { localStorage.setItem(N_KEY, String(n)); } catch { /* armazenamento indisponível */ }
   }, [n]);
   const { data: ctx, error } = useFetch(
-    c ? `${c.id}|${c.indexId}|${c.row}|${c.contextRows?.join(",") ?? ""}` : null,
-    () => fetchContext(c!),
+    c ? `${c.id}|${c.indexId}|${c.row}|${c.contextRows?.join(",") ?? ""}|${c.corpusRevision ?? revision ?? ""}` : null,
+    () => fetchContext(c!, revision),
   );
 
   // as marcas na ordem em que aparecem no texto da aba (sem repetir)

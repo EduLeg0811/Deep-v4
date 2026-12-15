@@ -52,4 +52,13 @@ describe("fetchContext", () => {
     expect(depois.available).toBe(false);
     spy.mockRestore();
   });
+
+  it("o trecho das listas, sem revisão própria, pede o entorno na revisão da pesquisa; a do trecho vale primeiro", async () => {
+    const spy = vi.spyOn(api, "corpusContext").mockImplementation(() => Promise.resolve({ available: true, paragraphs: [] }));
+    const lista = { ...c, corpusRevision: undefined };
+    await fetchContext(lista, "rev-pesquisa");
+    await fetchContext(c, "rev-pesquisa");
+    expect(spy.mock.calls.map((call) => call[3]?.revision)).toEqual(["rev-pesquisa", "rev-a"]);
+    spy.mockRestore();
+  });
 });
