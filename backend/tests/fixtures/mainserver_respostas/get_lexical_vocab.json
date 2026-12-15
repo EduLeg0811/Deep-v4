@@ -1,1 +1,1 @@
-{"endpoint": "GET /api/lexical/vocab", "resposta": {"ok": true, "count": 3, "nextAfter": "000", "corpusFingerprint": "a2029c348ddf953ce966f5a41318ad0de3b18ac092610d619b7b5245a8be755b", "words": [["0", 83], ["00", 24], ["000", 262]]}}
+{"endpoint": "GET /api/lexical/vocab", "resposta": {"ok": true, "count": 3, "nextAfter": "000", "corpusFingerprint": "bb8a78acc9e9775f2f10cccd0ee429d9f8759791780ac484fb96c7e6ac549294", "words": [["0", 83], ["00", 24], ["000", 250]]}}
