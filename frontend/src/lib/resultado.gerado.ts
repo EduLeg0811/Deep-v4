@@ -65,6 +65,36 @@ export interface LexicalSource {
   partTotals?: Record<string, number>;
 }
 
+/** A camada da unidade no índice semântico: L0 é parte de um parágrafo, L1 o parágrafo ou item inteiro, L2 parágrafos consecutivos (uma seção de verbete, uma janela de diálogo). */
+export type UnitLayer = "L0" | "L1" | "L2";
+
+export interface UnitSpan {
+  /** O número do parágrafo na obra. */
+  row: number;
+  /** O recorte do parágrafo, em code points (os índices de string do Python): `start` incluído, `end` não. */
+  start: number;
+  end: number;
+}
+
+export interface UnitContextPart {
+  row?: number;
+  /** Até 600 caracteres, com a marcação do corpus. */
+  text: string;
+}
+
+export interface UnitContext {
+  /** A Definologia do verbete ou da seção. */
+  definition?: UnitContextPart;
+  /** O enunciado da lista a que o item pertence. */
+  intro?: UnitContextPart;
+  /** O subtítulo ou grupo dentro da lista. */
+  group?: UnitContextPart;
+  /** A pergunta, quando o trecho é a resposta. */
+  question?: UnitContextPart;
+  /** A resposta, quando o trecho é a pergunta. */
+  answer?: UnitContextPart;
+}
+
 export interface SemanticItem {
   indexId: string;
   source: string;
@@ -79,6 +109,10 @@ export interface SemanticItem {
   leadRow?: number;
   relevance?: number | null;
   ratingStatus?: RatingStatus;
+  unitLayer?: UnitLayer;
+  /** Os parágrafos da unidade na ordem do texto (L2: um por parágrafo, o texto os junta com uma linha em branco). */
+  unitSpans?: UnitSpan[];
+  unitContext?: UnitContext;
 }
 
 export interface CardReview {

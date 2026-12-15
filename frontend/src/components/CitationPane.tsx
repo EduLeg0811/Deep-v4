@@ -2,8 +2,9 @@ import { BookOpen, ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-reac
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { citeNum, useCitation } from "../lib/citations";
-import { CorpusText, plain } from "../lib/text";
-import type { Citation, CorpusContext } from "../lib/types";
+import { CorpusText, InlineCorpus, plain } from "../lib/text";
+import type { Citation, CorpusContext, UnitSpan } from "../lib/types";
+import type { SemCitation } from "./results/semantic";
 import { useFetch } from "../lib/useFetch";
 import { ToneCard } from "./ui";
 
@@ -71,8 +72,46 @@ export function selectContextParagraphs(
   });
 }
 
-/** O parágrafo citado; nos itens de lista (« | ») ou linhas que a IA citou só em parte, os pedaços citados marcados. */
-function CitedParagraph({ text, excerpt, re }: { text: string; excerpt: string; re?: RegExp | null }) {
+/** A marcação aberta (`*`, `**`, `***`) depois de `text`, para um pedaço do parágrafo começar como ele estava. */
+function openMarks(text: string): string {
+  let bold = false, italic = false;
+  for (const m of text.matchAll(/\*{1,3}/g)) {
+    if (m[0].length !== 1) bold = !bold;
+    if (m[0].length !== 2) italic = !italic;
+  }
+  return bold && italic ? "***" : bold ? "**" : italic ? "*" : "";
+}
+
+/** O parágrafo dividido no recorte `span` (em code points, como o índice o conta): antes, o recorte e depois, cada
+ *  pedaço com a marcação que vinha aberta. Null se o recorte não é o trecho (`excerpt`) ou se o parágrafo tem itens ou
+ *  linhas (aí vale a marcação por pedaço do `CitedParagraph`). */
+export function splitSpan(text: string, span: UnitSpan, excerpt: string): [string, string, string] | null {
+  if (text.includes(" | ") || text.includes("\n")) return null;
+  const chars = Array.from(text);
+  const [before, mid, after] = [chars.slice(0, span.start), chars.slice(span.start, span.end), chars.slice(span.end)]
+    .map((x) => x.join(""));
+  if (!mid.trim() || fold(mid) !== fold(excerpt)) return null;
+  const m1 = openMarks(before), m2 = openMarks(before + mid);
+  return [before + m1, m1 + mid + m2, m2 + after];
+}
+
+/** O parágrafo citado; nos itens de lista (« | ») ou linhas que a IA citou só em parte, os pedaços citados marcados;
+ *  com `span` (o trecho é parte do parágrafo), o recorte marcado. */
+function CitedParagraph({ text, excerpt, re, span }: { text: string; excerpt: string; re?: RegExp | null; span?: UnitSpan }) {
+  const cut = span ? splitSpan(text, span, excerpt) : null;
+  if (cut) {
+    return (
+      <div className="prose-cons">
+        <p>
+          <InlineCorpus text={cut[0]} re={re} />
+          <span className="rounded-sm bg-[var(--tone-bg)] box-decoration-clone px-0.5" title="O trecho achado pela busca semântica">
+            <InlineCorpus text={cut[1]} re={re} />
+          </span>
+          <InlineCorpus text={cut[2]} re={re} />
+        </p>
+      </div>
+    );
+  }
   const isList = text.includes(" | ");
   const parts = (isList ? text.split(" | ") : text.split("\n")).map((s) => s.trim()).filter(Boolean);
   const ex = fold(excerpt.replace(/\[…\]/g, " "));
@@ -101,7 +140,7 @@ function CitedParagraph({ text, excerpt, re }: { text: string; excerpt: string; 
 export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, title = "Citações do Corpus", verify }: {
   id: string; onPick: (id: string) => void; onClose: () => void;
   /** O trecho já resolvido (sem marca [T#] na pesquisa). */
-  item?: Citation;
+  item?: SemCitation;
   /** O atributo `data-*` que dá a ordem dos trechos na aba, para as setas. */
   attr?: "cite" | "item";
   /** O termo a destacar no parágrafo. */
@@ -245,7 +284,7 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
                     )}
                     {p.cited ? (
                       <div ref={citedRef} className="border-l-2 border-[var(--tone-indigo-bd)] pl-3">
-                        <CitedParagraph text={p.text} excerpt={c.text} re={re} />
+                        <CitedParagraph text={p.text} excerpt={c.text} re={re} span={item?.span} />
                       </div>
                     ) : p.isJoined ? (
                       <div className="rounded-r-lg border-l-2 border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)]/45 py-1.5 pr-2 pl-3">

@@ -95,6 +95,38 @@ class LexicalSource(TypedDict):
     partTotals: NotRequired[dict[str, float]]
 
 
+#: A camada da unidade no índice semântico: L0 é parte de um parágrafo, L1 o parágrafo ou item inteiro, L2 parágrafos
+#: consecutivos (uma seção de verbete, uma janela de diálogo).
+UnitLayer = Literal["L0", "L1", "L2"]
+
+
+class UnitSpan(TypedDict):
+    #: O número do parágrafo na obra.
+    row: float
+    #: O recorte do parágrafo, em code points (os índices de string do Python): `start` incluído, `end` não.
+    start: float
+    end: float
+
+
+class UnitContextPart(TypedDict):
+    row: NotRequired[float]
+    #: Até 600 caracteres, com a marcação do corpus.
+    text: str
+
+
+class UnitContext(TypedDict):
+    #: A Definologia do verbete ou da seção.
+    definition: NotRequired[UnitContextPart]
+    #: O enunciado da lista a que o item pertence.
+    intro: NotRequired[UnitContextPart]
+    #: O subtítulo ou grupo dentro da lista.
+    group: NotRequired[UnitContextPart]
+    #: A pergunta, quando o trecho é a resposta.
+    question: NotRequired[UnitContextPart]
+    #: A resposta, quando o trecho é a pergunta.
+    answer: NotRequired[UnitContextPart]
+
+
 class SemanticItem(TypedDict):
     indexId: str
     source: str
@@ -109,6 +141,10 @@ class SemanticItem(TypedDict):
     leadRow: NotRequired[float]
     relevance: NotRequired[float | None]
     ratingStatus: NotRequired[RatingStatus]
+    unitLayer: NotRequired[UnitLayer]
+    #: Os parágrafos da unidade na ordem do texto (L2: um por parágrafo, o texto os junta com uma linha em branco).
+    unitSpans: NotRequired[list[UnitSpan]]
+    unitContext: NotRequired[UnitContext]
 
 
 class CardReview(TypedDict):

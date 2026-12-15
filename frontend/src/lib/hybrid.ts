@@ -4,7 +4,7 @@
  *  aparece. A lista léxica é uma só, das obras juntas, pela nota BM25 relativa à maior da obra. */
 import { lexKey } from "../components/results/lexical";
 import { semKey } from "../components/results/semantic";
-import type { LexicalItem, LexicalSource, Meta, SemanticItem } from "./types";
+import type { LexicalItem, LexicalSource, Meta, SemanticItem, UnitContext, UnitLayer, UnitSpan } from "./types";
 
 /** A constante da fusão: o valor de costume, que não deixa o 1.º de uma lista valer muito mais que o 5.º. */
 const RRF_K = 60;
@@ -30,6 +30,8 @@ export interface HybridItem {
   similarity?: number;
   /** A nota da fusão (a soma de 1/(K + posição)). */
   score: number;
+  /** O trecho da semântica: o que o índice diz da unidade (a camada, os parágrafos dela e o contexto), quando diz. */
+  unit?: { layer?: UnitLayer; spans?: UnitSpan[]; context?: UnitContext };
 }
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
@@ -82,6 +84,8 @@ export function fuseHybrid(sources: LexicalSource[], semantic: SemanticItem[],
     out.set(id, {
       key: semKey(i), origin: "semantica", indexId: it.indexId, source: it.source, title: it.title, text: it.text,
       meta: it.meta, semPos: i + 1, similarity: it.score, score: part,
+      ...(it.unitLayer || it.unitSpans || it.unitContext
+        ? { unit: { layer: it.unitLayer, spans: it.unitSpans, context: it.unitContext } } : {}),
     });
   });
   return [...out.values()].sort((a, b) => b.score - a.score

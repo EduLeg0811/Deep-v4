@@ -165,7 +165,10 @@
     "groups[].matches[].text",
     "groups[].matches[].metadata",
     "groups[].matches[].score",
-    "groups[].matches[].semantic_score"
+    "groups[].matches[].semantic_score",
+    "groups[].matches[].layer",
+    "groups[].matches[].citations",
+    "groups[].matches[].context"
    ],
    "semantico": true
   },

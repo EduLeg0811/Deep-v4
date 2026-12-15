@@ -1,12 +1,12 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, Network, Search } from "lucide-react";
 import type { HybridItem } from "../../lib/hybrid";
-import { CorpusText } from "../../lib/text";
 import { sourceTone, toneVars } from "../../lib/tones";
 import { useViewMode } from "../../lib/viewMode";
 import { useReveal } from "../ShowMore";
 import { cx, MetaLine, Pill } from "../ui";
 import { metaParts } from "./shared";
+import { UnitBadge, UnitContextLines, UnitText } from "./unit";
 
 /** Quantos trechos cada obra mostra antes do «Mostrar mais». */
 const FIRST = 10;
@@ -121,8 +121,10 @@ export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, act
                         <span className="font-serif text-[13px] font-semibold text-[var(--tone)]"
                           title={semantic ? "A posição do trecho na busca semântica" : "A posição do trecho na base híbrida inteira"}>{rank}.º</span>
                         {!semantic && <Origin it={it} />}
+                        <UnitBadge unit={it.unit} />
                       </div>
-                      <CorpusText text={it.text} re={it.origin === "lexica" ? lexRe : re} />
+                      <UnitContextLines context={it.unit?.context} re={re} />
+                      <UnitText it={it} re={it.origin === "lexica" ? lexRe : re} />
                       <MetaLine parts={[label, it.title, ...metaParts(it.meta), where,
                         ...(it.similarity != null ? [`similaridade ${it.similarity.toFixed(3)}`] : [])]} />
                     </div>

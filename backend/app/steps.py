@@ -435,6 +435,40 @@ def checked_citations(text: str, bank: CitationBank | None) -> tuple[str, dict[s
                  **({"citationsWeak": weak} if weak else {})}
 
 
+UNIT_LAYERS = ("L0", "L1", "L2")
+UNIT_CONTEXT = ("definition", "intro", "group", "question", "answer")
+
+
+def unit_fields(m: dict[str, Any]) -> dict[str, Any]:
+    """O que o índice semântico diz da unidade achada, quando diz: a camada (`unitLayer`: L0 é parte de um parágrafo,
+    L1 o parágrafo ou item inteiro, L2 parágrafos consecutivos), a posição de cada parágrafo dela no texto
+    (`unitSpans`: o nº do parágrafo e o recorte em code points, na ordem do texto) e o que a situa (`unitContext`:
+    a Definologia, o enunciado e o grupo da lista, a pergunta ou a resposta). As chaves têm nome próprio: `layer`, nos
+    itens, é a camada do léxico."""
+    out: dict[str, Any] = {}
+    if m.get("layer") in UNIT_LAYERS:
+        out["unitLayer"] = m["layer"]
+    spans = [{"row": int(c["row"]), "start": int(c.get("start") or 0), "end": int(c.get("end") or 0)}
+             for c in m.get("citations") or [] if isinstance(c, dict) and isinstance(c.get("row"), int)]
+    if spans:
+        out["unitSpans"] = spans
+    raw = m.get("context") if isinstance(m.get("context"), dict) else {}
+    context = {k: {**({"row": int(v["row"])} if isinstance(v.get("row"), int) else {}), "text": str(v["text"])}
+               for k in UNIT_CONTEXT if isinstance(v := raw.get(k), dict) and str(v.get("text") or "").strip()}
+    if context:
+        out["unitContext"] = context
+    return out
+
+
+def semantic_row(m: dict[str, Any]) -> int | None:
+    """O número do parágrafo na obra, o da busca léxica: `lexical_row`; sem ele, o `number` dos metadados (no índice
+    R3 o `number` é a numeração da própria obra, o § do livro ou o nº do verbete, e não serve de posição)."""
+    if isinstance(m.get("lexical_row"), int):
+        return int(m["lexical_row"])
+    num = (m.get("metadata") or {}).get("number")
+    return int(num) if num is not None and str(num).isdigit() else None
+
+
 def semantic_items(sem, lex_sources, literal: str, m_total: int, label_by_index, rate_input: str = "",
                     term: str = "", warn=lambda _msg: None, min_relevance: float = SEMANTIC_MIN,
                     cand_factor: int = 2, pool_max: int = 0) -> dict[str, Any]:
@@ -456,9 +490,9 @@ def semantic_items(sem, lex_sources, literal: str, m_total: int, label_by_index,
             continue
         md = m.get("metadata") or {}
         idx = str(m.get("index_id") or "").lower()
-        num = md.get("number")
+        row = semantic_row(m)
         if (literal and query_matches(text, literal)) or any(nt in ln for ln in lex_norms) or (
-            num is not None and (idx, int(num) if str(num).isdigit() else -1) in lex_keys
+            row is not None and (idx, row) in lex_keys
         ):
             dropped += 1
             continue
@@ -468,7 +502,7 @@ def semantic_items(sem, lex_sources, literal: str, m_total: int, label_by_index,
         out.append({
             "indexId": idx,
             "source": pretty_label(label_by_index.get(idx, m.get("index_label") or idx.upper())),
-            "row": int(num) if num is not None and str(num).isdigit() else None,
+            "row": row,
             "title": str(md.get("title") or ""),
             "text": text,
             "score": round(float(m.get("score") or 0), 4),
@@ -476,6 +510,7 @@ def semantic_items(sem, lex_sources, literal: str, m_total: int, label_by_index,
             "meta": _meta({"number": md.get("number"), "pagina": md.get("pagina") or md.get("page"),
                            "area": md.get("area"), "author": md.get("author"), "date": md.get("date"),
                            "argumento": md.get("argumento")}),
+            **unit_fields(m),
         })
     # Nota da IA (Decisions API), a mesma da busca léxica (1.4.195, ADR 0001): a pergunta EXPLAIN_Q, a escala
     # CONTRIB_LEVELS e o aspecto, para o trecho semântico concorrer à base canônica nas mesmas condições. Descarta o

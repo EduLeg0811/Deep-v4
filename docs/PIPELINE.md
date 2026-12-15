@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 14/12/2026, versão 1.7.063 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 14/12/2026, versão 1.7.064 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -91,6 +91,12 @@ de escolher os candidatos (com o radical ligado, `recuperação* & de* & cons*`,
 Sem índice semântico no inventário do MainServer (`mainserver.semantic_available`, regra 32), a semântica não pede
 overview, vetores nem o embedding da consulta: a etapa termina com «sem índice semântico no MainServer», a
 proveniência marca `semanticUnavailable` e a léxica segue sozinha; a pesquisa só semântica é recusada (409).
+O índice R3 acha unidades em três camadas: parte de um parágrafo (L0), o parágrafo ou item (L1) e parágrafos
+consecutivos (L2). O trecho leva à tela a camada, os parágrafos dela e o que a situa (`steps.unit_fields`:
+`unitLayer`, `unitSpans`, `unitContext`). Nas abas Semântica e Híbrida o contexto (Definologia, enunciado e grupo da
+lista, pergunta ou resposta) aparece acima do trecho; L0 tem o selo «trecho» e, no painel, o recorte marcado no
+parágrafo inteiro; L2 tem o selo «bloco» com a faixa §§ e os parágrafos separados. A posição do trecho é o
+`lexical_row` (no R3 o `metadata.number` é a numeração da própria obra, que segue no «Nº»).
 
 Tudo isso, mais os **trechos fixos** (o verbete e o glossário), forma a **base de entrada** (`bases.Entrada`).
 
