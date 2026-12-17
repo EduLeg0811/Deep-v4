@@ -105,9 +105,17 @@ export interface BotRetrievalReport {
   items: BotRetrievalItem[];
 }
 
+interface BotVerificationNotice {
+  text: string;
+  status: "parcial" | "incerto" | "sem_evidencia" | "unavailable";
+  label: string;
+  citations: string[];
+}
+
 export interface BotMessage {
   evidenceState?: "respondida" | "parcial" | "insuficiente" | "indisponivel";
-  publishedClaims?: { id: string; text: string; citations: string[] }[];
+  publishedClaims?: { id: string; text: string; citations: string[]; status?: string }[];
+  verificationNotices?: BotVerificationNotice[];
   retrievalReport?: BotRetrievalReport;
   role: "user" | "assistant";
   content: string;

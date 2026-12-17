@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { BookOpen, CheckCircle2, Filter, Layers, Link2, Sparkles, Search, Zap } from "lucide-react";
+import { AlertCircle, BookOpen, CheckCircle2, Filter, Layers, Link2, Sparkles, Search, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { sourceNickname } from "../../lib/apelidos";
 import type { BotMessage, Citation } from "../../lib/types";
@@ -189,6 +189,35 @@ export function BotAnswerReport({
           sub={sent > 0 ? `${Math.round((cited / sent) * 100)}% uso` : undefined}
         />
       </div>
+
+      {/* Notas de verificação (quando houver ressalvas sem poluir a prosa) */}
+      {message.verificationNotices && message.verificationNotices.length > 0 && (
+        <div className="rounded-xl border border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)]/60 p-3">
+          <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-semibold tracking-wide text-[var(--tone-amber-fg)] uppercase">
+            <AlertCircle size={11} /> Notas de verificação ({message.verificationNotices.length})
+          </div>
+          <ul className="space-y-1.5">
+            {message.verificationNotices.map((n, idx) => (
+              <li key={`${idx}-${n.status}`} className="flex flex-wrap items-baseline gap-1.5 text-[11px] leading-snug text-ink-soft">
+                <span className="rounded bg-surface/90 px-1.5 py-0.5 text-[9.5px] font-semibold text-[var(--tone-amber-fg)]">
+                  {n.label}
+                </span>
+                <span className="min-w-0 flex-1">{n.text}</span>
+                {n.citations.map((cid) => (
+                  <button
+                    key={cid}
+                    type="button"
+                    onClick={() => onPickCitation?.(cid)}
+                    className="rounded bg-clay-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-clay hover:brightness-95"
+                  >
+                    {cid}
+                  </button>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Distribuição por Obra (barras horizontais animadas) */}
       {bySource.length > 0 && (

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Columns2, Download, Layers, Loader2, MessageSquareText, Plus, RotateCcw, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowUp, Columns2, Download, Layers, Loader2, MessageSquareText, Plus, RotateCcw, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
@@ -644,6 +644,42 @@ export function OpenBotView({
                             )}
                             <CopyButton text={m.content} />
                           </div>
+                          {m.verificationNotices && m.verificationNotices.length > 0 && (
+                            <details className="mt-2.5 rounded-xl border border-line/70 bg-paper/65 px-3 py-2 text-[11.5px] text-ink-soft">
+                              <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium text-muted hover:text-ink">
+                                <AlertCircle size={12} className="shrink-0 text-[var(--tone-amber-fg)]" />
+                                <span>
+                                  {m.verificationNotices.length === 1
+                                    ? "1 nota de verificação"
+                                    : `${m.verificationNotices.length} notas de verificação`}
+                                </span>
+                              </summary>
+                              <ul className="mt-2 space-y-1.5 border-t border-line/60 pt-2">
+                                {m.verificationNotices.map((n, ni) => (
+                                  <li key={`${ni}-${n.status}`} className="flex flex-wrap items-baseline gap-1.5 leading-snug">
+                                    <span className="rounded-md bg-[var(--tone-amber-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--tone-amber-fg)]">
+                                      {n.label}
+                                    </span>
+                                    <span className="min-w-0 flex-1 text-ink-soft">{n.text}</span>
+                                    {n.citations.length > 0 && (
+                                      <span className="inline-flex items-center gap-1">
+                                        {n.citations.map((cid) => (
+                                          <button
+                                            key={cid}
+                                            type="button"
+                                            onClick={() => setCiteOpen(cid)}
+                                            className="rounded bg-clay-soft px-1 py-0.5 font-mono text-[10px] font-semibold text-clay hover:brightness-95"
+                                          >
+                                            {cid}
+                                          </button>
+                                        ))}
+                                      </span>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
                           {session && <EditorialReport chatId={session.id} index={i} message={m} />}
                         </motion.div>
                       )}

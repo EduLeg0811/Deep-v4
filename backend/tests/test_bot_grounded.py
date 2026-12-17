@@ -50,7 +50,7 @@ def _integral(q):
 
 
 @pytest.mark.parametrize(("veredito", "aviso"), [
-    ("sem_evidencia", "Sem apoio nos trechos citados"),
+    ("sem_evidencia", "Sem apoio direto nos trechos citados"),
     ("parcial", "Apoio parcial"),
     ("incerto", "Apoio incerto"),
     ("integral", ""),
@@ -86,21 +86,30 @@ def test_bot_distingue_definicao_da_afirmacao_que_empresta_citacao(monkeypatch, 
     assert msg["evidenceState"] == ("respondida" if veredito == "integral" else "parcial")
     assert msg["evidenceClaims"][veredito] >= 1
     assert (definicao in msg["content"]) == (veredito != "contradicao")
+    # Prosa limpa: sem prefixo em negrito inline; a ressalva vai em verificationNotices.
+    assert "**Apoio" not in msg["content"] and "**Sem apoio" not in msg["content"]
+    notices = msg.get("verificationNotices") or []
     if aviso:
-        assert msg["content"].startswith(f"**{aviso}:** {definicao}")
-    assert routes.get_session(conversa)["session"]["messages"][-1]["content"] == msg["content"]
+        assert any(n["label"] == aviso and n["text"] == definicao for n in notices)
+    else:
+        assert not notices
+    saved = routes.get_session(conversa)["session"]["messages"][-1]
+    assert saved["content"] == msg["content"]
+    assert (saved.get("verificationNotices") or []) == notices
 
 
-def test_bot_sinaliza_apoio_parcial_explicito_sem_afetar_frase_integral(monkeypatch):
+def test_bot_sinaliza_apoio_parcial_explicito_sem_poluir_prosa(monkeypatch):
     def decidir(inp, qs, **kw):
         return [{"name": qs[0]["name"], "probabilities": [{"value": "parcial", "probability": 1}]},
                 _integral(qs[1])]
 
     monkeypatch.setattr(ms, "decide", decidir)
     texto = "Primeira afirmação [T1]. Outra afirmação [T1]."
-    final, _, _, estado, *_ = engine._verify_bot_draft(texto, {"T1": "Outra afirmação."}, {"T1": _trecho(1)})
+    final, _, _, estado, claims, _ = engine._verify_bot_draft(texto, {"T1": "Outra afirmação."}, {"T1": _trecho(1)})
     assert estado == "parcial"
-    assert final == f"**Apoio parcial:** {texto}"
+    assert final == texto
+    assert len(claims.notices) == 1
+    assert claims.notices[0]["label"] == "Apoio parcial" and "Primeira afirmação" in claims.notices[0]["text"]
 
 
 def test_bot_preserva_limite_da_definicao_sem_liberar_fato_na_mesma_linha(monkeypatch):
@@ -138,8 +147,9 @@ def test_bot_avisa_falha_na_frase_e_ao_reabrir(monkeypatch, conversa, estado):
     msg = engine.run_turn(conversa, "AB")["message"]
     assert msg["evidenceState"] == estado
     assert ("verificação de sustentação está indisponível" in msg["content"]) == (estado == "indisponivel")
-    assert "Sem conferência:** Segunda ideia" in msg["content"]
-    assert ("Sem conferência:** Primeira ideia" in msg["content"]) == (estado == "indisponivel")
+    notices = msg.get("verificationNotices") or []
+    assert any(n["label"] == "Sem conferência" and "Segunda ideia" in n["text"] for n in notices)
+    assert any(n["label"] == "Sem conferência" and "Primeira ideia" in n["text"] for n in notices) == (estado == "indisponivel")
     assert routes.get_session(conversa)["session"]["messages"][-1] == msg
 
 
@@ -150,7 +160,8 @@ def test_bot_avisa_falha_na_frase_que_herda_citacao(monkeypatch, conversa):
     monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: [_integral(qs[0])] if next(respostas) else [])
     msg = engine.run_turn(conversa, "A")["message"]
     assert msg["evidenceState"] == "parcial"
-    assert "Sem conferência:** A ideia" in msg["content"]
+    notices = msg.get("verificationNotices") or []
+    assert any(n["label"] == "Sem conferência" and "A ideia" in n["text"] for n in notices)
     assert msg["evidenceClaims"]["indisponivel"] == 1
 
 
@@ -341,3 +352,73 @@ def test_bot_diversifica_sem_duplicar_nem_ultrapassar_orcamento():
     assert len(mini_funnel._selecionar(itens, 8, dims)) == 6
     longos = [(1, i, dict(_trecho(i), text=str(i).zfill(4) + "x" * 996)) for i in range(80)]
     assert len(mini_funnel._selecionar(longos, 80, {})) == 40
+
+
+def test_bot_frase_de_fechamento_apos_citacao_no_mesmo_paragrafo_herda_e_corta_contradicao(monkeypatch):
+    def decidir(inp, qs, **kw):
+        out = []
+        for q in qs:
+            val = "contradicao" if "contraditória" in q["instructions"] else "integral"
+            out.append({"name": q["name"], "probabilities": [{"value": val, "probability": 1}]})
+        return out
+
+    monkeypatch.setattr(ms, "decide", decidir)
+    draft = (
+        "A paraconexão é o vínculo prévio entre consciências [T1]. "
+        "Na prática, isso explica a continuidade assistencial. "
+        "Essa ligação é contraditória ao paradigma."
+    )
+    final, _, ids, estado, claims, _ = engine._verify_bot_draft(draft, {"T1": "Vínculo prévio."}, {"T1": _trecho(1)})
+    assert "continuidade assistencial" in final
+    assert "contraditória" not in final
+    assert ids == ["T1"] and estado == "parcial" and claims["contradicao"] == 1
+
+
+def test_bot_contexto_complementar_exige_base_citada_e_corta_contradicao(monkeypatch):
+    def decidir(inp, qs, **kw):
+        out = []
+        for q in qs:
+            val = "contradicao" if "contradiz" in q["instructions"] else "integral"
+            out.append({"name": q["name"], "probabilities": [{"value": val, "probability": 1}]})
+        return out
+
+    monkeypatch.setattr(ms, "decide", decidir)
+    draft = (
+        "Paraconexão é a ligação prévia entre consciências [T1].\n\n"
+        "### Contexto complementar\n"
+        "Em termos amplos, o tema dialoga com a convivência interconsciencial. "
+        "Esta frase contradiz o corpus."
+    )
+    final, _, ids, estado, claims, _ = engine._verify_bot_draft(
+        draft, {"T1": "Ligação prévia."}, {"T1": _trecho(1)}, allow_complementary=True,
+    )
+    assert "### Contexto complementar" in final
+    assert "convivência interconsciencial" in final
+    assert "contradiz o corpus" not in final
+    assert ids == ["T1"] and claims["contradicao"] == 1
+
+    # No estilo enciclopédico, a seção complementar não entra.
+    enc, *_ = engine._verify_bot_draft(
+        draft, {"T1": "Ligação prévia."}, {"T1": _trecho(1)}, allow_complementary=False,
+    )
+    assert "Contexto complementar" not in enc and "convivência interconsciencial" not in enc
+
+    # Sem citação válida na resposta, contexto complementar sozinho continua insuficiente.
+    sem_base = "### Contexto complementar\nTexto livre sem citação."
+    vazio, pub, _, st, *_ = engine._verify_bot_draft(
+        sem_base, {"T1": "Ligação prévia."}, {"T1": _trecho(1)}, allow_complementary=True,
+    )
+    assert vazio == "" and not pub and st == "insuficiente"
+
+
+def test_bot_format_excerpts_agrupa_por_obra():
+    from app.bot.context import format_excerpts
+
+    formatted = format_excerpts([
+        {"id": "T1", "indexId": "dac", "title": "Termo A", "text": "Primeiro."},
+        {"id": "T2", "indexId": "ecwv", "title": "Verbete B", "text": "Segundo."},
+        {"id": "T3", "indexId": "dac", "title": "Termo C", "text": "Terceiro."},
+    ])
+    assert "### Dicionário de Argumentos da Conscienciologia" in formatted
+    assert "### Enciclopédia da Conscienciologia" in formatted
+    assert formatted.index("[T1]") < formatted.index("[T3]") < formatted.index("[T2]")

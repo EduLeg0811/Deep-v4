@@ -194,23 +194,27 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     trazia trechos que o Mini-Funil já acha; e o BOT deixa de depender do ciclo das pesquisas.
     *Guardião:* `test_decisoes_guardioes.py` (nenhum módulo de `app/bot/` lê pesquisa salva; a rota ignora a
     pesquisa anexada e a conversa nasce aberta).
-28. **A conferência do BOT corta só o desvio.** A frase citada sai se os trechos a contradizem ou não a sustentam
-    de forma alguma (`sem_evidencia`); a parcial e a incerta ficam. A frase sem [T#] seguida, no mesmo parágrafo, de
-    uma frase citada é conferida com os [T#] dela e só sai se contradisser; transição, pergunta, abertura de lista e
-    sugestão marcada («Para começar», «Exemplo hipotético») não são conferidas. Assim o prompt não precisa pôr um [T#]
-    em cada frase (decisão do dono, 14/12/2026).
-    *Por quê:* escrita mais fluida, sem deixar a prosa entre citações fora da conferência.
-    *Guardião:* `test_auditoria_integral.py` (a frase sem [T#] herda a citação seguinte e só cai se contradiz).
-    Uma afirmação sem citação própria nem citação seguinte no parágrafo sai. A abertura de outro
-    parágrafo não empresta evidência à anterior. A Porteira do BOT sugere termos, nunca evidências.
-    Só trechos recuperados nas obras selecionadas chegam à redação como base.
-    Cada frase que herda uma citação tem parecer próprio. O BOT sinaliza na frase o apoio parcial, incerto
-    ou ausente. A definição pedida exige fundamento próprio. Se apenas a relação com outro conceito tiver
-    apoio, a redação explicita o limite e cita a relação. O BOT não consulta o tesauro na coesão, na leitura
-    da pergunta nem nas variantes. As flexões das locuções continuam vindo do corpus.
+28. **A conferência do BOT corta só o desvio e mantém a prosa limpa.** A frase citada sai se os trechos a
+    contradizem ou não a sustentam de forma alguma (`sem_evidencia`); a parcial e a incerta ficam. A frase sem
+    [T#] dentro de um parágrafo citado herda a citação mais próxima no mesmo parágrafo (seguinte ou anterior,
+    permitindo pontes e fechamentos didáticos) e só sai se contradisser; transição, pergunta, abertura de lista
+    e sugestão marcada («Para começar», «Exemplo hipotético») não são conferidas. Nuances de apoio (`parcial`,
+    `incerto`, `sem_evidencia` em frase herdada, `unavailable`) são gravadas em `verificationNotices` e exibidas
+    de modo discreto na interface, sem poluir o texto corrido (atualizado em 16/12/2026).
+    *Por quê:* escrita mais fluida e agradável, sem abrir mão da conferência nem esconder limitações de apoio.
+    *Guardião:* `test_auditoria_integral.py` (a frase sem [T#] herda a citação no parágrafo e só cai se contradiz).
+    Uma afirmação sem citação própria nem outra citação no mesmo parágrafo sai. A abertura de outro
+    parágrafo não empresta evidência à anterior. A seção demarcada «### Contexto complementar» (permitida nos
+    estilos não enciclopédicos) dispensa [T#], só sobrevive quando há base citada na resposta e tem cada frase
+    verificada contra contradição ao corpus. A Porteira do BOT sugere termos, nunca evidências.
+    Só trechos recuperados nas obras selecionadas chegam à redação como base (agrupados por obra).
+    Cada frase que herda uma citação tem parecer próprio. A definição pedida exige fundamento próprio. Se apenas
+    a relação com outro conceito tiver apoio, a redação explicita o limite e cita a relação. O BOT não consulta
+    o tesauro na coesão, na leitura da pergunta nem nas variantes. As flexões das locuções continuam vindo do
+    corpus.
     A resposta precisa de pelo menos uma afirmação com citação válida. Se a conferência falhar, cada frase
-    afetada recebe um aviso na própria mensagem. O acompanhamento usa só a base da resposta imediatamente
-    anterior. Sem ela, avisa e encerra o turno.
+    afetada entra em `verificationNotices` (e, em falha total, a mensagem exibe o aviso de indisponibilidade).
+    O acompanhamento usa só a base da resposta imediatamente anterior. Sem ela, avisa e encerra o turno.
     *Guardião:* `test_bot_grounded.py`.
     O juiz da comparação A/B é cego: recebe «Resposta X» e «Resposta Y» em ordem sorteada, sem dizer qual é o BOT, e
     o placar volta com os nomes (`test_bot_phase2.py`).

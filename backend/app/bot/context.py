@@ -6,8 +6,8 @@ from typing import Any
 from .. import clusters, fontes
 from ..textutil import plain
 
-MAX_EXCERPT_CHARS = 1_100
-MAX_EXPANDED_EXCERPT_CHARS = 2_200
+MAX_EXCERPT_CHARS = 1_400
+MAX_EXPANDED_EXCERPT_CHARS = 2_800
 
 
 def excerpt_text(item: dict[str, Any]) -> str:
@@ -58,13 +58,22 @@ def pretty_source_name(source: Any = "", index_id: Any = "") -> str:
 
 
 def format_excerpts(excerpts: list[dict[str, Any]]) -> str:
-    lines: list[str] = []
+    """Agrupa os trechos por obra (preservando a ordem de prioridade) para dar leitura mais contínua ao LLM."""
+    if not excerpts:
+        return ""
+    grouped: dict[str, list[dict[str, Any]]] = {}
     for item in excerpts:
-        cid = item["id"]
         src = pretty_source_name(item.get("source"), item.get("indexId"))
-        title = item.get("title") or ""
-        crows = item.get("contextRows")
-        span = f"§{crows[0]}–{crows[-1]}" if isinstance(crows, list) and len(crows) > 1 else ""
-        meta = " · ".join(x for x in (src, title, span) if x)
-        lines.append(f"[{cid}]" + (f" ({meta})" if meta else "") + f": {excerpt_text(item)}")
-    return "\n\n".join(lines)
+        grouped.setdefault(src or "Corpus", []).append(item)
+    blocks: list[str] = []
+    for src, items in grouped.items():
+        lines = [f"### {src}"] if len(grouped) > 1 else []
+        for item in items:
+            cid = item["id"]
+            title = item.get("title") or ""
+            crows = item.get("contextRows")
+            span = f"§{crows[0]}–{crows[-1]}" if isinstance(crows, list) and len(crows) > 1 else ""
+            meta = " · ".join(x for x in (src, title, span) if x)
+            lines.append(f"[{cid}]" + (f" ({meta})" if meta else "") + f": {excerpt_text(item)}")
+        blocks.append("\n\n".join(lines))
+    return "\n\n".join(blocks)
