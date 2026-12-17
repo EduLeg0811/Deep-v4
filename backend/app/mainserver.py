@@ -411,6 +411,11 @@ def continuity(source_id: str, rows: list[int]) -> dict[str, Any]:
 SEMANTIC_UNAVAILABLE = {"groups": [], "totalFound": 0, "semanticUnavailable": True}
 
 
+# Como o MainServer liga o índice semântico às posições do corpus. Faz parte da chave do cache: as respostas guardadas
+# quando o índice ainda usava as posições da data da vetorização apontam para outros parágrafos e não valem.
+SEM_ROWS = "aligned-by-text"
+
+
 def semantic_overview(
     term: str,
     limit: int,
@@ -449,7 +454,7 @@ def semantic_overview(
         payload["useRagContext"] = False
         payload["vectorStoreIds"] = []
     mode = ms_cache.normalize_mode(ms_cache.decisions_cache.get())
-    cache_key = {"_kind": "semantic_overview", "corpus": corpus_fingerprint(), **payload}
+    cache_key = {"_kind": "semantic_overview", "corpus": corpus_fingerprint(), "rows": SEM_ROWS, **payload}
     if mode == "use":
         hit = ms_cache.json_get(cache_key)
         if hit is not None:
@@ -487,7 +492,7 @@ def vectors(items: list[tuple[str, int]], row_base: Literal["lexical", "semantic
     corpus = corpus_fingerprint()
 
     def key(s: str, r: int) -> dict[str, Any]:
-        return {"_kind": "semantic_vector", "corpus": corpus, "s": s, "r": r, "b": row_base}
+        return {"_kind": "semantic_vector", "corpus": corpus, "rows": SEM_ROWS, "s": s, "r": r, "b": row_base}
 
     cached_by_idx = ms_cache.json_get_many([key(s, r) for s, r in req_pairs]) if mode == "use" else {}
     want: list[tuple[str, int]] = []
