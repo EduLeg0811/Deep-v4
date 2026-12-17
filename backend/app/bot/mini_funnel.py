@@ -5,7 +5,7 @@ Fluxo por turno:
 2. A Porteira do BOT separa conceitos e dimensões de busca. A coesão preserva locuções (regra 27).
 3. Busca híbrida estritamente dentro das `sources` selecionadas (nunca amplia o escopo automaticamente).
 4. Expansão de continuidade de parágrafos via `clusters.enrich_items()` + `clusters.consolidate_entries()`
-   usando o Mapa de Continuidade do Corpus (`data/paragraph_links.json`).
+   pelas marcações do corpus, em qualquer obra; o mapa (`data/paragraph_links.json`) só vale sem elas.
 5. Filtro semântico de relevância via Decisions API (`bot.relevancia`) para montar a base da conversa (não é a base canônica de uma pesquisa: ADR 0006).
 6. Sinalização explícita de baixa cobertura (`lowCoverage`) quando o escopo selecionado traz poucos trechos.
 """
@@ -498,13 +498,13 @@ def _balance_sources(
 
 
 def _expand_continuity(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
-    """Expande continuidade de parágrafos via Mapa de Continuidade (`clusters.py`) e consolida sobreposições."""
+    """Expande a continuidade de parágrafos de cada obra (`clusters.enrich_items`) e consolida sobreposições."""
     if not items:
         return [], 0
     by_source: dict[str, list[dict[str, Any]]] = {}
     for it in items:
         idx = str(it.get("indexId") or "").lower()
-        if idx in clusters.SOURCE_SET:
+        if idx:
             by_source.setdefault(idx, []).append(it)
 
     st_cfg = {"clusters": BOT_CLUSTER_CFG}

@@ -258,3 +258,18 @@ def test_bot_leva_os_paragrafos_do_bloco_semantico():
     raw = {"indexId": "dac", "row": 5, "text": "A\n\nB",
            "citations": [{"row": 5, "start": 0, "end": 1}, {"row": 6, "start": 0, "end": 1}]}
     assert [s["row"] for s in _normalize_row(raw, via="semantica")["unitSpans"]] == [5, 6]
+
+
+def test_bot_usa_as_marcacoes_em_obra_fora_da_lista_sequencial(tmp_path, monkeypatch):
+    from app.bot.mini_funnel import _expand_continuity
+    monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
+    clusters.invalidate_cache()
+    assert "ecwv" not in clusters.SOURCE_SET
+    by_p = {p: {"paragraph": p, "title": "C", "text": f"Parágrafo {p}."} for p in (1, 2)}
+    marcas = {"ecwv": {"marked": True, "blocks": [{"row": 2, "rows": [1, 2], "leadRow": 1}]}}
+    monkeypatch.setattr(clusters.ms, "continuity", lambda s, _r: marcas.get(s, {"marked": False, "blocks": []}))
+    monkeypatch.setattr(clusters.cc, "fetch_paragraphs", lambda _s, _r: by_p)
+    marcada, sem_marcas = ({"indexId": s, "row": 2, "title": "C", "text": "Parágrafo 2."} for s in ("ecwv", "quest"))
+    result, expandidos = _expand_continuity([marcada, sem_marcas])
+    assert expandidos == 1 and result[0]["contextText"] == "Parágrafo 1.\n\nParágrafo 2."
+    assert "contextText" not in result[1]
