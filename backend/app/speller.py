@@ -378,6 +378,21 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
         out["glossary"] = None
         out["multi"] = None
         return out
+    # Curto-circuito: se o termo (e ao menos uma palavra substantiva dele) não existe no corpus inteiro,
+    # não gasta dezenas de segundos em sinônimos/glossário/coesão/leitura sobre uma palavra inexistente.
+    if (out["presence"] is not None and out["presence"]["corpus"] == 0
+            and "?" not in out["term"] and len(out["term"].split()) <= 3):
+        words = [w for w in out["term"].split() if len(w) >= 3]
+        try:
+            word_hits = form_counts(words, []) if words else {}
+        except ms.SERVICE_ERRORS:
+            word_hits = {}
+        if words and any(word_hits.get(w, (0, 0))[1] == 0 for w in words):
+            out["glossary"] = None
+            out["multi"] = None
+            out["cohesion"] = None
+            out["plan"] = None
+            return out
     fut = _pool.submit(corpus_synonyms, out["term"], version, st)  # em paralelo com a consulta ao glossário
     try:
         syn = fut.result(timeout=SYN_DEADLINE)
@@ -442,6 +457,60 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
     return out
 
 
+def _fuzzy_candidates(raw: str, limit: int = 6) -> list[str]:
+    """Candidatos ortograficamente próximos no vocabulário do tesauro (expressão inteira e por palavra)."""
+    if not raw or is_boolean(raw) or len(raw.split()) > MAX_WORDS:
+        return []
+    try:
+        from .thesaurus import service
+        from .thesaurus.text import is_stopword, normalize_for_match
+
+        th = service.current()
+        if not len(th):
+            return []
+        keys = list(th.terms)
+        out: list[str] = []
+        seen = {norm(raw)}
+
+        def add(cand: str) -> None:
+            k = norm(cand)
+            if k and k not in seen and len(cand) <= MAX_LEN:
+                seen.add(k)
+                out.append(cand)
+
+        # 1. Expressão inteira próxima de um termo-cabeça do tesauro
+        q_norm = normalize_for_match(raw)
+        for match in difflib.get_close_matches(q_norm, keys, n=4, cutoff=0.68):
+            entry = th.get(match)
+            if entry and entry.get("term"):
+                add(str(entry["term"]))
+
+        # 2. Em expressões de várias palavras, repara cada palavra fora do vocabulário
+        words = raw.split()
+        if len(words) >= 2:
+            single_keys = [k for k in keys if " " not in k]
+            rebuilt: list[str] = []
+            changed_any = False
+            for w in words:
+                wn = normalize_for_match(w)
+                if is_stopword(wn) or th.get(wn) is not None:
+                    entry = th.get(wn)
+                    rebuilt.append(_match_case(w, str(entry["term"])) if entry else w)
+                    continue
+                close = difflib.get_close_matches(wn, single_keys, n=1, cutoff=0.65)
+                if close:
+                    entry = th.get(close[0])
+                    rebuilt.append(_match_case(w, str(entry["term"])) if entry else close[0])
+                    changed_any = True
+                else:
+                    rebuilt.append(w)
+            if changed_any:
+                add(" ".join(rebuilt))
+        return out[:limit]
+    except ms.SERVICE_ERRORS:
+        return []
+
+
 def _similar(a: str, b: str) -> bool:
     return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio() >= MIN_SIMILARITY
 
@@ -457,14 +526,23 @@ def _check(raw: str, keep: dict[str, Any], st: dict[str, Any] | None = None) -> 
         prob = answers[0].get("probability") if answers else None
         if isinstance(prob, (int, float)) and prob < 0.5:
             return keep  # bem grafado: não gasta geração
-        model, effort = role_model(st or {}, "corretor")
-        out = json.loads(ms.llm(GUIDE, raw, model=model, effort=effort, verbosity="low",
-                                max_output_tokens=150, response_schema=SCHEMA, hedge_after=6.0))
+        cands = _fuzzy_candidates(raw)
+        user_msg = (
+            f"Termo digitado: {raw}\n"
+            f"Termos ortograficamente próximos no corpus: {', '.join(cands)}"
+            if cands
+            else f"Termo digitado (com provável erro de grafia): {raw}"
+        )
+        model, _ = role_model(st or {}, "corretor")
+        out = json.loads(ms.llm(GUIDE, user_msg, model=model, effort=effort_for(model, "low"), verbosity="low",
+                                max_output_tokens=200, response_schema=SCHEMA, hedge_after=6.0))
     except ms.SERVICE_ERRORS:
         log.warning("Porteira ortográfica indisponível; seguindo com o termo digitado", exc_info=True)
         return keep
     fixed = str(out.get("termo") or "").strip().strip("\"'“”.")
     if not out.get("corrigido") or not fixed or fixed.lower() == raw.lower():
+        if cands and difflib.SequenceMatcher(None, norm(raw), norm(cands[0])).ratio() >= 0.78:
+            return {"term": cands[0], "original": raw, "changed": True, "reason": "grafia próxima registrada no corpus"}
         return keep
     if len(fixed) > MAX_LEN or not _similar(raw, fixed):
         log.info("Correção descartada (parece troca de termo): %r -> %r", raw, fixed)

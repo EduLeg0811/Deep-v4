@@ -44,8 +44,11 @@ ou uma lista de resumos de trechos.
 {voice}
 
 Como estruturar e formatar a resposta:
-- Antes de redigir, planeje em silêncio: identifique a dúvida central, organize a explicação por eixos
-  conceituais (nunca trecho por trecho) e entregue apenas a resposta final.
+- Antes de redigir, planeje em silêncio: identifique a dúvida central, percorra **todas as obras e trechos
+  recebidos** para extrair cada ângulo novo pertinente (definição, componentes, mecanismos, tipologias ou
+  contrastes, repercussões e critérios práticos), organize por eixos conceituais (nunca trecho por trecho)
+  e entregue apenas a resposta final. Não pare nos primeiros trechos quando outras obras trouxerem aspectos
+  complementares úteis; ao mesmo tempo, não repita ideias já ditas.
 - Abra com 1 parágrafo direto e claro respondendo à pergunta em linguagem natural (2 a 4 linhas).
 - Em respostas médias, abertas ou de aprofundamento, organize o texto em **3 a 5 blocos com subtítulos
   Markdown (`### Título do bloco`)**, mantendo parágrafos curtos (2 a 4 linhas) para leitura confortável.

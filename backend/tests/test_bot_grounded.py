@@ -351,7 +351,49 @@ def test_bot_diversifica_sem_duplicar_nem_ultrapassar_orcamento():
         "núcleo", "mecanismo", "contraste", "técnica"]
     assert len(mini_funnel._selecionar(itens, 8, dims)) == 6
     longos = [(1, i, dict(_trecho(i), text=str(i).zfill(4) + "x" * 996)) for i in range(80)]
-    assert len(mini_funnel._selecionar(longos, 80, {})) == 24
+    assert len(mini_funnel._selecionar(longos, 80, {})) == 32
+
+
+def test_bot_balance_sources_respeita_indice_de_importancia():
+    # Com 3 obras e 12 vagas: obra peso 5 recebe teto maior que obra peso 2.
+    approved = [
+        *[(0.9 - i * 0.01, i, {"indexId": "blog-tertulias", "text": f"b{i}"}) for i in range(10)],
+        *[(0.8 - i * 0.01, 20 + i, {"indexId": "dac", "text": f"d{i}"}) for i in range(10)],
+        *[(0.7 - i * 0.01, 40 + i, {"indexId": "ecwv", "text": f"e{i}"}) for i in range(10)],
+    ]
+    picked = mini_funnel._balance_sources(approved, 12)
+    counts = {s: sum(1 for x in picked if x["indexId"] == s) for s in ("dac", "ecwv", "blog-tertulias")}
+    assert counts["dac"] >= counts["ecwv"] > counts["blog-tertulias"]
+
+    # Peso customizado invertendo a prioridade altera a distribuição de vagas.
+    custom = mini_funnel._balance_sources(approved, 12, source_weights={"blog-tertulias": 5, "dac": 1, "ecwv": 1})
+    c_counts = {s: sum(1 for x in custom if x["indexId"] == s) for s in ("dac", "ecwv", "blog-tertulias")}
+    assert c_counts["blog-tertulias"] > c_counts["dac"]
+
+
+def test_bot_preserva_paragrafos_ancora_quando_fusao_atinge_teto(monkeypatch):
+    monkeypatch.setattr(mini_funnel, "_locution", lambda *a: None)
+    monkeypatch.setattr(mini_funnel, "_read_query_ai", lambda *a: (["paraprocedencia"], {}, "pergunta"))
+    monkeypatch.setattr(ms, "term_context", lambda *a: {})
+    monkeypatch.setattr(ms, "semantic_overview", lambda *a, **kw: {})
+    monkeypatch.setattr(
+        ms, "occurrences_multi",
+        lambda *a, **kw: {"results": [{"indexId": "dac", "row": i, "text": f"Trecho {i}"} for i in range(1, 25)]},
+    )
+    monkeypatch.setattr(
+        mini_funnel, "_expand_anchor_chapters",
+        lambda cands, concepts, seen: ([*cands, {"indexId": "dac", "row": 999, "text": "Âncora essencial", "anchorChapter": True}], 1),
+    )
+    monkeypatch.setattr(mini_funnel, "_expand_continuity", lambda rows: (rows, 0))
+    seen_texts: list[str] = []
+
+    def decide(inp, qs, **kw):
+        seen_texts.extend(q["instructions"] for q in qs)
+        return [{"name": q["name"], "score": 4} for q in qs]
+
+    monkeypatch.setattr(ms, "decide", decide)
+    mini_funnel.run_mini_funnel("paraprocedencia", ["dac"], candidate_budget=20, result_limit=10)
+    assert any("Âncora essencial" in t for t in seen_texts)
 
 
 def test_bot_frase_de_fechamento_apos_citacao_no_mesmo_paragrafo_herda_e_corta_contradicao(monkeypatch):
@@ -477,3 +519,9 @@ def test_bot_reconhece_distincao_sustentada_e_sinaliza_causalidade_inventada(mon
     )
     final_cc, _, _, estado_cc, claims_cc, _ = engine._verify_bot_draft(causal_citada, presented, by_id)
     assert estado_cc == "parcial" and "causa o acoplamento" not in final_cc and claims_cc.dropped == 1
+
+
+def test_bot_porteira_aceita_conceito_corrigido_de_erro_de_digitacao():
+    assert mini_funnel._anchored_or_typo("autoparaprocedência cursista", "autoparaprcedencia cursista")
+    assert mini_funnel._anchored_or_typo("curso intermissivo", "cvurco intermibivo")
+    assert not mini_funnel._anchored_or_typo("projeciologia", "cvurco intermibivo")

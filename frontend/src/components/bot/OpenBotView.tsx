@@ -206,6 +206,7 @@ export function OpenBotView({
         candidateBudget: botSettings.candidateBudget,
         resultLimit: botSettings.resultLimit,
         minRelevance: botSettings.minRelevance,
+        sourceWeights: botSettings.sourceWeights,
         onStatus: setStatus,
         signal: ctrl.signal,
       });
@@ -220,7 +221,7 @@ export function OpenBotView({
       setStatus("");
       abortRef.current = null;
     }
-  }, [input, busy, ensureSession, style, botSettings.model, botSettings.effort, botSettings.candidateBudget, botSettings.lexLimit, botSettings.minRelevance, botSettings.resultLimit, botSettings.semLimit, onSessionChange, compareOpen, runCompare]);
+  }, [input, busy, ensureSession, style, botSettings.model, botSettings.effort, botSettings.candidateBudget, botSettings.lexLimit, botSettings.minRelevance, botSettings.resultLimit, botSettings.semLimit, botSettings.sourceWeights, onSessionChange, compareOpen, runCompare]);
 
   // Se o usuário digitou direto no Composer da Home em modo BOT, envia automaticamente ao abrir (seguro com StrictMode)
   useEffect(() => {

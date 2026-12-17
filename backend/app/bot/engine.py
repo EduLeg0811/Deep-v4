@@ -596,6 +596,7 @@ def _run_turn(
         candidate_budget=cand_budget,
         result_limit=res_limit,
         min_relevance=(float(fc["minRelevance"]) / 10.0) if fc.get("minRelevance") is not None else None,
+        source_weights=fc.get("sourceWeights"),
     )
     route = mf["route"]
     concepts: list[str] = mf["concepts"]

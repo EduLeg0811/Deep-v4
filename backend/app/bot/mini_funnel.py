@@ -11,6 +11,7 @@ Fluxo por turno:
 """
 from __future__ import annotations
 
+import difflib
 import logging
 import re
 from typing import Any, Literal
@@ -28,7 +29,8 @@ BotRoute = Literal["followup", "simples", "analitica"]
 
 MIN_RELEVANCE = 0.30
 DEFAULT_RESULT_LIMIT = 32
-MAX_CONTEXT_CHARS = 24_000
+MAX_CONTEXT_CHARS = 32_000
+EVAL_EXCERPT_CHARS = 2_800
 LOW_COVERAGE_THRESHOLD = 3
 MAX_ANCHOR_CHAPTERS = 2
 MAX_ANCHOR_EXTRA_PARAS = 10
@@ -37,7 +39,40 @@ MAX_UNIT_FORMS = 3  # flexões de uma locução buscadas além da forma digitada
 BOT_DEFAULT_SOURCES: tuple[str, ...] = (
     "ecwv", "lo-tab", "dac", "projeciologia", "book-700-exp", "tea", "hsp", "hsr", "tnp", "prox", "dupla", "tc", "ccg",
 )
-LO = "lo-tab"  # as pensatas: curtas, ganham teto para não monopolizar a base da conversa
+DEFAULT_SOURCE_WEIGHT = 3
+# Índice de importância por obra (1 a 5): define o teto proporcional de vagas na seleção final do BOT.
+DEFAULT_SOURCE_WEIGHTS: dict[str, int] = {
+    "lo-tab": 5,
+    "lo-intro": 5,
+    "dac": 5,
+    "book-700-exp": 4,
+    "ecwv": 4,
+    "projeciologia": 4,
+    "dicionario-de-neologismos": 4,
+    "tea": 3,
+    "hsr": 3,
+    "hsp": 3,
+    "ccg": 3,
+    "tnp": 3,
+    "prox": 3,
+    "dupla": 3,
+    "tc": 3,
+    "zf": 3,
+    "ne": 3,
+    "proj1986": 3,
+    "oque": 3,
+    "mr": 3,
+    "mini-arlindo": 2,
+    "mini-edu": 2,
+    "quest": 2,
+    "quest-tab-ord": 2,
+    "blog-tertulias": 2,
+    "transcricoes-tertulias": 2,
+    "entrevistas-zefiro": 2,
+    "anotacoes-verbetes-edu": 2,
+    "circulo-mentalsomatico": 2,
+    "curso-evoluciologos": 2,
+}
 BOT_CLUSTER_CFG: dict[str, Any] = {
     "maxPrevSteps": 2,
     "maxNextSteps": 2,
@@ -169,15 +204,30 @@ def _unit_search(terms: list[str], locutions: list[str]) -> list[str]:
     return list({norm(t): t for t in out[::-1]}.values())[::-1]
 
 
+def _anchored_or_typo(target: str, question: str) -> bool:
+    """Aceita o conceito planejado se está ancorado na pergunta ou é correção ortográfica próxima dela."""
+    tn, qn = norm(target), norm(question)
+    if tn == qn or interpret.anchored(target, question, known=[]):
+        return True
+    if difflib.SequenceMatcher(None, tn, qn).ratio() >= 0.62:
+        return True
+    q_words = [w for w in re.findall(r"[\wÀ-ÖØ-öø-ÿ-]{3,}", qn)]
+    t_words = [w for w in re.findall(r"[\wÀ-ÖØ-öø-ÿ-]{3,}", tn)]
+    return bool(t_words) and all(
+        any(difflib.SequenceMatcher(None, tw, qw).ratio() >= 0.62 for qw in q_words)
+        for tw in t_words
+    )
+
+
 def _read_query_ai(question: str, locution: str | None = None) -> tuple[list[str], dict[str, str], str]:
-    """O plano só sugere termos. A coesão e a ancoragem na pergunta protegem o núcleo."""
+    """O plano só sugere termos. A coesão e a ancoragem (com tolerância a erro de digitação) protegem o núcleo."""
     raw = planejamento.planejar(question)
     kind = str(raw.get("tipo") or "")
     if locution:
         concepts = [locution]
     else:
         targets = planejamento.termos(raw.get("conceitos"), 3)
-        concepts = [t for t in targets if norm(t) == norm(question) or interpret.anchored(t, question, known=[])]
+        concepts = [t for t in targets if _anchored_or_typo(t, question)]
         concepts = concepts or _extract_concepts_fallback(question)
     return concepts, planejamento.complementos(raw, concepts), kind
 
@@ -274,7 +324,7 @@ def _expand_anchor_chapters(
             if key in seen:
                 continue
             seen.add(key)
-            added.append({**ex, "indexId": idx, "source": src_label, "score": 0.0})
+            added.append({**ex, "indexId": idx, "source": src_label, "score": 0.0, "anchorChapter": True})
 
     if not added:
         return candidates, 0
@@ -311,7 +361,7 @@ def _format_verbete_sections(data: dict[str, Any], fallback_text: str = "") -> s
     merged = "\n\n".join(parts)
     if fallback_text and norm(fallback_text)[:80] not in norm(merged):
         merged = f"{fallback_text}\n\n{merged}"
-    return merged[:2200]
+    return merged[:EVAL_EXCERPT_CHARS]
 
 
 def _data_iso(value: Any) -> str:
@@ -372,8 +422,20 @@ def _expand_encyclopedia_verbetes(
     return candidates, enriched
 
 
-def _balance_sources(approved: list[tuple[float, int, dict[str, Any]]], max_final: int) -> list[dict[str, Any]]:
-    """Intercala obras para evitar monopólio de aforismos curtos (ex.: LO) quando há outras fontes relevantes."""
+def _source_weight(src: str, weights: dict[str, int] | None = None) -> int:
+    key = src.strip().lower()
+    if weights and key in weights:
+        return max(1, min(5, int(weights[key])))
+    return DEFAULT_SOURCE_WEIGHTS.get(key, DEFAULT_SOURCE_WEIGHT)
+
+
+def _balance_sources(
+    approved: list[tuple[float, int, dict[str, Any]]],
+    max_final: int,
+    *,
+    source_weights: dict[str, int] | None = None,
+) -> list[dict[str, Any]]:
+    """Intercala obras aplicando teto proporcional ao índice de importância (1–5) de cada obra."""
     if len(approved) <= max_final:
         return [x[2] for x in approved]
     by_src: dict[str, list[tuple[float, int, dict[str, Any]]]] = {}
@@ -383,15 +445,24 @@ def _balance_sources(approved: list[tuple[float, int, dict[str, Any]]], max_fina
     if len(by_src) <= 1:
         return [x[2] for x in approved[:max_final]]
 
-    lo_cap = max(4, max_final // 3)
-    has_non_lo = any(s != LO for s in by_src)
+    total_w = max(1, sum(_source_weight(s, source_weights) for s in by_src))
+    max_share = max(4, round(max_final * 0.45)) if len(by_src) >= 3 else max_final
+    caps: dict[str, int] = {}
+    for s in by_src:
+        w = _source_weight(s, source_weights)
+        floor = 2 if w >= 3 else 1
+        raw_cap = round(max_final * (w / total_w) * 1.35)
+        caps[s] = max(floor, min(max_share, raw_cap))
+
     picked: list[dict[str, Any]] = []
     picked_ids: set[int] = set()
     src_counts: dict[str, int] = {}
 
-    # 1. Garante ao menos os 2 melhores de cada fonte (respeitando ordem global de relevância)
-    for src, group in sorted(by_src.items(), key=lambda kv: -kv[1][0][0]):
-        quota = 2 if src != LO else min(2, lo_cap)
+    # 1. Garante os melhores de cada obra (priorizando maior índice de importância e maior relevância)
+    ordered_srcs = sorted(by_src.items(), key=lambda kv: (-_source_weight(kv[0], source_weights), -kv[1][0][0]))
+    for src, group in ordered_srcs:
+        w = _source_weight(src, source_weights)
+        quota = min(caps[src], 2 if w >= 3 else 1)
         for _rel, _idx, item in group[:quota]:
             if len(picked) >= max_final:
                 break
@@ -399,20 +470,20 @@ def _balance_sources(approved: list[tuple[float, int, dict[str, Any]]], max_fina
             picked_ids.add(id(item))
             src_counts[src] = src_counts.get(src, 0) + 1
 
-    # 2. Completa por relevância global, aplicando teto ao LO enquanto houver outras fontes
+    # 2. Completa por relevância global, respeitando o teto proporcional de cada obra
     for _rel, _idx, item in approved:
         if len(picked) >= max_final:
             break
         if id(item) in picked_ids:
             continue
         src = str(item.get("indexId") or item.get("source") or "").lower()
-        if src == LO and has_non_lo and src_counts.get(LO, 0) >= lo_cap:
+        if src_counts.get(src, 0) >= caps.get(src, max_final):
             continue
         picked.append(item)
         picked_ids.add(id(item))
         src_counts[src] = src_counts.get(src, 0) + 1
 
-    # 3. Se ainda sobrou vaga, preenche com o restante aprovado (incluindo LO)
+    # 3. Se ainda sobrou vaga (obras com menos trechos que o teto), completa com o restante aprovado
     if len(picked) < max_final:
         for _rel, _idx, item in approved:
             if len(picked) >= max_final:
@@ -450,8 +521,13 @@ def _expand_continuity(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]
     return result, expanded_count
 
 
-def _selecionar(approved: list[tuple[float, int, dict[str, Any]]], limit: int,
-                dimensions: dict[str, str]) -> list[dict[str, Any]]:
+def _selecionar(
+    approved: list[tuple[float, int, dict[str, Any]]],
+    limit: int,
+    dimensions: dict[str, str],
+    *,
+    source_weights: dict[str, int] | None = None,
+) -> list[dict[str, Any]]:
     """Reserva lugar ao núcleo e aos melhores complementos antes de preencher por obra e relevância."""
     buckets: dict[str, list[dict[str, Any]]] = {d: [] for d in planejamento.DIMENSOES}
     unique = []
@@ -478,7 +554,8 @@ def _selecionar(approved: list[tuple[float, int, dict[str, Any]]], limit: int,
     result = []
     remaining = MAX_CONTEXT_CHARS
     used = set()
-    for item in [*priority, *_balance_sources(unique, limit), *(row[2] for row in unique)]:
+    balanced = _balance_sources(unique, limit, source_weights=source_weights)
+    for item in [*priority, *balanced, *(row[2] for row in unique)]:
         if len(result) >= limit:
             break
         if id(item) in used:
@@ -500,6 +577,7 @@ def _filter_by_relevance(
     glossary_notes: list[str] | None = None,
     min_relevance: float = MIN_RELEVANCE,
     dimensions: dict[str, str] | None = None,
+    source_weights: dict[str, int] | None = None,
 ) -> list[dict[str, Any]]:
     """Avalia relevância dos candidatos via Decisions API em lote único e filtra ruído."""
     if not items:
@@ -522,7 +600,7 @@ def _filter_by_relevance(
     )
     questions: list[dict[str, Any]] = []
     for i, it in enumerate(items):
-        body = plain(clusters.item_text(it)).strip()[:1100]
+        body = plain(clusters.item_text(it)).strip()[:EVAL_EXCERPT_CHARS]
         questions.append({
             "type": "score",
             "name": f"r{i}",
@@ -534,7 +612,8 @@ def _filter_by_relevance(
         answers = ms.decide(inp, questions, timeout=ms.DECISIONS_FAST)
     except ms.SERVICE_ERRORS:
         log.debug("Mini-Funil: filtro de relevância via Decisions indisponível; mantendo ordem híbrida", exc_info=True)
-        return _selecionar([(0.0, i, it) for i, it in enumerate(items)], max_final, dimensions)
+        return _selecionar([(0.0, i, it) for i, it in enumerate(items)], max_final, dimensions,
+                           source_weights=source_weights)
 
     by_name = {a.get("name"): a for a in (answers or []) if isinstance(a, dict)}
     top = max(1, len(CONTRIB_LEVELS) - 1)
@@ -554,11 +633,12 @@ def _filter_by_relevance(
             rated.append((-1.0, i, it))
 
     if not any_scored:
-        return _selecionar([(0.0, i, it) for i, it in enumerate(items)], max_final, dimensions)
+        return _selecionar([(0.0, i, it) for i, it in enumerate(items)], max_final, dimensions,
+                           source_weights=source_weights)
 
     approved = [x for x in rated if x[0] >= cut]
     approved.sort(key=lambda x: (-x[0], x[1]))
-    return _selecionar(approved, max_final, dimensions)
+    return _selecionar(approved, max_final, dimensions, source_weights=source_weights)
 
 
 def run_mini_funnel(
@@ -574,6 +654,7 @@ def run_mini_funnel(
     candidate_budget: int | None = None,
     result_limit: int | None = None,
     min_relevance: float | None = None,
+    source_weights: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Executa o Mini-Funil v2 ao vivo respeitando estritamente as `sources` selecionadas."""
     works = list(sources) if sources else list(BOT_DEFAULT_SOURCES)
@@ -730,12 +811,15 @@ def run_mini_funnel(
     # Expansão de continuidade (Mapa de Continuidade do Corpus) + consolidação de sobreposições
     expanded, continuity_count = _expand_continuity(candidates)
     expanded = [item for item in expanded if item["indexId"] in allowed]
-    expanded = expanded[:max_candidates]
+    # Preserva parágrafos/verbetes-âncora antes do corte para não descartá-los quando a fusão atinge o teto.
+    anchors = [item for item in expanded if item.get("anchorChapter")]
+    others = [item for item in expanded if not item.get("anchorChapter")]
+    expanded = [*anchors, *others][:max_candidates]
 
-    # Filtro semântico de relevância via Decisions API (a base da conversa, balanceada entre obras)
+    # Filtro semântico de relevância via Decisions API (a base da conversa, balanceada por importância de obra)
     final_excerpts = _filter_by_relevance(
         question, expanded, max_final=max_final, glossary_notes=glossary_notes, min_relevance=eff_min_rel,
-        dimensions=dimensions,
+        dimensions=dimensions, source_weights=source_weights,
     )
     if audit is not None:
         audit.update(screened=final_excerpts)

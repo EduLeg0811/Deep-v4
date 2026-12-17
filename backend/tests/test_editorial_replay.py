@@ -26,6 +26,9 @@ RECORDED_DECISIONS_MODEL = "gpt-6-luna"
 
 @pytest.fixture(autouse=True)
 def sem_rede(monkeypatch):
+    from app.thesaurus import service as th_service
+    from app.thesaurus.thesaurus import Thesaurus
+
     # Failed deriva de BaseException. As recuperações do app não escondem uma tentativa de rede.
     def forbidden(*args, **kwargs):
         pytest.fail("O replay editorial tentou acessar a rede.")
@@ -34,6 +37,8 @@ def sem_rede(monkeypatch):
         monkeypatch.setattr(socket.socket, name, forbidden)
     monkeypatch.setattr(socket, "getaddrinfo", forbidden)
     monkeypatch.setattr(ms._session, "request", forbidden)
+    # O replay editorial não depende do tesauro local em disco (pode variar entre revisões do corpus).
+    monkeypatch.setattr(th_service, "current", lambda: Thesaurus())
 
 
 class Replay:

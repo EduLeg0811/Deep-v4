@@ -118,6 +118,39 @@ def test_glossary_offers_other_entries(monkeypatch):
     assert terms[:2] == ["EV Tríplice", "EV Instantâneo"] and "ev" not in terms and len(terms) <= 4
 
 
+def test_fuzzy_candidates_and_fallback_when_llm_refuses_typo(monkeypatch):
+    from app.thesaurus import service
+    from app.thesaurus.thesaurus import Thesaurus
+
+    th = Thesaurus({
+        "autoparaprocedencia cursista": {"term": "Autoparaprocedência Cursista", "docs": 12, "origins": ["ec"], "forms": []},
+        "curso intermissivo": {"term": "Curso Intermissivo", "docs": 100, "origins": ["ec"], "forms": []},
+    })
+    monkeypatch.setattr(service, "current", lambda: th)
+    monkeypatch.setattr(speller.ms, "decide", lambda *a, **k: [{"probability": 0.95}])
+    seen_inputs: list[str] = []
+
+    def fake_llm(sys, inp, **kw):
+        seen_inputs.append(inp)
+        assert kw["effort"] == "low"
+        return json.dumps({"termo": "autoparaprcedencia cursista", "corrigido": False, "motivo": ""})
+
+    monkeypatch.setattr(speller.ms, "llm", fake_llm)
+    r = speller.check("autoparaprcedencia cursista")
+    assert r["changed"] and r["term"] == "Autoparaprocedência Cursista"
+    assert "Autoparaprocedência Cursista" in seen_inputs[0]
+
+
+def test_check_with_glossary_short_circuits_nonexistent_word(monkeypatch):
+    monkeypatch.setattr(speller, "check", lambda t, st=None: {"term": t, "original": t, "changed": False, "reason": ""})
+    monkeypatch.setattr(speller, "presence", lambda t, s: {"docs": 0, "corpus": 0})
+    monkeypatch.setattr(speller, "form_counts", lambda words, s: {w: (0, 0) for w in words})
+    monkeypatch.setattr(speller, "corpus_synonyms", lambda *a, **k: (_ for _ in ()).throw(AssertionError("não deve chamar")))
+    out = speller.check_with_glossary("xyzqwert inexistente", "canonical", porteira="variantes", sources=["dac"])
+    assert out["glossary"] is None and out["multi"] is None and out["plan"] is None
+
+
+
 def test_glossary_silent_when_same_term_or_unknown(monkeypatch):
     monkeypatch.setattr(speller.ms, "term_context", _ctx("Proéxis"))
     assert speller.glossary_choice("proexis") is None  # só acento

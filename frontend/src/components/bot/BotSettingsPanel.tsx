@@ -6,7 +6,7 @@ import { defaultAllSourceIds, menuSources, NO_SOURCES } from "../../lib/config";
 import { toneVars, type Tone } from "../../lib/tones";
 import type { BotSettings, BotStyle, Options, Settings } from "../../lib/types";
 import { cx, InfoTip, Segmented } from "../ui";
-import { DEFAULT_BOT_SETTINGS } from "../../lib/settings";
+import { DEFAULT_BOT_SETTINGS, DEFAULT_BOT_SOURCE_WEIGHTS } from "../../lib/settings";
 import { BotBenchmarkModal } from "./BotBenchmarkModal";
 import { EFFORT_LABELS } from "./labels";
 import { MODELO_RACIOCINIO } from "../../lib/modelos.gerado";
@@ -40,6 +40,7 @@ export function BotSettingsPanel({
   const effortsFor = (m: string) => options?.modelEfforts?.[m] ?? options?.efforts ?? ["none", "low", "medium", "high"];
   const [benchOpen, setBenchOpen] = useState(false);
   const [labOpen, setLabOpen] = useState(false);
+  const [weightsOpen, setWeightsOpen] = useState(false);
   const [logCount, setLogCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -102,6 +103,26 @@ export function BotSettingsPanel({
   const candidateBudget = botSettings.candidateBudget ?? DEFAULT_BOT_SETTINGS.candidateBudget!;
   const resultLimit = Math.min(botSettings.resultLimit ?? DEFAULT_BOT_SETTINGS.resultLimit!, candidateBudget);
   const minRelevance = botSettings.minRelevance ?? DEFAULT_BOT_SETTINGS.minRelevance!;
+  const weightsMap: Record<string, number> = { ...DEFAULT_BOT_SOURCE_WEIGHTS, ...(botSettings.sourceWeights ?? {}) };
+  const weightOf = (id: string) => {
+    const raw = weightsMap[id.toLowerCase()];
+    return Number.isFinite(raw) ? Math.max(1, Math.min(5, Math.round(raw))) : 3;
+  };
+  const activeWeightedSources = visibleSources
+    .filter((s) => selected.includes(s.indexId))
+    .sort((a, b) => weightOf(b.indexId) - weightOf(a.indexId)
+      || shownName(a).localeCompare(shownName(b), "pt", { sensitivity: "base" }));
+  const totalSelectedWeight = Math.max(1, activeWeightedSources.reduce((acc, s) => acc + weightOf(s.indexId), 0));
+  const maxShare = activeWeightedSources.length >= 3 ? Math.max(4, Math.round(resultLimit * 0.45)) : resultLimit;
+  const maxSlotsOf = (id: string) => {
+    const w = weightOf(id);
+    const floor = w >= 3 ? 2 : 1;
+    const raw = Math.round(resultLimit * (w / totalSelectedWeight) * 1.35);
+    return Math.max(floor, Math.min(maxShare, raw));
+  };
+  const setWeight = (id: string, nextWeight: number) => {
+    patchBot({ sourceWeights: { ...weightsMap, [id.toLowerCase()]: Math.max(1, Math.min(5, nextWeight)) } });
+  };
 
   const clampNum = (v: number, lo: number, hi: number, fallback: number) =>
     Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback;
@@ -168,6 +189,69 @@ export function BotSettingsPanel({
             <Tags size={12} aria-hidden />
           </button>
         </div>
+        {activeWeightedSources.length > 1 && (
+          <div className="border-t border-line/60 pt-2">
+            <button
+              type="button"
+              onClick={() => setWeightsOpen((v) => !v)}
+              aria-expanded={weightsOpen}
+              className="flex w-full items-center gap-1.5 text-left text-[11px] font-medium text-ink-soft hover:text-ink"
+            >
+              <span>Importância por obra (1–5)</span>
+              <span className="ml-0.5 inline-block align-middle">
+                <InfoTip label="Sobre: Importância por obra">
+                  Define o teto proporcional de vagas de cada obra na seleção final do BOT (5 = máxima prioridade, 1 = apoio pontual).
+                </InfoTip>
+              </span>
+              <ChevronDown size={13} className={cx("ml-auto shrink-0 opacity-60 transition-transform", !weightsOpen && "-rotate-90")} />
+            </button>
+            {weightsOpen && (
+              <div className="mt-2 space-y-1.5">
+                <div className="max-h-56 space-y-1 overflow-y-auto pr-0.5">
+                  {activeWeightedSources.map((s) => {
+                    const w = weightOf(s.indexId);
+                    const cap = maxSlotsOf(s.indexId);
+                    return (
+                      <div key={s.indexId} className="flex items-center gap-1.5 rounded-lg border border-line/60 bg-paper/70 px-2 py-1 text-[11px]">
+                        <span className="min-w-0 flex-1 truncate text-ink" title={s.label}>
+                          {shownName(s)}
+                        </span>
+                        <span className="shrink-0 text-[10px] text-muted tabular-nums" title="Vagas máximas proporcionais com todas as obras ativas">
+                          ≤{cap}
+                        </span>
+                        <div className="inline-flex shrink-0 rounded-md border border-line bg-surface p-0.5" role="group" aria-label={`Importância de ${s.label}`}>
+                          {[1, 2, 3, 4, 5].map((lvl) => (
+                            <button
+                              key={lvl}
+                              type="button"
+                              aria-pressed={w === lvl}
+                              onClick={() => setWeight(s.indexId, lvl)}
+                              className={cx(
+                                "grid size-4 place-items-center rounded text-[10px] font-semibold tabular-nums transition-colors",
+                                w === lvl ? "bg-clay text-white" : "text-muted hover:text-ink",
+                              )}
+                            >
+                              {lvl}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => patchBot({ sourceWeights: { ...DEFAULT_BOT_SOURCE_WEIGHTS } })}
+                    className="text-[10.5px] text-muted hover:text-ink hover:underline"
+                  >
+                    Restaurar prioridades padrão
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </Card>
 
       {/* 2. Resposta e Modelo */}
@@ -299,7 +383,7 @@ export function BotSettingsPanel({
             <span className="text-[11px] text-muted">
               Trechos ao LLM
               <span className="ml-0.5 inline-block align-middle">
-                <InfoTip label="Sobre: Trechos ao LLM">Máximo de trechos selecionados por relevância, dimensão e obra, até 24.000 caracteres de conteúdo.</InfoTip>
+                <InfoTip label="Sobre: Trechos ao LLM">Máximo de trechos selecionados por relevância, dimensão e importância de obra, até 32.000 caracteres de conteúdo.</InfoTip>
               </span>
             </span>
             <input

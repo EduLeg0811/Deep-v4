@@ -136,7 +136,7 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
           roleValues(eff, ["rapido", "raciocinio"]), eff.llmCache !== false, eff.familyMax).catch(() => null);
         dispatch({ type: "CHECKING", value: false });
         if (seq !== startSeq.current) return;
-        if (!c && reads) {
+        if (!c) {
           dispatch({ type: "OPEN_CHOICE", choice: { typed: term, spell: null, options: [], readMissed: true } });
           return;
         }

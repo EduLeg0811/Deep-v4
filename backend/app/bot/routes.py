@@ -46,6 +46,7 @@ class SendMessageRequest(BaseModel):
     candidateBudget: int | None = Field(default=None, ge=20, le=250)
     resultLimit: int | None = Field(default=None, ge=6, le=80)
     minRelevance: float | None = Field(default=None, ge=0.5, le=9.0)
+    sourceWeights: dict[str, int] | None = None
     stream: bool = True
 
 
@@ -370,6 +371,7 @@ async def send_message(chat_id: ChatId, payload: SendMessageRequest) -> Any:
             ("candidateBudget", payload.candidateBudget),
             ("resultLimit", payload.resultLimit),
             ("minRelevance", payload.minRelevance),
+            ("sourceWeights", payload.sourceWeights),
         ) if v is not None
     } or None
 

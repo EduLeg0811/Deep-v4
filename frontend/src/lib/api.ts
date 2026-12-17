@@ -364,6 +364,7 @@ export const api = {
       candidateBudget?: number;
       resultLimit?: number;
       minRelevance?: number;
+      sourceWeights?: Record<string, number>;
       onStatus?: (msg: string) => void;
       signal?: AbortSignal;
     } = {},
@@ -381,6 +382,7 @@ export const api = {
         ...(opts.candidateBudget != null ? { candidateBudget: opts.candidateBudget } : {}),
         ...(opts.resultLimit != null ? { resultLimit: opts.resultLimit } : {}),
         ...(opts.minRelevance != null ? { minRelevance: opts.minRelevance } : {}),
+        ...(opts.sourceWeights ? { sourceWeights: opts.sourceWeights } : {}),
         stream: true,
       }),
       signal: opts.signal,

@@ -13,6 +13,7 @@ export interface BotSettings {
   candidateBudget?: number;
   resultLimit?: number;
   minRelevance?: number;
+  sourceWeights?: Record<string, number>;
   compareEnabled: boolean;
   compareModel: string;
   compareEffort: string;

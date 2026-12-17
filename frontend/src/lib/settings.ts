@@ -5,6 +5,40 @@ import { ALL_TABS, DEFAULT_TABS, OLD_TAB_IDS, type ChoiceTab } from "./tabs";
 import type { BotSettings, Options, Settings } from "./types";
 import { MODELO_RACIOCINIO, MODELO_RAPIDO, MODELO_WEB } from "./modelos.gerado";
 
+/** Índice padrão de importância por obra no BOT (1 = apoio pontual, 5 = prioridade máxima). */
+export const DEFAULT_BOT_SOURCE_WEIGHTS: Record<string, number> = {
+  "lo-tab": 5,
+  "lo-intro": 5,
+  dac: 5,
+  "book-700-exp": 4,
+  ecwv: 4,
+  projeciologia: 4,
+  "dicionario-de-neologismos": 4,
+  tea: 3,
+  hsr: 3,
+  hsp: 3,
+  ccg: 3,
+  tnp: 3,
+  prox: 3,
+  dupla: 3,
+  tc: 3,
+  zf: 3,
+  ne: 3,
+  proj1986: 3,
+  oque: 3,
+  mr: 3,
+  "mini-arlindo": 2,
+  "mini-edu": 2,
+  quest: 2,
+  "quest-tab-ord": 2,
+  "blog-tertulias": 2,
+  "transcricoes-tertulias": 2,
+  "entrevistas-zefiro": 2,
+  "anotacoes-verbetes-edu": 2,
+  "circulo-mentalsomatico": 2,
+  "curso-evoluciologos": 2,
+};
+
 /** Os ajustes do bot quando o navegador não guardou nenhum. */
 export const DEFAULT_BOT_SETTINGS: BotSettings = {
   funnelVersion: 4,
@@ -17,6 +51,7 @@ export const DEFAULT_BOT_SETTINGS: BotSettings = {
   candidateBudget: 200,
   resultLimit: 32,
   minRelevance: 3,
+  sourceWeights: DEFAULT_BOT_SOURCE_WEIGHTS,
   compareEnabled: false,
   compareModel: MODELO_RACIOCINIO,
   compareEffort: "medium",
