@@ -15,13 +15,13 @@ from typing import Any
 from uuid import uuid4
 
 from .. import config, mainserver as ms
-from ..config import effort_for, role_model
+from ..config import effort_for, role_model, usage_cost
 from .compare import VectorStoreMode, run_compare, run_judge
-from .engine import run_turn
+from .context import in_scope, resolve_bot_sources
+from .engine import write_grounded
 from .grade import grid_summary, run_grid
-from .mini_funnel import BOT_DEFAULT_SOURCES
+from .mini_funnel import BOT_DEFAULT_SOURCES, run_mini_funnel
 from .prompts import BotStyle
-from .store import new_chat_id, store as chat_store
 
 log = logging.getLogger("deepresearch.bot.benchmark")
 
@@ -203,7 +203,7 @@ class BenchmarkRunner:
             }
 
         def worker() -> None:
-            st_store = chat_store()
+            allowed = resolve_bot_sources(works, list(BOT_DEFAULT_SOURCES))
             try:
                 for idx, item in enumerate(plan):
                     if self._cancel.is_set():
@@ -235,23 +235,25 @@ class BenchmarkRunner:
                             self._state["done"] = idx + 1
                         continue
 
-                    temp_cid = new_chat_id()
                     try:
-                        # Cria sessão efêmera para rodar o turno completo do BOT e apaga depois
-                        st_store.save(temp_cid, {
-                            "title": f"[Benchmark] {q[:60]}",
-                            "mode": "open",
-                            "sources": works,
-                            "terms": [],
-                            "style": st_style,
-                            "model": b_model,
-                            "effort": b_effort,
-                            "messages": [],
-                            "liveCitations": [],
-                            "totalCost": 0.0,
-                        })
-                        bot_res = run_turn(temp_cid, q, style=st_style, model=b_model, effort=b_effort)
-                        bot_msg = bot_res["message"]
+                        # Executa o BOT Grounded direto em memória, sem gravar sessão efêmera no disco.
+                        t_bot = time.perf_counter()
+                        attempts: list[dict[str, Any]] = []
+                        trace: list[dict[str, Any]] = ms.LocalTrace("bot_benchmark")
+                        with ms.capture_attempts(attempts):
+                            mf = run_mini_funnel(q, works, has_history=False)
+                            excerpts = [
+                                {**it, "id": f"T{i}"}
+                                for i, it in enumerate((x for x in mf["excerpts"] if in_scope(x, allowed)), 1)
+                            ]
+                            written = write_grounded(
+                                q, excerpts, by_id={e["id"]: e for e in excerpts}, style=st_style, route=mf["route"],
+                                model=b_model, effort=b_effort, glossary_notes=list(mf.get("glossary") or []),
+                                low_coverage=bool(mf.get("lowCoverage")), trace=trace,
+                            )
+                        bot_ms = round((time.perf_counter() - t_bot) * 1000)
+                        paid = [row for row in attempts if row["status"] == "paid" and row.get("model")]
+                        bot_cost = round(sum(usage_cost(row["model"], row, one_call=True) for row in paid), 6)
                         std_res = run_compare(
                             q,
                             history=[],
@@ -263,13 +265,13 @@ class BenchmarkRunner:
                         if run_judge_flag and not self._cancel.is_set():
                             judge_res = run_judge(
                                 q,
-                                bot_answer=str(bot_msg.get("content") or ""),
+                                bot_answer=str(written.get("content") or ""),
                                 standard_answer=str(std_res.get("content") or ""),
                                 model=b_model,
                                 effort=b_effort,
                             )
 
-                        step_cost = float(bot_msg.get("costUsd") or 0) + float(std_res.get("costUsd") or 0) + float((judge_res or {}).get("costUsd") or 0)
+                        step_cost = bot_cost + float(std_res.get("costUsd") or 0) + float((judge_res or {}).get("costUsd") or 0)
                         append_log({
                             "origin": "batch",
                             "category": item.get("category") or "",
@@ -277,19 +279,20 @@ class BenchmarkRunner:
                             "style": st_style,
                             "sources": works,
                             "bot": {
-                                "answer": bot_msg.get("content") or "",
-                                "route": bot_msg.get("route"),
-                                "concepts": bot_msg.get("concepts") or [],
-                                "retrievedCount": bot_msg.get("retrievedCount") or 0,
-                                "candidatesBeforeFilter": bot_msg.get("candidatesBeforeFilter") or 0,
-                                "continuityExpanded": bot_msg.get("continuityExpanded") or 0,
-                                "citationsCount": len(bot_msg.get("citations") or []),
-                                "removedCitations": bot_msg.get("removedCitations") or 0,
-                                "lowCoverage": bool(bot_msg.get("lowCoverage")),
-                                "model": bot_msg.get("model"),
-                                "effort": bot_msg.get("effort"),
-                                "ms": bot_msg.get("ms") or 0,
-                                "costUsd": bot_msg.get("costUsd") or 0.0,
+                                "answer": written.get("content") or "",
+                                "route": mf.get("route"),
+                                "concepts": mf.get("concepts") or [],
+                                "retrievedCount": len(excerpts),
+                                "candidatesBeforeFilter": int(mf.get("candidatesBeforeFilter") or 0),
+                                "continuityExpanded": int(mf.get("continuityExpanded") or 0),
+                                "citationsCount": len(written.get("citations") or []),
+                                "removedCitations": int(written.get("removedCitations") or 0),
+                                "evidenceState": written.get("evidenceState"),
+                                "lowCoverage": bool(mf.get("lowCoverage")),
+                                "model": b_model,
+                                "effort": b_effort,
+                                "ms": bot_ms,
+                                "costUsd": bot_cost,
                             },
                             "standard": {
                                 "answer": std_res.get("content") or "",
@@ -305,17 +308,12 @@ class BenchmarkRunner:
                         with self._lock:
                             self._state["done"] = idx + 1
                             self._state["totalCostUsd"] = round(float(self._state["totalCostUsd"]) + step_cost, 6)
-                    except Exception as exc:  # noqa: BLE001
+                    except (*ms.SERVICE_ERRORS, ValueError) as exc:
                         log.warning("Benchmark A/B falhou no caso %d (%r)", idx + 1, q, exc_info=True)
                         with self._lock:
                             self._state["done"] = idx + 1
                             self._state["errors"] = int(self._state["errors"]) + 1
                             self._state["lastError"] = str(exc)[:240]
-                    finally:
-                        try:
-                            st_store.delete(temp_cid)
-                        except Exception:  # noqa: BLE001
-                            pass
             finally:
                 with self._lock:
                     self._state["running"] = False

@@ -13,8 +13,7 @@ const VIA_META: Record<string, { label: string; tone: Tone }> = {
   semantica: { label: "Semântica", tone: "lav" },
   verbete_ancora: { label: "Verbete-âncora", tone: "amber" },
   capitulo_ancora: { label: "Capítulo-âncora", tone: "amber" },
-  ontologia: { label: "Ontologia", tone: "sage" },
-  canonica: { label: "Base Canônica", tone: "teal" },
+  corpus: { label: "Corpus", tone: "teal" },
 };
 
 function StagePill({
@@ -301,7 +300,7 @@ export function BotAnswerReport({
         ) : (
           <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
             {filteredItems.map((it) => {
-              const via = VIA_META[it.via] ?? VIA_META.canonica;
+              const via = VIA_META[it.via] ?? VIA_META.corpus;
               const score10 = it.relevance != null ? (it.relevance * 10).toFixed(1) : null;
               return (
                 <div

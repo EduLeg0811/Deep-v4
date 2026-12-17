@@ -7,7 +7,7 @@ import { MODELO_RACIOCINIO, MODELO_RAPIDO, MODELO_WEB } from "./modelos.gerado";
 
 /** Os ajustes do bot quando o navegador não guardou nenhum. */
 export const DEFAULT_BOT_SETTINGS: BotSettings = {
-  funnelVersion: 3,
+  funnelVersion: 4,
   style: "analitico",
   model: MODELO_RACIOCINIO,
   effort: "medium",
@@ -15,7 +15,7 @@ export const DEFAULT_BOT_SETTINGS: BotSettings = {
   lexLimit: 120,
   semLimit: 120,
   candidateBudget: 200,
-  resultLimit: 80,
+  resultLimit: 32,
   minRelevance: 3,
   compareEnabled: false,
   compareModel: MODELO_RACIOCINIO,
@@ -310,10 +310,12 @@ export function loadCorpusSettings(): Partial<Settings> {
 
 export function migrateBotLimits(saved: BotSettings): BotSettings {
   if (saved.funnelVersion === DEFAULT_BOT_SETTINGS.funnelVersion) return saved;
-  const standard = saved.lexLimit === 80 && saved.semLimit === 80
+  const standardV2 = saved.lexLimit === 80 && saved.semLimit === 80
     && saved.candidateBudget === 120 && saved.resultLimit === 34;
+  const standardV3 = saved.lexLimit === 120 && saved.semLimit === 120
+    && saved.candidateBudget === 200 && saved.resultLimit === 80;
   const { lexLimit, semLimit, candidateBudget, resultLimit, funnelVersion } = DEFAULT_BOT_SETTINGS;
-  const limits = standard ? { lexLimit, semLimit, candidateBudget, resultLimit } : {};
+  const limits = (standardV2 || standardV3) ? { lexLimit, semLimit, candidateBudget, resultLimit } : {};
   return { ...DEFAULT_BOT_SETTINGS, ...saved, ...limits, funnelVersion };
 }
 

@@ -15,7 +15,6 @@ const ROUTE_LABEL: Record<string, string> = {
   followup: "Acompanhamento (sem nova busca)",
   simples: "Via rápida",
   analitica: "Mini-Funil v2",
-  pesquisa: "Base salva",
 };
 
 const usd = (v: number) =>

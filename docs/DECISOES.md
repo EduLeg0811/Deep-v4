@@ -198,9 +198,11 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     contradizem ou não a sustentam de forma alguma (`sem_evidencia`); a parcial e a incerta ficam. A frase sem
     [T#] dentro de um parágrafo citado herda a citação mais próxima no mesmo parágrafo (seguinte ou anterior,
     permitindo pontes e fechamentos didáticos) e só sai se contradisser; transição, pergunta, abertura de lista
-    e sugestão marcada («Para começar», «Exemplo hipotético») não são conferidas. Nuances de apoio (`parcial`,
-    `incerto`, `sem_evidencia` em frase herdada, `unavailable`) são gravadas em `verificationNotices` e exibidas
-    de modo discreto na interface, sem poluir o texto corrido (atualizado em 16/12/2026).
+    e sugestão marcada («Para começar», «Exemplo hipotético») não são conferidas. Nuances de apoio em afirmações
+    citadas (`parcial`, `incerto`, `unavailable`) e em definições sem citação própria (`sem_evidencia`) são
+    gravadas em `verificationNotices` e exibidas de modo discreto na interface, sem poluir o texto corrido;
+    frases de articulação didática sem `[T#]` dentro de parágrafo citado passam em lote único e só caem por
+    contradição (atualizado em 16/12/2026).
     *Por quê:* escrita mais fluida e agradável, sem abrir mão da conferência nem esconder limitações de apoio.
     *Guardião:* `test_auditoria_integral.py` (a frase sem [T#] herda a citação no parágrafo e só cai se contradiz).
     Uma afirmação sem citação própria nem outra citação no mesmo parágrafo sai. A abertura de outro

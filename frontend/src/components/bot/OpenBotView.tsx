@@ -13,6 +13,7 @@ import { BotDrawer, BotDrawerTrigger } from "./BotDrawer";
 import { DEFAULT_BOT_SETTINGS } from "../../lib/settings";
 import { CopyButton } from "./CopyButton";
 import { EditorialReport } from "./EditorialReport";
+import { EFFORT_LABELS } from "./labels";
 
 const STYLES: { id: BotStyle; label: string; hint: string }[] = [
   { id: "analitico", label: "Analítico", hint: "Articula trechos [T#] e separa análise das citações literais" },
@@ -20,18 +21,10 @@ const STYLES: { id: BotStyle; label: string; hint: string }[] = [
   { id: "autopesquisa", label: "Autopesquisa", hint: "Fundamenta nos trechos e propõe perguntas diagnósticas" },
 ];
 
-const EFFORT_LABELS: Record<string, string> = {
-  none: "nenhum",
-  low: "baixo",
-  medium: "médio",
-  high: "alto",
-};
-
 const ROUTE_LABEL: Record<string, string> = {
   followup: "acompanhamento",
   simples: "via rápida",
   analitica: "Mini-Funil",
-  pesquisa: "base salva",
 };
 
 const STARTERS = [
@@ -781,30 +774,11 @@ export function OpenBotView({
                   )}
                 </button>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2 text-[11px]">
-                <span className="text-muted">Estilo:</span>
-                {STYLES.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    title={s.hint}
-                    onClick={() => setStyle(s.id)}
-                    className={cx(
-                      "rounded-full border px-2.5 py-0.5 transition-colors",
-                      style === s.id
-                        ? "border-clay/40 bg-clay-soft font-medium text-clay"
-                        : "border-transparent text-muted hover:bg-paper hover:text-ink",
-                    )}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-                {session && session.totalCost > 0 && (
-                  <span className="ml-auto text-muted tabular-nums">
-                    US$ {session.totalCost.toFixed(4)}
-                  </span>
-                )}
-              </div>
+              {session && session.totalCost > 0 && (
+                <div className="mt-1.5 flex items-center justify-end border-t border-line/50 pt-1.5 text-[11px] text-muted tabular-nums">
+                  US$ {session.totalCost.toFixed(4)}
+                </div>
+              )}
             </form>
           </div>
         </div>

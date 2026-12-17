@@ -13,6 +13,7 @@ from typing import Any, Literal
 
 from .. import mainserver as ms
 from ..config import VECTOR_STORE_LABEL, effort_for, role_model, usage_cost
+from .context import format_history
 
 VectorStoreMode = Literal["default", "none"]
 
@@ -141,14 +142,7 @@ def judge_blind(
 
 
 def _format_history(history: list[dict[str, str]]) -> str:
-    tail = [m for m in history[-12:] if m.get("content")]
-    if not tail:
-        return ""
-    lines = []
-    for m in tail:
-        role = "Usuário" if m.get("role") == "user" else "Assistente"
-        lines.append(f"{role}: {str(m.get('content') or '').strip()}")
-    return "HISTÓRICO RECENTE:\n" + "\n\n".join(lines) + "\n\n---\n\n"
+    return format_history(history, max_messages=12, header="HISTÓRICO RECENTE:")
 
 
 def run_compare(

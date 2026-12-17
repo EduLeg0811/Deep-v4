@@ -51,8 +51,8 @@ def _integral(q):
 
 @pytest.mark.parametrize(("veredito", "aviso"), [
     ("sem_evidencia", "Sem apoio direto nos trechos citados"),
-    ("parcial", "Apoio parcial"),
-    ("incerto", "Apoio incerto"),
+    ("parcial", ""),
+    ("incerto", ""),
     ("integral", ""),
     ("contradicao", ""),
 ])
@@ -83,10 +83,10 @@ def test_bot_distingue_definicao_da_afirmacao_que_empresta_citacao(monkeypatch, 
     assert sorted(consultas) == [False, True]
     assert msg["content"].endswith(acessoria)
     assert msg["content"].count("[T1]") == 1
-    assert msg["evidenceState"] == ("respondida" if veredito == "integral" else "parcial")
+    assert msg["evidenceState"] == ("parcial" if veredito in ("sem_evidencia", "contradicao") else "respondida")
     assert msg["evidenceClaims"][veredito] >= 1
     assert (definicao in msg["content"]) == (veredito != "contradicao")
-    # Prosa limpa: sem prefixo em negrito inline; a ressalva vai em verificationNotices.
+    # Prosa limpa: sem prefixo em negrito inline; definição sem apoio vai em verificationNotices.
     assert "**Apoio" not in msg["content"] and "**Sem apoio" not in msg["content"]
     notices = msg.get("verificationNotices") or []
     if aviso:
@@ -156,8 +156,8 @@ def test_bot_avisa_falha_na_frase_e_ao_reabrir(monkeypatch, conversa, estado):
 def test_bot_avisa_falha_na_frase_que_herda_citacao(monkeypatch, conversa):
     monkeypatch.setattr(engine, "run_mini_funnel", _funil)
     monkeypatch.setattr(ms, "llm", lambda *a, **kw: "A ideia tem duas partes. Primeira ideia [T1].")
-    respostas = iter([True, False])
-    monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: [_integral(qs[0])] if next(respostas) else [])
+    # Lote único: devolve apenas o parecer da 1ª (citada), deixando a 2ª (herdada) indisponível.
+    monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: [_integral(qs[0])])
     msg = engine.run_turn(conversa, "A")["message"]
     assert msg["evidenceState"] == "parcial"
     notices = msg.get("verificationNotices") or []
@@ -218,8 +218,8 @@ def test_bot_relatorio_por_turno_e_reutilizacao(monkeypatch, conversa):
 
 
 @pytest.mark.parametrize(("pergunta", "rota", "limites"), [
-    ("Como recuperar cons?", "analitica", (120, 120, 200, 80)),
-    ("O que são cons?", "simples", (120, 120, 200, 80)),
+    ("Como recuperar cons?", "analitica", (120, 120, 200, 32)),
+    ("O que são cons?", "simples", (120, 120, 200, 32)),
 ])
 def test_bot_rota_e_limites_com_um_conceito(monkeypatch, pergunta, rota, limites):
     monkeypatch.setattr(mini_funnel, "_locution", lambda *a: None)
@@ -351,7 +351,7 @@ def test_bot_diversifica_sem_duplicar_nem_ultrapassar_orcamento():
         "núcleo", "mecanismo", "contraste", "técnica"]
     assert len(mini_funnel._selecionar(itens, 8, dims)) == 6
     longos = [(1, i, dict(_trecho(i), text=str(i).zfill(4) + "x" * 996)) for i in range(80)]
-    assert len(mini_funnel._selecionar(longos, 80, {})) == 40
+    assert len(mini_funnel._selecionar(longos, 80, {})) == 24
 
 
 def test_bot_frase_de_fechamento_apos_citacao_no_mesmo_paragrafo_herda_e_corta_contradicao(monkeypatch):

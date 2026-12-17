@@ -27,6 +27,8 @@ log = logging.getLogger("deepresearch.bot.mini_funnel")
 BotRoute = Literal["followup", "simples", "analitica"]
 
 MIN_RELEVANCE = 0.30
+DEFAULT_RESULT_LIMIT = 32
+MAX_CONTEXT_CHARS = 24_000
 LOW_COVERAGE_THRESHOLD = 3
 MAX_ANCHOR_CHAPTERS = 2
 MAX_ANCHOR_EXTRA_PARAS = 10
@@ -93,9 +95,11 @@ def classify_turn(question: str, *, has_history: bool, use_ai: bool = True) -> B
     q = question.strip()
     if not q:
         return "simples"
-    if not use_ai:
+    if not use_ai or not has_history:
         return _classify_turn_fallback(q, has_history=has_history)
-    if _HOW_TO_RE.search(q) and not (has_history and _FOLLOWUP_RE.search(q)):
+    if len(q.split()) <= 14 and _FOLLOWUP_RE.search(q):
+        return "followup"
+    if _HOW_TO_RE.search(q):
         return "analitica"
 
     choices = (
@@ -472,7 +476,7 @@ def _selecionar(approved: list[tuple[float, int, dict[str, Any]]], limit: int,
     for i in range(min(3, limit // 4)):
         priority.extend(group[i] for group in buckets.values() if len(group) > i)
     result = []
-    remaining = 40_000
+    remaining = MAX_CONTEXT_CHARS
     used = set()
     for item in [*priority, *_balance_sources(unique, limit), *(row[2] for row in unique)]:
         if len(result) >= limit:
@@ -598,7 +602,7 @@ def run_mini_funnel(
     eff_lex = int(lex_limit) if lex_limit is not None else 120
     eff_sem = int(sem_limit) if sem_limit is not None else 120
     max_candidates = candidate_budget if candidate_budget is not None else 200
-    max_final = result_limit if result_limit is not None else min(80, max_candidates)
+    max_final = result_limit if result_limit is not None else min(DEFAULT_RESULT_LIMIT, max_candidates)
     eff_min_rel = float(min_relevance) if min_relevance is not None else MIN_RELEVANCE
     if min(max_candidates, max_final) < 1 or max_final > max_candidates:
         raise ValueError("Orçamento de recuperação inválido.")

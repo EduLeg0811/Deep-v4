@@ -22,9 +22,11 @@ describe("ajustes guardados", () => {
     const old = { ...DEFAULT_BOT_SETTINGS, funnelVersion: undefined, sources: ["dac"],
       lexLimit: 80, semLimit: 80, candidateBudget: 120, resultLimit: 34 };
     const updated = migrateBotLimits(old);
-    expect(updated).toMatchObject({ lexLimit: 120, semLimit: 120, candidateBudget: 200, resultLimit: 80, sources: ["dac"] });
+    expect(updated).toMatchObject({ lexLimit: 120, semLimit: 120, candidateBudget: 200, resultLimit: 32, sources: ["dac"] });
     expect(migrateBotLimits({ ...old, resultLimit: 20 })).toMatchObject({ lexLimit: 80, resultLimit: 20 });
     expect(migrateBotLimits({ ...old, funnelVersion: updated.funnelVersion }).resultLimit).toBe(34);
+    const v3 = { ...DEFAULT_BOT_SETTINGS, funnelVersion: 3, resultLimit: 80 };
+    expect(migrateBotLimits(v3).resultLimit).toBe(32);
   });
   it("1.5.038: a porteira em Auto salva vira Variantes", () => {
     store.set("dr.settings", JSON.stringify({ porteiraMode: "auto" }));

@@ -8,14 +8,8 @@ import type { BotSettings, BotStyle, Options, Settings } from "../../lib/types";
 import { cx, InfoTip, Segmented } from "../ui";
 import { DEFAULT_BOT_SETTINGS } from "../../lib/settings";
 import { BotBenchmarkModal } from "./BotBenchmarkModal";
+import { EFFORT_LABELS } from "./labels";
 import { MODELO_RACIOCINIO } from "../../lib/modelos.gerado";
-
-const EFFORT_LABELS: Record<string, string> = {
-  none: "nenhum",
-  low: "baixo",
-  medium: "médio",
-  high: "alto",
-};
 
 function Card({ tone, icon, title, children }: { tone: Tone; icon: ReactNode; title: string; children: ReactNode }) {
   return (
@@ -305,7 +299,7 @@ export function BotSettingsPanel({
             <span className="text-[11px] text-muted">
               Trechos ao LLM
               <span className="ml-0.5 inline-block align-middle">
-                <InfoTip label="Sobre: Trechos ao LLM">Máximo de trechos selecionados por relevância, dimensão e obra, até 40.000 caracteres de conteúdo.</InfoTip>
+                <InfoTip label="Sobre: Trechos ao LLM">Máximo de trechos selecionados por relevância, dimensão e obra, até 24.000 caracteres de conteúdo.</InfoTip>
               </span>
             </span>
             <input
@@ -315,7 +309,7 @@ export function BotSettingsPanel({
               step={2}
               aria-label="Máximo de trechos finais enviados ao LLM"
               value={resultLimit}
-              onChange={(e) => patchBot({ resultLimit: clampNum(Number(e.target.value), 6, Math.min(80, candidateBudget), 80) })}
+              onChange={(e) => patchBot({ resultLimit: clampNum(Number(e.target.value), 6, Math.min(80, candidateBudget), 32) })}
               className={numCls}
             />
           </label>

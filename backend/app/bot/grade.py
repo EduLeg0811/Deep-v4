@@ -16,11 +16,11 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from .. import acepcao, mainserver as ms
+from .. import mainserver as ms
 from ..config import VECTOR_STORE_LABEL, usage_cost
 from .compare import STANDARD_SYSTEM, judge_blind
-from .context import format_excerpts
-from .engine import in_scope, write_grounded
+from .context import format_excerpts, in_scope, resolve_bot_sources
+from .engine import write_grounded
 from .mini_funnel import BOT_DEFAULT_SOURCES, run_mini_funnel
 from .prompts import BotStyle
 
@@ -111,8 +111,7 @@ def run_grid(
 
         # 2. Mini-Funil
         mf = run_mini_funnel(q, sources or None, has_history=False)
-        allowed = set(acepcao.resolve_scope({"sources": sources} if sources else {},
-                                            default_sources=list(BOT_DEFAULT_SOURCES))["sources"])
+        allowed = resolve_bot_sources(sources, list(BOT_DEFAULT_SOURCES))
         mf_excerpts = _numbered([item for item in mf["excerpts"] if in_scope(item, allowed)])
         route = mf["route"]
 

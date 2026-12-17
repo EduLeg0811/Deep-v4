@@ -10,9 +10,17 @@ from datetime import datetime
 from hashlib import sha256
 from typing import Any
 
-from .. import acepcao, citations as cit_mod, evidence, mainserver as ms
+from .. import citations as cit_mod, evidence, mainserver as ms
 from ..config import DEFAULTS, effort_for, role_model, usage_cost
-from .context import excerpt_text, format_excerpts, pretty_source_name
+from .context import (
+    excerpt_text,
+    export_session_citations,
+    format_excerpts,
+    format_history,
+    in_scope,
+    pretty_source_name,
+    resolve_bot_sources,
+)
 from .editorial import passage_key
 from .mini_funnel import BOT_DEFAULT_SOURCES, run_mini_funnel
 from .prompts import COMPLEMENTARY_HEADING, DEFINITION_LIMIT, VOICE, BotStyle, build_system
@@ -40,6 +48,7 @@ def _presented_text(rec: dict[str, Any]) -> str:
 
 _NOT_CHECKED_RE = re.compile(r"^\W*(?:exemplo hipot[ée]tico|para come[çc]ar)\b", re.I)
 _COMPLEMENTARY_HEADING_RE = re.compile(r"^\s*#{1,6}\s+contexto\s+complementar\b", re.I)
+_DEF_CLAIM_RE = re.compile(r"\b(?:é\s+(?:o|a|um|uma)\b|significa\b|designa\b|consiste\s+em\b|define-se\b)", re.I)
 _SUPPORT_NOTICES = {
     "sem_evidencia": "Sem apoio direto nos trechos citados",
     "parcial": "Apoio parcial",
@@ -159,74 +168,72 @@ def _verify_bot_draft(
 
     published: list[dict[str, Any]] = []
 
-    if factual_jobs:
-        checks = evidence.check_texts(
-            [(sent, refs) for _, _, sent, refs in factual_jobs],
-            presented,
-            joint=True,
-            stage="bot.sustentacao",
-        )
-        for (line_idx, sent_idx, sent, refs), checked in zip(factual_jobs, checks):
-            claims.update(checked["claims"])
-            c_keys = set(checked["claims"])
-            if "contradicao" in c_keys:
-                verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
-                claims.dropped += 1
-            elif checked["text"]:
-                norm_text = cit_mod.normalize_cite_punctuation(checked["text"])
-                kept_refs = checked["citations"] or refs
-                verdicts_by_pos[(line_idx, sent_idx)] = ("keep", norm_text, kept_refs)
-            elif c_keys & {"parcial", "incerto"}:
-                # Preserva a frase citada com apoio parcial/incerto sem poluir a prosa; registra na UI.
-                norm_text = cit_mod.normalize_cite_punctuation(sent)
-                status = "parcial" if "parcial" in c_keys else "incerto"
-                verdicts_by_pos[(line_idx, sent_idx)] = (status, norm_text, refs)
-            elif c_keys & evidence.UNCONFIRMED:
-                norm_text = cit_mod.normalize_cite_punctuation(sent)
-                verdicts_by_pos[(line_idx, sent_idx)] = ("unavailable", norm_text, refs)
-            else:
-                # sem_evidencia: remove a frase não sustentada
-                verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
-                claims.dropped += 1
+    # Unifica factual, herdadas e contexto complementar em um único lote de conferência.
+    anchor_refs = list(dict.fromkeys(r for _, _, _, refs in factual_jobs for r in refs))[:6]
+    batch_items: list[tuple[str, list[str]]] = [
+        *((sent, refs) for _, _, sent, refs in factual_jobs),
+        *((f"{sent} {''.join(f'[{r}]' for r in refs)}", refs) for _, _, sent, refs in inherited_jobs),
+        *(
+            [(f"{sent} {''.join(f'[{r}]' for r in anchor_refs)}", anchor_refs) for _, _, sent in complementary_jobs]
+            if anchor_refs
+            else []
+        ),
+    ]
+    batch_checks = (
+        evidence.check_texts(batch_items, presented, joint=True, stage="bot.sustentacao")
+        if batch_items
+        else []
+    )
+    n_fac = len(factual_jobs)
+    n_inh = len(inherited_jobs)
+    factual_checks = batch_checks[:n_fac]
+    inherited_checks = batch_checks[n_fac:n_fac + n_inh]
+    comp_checks = batch_checks[n_fac + n_inh:] if anchor_refs else []
 
-    if inherited_jobs:
-        inherited_checks = evidence.check_texts(
-            [(f"{sent} {''.join(f'[{r}]' for r in refs)}", refs) for _, _, sent, refs in inherited_jobs],
-            presented,
-            joint=True,
-            stage="bot.sustentacao",
-        )
-        for (line_idx, sent_idx, sent, refs), checked in zip(inherited_jobs, inherited_checks):
-            counts = checked["claims"]
-            claims.update(counts)
-            if "contradicao" in counts:
-                verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
-                claims.dropped += 1
-            elif evidence.UNCONFIRMED.intersection(counts):
-                verdicts_by_pos[(line_idx, sent_idx)] = ("unavailable", sent, refs)
-            else:
-                status = next((key for key in _SUPPORT_NOTICES if key in counts), "keep")
-                verdicts_by_pos[(line_idx, sent_idx)] = (status, sent, refs if status != "keep" else [])
+    for (line_idx, sent_idx, sent, refs), checked in zip(factual_jobs, factual_checks):
+        claims.update(checked["claims"])
+        c_keys = set(checked["claims"])
+        if "contradicao" in c_keys:
+            verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
+            claims.dropped += 1
+        elif checked["text"]:
+            norm_text = cit_mod.normalize_cite_punctuation(checked["text"])
+            kept_refs = checked["citations"] or refs
+            verdicts_by_pos[(line_idx, sent_idx)] = ("keep", norm_text, kept_refs)
+        elif c_keys & {"parcial", "incerto"}:
+            # Preserva a frase citada com apoio parcial/incerto sem poluir a prosa; registra na UI.
+            norm_text = cit_mod.normalize_cite_punctuation(sent)
+            status = "parcial" if "parcial" in c_keys else "incerto"
+            verdicts_by_pos[(line_idx, sent_idx)] = (status, norm_text, refs)
+        elif c_keys & evidence.UNCONFIRMED:
+            norm_text = cit_mod.normalize_cite_punctuation(sent)
+            verdicts_by_pos[(line_idx, sent_idx)] = ("unavailable", norm_text, refs)
+        else:
+            # sem_evidencia: remove a frase não sustentada
+            verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
+            claims.dropped += 1
 
-    # Checa contradição da seção «Contexto complementar» contra os trechos já citados na resposta.
-    anchor_refs = list(dict.fromkeys(
-        r for status, _, refs in verdicts_by_pos.values() if status != "drop" for r in refs
-    ))[:6]
-    if complementary_jobs and anchor_refs:
-        comp_checks = evidence.check_texts(
-            [(f"{sent} {''.join(f'[{r}]' for r in anchor_refs)}", anchor_refs)
-             for _, _, sent in complementary_jobs],
-            presented,
-            joint=True,
-            stage="bot.sustentacao",
-        )
-        for (line_idx, sent_idx, sent), checked in zip(complementary_jobs, comp_checks):
-            if "contradicao" in checked["claims"]:
-                verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
-                claims["contradicao"] += 1
-                claims.dropped += 1
-            else:
-                verdicts_by_pos[(line_idx, sent_idx)] = ("keep", sent, [])
+    for (line_idx, sent_idx, sent, refs), checked in zip(inherited_jobs, inherited_checks):
+        counts = checked["claims"]
+        claims.update(counts)
+        if "contradicao" in counts:
+            verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
+            claims.dropped += 1
+        elif evidence.UNCONFIRMED.intersection(counts):
+            verdicts_by_pos[(line_idx, sent_idx)] = ("unavailable", sent, refs)
+        elif "sem_evidencia" in counts and _DEF_CLAIM_RE.search(sent):
+            verdicts_by_pos[(line_idx, sent_idx)] = ("sem_evidencia", sent, refs)
+        else:
+            # Articulação didática sem contradição segue limpa, sem gerar ruído de notas.
+            verdicts_by_pos[(line_idx, sent_idx)] = ("keep", sent, [])
+
+    for (line_idx, sent_idx, sent), checked in zip(complementary_jobs, comp_checks):
+        if "contradicao" in checked["claims"]:
+            verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
+            claims["contradicao"] += 1
+            claims.dropped += 1
+        else:
+            verdicts_by_pos[(line_idx, sent_idx)] = ("keep", sent, [])
 
     out_lines: list[str] = []
     for line_idx, (kind, payload) in enumerate(parsed):
@@ -296,10 +303,6 @@ def _verify_bot_draft(
     return final_text, published, cited_ids, evidence_state, claims, removed_count
 
 
-def in_scope(item: dict[str, Any], sources: set[str]) -> bool:
-    return str(item.get("indexId") or "").strip().lower() in sources
-
-
 def _location(rec: dict[str, Any]) -> tuple[str, str, str, str] | None:
     index = str(rec.get("indexId") or "").lower()
     row = rec.get("row")
@@ -308,7 +311,7 @@ def _location(rec: dict[str, Any]) -> tuple[str, str, str, str] | None:
     return None
 
 
-def _resolve_model(session: dict[str, Any], *, route: str = "analitica", explicit_model: str | None = None) -> tuple[str, str]:
+def _resolve_model(session: dict[str, Any], *, explicit_model: str | None = None) -> tuple[str, str]:
     default_model, default_effort = role_model({}, "raciocinio")
     if explicit_model:
         model = explicit_model
@@ -354,9 +357,11 @@ def _repair_partial_answer(
     trace: list[dict[str, Any]],
 ) -> str:
     """Reparo editorial rápido para eliminar pronomes órfãos quando a conferência remove frases do rascunho."""
+    cited_in_text = set(cit_mod.ids_in(surviving_text))
+    relevant = [e for e in excerpts if e.get("id") in cited_in_text] or excerpts[:12]
     user = (
         f"PERGUNTA ORIGINAL:\n{question}\n\n"
-        f"TRECHOS DISPONÍVEIS:\n{format_excerpts(excerpts)}\n\n"
+        f"TRECHOS DISPONÍVEIS:\n{format_excerpts(relevant)}\n\n"
         f"TEXTO SOBREVIVENTE PARA REORGANIZAR COM COESÃO:\n{surviving_text}"
     )
     try:
@@ -371,7 +376,7 @@ def _repair_partial_answer(
             cache="use",
         )
         return str(repaired or "").strip()
-    except Exception:  # noqa: BLE001
+    except ms.SERVICE_ERRORS:
         log.debug("BOT: reparo editorial indisponível; mantendo texto sobrevivente", exc_info=True)
         return ""
 
@@ -412,14 +417,7 @@ def _merge_live_citations(
 
 
 def _history_block(messages: list[dict[str, Any]]) -> str:
-    tail = messages[-(HISTORY_WINDOW * 2):]
-    if not tail:
-        return ""
-    lines = []
-    for m in tail:
-        role = "Usuário" if m.get("role") == "user" else "Assistente"
-        lines.append(f"{role}: {str(m.get('content') or '').strip()}")
-    return "HISTÓRICO RECENTE DA CONVERSA:\n" + "\n\n".join(lines) + "\n\n---\n\n"
+    return format_history(messages, max_messages=HISTORY_WINDOW * 2)
 
 
 def write_grounded(
@@ -567,8 +565,7 @@ def _run_turn(
 
     t0 = time.perf_counter()
     sources_used: list[str] = list(session.get("sources") or [])
-    scope_st = {"sources": sources_used} if sources_used else {}
-    allowed = set(acepcao.resolve_scope(scope_st, default_sources=list(BOT_DEFAULT_SOURCES))["sources"])
+    allowed = resolve_bot_sources(sources_used, list(BOT_DEFAULT_SOURCES))
     live_citations: list[dict[str, Any]] = list(session.get("liveCitations") or [])
     by_id: dict[str, dict[str, Any]] = {}
     for rec in live_citations:
@@ -612,7 +609,7 @@ def _run_turn(
         low_coverage = low_coverage and len(excerpts) < 3
     terms = list(session.get("terms") or []) or concepts[:3]
 
-    use_model, use_effort = _resolve_model(session, route=route, explicit_model=model)
+    use_model, use_effort = _resolve_model(session, explicit_model=model)
     excerpts = list({rec["id"]: rec for rec in excerpts if excerpt_text(rec)}.values())
     scoped_ids = {cid for cid, rec in by_id.items() if in_scope(rec, allowed)}
     history = prior_messages[-2:] if route == "followup" else prior_messages
@@ -734,8 +731,7 @@ def _run_turn(
     session["totalCost"] = round(float(session.get("totalCost") or 0.0) + cost, 6)
     saved = st_store.save(chat_id, session)
 
-    exported_cits = [by_id[cid] for cid in sorted(used_ids, key=lambda x: int(x[1:]) if x[1:].isdigit() else 9999)
-                     if cid in scoped_ids or cid in presented]
+    exported_cits = export_session_citations(saved, allowed, by_id=by_id, presented=presented)
 
     return {
         "session": saved,

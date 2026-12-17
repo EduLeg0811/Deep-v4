@@ -1,20 +1,15 @@
-import { Check, Copy, Cpu, Loader2, Play, Scale, Trash2, X } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { Cpu, Loader2, Play, Scale, Trash2, X } from "lucide-react";
+import type { CSSProperties } from "react";
 import type { BotCompareResult, BotJudgeResult } from "../../lib/types";
 import { cx, Markdown } from "../ui";
+import { CopyButton } from "./CopyButton";
+import { EFFORT_LABELS } from "./labels";
 
 export interface CompareTurn {
   question: string;
   result?: BotCompareResult;
   error?: string;
 }
-
-const EFFORT_LABELS: Record<string, string> = {
-  none: "nenhum",
-  low: "baixo",
-  medium: "médio",
-  high: "alto",
-};
 
 export function BotComparePane({
   model,
@@ -51,14 +46,6 @@ export function BotComparePane({
   judgeError: string | null;
   onJudge: () => void;
 }) {
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
-  const copy = (text: string, key: string) => {
-    void navigator.clipboard?.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1500);
-  };
-
   return (
     <section
       aria-label="Comparação com Responses API padrão"
@@ -143,13 +130,7 @@ export function BotComparePane({
                   {t.result.fileSearches > 0 && <span>{t.result.fileSearches} file_search</span>}
                   <span className="tabular-nums">{(t.result.ms / 1000).toFixed(1)}s</span>
                   <span className="tabular-nums">US$ {t.result.costUsd.toFixed(4)}</span>
-                  <button
-                    type="button"
-                    onClick={() => copy(t.result!.content, `cmp-${i}`)}
-                    className="ml-auto inline-flex items-center gap-1 text-ink-soft hover:text-ink"
-                  >
-                    {copiedKey === `cmp-${i}` ? <><Check size={12} /> Copiado</> : <><Copy size={12} /> Copiar</>}
-                  </button>
+                  <CopyButton text={t.result.content} />
                 </div>
               </article>
             ) : null}
@@ -210,13 +191,7 @@ export function BotComparePane({
                   <span>Juiz: {judgeResult.model} ({EFFORT_LABELS[judgeResult.effort] ?? judgeResult.effort})</span>
                   <span className="tabular-nums">{(judgeResult.ms / 1000).toFixed(1)}s</span>
                   <span className="tabular-nums">US$ {judgeResult.costUsd.toFixed(4)}</span>
-                  <button
-                    type="button"
-                    onClick={() => copy(judgeResult.content, "judge")}
-                    className="ml-auto inline-flex items-center gap-1 text-ink-soft hover:text-ink"
-                  >
-                    {copiedKey === "judge" ? <><Check size={12} /> Copiado</> : <><Copy size={12} /> Copiar avaliação</>}
-                  </button>
+                  <CopyButton text={judgeResult.content} />
                 </div>
               </div>
             )}

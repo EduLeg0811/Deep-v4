@@ -3,11 +3,59 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import clusters, fontes
+from .. import acepcao, clusters, fontes
 from ..textutil import plain
 
 MAX_EXCERPT_CHARS = 1_400
 MAX_EXPANDED_EXCERPT_CHARS = 2_800
+
+
+def resolve_bot_sources(sources: list[str] | None, default_sources: list[str]) -> set[str]:
+    """Resolve o conjunto oficial de `indexId` permitidos para uma conversa ou turno do BOT."""
+    scope_st = {"sources": list(sources)} if sources else {}
+    return set(acepcao.resolve_scope(scope_st, default_sources=default_sources)["sources"])
+
+
+def in_scope(item: dict[str, Any], sources: set[str]) -> bool:
+    return str(item.get("indexId") or "").strip().lower() in sources
+
+
+def export_session_citations(
+    session: dict[str, Any],
+    allowed: set[str],
+    *,
+    by_id: dict[str, dict[str, Any]] | None = None,
+    presented: dict[str, str] | None = None,
+) -> list[dict[str, Any]]:
+    """Devolve as citações usadas ou recuperadas na sessão, ordenadas por [T#] e dentro do escopo."""
+    index = by_id if by_id is not None else {
+        str(rec["id"]): rec
+        for rec in session.get("liveCitations") or []
+        if isinstance(rec, dict) and rec.get("id")
+    }
+    used = {
+        cid
+        for m in session.get("messages") or []
+        for cid in (*(m.get("citations") or []), *(m.get("retrievedIds") or []))
+    }
+    pres = presented or {}
+    return [
+        index[cid]
+        for cid in sorted(used, key=lambda x: int(x[1:]) if x[1:].isdigit() else 9999)
+        if cid in index and (in_scope(index[cid], allowed) or cid in pres)
+    ]
+
+
+def format_history(messages: list[dict[str, Any]], *, max_messages: int = 16, header: str = "HISTÓRICO RECENTE DA CONVERSA:") -> str:
+    """Formata o histórico recente de turnos para o prompt do BOT ou da comparação A/B."""
+    tail = [m for m in messages[-max_messages:] if str(m.get("content") or "").strip()]
+    if not tail:
+        return ""
+    lines = [
+        f"{'Usuário' if m.get('role') == 'user' else 'Assistente'}: {str(m.get('content') or '').strip()}"
+        for m in tail
+    ]
+    return f"{header}\n" + "\n\n".join(lines) + "\n\n---\n\n"
 
 
 def excerpt_text(item: dict[str, Any]) -> str:

@@ -12,12 +12,13 @@ from fastapi import APIRouter, HTTPException, Path
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from .. import acepcao, fontes, mainserver as ms
+from .. import fontes, mainserver as ms
 from ..config import MODELS, active_template, effort_ok, role_model
 from . import editorial
 from .benchmark import append_log, clear_logs, log_path, log_stats, read_logs, runner as benchmark_runner
 from .compare import VectorStoreMode, run_compare, run_judge
-from .engine import in_scope, run_turn
+from .context import export_session_citations, resolve_bot_sources
+from .engine import run_turn
 from .mini_funnel import BOT_DEFAULT_SOURCES
 from .prompts import BotStyle
 from .store import CHAT_ID_PATTERN, store as chat_store
@@ -175,13 +176,8 @@ def get_session(chat_id: ChatId) -> dict[str, Any]:
     session = chat_store().read(chat_id)
     if session is None:
         raise HTTPException(404, "Conversa não encontrada.")
-    by_id = {str(rec["id"]): rec for rec in session.get("liveCitations") or [] if isinstance(rec, dict) and rec.get("id")}
-    used = {cid for m in session.get("messages") or [] for cid in (*(m.get("citations") or []), *(m.get("retrievedIds") or []))}
-    session_sources = session.get("sources") or []
-    scope_st = {"sources": session_sources} if session_sources else {}
-    allowed = set(acepcao.resolve_scope(scope_st, default_sources=list(BOT_DEFAULT_SOURCES))["sources"])
-    exported = [by_id[cid] for cid in sorted(used, key=lambda x: int(x[1:]) if x[1:].isdigit() else 9999)
-                if cid in by_id and in_scope(by_id[cid], allowed)]
+    allowed = resolve_bot_sources(session.get("sources") or None, list(BOT_DEFAULT_SOURCES))
+    exported = export_session_citations(session, allowed)
     return {"session": session, "citations": exported}
 
 
@@ -281,7 +277,7 @@ async def post_compare(payload: CompareRequest) -> dict[str, Any]:
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
-    except Exception as exc:
+    except ms.SERVICE_ERRORS as exc:
         raise HTTPException(502, f"Falha na Responses API: {exc}") from exc
 
 
@@ -299,7 +295,7 @@ async def post_judge(payload: JudgeRequest) -> dict[str, Any]:
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
-    except Exception as exc:
+    except ms.SERVICE_ERRORS as exc:
         raise HTTPException(502, f"Falha ao avaliar respostas: {exc}") from exc
 
 
@@ -385,7 +381,7 @@ async def send_message(chat_id: ChatId, payload: SendMessageRequest) -> Any:
             )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
-        except Exception as exc:
+        except ms.SERVICE_ERRORS as exc:
             raise HTTPException(502, f"Falha ao responder: {exc}") from exc
 
     events_q: queue.Queue[tuple[str, Any] | None] = queue.Queue()

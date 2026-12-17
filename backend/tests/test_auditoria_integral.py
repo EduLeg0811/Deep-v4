@@ -164,8 +164,12 @@ def test_bot_verify_nao_deixa_ponto_e_virgula_pendurado(monkeypatch):
     by_id = {"T1": {"id": "T1", "indexId": "ecwv", "row": 1, "text": presented["T1"]}}
 
     def fake_check(jobs, _presented, **_kw):
-        ok = {"claims": {"integral": 1}, "text": jobs[0][0], "citations": ["T1"]}
-        return [ok] + [{"claims": {"contradicao": 1}, "text": "", "citations": []} for _ in jobs[1:]]
+        return [
+            {"claims": {"contradicao": 1}, "text": "", "citations": []}
+            if "inútil" in text
+            else {"claims": {"integral": 1}, "text": text, "citations": ["T1"]}
+            for text, _refs in jobs
+        ]
 
     monkeypatch.setattr(bot_engine.evidence, "check_texts", fake_check)
     draft = "A recin é a reciclagem intraconsciencial [T1]. Isso pertence ao paradigma; a recin é inútil [T1]."
