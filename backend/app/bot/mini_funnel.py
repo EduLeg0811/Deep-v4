@@ -19,6 +19,7 @@ from typing import Any, Literal
 from .. import clusters, compound, glossary, interpret, corpus_gate, mainserver as ms
 from ..encyclopedia import EC, VERBETOTECA
 from ..rerank import CONTRIB_LEVELS
+from ..steps import unit_fields
 from ..textutil import norm, plain
 from . import planejamento
 from .context import excerpt_text
@@ -272,6 +273,7 @@ def _normalize_row(raw: dict[str, Any], *, via: str) -> dict[str, Any] | None:
         row_val: Any = int(row) if row is not None and str(row).isdigit() else row
     except (TypeError, ValueError):
         row_val = row
+    spans = unit_fields(raw).get("unitSpans")  # os parágrafos que o bloco semântico já reúne
     return {
         "indexId": idx,
         "source": str(raw.get("source") or raw.get("sourceLabel") or idx.upper()),
@@ -281,6 +283,7 @@ def _normalize_row(raw: dict[str, Any], *, via: str) -> dict[str, Any] | None:
         "text": text,
         "via": via,
         "score": float(raw.get("score") or raw.get("relevance") or 0.0),
+        **({"unitSpans": spans} if spans else {}),
         **({"recordId": str(md["id"])} if md.get("id") else {}),
         **({"entryId": str(md["entry_id"])} if md.get("entry_id") else {}),
         **({"entryDate": str(entry["date"])} if entry.get("date") else {}),

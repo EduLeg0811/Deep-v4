@@ -98,6 +98,9 @@ lista, pergunta ou resposta) aparece acima do trecho; L0 tem o selo «trecho» e
 parágrafo inteiro; L2 tem o selo «bloco» com a faixa §§ e os parágrafos separados. A posição do trecho é o
 `lexical_row` (no R3 o `metadata.number` é a numeração da própria obra, que segue no «Nº»).
 
+O trecho achado recebe os parágrafos ligados a ele pelas marcações do corpus (`clusters.enrich_items`). O bloco
+semântico já reúne os seus (`unitSpans`) e só recebe o começo da sequência, quando falta: nenhum parágrafo se repete.
+
 Tudo isso, mais os **trechos fixos** (o verbete e o glossário), forma a **base de entrada** (`bases.Entrada`).
 
 O que cada obra traz além dos parágrafos do termo sai de um plano (`run_lexical.PlanoEntrada`): as formas do núcleo, as

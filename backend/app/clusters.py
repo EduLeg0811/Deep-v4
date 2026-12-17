@@ -784,6 +784,12 @@ def _marked_plan(source_id: str, rows: list[int]) -> dict[int, tuple[list[int], 
     return {int(b["row"]): ([int(r) for r in b["rows"]], b.get("leadRow")) for b in data["blocks"]}
 
 
+def _block_rows(it: dict[str, Any]) -> list[int]:
+    """Os parágrafos que o texto do item já reúne, quando ele é um bloco do índice semântico (`unitSpans`)."""
+    rows = sorted({int(s["row"]) for s in it.get("unitSpans") or [] if isinstance(s, dict) and s.get("row")})
+    return rows if len(rows) > 1 else []
+
+
 def enrich_items(
     source_id: str,
     items: list[dict[str, Any]],
@@ -793,10 +799,14 @@ def enrich_items(
     path: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Anexa `contextText`, `contextRows` (e `leadRow` em listagens) aos itens, pelas marcações do corpus ou, nas obras
-    sequenciais sem elas, pelo mapa ou pela heurística. `item['text']` fica intacto para a aba Busca léxica."""
+    sequenciais sem elas, pelo mapa ou pela heurística. `item['text']` fica intacto para a aba Busca léxica.
+    O bloco do índice semântico já traz os seus parágrafos: só recebe o começo da sequência, se faltar."""
     cfg = normalize_config({**get_config(path), **(st.get("clusters") if isinstance(st, dict) and isinstance(st.get("clusters"), dict) else {})})
     if not items or not cfg["enabled"]:
         return items
+    for it in items:
+        if block := _block_rows(it):
+            it["contextRows"], it["contextText"] = block, str(it.get("text") or "").strip()
     row_nums = [int(it.get("row") or 0) for it in items if isinstance(it.get("row"), int) or str(it.get("row") or "").isdigit()]
     row_nums = [r for r in row_nums if r > 0]
     if not row_nums:
@@ -904,6 +914,9 @@ def enrich_items(
             local_win[row] = {"paragraph": row, "title": it.get("title") or "", "text": it.get("text") or ""}
             target_rows, lead_row = _heuristically_selected_rows(it, source_id, local_win, cfg, matched_rows)
 
+        block = _block_rows(it)
+        if block:
+            target_rows = [r for r in target_rows if r <= row]
         if len(target_rows) <= 1:
             continue
 
@@ -938,7 +951,7 @@ def enrich_items(
         if len(parts) <= 1:
             continue
         final_rows = sorted(parts)
-        it["contextRows"] = final_rows
+        it["contextRows"] = sorted({*final_rows, *block})
         it["contextText"] = "\n\n".join(parts[r] for r in final_rows)
         if lead_row is not None and lead_row in parts:
             it["leadRow"] = lead_row
@@ -1010,11 +1023,16 @@ def consolidate_entries(
             if shared_lead and len(pset | rset) - 1 > list_max:
                 continue
 
-            combined_segs = _segments(pit)
-            for k, v in _segments(it).items():
-                combined_segs.setdefault(k, v)
-            union_rows = sorted(combined_segs)
-            new_text = "\n\n".join(combined_segs[k] for k in union_rows)
+            combined_segs, segs = _segments(pit), _segments(it)
+            union_rows = sorted(pset | rset)
+            if len(combined_segs) == len(pset) and len(segs) == len(rset):
+                for k, v in segs.items():
+                    combined_segs.setdefault(k, v)
+                new_text = "\n\n".join(combined_segs[k] for k in union_rows)
+            elif rset <= pset or pset <= rset:  # texto que não se separa por parágrafo: fica o que contém o outro
+                new_text = item_text(pit if rset <= pset else it)
+            else:
+                continue
             if len(new_text) > max_chars:
                 continue
 

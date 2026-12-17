@@ -218,3 +218,43 @@ def test_sem_resposta_das_marcacoes_segue_o_mapa(tmp_path, monkeypatch):
     item = {"row": 2, "title": "C", "text": by_p[2]["text"]}
     clusters.enrich_items("tnp", [item], fetcher=lambda _s, _r: by_p)
     assert item["contextRows"] == [1, 2]
+
+
+def _bloco(by_p, *rows):
+    """Resultado semântico que reúne vários parágrafos, como o índice o devolve."""
+    return {"row": rows[0], "title": "C", "text": "\n\n".join(by_p[r]["text"] for r in rows),
+            "unitSpans": [{"row": r, "start": 0, "end": len(by_p[r]["text"])} for r in rows]}
+
+
+def test_bloco_semantico_nao_repete_paragrafo_nem_traz_irmao(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
+    clusters.invalidate_cache()
+    by_p = {p: {"paragraph": p, "title": "C", "text": f"Parágrafo {p}."} for p in range(1, 10)}
+    blocks = [{"row": 1, "rows": [1, 2, 3, 4], "leadRow": None}, {"row": 3, "rows": [1, 3, 4], "leadRow": None}]
+    monkeypatch.setattr(clusters.ms, "continuity", lambda _s, _r: {"marked": True, "blocks": blocks})
+    inteiro, meio, solto = clusters.enrich_items(
+        "blog-tertulias", [_bloco(by_p, 1, 3), _bloco(by_p, 3, 4), _bloco(by_p, 8, 9)], fetcher=lambda _s, _r: by_p)
+    assert inteiro["contextRows"] == [1, 3] and inteiro["contextText"] == "Parágrafo 1.\n\nParágrafo 3."
+    # o bloco que parte do meio da sequência recebe só o começo que falta
+    assert meio["contextRows"] == [1, 3, 4] and meio["contextText"] == "Parágrafo 1.\n\nParágrafo 3.\n\nParágrafo 4."
+    assert solto["contextRows"] == [8, 9] and solto["contextText"] == solto["text"]
+
+
+def test_consolidar_bloco_que_nao_se_separa_por_paragrafo_nao_repete(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
+    clusters.invalidate_cache()
+
+    def entrada(rows, text):
+        return {"indexId": "blog-tertulias", "item": {"row": rows[0], "title": "C", "text": text,
+                                                      "contextRows": rows, "contextText": text}}
+    bloco = "Parágrafo 1,\n\ncom linha vazia.\n\nParágrafo 2."
+    contido = clusters.consolidate_entries([entrada([2], "Parágrafo 2."), entrada([1, 2], bloco)])
+    assert len(contido) == 1 and contido[0]["item"]["contextText"] == bloco
+    assert len(clusters.consolidate_entries([entrada([1, 2], bloco), entrada([2, 3], "Parágrafo 2.\n\nParágrafo 3.")])) == 2
+
+
+def test_bot_leva_os_paragrafos_do_bloco_semantico():
+    from app.bot.mini_funnel import _normalize_row
+    raw = {"indexId": "dac", "row": 5, "text": "A\n\nB",
+           "citations": [{"row": 5, "start": 0, "end": 1}, {"row": 6, "start": 0, "end": 1}]}
+    assert [s["row"] for s in _normalize_row(raw, via="semantica")["unitSpans"]] == [5, 6]
