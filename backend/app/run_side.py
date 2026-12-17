@@ -16,7 +16,7 @@ from .run_common import (Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, P
 from .showcase import score_candidates, selected_thoughts, semantic_entries, suggested_entries
 from .encyclopedia import EC
 from .showcase import LO
-from .steps import Cancelled, cache_mode, semantic_items, with_rag
+from .steps import SEMANTIC_MIN, Cancelled, cache_mode, semantic_items, with_rag
 from .textutil import norm, plain
 from .handoff import MOSTRADOS, SEMANTICA
 
@@ -208,8 +208,11 @@ class SideSteps:
 
         def semantic_finish() -> tuple[dict[str, Any], dict[str, Any]]:
             sem = self.sem_raw_future.result()  # type: ignore[union-attr]
-            # corte unificado com a base canônica (aiCanonCut / 10), com fallback para semanticMinRelevance legado
+            # o corte da base canônica (aiCanonCut / 10), ou o semanticMinRelevance legado; na Busca Corpus não há
+            # canônica depois para filtrar, e o trecho aparece como está: vale o mínimo da aba Semântica
             min_rel = float(st["semanticMinRelevance"]) if "semanticMinRelevance" in st else (bases.floor(st) / 10.0)
+            if self.corpus_only:
+                min_rel = max(min_rel, SEMANTIC_MIN)
             rate_input = (
                 (sem.get("_rateInput") or sense_input(self.term, ""))
                 if self.corpus_only

@@ -84,11 +84,16 @@ Ajustes (um ícone alterna apelidos e nomes completos), as obras da tela inicial
   dá (a própria, as variantes e as prefixadas: «comunexes», «autoparaprocedência»), depois com variações (prefixo),
   depois separados.
 
-**Semântica** (MainServer, embeddings): a frase do Orquestrador (ou o termo), acima da similaridade mínima (0,45).
+**Semântica** (MainServer, embeddings): a frase do Orquestrador (ou o termo), acima da similaridade mínima (0,40).
 Na busca **híbrida** (o padrão), entram só os trechos **sem** o termo literal (os com ele já vieram da léxica): saem
 os que a léxica mostrou e os que satisfazem a consulta léxica **inteira** (`textutil.query_matches`: `&` pede todas as
 partes, `|` uma delas, `!` nega). Com o vetor do termo, o MainServer recebe essa consulta para tirar os repetidos antes
 de escolher os candidatos (com o radical ligado, `recuperação* & de* & cons*`, e não só a frase do termo).
+O vetor da busca (`semantic_query.py`) é a média de até 12 parágrafos-exemplo do termo (`pick_examples`: de preferência
+com 150 caracteres ou mais, no máximo 2 por obra) somada ao sentido declarado (acepção, explicação, glossário), ou ao
+termo sozinho, sem ele. Na Busca Corpus e nas vitrines independentes, a nota da IA recebe esse sentido e os 2 primeiros
+exemplos. A aba Semântica da Busca Corpus só mostra trecho com nota de 0,4 ou mais (`steps.SEMANTIC_MIN`), ou o corte
+da base canônica, se for maior.
 Sem índice semântico no inventário do MainServer (`mainserver.semantic_available`, regra 32), a semântica não pede
 overview, vetores nem o embedding da consulta: a etapa termina com «sem índice semântico no MainServer», a
 proveniência marca `semanticUnavailable` e a léxica segue sozinha; a pesquisa só semântica é recusada (409).

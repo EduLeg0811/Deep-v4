@@ -586,7 +586,7 @@ export function SettingsPanel({
           <SubHead title="Busca semântica" info="Parâmetros da busca por similaridade vetorial no corpus." />
           {corpus && (
             <Switch label="Usar sentido do glossário"
-              info="Combina 70% do vetor da consulta com 30% da definição canônica do glossário quando disponível."
+              info="Soma aos exemplos do corpus a definição literal do glossário, quando o termo tem uma: na busca e na nota da IA. Depende de «Uso do glossário» não estar desligado."
               checked={settings.semanticGlossaryContext ?? true} onChange={(v) => set("semanticGlossaryContext", v)} />
           )}
           <Range label="Similaridade mínima"

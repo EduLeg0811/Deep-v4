@@ -5,20 +5,21 @@ Resolve estruturalmente o problema de neologismos e termos técnicos fora do voc
 SEM depender da existência de verbete homônimo nem de glossário:
 
 1. **Centróide real do corpus (Rocchio / Pseudo-Relevance Feedback)**:
-   Usa os vetores pré-computados (`/api/semantic/vectors`, custo zero de OpenAI) dos parágrafos literais mais
-   representativos em que o termo realmente ocorre nas obras. Funciona para qualquer termo presente no corpus,
-   com ou sem verbete/glossário.
+   Usa os vetores pré-computados (`/api/semantic/vectors`, custo zero de OpenAI) de parágrafos-exemplo em que o termo
+   realmente ocorre, longos o bastante para dizer algo dele e de várias obras (`pick_examples`). Funciona para
+   qualquer termo presente no corpus, com ou sem verbete/glossário.
 2. **Contexto declarativo (complementar, nunca obrigatório)**:
    Reúne acepção da Porteira, explicação/nuance do pesquisador, intenção do plano e, quando disponíveis,
    glossário/Definologia. Quando presente, gera embedding contextual conjunto (`«Termo: contexto»`) para que o
    sentido real domine sobre ruído morfológico de sub-tokens.
 3. **Âncora textual de sentido para a Decisions API**:
-   Fornece o `sense_input(term, anchor)` tanto para o Deep Research quanto para a Busca Corpus e Vitrines: se não
-   houver definição/acepção declarada, ancora nos 2 parágrafos literais mais claros do próprio corpus com o termo.
+   Fornece o `sense_input(term, anchor)` para a Busca Corpus e as Vitrines: a definição/acepção declarada, se houver,
+   e os primeiros parágrafos-exemplo do próprio corpus.
 """
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from typing import Any
 
 import numpy as np
@@ -29,9 +30,15 @@ from .textutil import plain
 
 log = logging.getLogger("deepresearch.semantic_query")
 
-CENTROID_REFS_MAX = 6   # parágrafos literais usados para formar o centróide real do termo no corpus
+CENTROID_REFS_MAX = 12  # parágrafos-exemplo que formam o centróide real do termo no corpus
+EXAMPLE_POOL = 200      # parágrafos com o termo entre os quais os exemplos são escolhidos
+EXAMPLES_PER_SOURCE = 2 # no máximo, por obra: uma só não dá o assunto do termo, dá o estilo dela
+EXAMPLE_LENGTHS = (150, 60, 0)  # tamanho mínimo (caracteres): o BM25 põe na frente os mais curtos, que pouco dizem
+EXAMPLE_CHARS_MAX = 1500        # acima disso, o termo é só um dos assuntos do parágrafo
+EXAMPLES_ENOUGH = 6     # com estes, não se desce ao tamanho mínimo seguinte
 ANCHOR_SNIPPETS_MAX = 2 # parágrafos literais usados como âncora textual quando não há definição/acepção
 ANCHOR_CHARS = 380
+ANCHOR_DECLARED_CHARS = 900  # o sentido declarado na âncora: deixa lugar aos exemplos
 
 
 def homonymous_verbete(term: str) -> dict[str, Any] | None:
@@ -54,6 +61,30 @@ def _unit(vec: np.ndarray) -> np.ndarray | None:
     return arr / norm
 
 
+def pick_examples(rows: list[dict[str, Any]], limit: int = CENTROID_REFS_MAX) -> list[tuple[tuple[str, int], str]]:
+    """Os parágrafos-exemplo do termo, `((obra, posição), texto)`, na ordem das linhas dadas: primeiro os de tamanho
+    bom, até `EXAMPLES_PER_SOURCE` por obra; os mais curtos só completam quando faltam exemplos."""
+    cands: list[tuple[tuple[str, int], str]] = []
+    for r in rows:
+        src = str(r.get("sourceId") or r.get("indexId") or r.get("source") or "").lower()
+        row = str(r.get("row") or "").split(":")[0]
+        text = plain(str(r.get("text") or "")).strip()
+        if src and row.isdigit() and int(row) > 0 and len(text) <= EXAMPLE_CHARS_MAX:
+            cands.append(((src, int(row)), text))
+    out: dict[tuple[str, int], str] = {}
+    per_source: Counter[str] = Counter()
+    for shortest in EXAMPLE_LENGTHS:
+        for ref, text in cands:
+            if len(out) >= limit:
+                break
+            if ref not in out and len(text) >= shortest and per_source[ref[0]] < EXAMPLES_PER_SOURCE:
+                out[ref] = text
+                per_source[ref[0]] += 1
+        if len(out) >= min(limit, EXAMPLES_ENOUGH):
+            break
+    return list(out.items())
+
+
 def corpus_centroid(
     term: str,
     sources: list[str],
@@ -61,41 +92,17 @@ def corpus_centroid(
     lex_refs: list[tuple[str, int]] | None = None,
     max_refs: int = CENTROID_REFS_MAX,
 ) -> tuple[np.ndarray | None, list[str]]:
-    """Calcula o centróide vetorial normalizado do termo diretamente a partir dos parágrafos literais onde ele ocorre
-    no corpus (via `/api/semantic/vectors`, sem custo de embedding), e devolve também até `ANCHOR_SNIPPETS_MAX`
-    trechos literais para ancorar a Decisions API quando o termo não tem verbete nem glossário."""
-    refs: list[tuple[str, int]] = []
-    snippets: list[str] = []
-    seen_refs: set[tuple[str, int]] = set()
-
-    for src, row in (lex_refs or []):
-        if src and isinstance(row, int) and row > 0:
-            key = (str(src).lower(), row)
-            if key not in seen_refs:
-                seen_refs.add(key)
-                refs.append(key)
-                if len(refs) >= max_refs:
-                    break
-
-    if len(refs) < max_refs:
-        try:
-            rows = corpus_gate.lingua.occurrences_multi(term, sources, max(12, max_refs * 3), "bm25").get("results") or []
-        except Exception:  # noqa: BLE001
-            rows = []
-        for r in rows:
-            txt = plain(str(r.get("text") or "")).strip()
-            if len(txt) >= 50 and len(snippets) < ANCHOR_SNIPPETS_MAX:
-                snippets.append(txt[:ANCHOR_CHARS])
-            src = str(r.get("sourceId") or r.get("indexId") or r.get("source") or "").lower()
-            raw_row = r.get("row")
-            row_num = int(str(raw_row).split(":")[0]) if raw_row is not None and str(raw_row).split(":")[0].isdigit() else 0
-            if src and row_num > 0:
-                key = (src, row_num)
-                if key not in seen_refs:
-                    seen_refs.add(key)
-                    refs.append(key)
-                    if len(refs) >= max_refs:
-                        break
+    """Calcula o centróide vetorial normalizado do termo com os parágrafos-exemplo do corpus (`pick_examples`; vetores de
+    `/api/semantic/vectors`, sem custo de embedding), e devolve também até `ANCHOR_SNIPPETS_MAX` deles, literais, para
+    ancorar a nota da IA. `lex_refs` (o que a busca léxica trouxe) só vale quando o termo, como escrito, não ocorre."""
+    try:
+        rows = corpus_gate.lingua.occurrences_multi(term, sources, EXAMPLE_POOL, "bm25").get("results") or []
+    except Exception:  # noqa: BLE001
+        rows = []
+    examples = pick_examples(rows, max_refs)
+    snippets = [txt[:ANCHOR_CHARS] for _, txt in examples if len(txt) >= 50][:ANCHOR_SNIPPETS_MAX]
+    refs = [ref for ref, _ in examples] or list(dict.fromkeys(
+        (str(src).lower(), row) for src, row in (lex_refs or []) if src and isinstance(row, int) and row > 0))[:max_refs]
 
     if not refs:
         return None, snippets
@@ -180,13 +187,9 @@ def build_semantic_query(
         except Exception:  # noqa: BLE001
             log.warning("Vetor composto declarativo indisponível para %r; usando consulta direta", query, exc_info=True)
 
-    # Âncora textual para a triagem leve da Decisions API (nunca depende de verbete ou glossário)
-    anchor_parts = [val for _, val in declared[:3]]
-    if not anchor_parts and declared:
-        anchor_parts = [declared[0][1]]
-    if not anchor_parts and corpus_snips:
-        anchor_parts = corpus_snips[:ANCHOR_SNIPPETS_MAX]
-    anchor_text = " | ".join(anchor_parts)[:1400]
+    # Âncora textual da nota da IA: o sentido declarado e os exemplos do corpus (nunca depende de verbete ou glossário)
+    declared_text = " | ".join(val for _, val in declared[:3])[:ANCHOR_DECLARED_CHARS]
+    anchor_text = " | ".join([*([declared_text] if declared_text else []), *corpus_snips])
 
     return {
         "vector": vec,
