@@ -65,6 +65,8 @@ def _nao_vazio(x: Any) -> bool:
     return bool(x) if not isinstance(x, np.ndarray) else x.size > 0
 
 
+_continuity = ms.continuity  # o conftest troca a do módulo em cada teste
+
 # A rota e a leitura dela pelo cliente: devolve o que o app usa da resposta.
 LEITURAS: dict[str, Callable[[_Sessao], Any]] = {
     "GET /api/health": lambda _s: ms.health()["ok"],
@@ -75,6 +77,7 @@ LEITURAS: dict[str, Callable[[_Sessao], Any]] = {
     "POST /api/lexical/occurrences": lambda _s: ms.occurrences("Proéxis", "lo-tab", 2)["results"],
     "POST /api/lexical/search": lambda _s: ms.boolean_search("proéxis", "lo-tab", 2)["results"],
     "GET /api/lexical/paragraphs": lambda _s: ms.paragraphs("lo-tab", 0, 2),
+    "POST /api/lexical/continuity": lambda _s: _continuity("tnp", [7])["blocks"],
     "POST /api/lexical/verbetes/search": lambda _s: ms.verbete_full(
         _gravada("POST /api/lexical/verbetes/search")["results"][0]["title"]),
     "GET /api/lexical/vocab": lambda s: _stats(s).vocab(),

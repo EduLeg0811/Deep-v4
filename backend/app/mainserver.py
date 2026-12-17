@@ -392,6 +392,22 @@ def paragraphs(source_id: str, after_id: int, limit: int) -> list[dict[str, Any]
     return list(data.get("results") or [])
 
 
+def continuity(source_id: str, rows: list[int]) -> dict[str, Any]:
+    """O contexto de cada parágrafo pelas marcações do corpus: {marked, blocks: [{row, rows, leadRow}]}. `rows` traz
+    o bloco de ideia ou, num item de lista, o enunciado e o item; `marked` diz se a obra tem marcações."""
+    check_sources([source_id])
+    out: dict[str, Any] = {"marked": False, "blocks": []}
+    for i in range(0, len(rows), 1000):
+        data = _check(
+            _session.post(_url("/api/lexical/continuity"), json={"sourceId": source_id, "rows": rows[i:i + 1000]},
+                          timeout=HTTP_TIMEOUT),
+            f"continuidade em {source_id}",
+        )
+        out["marked"] = bool(data.get("marked"))
+        out["blocks"] += data.get("blocks") or []
+    return out
+
+
 SEMANTIC_UNAVAILABLE = {"groups": [], "totalFound": 0, "semanticUnavailable": True}
 
 

@@ -179,3 +179,42 @@ def test_decisions_api_build_citacao_e_rotas_api(tmp_path, monkeypatch):
 
 
 
+
+
+def test_marcacoes_do_corpus_dao_o_contexto_em_qualquer_obra(tmp_path, monkeypatch):
+    """Com marcações, o contexto vem delas (também fora das obras sequenciais e entre títulos), sem mapa nem heurística."""
+    monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
+    clusters.invalidate_cache()
+    by_p = {p: {"paragraph": p, "title": f"T{p}", "text": f"Parágrafo {p}. " + "x" * 300} for p in range(1, 9)}
+    blocks = [{"row": 4, "rows": [1, 2, 3, 4, 5], "leadRow": None}, {"row": 8, "rows": [6, 8], "leadRow": 6}]
+    monkeypatch.setattr(clusters.ms, "continuity", lambda _s, _r: {"marked": True, "blocks": blocks})
+
+    def itens():
+        return [{"row": r, "title": f"T{r}", "text": by_p[r]["text"]} for r in (4, 7, 8)]
+
+    bloco, solto, item = clusters.enrich_items("blog-tertulias", itens(), fetcher=lambda _s, _r: by_p)
+    assert bloco["contextRows"] == [1, 2, 3, 4, 5] and "leadRow" not in bloco
+    assert bloco["text"] == by_p[4]["text"] and bloco["contextText"].count("Parágrafo") == 5
+    assert "contextRows" not in solto
+    assert item["contextRows"] == [6, 8] and item["leadRow"] == 6
+
+    # acima do limite de tamanho, ficam os mais próximos, sem buraco no meio do bloco
+    by_p[3]["text"] = "y" * 900
+    curto = clusters.enrich_items("blog-tertulias", itens(), st={"clusters": {"maxMergedChars": 1000}},
+                                  fetcher=lambda _s, _r: by_p)[0]
+    assert curto["contextRows"] == [4, 5]
+
+
+def test_sem_resposta_das_marcacoes_segue_o_mapa(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
+    clusters.invalidate_cache()
+
+    def fora(_s, _r):
+        raise clusters.ms.MainServerError("HTTP 404")
+
+    monkeypatch.setattr(clusters.ms, "continuity", fora)
+    by_p = {1: {"paragraph": 1, "title": "C", "text": "**Sinais.** Eis 2 sinais na tenepes:"},
+            2: {"paragraph": 2, "title": "C", "text": "**A. Primeiro.** Calor intenso."}}
+    item = {"row": 2, "title": "C", "text": by_p[2]["text"]}
+    clusters.enrich_items("tnp", [item], fetcher=lambda _s, _r: by_p)
+    assert item["contextRows"] == [1, 2]

@@ -7,8 +7,9 @@ As obras da Conscienciologia dividem-se em:
   parágrafos consecutivos dentro do mesmo capítulo (`title`) podem formar cadeias anafóricas, explicações em
   dois tempos ou listagens multi-parágrafo (enunciado + itens).
 
-O mapa pré-calculado fica em `data/paragraph_links.json` e pode ser reconstruído a qualquer momento pela aba Corpus.
-Quando uma obra ainda não foi mapeada, a heurística local atua como fallback sem custo extra.
+A continuidade vem das marcações do próprio corpus (`/api/lexical/continuity`), em qualquer obra que as tenha. O mapa
+em `data/paragraph_links.json` e a heurística local só atuam nas obras sequenciais sem marcação ou quando a rota do
+MainServer não responde.
 """
 from __future__ import annotations
 
@@ -770,6 +771,19 @@ def _heuristically_selected_rows(
     return sorted(dict.fromkeys(picked)), lead_row
 
 
+def _marked_plan(source_id: str, rows: list[int]) -> dict[int, tuple[list[int], int | None]] | None:
+    """{posição: (posições do contexto, enunciado)} pelas marcações do corpus; None se a obra não tem marcações ou se
+    o MainServer não respondeu."""
+    try:
+        data = corpus_gate.apoio.continuity(source_id, rows)
+    except ms.SERVICE_ERRORS:
+        log.warning("Clusters: marcações de continuidade de %s indisponíveis", source_id, exc_info=True)
+        return None
+    if not data["marked"]:
+        return None
+    return {int(b["row"]): ([int(r) for r in b["rows"]], b.get("leadRow")) for b in data["blocks"]}
+
+
 def enrich_items(
     source_id: str,
     items: list[dict[str, Any]],
@@ -778,29 +792,34 @@ def enrich_items(
     fetcher: Callable[[str, list[int]], dict[int, dict[str, Any]]] | None = None,
     path: Path | None = None,
 ) -> list[dict[str, Any]]:
-    """Anexa `contextText`, `contextRows` (e `leadRow` em listagens) aos itens de obras sequenciais elegíveis,
-    mantendo `item['text']` original intacto para a aba Busca léxica."""
+    """Anexa `contextText`, `contextRows` (e `leadRow` em listagens) aos itens, pelas marcações do corpus ou, nas obras
+    sequenciais sem elas, pelo mapa ou pela heurística. `item['text']` fica intacto para a aba Busca léxica."""
     cfg = normalize_config({**get_config(path), **(st.get("clusters") if isinstance(st, dict) and isinstance(st.get("clusters"), dict) else {})})
-    if not items or not cfg["enabled"] or source_id not in SOURCE_SET or source_id not in cfg["sources"]:
+    if not items or not cfg["enabled"]:
         return items
-
-    links_all, meta_srcs = current_links(load_store(path))
-    src_links = links_all.get(source_id) or {}
-    has_map = source_id in meta_srcs
-    if not has_map and not cfg["heuristicFallback"]:
-        return items
-
-    read = fetcher or cc.fetch_paragraphs
     row_nums = [int(it.get("row") or 0) for it in items if isinstance(it.get("row"), int) or str(it.get("row") or "").isdigit()]
     row_nums = [r for r in row_nums if r > 0]
     if not row_nums:
         return items
 
+    marked = _marked_plan(source_id, row_nums)
+    if marked is None and (source_id not in SOURCE_SET or source_id not in cfg["sources"]):
+        return items
+    links_all, meta_srcs = current_links(load_store(path)) if marked is None else ({}, {})
+    src_links = links_all.get(source_id) or {}
+    has_map = source_id in meta_srcs
+    if marked is None and not has_map and not cfg["heuristicFallback"]:
+        return items
+
+    read = fetcher or cc.fetch_paragraphs
     matched_rows = set(row_nums)
     need: set[int] = set()
     plan_by_row: dict[int, tuple[list[int], int | None]] = {}
 
-    if has_map:
+    if marked is not None:
+        plan_by_row = marked
+        need.update(r for rows, _lead in marked.values() for r in rows)
+    elif has_map:
         list_children_of: dict[int, list[int]] = {}
         for k_str, v in src_links.items():
             if isinstance(v, dict) and "l" in v and str(k_str).isdigit():
@@ -876,7 +895,7 @@ def enrich_items(
         row = int(it.get("row") or 0)
         if row <= 0:
             continue
-        if has_map:
+        if has_map or marked is not None:
             if row not in plan_by_row:
                 continue
             target_rows, lead_row = plan_by_row[row]
@@ -888,7 +907,7 @@ def enrich_items(
         if len(target_rows) <= 1:
             continue
 
-        # Garante mesma fronteira de capítulo e orçamento de caracteres centrando no parágrafo âncora
+        # Orçamento de caracteres a partir do parágrafo âncora; sem marcação, também a mesma fronteira de capítulo
         anchor_text = str(it.get("text") or "").strip()
         parts: dict[int, str] = {row: anchor_text}
         used_chars = len(anchor_text)
@@ -901,14 +920,17 @@ def enrich_items(
         else:
             ordered_candidates.sort(key=lambda r: abs(r - row))
 
+        full: set[bool] = set()  # nas marcações, o lado (antes ou depois do âncora) em que o orçamento acabou
         for rnum in ordered_candidates:
             rec = fetched.get(rnum)
-            if not rec or not same_chapter(rec, it):
+            if not rec or (rnum < row) in full or (marked is None and not same_chapter(rec, it)):
                 continue
             rtxt = str(rec.get("text") or "").strip()
-            if not rtxt or is_noise_para(rtxt):
+            if not rtxt or (marked is None and is_noise_para(rtxt)):
                 continue
             if used_chars + len(rtxt) + 2 > max_chars:
+                if marked is not None and rnum != lead_row:
+                    full.add(rnum < row)
                 continue
             parts[rnum] = rtxt
             used_chars += len(rtxt) + 2
@@ -962,7 +984,7 @@ def consolidate_entries(
         it = e["item"]
         src_id = e.get("indexId") or ""
         rows = _entry_rows(e)
-        if not rows or src_id not in SOURCE_SET:
+        if not rows or (src_id not in SOURCE_SET and not it.get("contextRows")):
             out.append(e)
             continue
 

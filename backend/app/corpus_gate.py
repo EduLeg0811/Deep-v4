@@ -27,7 +27,8 @@ from . import mainserver as ms
 
 # as leituras do corpus do cliente do MainServer; `llm` só com `rag=True` (a IA consultando o corpus)
 LEITURAS = frozenset({"occurrences", "occurrences_multi", "occurrences_ordered", "occurrences_forms",
-                      "boolean_search", "semantic_overview", "term_context", "verbete_full", "paragraphs", "llm"})
+                      "boolean_search", "semantic_overview", "term_context", "verbete_full", "paragraphs",
+                      "continuity", "llm"})
 
 
 class Categoria:
@@ -53,5 +54,5 @@ conteudo = Categoria("conteúdo", {"occurrences", "occurrences_multi", "boolean_
                                   "term_context", "verbete_full"})
 lingua = Categoria("língua", {"occurrences", "occurrences_multi", "occurrences_ordered", "occurrences_forms",
                               "boolean_search", "term_context", "verbete_full", "llm"})
-apoio = Categoria("apoio", {"paragraphs", "verbete_full", "occurrences"})
+apoio = Categoria("apoio", {"paragraphs", "continuity", "verbete_full", "occurrences"})
 consulta_livre = Categoria("consulta livre", {"boolean_search", "occurrences"})

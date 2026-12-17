@@ -1,0 +1,1 @@
+{"endpoint": "POST /api/lexical/continuity", "resposta": {"ok": true, "corpusFingerprint": "117985c4f7bef1b769d3ed58a352a8d7e0c2de6cc80dd60808f9a095f106e01a", "sourceId": "tnp", "marked": true, "blocks": [{"row": 7, "rows": [5, 7], "leadRow": 5}]}}

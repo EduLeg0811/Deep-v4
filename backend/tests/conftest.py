@@ -46,6 +46,7 @@ def catalogo_oficial(request, monkeypatch):
     data = {"sources": raw["sources"], "documents": raw["documents"], "corpusFingerprint": raw["corpusFingerprint"],
             "ids": frozenset(s["indexId"] for s in raw["sources"])}
     monkeypatch.setattr(ms, "CATALOG_TTL", 1e12)
+    monkeypatch.setattr(ms, "continuity", lambda _source, _rows: {"marked": False, "blocks": []})
     monkeypatch.setattr(ms, "_catalog", {"at": time.monotonic(), "data": data})
     monkeypatch.setattr(ms, "_sem_inventory", {"at": time.monotonic(), "indexes": [{"id": "teste"}]})
     get_real = ms._session.get

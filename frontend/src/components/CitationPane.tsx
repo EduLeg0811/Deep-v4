@@ -64,7 +64,7 @@ export function selectContextParagraphs(
   const shown = paras.filter((p, i) => (i >= minIdx && i <= maxIdx) || joined.has(p.paragraph));
   return shown.map((p, i) => {
     const isJoined = joined.has(p.paragraph);
-    const isLead = isJoined && (leadRow === p.paragraph || p.paragraph < citedRow - 1);
+    const isLead = isJoined && leadRow === p.paragraph;
     return {
       ...p,
       newTitle: i > 0 && Boolean(p.title) && p.title !== shown[i - 1].title,

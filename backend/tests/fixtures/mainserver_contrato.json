@@ -92,6 +92,20 @@
     "results[].data.id"
    ]
   },
+  "POST /api/lexical/continuity": {
+   "pedido": {
+    "sourceId": "tnp",
+    "rows": [
+     7
+    ]
+   },
+   "campos": [
+    "marked",
+    "blocks[].row",
+    "blocks[].rows",
+    "blocks[].leadRow"
+   ]
+  },
   "GET /api/lexical/paragraphs": {
    "pedido": {
     "sourceIds": "lo-tab",

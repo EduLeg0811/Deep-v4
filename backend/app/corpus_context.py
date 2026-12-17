@@ -13,6 +13,7 @@ from typing import Any
 
 from . import corpus_gate, mainserver as ms
 
+EXTRA_MAX = 40  # parágrafos unidos ao trecho, a qualquer distância: o enunciado de uma lista longa fica longe do item
 CONTEXT_MAX = 5  # parágrafos de cada lado; a interface recorta o que mostra
 
 # id do primeiro parágrafo de cada obra (os ids de uma obra são seguidos), por (revisão, obra)
@@ -127,7 +128,7 @@ def context(source: str, row: Any, n: int = CONTEXT_MAX, extra: list[int] | None
                 by_p[p] = {"paragraph": p, "title": r.get("title") or "", "text": r.get("text") or "", "cited": p == num}
                 if p == num:
                     cited_record = str(r.get("recordId") or "") or None
-        need_extra = [int(x) for x in (extra or []) if isinstance(x, int) and x > 0 and x not in by_p and abs(x - num) <= 30]
+        need_extra = [int(x) for x in (extra or []) if isinstance(x, int) and x > 0 and x not in by_p][:EXTRA_MAX]
         if num in by_p and need_extra:
             for p, r in fetch_paragraphs(source, need_extra, current).items():
                 by_p.setdefault(p, {"paragraph": p, "title": r.get("title") or "", "text": r.get("text") or "", "cited": p == num})
