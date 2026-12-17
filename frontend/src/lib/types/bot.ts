@@ -3,6 +3,7 @@ import type { Citation } from "../types";
 export type BotStyle = "analitico" | "enciclopedico" | "autopesquisa";
 
 export interface BotSettings {
+  funnelVersion?: number;
   style: BotStyle;
   model: string;
   effort: string;
@@ -84,6 +85,7 @@ export interface BotRetrievalReport {
     continuityChains: number;
     evaluated: number;
     approved: number;
+    reused?: number;
     rejected: number;
     cited: number;
   };

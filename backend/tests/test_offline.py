@@ -1,5 +1,6 @@
 """Testes sem rede: normalização, mineração de candidatos, recorte de parágrafos, sintaxe booleana."""
 from app.associations import _balanced, inflection_key, mine
+from app import synonyms
 from app.synonyms import _is_derivation, paren_pairs
 from app.textutil import contains_term, is_boolean, norm, plain, term_and_inflections, term_regexes, to_engine_syntax, trim_list_paragraph
 
@@ -28,6 +29,22 @@ def test_pares_entre_parenteses():
     assert ("Homo sapiens serenissimus", "Serenão") in pairs
     assert ("oficina extrafísica", "ofiex") in pairs
     assert not any("tenepes" in p for p in pairs)
+
+
+def test_evidencia_prefere_o_trecho_entre_parenteses(monkeypatch):
+    """A linha de tabela vem primeiro no BM25, mas a IA vê o trecho «A (B)», em qualquer ordem dos termos."""
+    respostas = {
+        "Evoluciólogo Homo sapiens evolutiologus": {"totalFound": 4, "results": [
+            {"text": "12. | Evoluciólogo | Homo sapiens evolutiologus | 75% do Serenão"}]},
+        "Homo sapiens evolutiologus Evoluciólogo": {"totalFound": 1, "results": [
+            {"text": "a hiperparapercuciência do *Homo sapiens evolutiologus* (Evoluciólogo), por exemplo."}]},
+    }
+    monkeypatch.setattr(synonyms.corpus_gate.lingua, "occurrences_multi", lambda q, _s, _n: respostas[q])
+    total, trecho = synonyms._evidence("Evoluciólogo", "Homo sapiens evolutiologus")
+    assert total == 5
+    assert "Homo sapiens evolutiologus (Evoluciólogo)" in trecho
+    respostas["Homo sapiens evolutiologus Evoluciólogo"]["results"] = []
+    assert "75% do Serenão" in synonyms._evidence("Evoluciólogo", "Homo sapiens evolutiologus")[1]
 
 
 def test_mineracao_tipos():

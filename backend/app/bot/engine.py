@@ -15,7 +15,7 @@ from ..config import DEFAULTS, effort_for, role_model, usage_cost
 from .context import excerpt_text, format_excerpts, pretty_source_name
 from .editorial import passage_key
 from .mini_funnel import BOT_DEFAULT_SOURCES, run_mini_funnel
-from .prompts import BotStyle, build_system
+from .prompts import DEFINITION_LIMIT, VOICE, BotStyle, build_system
 from .store import chat_lock, store as chat_store
 
 log = logging.getLogger("deepresearch.bot.engine")
@@ -39,26 +39,42 @@ def _presented_text(rec: dict[str, Any]) -> str:
 
 
 _NOT_CHECKED_RE = re.compile(r"^\W*(?:exemplo hipot[ée]tico|para come[çc]ar)\b", re.I)
+_SUPPORT_NOTICES = {
+    "sem_evidencia": "Sem apoio nos trechos citados",
+    "parcial": "Apoio parcial",
+    "incerto": "Apoio incerto",
+    "unavailable": "Sem conferência",
+}
 
 
 def _inherits_check(sent: str) -> bool:
     """Frase sem [T#] que afirma algo: nem pergunta, nem abertura de lista, nem sugestão ou exemplo marcados."""
-    text = sent.strip()
-    return len(text.split()) >= 4 and not text.endswith(("?", ":")) and not _NOT_CHECKED_RE.match(text)
+    text = sent.strip(" \t*_")
+    if not text or text.endswith(("?", ":")) or _NOT_CHECKED_RE.match(text):
+        return False
+    if re.fullmatch(r"\|?[ :|-]+\|?", text) or text.casefold() in {"por exemplo.", "em resumo.", "vejamos."}:
+        return False
+    return len(text.split()) >= 4 or text.endswith((".", "!", ";")) or bool(re.search(r"\b(?:é|são|significa)\b", text, re.I))
+
+
+class _ClaimCounts(Counter[str]):
+    """O reparo depende de cortes reais. Uma frase com ressalva continua no texto."""
+
+    dropped: int = 0
 
 
 def _verify_bot_draft(
     draft: str,
     presented: dict[str, str],
     by_id: dict[str, dict[str, Any]],
-) -> tuple[str, list[dict[str, Any]], list[str], str, Counter[str], int]:
+) -> tuple[str, list[dict[str, Any]], list[str], str, _ClaimCounts, int]:
     """Verifica afirmações citadas preservando parágrafos, subtítulos Markdown, listas e fluidez editorial.
 
     - Remove citações [T#] inexistentes em todo o texto.
     - Avalia afirmações com [T#] em conjunto (`joint=True`) contra os trechos (incluindo obra e título).
     - Remove afirmações com `contradicao` comprovada ou sem evidência alguma nas citações apontadas.
-    - A frase sem [T#] seguida, no mesmo parágrafo, de uma frase citada é conferida com os [T#] dela e só sai se
-      contradisser os trechos; transições, perguntas e sugestões práticas não são conferidas.
+    - A frase que herda [T#] no parágrafo tem parecer próprio. Só sai se contradisser os trechos.
+      Apoio limitado fica marcado na frase afetada, sem se estender à vizinha.
     - Preserva subtítulos, estrutura Markdown, perguntas de autopesquisa e frases com apoio integral/parcial/incerto,
       evitando amputação que deixa pronomes órfãos.
     """
@@ -68,13 +84,14 @@ def _verify_bot_draft(
     parsed: list[tuple[str, Any]] = []
     factual_jobs: list[tuple[int, int, str, list[str]]] = []
     verdicts_by_pos: dict[tuple[int, int], tuple[str, str, list[str]]] = {}
-    claims: Counter[str] = Counter()
-    removed_factual = 0
-    had_factual = False
+    claims = _ClaimCounts()
     inherited_jobs: list[tuple[int, int, str, list[str]]] = []
 
     for line_idx, raw_line in enumerate(lines):
         stripped = raw_line.strip()
+        if stripped.strip("*_") == DEFINITION_LIMIT:
+            parsed.append(("raw", DEFINITION_LIMIT))
+            continue
         if not stripped or _HEADING_RE.match(raw_line) or stripped in ("---", "***"):
             clean_raw, _, _ = cit_mod.verify(raw_line, set(presented))
             parsed.append(("raw", clean_raw))
@@ -89,13 +106,11 @@ def _verify_bot_draft(
             clean_sent = clean_sent.strip()
             sents.append(clean_sent)
             if explicit:
-                had_factual = True
                 factual_jobs.append((line_idx, sent_idx, clean_sent, explicit))
             elif had_cites:
                 # Frase ancorada exclusivamente em [T#] inexistente (ex.: [T999]): nunca passa como texto livre!
                 if clean_sent:
-                    had_factual = True
-                    removed_factual += 1
+                    claims.dropped += 1
                     claims["sem_evidencia"] += 1
                 verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
         cited_at = {j for (li, j, _, _) in factual_jobs if li == line_idx}
@@ -106,6 +121,11 @@ def _verify_bot_draft(
             if nxt is not None:
                 refs = next(r for (li, j, _, r) in factual_jobs if li == line_idx and j == nxt)
                 inherited_jobs.append((line_idx, sent_idx, sent, refs))
+            else:
+                # Uma citação em outro parágrafo não fundamenta esta afirmação.
+                verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
+                claims["sem_evidencia"] += 1
+                claims.dropped += 1
         parsed.append(("sentences", (prefix, sents)))
 
     published: list[dict[str, Any]] = []
@@ -122,7 +142,7 @@ def _verify_bot_draft(
             c_keys = set(checked["claims"])
             if "contradicao" in c_keys:
                 verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
-                removed_factual += 1
+                claims.dropped += 1
             elif checked["text"]:
                 norm_text = cit_mod.normalize_cite_punctuation(checked["text"])
                 kept_refs = checked["citations"] or refs
@@ -130,14 +150,15 @@ def _verify_bot_draft(
             elif c_keys & {"parcial", "incerto"}:
                 # Preserva a frase citada com apoio parcial/incerto para não quebrar a coesão do parágrafo.
                 norm_text = cit_mod.normalize_cite_punctuation(sent)
-                verdicts_by_pos[(line_idx, sent_idx)] = ("keep_soft", norm_text, refs)
-            elif c_keys & {"indisponivel", "recusado"}:
+                status = "parcial" if "parcial" in c_keys else "incerto"
+                verdicts_by_pos[(line_idx, sent_idx)] = (status, norm_text, refs)
+            elif c_keys & evidence.UNCONFIRMED:
                 norm_text = cit_mod.normalize_cite_punctuation(sent)
                 verdicts_by_pos[(line_idx, sent_idx)] = ("unavailable", norm_text, refs)
             else:
                 # sem_evidencia: remove a frase não sustentada
                 verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
-                removed_factual += 1
+                claims.dropped += 1
 
     if inherited_jobs:
         inherited_checks = evidence.check_texts(
@@ -146,11 +167,17 @@ def _verify_bot_draft(
             joint=True,
             stage="bot.sustentacao",
         )
-        for (line_idx, sent_idx, _sent, _refs), checked in zip(inherited_jobs, inherited_checks):
-            if "contradicao" in checked["claims"]:
+        for (line_idx, sent_idx, sent, _refs), checked in zip(inherited_jobs, inherited_checks):
+            counts = checked["claims"]
+            claims.update(counts)
+            if "contradicao" in counts:
                 verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
-                claims["contradicao"] += 1
-                removed_factual += 1
+                claims.dropped += 1
+            elif evidence.UNCONFIRMED.intersection(counts):
+                verdicts_by_pos[(line_idx, sent_idx)] = ("unavailable", sent, [])
+            else:
+                status = next((key for key in _SUPPORT_NOTICES if key in counts), "keep")
+                verdicts_by_pos[(line_idx, sent_idx)] = (status, sent, [])
 
     out_lines: list[str] = []
     for line_idx, (kind, payload) in enumerate(parsed):
@@ -171,7 +198,8 @@ def _verify_bot_draft(
                 if kept_sents and kept_sents[-1].rstrip().endswith(";"):
                     kept_sents[-1] = kept_sents[-1].rstrip()[:-1] + "."
                 continue
-            kept_sents.append(text)
+            notice = _SUPPORT_NOTICES.get(status)
+            kept_sents.append(f"**{notice}:** {text}" if notice else text)
             if refs:
                 identity = (cit_mod.CITE_RE.sub("", text).strip(), sorted(passage_key(by_id[r]) for r in refs if r in by_id))
                 published.append({"id": sha256(repr(identity).encode()).hexdigest()[:24], "text": text, "citations": refs})
@@ -190,19 +218,17 @@ def _verify_bot_draft(
     final_text = re.sub(r"\n{3,}", "\n\n", "\n".join(cleaned_lines)).strip()
     cited_ids = list(dict.fromkeys(ref for claim in published for ref in claim["citations"]))
 
-    if factual_jobs or had_factual:
-        if not published:
-            if claims.get("indisponivel") or claims.get("recusado"):
-                evidence_state = "indisponivel"
-            else:
-                evidence_state = "insuficiente"
-                final_text = ""
-        elif removed_factual > 0 or claims.get("indisponivel") or claims.get("recusado"):
-            evidence_state = "parcial"
-        else:
-            evidence_state = "respondida"
+    # Transições e sugestões podem acompanhar uma resposta citada, mas não bastam sozinhas.
+    if not published:
+        evidence_state = "insuficiente"
+        final_text = ""
+    elif not any(refs and status != "unavailable" for status, _, refs in verdicts_by_pos.values()):
+        evidence_state = "indisponivel"
+    elif (claims.dropped or DEFINITION_LIMIT in final_text
+          or any(status in _SUPPORT_NOTICES for status, _, _ in verdicts_by_pos.values())):
+        evidence_state = "parcial"
     else:
-        evidence_state = "respondida" if final_text else "insuficiente"
+        evidence_state = "respondida"
 
     return final_text, published, cited_ids, evidence_state, claims, removed_count
 
@@ -237,9 +263,8 @@ _ORPHAN_START_RE = re.compile(
 )
 
 
-def _needs_editorial_repair(final_text: str, claims: Counter[str], published_count: int) -> bool:
+def _needs_editorial_repair(final_text: str, dropped: int, published_count: int) -> bool:
     """Aciona o reparo editorial apenas quando a remoção de frases deixou indício de início órfão ou perda substancial."""
-    dropped = int(claims.get("sem_evidencia") or 0) + int(claims.get("contradicao") or 0)
     if dropped <= 0 or published_count <= 0 or not final_text.strip():
         return False
     if _ORPHAN_START_RE.search(final_text):
@@ -249,10 +274,11 @@ def _needs_editorial_repair(final_text: str, claims: Counter[str], published_cou
 
 
 _REPAIR_SYSTEM = (
-    "Você é um editor técnico rigoroso da Conscienciologia. Algumas frases sem apoio direto foram removidas de um "
-    "rascunho, podendo ter deixado pronomes órfãos (ex.: «Ele», «O trecho também...») ou transições quebradas. "
-    "Reescreva o texto em português culto, claro e coeso, mantendo ESTRITAMENTE apenas os fatos sustentados pelos "
-    "trechos [T#] listados abaixo e preservando os marcadores [T#] correspondentes. Não acrescente fatos novos."
+    "Revise a fluidez da resposta em português após o corte de frases. Refaça as ligações entre as ideias, "
+    "resolva pronomes sem referente e elimine repetições. Trabalhe apenas com as ideias que restaram. "
+    "Preserve as condições, o grau de certeza, as marcas de interpretação, os exemplos identificados e os "
+    "respectivos [T#]. Não recupere afirmações cortadas nem acrescente fatos. Entregue só o texto revisado.\n"
+    + VOICE
 )
 
 
@@ -306,7 +332,10 @@ def _merge_live_citations(
     for item in incoming:
         loc = _location(item)
         if loc and loc in by_loc:
-            turn_excerpts.append(by_id[by_loc[loc]])
+            # O ID é estável. O relatório de cada turno guarda a sua própria nota e via.
+            rec = by_id[by_loc[loc]]
+            rec.update(via=item.get("via"), relevance=item.get("relevance"))
+            turn_excerpts.append(rec)
             continue
         max_num += 1
         cid = f"T{max_num}"
@@ -342,7 +371,6 @@ def write_grounded(
     prior: str = "",
     glossary_notes: list[str] | None = None,
     low_coverage: bool = False,
-    sources_used: list[str] | None = None,
     cache_key: str | None = None,
     on_status: Callable[[str], None] | None = None,
     trace: list[dict[str, Any]] | None = None,
@@ -354,22 +382,23 @@ def write_grounded(
     use_model, use_effort, active_style = model, effort, style
     trace = trace if trace is not None else ms.LocalTrace("bot")
     presented = {rec["id"]: _presented_text(rec) for rec in excerpts}
+    if not presented:
+        notice = ("A resposta anterior não tem trechos disponíveis para este acompanhamento."
+                  if route == "followup" else "Não há trechos disponíveis para responder a esta pergunta.")
+        return {"content": notice, "draft": "", "published": [], "citations": [],
+                "evidenceState": "insuficiente", "claims": Counter(), "removedCitations": 0, "presented": {}}
 
     system = build_system(active_style, route)
     glossary_notes = list(glossary_notes or [])
     gloss_block = (
-        "REFERÊNCIA TERMINOLÓGICA DO GLOSSÁRIO (apoio conceitual de fundo; se usar informação exclusiva do glossário "
-        "que não consta nos trechos [T#], redija-a em frase própria sem atribuir um [T#] que não a contenha):\n"
+        "GLOSSÁRIO (apenas para esclarecer termos, sem acrescentar afirmações exclusivas do glossário):\n"
         + "\n".join(glossary_notes) + "\n\n"
     ) if glossary_notes else ""
     coverage_block = ""
     if low_coverage:
-        obras_txt = ", ".join(pretty_source_name(s, s) for s in sources_used or []) or "selecionadas"
         coverage_block = (
-            f"AVISO DE COBERTURA DO ESCOPO: a busca estrita nas obras selecionadas ({obras_txt}) retornou "
-            f"apenas {len(excerpts)} trecho(s) diretamente relevante(s). NÃO invente conteúdo fora dos trechos; "
-            "explique claramente o que os trechos disponíveis mostram e sinalize brevemente ao usuário que o escopo "
-            "trouxe poucos elementos.\n\n"
+            "Cobertura limitada. Concentre-se no que é possível explicar. Se faltar uma informação decisiva, "
+            "diga exatamente o que permanece em aberto, sem comentar a quantidade de trechos.\n\n"
         )
     user_prompt = (
         f"{prior}{gloss_block}{coverage_block}TRECHOS DO CORPUS SELECIONADOS PARA ESTA PERGUNTA:\n"
@@ -398,13 +427,14 @@ def write_grounded(
         draft, presented, by_id,
     )
     # Reparo editorial seletivo: só roda se houve início órfão ou perda substancial de frases factuais
-    if evidence_state == "parcial" and _needs_editorial_repair(final_text, claims, len(published)):
+    if (evidence_state == "parcial" and DEFINITION_LIMIT not in final_text and not evidence.UNCONFIRMED.intersection(claims)
+            and _needs_editorial_repair(final_text, claims.dropped, len(published))):
         if on_status:
             on_status("Ajustando coesão editorial após conferência…")
         repaired_draft = _repair_partial_answer(q, final_text, excerpts, model=use_model, trace=trace)
         if repaired_draft and repaired_draft != draft:
             r_text, r_pub, r_cited, r_state, r_claims, r_rem = _verify_bot_draft(repaired_draft, presented, by_id)
-            if r_pub and r_text and r_state in ("respondida", "parcial"):
+            if r_pub and r_text and r_state in ("respondida", "parcial") and not evidence.UNCONFIRMED.intersection(r_claims):
                 final_text, published, cited_ids, evidence_state, claims = r_text, r_pub, r_cited, r_state, r_claims
                 removed_count += r_rem
     notices = {
@@ -507,10 +537,8 @@ def _run_turn(
     live_citations, live_turn = _merge_live_citations(live_citations, by_id, incoming)
     if route == "followup":
         # o acompanhamento não busca: refaz a resposta anterior com os trechos dela
-        last = next((m for m in reversed(prior_messages) if m.get("role") == "assistant" and m.get("retrievedIds")), {})
+        last = next((m for m in reversed(prior_messages) if m.get("role") == "assistant"), {})
         excerpts = [by_id[cid] for cid in last.get("retrievedIds") or [] if cid in by_id and in_scope(by_id[cid], allowed)]
-        if not excerpts:
-            excerpts = [rec for rec in live_citations if in_scope(rec, allowed)][-12:]
     else:
         excerpts = live_turn
         low_coverage = low_coverage and len(excerpts) < 3
@@ -519,13 +547,14 @@ def _run_turn(
     use_model, use_effort = _resolve_model(session, route=route, explicit_model=model)
     excerpts = list({rec["id"]: rec for rec in excerpts if excerpt_text(rec)}.values())
     scoped_ids = {cid for cid, rec in by_id.items() if in_scope(rec, allowed)}
-    prior = _history_block([m for m in prior_messages if m.get("role") == "user"
+    history = prior_messages[-2:] if route == "followup" else prior_messages
+    prior = _history_block([m for m in history if m.get("role") == "user"
                             or (m.get("evidenceState") in ("respondida", "parcial")
                                 and set(m.get("citations") or []) <= scoped_ids)])
     trace: list[dict[str, Any]] = ms.LocalTrace("bot")
     written = write_grounded(
         q, excerpts, by_id=by_id, style=active_style, route=route, model=use_model, effort=use_effort,
-        prior=prior, glossary_notes=glossary_notes, low_coverage=low_coverage, sources_used=sources_used,
+        prior=prior, glossary_notes=glossary_notes, low_coverage=low_coverage,
         cache_key=f"bot:{chat_id}", on_status=on_status, trace=trace,
     )
     final_text, presented = written["content"], written["presented"]
@@ -567,6 +596,8 @@ def _run_turn(
     by_src_list = sorted(by_src_map.values(), key=lambda x: (-x["cited"], -x["retrieved"], x["label"]))
     fs_channels = dict(funnel_stats.get("channels") or {})
     fs_pipeline = dict(funnel_stats.get("pipeline") or {})
+    reused = len(excerpts) if route == "followup" else 0
+    approved = len(excerpts) - reused
     retrieval_report = {
         "channels": {
             "lexical": int(fs_channels.get("lexical") or 0),
@@ -575,13 +606,14 @@ def _run_turn(
             "semanticBoost": int(fs_channels.get("semanticBoost") or 0),
         },
         "pipeline": {
-            "rawTotal": int(fs_pipeline.get("rawTotal") or len(excerpts)),
-            "fused": int(fs_pipeline.get("fused") or len(excerpts)),
+            "rawTotal": int(fs_pipeline.get("rawTotal", approved)),
+            "fused": int(fs_pipeline.get("fused", approved)),
             "anchorExpanded": int(fs_pipeline.get("anchorExpanded") or 0),
             "continuityChains": int(fs_pipeline.get("continuityChains") or 0),
-            "evaluated": int(fs_pipeline.get("evaluated") or candidates_before or len(excerpts)),
-            "approved": len(excerpts),
-            "rejected": int(fs_pipeline.get("rejected") or max(0, (candidates_before or len(excerpts)) - len(excerpts))),
+            "evaluated": int(fs_pipeline.get("evaluated", candidates_before or approved)),
+            "approved": approved,
+            "reused": reused,
+            "rejected": int(fs_pipeline.get("rejected", max(0, candidates_before - approved))),
             "cited": len(cited_ids),
         },
         "limits": dict(funnel_stats.get("limits") or {}),

@@ -225,12 +225,10 @@ def test_rotas_recusam_selecao_invalida_e_semantica_sem_indice(monkeypatch, tmp_
 
 
 def test_bot_so_semantico_sem_indice_avisa_e_nao_busca(monkeypatch):
-    from app import interpret
-    from app.bot import mini_funnel
+    from app.bot import mini_funnel, planejamento
 
     _sem_indice(monkeypatch)
-    monkeypatch.setattr(interpret, "read", lambda q: {"tipo": "conceito", "conceitos": [{"termo": "Recin"}],
-                                                      "termos_foco": []})
+    monkeypatch.setattr(planejamento, "planejar", lambda q: {"tipo": "conceito", "conceitos": ["Recin"]})
     monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: [{"name": q["name"], "score": 4} for q in qs])
     monkeypatch.setattr(ms, "term_context", lambda _t: {})
     monkeypatch.setattr(ms, "occurrences_multi", lambda *a, **k: pytest.fail("busca no modo só semântico"))

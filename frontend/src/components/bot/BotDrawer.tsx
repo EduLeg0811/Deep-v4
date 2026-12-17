@@ -212,7 +212,9 @@ export function BotDrawer({
               )}
               <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                 <div className="rounded-lg bg-paper px-2.5 py-1.5">
-                  <div className="text-[10px] text-muted">Trechos aprovados</div>
+                  <div className="text-[10px] text-muted">
+                    {lastAssistant.route === "followup" ? "Trechos reutilizados" : "Trechos aprovados"}
+                  </div>
                   <div className="font-semibold text-ink tabular-nums">
                     {lastAssistant.retrievedCount ?? 0}
                     {lastAssistant.candidatesBeforeFilter ? (

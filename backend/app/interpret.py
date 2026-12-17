@@ -181,7 +181,7 @@ def _canonical(concept: str) -> str:
     return c[:1].upper() + c[1:]
 
 
-def _anchored(concept: str, typed: str, known: list[str]) -> bool:
+def anchored(concept: str, typed: str, known: list[str]) -> bool:
     """O conceito está na consulta: é um dos termos do Thesaurus escritos nela, ou cada palavra dele começa como uma
     palavra digitada (tolera a grafia e a flexão: «recex» ~ «Recéxis»). Barra o conceito que a IA acrescentou."""
     if norm(concept) in {norm(k) for k in known}:
@@ -316,7 +316,7 @@ def plan(data: dict[str, Any] | None, typed: str, cohesion: dict[str, Any] | Non
                 continue
             c = name
         name = _canonical(str(c))
-        if name and _anchored(str(c), typed, known) and norm(name) not in {norm(x) for x in concepts}:
+        if name and anchored(str(c), typed, known) and norm(name) not in {norm(x) for x in concepts}:
             concepts.append(name)
     glued = [c for c in _glued(clean(data.get("intencao"), 300), typed, concepts) if norm(c) not in scoped_out]
     if glued:  # citado na intenção e escrito colado na consulta («interaçãorecin»): volta, na ordem digitada
@@ -352,7 +352,7 @@ def plan(data: dict[str, Any] | None, typed: str, cohesion: dict[str, Any] | Non
             if not named_only:
                 for name in raw.get("alvos") or []:
                     name = _canonical(name)
-                    if name and norm(name) not in scoped_out and _anchored(name, typed, known):
+                    if name and norm(name) not in scoped_out and anchored(name, typed, known):
                         if name not in local:
                             local.append(name)
                         if name not in concepts:

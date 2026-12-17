@@ -127,7 +127,6 @@ def run_grid(
         cells["mf_grounded"] = _cell_grounded(
             q, mf_excerpts, style=style, route=route, model=model, effort=effort,
             glossary_notes=list(mf.get("glossary") or []), low_coverage=bool(mf.get("lowCoverage")),
-            sources_used=list(mf.get("sourcesUsed") or []),
         )
 
         # 4. Juiz cego das quatro

@@ -57,8 +57,11 @@ REPORTS_DIR = Path(os.getenv("DEEPRESEARCH_REPORTS", ROOT_DIR / "reports"))
 CLUSTERS_PATH = Path(os.getenv("DEEPRESEARCH_CLUSTERS_PATH", ROOT_DIR / "data" / "paragraph_links.json"))
 # o tesauro local (scripts/build_thesaurus.py) e o glossário que ele lê, nos dados do MainServer ao lado do Deep
 THESAURUS_PATH = Path(os.getenv("THESAURUS_PATH", ROOT_DIR / "data" / "thesaurus.json"))
+_deepserver = ROOT_DIR.parent / "DeepServer"
+if not _deepserver.is_dir():
+    _deepserver = ROOT_DIR.parent / "MainServer-NEW"
 THESAURUS_GLOSSARY = Path(os.getenv("THESAURUS_GLOSSARY",
-                                    ROOT_DIR.parent / "MainServer-NEW" / "data" / "glossary" / "glossario-cons.ndjson"))
+                                    _deepserver / "data" / "glossary" / "glossario-cons.ndjson"))
 # a revisão do corpus na proveniência, quando o MainServer não a informa
 CORPUS_REVISION = os.getenv("DEEPRESEARCH_CORPUS_REVISION") or None
 # grava o porquê de cada afirmação cortada pela conferência (evidence.py), para auditoria
@@ -209,6 +212,7 @@ AI_ROLES: dict[str, tuple[str, str]] = {
 PAPEIS: dict[str, tuple[str, str | None]] = {
     "secoes": ("rapido", None),
     "leitura": ("rapido", None),  # porteira: a leitura da consulta (interpret.py)
+    "porteira_bot": ("rapido", "none"),
     "leitura_pergunta": ("raciocinio", "low"),  # pedidos compostos, com subperguntas e condições
     "conferencia": ("rapido", None),  # porteira: o termo ausente das obras, a IA com busca nos arquivos
     "corretor": ("rapido", "none"),  # porteira: a grafia e os sinônimos do corpus (speller.py)

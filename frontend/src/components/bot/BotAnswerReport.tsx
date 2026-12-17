@@ -109,9 +109,10 @@ export function BotAnswerReport({
 
   const lexTotal = (ch?.lexical ?? 0) + (ch?.lexicalEc ?? 0);
   const semTotal = (ch?.semantic ?? 0) + (ch?.semanticBoost ?? 0);
-  const evaluated = pl?.evaluated ?? message.candidatesBeforeFilter ?? items.length;
-  const approved = pl?.approved ?? message.retrievedCount ?? items.length;
-  const rejected = pl?.rejected ?? Math.max(0, evaluated - approved);
+  const followup = message.route === "followup";
+  const evaluated = followup ? 0 : pl?.evaluated ?? message.candidatesBeforeFilter ?? items.length;
+  const sent = (followup ? pl?.reused : pl?.approved) ?? message.retrievedCount ?? items.length;
+  const rejected = followup ? 0 : pl?.rejected ?? Math.max(0, evaluated - sent);
   const cited = pl?.cited ?? message.citations?.length ?? 0;
   const maxSourceCount = Math.max(1, ...bySource.map((s) => s.retrieved));
 
@@ -152,14 +153,14 @@ export function BotAnswerReport({
           tone="sky"
           icon={<Search size={10} />}
           label="Léxica"
-          value={ch ? lexTotal : lexItemsCount}
+          value={followup ? 0 : ch ? lexTotal : lexItemsCount}
           sub={ch?.lexicalEc ? `+${ch.lexicalEc} EC` : lim?.lexLimit ? `teto ${lim.lexLimit}` : undefined}
         />
         <StagePill
           tone="lav"
           icon={<Sparkles size={10} />}
           label="Semântica"
-          value={ch ? semTotal : semItemsCount}
+          value={followup ? 0 : ch ? semTotal : semItemsCount}
           sub={ch?.semanticBoost ? `+${ch.semanticBoost} reforço` : lim?.semLimit ? `teto ${lim.semLimit}` : undefined}
         />
         <StagePill
@@ -172,8 +173,8 @@ export function BotAnswerReport({
         <StagePill
           tone="teal"
           icon={<Zap size={10} />}
-          label="Ao LLM"
-          value={approved}
+          label={followup ? "Reutilizados" : "Ao LLM"}
+          value={sent}
           sub={
             pl && (pl.anchorExpanded > 0 || pl.continuityChains > 0)
               ? `${pl.anchorExpanded} âncora · ${pl.continuityChains} cont.`
@@ -185,7 +186,7 @@ export function BotAnswerReport({
           icon={<CheckCircle2 size={10} />}
           label="Citados [T#]"
           value={cited}
-          sub={approved > 0 ? `${Math.round((cited / approved) * 100)}% uso` : undefined}
+          sub={sent > 0 ? `${Math.round((cited / sent) * 100)}% uso` : undefined}
         />
       </div>
 
@@ -238,7 +239,7 @@ export function BotAnswerReport({
       <div className="rounded-xl border border-line/70 bg-paper/60 p-3">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold tracking-wide text-muted uppercase">
-            <Link2 size={11} className="text-clay" /> Trechos Recuperados ({filteredItems.length})
+            <Link2 size={11} className="text-clay" /> {followup ? "Trechos reutilizados" : "Trechos Recuperados"} ({filteredItems.length})
           </span>
           <div className="flex flex-wrap items-center gap-1">
             {(

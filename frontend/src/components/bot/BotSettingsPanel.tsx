@@ -258,7 +258,7 @@ export function BotSettingsPanel({
               step={10}
               aria-label="Limite da busca léxica por termo"
               value={lexLimit}
-              onChange={(e) => patchBot({ lexLimit: clampNum(Number(e.target.value), 10, 200, 80) })}
+              onChange={(e) => patchBot({ lexLimit: clampNum(Number(e.target.value), 10, 200, 120) })}
               className={numCls}
             />
           </label>
@@ -276,7 +276,7 @@ export function BotSettingsPanel({
               step={10}
               aria-label="Limite da busca semântica"
               value={semLimit}
-              onChange={(e) => patchBot({ semLimit: clampNum(Number(e.target.value), 10, 200, 80) })}
+              onChange={(e) => patchBot({ semLimit: clampNum(Number(e.target.value), 10, 200, 120) })}
               className={numCls}
             />
           </label>
@@ -295,7 +295,7 @@ export function BotSettingsPanel({
               aria-label="Candidatos avaliados pela IA"
               value={candidateBudget}
               onChange={(e) => {
-                const nextPool = clampNum(Number(e.target.value), 20, 250, 120);
+                const nextPool = clampNum(Number(e.target.value), 20, 250, 200);
                 patchBot({ candidateBudget: nextPool, resultLimit: Math.min(resultLimit, nextPool) });
               }}
               className={numCls}
@@ -305,7 +305,7 @@ export function BotSettingsPanel({
             <span className="text-[11px] text-muted">
               Trechos ao LLM
               <span className="ml-0.5 inline-block align-middle">
-                <InfoTip label="Sobre: Trechos ao LLM">Máximo de trechos finais balanceados enviados ao LLM para redigir a resposta.</InfoTip>
+                <InfoTip label="Sobre: Trechos ao LLM">Máximo de trechos selecionados por relevância, dimensão e obra, até 40.000 caracteres de conteúdo.</InfoTip>
               </span>
             </span>
             <input
@@ -315,7 +315,7 @@ export function BotSettingsPanel({
               step={2}
               aria-label="Máximo de trechos finais enviados ao LLM"
               value={resultLimit}
-              onChange={(e) => patchBot({ resultLimit: clampNum(Number(e.target.value), 6, Math.min(80, candidateBudget), 34) })}
+              onChange={(e) => patchBot({ resultLimit: clampNum(Number(e.target.value), 6, Math.min(80, candidateBudget), 80) })}
               className={numCls}
             />
           </label>

@@ -297,7 +297,8 @@ def reading(term: str, sources: list[str]) -> dict[str, Any]:
     return {"parts": None if locution else parts, "locution": locution, "cohesion": coh}
 
 
-def classify(term: str, sources: list[str], parts: list[str] | None = None) -> dict[str, Any] | None:
+def classify(term: str, sources: list[str], parts: list[str] | None = None, *,
+             use_thesaurus: bool = True) -> dict[str, Any] | None:
     """Como pesquisar uma consulta de várias palavras, pelo que o corpus faz com elas. `parts`: os conceitos já
     separados pelo conector («Paradireito e Cosmoética»); sem eles, os conceitos do Thesaurus escritos na frase.
     {kind: locution | concepts | ambiguous, phrase, together, cohesion, parts: [{term, docs}], sparse, concepts}.
@@ -307,14 +308,14 @@ def classify(term: str, sources: list[str], parts: list[str] | None = None) -> d
     if not raw or is_boolean(raw) or len(raw.split()) < 2:
         return None
     try:
-        from .thesaurus import service
-        from .thesaurus.text import normalize_for_match
+        if use_thesaurus and not parts:
+            from .thesaurus import service
+            from .thesaurus.text import normalize_for_match
 
-        th = service.current()
-        whole = normalize_for_match(raw)
-        if not parts and len(th) and (whole in th or th.resolve(whole)):
-            return None  # termo do Thesaurus («dupla evolutiva»): já é um conceito
-        if not parts:
+            th = service.current()
+            whole = normalize_for_match(raw)
+            if len(th) and (whole in th or th.resolve(whole)):
+                return None  # termo do Thesaurus («dupla evolutiva»): já é um conceito
             parts = _thesaurus_parts(raw) or _segment(raw, sources)
         concepts = bool(parts)
         if not parts:

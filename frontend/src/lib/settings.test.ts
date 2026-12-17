@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AI_ROLES, allRoles, DEFAULT_SETTINGS, fitToOptions, loadSettings, resetRoles } from "./settings";
+import { AI_ROLES, allRoles, DEFAULT_BOT_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadSettings, migrateBotLimits, resetRoles } from "./settings";
 import type { Options } from "./types";
 import { defaultAllSourceIds, NO_SOURCES } from "./config";
 import { migrateSourceIds, RETIRED_NOTICE, takeSourcesNotice } from "./fontes";
@@ -18,6 +18,14 @@ beforeEach(() => {
 const saved = () => JSON.parse(store.get("dr.settings") ?? "null");
 
 describe("ajustes guardados", () => {
+  it("atualiza uma vez os limites padrão do BOT e preserva a seleção e os ajustes personalizados", () => {
+    const old = { ...DEFAULT_BOT_SETTINGS, funnelVersion: undefined, sources: ["dac"],
+      lexLimit: 80, semLimit: 80, candidateBudget: 120, resultLimit: 34 };
+    const updated = migrateBotLimits(old);
+    expect(updated).toMatchObject({ lexLimit: 120, semLimit: 120, candidateBudget: 200, resultLimit: 80, sources: ["dac"] });
+    expect(migrateBotLimits({ ...old, resultLimit: 20 })).toMatchObject({ lexLimit: 80, resultLimit: 20 });
+    expect(migrateBotLimits({ ...old, funnelVersion: updated.funnelVersion }).resultLimit).toBe(34);
+  });
   it("1.5.038: a porteira em Auto salva vira Variantes", () => {
     store.set("dr.settings", JSON.stringify({ porteiraMode: "auto" }));
     expect(loadSettings().porteiraMode).toBe("variantes");

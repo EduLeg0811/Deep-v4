@@ -201,6 +201,17 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     em cada frase (decisão do dono, 14/12/2026).
     *Por quê:* escrita mais fluida, sem deixar a prosa entre citações fora da conferência.
     *Guardião:* `test_auditoria_integral.py` (a frase sem [T#] herda a citação seguinte e só cai se contradiz).
+    Uma afirmação sem citação própria nem citação seguinte no parágrafo sai. A abertura de outro
+    parágrafo não empresta evidência à anterior. A Porteira do BOT sugere termos, nunca evidências.
+    Só trechos recuperados nas obras selecionadas chegam à redação como base.
+    Cada frase que herda uma citação tem parecer próprio. O BOT sinaliza na frase o apoio parcial, incerto
+    ou ausente. A definição pedida exige fundamento próprio. Se apenas a relação com outro conceito tiver
+    apoio, a redação explicita o limite e cita a relação. O BOT não consulta o tesauro na coesão, na leitura
+    da pergunta nem nas variantes. As flexões das locuções continuam vindo do corpus.
+    A resposta precisa de pelo menos uma afirmação com citação válida. Se a conferência falhar, cada frase
+    afetada recebe um aviso na própria mensagem. O acompanhamento usa só a base da resposta imediatamente
+    anterior. Sem ela, avisa e encerra o turno.
+    *Guardião:* `test_bot_grounded.py`.
     O juiz da comparação A/B é cego: recebe «Resposta X» e «Resposta Y» em ordem sorteada, sem dizer qual é o BOT, e
     o placar volta com os nomes (`test_bot_phase2.py`).
 

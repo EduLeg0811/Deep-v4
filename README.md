@@ -12,18 +12,14 @@ O atalho se recria com `.\DeepResearch.ps1 -CreateShortcut`.
 
 O inicializador:
 
-1. reabre a instância ativa, se ela está registrada em `.run/` e roda o código atual;
-2. reinicia o serviço cujo código mudou depois de ele subir (um `.py` do backend ou do MainServer, o `.env` do
-   MainServer, ou o `package.json`/`vite.config.ts` da tela), inclusive um MainServer que já estava no ar na porta 8000;
-3. libera a porta padrão ocupada por uma instância antiga deste app, reconhecida pela resposta HTTP (MainServer,
-   backend ou tela), em vez de pular para outra porta; uma porta ocupada por outro programa continua intocada, e o
-   serviço vai para a próxima livre;
+1. usa a pasta irmã `DeepServer` por padrão. Use `-MainServerPath` para indicar outro checkout;
+2. reabre a instância ativa quando o MainServer registrado corresponde ao checkout selecionado e os três serviços rodam o código atual;
+3. se outro MainServer estiver na porta 8000, use `-Restart` para substituí-lo ou `-MainServerPort` para manter os dois;
 4. instala as dependências na primeira execução (pip / npm);
 5. espera os serviços responderem e abre o navegador.
 
-`.\DeepResearch.ps1 -Restart` reinicia os três serviços mesmo sem código novo. Para encerrar os serviços iniciados por
-este projeto, use **`Parar DeepResearch.bat`** ou `.\DeepResearch.ps1 -Stop`; um MainServer reaproveitado continua
-rodando. Os logs ficam em `logs/`.
+Para encerrar os serviços iniciados por este projeto, use **`Parar DeepResearch.bat`** ou `.\DeepResearch.ps1 -Stop`.
+Os logs ficam em `logs/`.
 
 ## Arquitetura
 
@@ -32,7 +28,7 @@ frontend/  (Vite 8 + React 19 + TS + Tailwind 4 + Motion)  :5190
    │  /api  (proxy)
 backend/   (FastAPI — orquestrador)                         :8020
    │  HTTP
-MainServer (D:\APPS\SIMPLE\MainServer — serviços prontos)   :8000
+DeepServer (D:\APPS\SIMPLE\DeepServer — serviços prontos)   :8000
 ```
 
 O backend **não reimplementa** nada que o MainServer já faz; usa:

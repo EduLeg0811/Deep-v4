@@ -126,7 +126,7 @@ function Get-ServiceKind([int]$Port) {
     $base = "http://127.0.0.1:$Port"
     $page = Get-Http "$base/"
     if ($page) {
-        if ("$($page.Content)".Trim() -eq "Main-Server OK") { return "MainServer" }
+        if ("$($page.Content)".Trim() -in @("DeepServer OK", "Main-Server OK")) { return "MainServer" }
         if ("$($page.Content)" -match "<title>Cosmovis") { return "frontend" }
     }
     $health = Get-Http "$base/api/health"
@@ -218,6 +218,9 @@ function Register-Service($process, [string]$Name, [int]$Port) {
         started = $process.StartTime.ToUniversalTime().Ticks.ToString()
         executable = $executable
     }
+    if ($Name -eq "MainServer") {
+        $script:services.services[-1].workingDirectory = $MainServerPath
+    }
     try { Save-Services $script:services }
     catch {
         if (-not $process.HasExited) { $process.Kill() }
@@ -276,12 +279,16 @@ if (@($MainServerPort, $BackendPort, $FrontendPort | Select-Object -Unique).Coun
 
 $explicitMainServer = [bool]$MainServerPath
 if (-not $MainServerPath) {
-    foreach ($cand in @((Join-Path (Split-Path $root -Parent) "MainServer"),
-                        (Join-Path (Split-Path $root -Parent) "Main-Server"),
-                        (Join-Path (Split-Path $root -Parent) "_SERVER\Main-Server"))) {
-        if (Test-Path (Join-Path $cand "app\main.py")) { $MainServerPath = (Resolve-Path $cand).Path; break }
+    $sibling = Split-Path $root -Parent
+    $MainServerPath = Join-Path $sibling "DeepServer"
+    if (-not (Test-Path -LiteralPath $MainServerPath -PathType Container)) {
+        $MainServerPath = Join-Path $sibling "MainServer-NEW"
     }
 }
+if (-not (Test-Path -LiteralPath (Join-Path $MainServerPath "app\main.py") -PathType Leaf)) {
+    throw "MainServer ausente em '$MainServerPath'. Confira a pasta ou use -MainServerPath."
+}
+$MainServerPath = (Resolve-Path -LiteralPath $MainServerPath).Path
 $mainServerUrl = "http://127.0.0.1:$MainServerPort"
 
 # --- Instância ativa: reabre se nada mudou -----------------------------------------
@@ -289,7 +296,11 @@ $registered = Get-RegisteredServices
 if (-not $Restart -and $registered.version -eq 2 -and -not $explicitMainServer) {
     $oldFrontend = $registered.services | Where-Object name -eq 'frontend'
     $oldBackend = $registered.services | Where-Object name -eq 'backend'
-    if ($oldFrontend -and $oldBackend -and (Get-OwnedProcess $oldFrontend) -and (Get-OwnedProcess $oldBackend) -and
+    $oldMainServer = $registered.services | Where-Object name -eq 'MainServer'
+    if ($oldMainServer -and $oldMainServer.port -eq $MainServerPort -and
+        $oldMainServer.workingDirectory -eq $MainServerPath -and (Get-OwnedProcess $oldMainServer) -and
+        $oldMainServer.pid -in @(Get-PortOwners $MainServerPort) -and
+        $oldFrontend -and $oldBackend -and (Get-OwnedProcess $oldFrontend) -and (Get-OwnedProcess $oldBackend) -and
         (-not $PSBoundParameters.ContainsKey('FrontendPort') -or $FrontendPort -eq $oldFrontend.port) -and
         (-not $PSBoundParameters.ContainsKey('BackendPort') -or $BackendPort -eq $oldBackend.port)) {
         $url = Get-FrontendUrl $oldFrontend.port
@@ -310,27 +321,16 @@ if (-not $Restart -and $registered.version -eq 2 -and -not $explicitMainServer) 
 
 Stop-OwnedServices
 
-# --- MainServer: reaproveita o que está no ar com o código atual -------------------------
-$reuseMainServer = $false
+# --- A porta precisa servir o checkout selecionado ---------------------------------
 $mainOwners = @(Get-PortOwners $MainServerPort)
 if ($mainOwners.Count) {
     if (-not (Test-MainServer $mainServerUrl)) {
         throw "Porta $MainServerPort ocupada pelos PIDs $($mainOwners -join ', '), que não respondem como MainServer. Use -MainServerPort para iniciar um MainServer em outra porta."
     }
-    $why = if ($Restart) { "reinício pedido" }
-           elseif ($explicitMainServer) { "MainServer indicado em -MainServerPath" }
-           elseif (Test-PortStale "MainServer" $MainServerPort) { "código novo no MainServer" }
-    if ($why) {
-        if (-not $MainServerPath) { throw "MainServer não encontrado para reiniciar ($why). Use -MainServerPath." }
-        Say "Reiniciando o MainServer: $why." Cyan
-        Stop-PortOwners $MainServerPort "MainServer"
-    } else {
-        $reuseMainServer = $true
-        Say "Reaproveitando o MainServer em $mainServerUrl" Green
+    if (-not ($Restart -or $explicitMainServer)) {
+        throw "Já existe um MainServer na porta $MainServerPort fora do registro desta inicialização. Use -Restart para substituí-lo por '$MainServerPath' ou -MainServerPort para manter os dois."
     }
-}
-if (-not $reuseMainServer -and (-not $MainServerPath -or -not (Test-Path (Join-Path $MainServerPath "app\main.py")))) {
-    throw "MainServer não encontrado. Use -MainServerPath."
+    Stop-PortOwners $MainServerPort "MainServer"
 }
 
 # --- Portas do app: uma instância antiga deste app cede a porta padrão ----------------------
@@ -362,8 +362,7 @@ if (-not (Test-Path (Join-Path $root "frontend\node_modules"))) {
 $services = @{version = 2; services = @()}
 try {
 
-if (-not $reuseMainServer) {
-Say "Iniciando MainServer ($MainServerPath)…" Cyan
+Say "Iniciando DeepServer ($MainServerPath)…" Cyan
 # O padrão do MainServer (1) serializa busca semântica, léxica e glossário no servidor inteiro, por causa
 # do limite de memória do Render. Aqui há memória de sobra: até 6 consultas pesadas ao mesmo tempo, para
 # que uma busca semântica (~10 s) não trave as consultas léxicas das outras etapas.
@@ -372,7 +371,6 @@ $p = Start-Process $python -ArgumentList "-m", "uvicorn", "app.main:app", "--hos
     -WorkingDirectory $MainServerPath -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $logDir "mainserver.log") -RedirectStandardError (Join-Path $logDir "mainserver.err.log")
 Register-Service $p "MainServer" $MainServerPort
-}
 
 Say "Iniciando backend do Cosmovisão…" Cyan
 $env:MAINSERVER_URL = $mainServerUrl
@@ -395,7 +393,7 @@ Register-Service $p "frontend" $FrontendPort
 }
 
 $url = Get-FrontendUrl $FrontendPort
-$ok = ($reuseMainServer -or (Wait-Http "$mainServerUrl/api/health" "MainServer")) -and
+$ok = (Wait-Http "$mainServerUrl/api/health" "MainServer") -and
       (Wait-Http "http://127.0.0.1:$BackendPort/api/health" "Backend") -and
       (Wait-Http $url "Frontend")
 

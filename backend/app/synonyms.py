@@ -89,22 +89,41 @@ def _is_derivation(a: str, b: str) -> bool:
     return fa != fb and (fa in fb or fb in fa)
 
 
+EVIDENCE_ROWS = 10  # parágrafos lidos de cada ordem para escolher o trecho mostrado à IA
+
+
+def _paren_at(text: str, x: str, y: str) -> int:
+    """A posição de «x (y…)» no texto (o termo seguido do outro entre parênteses), ou -1."""
+    fx, fy = norm(x), norm(y)
+    for m in _PAREN.finditer(text):
+        if norm(text[max(0, m.start() - 90):m.start()]).endswith(fx) and norm(m.group(1)).startswith(fy):
+            return max(0, m.start() - len(x) - 1)
+    return -1
+
+
 def _evidence(a: str, b: str) -> tuple[int, str]:
-    """Ocorrências dos dois termos lado a lado no corpus (em qualquer ordem) e um trecho."""
-    total, snippet = 0, ""
+    """Ocorrências dos dois termos lado a lado no corpus (em qualquer ordem) e um trecho. O trecho é, de preferência,
+    um em que um termo vem seguido do outro entre parênteses, a forma que o autor usa para a equivalência; sem ele,
+    o primeiro pelo BM25, que tende a ser uma linha curta de tabela e diz pouco sobre a relação."""
+    total, first, paren = 0, "", ""
+
+    def cut(text: str, i: int) -> str:
+        return text[max(0, i - 70): i + 170].strip()
+
     for x, y in ((a, b), (b, a)):
         try:
-            data = corpus_gate.lingua.occurrences_multi(f"{x} {y}", [], 1)
+            data = corpus_gate.lingua.occurrences_multi(f"{x} {y}", [], EVIDENCE_ROWS)
         except Exception:  # noqa: BLE001
             log.warning("Coocorrência de %r e %r indisponível", x, y, exc_info=True)
             continue
         total += int(data.get("totalFound") or 0)
-        rows = data.get("results") or []
-        if rows and not snippet:
-            text = plain(rows[0].get("text") or "").replace(" | ", " ")
-            i = norm(text).find(norm(x)[:6])
-            snippet = text[max(0, i - 70): i + 170].strip()
-    return total, snippet
+        for row in data.get("results") or []:
+            text = plain(row.get("text") or "").replace(" | ", " ")
+            if not first:
+                first = cut(text, max(0, norm(text).find(norm(x)[:6])))
+            if not paren and (i := max(_paren_at(text, x, y), _paren_at(text, y, x))) >= 0:
+                paren = cut(text, i)
+    return total, paren or first
 
 
 def _stage2(pairs: list[tuple[str, str]]) -> list[tuple[str, str, float, str]]:

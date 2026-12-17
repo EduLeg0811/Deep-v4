@@ -5,8 +5,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app import clusters, config, interpret, main, mainserver as ms
+from app import clusters, config, main, mainserver as ms
 from app.bot.context import format_excerpts
+from app.bot import planejamento
 from app.bot.mini_funnel import classify_turn, run_mini_funnel
 
 
@@ -30,7 +31,7 @@ def test_classify_turn_roteamento_adaptativo_e_decisions(monkeypatch):
 
 
 def test_mini_funnel_v2_ia_continuidade_filtro_e_escopo_estrito(monkeypatch):
-    """Testa: leitura via interpret.read, escopo estrito, expansão de continuidade e filtro Decisions."""
+    """Testa: leitura via Porteira do BOT, escopo estrito, expansão de continuidade e filtro Decisions."""
     seen_lex_sources: list[list[str]] = []
     seen_sem_sources: list[list[str]] = []
 
@@ -42,16 +43,7 @@ def test_mini_funnel_v2_ia_continuidade_filtro_e_escopo_estrito(monkeypatch):
             {"name": "r1", "score": 0},  # LO ruído sobre "cadeira democrática" → deve ser filtrado!
         ]
     ))
-    monkeypatch.setattr(interpret, "read", lambda q: {
-        "tipo": "pergunta",
-        "conceitos": [{"termo": "Técnica das 3 Cadeiras", "papel": "alvo"}],
-        "moldura": "",
-        "sentido": "",
-        "recorte": "",
-        "intencao": "Explicar a técnica das 3 cadeiras.",
-        "perguntas": [{"texto": q, "alvos": ["Técnica das 3 Cadeiras"]}],
-        "termos_foco": ["cadeira", "etapas"],
-    })
+    monkeypatch.setattr(planejamento, "planejar", lambda q: {"tipo": "pergunta", "conceitos": ["Técnica das 3 Cadeiras"]})
     monkeypatch.setattr(ms, "term_context", lambda term: {})
 
     def fake_occ(term, sources, limit, order):
@@ -117,20 +109,7 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
                  "probabilities": [{"value": "integral", "probability": 1}]} for q in qs]
 
     monkeypatch.setattr(ms, "decide", fake_decide)
-    monkeypatch.setattr(interpret, "read", lambda q: {
-        "tipo": "contraponto",
-        "conceitos": [
-            {"termo": "Acoplamento Energético", "papel": "alvo"},
-            {"termo": "Assédio Interconsciencial", "papel": "alvo"},
-            {"termo": "Tenepes", "papel": "alvo"},
-        ],
-        "moldura": "diferenciar",
-        "sentido": "distinção",
-        "recorte": "tenepes",
-        "intencao": "Diferenciar acoplamento energético áurico de assédio durante a tenepes.",
-        "perguntas": [{"texto": q, "alvos": ["Acoplamento Energético", "Assédio Interconsciencial", "Tenepes"]}],
-        "termos_foco": [],
-    })
+    monkeypatch.setattr(planejamento, "planejar", lambda q: {"tipo": "contraponto", "conceitos": ["Acoplamento Energético", "Assédio Interconsciencial", "Tenepes"]})
     monkeypatch.setattr(ms, "term_context", lambda term: {"definition": f"Definição rápida de {term}."})
     monkeypatch.setattr(clusters, "enrich_items", lambda src, items, **kw: items)
 
@@ -257,14 +236,7 @@ def test_mini_funnel_expande_capitulo_ancora_no_escopo(monkeypatch):
         if qs and qs[0].get("name") == "route"
         else [{"name": q["name"], "score": 3} for q in qs]
     ))
-    monkeypatch.setattr(interpret, "read", lambda q: {
-        "tipo": "conceito",
-        "conceitos": [{"termo": "Inacabamento a maior", "papel": "alvo"}],
-        "moldura": "", "sentido": "", "recorte": "",
-        "intencao": "Explicar inacabamento a maior.",
-        "perguntas": [{"texto": q, "alvos": ["Inacabamento a maior"]}],
-        "termos_foco": [],
-    })
+    monkeypatch.setattr(planejamento, "planejar", lambda q: {"tipo": "conceito", "conceitos": ["Inacabamento a maior"]})
     monkeypatch.setattr(ms, "term_context", lambda _t: {})
     monkeypatch.setattr(ms, "occurrences_multi", lambda term, sources, limit, order: {"results": [
         {"indexId": "dac", "source": "DAC", "row": 500, "title": "Inacabamentologia",
@@ -358,14 +330,7 @@ def test_mini_funnel_expande_verbete_enciclopedia_balanceia_fontes_e_nomes_legiv
         if qs and qs[0].get("name") == "route"
         else [{"name": q["name"], "score": 4} for q in qs]
     ))
-    monkeypatch.setattr(interpret, "read", lambda q: {
-        "tipo": "conceito",
-        "conceitos": [{"termo": "Paraconexão", "papel": "alvo"}],
-        "moldura": "", "sentido": "", "recorte": "",
-        "intencao": "Explicar paraconexão.",
-        "perguntas": [{"texto": q, "alvos": ["Paraconexão"]}],
-        "termos_foco": [],
-    })
+    monkeypatch.setattr(planejamento, "planejar", lambda q: {"tipo": "conceito", "conceitos": ["Paraconexão"]})
     monkeypatch.setattr(ms, "term_context", lambda _t: {})
     monkeypatch.setattr(ms, "occurrences_multi", lambda term, sources, limit, order: {"results": [
         {"indexId": "ecwv", "source": "EC", "row": 44893, "title": "Paraconexão",
@@ -404,13 +369,9 @@ def test_mini_funil_le_a_locucao_inteira_com_as_formas_e_sem_os_pedacos(monkeypa
     from app import compound
 
     searched: list[str] = []
-    monkeypatch.setattr(compound, "classify", lambda term, sources, parts=None: {"kind": "locution", "borderline": False})
+    monkeypatch.setattr(compound, "classify", lambda term, sources, **kw: {"kind": "locution", "borderline": False})
     monkeypatch.setattr(compound, "unit_forms", lambda term: ["recuperação dos cons", "recuperações de cons"])
-    monkeypatch.setattr(interpret, "read", lambda q: {
-        "tipo": "relacao",
-        "conceitos": [{"termo": "recuperação", "papel": "alvo"}, {"termo": "cons", "papel": "alvo"}],
-        "termos_foco": [],
-    })
+    monkeypatch.setattr(planejamento, "planejar", lambda q: {"tipo": "relacao", "conceitos": ["recuperação", "cons"]})
     monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: [{"name": q["name"], "score": 4} for q in qs])
     monkeypatch.setattr(ms, "term_context", lambda _t: {})
     monkeypatch.setattr(ms, "occurrences_multi", lambda term, sources, limit, order: searched.append(term) or {"results": []})
@@ -447,8 +408,7 @@ def test_verbetoteca_nao_vira_trecho_da_seleta_nem_completa_homonimo(monkeypatch
     """O verbete que só a Verbetoteca tem não entra na base do BOT (ela não é fonte do catálogo); o homônimo de outra
     data ou de outro autor não completa o bloco da Seleta."""
     monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: [{"name": q["name"], "score": 4} for q in qs])
-    monkeypatch.setattr(interpret, "read", lambda q: {"tipo": "conceito", "conceitos": [{"termo": "Recin", "papel": "alvo"}],
-                                                      "termos_foco": []})
+    monkeypatch.setattr(planejamento, "planejar", lambda q: {"tipo": "conceito", "conceitos": ["Recin"]})
     monkeypatch.setattr(ms, "term_context", lambda _t: {})
     monkeypatch.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
     monkeypatch.setattr(clusters, "enrich_items", lambda src, items, **kw: items)

@@ -2,10 +2,7 @@
 
 Fluxo por turno:
 1. Classificação de acompanhamento (`followup`) via Decisions API quando há histórico (fallback determinístico offline).
-2. Leitura semântica da consulta via `interpret.read()` + `interpret.plan()` (Responses API + Thesaurus):
-   preserva locuções compostas («Técnica das 3 Cadeiras»), termos técnicos («Tenepes») e `termos_foco`. A frase
-   curta de várias palavras passa antes pela coesão no corpus (`compound.classify`), como na Porteira: a locução fica
-   um conceito só, e a busca léxica lê as formas dela (`compound.unit_forms`), sem as palavras soltas (regra 27).
+2. A Porteira do BOT separa conceitos e dimensões de busca. A coesão preserva locuções (regra 27).
 3. Busca híbrida estritamente dentro das `sources` selecionadas (nunca amplia o escopo automaticamente).
 4. Expansão de continuidade de parágrafos via `clusters.enrich_items()` + `clusters.consolidate_entries()`
    usando o Mapa de Continuidade do Corpus (`data/paragraph_links.json`).
@@ -22,6 +19,8 @@ from .. import clusters, compound, glossary, interpret, corpus_gate, mainserver 
 from ..encyclopedia import EC, VERBETOTECA
 from ..rerank import CONTRIB_LEVELS
 from ..textutil import norm, plain
+from . import planejamento
+from .context import excerpt_text
 
 log = logging.getLogger("deepresearch.bot.mini_funnel")
 
@@ -128,15 +127,13 @@ def classify_turn(question: str, *, has_history: bool, use_ai: bool = True) -> B
 
 
 def _extract_concepts_fallback(question: str) -> list[str]:
-    """Fallback determinístico (usado apenas se `interpret.read()` estiver indisponível)."""
+    """Extrai expressões entre aspas e palavras da consulta se a Porteira não propuser alvos válidos."""
     quoted = [m.strip() for m in re.findall(r'[«"“]([^»"”]{2,80})[»"”]', question) if m.strip()]
     cleaned = re.sub(r'[«"“][^»"”]+[»"”]', " ", question)
-    # Tenta primeiro termos reconhecidos pelo Thesaurus local
-    known = interpret.heads(cleaned)
     tokens = [w for w in re.findall(r"[\wÀ-ÖØ-öø-ÿ-]{3,}", cleaned) if norm(w) not in _STOPWORDS]
     out: list[str] = []
     seen: set[str] = set()
-    for cand in [*quoted, *known, *tokens]:
+    for cand in [*quoted, *tokens]:
         k = norm(cand)
         if k and k not in seen:
             seen.add(k)
@@ -152,7 +149,7 @@ def _locution(question: str, works: list[str]) -> str | None:
     phrase = question.strip().rstrip("?!.").strip()
     if "?" in question or not 2 <= len(phrase.split()) <= 5:
         return None
-    coh = compound.classify(phrase, works)
+    coh = compound.classify(phrase, works, use_thesaurus=False)
     return phrase if coh and coh.get("kind") == "locution" and not coh.get("borderline") else None
 
 
@@ -168,38 +165,17 @@ def _unit_search(terms: list[str], locutions: list[str]) -> list[str]:
     return list({norm(t): t for t in out[::-1]}.values())[::-1]
 
 
-def _read_query_ai(question: str, locution: str | None = None) -> tuple[list[str], list[str], str]:
-    """Lê a consulta com `interpret.read()` + `interpret.plan()` (LLM + Thesaurus).
-    Retorna `(concepts, focus_terms, kind)` preservando locuções compostas e termos técnicos. `locution`: a frase que
-    o corpus usa como unidade, que fica um conceito só."""
-    try:
-        raw = interpret.read(question)
-    except ms.SERVICE_ERRORS:
-        raw = None
-    if not isinstance(raw, dict):
-        return ([locution] if locution else _extract_concepts_fallback(question)), [], ""
-
+def _read_query_ai(question: str, locution: str | None = None) -> tuple[list[str], dict[str, str], str]:
+    """O plano só sugere termos. A coesão e a ancoragem na pergunta protegem o núcleo."""
+    raw = planejamento.planejar(question)
     kind = str(raw.get("tipo") or "")
-    focus_raw = [str(t).strip() for t in (raw.get("termos_foco") or []) if str(t).strip()]
     if locution:
-        return [locution], focus_raw[:6], kind or "conceito"
-    checked = interpret.plan(raw, question)
-    if checked and checked.get("conceitos"):
-        concepts = [str(c).strip() for c in checked["conceitos"] if str(c).strip()]
-        focus = [str(t).strip() for t in (checked.get("termos_foco") or []) if str(t).strip()]
-        return concepts[:4], focus[:6], kind
-
-    # `plan()` devolve None quando há um único conceito igual ao digitado — aproveita os alvos direto de `raw`
-    raw_targets: list[str] = []
-    for item in raw.get("conceitos") or []:
-        if isinstance(item, dict) and item.get("papel") == "alvo":
-            termo = str(item.get("termo") or "").strip()
-            if termo:
-                raw_targets.append(termo)
-    focus = [str(t).strip() for t in (raw.get("termos_foco") or []) if str(t).strip()]
-    if raw_targets:
-        return list(dict.fromkeys(raw_targets))[:4], focus[:6], kind
-    return _extract_concepts_fallback(question), focus[:6], kind
+        concepts = [locution]
+    else:
+        targets = planejamento.termos(raw.get("conceitos"), 3)
+        concepts = [t for t in targets if norm(t) == norm(question) or interpret.anchored(t, question, known=[])]
+        concepts = concepts or _extract_concepts_fallback(question)
+    return concepts, planejamento.complementos(raw, concepts), kind
 
 
 def _dedupe_key(item: dict[str, Any]) -> tuple[str, Any] | str:
@@ -470,6 +446,47 @@ def _expand_continuity(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]
     return result, expanded_count
 
 
+def _selecionar(approved: list[tuple[float, int, dict[str, Any]]], limit: int,
+                dimensions: dict[str, str]) -> list[dict[str, Any]]:
+    """Reserva lugar ao núcleo e aos melhores complementos antes de preencher por obra e relevância."""
+    buckets: dict[str, list[dict[str, Any]]] = {d: [] for d in planejamento.DIMENSOES}
+    unique = []
+    seen = set()
+    terms = [(norm(t), d) for t, d in dimensions.items()]
+    for entry in approved:
+        item = entry[2]
+        body = norm(excerpt_text(item))
+        if not body or body in seen:
+            continue
+        seen.add(body)
+        unique.append(entry)
+        text = f" {norm(item.get('title') or '')} {body} "
+        for term, dim in terms:
+            if re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text):
+                buckets[dim].append(item)
+                break
+    if not unique:
+        return []
+    # Os lugares reservados também contam nos dois limites. Nunca preenche com reprovados.
+    priority = [unique[0][2]]
+    for i in range(min(3, limit // 4)):
+        priority.extend(group[i] for group in buckets.values() if len(group) > i)
+    result = []
+    remaining = 40_000
+    used = set()
+    for item in [*priority, *_balance_sources(unique, limit), *(row[2] for row in unique)]:
+        if len(result) >= limit:
+            break
+        if id(item) in used:
+            continue
+        used.add(id(item))
+        size = len(excerpt_text(item))
+        if size <= remaining:
+            result.append(item)
+            remaining -= size
+    return result
+
+
 @ms.decision_stage("bot.relevancia")
 def _filter_by_relevance(
     question: str,
@@ -478,6 +495,7 @@ def _filter_by_relevance(
     max_final: int,
     glossary_notes: list[str] | None = None,
     min_relevance: float = MIN_RELEVANCE,
+    dimensions: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Avalia relevância dos candidatos via Decisions API em lote único e filtra ruído."""
     if not items:
@@ -486,13 +504,17 @@ def _filter_by_relevance(
     gloss_hint = ""
     if glossary_notes:
         gloss_hint = "\nREFERÊNCIA DO GLOSSÁRIO:\n" + "\n".join(glossary_notes[:2])[:600]
+    dimensions = dimensions or {}
+    hints = ", ".join(dimensions)
     inp = (
         "Curadoria de trechos do corpus da Conscienciologia para responder a uma pergunta do usuário.\n"
-        f"PERGUNTA: {question.strip()[:500]}{gloss_hint}"
+        f"PERGUNTA: {question.strip()[:500]}{gloss_hint}\n"
+        f"Pistas de busca, não premissas: {hints}. A coincidência de palavras não basta."
     )
     q_tpl = (
-        "Quanto este trecho do corpus responde, explica, define, contrasta ou fundamenta diretamente a pergunta do usuário "
-        "(e não apenas menciona uma palavra solta em outro contexto)?"
+        "Quanto o texto responde à pergunta ou contribui para explicá-la? Valorize definição, explicação de "
+        "componentes, relações pertinentes e aplicações concretas, mesmo sem repetir o nome do tema. "
+        "Descarte menção isolada, homônimo e associação que não esclareça a pergunta."
     )
     questions: list[dict[str, Any]] = []
     for i, it in enumerate(items):
@@ -508,7 +530,7 @@ def _filter_by_relevance(
         answers = ms.decide(inp, questions, timeout=ms.DECISIONS_FAST)
     except ms.SERVICE_ERRORS:
         log.debug("Mini-Funil: filtro de relevância via Decisions indisponível; mantendo ordem híbrida", exc_info=True)
-        return items[:max_final]
+        return _selecionar([(0.0, i, it) for i, it in enumerate(items)], max_final, dimensions)
 
     by_name = {a.get("name"): a for a in (answers or []) if isinstance(a, dict)}
     top = max(1, len(CONTRIB_LEVELS) - 1)
@@ -528,23 +550,11 @@ def _filter_by_relevance(
             rated.append((-1.0, i, it))
 
     if not any_scored:
-        return items[:max_final]
+        return _selecionar([(0.0, i, it) for i, it in enumerate(items)], max_final, dimensions)
 
     approved = [x for x in rated if x[0] >= cut]
     approved.sort(key=lambda x: (-x[0], x[1]))
-    return _balance_sources(approved, max_final)
-
-
-def _thesaurus_variants(term: str, works: list[str]) -> list[str]:
-    """Obtém até 2 variantes/aliases canônicos do Thesaurus que ocorrem nas obras selecionadas."""
-    try:
-        from ..run_common import thesaurus_funnel_forms
-
-        forms = thesaurus_funnel_forms(term, works)
-        tn = norm(term)
-        return [f for f in forms if norm(f) != tn][:2]
-    except ms.SERVICE_ERRORS:
-        return []
+    return _selecionar(approved, max_final, dimensions)
 
 
 def run_mini_funnel(
@@ -580,14 +590,15 @@ def run_mini_funnel(
         }
 
     locution = _locution(question, works) if works else None
-    concepts, focus_terms, kind = _read_query_ai(question, locution)
-    if kind == "conceito" and len(concepts) == 1 and len(question.split()) <= 10:
+    concepts, dimensions, kind = _read_query_ai(question, locution)
+    focus_terms = list(dimensions)
+    if kind == "conceito" and len(concepts) == 1 and len(question.split()) <= 10 and not _HOW_TO_RE.search(question):
         route = "simples"
 
-    eff_lex = int(lex_limit) if lex_limit is not None else (60 if route == "simples" else 80)
-    eff_sem = int(sem_limit) if sem_limit is not None else (60 if route == "simples" else 80)
-    max_candidates = candidate_budget if candidate_budget is not None else (80 if route == "simples" else 120)
-    max_final = result_limit if result_limit is not None else (24 if route == "simples" else 34)
+    eff_lex = int(lex_limit) if lex_limit is not None else 120
+    eff_sem = int(sem_limit) if sem_limit is not None else 120
+    max_candidates = candidate_budget if candidate_budget is not None else 200
+    max_final = result_limit if result_limit is not None else min(80, max_candidates)
     eff_min_rel = float(min_relevance) if min_relevance is not None else MIN_RELEVANCE
     if min(max_candidates, max_final) < 1 or max_final > max_candidates:
         raise ValueError("Orçamento de recuperação inválido.")
@@ -625,11 +636,11 @@ def run_mini_funnel(
             log.debug("Mini-Funil léxica indisponível para %r", term, exc_info=True)
             return []
 
-    def fetch_semantic(query: str, *, relaxed: bool = False) -> list[dict[str, Any]]:
+    def fetch_semantic(query: str) -> list[dict[str, Any]]:
         try:
             sem = corpus_gate.conteudo.semantic_overview(
-                query.strip()[:400], eff_sem, 0.35 if relaxed else 0.0,
-                use_rag=False, source_ids=works, exclude_lexical=False, ignore_base_calibration=relaxed,
+                query.strip()[:400], eff_sem, 0.0,
+                use_rag=False, source_ids=works, exclude_lexical=False, ignore_base_calibration=False,
             )
             out = []
             for g in sem.get("groups") or []:
@@ -658,31 +669,27 @@ def run_mini_funnel(
     q_clean = question.strip().rstrip("?!.")
     if len(concepts) >= 2 and 2 <= len(q_clean.split()) <= 5 and "?" not in question and norm(q_clean) not in {norm(t) for t in search_terms}:
         search_terms = [q_clean, *search_terms][:4]
-    # Variantes canônicas do Thesaurus (quando disponíveis no corpus)
-    extra_variants: list[str] = []
-    seen_st = {norm(t) for t in search_terms}
-    for t in search_terms[:2]:
-        for v in _thesaurus_variants(t, works):
-            if norm(v) not in seen_st:
-                seen_st.add(norm(v))
-                extra_variants.append(v)
-    lex_terms = _unit_search([*search_terms, *extra_variants[:2]], [locution] if locution else [])
+    lex_terms = _unit_search(search_terms, [locution] if locution else [])
 
-    # Enriquecimento da consulta semântica com termos_foco e acepção em uma única chamada
-    q_norm = norm(question)
-    extra_sem_bits = [b for b in [acepcao or "", *focus_terms[:4]] if b and norm(b) not in q_norm]
-    sem_query = f"{question.strip()} ({', '.join(extra_sem_bits)})" if extra_sem_bits else question.strip()
-    aspect_query = " ".join([*concepts[:2], acepcao or "", *focus_terms[:3]]).strip() if focus_terms else ""
+    # A busca original e a complementar partem juntas. Não diluir a pergunta com palpites da IA.
+    core_terms = set(lex_terms)
+    if retrieval == "atual":
+        lex_terms.extend(t for t in focus_terms if t not in core_terms)
+    sem_query = question.strip() + (f" ({acepcao})" if acepcao else "")
+    aspect_query = " ".join([*concepts[:3], acepcao or "", *focus_terms]).strip() if focus_terms else ""
 
     ec_in_scope = [s for s in works if s == EC]
     want_ec_dedicated = bool(ec_in_scope) and len(works) > 2 and retrieval != "semantica"
 
     with ms.ContextPool(max_workers=min(8, 3 + len(lex_terms) * 2), thread_name_prefix="bot-mf") as pool:
         gl_futs = [pool.submit(fetch_glossary, t) for t in search_terms[:2]]
-        lex_futs = [pool.submit(fetch_lexical, t) for t in lex_terms] if retrieval != "semantica" else []
-        ec_fut = pool.submit(fetch_lexical, search_terms[0], ec_in_scope, 16) if want_ec_dedicated else None
         sem_fut = pool.submit(fetch_semantic, sem_query) if retrieval != "lexica" else None
-        aspect_fut = pool.submit(fetch_semantic, aspect_query) if retrieval == "aspecto" and aspect_query else None
+        aspect_fut = pool.submit(fetch_semantic, aspect_query) if retrieval in ("atual", "aspecto") and aspect_query else None
+        ec_fut = pool.submit(fetch_lexical, search_terms[0], ec_in_scope, min(16, eff_lex)) if want_ec_dedicated else None
+        lex_futs = [
+            pool.submit(fetch_lexical, t, None, eff_lex if t in core_terms else min(24, eff_lex))
+            for t in lex_terms if retrieval != "semantica"
+        ]
 
         for gf in gl_futs:
             note = gf.result()
@@ -697,27 +704,8 @@ def run_mini_funnel(
             rankings[f"aspecto:{aspect_query}"] = aspect_fut.result()
     rankings = {origin: [item for item in items if item["indexId"] in allowed] for origin, items in rankings.items()}
 
-    # Se a busca semântica padrão trouxe poucos itens em consulta simples/neologismo (ex.: "paraconexão"),
-    # faz 1 reforço semântico com a definição do glossário ou do verbete Definologia encontrado.
     sem_raw_count = len(rankings.get("semantica") or [])
-    sem_boost_count = 0
-    if sem_raw_count < 4 and retrieval != "lexica" and route == "simples":
-        seed_hint = ""
-        if glossary_notes:
-            seed_hint = plain(glossary_notes[0]).strip()[:260]
-        else:
-            first_lex = next(
-                (it for k, vs in rankings.items() if k.startswith("lexica") for it in vs
-                 if "definologia" in str(it.get("text") or "").lower()),
-                None,
-            )
-            if first_lex:
-                seed_hint = plain(str(first_lex["text"])).strip()[:260]
-        if seed_hint:
-            relaxed_hits = [it for it in fetch_semantic(f"{question.strip()} — {seed_hint}", relaxed=True) if it["indexId"] in allowed]
-            if relaxed_hits:
-                rankings["semantica_reforco"] = relaxed_hits
-                sem_boost_count = len(relaxed_hits)
+    sem_boost_count = len(rankings.get(f"aspecto:{aspect_query}") or [])
 
     lex_raw_count = sum(len(v) for k, v in rankings.items() if k.startswith("lexica:"))
     ec_raw_count = len(rankings.get("lexica_ec") or [])
@@ -738,12 +726,12 @@ def run_mini_funnel(
     # Expansão de continuidade (Mapa de Continuidade do Corpus) + consolidação de sobreposições
     expanded, continuity_count = _expand_continuity(candidates)
     expanded = [item for item in expanded if item["indexId"] in allowed]
-    if candidate_budget is not None:
-        expanded = expanded[:candidate_budget]
+    expanded = expanded[:max_candidates]
 
     # Filtro semântico de relevância via Decisions API (a base da conversa, balanceada entre obras)
     final_excerpts = _filter_by_relevance(
         question, expanded, max_final=max_final, glossary_notes=glossary_notes, min_relevance=eff_min_rel,
+        dimensions=dimensions,
     )
     if audit is not None:
         audit.update(screened=final_excerpts)

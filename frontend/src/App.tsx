@@ -15,7 +15,7 @@ import { DEFAULT_TYPO, sanitizeTypo, ViewToolbar, type Typography } from "./comp
 import { api, follow } from "./lib/api";
 import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
 import { takeSourcesNotice } from "./lib/fontes";
-import { CORPUS_SETTINGS, DEFAULT_BOT_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadCorpusSettings, loadSettings, roleValues, useStoredState } from "./lib/settings";
+import { CORPUS_SETTINGS, DEFAULT_BOT_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadCorpusSettings, loadSettings, migrateBotLimits, roleValues, useStoredState } from "./lib/settings";
 import { usePorteira } from "./lib/usePorteira";
 import { tabOn } from "./lib/tabs";
 import type { BotSessionSummary, BotSettings, GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
@@ -104,7 +104,7 @@ export default function App() {
   }, []);
   const [botView, setBotView] = useState(false);
   const [homeMode, setHomeMode] = useState<EntryMode>(() => (researchMode === "corpus" ? "corpus" : "deep"));
-  const [botSettings, setBotSettings] = useStoredState<BotSettings>("dr.botSettings", DEFAULT_BOT_SETTINGS);
+  const [botSettings, setBotSettings] = useStoredState<BotSettings>("dr.botSettings", DEFAULT_BOT_SETTINGS, migrateBotLimits);
   const [botSessions, setBotSessions] = useState<BotSessionSummary[]>([]);
   const [activeBotId, setActiveBotId] = useState<string | null>(null);
   const [pendingBotQuestion, setPendingBotQuestion] = useState<string | null>(null);
