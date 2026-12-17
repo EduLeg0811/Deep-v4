@@ -422,3 +422,58 @@ def test_bot_format_excerpts_agrupa_por_obra():
     assert "### Dicionário de Argumentos da Conscienciologia" in formatted
     assert "### Enciclopédia da Conscienciologia" in formatted
     assert formatted.index("[T1]") < formatted.index("[T3]") < formatted.index("[T2]")
+
+
+def test_bot_reconhece_distincao_sustentada_e_sinaliza_causalidade_inventada(monkeypatch):
+    t1 = dict(_trecho(1), title="Paraconexão",
+              text="A paraconexão é o vínculo extra e intrafísico prévio entre consciências que embasa a assistencialidade.")
+    t15 = dict(_trecho(15), title="Acoplamento Energético",
+               text="O acoplamento energético é a interfusão das energias conscienciais entre duas ou mais consciências.")
+    presented = {"T1": t1["text"], "T15": t15["text"]}
+    by_id = {"T1": t1, "T15": t15}
+    seen_rules: list[str] = []
+    seen_instructions: dict[str, str] = {}
+
+    def decidir(rules, qs, **kw):
+        seen_rules.append(rules)
+        out = []
+        for q in qs:
+            inst = q["instructions"]
+            seen_instructions[inst.splitlines()[0]] = inst
+            if "causa o acoplamento" in inst:
+                out.append({"name": q["name"], "probabilities": [{"value": "sem_evidencia", "probability": 1}]})
+            else:
+                out.append(_integral(q))
+        return out
+
+    monkeypatch.setattr(ms, "decide", decidir)
+
+    # 1. Distinção sustentada pelas duas definições no mesmo parágrafo recebe [T1] e [T15] juntos e sai sem aviso.
+    distincao = (
+        "Paraconexão e acoplamento energético são conceitos distintos. "
+        "A paraconexão é um vínculo prévio ligado à assistencialidade [T1]. "
+        "Já o acoplamento energético é a interfusão de energias conscienciais [T15]."
+    )
+    final_ok, _, ids_ok, estado_ok, claims_ok, _ = engine._verify_bot_draft(distincao, presented, by_id)
+    assert estado_ok == "respondida" and not claims_ok.notices
+    assert ids_ok == ["T1", "T15"] and "conceitos distintos" in final_ok
+    assert any("conceitos distintos" in r and "relação causal" in r for r in seen_rules)
+    inst_dist = next(v for k, v in seen_instructions.items() if "conceitos distintos" in k)
+    assert "[T1]" in inst_dist and "[T15]" in inst_dist
+
+    # 2. Relação causal inventada com os mesmos trechos é sinalizada (herdada) e cortada (citada).
+    causal_herdada = (
+        "A paraconexão sempre causa o acoplamento energético. "
+        "A paraconexão é um vínculo prévio [T1]. "
+        "O acoplamento energético é a interfusão de energias [T15]."
+    )
+    _, _, _, estado_ch, claims_ch, _ = engine._verify_bot_draft(causal_herdada, presented, by_id)
+    assert estado_ch == "parcial"
+    assert any(n["status"] == "sem_evidencia" and "causa o acoplamento" in n["text"] for n in claims_ch.notices)
+
+    causal_citada = (
+        "A paraconexão é um vínculo prévio [T1]. "
+        "A paraconexão sempre causa o acoplamento energético [T1, T15]."
+    )
+    final_cc, _, _, estado_cc, claims_cc, _ = engine._verify_bot_draft(causal_citada, presented, by_id)
+    assert estado_cc == "parcial" and "causa o acoplamento" not in final_cc and claims_cc.dropped == 1

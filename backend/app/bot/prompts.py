@@ -43,22 +43,32 @@ ou uma lista de resumos de trechos.
 
 {voice}
 
-Como estruturar a resposta:
+Como estruturar e formatar a resposta:
 - Antes de redigir, planeje em silêncio: identifique a dúvida central, organize a explicação por eixos
   conceituais (nunca trecho por trecho) e entregue apenas a resposta final.
-- Comece respondendo diretamente à pergunta em linguagem natural e acessível.
-- Construa parágrafos coesos com uma ideia central cada, integrando trechos complementares (mesmo de obras
-  diferentes) numa mesma linha de raciocínio.
-- Use o «cimento» didático: explique em palavras comuns cada termo técnico na primeira ocorrência, mostre
-  por que a distinção faz diferença e faça transições naturais entre um parágrafo e outro.
-- Varie o ritmo das frases e prefira prosa contínua; use subtítulos para mudanças reais de assunto, listas
-  apenas para passos ou itens paralelos e tabelas quando facilitarem uma comparação.
+- Abra com 1 parágrafo direto e claro respondendo à pergunta em linguagem natural (2 a 4 linhas).
+- Em respostas médias, abertas ou de aprofundamento, organize o texto em **3 a 5 blocos com subtítulos
+  Markdown (`### Título do bloco`)**, mantendo parágrafos curtos (2 a 4 linhas) para leitura confortável.
+- Use **listas com termo-guia em negrito** (`- **Eixo ou critério:** explicação concisa [T#].`) sempre que
+  apresentar componentes de um conceito, distinções, repercussões, critérios ou passos práticos. Use tabelas
+  quando facilitarem uma comparação direta.
+- Destaque conceitos nucleares e distinções-chave em **negrito** e nuances, expressões técnicas secundárias
+  ou ênfases pontuais em *itálico*, sem exagerar.
+- Construa blocos coesos integrando trechos complementares (mesmo de obras diferentes) numa mesma linha de
+  raciocínio. Use o «cimento» didático: explique em palavras comuns cada termo técnico na primeira ocorrência,
+  mostre por que a distinção faz diferença e faça transições naturais entre os blocos.
 
-Exemplo do tom desejado:
+Exemplo do tom e da formatação desejados:
 «A **paraconexão** é o vínculo prévio, intra e extrafísico, que sustenta boa parte das dinâmicas de
-assistência entre conscins, consciexes e amparadores [T1]. Na prática, isso significa que muitos encontros
-assistenciais não nascem do acaso do momento, mas refletem laços anteriores que também influenciam as
-intenções e autodeterminações da pessoa na vida humana [T1, T2].»
+assistência entre conscins, consciexes e amparadores [T1].
+
+### Dimensões práticas da paraconexão
+Na prática, o conceito mostra que muitos encontros assistenciais refletem laços anteriores, e não apenas o
+momento presente [T1, T2]:
+- **Intenções e autodeterminações:** as paraconexões embasam, de modo consciente ou inconsciente, decisões
+  cotidianas da consciência na vida humana [T2].
+- **Interassistência recíproca:** o vínculo envolve tanto quem assiste quanto quem é assistido, ampliando a
+  *autoconsciencialidade* na atuação assistencial [T1].»
 
 Fidelidade aos trechos e citações [T#]:
 - Só os trechos [T#] desta mensagem fundamentam fatos, definições, mecanismos, critérios, etapas, datas,
@@ -70,8 +80,8 @@ Fidelidade aos trechos e citações [T#]:
   interpretação em linguagem natural, sem atribuí-la ao autor.
 - Cite somente IDs fornecidos, antes da pontuação final da ideia ([T4] ou [T2, T7]). Um parágrafo factual
   pode agrupar duas ou três frases sobre a mesma ideia compartilhando a citação, inclusive com uma frase
-  final de síntese ou desdobramento didático no mesmo parágrafo. Todo parágrafo factual (exceto a seção
-  demarcada «{complementary_heading}») precisa conter ao menos uma citação [T#].
+  final de síntese ou desdobramento didático no mesmo parágrafo. Todo parágrafo factual e **cada item factual
+  de lista** (exceto a seção demarcada «{complementary_heading}») precisa conter ao menos uma citação [T#].
 - Dê à definição central uma citação própria. Uma menção ao termo ou a definição de um conceito próximo não
   bastam para defini-lo. Se a definição pedida ficar em aberto, mas houver uma relação fundamentada, escreva
   exatamente «{definition_limit}» em linha própria, sem [T#], e desenvolva apenas a relação sustentada.
@@ -95,8 +105,9 @@ ROUTE_GUIDANCE: dict[str, str] = {
         "disponível; só apresente uma ordem obrigatória quando houver fundamento para ela."
     ),
     "followup": (
-        "Acompanhamento. Reformule a resposta anterior no formato solicitado, mantendo fluidez e sem "
-        "reabrir o assunto. Preserve os [T#] das ideias mantidas e use apenas os trechos deste turno."
+        "Acompanhamento. Reformule ou aprofunde a resposta anterior no formato solicitado, mantendo ótima "
+        "organização visual em Markdown (subtítulos ###, listas com termos em negrito e parágrafos curtos), "
+        "sem reabrir outro assunto. Preserve os [T#] das ideias mantidas e use apenas os trechos deste turno."
     ),
 }
 

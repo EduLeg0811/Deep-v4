@@ -26,12 +26,13 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 
 | # | P | Item | Critério de pronto |
 | :-- | :-- | :-- | :-- |
-| 111 | P1 | BOT · A conferência de frases com citação compartilhada pode marcar como sem apoio uma distinção sustentada pelos trechos. Em «explore o tema Paraconexão», o aviso veio na frase que distingue paraconexão de acoplamento energético, embora [T1] e [T15] descrevam conceitos distintos. | Usar as duas definições numa regressão. A conferência deve reconhecer a distinção sustentada e ainda sinalizar uma relação causal inventada com os mesmos trechos. |
+| — | — | Nenhum item aberto. | — |
 
 ## Fechados
 
 | # | Item | Commit |
 | :-- | :-- | :-- |
+| 111 | Fechado em 16/12/2026. Em `bot/engine.py`, a conferência do BOT passa a regra de distinção (`_BOT_DISTINCTION_RULE` via `evidence.check_texts(..., extra_rules=...)`), reconhecendo que conceitos descritos de modo distinto sustentam a distinção entre eles enquanto relações causais, de dependência ou de hierarquia exigem apoio explícito; frases sem `[T#]` dentro de parágrafo citado herdam todas as citações do parágrafo (`[T1]` e `[T15]` juntos) e causalidades inventadas sem apoio entram em `verificationNotices` (ou são cortadas quando citadas). Regressão em `test_bot_grounded.py::test_bot_reconhece_distincao_sustentada_e_sinaliza_causalidade_inventada` e validado ao vivo na Decisions API. | — |
 | 110 | Fechado em 16/12/2026. O BOT confere cada frase que compartilha citação e assinala a limitação na frase afetada. Com os 41 trechos de «multicompléxis», a nova resposta indicou a falta de uma definição precisa e a relação com maxiproéxis recebeu apoio integral. O BOT não consulta o tesauro. Regressões em `test_bot_grounded.py`. | — |
 | 109 | Fechado em 16/12/2026. Configuração D do BOT. A Porteira especializada planeja termos e dimensões numa chamada sem esforço de raciocínio. A busca em paralelo respeita as obras e os limites, mantém as locuções e diversifica a seleção. Testes em `test_bot_grounded.py` e `settings.test.ts`. | — |
 | 108 | Fechado em 16/12/2026. O BOT remove a definição isolada que não tem citação no próprio parágrafo. A regressão em `test_bot_grounded.py` preserva a afirmação citada seguinte, perguntas e sugestões. A herança dentro do parágrafo segue a regra 28. | — |

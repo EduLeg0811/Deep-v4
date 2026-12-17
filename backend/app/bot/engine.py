@@ -48,7 +48,15 @@ def _presented_text(rec: dict[str, Any]) -> str:
 
 _NOT_CHECKED_RE = re.compile(r"^\W*(?:exemplo hipot[ée]tico|para come[çc]ar)\b", re.I)
 _COMPLEMENTARY_HEADING_RE = re.compile(r"^\s*#{1,6}\s+contexto\s+complementar\b", re.I)
-_DEF_CLAIM_RE = re.compile(r"\b(?:é\s+(?:o|a|um|uma)\b|significa\b|designa\b|consiste\s+em\b|define-se\b)", re.I)
+_DEF_OR_CAUSAL_RE = re.compile(
+    r"\b(?:é\s+(?:o|a|um|uma)\b|significa\b|designa\b|consiste\s+em\b|define-se\b|"
+    r"causa\w*\b|provoca\w*\b|gera\w*\b|produz\w*\b|origina\w*\b|acarreta\w*\b|depende\w*\s+d[eao]s?\b|resulta\w*\s+em\b)",
+    re.I,
+)
+_BOT_DISTINCTION_RULE = (
+    " Se os trechos descrevem conceitos distintos, a distinção entre eles é sustentada; "
+    "já uma relação causal, de dependência ou de hierarquia exige apoio explícito."
+)
 _SUPPORT_NOTICES = {
     "sem_evidencia": "Sem apoio direto nos trechos citados",
     "parcial": "Apoio parcial",
@@ -149,16 +157,13 @@ def _verify_bot_draft(
                     claims.dropped += 1
                     claims["sem_evidencia"] += 1
                 verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
-        cited_at = sorted(j for (li, j, _, _) in factual_jobs if li == line_idx)
+        cited_at = {j for (li, j, _, _) in factual_jobs if li == line_idx}
+        para_refs = list(dict.fromkeys(r for (li, _, _, rs) in factual_jobs if li == line_idx for r in rs))
         for sent_idx, sent in enumerate(sents):
             if sent_idx in cited_at or (line_idx, sent_idx) in verdicts_by_pos or not _inherits_check(sent):
                 continue
-            anchor = next((j for j in cited_at if j > sent_idx), None)
-            if anchor is None:
-                anchor = next((j for j in reversed(cited_at) if j < sent_idx), None)
-            if anchor is not None:
-                refs = next(r for (li, j, _, r) in factual_jobs if li == line_idx and j == anchor)
-                inherited_jobs.append((line_idx, sent_idx, sent, refs))
+            if para_refs:
+                inherited_jobs.append((line_idx, sent_idx, sent, para_refs))
             else:
                 # Uma citação em outro parágrafo não fundamenta esta afirmação.
                 verdicts_by_pos[(line_idx, sent_idx)] = ("drop", "", [])
@@ -180,7 +185,9 @@ def _verify_bot_draft(
         ),
     ]
     batch_checks = (
-        evidence.check_texts(batch_items, presented, joint=True, stage="bot.sustentacao")
+        evidence.check_texts(
+            batch_items, presented, joint=True, extra_rules=_BOT_DISTINCTION_RULE, stage="bot.sustentacao",
+        )
         if batch_items
         else []
     )
@@ -221,7 +228,7 @@ def _verify_bot_draft(
             claims.dropped += 1
         elif evidence.UNCONFIRMED.intersection(counts):
             verdicts_by_pos[(line_idx, sent_idx)] = ("unavailable", sent, refs)
-        elif "sem_evidencia" in counts and _DEF_CLAIM_RE.search(sent):
+        elif "sem_evidencia" in counts and _DEF_OR_CAUSAL_RE.search(sent):
             verdicts_by_pos[(line_idx, sent_idx)] = ("sem_evidencia", sent, refs)
         else:
             # Articulação didática sem contradição segue limpa, sem gerar ruído de notas.

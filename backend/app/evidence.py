@@ -78,7 +78,7 @@ def _is_joint_candidate(dist: dict[str, float]) -> bool:
 
 def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
                 implicit: bool = False, inference: bool = False, joint: bool = False, whole: bool = False,
-                prompts: list[str] | None = None,
+                prompts: list[str] | None = None, extra_rules: str = "",
                 stage: str = "conferencia.sustentacao") -> list[dict[str, Any]]:
     """Cada frase ou segmento recebe apoio próprio. Recusa, incerteza e falha ficam separadas."""
     questions: dict[tuple[str, tuple[str, ...], str], dict[str, Any]] = {}
@@ -116,6 +116,8 @@ def check_texts(inputs: list[tuple[str, list[str]]], texts: dict[str, str], *,
                   "Uma implicação plausível não prova uma afirmação mais forte que a fonte.")
     if joint:
         rules += JOINT_RULE
+    if extra_rules:
+        rules += extra_rules
     if inference:
         rules += (" A afirmação deve ser apresentada como hipótese. Apoio integral exige que trechos distintos "
                   "sustentem as premissas substantivas sobre os respectivos conceitos e que a ligação decorra delas "
