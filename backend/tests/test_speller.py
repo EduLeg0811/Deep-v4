@@ -1,6 +1,58 @@
 import json
 
+import pytest
+
 from app import speller
+
+
+@pytest.fixture(autouse=True)
+def vocab(monkeypatch):
+    """O vocabulário do corpus (palavra → parágrafos), sem rede."""
+    words: dict[str, int] = {}
+    monkeypatch.setattr(speller, "_vocab", lambda: words)
+    return words
+
+
+def _ai(monkeypatch, termo, corrigido=True):
+    """A IA que vê erro em tudo e responde `termo`; devolve as mensagens que recebeu."""
+    seen: list[str] = []
+    monkeypatch.setattr(speller.ms, "decide", lambda *a, **k: [{"probability": 0.95}])
+    monkeypatch.setattr(speller.ms, "llm", lambda _s, inp, **k: seen.append(inp) or json.dumps(
+        {"termo": termo, "corrigido": corrigido, "motivo": ""}))
+    return seen
+
+
+@pytest.mark.parametrize("corrigido", [True, False])
+def test_palavra_usada_no_corpus_nao_vira_outra_parecida(monkeypatch, vocab, corrigido):
+    """«Transmentor» (393 parágrafos, fora dos títulos do Thesaurus) virava «Transviamento» mesmo com a IA dizendo
+    que não havia erro."""
+    from app.thesaurus import service
+    from app.thesaurus.thesaurus import Thesaurus
+
+    th = Thesaurus({"transviamento": {"term": "Transviamento", "docs": 22, "origins": ["ec"], "forms": []}})
+    monkeypatch.setattr(service, "current", lambda: th)
+    vocab.update(transmentor=393, transviamento=22)
+    seen = _ai(monkeypatch, "Transviamento" if corrigido else "Transmentor", corrigido)
+    assert speller.check("Transmentor")["term"] == "Transmentor"
+    assert "Transviamento" not in seen[0]  # nem sugerido à IA
+    _ai(monkeypatch, "técnica do Transviamento")
+    assert not speller.check("técnica do Transmentor")["changed"]
+    vocab.clear()  # sem o vocabulário, a distância entre as palavras ainda barra a troca
+    assert not speller.check("Transmentor")["changed"]
+
+
+def test_erro_de_digitacao_se_corrige_pelo_vocabulario(monkeypatch, vocab):
+    from app.thesaurus import service
+    from app.thesaurus.thesaurus import Thesaurus
+
+    monkeypatch.setattr(service, "current", lambda: Thesaurus({}))
+    vocab.update(transmentor=393, transviamento=22, desoma=13, dessoma=1988)
+    seen = _ai(monkeypatch, "Transmentor")
+    assert speller.check("Tranzmentor")["term"] == "Transmentor" and "transmentor" in seen[0]
+    _ai(monkeypatch, "dessoma")
+    assert speller.check("desoma")["term"] == "dessoma"  # a grafia errada também está no corpus, mas é rara
+    _ai(monkeypatch, "recuperação de cons")
+    assert speller.check("recuperacao cons")["term"] == "recuperação de cons"
 
 
 def test_boolean_and_long_phrases_pass_through(monkeypatch):

@@ -2,6 +2,7 @@
 
 Mesmo desenho do LexiCons, em duas etapas: (1) Decisions API, uma pergunta fechada e quase sem custo;
 (2) só se houver o que corrigir, uma chamada estruturada ao LLM. Qualquer falha devolve o termo intacto.
+Quem tem a última palavra é o vocabulário do corpus (`_is_typo_fix`): palavra que os textos usam não é erro de grafia.
 """
 from __future__ import annotations
 
@@ -20,7 +21,8 @@ log = logging.getLogger("deepresearch.speller")
 
 MAX_WORDS = 8  # acima disso não é um termo, é uma frase: segue como digitada
 DEADLINE = 8.0  # s: a pesquisa não espera a porteira além disso
-MIN_SIMILARITY = 0.6  # uma correção de grafia se parece com o original; outra coisa é troca de termo
+ATTESTED_DOCS = 20  # palavra em tantos parágrafos do corpus existe: não se troca por outra parecida
+TYPO_RATIO = 50  # a palavra rara só é erro se a correção for tantas vezes mais frequente («desoma» 13 × «dessoma» 1.988)
 MAX_LEN = 120  # limite do termo na API de pesquisa
 # ContextPool: leva às threads o modo do cache da Decisions que o pedido marcou (main.check_term)
 _pool = ms.ContextPool(max_workers=4, thread_name_prefix="speller")
@@ -457,6 +459,70 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
     return out
 
 
+def _vocab() -> dict[str, int]:
+    """Palavra (minúscula, sem acento) → parágrafos do corpus com ela; vazio se o MainServer não responder."""
+    from .thesaurus import service
+
+    try:
+        return service.corpus_stats().vocab()
+    except ms.SERVICE_ERRORS:
+        log.warning("Vocabulário do corpus indisponível para a porteira", exc_info=True)
+        return {}
+
+
+def _edits(a: str, b: str) -> int:
+    """Letras a trocar, pôr, tirar ou inverter (duas vizinhas) para ir de `a` a `b`."""
+    before: list[int] = []
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, start=1):
+        cur = [i]
+        for j, cb in enumerate(b, start=1):
+            best = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))
+            if i > 1 and j > 1 and ca == b[j - 2] and a[i - 2] == cb:
+                best = min(best, before[j - 2] + 1)
+            cur.append(best)
+        before, prev = prev, cur
+    return prev[-1]
+
+
+def _max_edits(word: str) -> int:
+    return max(2, len(word) // 5)
+
+
+def _is_typo_fix(raw: str, fixed: str, vocab: dict[str, int]) -> bool:
+    """`fixed` corrige a grafia de `raw`, sem trocar de termo: só acento, hífen ou espaço; ou poucas letras, numa
+    palavra que o corpus não usa (ou quase não usa, perto da correção). «Transmentor» (393 parágrafos) não vira
+    «Transviamento», por mais que as letras coincidam."""
+    from .thesaurus.text import is_stopword
+
+    old, new = (norm(t).replace("-", "").split() for t in (raw, fixed))
+    if "".join(old) == "".join(new):
+        return True
+    lost = [w for w in old if w not in new and not is_stopword(w)]
+    added = [w for w in new if w not in old and not is_stopword(w)]
+    if len(lost) != len(added):  # palavra a mais ou a menos muda o termo
+        return False
+    for w in lost:
+        best = min(added, key=lambda a: _edits(w, a))
+        docs = vocab.get(w, 0)
+        if docs >= ATTESTED_DOCS or _edits(w, best) > _max_edits(w) or vocab.get(best, 0) < TYPO_RATIO * docs:
+            return False
+        added.remove(best)
+    return True
+
+
+def _vocab_candidates(raw: str, vocab: dict[str, int], limit: int = 4) -> list[str]:
+    """Palavras do corpus (sem acento) a poucas letras de um termo de uma palavra, as mais próximas primeiro: o
+    Thesaurus só tem os títulos, e «Tranzmentor» ficava sem «Transmentor» entre os candidatos."""
+    w = norm(raw).replace("-", "")
+    if " " in w or len(w) < 5 or vocab.get(w, 0) >= ATTESTED_DOCS:
+        return []
+    top = _max_edits(w)
+    near = [(_edits(w, v), -n, v) for v, n in vocab.items()
+            if n >= ATTESTED_DOCS and v != w and abs(len(v) - len(w)) <= top and len(set(w) ^ set(v)) <= 2 * top]
+    return [v for d, _n, v in sorted(near) if d <= top][:limit]
+
+
 def _fuzzy_candidates(raw: str, limit: int = 6) -> list[str]:
     """Candidatos ortograficamente próximos no vocabulário do tesauro (expressão inteira e por palavra)."""
     if not raw or is_boolean(raw) or len(raw.split()) > MAX_WORDS:
@@ -511,10 +577,6 @@ def _fuzzy_candidates(raw: str, limit: int = 6) -> list[str]:
         return []
 
 
-def _similar(a: str, b: str) -> bool:
-    return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio() >= MIN_SIMILARITY
-
-
 def _check(raw: str, keep: dict[str, Any], st: dict[str, Any] | None = None) -> dict[str, Any]:
     if not raw or is_boolean(raw) or len(raw.split()) > MAX_WORDS:
         return keep
@@ -526,7 +588,10 @@ def _check(raw: str, keep: dict[str, Any], st: dict[str, Any] | None = None) -> 
         prob = answers[0].get("probability") if answers else None
         if isinstance(prob, (int, float)) and prob < 0.5:
             return keep  # bem grafado: não gasta geração
-        cands = _fuzzy_candidates(raw)
+        vocab = _vocab()
+        heads = [c for c in _fuzzy_candidates(raw) if _is_typo_fix(raw, c, vocab)]
+        known = {norm(c) for c in heads}
+        cands = heads + [c for c in _vocab_candidates(raw, vocab) if c not in known]
         user_msg = (
             f"Termo digitado: {raw}\n"
             f"Termos ortograficamente próximos no corpus: {', '.join(cands)}"
@@ -541,10 +606,10 @@ def _check(raw: str, keep: dict[str, Any], st: dict[str, Any] | None = None) -> 
         return keep
     fixed = str(out.get("termo") or "").strip().strip("\"'“”.")
     if not out.get("corrigido") or not fixed or fixed.lower() == raw.lower():
-        if cands and difflib.SequenceMatcher(None, norm(raw), norm(cands[0])).ratio() >= 0.78:
-            return {"term": cands[0], "original": raw, "changed": True, "reason": "grafia próxima registrada no corpus"}
+        if heads and difflib.SequenceMatcher(None, norm(raw), norm(heads[0])).ratio() >= 0.78:
+            return {"term": heads[0], "original": raw, "changed": True, "reason": "grafia próxima registrada no corpus"}
         return keep
-    if len(fixed) > MAX_LEN or not _similar(raw, fixed):
+    if len(fixed) > MAX_LEN or not _is_typo_fix(raw, fixed, vocab):
         log.info("Correção descartada (parece troca de termo): %r -> %r", raw, fixed)
         return keep
     return {"term": fixed, "original": raw, "changed": True, "reason": str(out.get("motivo") or "Ajuste ortográfico").strip()}

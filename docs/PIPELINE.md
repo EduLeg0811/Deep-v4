@@ -25,7 +25,8 @@ leem a base de entrada).
 `speller.py`, `interpret.py`, `acepcao.py`, `rare.py`, `radicais.py` (os sufixos de derivação e os cortes, que as
 formas, a Família e o tesauro usam), frontend `components/porteira/` e `components/TermChoice.tsx`.
 
-- Corrige a grafia (Decisions e, se houver o que corrigir, o LLM).
+- Corrige a grafia (Decisions e, se houver o que corrigir, o LLM); a última palavra é do vocabulário do corpus
+  (`speller._is_typo_fix`): o que os textos usam não é erro e não vira outra palavra parecida.
 - Lê as várias palavras fora do Thesaurus pelo corpus todo (`compound.classify`, regra 27 do `DECISOES.md`): a
   locução («recuperação de cons», contada com «recuperação dos cons») é uma expressão só, que a busca léxica procura
   com as suas formas; a porteira oferece as partes separadas num link. Conceitos que só andam juntos («tenepes
