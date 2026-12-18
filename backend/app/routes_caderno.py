@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from . import config, mainserver as ms, pipeline, schema
@@ -31,6 +32,16 @@ class CadernoRequest(BaseModel):
     sections: list[str] = Field(max_length=400)
     counts: dict[str, Annotated[int, Field(ge=1, le=10000)] | Literal["all"]] = Field(default_factory=dict, max_length=400)
     megacons: bool = False
+
+
+class ArtigoRequest(BaseModel):
+    model: str = Field(default="", max_length=80)
+    effort: Literal["low", "medium", "high"] = "medium"
+    extensao: Literal["conciso", "padrao", "aprofundado"] = "padrao"
+    enfoque: Literal["teatico", "teorico", "paratecnologico", "assistencial"] = "teatico"
+    especialidade: str = Field(default="", max_length=80)
+    direcionamento: str = Field(default="", max_length=240)
+    regenerar: bool = False
 
 
 def build_router(*, generation_lock, file_lock, saved_for_update, save_revision, refresh_outputs, docx_stale_name: str) -> APIRouter:
@@ -112,5 +123,78 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
             save_revision(job_id, data)
         fresh = refresh_outputs(job_id, data, reload=True)
         return {"ok": True, "docxStale": not fresh}
+
+    @router.post("/api/research/{job_id}/artigo")
+    def artigo_gerar(job_id: JobId, payload: ArtigoRequest) -> dict[str, Any]:
+        """Compila a pesquisa concluída num artigo conscienciológico conferido e grava o `.docx` próprio."""
+        from . import artigo, artigo_docx
+        from .routes_research import check_models
+
+        if payload.model:
+            check_models([(payload.model, payload.effort)])
+        with generation_lock(job_id):
+            with file_lock(job_id):
+                data = saved_for_update(job_id)
+                revision = int(data.get("revision") or 0)
+            st = data.get("settings") or {}
+            model = payload.model or st.get("reasoningModel") or config.DEFAULTS["reasoningModel"]
+            check_models([(model, config.effort_for(model, payload.effort))])
+            params = {**payload.model_dump(), "model": model}
+            with _decisions_cache("use" if st.get("llmCache", True) else "refresh"), ms.attempt_scope(lambda row: pipeline.record_attempt(job_id, row)):
+                try:
+                    art_res, novas = artigo.gerar(data, params)
+                except artigo.ArtigoIndisponivel as exc:
+                    raise HTTPException(422, str(exc)) from None
+                except ms.SERVICE_ERRORS as exc:
+                    raise HTTPException(502, f"Serviço de IA indisponível ao redigir o artigo: {exc}") from None
+            with file_lock(job_id):
+                save_revision(job_id, data, expected=revision)
+            try:
+                artigo_docx.construir_docx(art_res, artigo_docx.caminho_artigo_docx(_reports_dir() / job_id))
+            except PermissionError:
+                pass  # arquivo aberto no Word local: o resultado JSON está salvo e o próximo download tenta regravar
+        return {"artigo": art_res, "citations": novas, "llm": data["result"].get("llm")}
+
+    @router.get("/api/research/{job_id}/artigo.docx")
+    def artigo_download(job_id: JobId) -> FileResponse:
+        """Baixa o documento Word (.docx) formatado do artigo conscienciológico."""
+        from . import artigo_docx
+
+        data = pipeline.load_saved(job_id)
+        art = ((data or {}).get("result") or {}).get("artigo")
+        if not data or data.get("status") != "done" or not isinstance(art, dict):
+            raise HTTPException(404, "Artigo ainda não gerado para esta pesquisa.")
+        path = artigo_docx.caminho_artigo_docx(_reports_dir() / job_id)
+        try:
+            artigo_docx.construir_docx(art, path)
+        except PermissionError:
+            if not path.is_file():
+                raise HTTPException(409, "O arquivo do artigo está aberto no Word: feche-o e tente novamente.") from None
+        return FileResponse(
+            path,
+            filename=artigo_docx.nome_arquivo_artigo(str(art.get("titulo") or data.get("term") or "Artigo")),
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+    @router.post("/api/research/{job_id}/artigo/open")
+    def artigo_open_local(job_id: JobId) -> dict[str, Any]:
+        """Abre o `.docx` do artigo conscienciológico diretamente no Word local."""
+        import os as _os
+        from . import artigo_docx
+
+        data = pipeline.load_saved(job_id)
+        art = ((data or {}).get("result") or {}).get("artigo")
+        if not data or data.get("status") != "done" or not isinstance(art, dict):
+            raise HTTPException(404, "Artigo ainda não gerado para esta pesquisa.")
+        path = artigo_docx.caminho_artigo_docx(_reports_dir() / job_id)
+        stale = False
+        try:
+            artigo_docx.construir_docx(art, path)
+        except PermissionError:
+            stale = True
+            if not path.is_file():
+                raise HTTPException(409, "O arquivo do artigo está aberto no Word: feche-o e tente novamente.") from None
+        _os.startfile(str(path))  # type: ignore[attr-defined]
+        return {"ok": True, "docxStale": stale}
 
     return router

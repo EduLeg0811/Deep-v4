@@ -22,12 +22,12 @@ def test_step_trace_tags_and_keeps_base():
 
 def test_summary_by_step_and_model():
     trace = [{**_call(), "step": "dossie"}, {**_call(inp=0, out=0, cached=True), "step": "dossie"},
-             {**_call("gpt-6.1-sol", 200, 20), "step": "tabelas"}, _call(inp=1, out=1)]
+             {**_call("gpt-6.2-sol", 200, 20), "step": "tabelas"}, _call(inp=1, out=1)]
     s = llm_summary(trace, {"model": "gpt-6-luna"})
     dossie = s["byStep"]["dossie"]
     assert (dossie["calls"], dossie["cachedCalls"], dossie["inputTokens"], dossie["outputTokens"]) == (2, 1, 100, 10)
     assert s["byStep"]["outros"]["calls"] == 1  # chamada sem etapa (pesquisas antigas, grafo)
-    assert s["byModel"]["gpt-6.1-sol"]["inputTokens"] == 200
+    assert s["byModel"]["gpt-6.2-sol"]["inputTokens"] == 200
     assert s["inputTokens"] == 301
     # cada etapa pelo preço do seu modelo: o sol custa 20× o luna
     assert s["byStep"]["tabelas"]["cost"] == pytest.approx((200 * 2 + 20 * 10) / 1e6)

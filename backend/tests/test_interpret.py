@@ -193,8 +193,8 @@ def test_porteira_devolve_o_plano(monkeypatch):
     assert out["plan"]["term"] == "Recin e Recéxis" and out["plan"]["together"] == 135
     assert seen[-1][0] == "gpt-6-luna"
     speller.check_with_glossary("Como a recin e a recéxis se influenciam?", interpret_query=True,
-                                st={"reasoningModel": "gpt-6.1-sol"})
-    assert seen[-1] == ("gpt-6.1-sol", "low")
+                                st={"reasoningModel": "gpt-6.2-sol"})
+    assert seen[-1] == ("gpt-6.2-sol", "low")
     assert speller.check_with_glossary("interação recin-recéxis")["plan"] is None  # desligada: sem IA
     assert "plan" not in speller.check_with_glossary("interação recin-recéxis", porteira="grafia", interpret_query=True)
 

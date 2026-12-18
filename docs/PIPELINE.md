@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 17/12/2026, versão 1.7.068 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 17/12/2026, versão 1.7.069 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -14,7 +14,7 @@ porteira ─► busca léxica + semântica ─► base de entrada (notas da Deci
                  · lotes de blocos · conferência · síntese · cards-receita
                                          │
                                          ▼
-                       abas, Caderno (Word), MEGACONS
+                       abas, Artigo (.docx), Caderno (Word), MEGACONS
 ```
 
 Em paralelo a tudo isso, sem depender da canônica: Neologia, Thesaurus, Família Léxica, Grafo e as vitrines (que
@@ -246,7 +246,7 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
   os grupos; a 2ª, as abas do grupo da aba ativa (voltar a um grupo volta à última aba vista nele). **Bases**: Visão
   geral, Léxica, Léxica expandida, Semântica, Canônica · **Termo**: Formas, Terminologia, Grafos · **Verpon**:
   Neologia · **Vitrines**: Verbetes, Pensatas · **Blocos**: uma aba por card-receita (1.6.009: Síntese, Limites, Funcionamento, Manifestação, A
-  consciência, Prática, Valores, Campos), Dimensões (1.6.011), Interrelações · **Saída**: Mapa, Relatório, Caderno. Grupo sem aba presente
+  consciência, Prática, Valores, Campos), Dimensões (1.6.011), Interrelações · **Saída**: Mapa, TEC, Relatório, Artigo, Caderno. Grupo sem aba presente
   nesta pesquisa não aparece; um teste confere que toda aba está num grupo.
 - **Abas dos cards** (1.6.009, `BLOCO_TABS` em `results/shared.tsx` = `BLOCO_CARDS`; `BlocosDoCard`): a antiga
   Compreensão virou uma aba por card, e cada bloco do card é um card próprio (a síntese do card no topo; o bloco vazio
@@ -298,6 +298,7 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
 - **Caderno (Word)** (`report_docx*.py`): o catálogo de seções sai dos cards produzidos; as seções dos blocos entram
   sempre (`caderno_blocos`), e uma geração sob demanda atualiza o documento já existente. **MEGACONS** (`megacons.py`): documento próprio, com as
   vitrines e a busca; o arranjo `megacons` está só declarado.
+- **Artigo conscienciológico** (`artigo.py`, `artigo_docx.py`, aba `Artigo` no grupo `Saída` e botão de atalho no cabeçalho após concluir a pesquisa Deep Research): compilado sob demanda (`POST /api/research/{id}/artigo`) exclusivamente sobre a `Base canônica` e os artefatos já calculados da pesquisa (reaproveitando `Blocos`, `Taxonomia` e `Relação` quando presentes, ou estratificando a canônica por aspecto e obra). Na própria aba o pesquisador escolhe modelo (`gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.2-sol`), esforço (`low`, `medium`, `high`), extensão, enfoque editorial, especialidade (validada contra lista fechada de especialidades reais do corpus) e direcionamento opcional. Nas consultas de vários conceitos, trata diretamente o binômio/relação. Redige abertura com `**Definologia.**`, seções temáticas numeradas e parágrafos iniciados por `**Palavra-síntese.**`, passando pela conferência de prosa fluida (`evidence.check_texts` + reparo coesivo seletivo). Na tela alterna entre `[T#]` clicáveis e citações bibliográficas `(Livro, capítulo, seção, p. N)` e exporta em `.docx` próprio com *Styles* nativos do Word (`GET /api/research/{id}/artigo.docx`).
 - **Relatório**: tempo, chamadas, tokens e o custo por etapa (`usage.py`; preços em `config.PRICES`, com as buscas na
   web e o contexto longo).
 

@@ -57,8 +57,8 @@ def test_os_cards_de_secao_tem_apresentacao():
 
 def test_as_abas_da_tela_tem_cards_no_registro():
     src = (FRONT / "components" / "Results.tsx").read_text(encoding="utf-8")
-    tabs = set(re.findall(r'\{tab === "(\w+)" &&', src)) - {"relatorio", "caderno", "dimensoes", "hibrida"}
-    # documentos; Dimensões = os blocos rearrumados; Híbrida = a léxica e a semântica numa lista só
+    tabs = set(re.findall(r'\{tab === "(\w+)" &&', src)) - {"relatorio", "caderno", "artigo", "dimensoes", "hibrida"}
+    # documentos (relatório, caderno, artigo); Dimensões = os blocos rearrumados; Híbrida = a léxica e a semântica numa lista só
     assert tabs and tabs <= {c.aba for c in cards.CARDS.values()}, tabs - {c.aba for c in cards.CARDS.values()}
 
 

@@ -9,7 +9,7 @@ const ALL: Record<Tab, true> = {
   geral: true, porteira: true, mapa: true, sintese: true, tipos_limites: true, funcionamento: true, manifestacao: true, consciencia: true,
   pratica: true, valores: true, campos_blocos: true, dimensoes: true, interrelacoes: true, terminologia: true, neo: true, hibrida: true, lexica: true,
   expandida: true, semantica: true, base: true, taxonomia: true, formas: true, verbetes: true, pensatas: true, grafo: true,
-  tec: true, relatorio: true, caderno: true,
+  tec: true, relatorio: true, artigo: true, caderno: true,
 };
 
 describe("grupos da barra (1.6.008)", () => {
@@ -49,6 +49,10 @@ describe("registro tipado de abas (tabsRegistry)", () => {
   it("declara modos, introdução e política de citações, mantendo TEC apenas no modo profundo", () => {
     expect(tabAllowedInMode("tec", "deep")).toBe(true);
     expect(tabAllowedInMode("tec", "corpus")).toBe(false);
+    expect(tabAllowedInMode("artigo", "deep")).toBe(true);
+    expect(tabAllowedInMode("artigo", "corpus")).toBe(false);
+    expect(groupOf("artigo")).toBe("saida");
+    expect(tabUsesCitePane("artigo", "deep")).toBe(true);
     expect(tabUsesCitePane("tec", "deep")).toBe(true);
     expect(tabUsesCitePane("terminologia", "deep")).toBe(false);
     expect(tabUsesCitePane("semantica", "corpus")).toBe(true);

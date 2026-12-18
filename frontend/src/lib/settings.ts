@@ -319,6 +319,9 @@ export function fitToOptions(s: Settings, o: Options): Settings {
   const def = (k: ModelKey | EffortKey) => (o.defaults[k] as string | undefined) ?? DEFAULT_SETTINGS[k] ?? "";
   for (const { model: m, effort: e } of AI_ROLES) {
     if (m === "reasoningModel" && out[m] === "") out[m] = out.model; // «o mesmo» das versões antigas: o das seções
+    if ((out[m] ?? "").endsWith("-sol") && !o.models.includes(out[m] ?? "")) {
+      out[m] = o.models.find((x) => x.endsWith("-sol")) ?? def(m);
+    }
     if (!o.models.includes(out[m] ?? "")) out[m] = def(m);
     const ok = effortsFor(o, out[m] ?? "");
     if (!ok.includes(out[e] ?? "")) out[e] = ok.includes(def(e)) ? def(e) : ok.includes("medium") ? "medium" : ok[0];

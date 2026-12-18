@@ -1,11 +1,12 @@
-import { ChevronDown, Download, ExternalLink, NotebookPen, Sparkles, TriangleAlert } from "lucide-react";
+import { ChevronDown, Download, ExternalLink, FilePenLine, NotebookPen, Sparkles, TriangleAlert } from "lucide-react";
 import { api } from "../../lib/api";
 import { titleCase } from "../../lib/text";
+import { toneVars } from "../../lib/tones";
 import type { Research, ResearchResult } from "../../lib/types";
 import { Pill } from "../ui";
 
 /** Cabeçalho do Caderno: termo, data, marcas da pesquisa, avisos e botões do Word. */
-export function ResultsHeader({ research, result, displayTerm, onDeepResearch, onOpenCaderno }: {
+export function ResultsHeader({ research, result, displayTerm, onDeepResearch, onOpenCaderno, onOpenArtigo }: {
   research: Research;
   /** Resultado da consulta inteira (com vários conceitos, não o do conceito escolhido). */
   result: ResearchResult;
@@ -14,12 +15,15 @@ export function ResultsHeader({ research, result, displayTerm, onDeepResearch, o
   onDeepResearch?: (term: string) => void;
   /** Busca Corpus: leva à aba Caderno para montar o Word / MEGACONS sob demanda. */
   onOpenCaderno?: () => void;
+  /** Deep Research: leva à aba Artigo após a pesquisa concluir. */
+  onOpenArtigo?: () => void;
 }) {
   const r = result;
   const multi = r.multi;
   const warnings = r.warnings ?? [];
   const corpus = research.settings.researchMode === "corpus";
-  const showActions = Boolean(r.docx || (corpus && (onDeepResearch || onOpenCaderno)));
+  const canArtigo = !corpus && research.status === "done" && Boolean(onOpenArtigo);
+  const showActions = Boolean(r.docx || canArtigo || (corpus && (onDeepResearch || onOpenCaderno)));
   return (
     <div className="flex flex-wrap items-end gap-4">
       <div className="min-w-0 flex-1">
@@ -76,6 +80,17 @@ export function ResultsHeader({ research, result, displayTerm, onDeepResearch, o
               className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-soft transition hover:bg-paper hover:text-ink"
             >
               <NotebookPen size={15} /> Exportar Word / MEGACONS
+            </button>
+          )}
+          {canArtigo && (
+            <button
+              type="button"
+              onClick={onOpenArtigo}
+              style={toneVars("indigo")}
+              title={r.artigo ? "Abrir o artigo conscienciológico gerado nesta pesquisa" : "Compilar os resultados num artigo conscienciológico completo"}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-3 py-2 text-sm font-medium text-[var(--tone)] transition hover:brightness-[0.97]"
+            >
+              <FilePenLine size={15} /> {r.artigo ? "Ver artigo" : "Redigir artigo"}
             </button>
           )}
           {r.docx && (

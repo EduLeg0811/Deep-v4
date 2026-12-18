@@ -1,4 +1,4 @@
-import type { Arranjos, Bloco, BotBenchmarkStatus, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, LexicalItem, Options, Research, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
+import type { Arranjos, ArtigoEnfoque, ArtigoExtensao, ArtigoResult, Bloco, BotBenchmarkStatus, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, LexicalItem, Options, Research, ResearchResultLlm, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
 import type { CorpusIntegrity, ResearchComparison, TecCoverageItem, TecOccurrenceItem, TecStats, TecTechniqueDetail, TecTechniqueSummary, TechniqueInventory } from "./types";
 import { registerFormDisplay } from "./forms";
@@ -230,6 +230,23 @@ export const api = {
     fetch(`/api/research/${id}/blocos`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ term, blocos }),
     }).then((r) => json<{ term: string; blocos: Record<string, Bloco>; sinteses: Record<string, CardSintese>; citations?: Citation[] }>(r)),
+  gerarArtigo: (id: string, payload: {
+    model: string;
+    effort: "low" | "medium" | "high";
+    extensao: ArtigoExtensao;
+    enfoque: ArtigoEnfoque;
+    especialidade: string;
+    direcionamento: string;
+    regenerar?: boolean;
+  }) =>
+    fetch(`/api/research/${id}/artigo`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then((r) => json<{ artigo: ArtigoResult; citations: Citation[]; llm?: ResearchResultLlm }>(r)),
+  artigoDocxUrl: (id: string) => `/api/research/${id}/artigo.docx`,
+  openArtigoWord: (id: string) =>
+    fetch(`/api/research/${id}/artigo/open`, { method: "POST" }).then((r) => json<{ ok: boolean; docxStale?: boolean }>(r)),
   saveCaderno: (id: string, sections: string[], counts: Record<string, CadernoQty> = {}, megacons = false) =>
     fetch(`/api/research/${id}/caderno`, {
       method: "PUT",

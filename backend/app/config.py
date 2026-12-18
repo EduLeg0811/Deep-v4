@@ -72,12 +72,12 @@ DECISION_AUDIT = os.getenv("DEEPRESEARCH_DECISION_AUDIT") == "1"
 VECTOR_STORE_LABEL = os.getenv("DEEPRESEARCH_VECTOR_STORE_LABEL", "CONS_LIBRARY")
 VECTOR_STORE_ID = os.getenv("DEEPRESEARCH_VECTOR_STORE_ID", "vs_6a7f75cd0be48191b3f3960a518c6ff3")
 
-MODELS = ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol"]
-# Esforços que cada modelo aceita (documentação da OpenAI, 11/2026): o gpt-6.1-sol não aceita "none"
+MODELS = ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"]
+# Esforços que cada modelo aceita (documentação da OpenAI): o gpt-6.2-sol não aceita "none"
 MODEL_EFFORTS = {
     "gpt-6-luna": ["none", "low", "medium", "high"],
     "gpt-6.1-terra": ["none", "low", "medium", "high"],
-    "gpt-6.1-sol": ["low", "medium", "high"],
+    "gpt-6.2-sol": ["low", "medium", "high"],
 }
 EFFORTS = ["none", "low", "medium", "high"]
 
@@ -87,7 +87,7 @@ def effort_ok(model: str, effort: str) -> bool:
 
 
 def effort_for(model: str, effort: str) -> str:
-    """O esforço pedido, ou o mais próximo que o modelo aceita (none → low no gpt-6.1-sol)."""
+    """O esforço pedido, ou o mais próximo que o modelo aceita (none → low no gpt-6.2-sol)."""
     allowed = MODEL_EFFORTS.get(model) or EFFORTS
     return effort if effort in allowed else ("low" if effort == "none" and "low" in allowed else "medium")
 
@@ -100,7 +100,7 @@ def effort_for(model: str, effort: str) -> str:
 PRICES = {
     "gpt-6-luna": {"input": 0.10, "cached": 0.01, "cacheWrite": 0.125, "output": 0.50},
     "gpt-6.1-terra": {"input": 1.00, "cached": 0.05, "cacheWrite": 1.25, "output": 5.00},
-    "gpt-6.1-sol": {"input": 2.00, "cached": 0.10, "cacheWrite": 2.50, "output": 10.00},
+    "gpt-6.2-sol": {"input": 2.00, "cached": 0.10, "cacheWrite": 2.50, "output": 10.00},
 }
 PRICES_CHECKED = "2026-11-18"
 
@@ -110,7 +110,7 @@ DECISIONS_MODEL = "gpt-6-luna"  # o da Decisions no MainServer: a Decisions API 
 SINTESE_MODEL = "gpt-6-luna"  # a síntese de cada card a partir dos itens dos blocos (arranjos.py)
 BLOCOS_MODEL = "gpt-6.1-terra"  # a 2ª etapa da ficha: os blocos de cada trecho com a régua escrita (ficha.py)
 BLOCOS_EFFORT = "low"
-REFERENCIA_MODEL = "gpt-6.1-sol"  # o rotulador das referências de avaliação (tools/rotular_ia.py)
+REFERENCIA_MODEL = "gpt-6.2-sol"  # o rotulador das referências de avaliação (tools/rotular_ia.py)
 LONG_CONTEXT = 272_000  # tokens de entrada de uma chamada acima dos quais vale o preço de contexto longo
 TOOL_PRICES = {"webSearches": 10.00 / 1000, "fileSearches": 2.50 / 1000}  # US$ por chamada da ferramenta
 

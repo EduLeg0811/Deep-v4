@@ -23,7 +23,7 @@ const STEP_LABELS: Record<string, string> = {
   decisoes: "Decisions API", grafo: "Grafo relacional",
   responsesConciliadas: "Responses · consumo adicional", decisoesConciliadas: "Decisions · consumo adicional",
   ficha: "Ficha do trecho (blocos)", blocos: "Blocos (lotes)", sintese: "Síntese dos cards", revisao: "Revisão",
-  sobDemanda: "Blocos gerados depois",
+  sobDemanda: "Blocos gerados depois", artigo: "Artigo conscienciológico",
 };
 const stepLabel = (k: string) => STEP_LABELS[k] ?? (k.startsWith("secao:") ? MODULE_LABELS[k.slice(6)] ?? k.slice(6) : k);
 

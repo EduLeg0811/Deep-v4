@@ -165,6 +165,11 @@ export const TAB_REGISTRY: Record<Tab, TabDeclaration> = {
     intro: { title: "Bastidores da pesquisa", text: "Como a pesquisa foi feita: etapas, tempos, chamadas à IA, custos e avisos." },
     modes: ["deep", "corpus"], citationPolicy: "none", counted: false,
   },
+  artigo: {
+    id: "artigo", label: "Artigo", group: "saida", order: 3.5, tone: "indigo",
+    intro: { title: "Artigo conscienciológico", text: "Compile os resultados da pesquisa num artigo completo no estilo conscienciológico: título e especialidade, Definologia na abertura, seções temáticas e parágrafos iniciados por palavra-síntese conferida no corpus, com exportação em Word (.docx)." },
+    modes: ["deep"], citationPolicy: "bank", counted: false, ownTone: true,
+  },
   caderno: {
     id: "caderno", label: "Caderno", group: "saida", order: 4, tone: "clay",
     intro: { title: "Caderno de estudos", text: "Monte o documento Word: escolha as seções, a ordem e quantos itens de cada uma entram." },

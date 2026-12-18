@@ -78,9 +78,9 @@ describe("ajustes guardados", () => {
     for (const k of ["explain", "viewlines", "blocos16", "blocos_off", "defaults_20261205", "terra", "relacao", "bases",
       "hybrid", "cut2"]) store.set(`dr.migr.${k}`, "1");
     store.set("dr.defaults.rev", "2026-11-13");
-    store.set("dr.settings", JSON.stringify({ aiCanon: 120, reasoningModel: "gpt-6.1-sol" }));
+    store.set("dr.settings", JSON.stringify({ aiCanon: 120, reasoningModel: "gpt-6.2-sol" }));
     const s = loadSettings();
-    expect([s.aiCanon, s.reasoningModel]).toEqual([120, "gpt-6.1-sol"]);
+    expect([s.aiCanon, s.reasoningModel]).toEqual([120, "gpt-6.2-sol"]);
     expect(store.get("dr.settings.v")).toBe("1");
     expect([...store.keys()].filter((k) => k.startsWith("dr.migr.") || k === "dr.defaults.rev")).toEqual([]);
   });
@@ -132,7 +132,7 @@ describe("ajustes guardados", () => {
   it("ajustes retirados do menu voltam ao padrão", () => {
     loadSettings();
     store.set("dr.settings", JSON.stringify({ glossaryVersion: "legacy", defFirst: true, citations: false, lexicalMinChars: 200,
-      lexiconLayers: ["nucleo"], porteiraMatchModel: "gpt-6.1-sol", lexicalPerSource: 25 }));
+      lexiconLayers: ["nucleo"], porteiraMatchModel: "gpt-6.2-sol", lexicalPerSource: 25 }));
     const s = loadSettings() as unknown as Record<string, unknown>;
     for (const k of ["glossaryVersion", "defFirst", "citations", "lexicalMinChars", "lexiconLayers"]) expect(k in s).toBe(false);
     expect("porteiraMatchModel" in s).toBe(false); // 1.6.006: os pares por papel viraram três níveis
@@ -154,24 +154,24 @@ describe("ajustes guardados", () => {
 
 describe("modelos e esforços", () => {
   const opts: Options = {
-    defaults: { effort: "low", dossieEffort: "medium" }, models: ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol"],
+    defaults: { effort: "low", dossieEffort: "medium" }, models: ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"],
     efforts: ["none", "low", "medium", "high"], sources: [],
     modelEfforts: { "gpt-6-luna": ["none", "low", "medium", "high"], "gpt-6.1-terra": ["none", "low", "medium", "high"],
-      "gpt-6.1-sol": ["low", "medium", "high"] },
+      "gpt-6.2-sol": ["low", "medium", "high"] },
   };
 
   it("a Desambiguação passa ao terra uma vez, sobre o valor salvo", () => {
-    store.set("dr.settings", JSON.stringify({ reasoningModel: "gpt-6.1-sol", dossieEffort: "high", lexicalPerSource: 25 }));
+    store.set("dr.settings", JSON.stringify({ reasoningModel: "gpt-6.2-sol", dossieEffort: "high", lexicalPerSource: 25 }));
     const s = loadSettings();
     expect([s.reasoningModel, s.dossieEffort, s.lexicalPerSource]).toEqual(["gpt-6.1-terra", "medium", 25]);
-    store.set("dr.settings", JSON.stringify({ reasoningModel: "gpt-6.1-sol" }));
-    expect(loadSettings().reasoningModel).toBe("gpt-6.1-sol"); // depois disso, a escolha do usuário vale
+    store.set("dr.settings", JSON.stringify({ reasoningModel: "gpt-6.2-sol" }));
+    expect(loadSettings().reasoningModel).toBe("gpt-6.2-sol"); // depois disso, a escolha do usuário vale
     store.set("dr.settings", JSON.stringify({ model: "gpt-6-luna", reasoningModel: "" }));
     expect(loadSettings().reasoningModel).toBe("gpt-6-luna"); // «o mesmo» salvo: gravado como o modelo das seções
   });
 
   it("o sol não aceita none: o esforço volta ao padrão ou a medium", () => {
-    const s = fitToOptions({ ...DEFAULT_SETTINGS, model: "gpt-6.1-sol", effort: "none", interModel: "gpt-6.1-sol", interEffort: "none" }, opts);
+    const s = fitToOptions({ ...DEFAULT_SETTINGS, model: "gpt-6.2-sol", effort: "none", interModel: "gpt-6.2-sol", interEffort: "none" }, opts);
     expect([s.effort, s.interEffort]).toEqual(["low", "medium"]);
   });
 

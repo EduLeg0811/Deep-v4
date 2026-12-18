@@ -65,7 +65,7 @@ STEP_LABELS = {
     "tabelas": "Tabelas comparativas", "semantica": "Busca semântica (expansão)", "outros": "Outras chamadas",
     "decisoes": "Decisions API (notas e conferências)", "grafo": "Grafo relacional",
     "ficha": "Ficha do trecho (blocos)", "blocos": "Blocos (lotes)", "sintese": "Síntese dos cards", "revisao": "Revisão",
-    "sobDemanda": "Blocos gerados depois",
+    "sobDemanda": "Blocos gerados depois", "artigo": "Artigo conscienciológico",
 }
 EFFORT_PT = {"none": "nenhum", "low": "baixo", "medium": "médio", "high": "alto"}
 SEARCH_PT = {"lexical": "léxica", "semantic": "semântica", "hybrid": "híbrida (léxica e semântica)"}

@@ -1302,6 +1302,8 @@ export interface ResearchResult {
   canon?: CanonBase;
   /** Taxonomia emergente da Base Canônica: grupos por afinidade semântica + Aportes Singulares. */
   taxonomia?: TaxonomiaResult;
+  /** Artigo conscienciológico redigido e conferido sob demanda após a conclusão da pesquisa. */
+  artigo?: ArtigoResult;
   /** 1.5.003: o Sentido que a pesquisa usou e quem o lê (card da Visão geral). */
   sense?: SenseInfo;
   /** Trechos citados [T#] em blocos, seções, relação e tabelas. */
@@ -1502,4 +1504,89 @@ export interface TaxonomiaResult {
   ms?: number;
   /** As conferências do card (cards.alerts). */
   alerts?: string[];
+}
+
+export type ArtigoExtensao = "conciso" | "padrao" | "aprofundado";
+
+export type ArtigoEnfoque = "teatico" | "teorico" | "paratecnologico" | "assistencial";
+
+export type ArtigoConferenciaEstado = "conferido" | "parcial" | "indisponivel";
+
+/** Parágrafo de abertura do artigo no padrão da Definologia conscienciológica. */
+export interface ArtigoDefinologia {
+  texto: string;
+  citacoes: string[];
+}
+
+/** Parágrafo do artigo iniciado por epígrafe-síntese conscienciológica. */
+export interface ArtigoParagrafo {
+  epigrafe: string;
+  texto: string;
+  citacoes: string[];
+}
+
+/** Seção temática numerada do artigo conscienciológico. */
+export interface ArtigoSecao {
+  subtitulo: string;
+  paragrafos: ArtigoParagrafo[];
+}
+
+/** Metadados bibliográficos determinísticos `(obra, capítulo, seção, página)` de um `[T#]` citado. */
+export interface ArtigoCitacaoBibliografia {
+  id: string;
+  obra: string;
+  capitulo: string;
+  secao: string;
+  pagina: string;
+  rotulo: string;
+}
+
+/** Nota discreta de apoio parcial, incerto ou conferência indisponível numa frase preservada. */
+export interface ArtigoAvisoConferencia {
+  secao: string;
+  epigrafe: string;
+  trecho: string;
+  status: "parcial" | "incerto" | "indisponivel";
+  citacoes: string[];
+}
+
+/** Parâmetros editoriais e de modelo usados na redação do artigo. */
+export interface ArtigoParams {
+  model: string;
+  effort: string;
+  extensao: ArtigoExtensao;
+  enfoque: ArtigoEnfoque;
+  especialidade: string;
+  direcionamento: string;
+}
+
+/** Contagens, tempo e custo da geração do artigo. */
+export interface ArtigoStats {
+  secoes: number;
+  paragrafos: number;
+  palavras: number;
+  trechosCitados: number;
+  obrasCitadas: number;
+  frasesCortadas: number;
+  ms: number;
+  custoUsd: number;
+  geradoEm: string;
+}
+
+/** Artigo conscienciológico completo compilado e conferido a partir da pesquisa. */
+export interface ArtigoResult {
+  titulo: string;
+  especialidade: string;
+  binomio: boolean;
+  definologia: ArtigoDefinologia;
+  secoes: ArtigoSecao[];
+  markdown: string;
+  citacoes: string[];
+  citacoesBibliografia: Record<string, ArtigoCitacaoBibliografia>;
+  referencias: string[];
+  estadoConferencia: ArtigoConferenciaEstado;
+  avisosConferencia: ArtigoAvisoConferencia[];
+  especialidadesDisponiveis: string[];
+  params: ArtigoParams;
+  stats: ArtigoStats;
 }

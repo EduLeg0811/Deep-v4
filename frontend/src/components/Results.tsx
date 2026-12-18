@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CitationsProvider } from "../lib/citations";
 import { registerFormDisplay } from "../lib/forms";
 import { NO_SOURCES } from "../lib/config";
-import { BookA, Cog, Compass, Eye, Feather, FolderTree, NotebookPen, RotateCcw, SearchCode, SlidersHorizontal, PieChart, Brain, GitMerge, Hammer, Languages, Layers, LayoutGrid, Lightbulb, Library, Map as MapIcon, Network, Orbit, Scale, Search, Share2, Split, Telescope, UserRound } from "lucide-react";
+import { BookA, Cog, Compass, Eye, Feather, FilePenLine, FolderTree, NotebookPen, RotateCcw, SearchCode, SlidersHorizontal, PieChart, Brain, GitMerge, Hammer, Languages, Layers, LayoutGrid, Lightbulb, Library, Map as MapIcon, Network, Orbit, Scale, Search, Share2, Split, Telescope, UserRound } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { fold } from "../lib/text";
 import { MODULE_TONES, toneVars } from "../lib/tones";
@@ -64,6 +64,7 @@ const FamilyView = lazy(() => import("./FamilyView").then((m) => ({ default: m.F
 const CanonView = lazy(() => import("./CanonView").then((m) => ({ default: m.CanonView })));
 const ReportView = lazy(() => import("./ReportView").then((m) => ({ default: m.ReportView })));
 const CadernoView = lazy(() => import("./CadernoView").then((m) => ({ default: m.CadernoView })));
+const ArtigoView = lazy(() => import("./ArtigoView").then((m) => ({ default: m.ArtigoView })));
 const TecView = lazy(() => import("./results/TecView").then((m) => ({ default: m.TecView })));
 const EMPTY_RESULT: ResearchResult = { modules: {} };
 const EMPTY_EXTRA_LEX: Record<string, LexicalItem[]> = {};
@@ -319,6 +320,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     { id: "taxonomia", label: "Taxonomia", icon: <FolderTree size={14} />, tone: "teal", count: taxonomiaCount(rAll.taxonomia) },
     { id: "relatorio", label: "Relatório", icon: <PieChart size={14} />, tone: "teal" },
     { id: "tec", label: "TEC", icon: <Layers size={14} />, tone: "lav" },
+    { id: "artigo", label: "Artigo", icon: <FilePenLine size={14} />, tone: "indigo" },
     { id: "caderno", label: "Caderno", icon: <NotebookPen size={14} />, tone: "clay" },
   ];
   // 1.5.004: a aba sem material (desligada nos Ajustes ou vazia) fica esmaecida na barra, com o motivo; continua
@@ -605,6 +607,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
         displayTerm={displayTerm}
         onDeepResearch={corpus ? onDeepResearch : undefined}
         onOpenCaderno={corpus ? () => setTab("caderno") : undefined}
+        onOpenArtigo={!corpus ? () => setTab("artigo") : undefined}
       />
 
       {corpus && onRefineCorpus && (
@@ -1127,6 +1130,21 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                               onSaved={onSaved}
                             />
                           </Suspense>
+                        )}
+                        {tab === "artigo" && !corpus && (
+                          research.status === "done" ? (
+                            <Suspense fallback={<Skeleton lines={6} />}>
+                              <ArtigoView
+                                key={research.id}
+                                research={research}
+                                typo={typo}
+                                onSaved={onSaved}
+                                onResearch={onResearch}
+                              />
+                            </Suspense>
+                          ) : (
+                            <p className="text-sm text-muted">O artigo pode ser compilado e redigido quando a pesquisa terminar.</p>
+                          )
                         )}
                         {tab === "caderno" && (
                           research.status === "done" ? (

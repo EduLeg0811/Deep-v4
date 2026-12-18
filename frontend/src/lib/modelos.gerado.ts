@@ -1,7 +1,7 @@
 // Gerado por backend/tools/exportar_registro.py a partir de backend/app/config.py: não edite à mão.
 
 /** Os modelos que os Ajustes oferecem (config.MODELS). */
-export const MODELOS = ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol"] as const;
+export const MODELOS = ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"] as const;
 
 /** O modelo padrão do nível «rapido» (config.DEFAULTS["model"]). */
 export const MODELO_RAPIDO = "gpt-6-luna";

@@ -25,6 +25,7 @@ _PROMPT_FAMILIES = {
     "grafo": ("associations", "bridge", "clusters", "graph", "graph_ai", "neology"),
     "inventario": ("inventario",),
     "taxonomia": ("taxonomia",),
+    "artigo": ("artigo",),
 }
 
 

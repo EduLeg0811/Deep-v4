@@ -1355,6 +1355,8 @@ class ResearchResult(TypedDict):
     canon: NotRequired[CanonBase]
     #: Taxonomia emergente da Base Canônica: grupos por afinidade semântica + Aportes Singulares.
     taxonomia: NotRequired[TaxonomiaResult]
+    #: Artigo conscienciológico redigido e conferido sob demanda após a conclusão da pesquisa.
+    artigo: NotRequired[ArtigoResult]
     #: 1.5.003: o Sentido que a pesquisa usou e quem o lê (card da Visão geral).
     sense: NotRequired[SenseInfo]
     #: Trechos citados [T#] em blocos, seções, relação e tabelas.
@@ -1555,6 +1557,92 @@ class TaxonomiaResult(TypedDict):
     ms: NotRequired[float]
     #: As conferências do card (cards.alerts).
     alerts: NotRequired[list[str]]
+
+
+ArtigoExtensao = Literal["conciso", "padrao", "aprofundado"]
+
+ArtigoEnfoque = Literal["teatico", "teorico", "paratecnologico", "assistencial"]
+
+ArtigoConferenciaEstado = Literal["conferido", "parcial", "indisponivel"]
+
+
+class ArtigoDefinologia(TypedDict):
+    """Parágrafo de abertura do artigo no padrão da Definologia conscienciológica."""
+    texto: str
+    citacoes: list[str]
+
+
+class ArtigoParagrafo(TypedDict):
+    """Parágrafo do artigo iniciado por epígrafe-síntese conscienciológica."""
+    epigrafe: str
+    texto: str
+    citacoes: list[str]
+
+
+class ArtigoSecao(TypedDict):
+    """Seção temática numerada do artigo conscienciológico."""
+    subtitulo: str
+    paragrafos: list[ArtigoParagrafo]
+
+
+class ArtigoCitacaoBibliografia(TypedDict):
+    """Metadados bibliográficos determinísticos `(obra, capítulo, seção, página)` de um `[T#]` citado."""
+    id: str
+    obra: str
+    capitulo: str
+    secao: str
+    pagina: str
+    rotulo: str
+
+
+class ArtigoAvisoConferencia(TypedDict):
+    """Nota discreta de apoio parcial, incerto ou conferência indisponível numa frase preservada."""
+    secao: str
+    epigrafe: str
+    trecho: str
+    status: Literal["parcial", "incerto", "indisponivel"]
+    citacoes: list[str]
+
+
+class ArtigoParams(TypedDict):
+    """Parâmetros editoriais e de modelo usados na redação do artigo."""
+    model: str
+    effort: str
+    extensao: ArtigoExtensao
+    enfoque: ArtigoEnfoque
+    especialidade: str
+    direcionamento: str
+
+
+class ArtigoStats(TypedDict):
+    """Contagens, tempo e custo da geração do artigo."""
+    secoes: float
+    paragrafos: float
+    palavras: float
+    trechosCitados: float
+    obrasCitadas: float
+    frasesCortadas: float
+    ms: float
+    custoUsd: float
+    geradoEm: str
+
+
+class ArtigoResult(TypedDict):
+    """Artigo conscienciológico completo compilado e conferido a partir da pesquisa."""
+    titulo: str
+    especialidade: str
+    binomio: bool
+    definologia: ArtigoDefinologia
+    secoes: list[ArtigoSecao]
+    markdown: str
+    citacoes: list[str]
+    citacoesBibliografia: dict[str, ArtigoCitacaoBibliografia]
+    referencias: list[str]
+    estadoConferencia: ArtigoConferenciaEstado
+    avisosConferencia: list[ArtigoAvisoConferencia]
+    especialidadesDisponiveis: list[str]
+    params: ArtigoParams
+    stats: ArtigoStats
 
 
 # ---- o arquivo da tela
