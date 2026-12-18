@@ -45,7 +45,7 @@ export const OLD_TAB_IDS: Record<string, string> = {
   thesaurus: "formas", familia: "formas", // 1.6.006: uma aba só
 };
 
-export const DEFAULT_TABS: ChoiceTab[] = ["mapa", "caderno"];
+export const DEFAULT_TABS: ChoiceTab[] = ["mapa", "caderno", "taxonomia", "neo", "verbetes", "pensatas"];
 export const ALL_TABS: ChoiceTab[] = CHOICE_TABS.map((t) => t.id);
 
 /** As abas marcadas de uma pesquisa (sem `tabs`, todas), na ordem do app. */

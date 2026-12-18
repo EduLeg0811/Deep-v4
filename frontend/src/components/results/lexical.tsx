@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { BarChart3, ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { CorpusText } from "../../lib/text";
 import { sourceTone, toneVars } from "../../lib/tones";
 import type { LexicalItem, LexicalSource, ResearchResult } from "../../lib/types";
@@ -9,6 +10,7 @@ import { useReveal } from "../ShowMore";
 import { ResultsLayout } from "../ViewMode";
 import { metaParts, Skeleton } from "./shared";
 import { PanoramaMatrix, type PanoColumn } from "./PanoramaMatrix";
+import { ContinuityBadge, UnitContextLines } from "./unit";
 
 export function Panorama({ sources, zero = [], onPick, title = "Panorama por obra", unit = "parágrafos", footer, icon }: {
   /** `field`: parágrafos das outras formas do campo semântico na obra (somadas as formas), em barra esmaecida. */
@@ -27,31 +29,46 @@ export function Panorama({ sources, zero = [], onPick, title = "Panorama por obr
   const total = sources.reduce((a, s) => a + s.total, 0);
   const fieldTotal = sources.reduce((a, s) => a + (s.field ?? 0), 0);
   const mode = useViewMode();
+  const [showZero, setShowZero] = useState(false);
   const n = sources.length + zero.length;
+  const zeroToggle = zero.length > 0 && (
+    <button
+      type="button"
+      onClick={() => setShowZero((v) => !v)}
+      aria-expanded={showZero}
+      className="mt-2 inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[12px] text-muted transition hover:bg-paper hover:text-ink-soft"
+    >
+      <ChevronDown size={13} className={cx("transition-transform", showZero && "rotate-180")} />
+      <span>{zero.length} {zero.length === 1 ? "obra sem resultados" : "obras sem resultados"}</span>
+    </button>
+  );
   return (
     <ToneCard tone="sky" title={title} icon={icon ?? <BarChart3 size={14} />} audit="panorama"
       aside={<span className="text-xs text-muted">{total} {unit} · {zero.length ? `${sources.length} de ${n} obras selecionadas` : `${n} obras`}</span>}>
       {mode === "text" ? (
-        <ul className="font-serif text-[1.02rem] leading-[var(--prose-lh,1.7)] text-ink-soft">
-          {sources.map((s) => (
-            <li key={s.indexId} className="flex items-baseline gap-2">
-              <button onClick={() => onPick?.(s.indexId)} className="text-left hover:text-clay">{s.label}</button>
-              <span className="min-w-6 flex-1 border-b border-dotted border-line" />
-              <span className="tabular-nums">
-                <b>{s.total}</b>
-                <span className="ml-1.5 font-sans text-[11.5px] text-muted">{Math.round((s.total / Math.max(1, total)) * 100)}%</span>
-                {!!s.field && <span className="ml-1.5 font-sans text-[11.5px] text-muted">· {s.field} na léxica expandida</span>}
-              </span>
-            </li>
-          ))}
-          {zero.map((z) => (
-            <li key={z.indexId} className="flex items-baseline gap-2 text-muted">
-              <span>{z.label}</span>
-              <span className="min-w-6 flex-1 border-b border-dotted border-line" />
-              <span className="tabular-nums">0</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="font-serif text-[1.02rem] leading-[var(--prose-lh,1.7)] text-ink-soft">
+            {sources.map((s) => (
+              <li key={s.indexId} className="flex items-baseline gap-2">
+                <button onClick={() => onPick?.(s.indexId)} className="text-left hover:text-clay">{s.label}</button>
+                <span className="min-w-6 flex-1 border-b border-dotted border-line" />
+                <span className="tabular-nums">
+                  <b>{s.total}</b>
+                  <span className="ml-1.5 font-sans text-[11.5px] text-muted">{Math.round((s.total / Math.max(1, total)) * 100)}%</span>
+                  {!!s.field && <span className="ml-1.5 font-sans text-[11.5px] text-muted">· {s.field} na léxica expandida</span>}
+                </span>
+              </li>
+            ))}
+            {showZero && zero.map((z) => (
+              <li key={z.indexId} className="flex items-baseline gap-2 text-muted">
+                <span>{z.label}</span>
+                <span className="min-w-6 flex-1 border-b border-dotted border-line" />
+                <span className="tabular-nums">0</span>
+              </li>
+            ))}
+          </ul>
+          {zeroToggle}
+        </>
       ) : (
       <div className="space-y-1.5">
         {sources.map((s, i) => (
@@ -90,7 +107,8 @@ export function Panorama({ sources, zero = [], onPick, title = "Panorama por obr
             </span>
           </button>
         ))}
-        {zero.map((z) => (
+        {zeroToggle}
+        {showZero && zero.map((z) => (
           <div key={z.indexId} title={`Nenhum ${unit === "parágrafos" ? "parágrafo com o termo" : "trecho"} nesta obra`}
             className="grid w-full grid-cols-[minmax(0,15rem)_1fr_3.5rem] items-center gap-3 px-1.5 py-1">
             <span className="truncate text-[13px] text-muted">{z.label}</span>
@@ -212,6 +230,32 @@ export function SourceBlock({ src, index, re, open, onToggle, anchor, active, on
                       </h4>
                     )}
                     <div className={cx(mode === "lines" && "border-l-2 border-[var(--tone-bd)] pl-4")}>
+                      {(() => {
+                        const hasLead = Boolean(it.leadText?.trim() && it.leadRow !== it.row);
+                        const hasQ = Boolean(it.question?.trim());
+                        return (
+                          <>
+                            {(hasLead || hasQ) && (
+                              <UnitContextLines
+                                context={{
+                                  ...(hasLead ? { intro: { row: it.leadRow, text: it.leadText! } } : {}),
+                                  ...(hasQ ? { question: { text: it.question! } } : {}),
+                                }}
+                                re={re}
+                              />
+                            )}
+                            <ContinuityBadge
+                              row={it.row}
+                              contextRows={it.contextRows}
+                              leadRow={it.leadRow}
+                              hasLeadText={hasLead}
+                              continuity={it.continuity}
+                              dependency={it.dependency}
+                              className="mb-1"
+                            />
+                          </>
+                        );
+                      })()}
                       <CorpusText text={it.text} re={re} leadClass={isLO ? "text-[var(--tone)]" : undefined} />
                       <MetaLine
                         parts={[
@@ -219,7 +263,7 @@ export function SourceBlock({ src, index, re, open, onToggle, anchor, active, on
                           isLO ? it.title : null,
                           ...metaParts(it.meta, ["argumento"]),
                           it.trimmed ? "recortado em torno do termo" : null,
-                          `relevância ${it.score.toFixed(2)}`,
+                          it.score > 0 && it.score.toFixed(2) !== "0.00" ? `relevância ${it.score.toFixed(2)}` : null,
                         ]}
                       />
                     </div>

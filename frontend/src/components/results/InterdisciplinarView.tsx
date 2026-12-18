@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { MODULE_TONES } from "../../lib/tones";
 import type { InterAreaBlock } from "../../lib/types";
-import { cx, Markdown, ToneCard } from "../ui";
+import { Markdown, ToneCard } from "../ui";
 
 const DOMAIN_ICON: Record<string, LucideIcon> = {
   conscienciologia: Orbit,
@@ -78,10 +78,8 @@ export function visibleInterAreas(areas?: InterAreaBlock[]): InterAreaBlock[] {
 /** Síntese dentro do card «Relações Interdisciplinares»: lista objetiva das áreas analisadas, clicável para rolar até o card próprio de cada uma. */
 export function InterdisciplinarSummary({
   areas,
-  onResearch,
 }: {
   areas: InterAreaBlock[];
-  onResearch?: (term: string) => void;
 }) {
   const list = visibleInterAreas(areas);
   if (!list.length) return null;
@@ -122,17 +120,9 @@ export function InterdisciplinarSummary({
                       {it.area}
                     </button>
                     {it.equivalente && (
-                      <button
-                        type="button"
-                        onClick={() => onResearch?.(it.equivalente!)}
-                        title={onResearch ? `Pesquisar «${it.equivalente}»` : undefined}
-                        className={cx(
-                          "rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--tone)]",
-                          onResearch && "hover:underline decoration-dotted underline-offset-2",
-                        )}
-                      >
+                      <span className="rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--tone)]">
                         {it.equivalente}
-                      </button>
+                      </span>
                     )}
                     {axis && (
                       <span className="text-[11px] text-muted">· {axis}</span>
@@ -154,10 +144,8 @@ export function InterdisciplinarSummary({
 /** Corpo detalhado de uma área específica dentro do seu card próprio. */
 function InterdisciplinarAreaBody({
   it,
-  onResearch,
 }: {
   it: InterAreaBlock;
-  onResearch?: (term: string) => void;
 }) {
   return (
     <div className="space-y-3.5">
@@ -166,7 +154,7 @@ function InterdisciplinarAreaBody({
           <h5 className="mb-1 text-[11.5px] font-semibold tracking-wide text-[var(--tone)] uppercase">
             Conceitos análogos na área
           </h5>
-          <Markdown onResearch={onResearch}>{it.conceitos_analogos}</Markdown>
+          <Markdown>{it.conceitos_analogos}</Markdown>
         </div>
       )}
 
@@ -177,7 +165,7 @@ function InterdisciplinarAreaBody({
               <h5 className="mb-1 text-[11.5px] font-semibold tracking-wide text-[var(--tone-sage-fg)] uppercase">
                 Aproximações com a Conscienciologia
               </h5>
-              <Markdown onResearch={onResearch}>{it.aproximacoes}</Markdown>
+              <Markdown>{it.aproximacoes}</Markdown>
             </div>
           )}
           {it.distincoes && (
@@ -185,7 +173,7 @@ function InterdisciplinarAreaBody({
               <h5 className="mb-1 text-[11.5px] font-semibold tracking-wide text-[var(--tone-amber-fg)] uppercase">
                 Distinções paradigmáticas
               </h5>
-              <Markdown onResearch={onResearch}>{it.distincoes}</Markdown>
+              <Markdown>{it.distincoes}</Markdown>
             </div>
           )}
         </div>
@@ -260,7 +248,7 @@ function InterdisciplinarAreaBody({
           <h5 className="mb-1 text-[11.5px] font-semibold tracking-wide text-muted uppercase">
             Pontes de pesquisa
           </h5>
-          <Markdown onResearch={onResearch}>{it.pontes}</Markdown>
+          <Markdown>{it.pontes}</Markdown>
         </div>
       )}
     </div>
@@ -276,10 +264,8 @@ function SourceLink({ url }: { url?: string }) {
 /** Um card próprio para cada área interdisciplinar analisada. */
 export function InterdisciplinarAreaCards({
   areas,
-  onResearch,
 }: {
   areas: InterAreaBlock[];
-  onResearch?: (term: string) => void;
 }) {
   const list = visibleInterAreas(areas);
   if (!list.length) return null;
@@ -306,26 +292,15 @@ export function InterdisciplinarAreaCards({
               aside={
                 <span className="flex flex-wrap items-center justify-end gap-1.5">
                   {it.equivalente && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onResearch?.(it.equivalente!);
-                      }}
-                      title={onResearch ? `Pesquisar «${it.equivalente}»` : undefined}
-                      className={cx(
-                        "rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--tone)]",
-                        onResearch && "hover:underline decoration-dotted underline-offset-2",
-                      )}
-                    >
+                    <span className="rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--tone)]">
                       Equivalente: {it.equivalente}
-                    </button>
+                    </span>
                   )}
                   {axis && <span className="text-[11px] text-muted">{axis}</span>}
                 </span>
               }
             >
-              <InterdisciplinarAreaBody it={it} onResearch={onResearch} />
+              <InterdisciplinarAreaBody it={it} />
             </ToneCard>
           </motion.div>
         );

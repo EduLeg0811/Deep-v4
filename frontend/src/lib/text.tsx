@@ -119,10 +119,8 @@ export function stripCitations(text: string): string {
     .replace(/[ \t]{2,}/g, " ");
 }
 
-const _SKIP_RESEARCH = /^(defini[cç][aã]o|s[ií]ntese\s+te[aá]tica|parte\s+de|inclui|hiper[oô]nimo|hip[oô]nimo|causa|efeito|pr[eé]-requisito|condi[cç][aã]o|ve[ií]culo\/instrumento|derivado\s+conceitual|aplica[cç][aã]o)\.?$/i;
-
-export function InlineCorpus({ text: raw, re, leadClass, onResearch }: {
-  text: string; re?: RegExp | null; leadClass?: string; onResearch?: (term: string) => void;
+export function InlineCorpus({ text: raw, re, leadClass }: {
+  text: string; re?: RegExp | null; leadClass?: string;
 }) {
   const text = stripCitations(raw);
   const nodes: ReactNode[] = [];
@@ -140,27 +138,7 @@ export function InlineCorpus({ text: raw, re, leadClass, onResearch }: {
     if (italic) node = <em>{node}</em>;
     if (bold) {
       const isLead = leadClass && !leadDone;
-      const clean = chunk.trim().replace(/[.:;]+$/, "");
-      const words = clean.split(/\s+/).filter(Boolean);
-      const canResearch = Boolean(
-        onResearch && !isLead && !CITE_TEST.test(chunk) && !chunk.trim().endsWith(":")
-        && clean.length >= 3 && clean.length <= 45 && words.length >= 1 && words.length <= 4
-        && !_SKIP_RESEARCH.test(clean),
-      );
-      if (canResearch && onResearch) {
-        node = (
-          <button
-            type="button"
-            onClick={() => onResearch(clean)}
-            className="font-semibold text-ink underline decoration-dotted decoration-[var(--tone-bd)] underline-offset-2 transition-colors hover:text-[var(--tone)]"
-            title={`Pesquisar «${clean}»`}
-          >
-            {node}
-          </button>
-        );
-      } else {
-        node = <strong className={isLead ? leadClass : undefined}>{node}</strong>;
-      }
+      node = <strong className={isLead ? leadClass : undefined}>{node}</strong>;
     } else if (chunk.trim()) {
       leadDone = true;
     }

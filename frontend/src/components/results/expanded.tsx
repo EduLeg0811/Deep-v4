@@ -66,6 +66,7 @@ export function ExpandedLexical({ r, rAll, term, corpus = false, labels, active,
   const by = r.lexical?.field?.bySource ?? {};
   const label = (id: string) => labels.find((l) => l.indexId === id)?.label ?? id.toUpperCase();
   const pano = Object.entries(by).map(([indexId, total]) => ({ indexId, label: label(indexId), total })).sort((a, b) => b.total - a.total);
+  const panoZero = labels.filter((l) => !pano.some((p) => p.indexId === l.indexId));
   const semN = byForm.get(SEM) ?? 0;
   const chip = (key: string | null, text: string, sub: string) => (
     <button key={key ?? "all"} type="button" onClick={() => setPick(key)}
@@ -86,7 +87,7 @@ export function ExpandedLexical({ r, rAll, term, corpus = false, labels, active,
       </p>
       {pano.length > 0 && (
         <ResultsLayout>
-          <Panorama sources={pano} title="Panorama por obra · léxica expandida"
+          <Panorama sources={pano} zero={panoZero} title="Panorama por obra · léxica expandida"
             footer={<p className="mt-3 border-t border-line pt-2 text-[11.5px] text-muted">Parágrafos das outras formas em cada obra, somadas as formas (um parágrafo com duas conta duas vezes).</p>} />
         </ResultsLayout>
       )}

@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, RotateCcw, SlidersHorizontal, Tags } from "lucide-react";
+import { Check, ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, Pin, RotateCcw, SlidersHorizontal, Tags } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../lib/api";
 import { sourceNickname, useFullSourceNames } from "../../lib/apelidos";
@@ -27,6 +27,10 @@ export function BotSettingsPanel({
   options,
   botSettings,
   setBotSettings,
+  defaults,
+  hasPinnedDefaults = false,
+  onPinDefaults,
+  onResetFactoryDefaults,
   advanced,
 }: {
   options: Options | null;
@@ -34,6 +38,10 @@ export function BotSettingsPanel({
   setSettings: (s: Settings) => void;
   botSettings: BotSettings;
   setBotSettings: (b: BotSettings) => void;
+  defaults?: BotSettings;
+  hasPinnedDefaults?: boolean;
+  onPinDefaults?: (b: BotSettings) => void;
+  onResetFactoryDefaults?: () => void;
   advanced: boolean;
 }) {
   const models = options?.models?.length ? options.models : [botSettings.model];
@@ -42,6 +50,7 @@ export function BotSettingsPanel({
   const [labOpen, setLabOpen] = useState(false);
   const [weightsOpen, setWeightsOpen] = useState(false);
   const [logCount, setLogCount] = useState<number | null>(null);
+  const [pinMsg, setPinMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -82,15 +91,16 @@ export function BotSettingsPanel({
     patchBot({ sources: ids.length ? ids : [NO_SOURCES] });
   };
   const restoreBot = () => {
-    const preferred = models.includes(MODELO_RACIOCINIO) ? MODELO_RACIOCINIO : (models[0] || DEFAULT_BOT_SETTINGS.model);
+    const base = defaults ?? DEFAULT_BOT_SETTINGS;
+    const preferred = models.includes(base.model) ? base.model : (models.includes(MODELO_RACIOCINIO) ? MODELO_RACIOCINIO : (models[0] || DEFAULT_BOT_SETTINGS.model));
     const effs = effortsFor(preferred);
-    const safeEffort = effs.includes("medium") ? "medium" : (effs.includes("low") ? "low" : effs[0]);
+    const safeEffort = effs.includes(base.effort) ? base.effort : (effs.includes("medium") ? "medium" : (effs.includes("low") ? "low" : effs[0]));
     setBotSettings({
-      ...DEFAULT_BOT_SETTINGS,
+      ...base,
       model: preferred,
       effort: safeEffort,
-      compareModel: preferred,
-      compareEffort: safeEffort,
+      compareModel: models.includes(base.compareModel ?? preferred) ? (base.compareModel ?? preferred) : preferred,
+      compareEffort: effs.includes(base.compareEffort ?? safeEffort) ? (base.compareEffort ?? safeEffort) : safeEffort,
     });
   };
 
@@ -133,17 +143,49 @@ export function BotSettingsPanel({
   return (
     <div className="space-y-2.5 px-3 pb-4 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-1 [&_:focus-visible]:outline-clay">
       <div className="sticky top-0 z-10 -mx-3 flex items-center justify-between gap-2 border-b border-line/70 bg-sidebar/95 px-3 py-1.5 backdrop-blur-xs">
-        <span className="text-[11px] font-semibold tracking-wide text-clay uppercase">Ajustes · BOT Grounded</span>
+        <span className="text-[11px] font-semibold tracking-wide text-clay uppercase">
+          Ajustes · BOT Grounded{pinMsg ? ` · ${pinMsg}` : ""}
+        </span>
+        <div className="flex items-center gap-0.5">
+          {onPinDefaults && (
+            <button
+              type="button"
+              onClick={() => {
+                onPinDefaults({ ...botSettings });
+                setPinMsg("fixado");
+                window.setTimeout(() => setPinMsg(null), 1500);
+              }}
+              title="Fixar ajustes atuais do BOT como default (salvo no servidor)"
+              aria-label="Fixar atuais como default"
+              className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
+            >
+              <Pin size={13} className={hasPinnedDefaults ? "text-clay" : undefined} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={restoreBot}
+            title="Restaurar padrões do BOT Grounded"
+            aria-label="Restaurar padrões do BOT"
+            className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
+          >
+            <RotateCcw size={13} />
+          </button>
+        </div>
+      </div>
+      {hasPinnedDefaults && onResetFactoryDefaults && (
         <button
           type="button"
-          onClick={restoreBot}
-          title="Restaurar padrões do BOT Grounded"
-          aria-label="Restaurar padrões do BOT"
-          className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
+          onClick={() => {
+            onResetFactoryDefaults();
+            setPinMsg("fábrica");
+            window.setTimeout(() => setPinMsg(null), 1500);
+          }}
+          className="w-full px-1 text-left text-[11px] text-muted/80 hover:text-ink"
         >
-          <RotateCcw size={13} />
+          Desafixar default (voltar ao padrão de fábrica)
         </button>
-      </div>
+      )}
 
       {/* 1. Fontes próprias do BOT (independentes da Busca Corpus e Deep Research) */}
       <Card tone="fontes" icon={<Library size={11} />} title={`Fontes do BOT · ${visibleSelected}/${visibleSources.length || "–"}`}>

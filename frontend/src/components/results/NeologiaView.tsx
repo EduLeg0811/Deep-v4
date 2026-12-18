@@ -195,7 +195,7 @@ function Chronology({ rows, unit }: { rows: NeoChronoRow[]; unit: readonly [stri
   );
 }
 
-function EtymologyCard({ neo, waiting, onResearch }: { neo?: Neologia; waiting: boolean; onResearch?: (term: string) => void }) {
+function EtymologyCard({ neo, waiting }: { neo?: Neologia; waiting: boolean }) {
   const et = neo?.etymology;
   const { etym } = splitEtymology(et?.content);
   return (
@@ -205,25 +205,14 @@ function EtymologyCard({ neo, waiting, onResearch }: { neo?: Neologia; waiting: 
           {neo.neossinonimo && (
             <div className="flex items-center gap-2 rounded-xl border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-3.5 py-2 text-[13px] text-ink">
               <span className="font-medium text-muted">Neossinônimo técnico no corpus:</span>
-              {onResearch ? (
-                <button
-                  type="button"
-                  onClick={() => onResearch(neo.neossinonimo!)}
-                  className="font-semibold text-[var(--tone)] underline decoration-dotted underline-offset-4 hover:brightness-95"
-                  title={`Pesquisar «${neo.neossinonimo}»`}
-                >
-                  {neo.neossinonimo}
-                </button>
-              ) : (
-                <strong className="font-semibold text-[var(--tone)]">{neo.neossinonimo}</strong>
-              )}
+              <strong className="font-semibold text-[var(--tone)]">{neo.neossinonimo}</strong>
             </div>
           )}
           {/* a natureza do termo abre o texto da IA; sem ele (erro, sem ocorrência), a pergunta fechada a diz */}
           {!etym && neo.nature && NATURE[neo.nature] && (
             <p className="text-[12.5px] text-muted">«{neo.term}» é {NATURE[neo.nature]}.</p>
           )}
-          {etym ? <Markdown onResearch={onResearch}>{etym}</Markdown>
+          {etym ? <Markdown>{etym}</Markdown>
             : et?.error ? <p className="text-sm text-[var(--tone-rose-fg)]">{et.error}</p>
               : et?.note ? <p className="text-sm text-muted">{et.note}</p>
                 : waiting ? <Skeleton lines={4} /> : null}
@@ -445,22 +434,20 @@ export function neoShown(neo?: Neologia): Set<string> | undefined {
 
 /** Aba Neologia: o termo dentro do corpus (a Terminologia o vê na língua comum). Os cards movidos (Sinonimologia,
  *  Antonimologia, Termos Associados) chegam prontos de `Results` em `moved`. */
-export function NeologiaView({ neo, running, moved, onHits, hitsOpen, glossary, onResearch }: {
+export function NeologiaView({ neo, running, moved, onHits, hitsOpen, glossary }: {
   neo?: Neologia; running: boolean;
   /** A definição do glossário, sem verbete homônimo (1.4.156): entra na Definologia. */
   glossary?: ReactNode;
   moved: { sinonimologia: ReactNode; associados: ReactNode };
   /** Abre no painel lateral os trechos dos encontrados com a forma (o pill das listas); `hitsOpen`: o aberto. */
   onHits?: OnHits; hitsOpen?: string | null;
-  /** Dispara pesquisa do termo ao clicar */
-  onResearch?: (term: string) => void;
 }) {
   const waiting = running && !neo;
   return (
     <>
       {neo?.error && !neo.chronology && <p className="text-sm text-[var(--tone-rose-fg)]">{neo.error}</p>}
       <DefinitionsCard defs={neo?.definitions} waiting={waiting} term={neo?.term ?? ""} onHits={onHits} open={hitsOpen} glossary={glossary} />
-      <EtymologyCard neo={neo} waiting={waiting || (running && !neo?.etymology)} onResearch={onResearch} />
+      <EtymologyCard neo={neo} waiting={waiting || (running && !neo?.etymology)} />
       {moved.sinonimologia}
       <LocutionsCard neo={neo} waiting={waiting} onHits={onHits} open={hitsOpen} />
       <CombinedChronologyCard neo={neo} waiting={waiting} />

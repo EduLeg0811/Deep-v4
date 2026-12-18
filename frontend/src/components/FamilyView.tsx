@@ -678,9 +678,9 @@ function FamilyHorizontalChart({ f, branches, focus, used, etymon, setHover, set
 }
 
 /** Card único do Mapa da família com seletor superior para alternar o gráfico central (Radial / Horizontal). */
-function FamilyMapCard({ f, cognates, tones, used, glosses, labels, etymon, onResearch, initialMode = "radial" }: {
+function FamilyMapCard({ f, cognates, tones, used, glosses, labels, etymon, initialMode = "radial" }: {
   f: FamilyResult; cognates: string[]; tones: Map<string, Tone>; used: Map<string, Usage>; glosses?: Map<string, string>;
-  labels: Map<string, string>; etymon?: { lang: string; word: string } | null; onResearch?: (t: string) => void; initialMode?: MapMode;
+  labels: Map<string, string>; etymon?: { lang: string; word: string } | null; initialMode?: MapMode;
 }) {
   const [mode, setMode] = useState<MapMode>(initialMode);
   const branches = useMemo(() => buildBranches(f, cognates, tones), [f, cognates, tones]);
@@ -724,7 +724,7 @@ function FamilyMapCard({ f, cognates, tones, used, glosses, labels, etymon, onRe
           ) : (
             <FamilyHorizontalChart f={f} branches={branches} focus={focus} used={used} etymon={etymon} setHover={setHover} setPinned={setPinned} />
           )}
-          <FocusPanel focus={focus} pinned={!!pinned && !hover} f={f} labels={labels} used={used} glosses={glosses} onResearch={onResearch}
+          <FocusPanel focus={focus} pinned={!!pinned && !hover} f={f} labels={labels} used={used} glosses={glosses}
             branches={branches} hasCognates={hasCognates}
             extra={mode === "horizontal" ? (
               <>
@@ -862,9 +862,9 @@ function FormationTable({ f, used }: { f: FamilyResult; used: Map<string, Usage>
 
 /** O card ao lado dos dois mapas: sem foco, o resumo e a legenda; com o mouse num termo ou num ramo, os dados dele
  *  (o clique fixa). `extra`: linhas a mais da legenda (as do mapa horizontal). */
-function FocusPanel({ focus, pinned, f, labels, used, glosses, onResearch, branches, hasCognates = false, extra }: {
+function FocusPanel({ focus, pinned, f, labels, used, glosses, branches, hasCognates = false, extra }: {
   focus: Focus; pinned: boolean; f: FamilyResult; labels: Map<string, string>; used: Map<string, Usage>;
-  glosses?: Map<string, string>; onResearch?: (t: string) => void; branches: Branch[]; hasCognates?: boolean; extra?: ReactNode;
+  glosses?: Map<string, string>; branches: Branch[]; hasCognates?: boolean; extra?: ReactNode;
 }) {
   const root = f.root ?? "";
   const byForm = new Map((f.members ?? []).map((m) => [m.form, m]));
@@ -938,12 +938,6 @@ function FocusPanel({ focus, pinned, f, labels, used, glosses, onResearch, branc
         {u === "funil" && <Badge>lido no funil</Badge>}
         {l.dashed && <Badge>fora do corpus</Badge>}
       </div>
-      {onResearch && !l.dashed && !m?.head && (
-        <button onClick={() => onResearch(l.term)}
-          className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-[var(--tone-bd)] bg-surface px-2.5 py-1 text-[12.5px] text-[var(--tone)] hover:bg-[var(--tone-bg)]">
-          <Search size={12} />Pesquisar «{l.term}»
-        </button>
-      )}
     </aside>
   );
 }
@@ -1213,13 +1207,12 @@ function Heat({ f, labels }: { f: FamilyResult; labels: Map<string, string> }) {
 
 // ---------- aba ----------
 
-export function FamilyView({ research, term, family, modules, allSources, onResearch, initialMode = "radial" }: {
+export function FamilyView({ research, term, family, modules, allSources, initialMode = "radial" }: {
   research: Research;
   term: string;
   family: { data?: FamilyResult; error?: string };
   modules: Record<string, { content?: string } | undefined>;
   allSources: { indexId: string; label: string }[];
-  onResearch?: (t: string) => void;
   initialMode?: MapMode;
 }) {
   const f = family.data;
@@ -1273,7 +1266,7 @@ export function FamilyView({ research, term, family, modules, allSources, onRese
         </p>
       )}
       <Anatomy f={f} ety={ety} used={used} sources={scope} />
-      <FamilyMapCard f={f} cognates={cognates} tones={tones} used={used} glosses={neoGlosses} labels={labels} etymon={ety?.etymon} onResearch={onResearch} initialMode={initialMode} />
+      <FamilyMapCard f={f} cognates={cognates} tones={tones} used={used} glosses={neoGlosses} labels={labels} etymon={ety?.etymon} initialMode={initialMode} />
       <FormationTable f={f} used={used} />
       <Lineage f={f} ety={ety} />
       <div className="grid gap-5 md:grid-cols-2">

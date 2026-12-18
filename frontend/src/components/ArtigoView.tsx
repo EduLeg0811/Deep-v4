@@ -217,12 +217,10 @@ export function ArtigoView({
   research,
   typo,
   onSaved,
-  onResearch,
 }: {
   research: Research;
   typo?: Typography;
   onSaved?: (id: string) => Promise<void>;
-  onResearch?: (term: string) => void;
 }) {
   const savedArtigo = research.result?.artigo ?? null;
   const [localArtigo, setLocalArtigo] = useState<{ rid: string; data: ArtigoResult } | null>(null);
@@ -744,7 +742,6 @@ export function ArtigoView({
                 className="rounded-r-2xl border-l-[3.5px] border-[var(--tone-sage-fg)] bg-[var(--tone-sage-bg)]/55 px-5 py-4"
               >
                 <Markdown
-                  onResearch={onResearch}
                   className="text-justify [&_p]:m-0 [&_strong:first-child]:text-[var(--tone-sage-fg)]"
                 >
                   {`**Definologia.** ${renderTexto(artigo.definologia.texto)}`}
@@ -765,7 +762,6 @@ export function ArtigoView({
                     {sec.paragrafos.map((par, pIdx) => (
                       <div key={`${sIdx}-${pIdx}-${par.epigrafe}`}>
                         <Markdown
-                          onResearch={onResearch}
                           className="text-justify [&_p]:m-0 [&_strong:first-child]:text-[var(--tone-sage-fg)]"
                         >
                           {`**${par.epigrafe.replace(/\.+$/, "")}.** ${renderTexto(par.texto)}`}

@@ -155,6 +155,13 @@ def lexical_item(row: dict[str, Any], rank: int, pats) -> dict[str, Any]:
     full = str(row.get("text") or md.get("text") or "")
     text, trimmed = trim_list_paragraph(full, pats)
     n = int(row.get("row") or 0)
+    role = str(md.get("paragraph_role") or "").strip()
+    intro = str(md.get("list_intro_text") or "").strip()
+    cont = str(md.get("continuity") or "").strip()
+    dep = str(md.get("dependency") or "").strip()
+    q = str(md.get("question") or "").strip()
+    # Só destaca `question` separadamente quando o texto do trecho ainda não começa com a própria pergunta.
+    q_extra = q if q and not text.lstrip().startswith(q[:80]) else ""
     return {
         "id": str(row.get("id") or f"{row.get('index_id') or row.get('sourceId') or ''}#{n}"),  # o semântico não tem id
         "rank": rank,
@@ -168,6 +175,11 @@ def lexical_item(row: dict[str, Any], rank: int, pats) -> dict[str, Any]:
         **({"recordId": str(md["id"])} if md.get("id") else {}),
         **({"entryId": str(md["entry_id"])} if md.get("entry_id") else {}),
         **({"kind": str(md["kind"])} if md.get("kind") else {}),
+        **({"continuity": cont} if cont else {}),
+        **({"dependency": dep} if dep else {}),
+        **({"paragraphRole": role} if role else {}),
+        **({"leadText": intro} if intro and role != "list_intro" else {}),
+        **({"question": q_extra} if q_extra else {}),
     }
 
 

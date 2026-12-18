@@ -75,6 +75,13 @@ class LexicalItem(TypedDict):
     via: NotRequired[str]
     contextRows: NotRequired[list[float]]
     leadRow: NotRequired[float]
+    #: Texto do enunciado da listagem quando o trecho é item dela (`list_intro_text` ou `leadRow != row`).
+    leadText: NotRequired[str]
+    #: Marcações estruturais e discursivas do corpus (`metadata.continuity`, `dependency`, `paragraph_role`, `question`).
+    continuity: NotRequired[str]
+    dependency: NotRequired[str]
+    paragraphRole: NotRequired[str]
+    question: NotRequired[str]
     #: A nota da IA normalizada pela maior (0–1; null sem nota) e o estado dela.
     relevance: NotRequired[float | None]
     ratingStatus: NotRequired[RatingStatus]
@@ -139,6 +146,7 @@ class SemanticItem(TypedDict):
     row: NotRequired[float | None]
     contextRows: NotRequired[list[float]]
     leadRow: NotRequired[float]
+    leadText: NotRequired[str]
     relevance: NotRequired[float | None]
     ratingStatus: NotRequired[RatingStatus]
     unitLayer: NotRequired[UnitLayer]

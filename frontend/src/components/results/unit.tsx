@@ -1,3 +1,4 @@
+import { CornerDownRight, Link2 } from "lucide-react";
 import { useState } from "react";
 import type { HybridItem } from "../../lib/hybrid";
 import { CorpusText } from "../../lib/text";
@@ -68,6 +69,109 @@ export function UnitBadge({ unit }: { unit?: HybridItem["unit"] }) {
     return (
       <span className={badge} title="O trecho junta parágrafos consecutivos da obra">
         bloco{rows.length ? ` · §§ ${first}${last !== first ? `–${last}` : ""}` : ""}
+      </span>
+    );
+  }
+  return null;
+}
+
+/** Formata um conjunto ordenado de números de parágrafo de forma compacta (§ 12 ou §§ 12–14). */
+function fmtRows(rows: number[]): string {
+  const sorted = [...new Set(rows)].sort((a, b) => a - b);
+  if (sorted.length <= 1) return sorted.length ? `§ ${sorted[0]}` : "";
+  const first = sorted[0], last = sorted[sorted.length - 1];
+  return last - first === sorted.length - 1 ? `§§ ${first}–${last}` : `§§ ${sorted.join(", ")}`;
+}
+
+const STRICT_DEPS = new Set(["depends", "continues", "fragment"]);
+
+/** Indicador discreto de ligação do parágrafo no corpus, distinguindo dependência estrita de continuidade de ideia. */
+export function ContinuityBadge({ row, contextRows, leadRow, hasLeadText = false, continuity, dependency, className = "" }: {
+  row?: number | null;
+  contextRows?: number[];
+  leadRow?: number;
+  hasLeadText?: boolean;
+  continuity?: string;
+  dependency?: string;
+  className?: string;
+}) {
+  const cont = (continuity ?? "").trim().toLowerCase();
+  const dep = (dependency ?? "").trim().toLowerCase();
+  if (dep === "uncertain" && (!cont || cont === "independent")) return null;
+
+  const rows = (contextRows ?? []).filter((r) => Number.isFinite(r));
+  const isListItem = leadRow != null && leadRow !== row;
+  const others = rows.filter((r) => r !== row && r !== leadRow);
+  const prev = row != null ? others.filter((r) => r < row) : [];
+  const next = row != null ? others.filter((r) => r > row) : [];
+
+  const depBadge = `inline-flex items-center gap-1 rounded-full border border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)]/80 px-2 py-0.5 text-[10.5px] font-medium text-[var(--tone-amber-fg)] tabular-nums ${className}`.trim();
+  const contBadge = `inline-flex items-center gap-1 rounded-full border border-line/85 bg-paper/75 px-2 py-0.5 text-[10.5px] font-medium text-muted tabular-nums ${className}`.trim();
+
+  // 1. Dependência estrita: o parágrafo precisa do anterior para ser plenamente entendido.
+  if (STRICT_DEPS.has(dep)) {
+    const base = dep === "continues"
+      ? `retoma ${prev.length ? fmtRows(prev) : "§ anterior"}`
+      : `depende de ${prev.length ? fmtRows(prev) : "§ anterior"}`;
+    const label = next.length ? `${base} · segue no ${fmtRows(next)}` : base;
+    const tip = "Este parágrafo depende do anterior para compreensão plena. Clique para ler o contexto no painel.";
+    return (
+      <span className={depBadge} title={tip}>
+        <CornerDownRight size={10} className="shrink-0 opacity-85" aria-hidden />
+        <span>{label}</span>
+      </span>
+    );
+  }
+
+  // 2. Continuidade / desenvolvimento de ideia: parágrafo autônomo em sequência.
+  if (dep === "develops") {
+    const label = prev.length && next.length
+      ? `desenvolve ideia · ${fmtRows(rows)}`
+      : prev.length
+        ? `desenvolve ${fmtRows(prev)}`
+        : "desenvolve ideia anterior";
+    const tip = "Continuidade de ideia: desenvolve o parágrafo anterior, mantendo leitura autônoma. Clique para ler a sequência no painel.";
+    return (
+      <span className={contBadge} title={tip}>
+        <Link2 size={10} className="shrink-0 opacity-75" aria-hidden />
+        <span>{label}</span>
+      </span>
+    );
+  }
+
+  if (cont === "to_next" && !prev.length) {
+    const label = next.length ? `segue no ${fmtRows(next)}` : "continua no próximo §";
+    return (
+      <span className={contBadge} title="A ideia deste parágrafo continua no próximo. Clique para ler a sequência no painel.">
+        <Link2 size={10} className="shrink-0 opacity-75" aria-hidden />
+        <span>{label}</span>
+      </span>
+    );
+  }
+
+  if (others.length > 0) {
+    const label = prev.length && next.length
+      ? `continuidade · ${fmtRows(rows)}`
+      : prev.length
+        ? `continua de ${fmtRows(prev)}`
+        : next.length
+          ? `segue no ${fmtRows(next)}`
+          : `continuidade · ${fmtRows(rows)}`;
+    const tip = `Parágrafo ligado a outros por continuidade (${fmtRows(rows)}). Clique para ler a sequência no painel.`;
+    return (
+      <span className={contBadge} title={tip}>
+        <Link2 size={10} className="shrink-0 opacity-75" aria-hidden />
+        <span>{label}</span>
+      </span>
+    );
+  }
+
+  // 3. Item de listagem sem texto de enunciado disponível (pesquisas antigas).
+  if (isListItem && !hasLeadText) {
+    return (
+      <span className={contBadge} title={`Item de listagem ligado ao enunciado (§ ${leadRow}). Clique para ler no painel.`}>
+        <Link2 size={10} className="shrink-0 opacity-75" aria-hidden />
+        <span>listagem · enunciado § {leadRow}</span>
       </span>
     );
   }

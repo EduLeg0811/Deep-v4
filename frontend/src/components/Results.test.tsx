@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CORPUS_SETTINGS } from "../lib/settings";
 import type { Research, Settings } from "../lib/types";
 import { Results } from "./Results";
+import { SourceBlock } from "./results/lexical";
 
 const definition = {
   text: "A proéxis é a programação existencial.",
@@ -59,7 +60,7 @@ describe("Definição do glossário na Busca Corpus", () => {
     expect(renderCorpus("semantic")).not.toContain("Usada na busca vetorial");
   });
 
-  it("usa textos coerentes sem mencionar filtro da IA na aba Semântica e exibe barra de refinamento e promoção", () => {
+  it("usa textos coerentes sem mencionar filtro da IA na aba Semântica e omite barra de refinamento e botões do topo", () => {
     const research: Research = {
       id: "busca-corpus-ui",
       term: "proéxis",
@@ -76,16 +77,95 @@ describe("Definição do glossário na Busca Corpus", () => {
     const html = renderToStaticMarkup(
       <Results
         research={research}
-        onRefineCorpus={() => undefined}
-        onDeepResearch={() => undefined}
         onOpenSettings={() => undefined}
       />,
     );
     expect(html).toContain("semelhança vetorial");
     expect(html).not.toContain("filtrados pela IA");
-    expect(html).toContain("Aprofundar no Deep Research");
-    expect(html).toContain("Exportar Word / MEGACONS");
-    expect(html).toContain("Refinar busca no corpus");
-    expect(html).toContain("Refazer a Busca");
+    expect(html).not.toContain("Aprofundar no Deep Research");
+    expect(html).not.toContain("Exportar Word / MEGACONS");
+    expect(html).not.toContain("Refinar busca no corpus");
+    expect(html).not.toContain("Refazer a Busca");
+  });
+
+  it("abre inicialmente na sub-aba Léxica na busca híbrida, recolhe obras vazias no Panorama, mostra enunciado/continuidade e oculta relevância zero", () => {
+    const research: Research = {
+      id: "busca-corpus-lex",
+      term: "proéxis",
+      query: "proéxis",
+      status: "done",
+      createdAt: "2026-11-21T09:00:00-03:00",
+      finishedAt: "2026-11-21T09:00:01-03:00",
+      error: null,
+      version: 1,
+      settings: { ...CORPUS_SETTINGS, searchType: "hybrid" },
+      steps: [],
+      result: {
+        modules: {},
+        lexical: {
+          totalFound: 2,
+          perSource: 10,
+          ordering: "bm25",
+          zeroSources: [
+            { indexId: "dac", label: "Dicionário de Argumentos" },
+            { indexId: "lo", label: "Léxico de Ortopensatas" },
+          ],
+          sources: [
+            {
+              indexId: "proj",
+              code: "PROJ",
+              label: "Projeciologia",
+              total: 2,
+              shown: 2,
+              items: [
+                {
+                  id: "proj#12",
+                  rank: 1,
+                  row: 12,
+                  title: "Capítulo 1",
+                  text: "1. Item de listagem sobre proéxis.",
+                  trimmed: false,
+                  score: 0,
+                  meta: [{ key: "number", label: "§", value: "12" }],
+                  contextRows: [10, 12, 13],
+                  leadRow: 10,
+                  leadText: "Eis os principais aspectos da proéxis:",
+                },
+                {
+                  id: "proj#20",
+                  rank: 2,
+                  row: 20,
+                  title: "Capítulo 1",
+                  text: "Outro parágrafo sobre proéxis.",
+                  trimmed: false,
+                  score: 4.5,
+                  meta: [{ key: "number", label: "§", value: "20" }],
+                },
+              ],
+            },
+          ],
+        },
+        semantic: { items: [] },
+      },
+    };
+    const html = renderToStaticMarkup(<Results research={research} />);
+    expect(html).toContain("Panorama por obra · busca léxica");
+    expect(html).toContain("2 obras sem resultados");
+    expect(html).not.toContain("Dicionário de Argumentos");
+
+    const blockHtml = renderToStaticMarkup(
+      <SourceBlock
+        src={research.result!.lexical!.sources[0]}
+        index={0}
+        re={null}
+        open
+        onToggle={() => undefined}
+      />,
+    );
+    expect(blockHtml).toContain("Enunciado");
+    expect(blockHtml).toContain("Eis os principais aspectos da proéxis:");
+    expect(blockHtml).toContain("segue no § 13");
+    expect(blockHtml).not.toContain("relevância 0.00");
+    expect(blockHtml).toContain("relevância 4.50");
   });
 });

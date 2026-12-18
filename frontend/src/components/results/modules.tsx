@@ -87,9 +87,9 @@ export function AssocList({ text, more, pill, exclude }: {
 }
 
 /** Lista "01. item" (com ou sem negrito no número) em 1 ou 2 colunas, lida de cima para baixo; `trail`: algo à direita
- *  de cada item, pelo texto dele (sem o número); `onResearch`: dispara pesquisa do termo ao clicar. */
-export function NumberedList({ text, columns, trail, onResearch }: {
-  text: string; columns: boolean; trail?: (line: string) => ReactNode; onResearch?: (term: string) => void;
+ *  de cada item, pelo texto dele (sem o número). */
+export function NumberedList({ text, columns, trail }: {
+  text: string; columns: boolean; trail?: (line: string) => ReactNode;
 }) {
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
   return (
@@ -108,42 +108,15 @@ export function NumberedList({ text, columns, trail, onResearch }: {
 
         const end = trail?.(bodyText);
 
-        // Termo em negrito clicável se houver onResearch
-        const headMatch = onResearch ? bodyText.match(/^(\*\*(.+?)\*\*)\s*(.*)$/) : null;
-        const cleanHead = headMatch ? headMatch[2].trim().replace(/:$/, "") : "";
-        const hadColon = headMatch ? headMatch[2].trim().endsWith(":") || headMatch[3].startsWith(":") : false;
-        const restText = headMatch ? (hadColon ? headMatch[3].replace(/^:\s*/, "") : headMatch[3]) : "";
-
         return (
           <li key={i} className="!my-0 flex break-inside-avoid gap-2.5 py-[calc(0.25rem*var(--prose-pgap,1))]">
             <span className="w-6 shrink-0 pt-[0.2em] text-right font-sans text-[0.78rem] tabular-nums text-[var(--tone)] opacity-80">{num}</span>
             <span className="min-w-0 flex-1">
-              {headMatch && onResearch ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => onResearch(cleanHead)}
-                    className="font-semibold text-ink underline decoration-dotted underline-offset-2 hover:text-[var(--tone)]"
-                    title={`Pesquisar «${cleanHead}»`}
-                  >
-                    {cleanHead}{hadColon ? ":" : ""}
-                  </button>
-                  {isNeo && (
-                    <span className="ml-2 inline-flex items-center rounded-full bg-[var(--tone-bg)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--tone)] border border-[var(--tone-bd)]">
-                      neossinônimo
-                    </span>
-                  )}
-                  {restText ? <> <InlineCorpus text={restText} /></> : null}
-                </>
-              ) : (
-                <>
-                  <InlineCorpus text={bodyText} />
-                  {isNeo && (
-                    <span className="ml-2 inline-flex items-center rounded-full bg-[var(--tone-bg)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--tone)] border border-[var(--tone-bd)]">
-                      neossinônimo
-                    </span>
-                  )}
-                </>
+              <InlineCorpus text={bodyText} />
+              {isNeo && (
+                <span className="ml-2 inline-flex items-center rounded-full border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--tone)]">
+                  neossinônimo
+                </span>
               )}
             </span>
             {end && <span className="shrink-0 pt-[0.15em]">{end}</span>}

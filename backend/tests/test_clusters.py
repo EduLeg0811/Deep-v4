@@ -273,3 +273,50 @@ def test_bot_usa_as_marcacoes_em_obra_fora_da_lista_sequencial(tmp_path, monkeyp
     result, expandidos = _expand_continuity([marcada, sem_marcas])
     assert expandidos == 1 and result[0]["contextText"] == "Parágrafo 1.\n\nParágrafo 2."
     assert "contextText" not in result[1]
+
+
+def test_lexical_item_extrai_continuidade_dependencia_enunciado_e_pergunta():
+    from app.steps import lexical_item
+
+    item = lexical_item({
+        "row": 140, "title": "Cap. 2", "score": 3.5, "text": "3. Item da lista.",
+        "metadata": {
+            "id": "hsp:p:1", "continuity": "from_previous", "dependency": "depends",
+            "paragraph_role": "list_item", "list_intro_text": "Eis os 10 princípios:",
+            "question": "Qual o princípio central?",
+        },
+    }, 1, [])
+    assert item["continuity"] == "from_previous"
+    assert item["dependency"] == "depends"
+    assert item["paragraphRole"] == "list_item"
+    assert item["leadText"] == "Eis os 10 princípios:"
+    assert item["question"] == "Qual o princípio central?"
+
+    # Não duplica `question` quando o texto já começa com a própria pergunta (ex.: obra `quest`)
+    qa = lexical_item({
+        "row": 52, "title": "Q", "score": 2.0, "text": "O que é proéxis?\nÉ a programação existencial.",
+        "metadata": {"question": "O que é proéxis?", "paragraph_role": "list_intro", "list_intro_text": "Ignorar"},
+    }, 1, [])
+    assert "question" not in qa
+    assert "leadText" not in qa
+
+
+def test_enrich_items_seletivo_em_develops_longo_e_preserva_lead_text(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
+    clusters.invalidate_cache()
+    anchor_long = "A" * 260
+    by_p = {p: {"paragraph": p, "title": "C", "text": f"Parágrafo {p}."} for p in (1, 2, 3, 4, 5)}
+    marcas = {"tnp": {"marked": True, "blocks": [
+        {"row": 3, "rows": [1, 2, 3, 4, 5], "leadRow": None},
+        {"row": 5, "rows": [1, 5], "leadRow": 1},
+    ]}}
+    monkeypatch.setattr(clusters.ms, "continuity", lambda _s, _r: marcas["tnp"])
+    monkeypatch.setattr(clusters.cc, "fetch_paragraphs", lambda _s, _r: by_p)
+
+    it_dev = {"row": 3, "title": "C", "text": anchor_long, "dependency": "develops"}
+    it_list = {"row": 5, "title": "C", "text": "Item 5.", "leadText": "Enunciado já vindo do metadata."}
+    clusters.enrich_items("tnp", [it_dev, it_list])
+    # Em `develops` com âncora longo, limita a 1 anterior + 1 seguinte (não puxa a cadeia inteira 1..5)
+    assert it_dev["contextRows"] == [2, 3, 4]
+    # Preserva `leadText` já preenchido a partir de `metadata.list_intro_text`
+    assert it_list["leadText"] == "Enunciado já vindo do metadata."

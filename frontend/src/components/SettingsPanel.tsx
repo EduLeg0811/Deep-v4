@@ -1,4 +1,4 @@
-import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, LayoutGrid, Library, Minus, Plus, RotateCcw, Search, SlidersHorizontal, Tags } from "lucide-react";
+import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, LayoutGrid, Library, Minus, Pin, Plus, RotateCcw, Search, SlidersHorizontal, Tags } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
@@ -298,6 +298,9 @@ export function SettingsPanel({
   settings,
   setSettings,
   defaults,
+  hasPinnedDefaults = false,
+  onPinDefaults,
+  onResetFactoryDefaults,
   advanced,
   onAdvanced,
   onRestore,
@@ -307,6 +310,9 @@ export function SettingsPanel({
   settings: Settings;
   setSettings: (s: Settings) => void;
   defaults: Settings;
+  hasPinnedDefaults?: boolean;
+  onPinDefaults?: (s: Settings) => void;
+  onResetFactoryDefaults?: () => void;
   advanced: boolean;
   onAdvanced: (advanced: boolean) => void;
   onRestore?: () => void;
@@ -325,6 +331,7 @@ export function SettingsPanel({
     });
   }, [focusGroup]);
   const [feedback, setFeedback] = useState<{ message: string; previous: Settings; applied: Settings; restore: boolean } | null>(null);
+  const [pinNote, setPinNote] = useState<string | null>(null);
 
   const changed = (id: GroupId) =>
     [...new Set(GROUP_KEYS[id].filter(([k]) => !same(settings[k] ?? defaults[k], defaults[k])).map(([, name]) => name))];
@@ -681,6 +688,21 @@ export function SettingsPanel({
           <span>Menu de ajustes: <b className="font-semibold text-ink-soft">{advanced ? "Avançado" : "Básico"}</b></span>
           <SlidersHorizontal size={13} className={cx("shrink-0", advanced ? "text-clay" : "opacity-75")} />
         </button>
+        {onPinDefaults && (
+          <button
+            type="button"
+            onClick={() => {
+              onPinDefaults({ ...settings });
+              setPinNote("Padrões fixados");
+              window.setTimeout(() => setPinNote(null), 1800);
+            }}
+            title="Fixar os ajustes atuais como padrão deste modo (salvo no servidor)"
+            className="flex w-full items-center justify-between gap-2 px-1 py-1 text-[11.5px] text-muted transition-colors hover:text-ink"
+          >
+            <span>{pinNote ?? "Fixar atuais como default"}</span>
+            <Pin size={13} className={cx("shrink-0", hasPinnedDefaults ? "text-clay" : "opacity-75")} />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => { apply({ ...defaults }, "Ajustes do modo restaurados", true); onRestore?.(); }}
@@ -690,6 +712,20 @@ export function SettingsPanel({
           <span>Restaurar padrões deste modo</span>
           <RotateCcw size={13} className="shrink-0 opacity-75" />
         </button>
+        {hasPinnedDefaults && onResetFactoryDefaults && (
+          <button
+            type="button"
+            onClick={() => {
+              onResetFactoryDefaults();
+              setPinNote("Padrão de fábrica");
+              window.setTimeout(() => setPinNote(null), 1800);
+            }}
+            title="Remover os padrões fixados e voltar ao padrão de fábrica do sistema"
+            className="flex w-full items-center justify-between gap-2 px-1 py-0.5 text-[11px] text-muted/80 transition-colors hover:text-ink"
+          >
+            <span>Desafixar (voltar ao padrão de fábrica)</span>
+          </button>
+        )}
       </div>
     </div>
   );

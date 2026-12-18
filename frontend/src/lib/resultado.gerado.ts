@@ -45,6 +45,13 @@ export interface LexicalItem {
   via?: string;
   contextRows?: number[];
   leadRow?: number;
+  /** Texto do enunciado da listagem quando o trecho é item dela (`list_intro_text` ou `leadRow != row`). */
+  leadText?: string;
+  /** Marcações estruturais e discursivas do corpus (`metadata.continuity`, `dependency`, `paragraph_role`, `question`). */
+  continuity?: string;
+  dependency?: string;
+  paragraphRole?: string;
+  question?: string;
   /** A nota da IA normalizada pela maior (0–1; null sem nota) e o estado dela. */
   relevance?: number | null;
   ratingStatus?: RatingStatus;
@@ -107,6 +114,7 @@ export interface SemanticItem {
   row?: number | null;
   contextRows?: number[];
   leadRow?: number;
+  leadText?: string;
   relevance?: number | null;
   ratingStatus?: RatingStatus;
   unitLayer?: UnitLayer;

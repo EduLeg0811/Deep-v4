@@ -100,3 +100,23 @@ def test_cada_padrao_da_tela_e_o_do_backend():
     assert set(ts) - set(padroes) == SO_DA_TELA, "chave nova só na tela: ponha em SO_DA_TELA ou no config.DEFAULTS"
     diferentes = {k: (v, padroes[k]) for k, v in ts.items() if k in padroes and v != padroes[k]}
     assert not diferentes, f"padrões diferentes (tela, backend): {diferentes}"
+
+
+def test_user_defaults_endpoints_salvam_e_removem_em_disco(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import config
+    from app.main import app
+
+    monkeypatch.setattr(config, "USER_DEFAULTS_PATH", tmp_path / "user_defaults.json")
+    client = TestClient(app)
+
+    assert client.get("/api/settings/defaults").json() == {"defaults": {}}
+    r_put = client.put("/api/settings/defaults/corpus", json={"lexicalPerSource": 25, "showcaseTotal": 18})
+    assert r_put.status_code == 200
+    assert r_put.json()["defaults"] == {"corpus": {"lexicalPerSource": 25, "showcaseTotal": 18}}
+    assert client.get("/api/settings/defaults").json() == {"defaults": {"corpus": {"lexicalPerSource": 25, "showcaseTotal": 18}}}
+
+    r_del = client.delete("/api/settings/defaults/corpus")
+    assert r_del.status_code == 200
+    assert r_del.json()["defaults"] == {}
+    assert client.put("/api/settings/defaults/invalido", json={}).status_code == 400

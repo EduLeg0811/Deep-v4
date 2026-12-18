@@ -5,7 +5,7 @@ import type { SemanticItem } from "../../lib/types";
 import { splitSpan } from "../CitationPane";
 import { HybridSourceBlock, hybridGroups } from "./hybrid";
 import { semCitations, semKey } from "./semantic";
-import { CONTEXT_OPEN_MAX, CONTEXT_PARTS, clip } from "./unit";
+import { CONTEXT_OPEN_MAX, CONTEXT_PARTS, ContinuityBadge, clip } from "./unit";
 
 const item = (row: number, extra: Partial<SemanticItem> = {}, text = "A **proéxis** é a programação existencial."): SemanticItem => ({
   indexId: "lo", source: "LO", title: "Proexologia", text, score: 0.8, semanticScore: 0.8,
@@ -101,5 +101,29 @@ describe("o recorte do trecho no parágrafo (painel lateral)", () => {
   it("a posição é o parágrafo da léxica (`row`), não a numeração da obra (`number`)", () => {
     const c = semCitations([{ ...item(22344), meta: [{ key: "number", label: "Nº", value: "27156" }] }]).get(semKey(0))!;
     expect(c).toMatchObject({ row: 22344, number: "27156" });
+  });
+});
+
+describe("ContinuityBadge: distinção entre dependência estrita e continuidade de ideia", () => {
+  it("destaca dependência estrita (depends/continues/fragment) em tom âmbar", () => {
+    const dep = renderToStaticMarkup(<ContinuityBadge row={12} contextRows={[11, 12]} continuity="from_previous" dependency="depends" />);
+    expect(dep).toContain("depende de § 11");
+    expect(dep).toContain("tone-amber");
+
+    const cont = renderToStaticMarkup(<ContinuityBadge row={12} contextRows={[11, 12, 13]} continuity="both" dependency="continues" />);
+    expect(cont).toContain("retoma § 11 · segue no § 13");
+    expect(cont).toContain("tone-amber");
+  });
+
+  it("mostra develops e to_next em estilo discreto e ignora uncertain independente", () => {
+    const dev = renderToStaticMarkup(<ContinuityBadge row={12} contextRows={[11, 12]} continuity="from_previous" dependency="develops" />);
+    expect(dev).toContain("desenvolve § 11");
+    expect(dev).not.toContain("tone-amber");
+
+    const next = renderToStaticMarkup(<ContinuityBadge row={12} contextRows={[12, 13]} continuity="to_next" />);
+    expect(next).toContain("segue no § 13");
+
+    const unc = renderToStaticMarkup(<ContinuityBadge row={12} continuity="independent" dependency="uncertain" />);
+    expect(unc).toBe("");
   });
 });

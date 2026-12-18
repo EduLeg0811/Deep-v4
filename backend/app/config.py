@@ -130,7 +130,7 @@ def usage_cost(model: str, row: dict, *, one_call: bool = False) -> float:
     return tokens + sum(int(row.get(k) or 0) * v for k, v in TOOL_PRICES.items())
 USD_BRL = float(os.getenv("DEEPRESEARCH_USD_BRL", "5.40"))
 
-TABS_PADRAO = ("mapa", "caderno")  # Ajuste «Abas»: o padrão, além das essenciais (a Compreensão sai sempre, 1.6.000)
+TABS_PADRAO = ("mapa", "caderno", "taxonomia", "neo", "verbetes", "pensatas")  # Ajuste «Abas»: o padrão, além das essenciais
 
 DEFAULTS = {
     "researchMode": "deep",
@@ -178,11 +178,11 @@ DEFAULTS = {
     # variantes dele | «ask» = a porteira pergunta, com a ideia em destaque
     "termScope": "ask",
     "compItems": 12,  # teto de itens por lista do dossiê e por bloco das analogias (aba Compreensão)
-    "cardsBlocos": ["nenhum"],  # produção dos blocos de compreensão desligada por padrão (["nenhum"] = off; [] = todos)
+    "cardsBlocos": [],  # todos os blocos de compreensão ligados por padrão (["nenhum"] = off; [] = todos)
     "llmCache": True,  # reaproveita respostas já pagas do LLM (mesma pergunta, modelo e esforço); desligado = pede de novo
     "showcaseTotal": 12,  # verbetes e pensatas sugeridos (abas Verbetes / Pensatas)
     "showcaseMode": "canon",  # canon (Base canônica) | independent (busca vetorial semântica própria)
-    "showcaseCut": 5,  # nota mínima da IA (0–10) na Base canônica para entrar nas vitrines (5 = 0.50)
+    "showcaseCut": 4,  # nota mínima da IA (0–10) na Base canônica para entrar nas vitrines (4 = 0.40)
     "sources": ["ecwv", "lo-tab", "dac"],  # Enciclopédia (Seleta), Léxico de Ortopensatas e Dicionário de Argumentos
 }
 
@@ -191,13 +191,17 @@ def research_settings(settings: dict) -> dict:
     """Resolve os ajustes efetivos, inclusive para chamadas diretas à API."""
     st = {**DEFAULTS, **{k: v for k, v in settings.items() if v not in (None, "")}}
     if st["researchMode"] == "corpus":
+        corpus_tabs = settings.get("tabs") if "tabs" in settings else ("verbetes", "pensatas")
         st.update(
             queryPlan=None,
             earlyCore=False, cardsBlocos=["nenhum"],
             interdisciplinar=False, interWebSearch=False, comparisonTables=False,
             showcaseMode="independent",
+            lexicalPerSource=settings.get("lexicalPerSource") or 20,
+            showcaseTotal=settings.get("showcaseTotal") or 20,
+            familyMax=settings.get("familyMax") or 20,
             ordering=settings.get("ordering") or "bm25",
-            tabs=["caderno", *(t for t in settings.get("tabs") or [] if t in ("verbetes", "pensatas"))],
+            tabs=["caderno", *(t for t in (corpus_tabs or ()) if t in ("verbetes", "pensatas"))],
         )
     return st
 
@@ -276,3 +280,4 @@ TEC_CATALOG_DB = Path(os.getenv("DEEPRESEARCH_TEC_CATALOG", ROOT_DIR / "data" / 
 INVENTORY_MAX_SECONDS = float(os.getenv("DEEPRESEARCH_INVENTORY_MAX_SECONDS", "900"))
 INVENTORY_MAX_USD = float(os.getenv("DEEPRESEARCH_INVENTORY_MAX_USD", "0.25"))
 BOT_BENCHMARK_LOG = Path(os.getenv("DEEPRESEARCH_BOT_BENCHMARK_LOG", ROOT_DIR / "data" / "bot_benchmark_log.jsonl"))
+USER_DEFAULTS_PATH = Path(os.getenv("DEEPRESEARCH_USER_DEFAULTS", ROOT_DIR / "data" / "user_defaults.json"))

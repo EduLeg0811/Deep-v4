@@ -1,4 +1,4 @@
-import type { Arranjos, ArtigoCitacaoWord, ArtigoEnfoque, ArtigoExtensao, ArtigoResult, Bloco, BotBenchmarkStatus, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, LexicalItem, Options, Research, ResearchResultLlm, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
+import type { Arranjos, ArtigoCitacaoWord, ArtigoEnfoque, ArtigoExtensao, ArtigoResult, Bloco, BotBenchmarkStatus, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotSettings, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, LexicalItem, Options, Research, ResearchResultLlm, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
 import type { CorpusIntegrity, ResearchComparison, TecCoverageItem, TecOccurrenceItem, TecStats, TecTechniqueDetail, TecTechniqueSummary, TechniqueInventory } from "./types";
 import { registerFormDisplay } from "./forms";
@@ -76,6 +76,20 @@ export const api = {
   health: () => fetch("/api/health").then((r) => json<{ ok: boolean; mainServer: { ok: boolean; url: string }; runtime?: RuntimeMetrics }>(r)),
   metrics: () => fetch("/api/metrics").then((r) => json<RuntimeMetrics & { ok: boolean }>(r)),
   options: () => fetch("/api/options").then((r) => json<Options>(r)),
+  getUserDefaults: () =>
+    fetch("/api/settings/defaults").then((r) =>
+      json<{ defaults: { deep?: Partial<Settings>; corpus?: Partial<Settings>; bot?: Partial<BotSettings> } }>(r),
+    ),
+  saveUserDefaults: (mode: "deep" | "corpus" | "bot", payload: Record<string, unknown>) =>
+    fetch(`/api/settings/defaults/${mode}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then((r) => json<{ ok: boolean; defaults: { deep?: Partial<Settings>; corpus?: Partial<Settings>; bot?: Partial<BotSettings> } }>(r)),
+  clearUserDefaults: (mode: "deep" | "corpus" | "bot") =>
+    fetch(`/api/settings/defaults/${mode}`, { method: "DELETE" }).then((r) =>
+      json<{ ok: boolean; defaults: { deep?: Partial<Settings>; corpus?: Partial<Settings>; bot?: Partial<BotSettings> } }>(r),
+    ),
   arranjos: () => fetch("/api/arranjos").then((r) => json<Arranjos>(r)),
   thesaurus: (term: string, sources: string[] = []) => fetch(`/api/thesaurus?term=${encodeURIComponent(term)}&sources=${encodeURIComponent(sources.join(","))}`).then((r) => json<ThesaurusResult>(r)),
   thesaurusExpand: (q: string, related = false, sources: string[] = [], limit = 40) =>
@@ -146,16 +160,6 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }).then((r) => json<{ items: LexicalItem[]; total: number; hasMore: boolean }>(r)),
-  /** Busca Corpus: refina filtros in-place reaproveitando léxica/semântica já guardadas. */
-  corpusRefine: (
-    id: string,
-    patch: Partial<Pick<Settings, "searchType" | "lexicalMatch" | "lexicalStem" | "ordering" | "corpusExpandView">>,
-  ) =>
-    fetch(`/api/research/${encodeURIComponent(id)}/corpus-refine`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    }).then((r) => json<Research>(r)),
   clustersStatus: () => fetch("/api/clusters/status").then((r) => json<ClusterStatus>(r)),
   clustersConfig: (patch: Partial<ClusterConfig>) =>
     fetch("/api/clusters/config", {

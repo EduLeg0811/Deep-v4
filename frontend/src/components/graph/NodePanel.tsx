@@ -1,4 +1,4 @@
-import { Expand, Loader2, Search, X } from "lucide-react";
+import { Expand, Loader2, X } from "lucide-react";
 import type { GraphLink } from "../../lib/types";
 import { KIND_LABEL, RELATION, RELATIONS, refLine, type N, type Tone } from "./util";
 
@@ -8,7 +8,7 @@ export type NodeRelation = { node: N; link: GraphLink; subject: boolean };
 
 /** Detalhes do termo selecionado no grafo: tema, números, descrição, trecho, relações e ações. */
 export function NodePanel({
-  node, clusterName, connections, relations, colorOf, allSources, onSelect, onExpand, expanding, onResearch,
+  node, clusterName, connections, relations, colorOf, allSources, onSelect, onExpand, expanding,
 }: {
   node: N;
   clusterName?: string;
@@ -19,7 +19,6 @@ export function NodePanel({
   onSelect: (n: N | null) => void;
   onExpand: () => void;
   expanding: boolean;
-  onResearch?: (term: string) => void;
 }) {
   const c = colorOf(node);
   const ref = refLine(node.ref, allSources);
@@ -139,12 +138,6 @@ export function NodePanel({
           {expanding ? <Loader2 size={14} className="animate-spin" /> : <Expand size={14} />}
           {expanding ? "Buscando vizinhos no corpus…" : "Expandir vizinhança"}
         </button>
-        {onResearch && node.level > 0 && (
-          <button onClick={() => onResearch(node.label)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-clay py-2 text-[13px] font-medium text-white hover:brightness-105">
-            <Search size={14} /> Pesquisar «{node.label}»
-          </button>
-        )}
       </div>
     </>
   );

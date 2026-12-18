@@ -2,12 +2,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { CitationsProvider } from "../lib/citations";
 import { registerFormDisplay } from "../lib/forms";
 import { NO_SOURCES } from "../lib/config";
-import { BookA, Cog, Compass, Eye, Feather, FilePenLine, FolderTree, NotebookPen, RotateCcw, SearchCode, SlidersHorizontal, PieChart, Brain, GitMerge, Hammer, Languages, Layers, LayoutGrid, Lightbulb, Library, Map as MapIcon, Network, Orbit, Scale, Search, Share2, Split, Telescope, UserRound } from "lucide-react";
+import { BookA, Cog, Compass, Eye, Feather, FilePenLine, FolderTree, NotebookPen, SearchCode, SlidersHorizontal, PieChart, Brain, GitMerge, Hammer, Languages, Layers, LayoutGrid, Lightbulb, Library, Map as MapIcon, Network, Orbit, Scale, Search, Share2, Split, Telescope, UserRound } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { fold } from "../lib/text";
 import { MODULE_TONES, toneVars } from "../lib/tones";
 import { useMultiSelection } from "../lib/useMultiSelection";
-import type { Citation, GraphWatchState, LexicalItem, LexicalSource, ModuleResult, Prices, Research, ResearchResult, Settings } from "../lib/types";
+import type { Citation, GraphWatchState, LexicalItem, LexicalSource, ModuleResult, Prices, Research, ResearchResult } from "../lib/types";
 import { InfoTip, Markdown, TabToneContext, ToneCard } from "./ui";
 import { DEFAULT_TYPO, type Typography } from "./ViewToolbar";
 import { DEFAULT_VIEW_MODE, ViewModeContext, type ViewMode } from "../lib/viewMode";
@@ -29,7 +29,6 @@ import { ConceptTabs, RELATION_TAB } from "./ConceptTabs";
 import { APROF_MODULES, AssocList, capFirst, INTER_MODULES, NEO_MODULES, LIST_MODULES, MODULE_ICONS, MODULE_ORDER, moduleTitle, NumberedList } from "./results/modules";
 import { BLOCO_TABS, isBlocoTab, Skeleton, type BlocoTab, type Tab } from "./results/shared";
 import { lexKey, Panorama, Panoramas, SourceBlock } from "./results/lexical";
-import { CorpusSearchBar } from "./results/CorpusSearchBar";
 import { ExpandedLexical, expandedOf } from "./results/expanded";
 import { SearchTerms } from "./results/SearchTerms";
 import { PorteiraXray } from "./results/PorteiraXray";
@@ -80,7 +79,7 @@ const BLOCO_ICONS: Record<BlocoTab, typeof Brain> = {
 };
 const REL_ONLY_SYNTH = "Na relação «A e B», os blocos da relação estão na aba Síntese; os outros cards são de cada conceito";
 
-export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, onResearch, onResearchAll, allSources = [], graphState = null, prices, onSaved, onRefineCorpus, refiningCorpus = false, onDeepResearch, onOpenSettings, onOpenVitrines }: {
+export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW_MODE, allSources = [], graphState = null, prices, onSaved, onOpenSettings }: {
   research: Research;
   /** Tabela de preços da OpenAI (Relatório). */
   prices?: Prices;
@@ -90,24 +89,14 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   typo?: Typography;
   /** Exibição global (Ajustes); cada aba pode ter a sua. */
   viewMode?: ViewMode;
-  onResearch?: (term: string) => void;
-  /** A mesma pesquisa em todas as obras (termo raro nas marcadas). */
-  onResearchAll?: (term: string) => void;
   onSaved?: (id: string) => Promise<void>;
-  /** Busca Corpus: refina termo e/ou filtros inline mantendo o modo Busca Corpus. */
-  onRefineCorpus?: (term: string, patch?: Partial<Settings>) => void;
-  /** Busca Corpus: refinamento incremental em andamento. */
-  refiningCorpus?: boolean;
-  /** Busca Corpus: promove o termo atual diretamente para o Deep Research. */
-  onDeepResearch?: (term: string) => void;
   /** Abre o painel de Ajustes na barra lateral. */
   onOpenSettings?: () => void;
-  /** Abre o card Vitrines e Exibição no painel de Ajustes. */
-  onOpenVitrines?: () => void;
 }) {
   const corpus = research.settings.researchMode === "corpus";
-  const [rawTab, setTab] = useState<Tab>(corpus ? research.settings.searchType === "semantic" ? "semantica"
-    : research.settings.searchType === "hybrid" ? "hibrida" : "lexica" : "geral");
+  const [rawTab, setTab] = useState<Tab>(corpus
+    ? (research.settings.searchType === "semantic" ? "semantica" : "lexica")
+    : "geral");
   // Se o tipo de busca ou a exibição expandida mudar in-place, evita ficar preso numa aba que não existe mais.
   const tab: Tab = corpus && (rawTab === "lexica" || rawTab === "expandida") && research.settings.searchType === "semantic"
     ? "semantica"
@@ -183,12 +172,6 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
       {rareTerm.all > rareTerm.paragraphs ? `; ${nParas(rareTerm.all)} em todas as obras` : ""}): a base leu também
       {rareTerm.synonyms?.length ? <> os sinônimos do corpus {rareTerm.synonyms.map((x) => `«${x.form}» (${x.docs})`).join(", ")} e</> : ""}
       {" "}a busca semântica do termo{rareTerm.semanticRead ? ` (${nParas(rareTerm.semanticRead)})` : ""}.
-      {rareTerm.all > rareTerm.paragraphs && onResearchAll && research.status !== "running" && (
-        <button type="button" onClick={() => onResearchAll(research.term)}
-          className="ml-2 rounded-full border border-[var(--tone-clay-bd)] px-2.5 py-0.5 text-[12px] hover:bg-surface">
-          Refazer em todas as obras
-        </button>
-      )}
     </div>
   );
   const insufficientWithDetails = (rAll.relation?.estado === "insuficiente" || rAll.relation?.estado === "indisponivel") && rAll.relation.done
@@ -237,6 +220,16 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   const displayTerm = rAll.definologia?.verbete || (fold(entry).trim() === fold(research.term).trim() ? entry : "") || research.term;
 
   const scopeIds = useMemo(() => research.settings.sources.filter((id) => id !== NO_SOURCES), [research.settings.sources]);
+  const selectedPool = useMemo(() => {
+    const picked = scopeIds.length ? allSources.filter((s) => scopeIds.includes(s.indexId)) : allSources;
+    return picked.length
+      ? picked
+      : [...lexSources.map((s) => ({ indexId: s.indexId, label: s.label })), ...(r.lexical?.zeroSources ?? [])];
+  }, [scopeIds, allSources, lexSources, r.lexical?.zeroSources]);
+  const zeroFor = (present: { indexId: string }[]) => {
+    const seen = new Set(present.map((s) => s.indexId));
+    return selectedPool.filter((s) => !seen.has(s.indexId));
+  };
   const family = useFamily(famTerm, scopeIds, !corpus && (research.status === "done" || tab === "formas"));
   // card com conteúdo: os que vieram só com o aviso (sem evidência no corpus) ou com erro não entram nas contagens
   const filled = (k: string) => !!r.modules[k]?.content?.trim();
@@ -481,12 +474,11 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
   // o texto de um card (ou a sua interpretação editorial), no formato do card
   const body = (key: string, text: string, mod?: ModuleResult) =>
     key === "especialidades" && visibleInterAreas(mod?.interAreas).length > 0 && mode !== "text" ? (
-      <InterdisciplinarSummary areas={mod!.interAreas!} onResearch={onResearch} />
+      <InterdisciplinarSummary areas={mod!.interAreas!} />
     ) : LIST_MODULES[key] ? (
       <NumberedList
         text={text}
         columns={LIST_MODULES[key] === 2 && mode !== "cards"}
-        onResearch={key === "especialidades" || key === "sinonimologia" ? onResearch : undefined}
       />
     ) : (
       <Markdown>{text}</Markdown>
@@ -605,23 +597,8 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
         research={research}
         result={rAll}
         displayTerm={displayTerm}
-        onDeepResearch={corpus ? onDeepResearch : undefined}
-        onOpenCaderno={corpus ? () => setTab("caderno") : undefined}
         onOpenArtigo={!corpus ? () => setTab("artigo") : undefined}
       />
-
-      {corpus && onRefineCorpus && (
-        <CorpusSearchBar
-          term={research.term}
-          settings={research.settings}
-          running={running}
-          refining={refiningCorpus}
-          totalSources={allSources.length}
-          onSearch={onRefineCorpus}
-          onOpenSettings={onOpenSettings}
-          onOpenVitrines={onOpenVitrines}
-        />
-      )}
 
       {!corpus && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-line/80 bg-surface/80 px-4 py-2 text-[11.5px] text-muted">
@@ -643,16 +620,6 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
             </>
           )}
           <div className="ml-auto flex items-center gap-2">
-            {onResearch && !running && (
-              <button
-                type="button"
-                onClick={() => onResearch(research.term)}
-                title="Reabrir a Porteira para ajustar parâmetros e refazer esta pesquisa"
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-paper px-2.5 py-0.5 text-[11.5px] font-medium text-ink-soft transition-colors hover:border-clay/40 hover:text-clay"
-              >
-                <RotateCcw size={11} /> Refazer na Porteira
-              </button>
-            )}
             {onOpenSettings && (
               <button
                 type="button"
@@ -772,7 +739,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                                   <h3 className="mb-2 text-sm font-semibold text-ink">
                                     {definition.origin === "corpus" ? "Definição no corpus" : "Definição inicial"}{multi && ` · ${term}`}
                                   </h3>
-                                  <div className="prose-cons"><InlineCorpus text={definition.text} onResearch={onResearch} /></div>
+                                  <div className="prose-cons"><InlineCorpus text={definition.text} /></div>
                                 </section>
                               ))}
                             <Panoramas r={r} lexSources={lexSources} running={running} onPick={pickSource} withSemantic={!multi}
@@ -803,7 +770,6 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                                     nuclear={nuclear}
                                     running={running}
                                     onOpenTab={setTab}
-                                    onResearch={onResearch}
                                   />
                                 );
                               })()
@@ -836,7 +802,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                                       <ResultsLayout><p className="px-1 text-[12.5px] text-muted">{defNote || r.aviso}</p></ResultsLayout>
                                     )}
                                     <BlocosView blocos={got?.blocos} sinteses={got ? rAll.sinteses?.[got.term] : undefined}
-                                      onResearch={onResearch} running={running} card={tab} onSaved={onSaved}
+                                      running={running} card={tab} onSaved={onSaved}
                                       gerar={got && rAll.ficha?.conceitos?.[got.term] ? { researchId: research.id, term: got.term } : undefined} />
                                   </div>
                                 );
@@ -849,7 +815,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                                   {selector}
                                   {relNote && <ResultsLayout>{relNote}</ResultsLayout>}
                                   {relDefCard && <ResultsLayout>{relDefCard}</ResultsLayout>}
-                                  {relacaoCount(rel?.blocos) ? <RelacaoView blocos={rel!.blocos!} extra={tablesBlock} onResearch={onResearch} /> : (
+                                  {relacaoCount(rel?.blocos) ? <RelacaoView blocos={rel!.blocos!} extra={tablesBlock} /> : (
                                     <ResultsLayout>
                                       {running && !selectedError && !r.aviso && !rel?.done ? (
                                         <ToneCard tone="lav" title="Em preparação…" icon={<Brain size={14} />}><Skeleton lines={5} /></ToneCard>
@@ -868,7 +834,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                             {selector}
                             {blocoOff("dimensoes") ? <p className="px-1 text-sm text-muted">{blocoOff("dimensoes")}.</p>
                               : sel === REL ? <p className="px-1 text-sm text-muted">As dimensões são de cada conceito; escolha um deles acima.</p>
-                                : <DimensoesView blocos={blocosOf(rAll.blocos, multi ? sel : research.term)?.blocos} onResearch={onResearch} />}
+                                : <DimensoesView blocos={blocosOf(rAll.blocos, multi ? sel : research.term)?.blocos} />}
                           </div>
                         )}
 
@@ -877,7 +843,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                             {selector}
                             {multi?.mode === "relation" ? (
                               <PairLinks parts={multi.parts} relation={rAll.relation} concepts={rAll.thesaurus?.expand?.concepts ?? []}
-                                running={running} onResearch={onResearch} priorities={rAll.orchestration?.abas.interrelacoes?.prioridades}
+                                running={running} priorities={rAll.orchestration?.abas.interrelacoes?.prioridades}
                                 why={rAll.orchestration?.abas.interrelacoes?.porque} sources={scopeIds} />
                             ) : sel === REL ? (
                               <p className="text-sm text-muted">
@@ -889,7 +855,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                                 {INTER_MODULES.filter((k) => !!r.modules[k] || (k === "especialidades" && running && interOn))
                                   .map((k, i) => renderModule(k, i + 1))}
                                 {mode !== "text" && visibleInterAreas(r.modules.especialidades?.interAreas).length > 0 ? (
-                                  <InterdisciplinarAreaCards areas={r.modules.especialidades!.interAreas!} onResearch={onResearch} />
+                                  <InterdisciplinarAreaCards areas={r.modules.especialidades!.interAreas!} />
                                 ) : null}
                               </ResultsLayout>
                             )}
@@ -924,7 +890,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                               <p className="text-sm text-muted">A Neologia é feita por conceito. Escolha um deles acima.</p>
                             ) : (
                               <ResultsLayout>
-                                <NeologiaView neo={neo} running={running} onHits={openNeoHits} hitsOpen={neoHits?.id} glossary={glossaryItem} onResearch={onResearch} moved={{
+                                <NeologiaView neo={neo} running={running} onHits={openNeoHits} hitsOpen={neoHits?.id} glossary={glossaryItem} moved={{
                                   sinonimologia: (running || neoMods.sinonimologia) && renderModule("sinonimologia", 2, neoMods.sinonimologia),
                                   // 1.4.154: sem o que os Derivados, as Locuções e as Formas já mostram
                                   associados: (running || neoMods.termos_associados) && renderModule("termos_associados", 7, neoMods.termos_associados, "", neoShown(neo)),
@@ -939,8 +905,13 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                             {lexSources.length > 0 || semItems.length > 0 ? (
                               <>
                                 <ResultsLayout>
-                                  <Panorama sources={hybridBySource(hybridItems)} unit="trechos" onPick={pickHybrid}
-                                    title="Panorama por obra · base híbrida" />
+                                  {(() => {
+                                    const hybPano = hybridBySource(hybridItems);
+                                    return (
+                                      <Panorama sources={hybPano} zero={zeroFor(hybPano)} unit="trechos" onPick={pickHybrid}
+                                        title="Panorama por obra · base híbrida" />
+                                    );
+                                  })()}
                                 </ResultsLayout>
                                 <p style={toneVars("olive")}
                                   className="flex items-start gap-2.5 rounded-2xl border border-[var(--tone-bd)] bg-[var(--tone-bg)] px-4 py-2.5 text-[13px] leading-relaxed text-[var(--tone)]">
@@ -1105,7 +1076,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                         {tab === "grafo" && (
                           research.status === "done" ? (
                             <Suspense fallback={<Skeleton lines={6} />}>
-                              <GraphView researchId={research.id} onResearch={onResearch} allSources={allSources} selectedIds={research.settings.sources.filter((id) => id !== NO_SOURCES)} />
+                              <GraphView researchId={research.id} allSources={allSources} selectedIds={research.settings.sources.filter((id) => id !== NO_SOURCES)} />
                             </Suspense>
                           ) : (
                             <p className="text-sm text-muted">O grafo fica disponível quando a pesquisa terminar.</p>
@@ -1139,7 +1110,6 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                                 research={research}
                                 typo={typo}
                                 onSaved={onSaved}
-                                onResearch={onResearch}
                               />
                             </Suspense>
                           ) : (
@@ -1208,8 +1178,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                             {/* a família léxica: as formas criadas a partir do radical (antes, aba própria e os derivados da Neologia) */}
                             {famTerm && sel !== REL ? (
                               <Suspense fallback={<Skeleton lines={6} />}>
-                                <FamilyView research={research} term={famTerm} family={family} modules={r.modules} allSources={allSources}
-                                  onResearch={onResearch} />
+                                <FamilyView research={research} term={famTerm} family={family} modules={r.modules} allSources={allSources} />
                               </Suspense>
                             ) : multi ? (
                               <p className="text-sm text-muted">Cada conceito tem a sua família léxica: escolha um deles acima.</p>
@@ -1244,8 +1213,13 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                             {semItems.length ? (
                               <>
                                 <ResultsLayout>
-                                  <Panorama sources={hybridBySource(semFused)} unit="trechos" onPick={pickSemantic}
-                                    title="Panorama por obra · busca semântica" />
+                                  {(() => {
+                                    const semPano = hybridBySource(semFused);
+                                    return (
+                                      <Panorama sources={semPano} zero={zeroFor(semPano)} unit="trechos" onPick={pickSemantic}
+                                        title="Panorama por obra · busca semântica" />
+                                    );
+                                  })()}
                                 </ResultsLayout>
                                 <div className="flex justify-end">
                                   <button

@@ -104,8 +104,14 @@ lista, pergunta ou resposta) aparece acima do trecho; L0 tem o selo «trecho» e
 parágrafo inteiro; L2 tem o selo «bloco» com a faixa §§ e os parágrafos separados. A posição do trecho é o
 `lexical_row` (no R3 o `metadata.number` é a numeração da própria obra, que segue no «Nº»).
 
-O trecho achado recebe os parágrafos ligados a ele pelas marcações do corpus (`clusters.enrich_items`). O bloco
-semântico já reúne os seus (`unitSpans`) e só recebe o começo da sequência, quando falta: nenhum parágrafo se repete.
+O trecho achado recebe os parágrafos ligados a ele pelas marcações do corpus (`clusters.enrich_items`), priorizando
+os parágrafos anteriores em dependência estrita (`depends`, `continues`, `fragment`) e sendo mais seletivo em cadeias
+longas de desenvolvimento (`develops`). Na leitura léxica (`steps.lexical_item`), os campos `continuity`, `dependency`,
+`paragraphRole`, `list_intro_text` (fonte primária do **Enunciado** de listagens) e `question` vêm direto do
+`metadata` do MainServer. Na **Busca Corpus**, a aba **Bases** abre inicialmente na sub-aba **Léxica** (exceto em
+pesquisa exclusivamente semântica), o **Panorama por obra** recolhe inicialmente as obras zeradas em «N obras sem
+resultados», e os cards distinguem dependência estrita de continuidade de ideia. O bloco semântico já reúne os seus
+(`unitSpans`) e só recebe o começo da sequência, quando falta: nenhum parágrafo se repete.
 
 Tudo isso, mais os **trechos fixos** (o verbete e o glossário), forma a **base de entrada** (`bases.Entrada`).
 

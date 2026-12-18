@@ -1,4 +1,4 @@
-import { BookMarked, Search, Share2 } from "lucide-react";
+import { BookMarked, Share2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { fold, fmt } from "../../lib/text";
 import type { ExpandConcept, RelationResult } from "../../lib/types";
@@ -81,7 +81,7 @@ function storedView(): BridgeView {
 }
 
 /** Interrelações de uma pesquisa só da relação: os verbetes sobre o par e as pontes entre os conceitos. */
-export function PairLinks({ parts, relation, concepts, running, onResearch, priorities = [], why, sources }: {
+export function PairLinks({ parts, relation, concepts, running, priorities = [], why, sources }: {
   parts: string[];
   /** Os vizinhos que o orquestrador mandou considerar primeiro: vêm à frente, em destaque. */
   priorities?: string[];
@@ -90,7 +90,6 @@ export function PairLinks({ parts, relation, concepts, running, onResearch, prio
   relation?: RelationResult;
   concepts: ExpandConcept[];
   running: boolean;
-  onResearch?: (term: string) => void;
   /** As obras da pesquisa, para o painel de leitura. */
   sources: string[];
 }) {
@@ -139,13 +138,7 @@ export function PairLinks({ parts, relation, concepts, running, onResearch, prio
   };
 
   const pane = reading && (
-    <ReadingPane spec={reading.spec} sources={sources}
-      footer={onResearch && (
-        <button onClick={() => onResearch(reading.c.display)}
-          className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[var(--tone-bd)] bg-surface px-2.5 py-1 text-[12.5px] text-[var(--tone)] hover:bg-[var(--tone-bg)]">
-          <Search size={12} />Pesquisar «{reading.c.display}»
-        </button>
-      )} />
+    <ReadingPane spec={reading.spec} sources={sources} />
   );
 
   return (

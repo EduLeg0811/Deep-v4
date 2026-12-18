@@ -36,7 +36,7 @@ export function groupItems(itens: BlocoItem[]): { rotulo: string; itens: BlocoIt
 }
 
 /** Um item: o título e a frase; o rótulo (quando o bloco o pede), alinhado à margem direita para não cortar a leitura. */
-function ItemRow({ it, onResearch }: { it: BlocoItem; onResearch?: (t: string) => void }) {
+function ItemRow({ it }: { it: BlocoItem }) {
   const tipo = TIPO_LABEL[it.tipo];
   const rot = it.rotulo && !same(it.rotulo, it.titulo) && it.rotulo.trim().toLowerCase() !== EXTERNO ? it.rotulo.trim() : "";
   return (
@@ -52,7 +52,7 @@ function ItemRow({ it, onResearch }: { it: BlocoItem; onResearch?: (t: string) =
           <span className="ml-1.5 text-[10.5px] text-muted italic" title="A verificação de sustentação deste item ficou indisponível.">apoio indisponível</span>
         )}
         {": "}
-        <InlineCorpus text={it.texto} onResearch={onResearch} />
+        <InlineCorpus text={it.texto} />
       </span>
       {rot && (
         <span className="ml-2 max-w-[11rem] shrink-0 truncate rounded-full border border-[var(--tone-bd)] px-1.5 text-right text-[10.5px] text-[var(--tone)]"
@@ -65,8 +65,8 @@ function ItemRow({ it, onResearch }: { it: BlocoItem; onResearch?: (t: string) =
 const GROUP_TITLE: Record<string, string> = { [EXTERNO]: "Áreas externas" };
 
 /** Um bloco como subseção do card: o nome, a definição nuclear (se houver e o card não tiver síntese), os itens. */
-export function BlocoSection({ bloco, nome, withSintese, onResearch, bare }: {
-  bloco: Bloco; nome: string; withSintese: boolean; onResearch?: (t: string) => void;
+export function BlocoSection({ bloco, nome, withSintese, bare }: {
+  bloco: Bloco; nome: string; withSintese: boolean;
   /** 1.6.009: o bloco é o próprio card (o nome já está no título): sem o cabeçalho, só as marcas. */
   bare?: boolean;
 }) {
@@ -97,13 +97,13 @@ export function BlocoSection({ bloco, nome, withSintese, onResearch, bare }: {
         {bloco.meta?.reprovado && <span className="font-normal tracking-normal text-muted normal-case" title={`Nota ${bloco.meta.portao ?? "?"} de 4 no portão da conferência.`}>reprovado na conferência</span>}
         {!!faltam?.length && <span className="font-normal tracking-normal text-muted normal-case">conferência incompleta ({faltam.join(", ")})</span>}
       </h4>
-      {withSintese && bloco.sintese && <p className="prose-cons mb-2"><InlineCorpus text={bloco.sintese} onResearch={onResearch} /></p>}
+      {withSintese && bloco.sintese && <p className="prose-cons mb-2"><InlineCorpus text={bloco.sintese} /></p>}
       <div className="space-y-2.5">
         {groups.map((g) => (
           <div key={g.rotulo || "_"}>
             {GROUP_TITLE[g.rotulo] && <p className="mb-1 text-[11.5px] font-medium text-ink-soft">{GROUP_TITLE[g.rotulo]}</p>}
             <ul className="space-y-1.5">
-              {g.itens.map((it, i) => <ItemRow key={i} it={it} onResearch={onResearch} />)}
+              {g.itens.map((it, i) => <ItemRow key={i} it={it} />)}
             </ul>
           </div>
         ))}
@@ -111,7 +111,7 @@ export function BlocoSection({ bloco, nome, withSintese, onResearch, bare }: {
           <div className="pt-1">
             <p className="mb-1 text-[11.5px] font-medium text-ink-soft">Aspectos complementares</p>
             <ul className="space-y-1.5">
-              {complementares.map((it, i) => <ItemRow key={`comp-${i}`} it={it} onResearch={onResearch} />)}
+              {complementares.map((it, i) => <ItemRow key={`comp-${i}`} it={it} />)}
             </ul>
           </div>
         )}
@@ -136,9 +136,9 @@ const cheio = (b?: Bloco) => !!(b && (b.itens.length || b.sintese || b.markdown?
 
 /** O card genérico: a síntese do card, cada bloco com item como subseção; os vazios, numa linha no fim, com o motivo
  *  e, quando dá, o botão «Gerar» (fase 6c: produção sob demanda). */
-function BlocoCard({ card, blocos, nomes, sintese, onResearch, onGerar, busy }: {
+function BlocoCard({ card, blocos, nomes, sintese, onGerar, busy }: {
   card: CardReceita; blocos: Record<string, Bloco>; nomes: Record<string, { nome: string }>;
-  sintese?: CardSintese; onResearch?: (t: string) => void;
+  sintese?: CardSintese;
   onGerar?: (ids: string[]) => void; busy?: boolean;
 }) {
   const nome = (b: string) => nomes[b]?.nome ?? blocos[b]?.nome ?? b;
@@ -156,7 +156,7 @@ function BlocoCard({ card, blocos, nomes, sintese, onResearch, onGerar, busy }: 
     <ToneCard tone="lav" icon={<Blocks size={14} />} title={card.titulo} collapsible={!cheios.length && !geraveis.length}
       defaultOpen={!!cheios.length || !!geraveis.length}
       aside={!cheios.length ? <span className="text-[11px] text-muted">vazio</span> : null} className="h-full">
-      {sint && <p className="prose-cons mb-3"><InlineCorpus text={sint} onResearch={onResearch} /></p>}
+      {sint && <p className="prose-cons mb-3"><InlineCorpus text={sint} /></p>}
       {!cheios.length ? (
         <p className="text-sm text-muted">
           Os blocos deste card ficaram vazios: {vazios.map((b) => `${nome(b)} (${motivoVazio(blocos[b]).texto})`).join("; ")}.
@@ -165,7 +165,7 @@ function BlocoCard({ card, blocos, nomes, sintese, onResearch, onGerar, busy }: 
       ) : (
         <div className={cx("space-y-4", sint && "border-t border-[var(--line)] pt-3")}>
           {cheios.map((b) => (
-            <BlocoSection key={b} bloco={blocos[b]} nome={nome(b)} withSintese={!sint} onResearch={onResearch} />
+            <BlocoSection key={b} bloco={blocos[b]} nome={nome(b)} withSintese={!sint} />
           ))}
         </div>
       )}
@@ -192,8 +192,8 @@ export function blocosOf(all: Record<string, Record<string, Bloco>> | undefined,
 /** Quantos cards do arranjo têm item (o número da aba, sem esperar a declaração: todos os blocos com item). */
 /** A aba Compreensão: o arranjo `compreensao_blocos`. `gerar`: a pesquisa (concluída, com a ficha guardada)
  *  e o conceito, para a produção sob demanda; o que volta fica por cima dos blocos da pesquisa até ela ser relida. */
-export function BlocosView({ blocos, sinteses, onResearch, running, gerar, card, onSaved }: {
-  blocos?: Record<string, Bloco>; sinteses?: Record<string, CardSintese>; onResearch?: (t: string) => void; running?: boolean;
+export function BlocosView({ blocos, sinteses, running, gerar, card, onSaved }: {
+  blocos?: Record<string, Bloco>; sinteses?: Record<string, CardSintese>; running?: boolean;
   gerar?: { researchId: string; term: string };
   onSaved?: (id: string) => Promise<void>;
   /** 1.6.009: só este card-receita, com um card por bloco (a aba dele). */
@@ -230,17 +230,17 @@ export function BlocosView({ blocos, sinteses, onResearch, running, gerar, card,
       {fail && <p className="mb-2 text-sm text-muted">Não foi possível gerar: {fail}</p>}
       {card ? (
         <BlocosDoCard decl={data} card={card} blocos={mine?.blocos ?? blocos} sinteses={mine?.sinteses ?? sinteses}
-          onResearch={onResearch} onGerar={onGerar} busy={busy} />
+          onGerar={onGerar} busy={busy} />
       ) : (
         <BlocosArranjo decl={data} blocos={mine?.blocos ?? blocos} sinteses={mine?.sinteses ?? sinteses}
-          onResearch={onResearch} onGerar={onGerar} busy={busy} />
+          onGerar={onGerar} busy={busy} />
       )}
     </>
   );
 }
 
-export function BlocosArranjo({ decl, blocos, sinteses, onResearch, arranjo = "compreensao_blocos", onGerar, busy }: {
-  decl: Arranjos; blocos: Record<string, Bloco>; sinteses?: Record<string, CardSintese>; onResearch?: (t: string) => void;
+export function BlocosArranjo({ decl, blocos, sinteses, arranjo = "compreensao_blocos", onGerar, busy }: {
+  decl: Arranjos; blocos: Record<string, Bloco>; sinteses?: Record<string, CardSintese>;
   arranjo?: string; onGerar?: (ids: string[]) => void; busy?: boolean;
 }) {
   const ids = decl.arranjos.find((a) => a.id === arranjo)?.cards ?? [];
@@ -249,7 +249,7 @@ export function BlocosArranjo({ decl, blocos, sinteses, onResearch, arranjo = "c
     <ResultsLayout>
       {cards.map((c, i) => (
         <motion.div key={c.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-          <BlocoCard card={c} blocos={blocos} nomes={decl.blocos} sintese={sinteses?.[c.id]} onResearch={onResearch}
+          <BlocoCard card={c} blocos={blocos} nomes={decl.blocos} sintese={sinteses?.[c.id]}
             onGerar={onGerar} busy={busy} />
         </motion.div>
       ))}
@@ -259,9 +259,9 @@ export function BlocosArranjo({ decl, blocos, sinteses, onResearch, arranjo = "c
 
 /** 1.6.009: a aba de um card-receita: a síntese do card (se ele a pede) e um card por bloco, na ordem da receita; o
  *  bloco vazio fica como card recolhido, com o motivo e, quando dá, o botão «Gerar». */
-export function BlocosDoCard({ decl, card, blocos, sinteses, onResearch, onGerar, busy }: {
+export function BlocosDoCard({ decl, card, blocos, sinteses, onGerar, busy }: {
   decl: Arranjos; card: string; blocos: Record<string, Bloco>; sinteses?: Record<string, CardSintese>;
-  onResearch?: (t: string) => void; onGerar?: (ids: string[]) => void; busy?: boolean;
+  onGerar?: (ids: string[]) => void; busy?: boolean;
 }) {
   const c = decl.cards.find((x) => x.id === card);
   if (!c) return <p className="text-sm text-muted">Card fora da declaração: {card}.</p>;
@@ -279,7 +279,7 @@ export function BlocosDoCard({ decl, card, blocos, sinteses, onResearch, onGerar
     <ResultsLayout>
       {sint && (
         <ToneCard tone="lav" icon={<Blocks size={14} />} title={`${c.titulo}: síntese`}>
-          <p className="prose-cons"><InlineCorpus text={sint} onResearch={onResearch} /></p>
+          <p className="prose-cons"><InlineCorpus text={sint} /></p>
         </ToneCard>
       )}
       {c.blocos.map((b, i) => {
@@ -290,7 +290,7 @@ export function BlocosDoCard({ decl, card, blocos, sinteses, onResearch, onGerar
           <motion.div key={b} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
             <ToneCard tone="lav" icon={<Blocks size={14} />} title={nome(b)} collapsible={!full && !m.gera} defaultOpen={full || m.gera}
               aside={!full ? <span className="text-[11px] text-muted">vazio</span> : null} className="h-full">
-              {full ? <BlocoSection bloco={bl!} nome={nome(b)} withSintese onResearch={onResearch} bare /> : (
+              {full ? <BlocoSection bloco={bl!} nome={nome(b)} withSintese bare /> : (
                 <p className="text-sm text-muted">Sem conteúdo: {m.texto}.{m.gera && btn([b], "Gerar")}</p>
               )}
             </ToneCard>
@@ -303,7 +303,7 @@ export function BlocosDoCard({ decl, card, blocos, sinteses, onResearch, onGerar
 }
 
 /** 1.6.011: a aba Dimensões, um card por eixo (`lib/dimensoes.ts`); cada item com o bloco de onde veio à direita. */
-export function DimensoesView({ blocos, onResearch }: { blocos?: Record<string, Bloco>; onResearch?: (t: string) => void }) {
+export function DimensoesView({ blocos }: { blocos?: Record<string, Bloco> }) {
   const dims = dimensoes(blocos);
   if (!dims.length) {
     return <p className="px-1 text-sm text-muted">Sem item rotulado nos blocos Atributologia, Criteriologia, Efeitologia e Holossomatologia desta pesquisa.</p>;
@@ -316,7 +316,7 @@ export function DimensoesView({ blocos, onResearch }: { blocos?: Record<string, 
             aside={<span className="text-[11px] text-muted tabular-nums">{d.itens.length}</span>}>
             <ul className="space-y-1.5">
               {d.itens.map(({ bloco, item }, k) => (
-                <ItemRow key={k} it={{ ...item, rotulo: blocos?.[bloco]?.nome || bloco }} onResearch={onResearch} />
+                <ItemRow key={k} it={{ ...item, rotulo: blocos?.[bloco]?.nome || bloco }} />
               ))}
             </ul>
           </ToneCard>
@@ -333,8 +333,8 @@ export function cardCount(decl: Arranjos | undefined, card: string, blocos?: Rec
 }
 
 /** 1.6.005: a relação «A e B» em blocos (o mesmo formato da Compreensão): um card por bloco, e as tabelas no fim. */
-export function RelacaoView({ blocos, extra, onResearch }: {
-  blocos: Record<string, Bloco>; extra?: ReactNode; onResearch?: (t: string) => void;
+export function RelacaoView({ blocos, extra }: {
+  blocos: Record<string, Bloco>; extra?: ReactNode;
 }) {
   const list = Object.entries(blocos).filter(([, b]) => b.itens?.length);
   return (
@@ -342,7 +342,7 @@ export function RelacaoView({ blocos, extra, onResearch }: {
       {list.map(([id, b]) => (
         <ToneCard key={id} tone="lav" title={b.nome} icon={<Blocks size={14} />} audit={`relacao:${b.nome}`}>
           <ul className="space-y-1.5">
-            {b.itens.map((it, i) => <ItemRow key={i} it={it} onResearch={onResearch} />)}
+            {b.itens.map((it, i) => <ItemRow key={i} it={it} />)}
           </ul>
         </ToneCard>
       ))}

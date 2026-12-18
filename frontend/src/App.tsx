@@ -62,7 +62,50 @@ export default function App() {
   const [serverOk, setServerOk] = useState<boolean | null>(null);
   const [runtime, setRuntime] = useState<RuntimeMetrics | null>(null);
   const [resuming, setResuming] = useState(false);
-  const [refiningCorpus, setRefiningCorpus] = useState(false);
+  const [userDefaults, setUserDefaults] = useState<{ deep?: Partial<Settings>; corpus?: Partial<Settings>; bot?: Partial<BotSettings> }>(() => {
+    try { return JSON.parse(localStorage.getItem("dr.userDefaults") || "{}") as { deep?: Partial<Settings>; corpus?: Partial<Settings>; bot?: Partial<BotSettings> }; }
+    catch { return {}; }
+  });
+  useEffect(() => {
+    let alive = true;
+    api.getUserDefaults().then((r) => {
+      if (!alive || !r?.defaults) return;
+      setUserDefaults(r.defaults);
+      try { localStorage.setItem("dr.userDefaults", JSON.stringify(r.defaults)); } catch { /* sem armazenamento */ }
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+  const pinDefaults = (mode: "deep" | "corpus" | "bot", payload: Settings | BotSettings) => {
+    const clean = { ...payload } as Record<string, unknown>;
+    delete clean.lexicalQuery;
+    setUserDefaults((cur) => {
+      const next = { ...cur, [mode]: clean };
+      try { localStorage.setItem("dr.userDefaults", JSON.stringify(next)); } catch { /* sem armazenamento */ }
+      return next;
+    });
+    api.saveUserDefaults(mode, clean).catch(() => undefined);
+  };
+  const clearPinnedDefaults = (mode: "deep" | "corpus" | "bot") => {
+    setUserDefaults((cur) => {
+      const next = { ...cur };
+      delete next[mode];
+      try { localStorage.setItem("dr.userDefaults", JSON.stringify(next)); } catch { /* sem armazenamento */ }
+      return next;
+    });
+    api.clearUserDefaults(mode).catch(() => undefined);
+  };
+  const effectiveDeepDefaults: Settings = useMemo(
+    () => ({ ...DEFAULT_SETTINGS, ...(userDefaults.deep ?? {}), researchMode: "deep", lexicalQuery: "" }),
+    [userDefaults.deep],
+  );
+  const effectiveCorpusDefaults: Settings = useMemo(
+    () => ({ ...CORPUS_SETTINGS, ...(userDefaults.corpus ?? {}), researchMode: "corpus", lexicalQuery: "" }),
+    [userDefaults.corpus],
+  );
+  const effectiveBotDefaults: BotSettings = useMemo(
+    () => ({ ...DEFAULT_BOT_SETTINGS, ...(userDefaults.bot ?? {}) }),
+    [userDefaults.bot],
+  );
   const [collapsed, setCollapsed] = useState(false);
   // largura do painel esquerdo, ajustável arrastando a borda (lembrada no navegador)
   const [sideWidth, setSideWidth] = useState(() => {
@@ -250,7 +293,7 @@ export default function App() {
 
   const {
     checking, correction, preview, field, choice, match,
-    start, startAll, pickMatch, pickField, pickTerm, pickPlan, cancelChoice, abortPending, clearForOpen,
+    start, pickMatch, pickField, pickTerm, pickPlan, cancelChoice, abortPending, clearForOpen,
   } = usePorteira({
     settings,
     stopWatch,
@@ -425,11 +468,26 @@ export default function App() {
                         setSettings={setSettings}
                         botSettings={botSettings}
                         setBotSettings={setBotSettings}
+                        defaults={effectiveBotDefaults}
+                        hasPinnedDefaults={Boolean(userDefaults.bot)}
+                        onPinDefaults={(b) => pinDefaults("bot", b)}
+                        onResetFactoryDefaults={() => {
+                          clearPinnedDefaults("bot");
+                          setBotSettings({ ...DEFAULT_BOT_SETTINGS });
+                        }}
                         advanced={advancedMode}
                       />
                     ) : (
                       <SettingsPanel key={researchMode} options={options} settings={settings} setSettings={setSettings}
-                        defaults={researchMode === "corpus" ? CORPUS_SETTINGS : DEFAULT_SETTINGS}
+                        defaults={researchMode === "corpus" ? effectiveCorpusDefaults : effectiveDeepDefaults}
+                        hasPinnedDefaults={Boolean(researchMode === "corpus" ? userDefaults.corpus : userDefaults.deep)}
+                        onPinDefaults={(s) => pinDefaults(researchMode === "corpus" ? "corpus" : "deep", s)}
+                        onResetFactoryDefaults={() => {
+                          const m = researchMode === "corpus" ? "corpus" : "deep";
+                          clearPinnedDefaults(m);
+                          setSettings(m === "corpus" ? { ...CORPUS_SETTINGS } : { ...DEFAULT_SETTINGS });
+                          setSourcesTouched(false);
+                        }}
                         advanced={advancedMode} onAdvanced={chooseMode}
                         focusGroup={settingsFocus}
                         onRestore={() => setSourcesTouched(false)} />
@@ -721,50 +779,9 @@ export default function App() {
                       ))}
                     </article>
                   ) : (
-                    <Results research={current} typo={typo} viewMode={settings.viewMode} onResearch={start} onResearchAll={startAll}
+                    <Results research={current} typo={typo} viewMode={settings.viewMode}
                       allSources={options?.sources ?? []} graphState={graphState} prices={options?.prices}
                       onOpenSettings={() => openSettingsAt("sources")}
-                    onOpenVitrines={() => openSettingsAt("produce")}
-                      refiningCorpus={refiningCorpus}
-                      onRefineCorpus={(nextTerm, patch) => {
-                        const nextCorpus: Settings = {
-                          ...CORPUS_SETTINGS,
-                          ...storedCorpusSettings,
-                          ...(patch ?? {}),
-                          researchMode: "corpus",
-                          lexicalQuery: "",
-                        };
-                        if (patch) setCorpusSettings({ ...storedCorpusSettings, ...patch, researchMode: "corpus", lexicalQuery: "" });
-                        setHomeMode("corpus");
-                        setResearchMode("corpus");
-                        const sameTerm = nextTerm.trim().toLowerCase() === current.term.trim().toLowerCase();
-                        const canRefineInPlace = Boolean(
-                          patch && sameTerm && current.settings.researchMode === "corpus"
-                          && current.status === "done" && !current.id.startsWith("pending-"),
-                        );
-                        if (canRefineInPlace) {
-                          const targetId = current.id;
-                          setRefiningCorpus(true);
-                          setError(null);
-                          api.corpusRefine(targetId, {
-                            ...(patch?.searchType !== undefined ? { searchType: patch.searchType } : {}),
-                            ...(patch?.lexicalMatch !== undefined ? { lexicalMatch: patch.lexicalMatch } : {}),
-                            ...(patch?.lexicalStem !== undefined ? { lexicalStem: patch.lexicalStem } : {}),
-                            ...(patch?.ordering !== undefined ? { ordering: patch.ordering } : {}),
-                            ...(patch?.corpusExpandView !== undefined ? { corpusExpandView: patch.corpusExpandView } : {}),
-                          })
-                            .then((updated) => setCurrent((c) => (c?.id === targetId ? updated : c)))
-                            .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
-                            .finally(() => setRefiningCorpus(false));
-                          return;
-                        }
-                        void start(nextTerm, false, undefined, nextCorpus);
-                      }}
-                      onDeepResearch={(nextTerm) => {
-                        setHomeMode("deep");
-                        setResearchMode("deep");
-                        void start(nextTerm, false, undefined, deepSettings);
-                      }}
                       onSaved={(id) => api.get(id).then((r) => setCurrent((c) => c?.id === id ? r : c))} />
                   )}
                 </ErrorBoundary>

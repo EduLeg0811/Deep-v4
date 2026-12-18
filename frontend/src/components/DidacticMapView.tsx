@@ -200,7 +200,6 @@ export function DidacticMapView({
   nuclear,
   running,
   onOpenTab,
-  onResearch,
 }: {
   term: string;
   result: ResearchResult;
@@ -209,7 +208,6 @@ export function DidacticMapView({
   nuclear?: string;
   running: boolean;
   onOpenTab: (t: Tab) => void;
-  onResearch?: (term: string) => void;
 }) {
   const mods = useMemo<Record<string, ModuleResult | undefined>>(() => result.modules ?? {}, [result.modules]);
   const axes = useMemo(() => mapAxes(blocos, mods), [blocos, mods]);
@@ -328,7 +326,7 @@ export function DidacticMapView({
                   <Quote size={12} /> Definição Nuclear
                 </div>
                 <p className="font-serif text-[1.02rem] leading-relaxed text-ink">
-                  <InlineCorpus text={coreDef} onResearch={onResearch} />
+                  <InlineCorpus text={coreDef} />
                 </p>
               </div>
             ) : (
@@ -338,7 +336,7 @@ export function DidacticMapView({
             {result.focus?.content && (
               <div style={toneVars("clay")} className="rounded-2xl border border-[var(--tone-bd)] bg-[var(--tone-bg)]/80 px-4 py-3 text-[13px] text-ink">
                 <span className="mr-1.5 font-semibold text-[var(--tone)] uppercase text-[11px] tracking-wide">Foco da consulta:</span>
-                <InlineCorpus text={result.focus.content.split("\n")[0]} onResearch={onResearch} />
+                <InlineCorpus text={result.focus.content.split("\n")[0]} />
               </div>
             )}
           </div>
@@ -569,16 +567,6 @@ export function DidacticMapView({
                                   )}
                                 </span>
                               </button>
-                              {onResearch && it.researchable && (
-                                <button
-                                  type="button"
-                                  onClick={() => onResearch(it.title)}
-                                  className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-muted hover:bg-[var(--tone-bg)] hover:text-[var(--tone)]"
-                                  title={`Pesquisar «${it.title}»`}
-                                >
-                                  <Search size={11} />
-                                </button>
-                              )}
                             </div>
                             <AnimatePresence initial={false}>
                               {itemOpen && (
@@ -591,7 +579,7 @@ export function DidacticMapView({
                                 >
                                   {it.body ? (
                                     <p className="font-serif text-[13.5px] leading-relaxed text-ink-soft">
-                                      <InlineCorpus text={it.body} onResearch={onResearch} />
+                                      <InlineCorpus text={it.body} />
                                     </p>
                                   ) : (
                                     <p className="text-[12px] italic text-muted">Item registrado sem descrição complementar.</p>

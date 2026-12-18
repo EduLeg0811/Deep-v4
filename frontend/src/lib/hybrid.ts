@@ -30,6 +30,15 @@ export interface HybridItem {
   similarity?: number;
   /** A nota da fusão (a soma de 1/(K + posição)). */
   score: number;
+  /** Posição do parágrafo na obra e ligações de continuidade / dependência / listagem / pergunta. */
+  row?: number | null;
+  contextRows?: number[];
+  leadRow?: number;
+  leadText?: string;
+  continuity?: string;
+  dependency?: string;
+  paragraphRole?: string;
+  question?: string;
   /** O trecho da semântica: o que o índice diz da unidade (a camada, os parágrafos dela e o contexto), quando diz. */
   unit?: { layer?: UnitLayer; spans?: UnitSpan[]; context?: UnitContext };
 }
@@ -66,26 +75,46 @@ export function fuseHybrid(sources: LexicalSource[], semantic: SemanticItem[],
     out.set(id, {
       key: lexKey(src, it), origin: "lexica", indexId: src.indexId, source: src.label, title: it.title, text: it.text,
       meta: it.meta, ...(it.form ? { form: it.form } : {}), lexPos: i + 1, score: 1 / (k + i + 1),
+      row: it.row,
+      ...(it.contextRows?.length ? { contextRows: it.contextRows } : {}),
+      ...(it.leadRow != null ? { leadRow: it.leadRow } : {}),
+      ...(it.leadText ? { leadText: it.leadText } : {}),
+      ...(it.continuity ? { continuity: it.continuity } : {}),
+      ...(it.dependency ? { dependency: it.dependency } : {}),
+      ...(it.paragraphRole ? { paragraphRole: it.paragraphRole } : {}),
+      ...(it.question ? { question: it.question } : {}),
     });
   });
   semantic.forEach((it, i) => {
     const num = it.meta.find((m) => m.key === "number")?.value;
-    const ids = sameKeys(it.indexId, it.row ?? (num != null && /^\d+$/.test(num) ? Number(num) : null), it.text);
+    const semRow = it.row ?? (num != null && /^\d+$/.test(num) ? Number(num) : null);
+    const ids = sameKeys(it.indexId, semRow, it.text);
     const known = ids.map((x) => alias.get(x)).find((x) => x != null);
     const id = known ?? ids[0];
     const hit = out.get(id);
     const part = 1 / (k + i + 1);
+    const unit = it.unitLayer || it.unitSpans || it.unitContext
+      ? { layer: it.unitLayer, spans: it.unitSpans, context: it.unitContext } : undefined;
     if (hit?.semPos != null) return;  // o mesmo parágrafo mais abaixo na própria semântica: vale a 1.ª posição
     if (hit) {
-      out.set(id, { ...hit, semPos: i + 1, similarity: it.score, score: hit.score + part });
+      out.set(id, {
+        ...hit, semPos: i + 1, similarity: it.score, score: hit.score + part,
+        ...(unit && !hit.unit ? { unit } : {}),
+        ...(it.contextRows?.length && !hit.contextRows ? { contextRows: it.contextRows } : {}),
+        ...(it.leadRow != null && hit.leadRow == null ? { leadRow: it.leadRow } : {}),
+        ...(it.leadText && !hit.leadText ? { leadText: it.leadText } : {}),
+      });
       return;
     }
     ids.forEach((x) => alias.set(x, id));
     out.set(id, {
       key: semKey(i), origin: "semantica", indexId: it.indexId, source: it.source, title: it.title, text: it.text,
       meta: it.meta, semPos: i + 1, similarity: it.score, score: part,
-      ...(it.unitLayer || it.unitSpans || it.unitContext
-        ? { unit: { layer: it.unitLayer, spans: it.unitSpans, context: it.unitContext } } : {}),
+      ...(semRow != null ? { row: semRow } : {}),
+      ...(it.contextRows?.length ? { contextRows: it.contextRows } : {}),
+      ...(it.leadRow != null ? { leadRow: it.leadRow } : {}),
+      ...(it.leadText ? { leadText: it.leadText } : {}),
+      ...(unit ? { unit } : {}),
     });
   });
   return [...out.values()].sort((a, b) => b.score - a.score

@@ -1,5 +1,4 @@
-import { ArrowUp, Globe2, LayoutGrid, Loader2, Search, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { Globe2, LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { NO_SOURCES } from "../../lib/config";
 import { tabsOf } from "../../lib/tabs";
 import type { Settings } from "../../lib/types";
@@ -341,96 +340,6 @@ export function PorteiraQuickBar({
             </button>
           )}
         </div>
-      )}
-    </div>
-  );
-}
-
-/** Barra de refinamento inline da Busca Corpus, usando a linguagem visual padrão do app. Os parâmetros mudados
- * aqui ficam pendentes até «Refazer a Busca» (ou Enter no campo): nenhum deles dispara a busca sozinho. */
-export function CorpusSearchBar({
-  term,
-  settings,
-  running,
-  refining = false,
-  totalSources,
-  onSearch,
-  onOpenSettings,
-  onOpenVitrines,
-}: {
-  term: string;
-  settings: Settings;
-  running: boolean;
-  refining?: boolean;
-  totalSources: number;
-  onSearch: (nextTerm: string, patch?: Partial<Settings>) => void;
-  onOpenSettings?: () => void;
-  onOpenVitrines?: () => void;
-}) {
-  const [draft, setDraft] = useState(term);
-  const [prevTerm, setPrevTerm] = useState(term);
-  const [pending, setPending] = useState<Partial<Settings>>({});
-  if (prevTerm !== term) {
-    setPrevTerm(term);
-    setDraft(term);
-    setPending({});
-  }
-
-  const busy = running || refining;
-  const noneSelected = settings.sources.includes(NO_SOURCES);
-  const shown: Settings = { ...settings, ...pending };
-  const changed = Object.keys(pending).length > 0;
-  const stage = (patch: Partial<Settings>) => {
-    const next: Partial<Settings> = { ...pending, ...patch };
-    for (const key of Object.keys(next) as (keyof Settings)[]) {
-      if (next[key] === settings[key]) delete next[key];
-    }
-    setPending(next);
-  };
-  const submit = () => {
-    const q = draft.trim() || term;
-    if (!q || noneSelected || busy) return;
-    onSearch(q, changed ? pending : undefined);
-    setPending({});
-  };
-
-  return (
-    <div className="space-y-2.5 rounded-2xl border border-line bg-surface px-4 py-3">
-      <div className="flex items-center gap-2.5">
-        {refining ? <Loader2 size={15} className="shrink-0 animate-spin text-clay" aria-hidden /> : <Search size={15} className="shrink-0 text-clay" aria-hidden />}
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && submit()}
-          aria-label="Refinar busca no corpus"
-          placeholder="Buscar termo, frase entre aspas ou expressão booleana (& | ! *)…"
-          className="min-w-0 flex-1 bg-transparent font-serif text-[16px] text-ink outline-none placeholder:font-sans placeholder:text-[13px] placeholder:text-muted/70"
-        />
-        <button
-          type="button"
-          onClick={() => submit()}
-          disabled={busy || !draft.trim() || noneSelected}
-          title={changed ? "Refazer a busca com os parâmetros alterados" : "Refazer a busca no corpus"}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-clay px-3 py-1.5 text-xs font-medium text-white shadow-xs transition hover:brightness-105 disabled:opacity-40"
-        >
-          <span>{refining ? "Atualizando…" : "Refazer a Busca"}</span>
-          {!refining && <ArrowUp size={13} />}
-        </button>
-      </div>
-
-      <CorpusQuickControls
-        settings={shown}
-        totalSources={totalSources}
-        disabled={busy}
-        onPatch={stage}
-        onOpenSettings={onOpenSettings}
-        onOpenVitrines={onOpenVitrines}
-        className="border-t border-line/70 pt-2.5"
-      />
-      {changed && !busy && (
-        <p role="status" className="text-[11.5px] text-clay">
-          Parâmetros alterados: clique em «Refazer a Busca» para aplicá-los.
-        </p>
       )}
     </div>
   );

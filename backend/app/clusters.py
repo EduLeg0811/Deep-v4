@@ -43,10 +43,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "nextMin": 0.60,
     "maxPrevSteps": 2,
     "maxNextSteps": 1,
-    "maxMergedChars": 1800,
+    "maxMergedChars": 2200,
     "listMaxItems": 4,
     "consolidateOverlaps": True,
-    "heuristicFallback": True,
+    "heuristicFallback": False,
 }
 
 # Prompt curto em cache para a Decisions API julgar vínculos consecutivos (A, B) dentro do mesmo capítulo
@@ -925,13 +925,22 @@ def enrich_items(
         parts: dict[int, str] = {row: anchor_text}
         used_chars = len(anchor_text)
 
-        # Prioriza `leadRow` (enunciado) primeiro, depois vizinhos mais próximos do âncora
+        # Prioriza `leadRow` (enunciado) primeiro; em dependência estrita, prioriza anteriores; em `develops` longo,
+        # evita inflar `contextText` com cadeias longas quando o parágrafo âncora já é autossuficiente.
+        dep = str(it.get("dependency") or "").strip().lower()
+        strict_dep = dep in ("depends", "continues", "fragment")
         ordered_candidates = [r for r in target_rows if r != row]
         if lead_row is not None and lead_row in ordered_candidates:
             ordered_candidates.remove(lead_row)
             ordered_candidates.insert(0, lead_row)
+        elif strict_dep:
+            ordered_candidates.sort(key=lambda r: (0 if r < row else 1, abs(r - row)))
         else:
             ordered_candidates.sort(key=lambda r: abs(r - row))
+            if dep == "develops" and len(anchor_text) >= 240:
+                prev_one = [r for r in ordered_candidates if r < row][:1]
+                next_one = [r for r in ordered_candidates if r > row][:1]
+                ordered_candidates = prev_one + next_one
 
         full: set[bool] = set()  # nas marcações, o lado (antes ou depois do âncora) em que o orçamento acabou
         for rnum in ordered_candidates:
@@ -955,6 +964,8 @@ def enrich_items(
         it["contextText"] = "\n\n".join(parts[r] for r in final_rows)
         if lead_row is not None and lead_row in parts:
             it["leadRow"] = lead_row
+            if lead_row != row and parts[lead_row] and not it.get("leadText"):
+                it["leadText"] = parts[lead_row]
     return items
 
 

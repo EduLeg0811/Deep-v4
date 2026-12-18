@@ -6,7 +6,7 @@ import { useViewMode } from "../../lib/viewMode";
 import { useReveal } from "../ShowMore";
 import { cx, MetaLine, Pill } from "../ui";
 import { metaParts } from "./shared";
-import { UnitBadge, UnitContextLines, UnitText } from "./unit";
+import { ContinuityBadge, UnitBadge, UnitContextLines, UnitText } from "./unit";
 
 /** Quantos trechos cada obra mostra antes do «Mostrar mais». */
 const FIRST = 10;
@@ -117,13 +117,37 @@ export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, act
                       on && "lg:bg-[var(--tone-bg)]/70")}
                     style={cards ? undefined : { paddingTop: "calc(0.6rem * max(var(--prose-pgap, 1), 0.5))" }}>
                     <div className={cx(mode === "lines" && "border-l-2 border-[var(--tone-bd)] pl-4")}>
-                      <div className="mb-1 flex items-center gap-2">
-                        <span className="font-serif text-[13px] font-semibold text-[var(--tone)]"
-                          title={semantic ? "A posição do trecho na busca semântica" : "A posição do trecho na base híbrida inteira"}>{rank}.º</span>
-                        {!semantic && <Origin it={it} />}
-                        <UnitBadge unit={it.unit} />
-                      </div>
-                      <UnitContextLines context={it.unit?.context} re={re} />
+                      {(() => {
+                        const baseCtx = it.unit?.context ?? {};
+                        const addIntro = !baseCtx.intro?.text?.trim() && it.leadText?.trim() && it.leadRow !== it.row;
+                        const addQ = !baseCtx.question?.text?.trim() && it.question?.trim();
+                        const ctx = addIntro || addQ
+                          ? {
+                            ...baseCtx,
+                            ...(addIntro ? { intro: { row: it.leadRow, text: it.leadText! } } : {}),
+                            ...(addQ ? { question: { text: it.question! } } : {}),
+                          }
+                          : it.unit?.context;
+                        return (
+                          <>
+                            <div className="mb-1 flex flex-wrap items-center gap-2">
+                              <span className="font-serif text-[13px] font-semibold text-[var(--tone)]"
+                                title={semantic ? "A posição do trecho na busca semântica" : "A posição do trecho na base híbrida inteira"}>{rank}.º</span>
+                              {!semantic && <Origin it={it} />}
+                              <UnitBadge unit={it.unit} />
+                              <ContinuityBadge
+                                row={it.row}
+                                contextRows={it.contextRows}
+                                leadRow={it.leadRow}
+                                hasLeadText={Boolean(ctx?.intro?.text?.trim())}
+                                continuity={it.continuity}
+                                dependency={it.dependency}
+                              />
+                            </div>
+                            <UnitContextLines context={ctx} re={it.origin === "lexica" ? lexRe : re} />
+                          </>
+                        );
+                      })()}
                       <UnitText it={it} re={it.origin === "lexica" ? lexRe : re} />
                       <MetaLine parts={[label, it.title, ...metaParts(it.meta), where,
                         ...(it.similarity != null ? [`similaridade ${it.similarity.toFixed(3)}`] : [])]} />

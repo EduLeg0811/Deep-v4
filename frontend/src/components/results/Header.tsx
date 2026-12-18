@@ -1,4 +1,4 @@
-import { ChevronDown, Download, ExternalLink, FilePenLine, NotebookPen, Sparkles, TriangleAlert } from "lucide-react";
+import { ChevronDown, Download, ExternalLink, FilePenLine, TriangleAlert } from "lucide-react";
 import { api } from "../../lib/api";
 import { titleCase } from "../../lib/text";
 import { toneVars } from "../../lib/tones";
@@ -6,15 +6,11 @@ import type { Research, ResearchResult } from "../../lib/types";
 import { Pill } from "../ui";
 
 /** Cabeçalho do Caderno: termo, data, marcas da pesquisa, avisos e botões do Word. */
-export function ResultsHeader({ research, result, displayTerm, onDeepResearch, onOpenCaderno, onOpenArtigo }: {
+export function ResultsHeader({ research, result, displayTerm, onOpenArtigo }: {
   research: Research;
   /** Resultado da consulta inteira (com vários conceitos, não o do conceito escolhido). */
   result: ResearchResult;
   displayTerm: string;
-  /** Busca Corpus: promove o termo atual diretamente para o Deep Research. */
-  onDeepResearch?: (term: string) => void;
-  /** Busca Corpus: leva à aba Caderno para montar o Word / MEGACONS sob demanda. */
-  onOpenCaderno?: () => void;
   /** Deep Research: leva à aba Artigo após a pesquisa concluir. */
   onOpenArtigo?: () => void;
 }) {
@@ -23,7 +19,7 @@ export function ResultsHeader({ research, result, displayTerm, onDeepResearch, o
   const warnings = r.warnings ?? [];
   const corpus = research.settings.researchMode === "corpus";
   const canArtigo = !corpus && research.status === "done" && Boolean(onOpenArtigo);
-  const showActions = Boolean(r.docx || canArtigo || (corpus && (onDeepResearch || onOpenCaderno)));
+  const showActions = Boolean(r.docx || canArtigo);
   return (
     <div className="flex flex-wrap items-end gap-4">
       <div className="min-w-0 flex-1">
@@ -62,26 +58,6 @@ export function ResultsHeader({ research, result, displayTerm, onDeepResearch, o
       </div>
       {showActions && (
         <div className="flex flex-wrap gap-2">
-          {corpus && onDeepResearch && (
-            <button
-              type="button"
-              onClick={() => onDeepResearch(displayTerm)}
-              title="Iniciar uma pesquisa completa (Deep Research) com este termo"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-clay/35 bg-clay-soft px-3 py-2 text-sm font-medium text-clay transition hover:brightness-[0.97]"
-            >
-              <Sparkles size={15} /> Aprofundar no Deep Research
-            </button>
-          )}
-          {corpus && !r.docx && onOpenCaderno && research.status === "done" && (
-            <button
-              type="button"
-              onClick={onOpenCaderno}
-              title="Montar documento Word ou MEGACONS na aba Caderno"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-soft transition hover:bg-paper hover:text-ink"
-            >
-              <NotebookPen size={15} /> Exportar Word / MEGACONS
-            </button>
-          )}
           {canArtigo && (
             <button
               type="button"

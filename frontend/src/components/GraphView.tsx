@@ -24,9 +24,8 @@ function linkTip(l: GraphLink): string {
 }
 
 // ---------------------------------------------------------------------------
-export function GraphView({ researchId, onResearch, allSources = [], selectedIds = [] }: {
+export function GraphView({ researchId, allSources = [], selectedIds = [] }: {
   researchId: string;
-  onResearch?: (term: string) => void;
   allSources?: { indexId: string; label: string }[];
   /** Obras escolhidas na pesquisa (vazio = corpus inteiro). */
   selectedIds?: string[];
@@ -802,7 +801,7 @@ export function GraphView({ researchId, onResearch, allSources = [], selectedIds
             >
                 <NodePanel node={selected} clusterName={data?.clusters.find((k) => k.id === selected.cluster)?.name}
                   connections={neighbors.get(String(selected.id))?.size ?? 0} relations={selRelations} colorOf={colorOf}
-                  allSources={allSources} onSelect={selectNode} onExpand={expand} expanding={expanding} onResearch={onResearch} />
+                  allSources={allSources} onSelect={selectNode} onExpand={expand} expanding={expanding} />
             </motion.div>
           </motion.aside>
         )}
