@@ -47,6 +47,7 @@ class ArtigoRequest(BaseModel):
     especialidade: str = Field(default="", max_length=80)
     direcionamento: str = Field(default="", max_length=240)
     citacaoWord: Literal["bibliografico", "numerado"] = "bibliografico"
+    incluirTrechosRef: bool = True
     regenerar: bool = False
 
 
@@ -250,6 +251,7 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
     def artigo_download(
         job_id: JobId,
         estilo: Literal["bibliografico", "numerado"] | None = None,
+        incluirTrechos: bool | None = None,
     ) -> FileResponse:
         """Baixa o documento Word (.docx) formatado do artigo conscienciológico."""
         from . import artigo_docx
@@ -260,7 +262,7 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
             raise HTTPException(404, "Artigo ainda não gerado para esta pesquisa.")
         path = artigo_docx.caminho_artigo_docx(_reports_dir() / job_id)
         try:
-            artigo_docx.construir_docx(art, path, estilo=estilo)
+            artigo_docx.construir_docx(art, path, estilo=estilo, incluir_trechos=incluirTrechos)
         except PermissionError:
             if not path.is_file():
                 raise HTTPException(409, "O arquivo do artigo está aberto no Word: feche-o e tente novamente.") from None
@@ -274,6 +276,7 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
     def artigo_open_local(
         job_id: JobId,
         estilo: Literal["bibliografico", "numerado"] | None = None,
+        incluirTrechos: bool | None = None,
     ) -> dict[str, Any]:
         """Abre o `.docx` do artigo conscienciológico diretamente no Word local."""
         import os as _os
@@ -286,7 +289,7 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
         path = artigo_docx.caminho_artigo_docx(_reports_dir() / job_id)
         stale = False
         try:
-            artigo_docx.construir_docx(art, path, estilo=estilo)
+            artigo_docx.construir_docx(art, path, estilo=estilo, incluir_trechos=incluirTrechos)
         except PermissionError:
             stale = True
             if not path.is_file():

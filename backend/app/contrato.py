@@ -1628,13 +1628,16 @@ class ArtigoSecao(TypedDict):
 
 
 class ArtigoCitacaoBibliografia(TypedDict):
-    """Metadados bibliográficos determinísticos `(obra, capítulo, seção, página)` de um `[T#]` citado."""
+    """Metadados bibliográficos determinísticos `(obra, capítulo, seção, página, autor, ano, texto)` de um `[T#]` citado."""
     id: str
     obra: str
     capitulo: str
     secao: str
     pagina: str
     rotulo: str
+    autor: NotRequired[str]
+    ano: NotRequired[str]
+    texto: NotRequired[str]
 
 
 class ArtigoAvisoConferencia(TypedDict):
@@ -1655,6 +1658,7 @@ class ArtigoParams(TypedDict):
     especialidade: str
     direcionamento: str
     citacaoWord: NotRequired[ArtigoCitacaoWord]
+    incluirTrechosRef: NotRequired[bool]
 
 
 class ArtigoStats(TypedDict):

@@ -623,6 +623,11 @@ def formatar_citacao_bibliografica(cit: dict[str, Any]) -> dict[str, str]:
     else:
         pagina = ""
     slots = [x for x in (obra, capitulo, secao, pagina) if x]
+    idx = str(cit.get("indexId") or "").lower()
+    year = config.SOURCE_EDITIONS.get(idx, (999, 0))[1]
+    is_ec = idx in ("ecwv", "ec_wv", "ec") or "enciclopédia" in norm(obra)
+    autor = "VIEIRA, Waldo (Ed.)" if is_ec else ("VIEIRA, Waldo" if idx in config.SOURCE_EDITIONS else "")
+    texto = str(cit.get("text") or "").strip()
     return {
         "id": str(cit.get("id") or ""),
         "obra": obra,
@@ -630,6 +635,9 @@ def formatar_citacao_bibliografica(cit: dict[str, Any]) -> dict[str, str]:
         "secao": secao,
         "pagina": pagina,
         "rotulo": ", ".join(slots),
+        "autor": autor,
+        "ano": str(year) if year else "",
+        "texto": texto,
     }
 
 
@@ -2411,6 +2419,7 @@ def _gerar_interno(
     citacao_word = str(params.get("citacaoWord") or "bibliografico")
     if citacao_word not in ("bibliografico", "numerado"):
         citacao_word = "bibliografico"
+    incluir_trechos_ref = bool(params.get("incluirTrechosRef", True))
 
     esp_fixa = str(params.get("especialidade") or "").strip()
     direcionamento = plain(str(params.get("direcionamento") or "")).strip()[:240]
@@ -2827,6 +2836,7 @@ def _gerar_interno(
             "especialidade": esp_fixa,
             "direcionamento": direcionamento,
             "citacaoWord": citacao_word,
+            "incluirTrechosRef": incluir_trechos_ref,
         },
         "stats": {
             "secoes": len(secoes_finais),

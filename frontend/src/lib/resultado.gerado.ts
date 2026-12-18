@@ -1573,7 +1573,7 @@ export interface ArtigoSecao {
   tabela?: ArtigoTabela;
 }
 
-/** Metadados bibliográficos determinísticos `(obra, capítulo, seção, página)` de um `[T#]` citado. */
+/** Metadados bibliográficos determinísticos `(obra, capítulo, seção, página, autor, ano, texto)` de um `[T#]` citado. */
 export interface ArtigoCitacaoBibliografia {
   id: string;
   obra: string;
@@ -1581,6 +1581,9 @@ export interface ArtigoCitacaoBibliografia {
   secao: string;
   pagina: string;
   rotulo: string;
+  autor?: string;
+  ano?: string;
+  texto?: string;
 }
 
 /** Nota discreta de apoio parcial, incerto ou conferência indisponível numa frase preservada. */
@@ -1601,6 +1604,7 @@ export interface ArtigoParams {
   especialidade: string;
   direcionamento: string;
   citacaoWord?: ArtigoCitacaoWord;
+  incluirTrechosRef?: boolean;
 }
 
 /** Contagens, tempo e custo da geração do artigo. */

@@ -265,6 +265,7 @@ export const api = {
     especialidade: string;
     direcionamento: string;
     citacaoWord?: ArtigoCitacaoWord;
+    incluirTrechosRef?: boolean;
     regenerar?: boolean;
   }) =>
     fetch(`/api/research/${id}/artigo`, {
@@ -282,6 +283,7 @@ export const api = {
       especialidade: string;
       direcionamento: string;
       citacaoWord?: ArtigoCitacaoWord;
+      incluirTrechosRef?: boolean;
       regenerar?: boolean;
     },
     onEvent: (ev: ArtigoStreamEvent) => void,
@@ -324,13 +326,23 @@ export const api = {
     if (!finalResult) throw new Error("A conexão foi encerrada antes da conclusão do artigo.");
     return finalResult;
   },
-  artigoDocxUrl: (id: string, estilo?: ArtigoCitacaoWord) =>
-    estilo ? `/api/research/${id}/artigo.docx?estilo=${encodeURIComponent(estilo)}` : `/api/research/${id}/artigo.docx`,
-  openArtigoWord: (id: string, estilo?: ArtigoCitacaoWord) =>
-    fetch(
-      estilo ? `/api/research/${id}/artigo/open?estilo=${encodeURIComponent(estilo)}` : `/api/research/${id}/artigo/open`,
+  artigoDocxUrl: (id: string, estilo?: ArtigoCitacaoWord, incluirTrechos?: boolean) => {
+    const qs = new URLSearchParams();
+    if (estilo) qs.set("estilo", estilo);
+    if (incluirTrechos != null) qs.set("incluirTrechos", String(incluirTrechos));
+    const q = qs.toString();
+    return q ? `/api/research/${id}/artigo.docx?${q}` : `/api/research/${id}/artigo.docx`;
+  },
+  openArtigoWord: (id: string, estilo?: ArtigoCitacaoWord, incluirTrechos?: boolean) => {
+    const qs = new URLSearchParams();
+    if (estilo) qs.set("estilo", estilo);
+    if (incluirTrechos != null) qs.set("incluirTrechos", String(incluirTrechos));
+    const q = qs.toString();
+    return fetch(
+      q ? `/api/research/${id}/artigo/open?${q}` : `/api/research/${id}/artigo/open`,
       { method: "POST" },
-    ).then((r) => json<{ ok: boolean; docxStale?: boolean }>(r)),
+    ).then((r) => json<{ ok: boolean; docxStale?: boolean }>(r));
+  },
   saveCaderno: (id: string, sections: string[], counts: Record<string, CadernoQty> = {}, megacons = false) =>
     fetch(`/api/research/${id}/caderno`, {
       method: "PUT",

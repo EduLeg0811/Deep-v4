@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import docx
-from docx.shared import RGBColor
+from docx.shared import Pt, RGBColor
 from fastapi.testclient import TestClient
 
 from app import artigo, artigo_docx, config, contrato, main, mainserver as ms, pipeline, routes_research, schema
@@ -528,8 +528,21 @@ def test_gerar_artigo_prosa_fluida_conferida_contrato_e_docx(tmp_path: Path, mon
         "Artigo Epigrafe",
         "Artigo Citacao",
         "Artigo Bibliografia",
+        "Artigo Bibliografia Trecho",
+        "Footnote Reference",
     ):
         assert required_style in style_names
+        assert doc.styles[required_style].font.name == "Calibri"
+
+    assert doc.styles["Normal"].font.name == "Calibri"
+    assert doc.styles["Normal"].font.size == Pt(11)
+    assert doc.styles["Artigo Definologia"].font.size == Pt(11)
+    assert doc.styles["Artigo Abertura"].font.size == Pt(11)
+    assert doc.styles["Artigo Enumeracao"].font.size == Pt(11)
+    assert doc.styles["Artigo Bibliografia Trecho"].font.size == Pt(9)
+    for par_st in ("Normal", "Title", "Subtitle", "Heading 1", "Heading 2", "Artigo Definologia", "Artigo Abertura", "Artigo Enumeracao", "Artigo Bibliografia", "Artigo Bibliografia Trecho"):
+        assert doc.styles[par_st].paragraph_format.line_spacing == 1.0
+    assert doc.styles["Footnote Reference"].font.superscript is True
 
     assert doc.styles["Title"].font.color.rgb == RGBColor(0x1B, 0x3A, 0x6B)
     assert doc.styles["Subtitle"].font.color.rgb == RGBColor(0x7B, 0x1E, 0x26)
@@ -543,21 +556,43 @@ def test_gerar_artigo_prosa_fluida_conferida_contrato_e_docx(tmp_path: Path, mon
     assert "(Manual da Tenepes, 05. Horário e Isolamento, Regularidade, p. 24)" in full_docx_text
     assert "[T2]" not in full_docx_text
     assert "Referências do Corpus" in full_docx_text
+    # Com incluirTrechosRef=True (padrão), inclui o texto completo do trecho citado em Calibri 9 recuado
+    trecho_pars = [p for p in doc.paragraphs if p.style.name == "Artigo Bibliografia Trecho"]
+    assert len(trecho_pars) >= 4
+    assert any("consolida o campo energético assistencial no tenepessário" in p.text for p in trecho_pars)
     assert len(doc.tables) == 1
     assert doc.tables[0].rows[0].cells[1].text == "Tenepes"
     assert artigo_docx.caminho_artigo_docx(job_dir).is_file()
 
-    # Baixa o .docx no modo numerado: [1], [2] no texto + Bibliografia numerada ao final
+    # Baixa o .docx no modo bibliográfico com incluirTrechos=false: omite os parágrafos de texto na lista
+    docx_sem_txt = client.get(f"/api/research/{data['id']}/artigo.docx?estilo=bibliografico&incluirTrechos=false")
+    assert docx_sem_txt.status_code == 200
+    doc_sem_txt = docx.Document(io.BytesIO(docx_sem_txt.content))
+    assert not [p for p in doc_sem_txt.paragraphs if p.style.name == "Artigo Bibliografia Trecho"]
+
+    # Baixa o .docx no modo numerado: sobrescrito Footnote Reference sem colchetes + Bibliografia com autor, obra e texto
     docx_num_resp = client.get(f"/api/research/{data['id']}/artigo.docx?estilo=numerado")
     assert docx_num_resp.status_code == 200
     doc_num = docx.Document(io.BytesIO(docx_num_resp.content))
     full_num_text = "\n".join(p.text for p in doc_num.paragraphs)
-    assert "[1, 2]" in full_num_text
-    assert "[3]" in full_num_text
+    assert "[1, 2]" not in full_num_text
+    assert "[3]" not in full_num_text
+    fn_runs = [r for p in doc_num.paragraphs for r in p.runs if r.style and r.style.name == "Footnote Reference"]
+    assert any(r.text == "1, 2" for r in fn_runs)
+    assert any(r.text == "3" for r in fn_runs)
     assert "(Manual da Tenepes," not in full_num_text
     assert "Bibliografia" in full_num_text
-    assert "1. Enciclopédia da Conscienciologia" in full_num_text
-    assert "3. Manual da Tenepes, 05. Horário e Isolamento, Regularidade, p. 24." in full_num_text
+    assert "1. VIEIRA, Waldo (Ed.). Enciclopédia da Conscienciologia" in full_num_text
+    assert "3. VIEIRA, Waldo. Manual da Tenepes (1995), 05. Horário e Isolamento, Regularidade, p. 24." in full_num_text
+    trecho_num_pars = [p for p in doc_num.paragraphs if p.style.name == "Artigo Bibliografia Trecho"]
+    assert len(trecho_num_pars) >= 4
+    assert any("pilar interassistencial de sustentação e completismo" in p.text for p in trecho_num_pars)
+
+    # Modo numerado com incluirTrechos=false omite o texto completo na Bibliografia
+    docx_num_sem_txt = client.get(f"/api/research/{data['id']}/artigo.docx?estilo=numerado&incluirTrechos=false")
+    assert docx_num_sem_txt.status_code == 200
+    doc_num_sem_txt = docx.Document(io.BytesIO(docx_num_sem_txt.content))
+    assert not [p for p in doc_num_sem_txt.paragraphs if p.style.name == "Artigo Bibliografia Trecho"]
 
     # Verifica também o endpoint SSE /artigo/stream com múltiplos lotes (WRITE_SCHEMA + WRITE_BATCH_SCHEMA) e enumeração ≥10 itens
     saved_for_multi = json.loads((job_dir / "result.json").read_text(encoding="utf-8"))

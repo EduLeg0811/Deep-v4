@@ -241,7 +241,9 @@ describe("ArtigoView", () => {
     expect(html).toContain("6.2-sol");
     expect(html).toContain("Teático (Equilibrado)");
     expect(html).toContain("Completo");
-    expect(html).toContain("Numerado [1] + Bibliografia");
+    expect(html).toContain("Sobrescrito¹ + Bibliografia");
+    expect(html).toContain("Texto dos parágrafos nas referências (.docx)");
+    expect(html).toContain("Incluir textos");
   });
 
   it("renderiza o Diário da Redação em Tempo Real com prévia do plano, enumerações, lotes e placar da conferência", () => {

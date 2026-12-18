@@ -52,7 +52,12 @@ const EXTENSAO_OPTIONS: { value: ArtigoExtensao; label: string; hint: string }[]
 
 const CITACAO_WORD_OPTIONS: { value: ArtigoCitacaoWord; label: string }[] = [
   { value: "bibliografico", label: "Por obra (Livro, cap., pág.)" },
-  { value: "numerado", label: "Numerado [1] + Bibliografia" },
+  { value: "numerado", label: "Sobrescrito¹ + Bibliografia" },
+];
+
+const INCLUIR_TRECHOS_OPTIONS: { value: "sim" | "nao"; label: string }[] = [
+  { value: "sim", label: "Incluir textos" },
+  { value: "nao", label: "Só bibliografia" },
 ];
 
 const EFFORT_OPTIONS: { value: EffortOption; label: string }[] = [
@@ -265,6 +270,7 @@ export function ArtigoView({
   const [especialidade, setEspecialidade] = useState<string>(savedArtigo?.params?.especialidade ?? "");
   const [direcionamento, setDirecionamento] = useState<string>(savedArtigo?.params?.direcionamento ?? "");
   const [citacaoWord, setCitacaoWord] = useState<ArtigoCitacaoWord>(savedArtigo?.params?.citacaoWord ?? "bibliografico");
+  const [incluirTrechosRef, setIncluirTrechosRef] = useState<boolean>(savedArtigo?.params?.incluirTrechosRef ?? true);
 
   const [citeMode, setCiteMode] = useState<CiteDisplayMode>("trechos");
   const [studioOpen, setStudioOpen] = useState<boolean>(!savedArtigo);
@@ -301,6 +307,7 @@ export function ArtigoView({
           especialidade,
           direcionamento: direcionamento.trim(),
           citacaoWord,
+          incluirTrechosRef,
           regenerar,
         },
         (ev) => setRunLog((cur) => (cur ? applyArtigoStreamEvent(cur, ev) : cur)),
@@ -323,7 +330,7 @@ export function ArtigoView({
     setWordMsg(null);
     setError(null);
     try {
-      const r = await api.openArtigoWord(research.id, wordStyle);
+      const r = await api.openArtigoWord(research.id, wordStyle, incluirTrechosRef);
       setWordMsg(
         r.docxStale
           ? "O arquivo já estava aberto no Word (feche-o para atualizar na próxima abertura)."
@@ -506,8 +513,8 @@ export function ArtigoView({
               </div>
             </div>
 
-            {/* Linha 3: Especialidade, Referências no Word e Direcionamento opcional */}
-            <div className="grid gap-4 md:grid-cols-2">
+            {/* Linha 3: Especialidade, Referências no Word e Inclusão de textos nas referências */}
+            <div className="grid gap-4 lg:grid-cols-3">
               <label className="space-y-1">
                 <span className="block text-[12px] font-medium text-ink-soft">
                   Especialidade conscienciológica
@@ -542,8 +549,25 @@ export function ArtigoView({
                 />
                 <p className="text-[11px] text-muted">
                   {citacaoWord === "numerado"
-                    ? "Números [1], [2] no texto + relação numerada da Bibliografia ao final."
+                    ? "Números em sobrescrito (Footnote Reference) + Bibliografia numerada."
                     : "Citações (Livro, capítulo, seção, página) no texto + Referências do Corpus."}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-[12px] font-medium text-ink-soft">
+                  Texto dos parágrafos nas referências (.docx)
+                </span>
+                <Segmented
+                  full
+                  value={incluirTrechosRef ? "sim" : "nao"}
+                  onChange={(v) => setIncluirTrechosRef(v === "sim")}
+                  options={INCLUIR_TRECHOS_OPTIONS}
+                />
+                <p className="text-[11px] text-muted">
+                  {incluirTrechosRef
+                    ? "Inclui o texto completo dos parágrafos citados (Calibri 9, recuado abaixo)."
+                    : "Exibe apenas os dados bibliográficos (autor, obra, capítulo, página)."}
                 </p>
               </div>
             </div>
@@ -686,8 +710,8 @@ export function ArtigoView({
                 Abrir no Word
               </button>
               <a
-                href={api.artigoDocxUrl(research.id, wordStyle)}
-                title={`Baixar .docx (${wordStyle === "numerado" ? "referências numeradas [1] + Bibliografia" : "citações por obra"})`}
+                href={api.artigoDocxUrl(research.id, wordStyle, incluirTrechosRef)}
+                title={`Baixar .docx (${wordStyle === "numerado" ? "sobrescrito + Bibliografia" : "citações por obra"})`}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-clay px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:brightness-105"
               >
                 <Download size={13} />
