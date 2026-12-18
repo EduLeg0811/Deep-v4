@@ -343,3 +343,41 @@ def test_gerar_artigo_prosa_fluida_conferida_contrato_e_docx(tmp_path: Path, mon
     assert "[T2]" not in full_docx_text
     assert "Referências do Corpus" in full_docx_text
     assert artigo_docx.caminho_artigo_docx(job_dir).is_file()
+
+    # Baixa o .docx no modo numerado: [1], [2] no texto + Bibliografia numerada ao final
+    docx_num_resp = client.get(f"/api/research/{data['id']}/artigo.docx?estilo=numerado")
+    assert docx_num_resp.status_code == 200
+    doc_num = docx.Document(io.BytesIO(docx_num_resp.content))
+    full_num_text = "\n".join(p.text for p in doc_num.paragraphs)
+    assert "[1, 2]" in full_num_text
+    assert "[3]" in full_num_text
+    assert "(Manual da Tenepes," not in full_num_text
+    assert "Bibliografia" in full_num_text
+    assert "1. Enciclopédia da Conscienciologia" in full_num_text
+    assert "3. Manual da Tenepes, 05. Horário e Isolamento, Regularidade, p. 24." in full_num_text
+
+    # Verifica também o endpoint SSE /artigo/stream com extensão "completo" e citacaoWord="numerado"
+    stream_resp = client.post(
+        f"/api/research/{data['id']}/artigo/stream",
+        json={
+            "model": config.MODELS[-1],
+            "effort": "medium",
+            "extensao": "completo",
+            "enfoque": "teatico",
+            "especialidade": "",
+            "direcionamento": "",
+            "citacaoWord": "numerado",
+        },
+    )
+    assert stream_resp.status_code == 200
+    events = [
+        json.loads(line[5:].strip())
+        for line in stream_resp.text.splitlines()
+        if line.startswith("data:")
+    ]
+    stage_names = [e["stage"] for e in events if e.get("type") == "stage"]
+    for expected_stage in ("insumos", "plano", "redacao", "conferencia", "reparo", "bibliografia", "docx"):
+        assert expected_stage in stage_names
+    plano_done = next(e for e in events if e.get("type") == "stage" and e.get("stage") == "plano" and e.get("status") == "done")
+    assert plano_done["details"]["especialidade"] == "Tenepessologia"
+    assert any(e.get("type") == "done" and e.get("artigo", {}).get("titulo") for e in events)

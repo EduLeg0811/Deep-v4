@@ -278,9 +278,22 @@ def _configurar_pagina_e_cabecalho(doc: Any, titulo: str, especialidade: str) ->
         _add_page_number_field(r_pg)
 
 
-def expandir_citacao_grupo(raw_group: str, bib_map: dict[str, dict[str, str]]) -> str:
-    """Converte o conteúdo interno de `[T3, T7]` em `(Livro, capítulo, seção, p. X; ...)`, sem duplicar rótulos iguais."""
+def expandir_citacao_grupo(
+    raw_group: str,
+    bib_map: dict[str, dict[str, str]],
+    *,
+    num_map: dict[str, int] | None = None,
+) -> str:
+    """Converte `[T3, T7]` em `(Livro, capítulo, seção, p. X; ...)` ou em `[1, 2]` quando `num_map` é fornecido."""
     ids = [f"T{n}" for n in _ID_NUM_RE.findall(raw_group)]
+    if num_map is not None:
+        nums: list[int] = []
+        for cid in ids:
+            rotulo = (bib_map.get(cid) or {}).get("rotulo") or cid
+            n = num_map.get(rotulo)
+            if n is not None and n not in nums:
+                nums.append(n)
+        return f"[{', '.join(str(n) for n in nums)}]" if nums else ""
     labels: list[str] = []
     for cid in ids:
         info = bib_map.get(cid)
@@ -290,7 +303,39 @@ def expandir_citacao_grupo(raw_group: str, bib_map: dict[str, dict[str, str]]) -
     return f"({'; '.join(labels)})" if labels else ""
 
 
-def _render_texto_com_citacoes(doc: Any, p: Any, text: str, bib_map: dict[str, dict[str, str]]) -> None:
+def _coletar_bibliografia_numerada(
+    artigo: dict[str, Any],
+    bib_map: dict[str, dict[str, str]],
+) -> tuple[dict[str, int], list[tuple[int, dict[str, str]]]]:
+    """Atribui números sequenciais `1, 2, 3…` na ordem de primeira aparição no texto do artigo."""
+    texts: list[str] = [str((artigo.get("definologia") or {}).get("texto") or "")]
+    for sec in artigo.get("secoes") or []:
+        for par in sec.get("paragrafos") or []:
+            texts.append(str(par.get("texto") or ""))
+
+    num_map: dict[str, int] = {}
+    entries: list[tuple[int, dict[str, str]]] = []
+    for txt in texts:
+        for match in CITE_RE.finditer(txt):
+            for n_str in _ID_NUM_RE.findall(match.group(1)):
+                cid = f"T{n_str}"
+                info = bib_map.get(cid) or {"id": cid, "obra": "", "capitulo": "", "secao": "", "pagina": "", "rotulo": cid}
+                rotulo = info.get("rotulo") or cid
+                if rotulo not in num_map:
+                    seq = len(entries) + 1
+                    num_map[rotulo] = seq
+                    entries.append((seq, info))
+    return num_map, entries
+
+
+def _render_texto_com_citacoes(
+    doc: Any,
+    p: Any,
+    text: str,
+    bib_map: dict[str, dict[str, str]],
+    *,
+    num_map: dict[str, int] | None = None,
+) -> None:
     """Escreve um corpo Markdown preservando itálicos/negritos e formatando cada `[T#]` no estilo `Artigo Citacao`."""
     cit_style = doc.styles["Artigo Citacao"]
     pos = 0
@@ -301,7 +346,7 @@ def _render_texto_com_citacoes(doc: Any, p: Any, text: str, bib_map: dict[str, d
                 run = p.add_run(chunk)
                 run.bold = bold
                 run.italic = italic
-        bib_str = expandir_citacao_grupo(match.group(1), bib_map)
+        bib_str = expandir_citacao_grupo(match.group(1), bib_map, num_map=num_map)
         if bib_str:
             prefix_space = "" if (not before or before.endswith((" ", "\u00a0", "("))) else " "
             if prefix_space:
@@ -317,14 +362,18 @@ def _render_texto_com_citacoes(doc: Any, p: Any, text: str, bib_map: dict[str, d
             run.italic = italic
 
 
-def construir_docx(artigo: dict[str, Any], destino: Path) -> Path:
-    """Gera e grava atomicamente o arquivo `.docx` do artigo conscienciológico em `destino`."""
+def construir_docx(artigo: dict[str, Any], destino: Path, *, estilo: str | None = None) -> Path:
+    """Gera e grava atomicamente o arquivo `.docx` do artigo conscienciológico em `destino`.
+    `estilo`: `"bibliografico"` `(Livro, capítulo, seção, página)` ou `"numerado"` `[1]` + Bibliografia numerada."""
     doc = docx.Document()
     _configurar_estilos(doc)
 
     titulo = str(artigo.get("titulo") or "Artigo Conscienciológico").strip()
     especialidade = str(artigo.get("especialidade") or "Conscienciologia").strip()
     bib_map: dict[str, dict[str, str]] = artigo.get("citacoesBibliografia") or {}
+    modo = estilo or str((artigo.get("params") or {}).get("citacaoWord") or "bibliografico")
+    numerado = modo == "numerado"
+    num_map, bib_numerada = _coletar_bibliografia_numerada(artigo, bib_map) if numerado else (None, [])
 
     _configurar_pagina_e_cabecalho(doc, titulo, especialidade)
 
@@ -343,7 +392,7 @@ def construir_docx(artigo: dict[str, Any], destino: Path) -> Path:
         r_def_ep = p_def.add_run("Definologia.")
         r_def_ep.style = doc.styles["Artigo Epigrafe"]
         p_def.add_run(" ")
-        _render_texto_com_citacoes(doc, p_def, def_texto, bib_map)
+        _render_texto_com_citacoes(doc, p_def, def_texto, bib_map, num_map=num_map)
 
     # Seções numeradas e parágrafos epigrafados
     for idx, sec in enumerate(artigo.get("secoes") or [], 1):
@@ -364,22 +413,42 @@ def construir_docx(artigo: dict[str, Any], destino: Path) -> Path:
             r_ep = p_body.add_run(f"{epigrafe}.")
             r_ep.style = doc.styles["Artigo Epigrafe"]
             p_body.add_run(" ")
-            _render_texto_com_citacoes(doc, p_body, texto, bib_map)
+            _render_texto_com_citacoes(doc, p_body, texto, bib_map, num_map=num_map)
 
-    # Seção final: Referências do Corpus
-    referencias: list[str] = artigo.get("referencias") or []
-    if referencias:
+    # Seção final: Bibliografia numerada OU Referências do Corpus por obra
+    if numerado and bib_numerada:
         p_ref_head = doc.add_paragraph(style="Heading 2")
-        p_ref_head.add_run("Referências do Corpus")
-        for ref_md in referencias:
+        p_ref_head.add_run("Bibliografia")
+        for seq, info in bib_numerada:
             p_ref = doc.add_paragraph(style="Artigo Bibliografia")
-            r_mark = p_ref.add_run("▪  ")
-            r_mark.font.color.rgb = AZUL_ESCURO
-            r_mark.bold = True
-            for chunk, bold, italic in inline_runs(ref_md):
-                run = p_ref.add_run(chunk)
-                run.bold = bold
-                run.italic = italic
+            r_num = p_ref.add_run(f"{seq}. ")
+            r_num.font.color.rgb = AZUL_ESCURO
+            r_num.bold = True
+            obra = str(info.get("obra") or "").strip()
+            resto = [x for x in (info.get("capitulo"), info.get("secao"), info.get("pagina")) if x]
+            if obra:
+                r_obra = p_ref.add_run(obra)
+                r_obra.italic = True
+                if resto:
+                    p_ref.add_run(f", {', '.join(resto)}.")
+                else:
+                    p_ref.add_run(".")
+            else:
+                p_ref.add_run(f"{info.get('rotulo') or ''}.")
+    else:
+        referencias: list[str] = artigo.get("referencias") or []
+        if referencias:
+            p_ref_head = doc.add_paragraph(style="Heading 2")
+            p_ref_head.add_run("Referências do Corpus")
+            for ref_md in referencias:
+                p_ref = doc.add_paragraph(style="Artigo Bibliografia")
+                r_mark = p_ref.add_run("▪  ")
+                r_mark.font.color.rgb = AZUL_ESCURO
+                r_mark.bold = True
+                for chunk, bold, italic in inline_runs(ref_md):
+                    run = p_ref.add_run(chunk)
+                    run.bold = bold
+                    run.italic = italic
 
     destino.parent.mkdir(parents=True, exist_ok=True)
     tmp = temp_beside(destino)

@@ -3,10 +3,15 @@ extraídas de `main.py` preservando URLs, códigos HTTP, bloqueios e controle de
 """
 from __future__ import annotations
 
+import asyncio
+import json
+import queue
+import threading
+import time
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import config, mainserver as ms, pipeline, schema
@@ -37,10 +42,11 @@ class CadernoRequest(BaseModel):
 class ArtigoRequest(BaseModel):
     model: str = Field(default="", max_length=80)
     effort: Literal["low", "medium", "high"] = "medium"
-    extensao: Literal["conciso", "padrao", "aprofundado"] = "padrao"
+    extensao: Literal["conciso", "padrao", "aprofundado", "completo"] = "padrao"
     enfoque: Literal["teatico", "teorico", "paratecnologico", "assistencial"] = "teatico"
     especialidade: str = Field(default="", max_length=80)
     direcionamento: str = Field(default="", max_length=240)
+    citacaoWord: Literal["bibliografico", "numerado"] = "bibliografico"
     regenerar: bool = False
 
 
@@ -155,8 +161,96 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
                 pass  # arquivo aberto no Word local: o resultado JSON está salvo e o próximo download tenta regravar
         return {"artigo": art_res, "citations": novas, "llm": data["result"].get("llm")}
 
+    @router.post("/api/research/{job_id}/artigo/stream")
+    async def artigo_gerar_stream(job_id: JobId, payload: ArtigoRequest) -> StreamingResponse:
+        """Executa a redação do artigo emitindo eventos SSE em tempo real para cada etapa do pipeline."""
+        from . import artigo, artigo_docx
+        from .routes_research import check_models
+
+        if payload.model:
+            check_models([(payload.model, payload.effort)])
+
+        ev_queue: queue.Queue[dict[str, Any] | None] = queue.Queue()
+        t_start = time.perf_counter()
+
+        def worker() -> None:
+            try:
+                with generation_lock(job_id):
+                    with file_lock(job_id):
+                        data = saved_for_update(job_id)
+                        revision = int(data.get("revision") or 0)
+                    st = data.get("settings") or {}
+                    model = payload.model or st.get("reasoningModel") or config.DEFAULTS["reasoningModel"]
+                    check_models([(model, config.effort_for(model, payload.effort))])
+                    params = {**payload.model_dump(), "model": model}
+                    with _decisions_cache("use" if st.get("llmCache", True) else "refresh"), ms.attempt_scope(
+                        lambda row: pipeline.record_attempt(job_id, row)
+                    ):
+                        art_res, novas = artigo.gerar(data, params, on_event=ev_queue.put)
+                    with file_lock(job_id):
+                        save_revision(job_id, data, expected=revision)
+                    t_doc = time.perf_counter()
+                    ev_queue.put({
+                        "type": "stage",
+                        "stage": "docx",
+                        "status": "running",
+                        "message": "Aplicando Styles nativos do Word (Azul · Verde Escuro · Vermelho Escuro) e gravando .docx…",
+                        "elapsedMs": round((time.perf_counter() - t_start) * 1000),
+                    })
+                    stale_word = False
+                    try:
+                        artigo_docx.construir_docx(art_res, artigo_docx.caminho_artigo_docx(_reports_dir() / job_id))
+                    except PermissionError:
+                        stale_word = True
+                    ev_queue.put({
+                        "type": "stage",
+                        "stage": "docx",
+                        "status": "done",
+                        "message": (
+                            "Documento pronto (arquivo aberto no Word local; será atualizado no próximo download)."
+                            if stale_word
+                            else "Documento Word (.docx) gravado com Styles de título, subtítulos, Definologia e epígrafes."
+                        ),
+                        "elapsedMs": round((time.perf_counter() - t_start) * 1000),
+                        "stageMs": round((time.perf_counter() - t_doc) * 1000),
+                        "details": {"styles": ["Title", "Subtitle", "Heading 1", "Heading 2", "Definologia", "Epígrafes"]},
+                    })
+                ev_queue.put({"type": "done", "artigo": art_res, "citations": novas, "llm": data["result"].get("llm")})
+            except HTTPException as exc:
+                ev_queue.put({"type": "error", "message": str(exc.detail)})
+            except artigo.ArtigoIndisponivel as exc:
+                ev_queue.put({"type": "error", "message": str(exc)})
+            except ms.SERVICE_ERRORS as exc:
+                ev_queue.put({"type": "error", "message": f"Serviço de IA indisponível ao redigir o artigo: {exc}"})
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                ev_queue.put({"type": "error", "message": f"Falha ao gerar o artigo: {exc}"})
+            finally:
+                ev_queue.put(None)
+
+        threading.Thread(target=worker, name=f"artigo-{job_id[-6:]}", daemon=True).start()
+
+        async def event_stream():
+            while True:
+                try:
+                    ev = await asyncio.to_thread(ev_queue.get, True, 4.0)
+                except queue.Empty:
+                    yield ": ping\n\n"
+                    continue
+                if ev is None:
+                    break
+                yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     @router.get("/api/research/{job_id}/artigo.docx")
-    def artigo_download(job_id: JobId) -> FileResponse:
+    def artigo_download(
+        job_id: JobId,
+        estilo: Literal["bibliografico", "numerado"] | None = None,
+    ) -> FileResponse:
         """Baixa o documento Word (.docx) formatado do artigo conscienciológico."""
         from . import artigo_docx
 
@@ -166,7 +260,7 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
             raise HTTPException(404, "Artigo ainda não gerado para esta pesquisa.")
         path = artigo_docx.caminho_artigo_docx(_reports_dir() / job_id)
         try:
-            artigo_docx.construir_docx(art, path)
+            artigo_docx.construir_docx(art, path, estilo=estilo)
         except PermissionError:
             if not path.is_file():
                 raise HTTPException(409, "O arquivo do artigo está aberto no Word: feche-o e tente novamente.") from None
@@ -177,7 +271,10 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
         )
 
     @router.post("/api/research/{job_id}/artigo/open")
-    def artigo_open_local(job_id: JobId) -> dict[str, Any]:
+    def artigo_open_local(
+        job_id: JobId,
+        estilo: Literal["bibliografico", "numerado"] | None = None,
+    ) -> dict[str, Any]:
         """Abre o `.docx` do artigo conscienciológico diretamente no Word local."""
         import os as _os
         from . import artigo_docx
@@ -189,7 +286,7 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
         path = artigo_docx.caminho_artigo_docx(_reports_dir() / job_id)
         stale = False
         try:
-            artigo_docx.construir_docx(art, path)
+            artigo_docx.construir_docx(art, path, estilo=estilo)
         except PermissionError:
             stale = True
             if not path.is_file():

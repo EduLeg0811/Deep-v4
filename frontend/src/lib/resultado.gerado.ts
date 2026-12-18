@@ -1506,9 +1506,11 @@ export interface TaxonomiaResult {
   alerts?: string[];
 }
 
-export type ArtigoExtensao = "conciso" | "padrao" | "aprofundado";
+export type ArtigoExtensao = "conciso" | "padrao" | "aprofundado" | "completo";
 
 export type ArtigoEnfoque = "teatico" | "teorico" | "paratecnologico" | "assistencial";
+
+export type ArtigoCitacaoWord = "bibliografico" | "numerado";
 
 export type ArtigoConferenciaEstado = "conferido" | "parcial" | "indisponivel";
 
@@ -1558,6 +1560,7 @@ export interface ArtigoParams {
   enfoque: ArtigoEnfoque;
   especialidade: string;
   direcionamento: string;
+  citacaoWord?: ArtigoCitacaoWord;
 }
 
 /** Contagens, tempo e custo da geração do artigo. */

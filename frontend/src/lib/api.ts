@@ -1,4 +1,4 @@
-import type { Arranjos, ArtigoEnfoque, ArtigoExtensao, ArtigoResult, Bloco, BotBenchmarkStatus, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, LexicalItem, Options, Research, ResearchResultLlm, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
+import type { Arranjos, ArtigoCitacaoWord, ArtigoEnfoque, ArtigoExtensao, ArtigoResult, Bloco, BotBenchmarkStatus, BotCompareResult, BotJudgeResult, BotSession, BotSessionSummary, BotStyle, BotTurnResponse, CardSintese, Citation, GraphData, GraphNode, GraphLink, GraphState, HistoryItem, LexicalItem, Options, Research, ResearchResultLlm, RuntimeMetrics, Settings, ThesaurusResult, ExpandResult, FamilyResult, ParagraphsResult, SearchPreview, CadernoState, CadernoQty, TemplateInfo, GlossaryMode, PorteiraMode, Presence, CorpusMatchOption, Cohesion, CorpusContext, QueryPlan, ClusterConfig, ClusterStatus } from "./types";
 import type { PromptRow } from "./audit";
 import type { CorpusIntegrity, ResearchComparison, TecCoverageItem, TecOccurrenceItem, TecStats, TecTechniqueDetail, TecTechniqueSummary, TechniqueInventory } from "./types";
 import { registerFormDisplay } from "./forms";
@@ -24,7 +24,7 @@ async function json<T>(res: Response): Promise<T> {
   return data as T;
 }
 
-/** O campo semântico de um termo na porteira (POST /api/term-field). */export interface TermField {
+export interface TermField {
   term: string;
   docs: number;
   forms: { form: string; layer: "nucleo" | "familia" | "vizinhanca" | "radical"; origin: string; docs: number; inflection?: boolean;
@@ -46,6 +46,29 @@ async function json<T>(res: Response): Promise<T> {
 }
 
 type TemplateKind = "caderno" | "megacons";
+
+export type ArtigoStageId = "insumos" | "plano" | "redacao" | "conferencia" | "reparo" | "bibliografia" | "docx";
+
+export type ArtigoStreamEvent =
+  | {
+      type: "stage";
+      stage: ArtigoStageId;
+      status: "running" | "done" | "skipped" | "error";
+      message: string;
+      elapsedMs: number;
+      stageMs?: number;
+      details?: Record<string, unknown>;
+    }
+  | {
+      type: "done";
+      artigo: ArtigoResult;
+      citations: Citation[];
+      llm?: ResearchResultLlm;
+    }
+  | {
+      type: "error";
+      message: string;
+    };
 
 const fieldInFlight = new Map<string, Promise<TermField>>();
 
@@ -237,6 +260,7 @@ export const api = {
     enfoque: ArtigoEnfoque;
     especialidade: string;
     direcionamento: string;
+    citacaoWord?: ArtigoCitacaoWord;
     regenerar?: boolean;
   }) =>
     fetch(`/api/research/${id}/artigo`, {
@@ -244,9 +268,65 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }).then((r) => json<{ artigo: ArtigoResult; citations: Citation[]; llm?: ResearchResultLlm }>(r)),
-  artigoDocxUrl: (id: string) => `/api/research/${id}/artigo.docx`,
-  openArtigoWord: (id: string) =>
-    fetch(`/api/research/${id}/artigo/open`, { method: "POST" }).then((r) => json<{ ok: boolean; docxStale?: boolean }>(r)),
+  gerarArtigoStream: async (
+    id: string,
+    payload: {
+      model: string;
+      effort: "low" | "medium" | "high";
+      extensao: ArtigoExtensao;
+      enfoque: ArtigoEnfoque;
+      especialidade: string;
+      direcionamento: string;
+      citacaoWord?: ArtigoCitacaoWord;
+      regenerar?: boolean;
+    },
+    onEvent: (ev: ArtigoStreamEvent) => void,
+  ): Promise<{ artigo: ArtigoResult; citations: Citation[]; llm?: ResearchResultLlm }> => {
+    const res = await fetch(`/api/research/${id}/artigo/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      await json(res);
+    }
+    const reader = res.body?.getReader();
+    if (!reader) throw new Error("Stream indisponível no navegador.");
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalResult: { artigo: ArtigoResult; citations: Citation[]; llm?: ResearchResultLlm } | null = null;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let idx = buffer.indexOf("\n\n");
+      while (idx !== -1) {
+        const frame = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        idx = buffer.indexOf("\n\n");
+        const dataLines = frame
+          .split(/\r?\n/)
+          .filter((l) => l.startsWith("data:"))
+          .map((l) => l.slice(5).trim());
+        if (!dataLines.length) continue;
+        const parsed = JSON.parse(dataLines.join("\n")) as ArtigoStreamEvent;
+        if (parsed.type === "error") throw new Error(parsed.message || "Falha ao gerar artigo.");
+        if (parsed.type === "done") {
+          finalResult = { artigo: parsed.artigo, citations: parsed.citations ?? [], llm: parsed.llm };
+        }
+        onEvent(parsed);
+      }
+    }
+    if (!finalResult) throw new Error("A conexão foi encerrada antes da conclusão do artigo.");
+    return finalResult;
+  },
+  artigoDocxUrl: (id: string, estilo?: ArtigoCitacaoWord) =>
+    estilo ? `/api/research/${id}/artigo.docx?estilo=${encodeURIComponent(estilo)}` : `/api/research/${id}/artigo.docx`,
+  openArtigoWord: (id: string, estilo?: ArtigoCitacaoWord) =>
+    fetch(
+      estilo ? `/api/research/${id}/artigo/open?estilo=${encodeURIComponent(estilo)}` : `/api/research/${id}/artigo/open`,
+      { method: "POST" },
+    ).then((r) => json<{ ok: boolean; docxStale?: boolean }>(r)),
   saveCaderno: (id: string, sections: string[], counts: Record<string, CadernoQty> = {}, megacons = false) =>
     fetch(`/api/research/${id}/caderno`, {
       method: "PUT",

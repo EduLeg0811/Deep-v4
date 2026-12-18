@@ -5,6 +5,7 @@ import {
   Download,
   ExternalLink,
   FilePenLine,
+  Hash,
   Layers,
   Loader2,
   Quote,
@@ -24,21 +25,34 @@ import { MODELO_RACIOCINIO, MODELOS } from "../lib/modelos.gerado";
 import { toneVars, type Tone } from "../lib/tones";
 import type {
   ArtigoCitacaoBibliografia,
+  ArtigoCitacaoWord,
   ArtigoEnfoque,
   ArtigoExtensao,
   ArtigoResult,
   Research,
 } from "../lib/types";
 import type { Typography } from "./ViewToolbar";
+import {
+  applyArtigoStreamEvent,
+  ArtigoLogPanel,
+  createInitialArtigoLog,
+  type ArtigoRunLog,
+} from "./ArtigoLogPanel";
 import { cx, InfoTip, Markdown, Pill, PillTabs, Segmented, ToneCard } from "./ui";
 
-type CiteDisplayMode = "trechos" | "bibliografico";
+type CiteDisplayMode = "trechos" | "bibliografico" | "numerado";
 type EffortOption = "low" | "medium" | "high";
 
 const EXTENSAO_OPTIONS: { value: ArtigoExtensao; label: string; hint: string }[] = [
   { value: "conciso", label: "Conciso", hint: "3 seções · ~6–7 parágrafos" },
   { value: "padrao", label: "Padrão", hint: "4 seções · ~10–12 parágrafos" },
   { value: "aprofundado", label: "Aprofundado", hint: "5 seções · ~15–18 parágrafos" },
+  { value: "completo", label: "Completo", hint: "Até 8 seções · cobertura máxima das ideias do Deep Research" },
+];
+
+const CITACAO_WORD_OPTIONS: { value: ArtigoCitacaoWord; label: string }[] = [
+  { value: "bibliografico", label: "Por obra (Livro, cap., pág.)" },
+  { value: "numerado", label: "Numerado [1] + Bibliografia" },
 ];
 
 const EFFORT_OPTIONS: { value: EffortOption; label: string }[] = [
@@ -99,6 +113,58 @@ function substituirCitacoesBibliografia(
       if (rotulo && !rotulos.includes(rotulo)) rotulos.push(rotulo);
     }
     return rotulos.length ? `*(${rotulos.join("; ")})*` : "";
+  });
+}
+
+function coletarBibliografiaNumerada(artigo: ArtigoResult | null): {
+  numByRotulo: Record<string, number>;
+  entries: { seq: number; info: ArtigoCitacaoBibliografia }[];
+} {
+  if (!artigo) return { numByRotulo: {}, entries: [] };
+  const texts = [
+    artigo.definologia.texto,
+    ...artigo.secoes.flatMap((s) => s.paragrafos.map((p) => p.texto)),
+  ];
+  const numByRotulo: Record<string, number> = {};
+  const entries: { seq: number; info: ArtigoCitacaoBibliografia }[] = [];
+  for (const txt of texts) {
+    for (const m of txt.matchAll(CITE_GROUP_RE)) {
+      for (const n of m[1].matchAll(CITE_NUM_RE)) {
+        const cid = `T${n[1]}`;
+        const info = artigo.citacoesBibliografia[cid] ?? {
+          id: cid,
+          obra: "",
+          capitulo: "",
+          secao: "",
+          pagina: "",
+          rotulo: cid,
+        };
+        const rotulo = info.rotulo || cid;
+        if (!(rotulo in numByRotulo)) {
+          const seq = entries.length + 1;
+          numByRotulo[rotulo] = seq;
+          entries.push({ seq, info });
+        }
+      }
+    }
+  }
+  return { numByRotulo, entries };
+}
+
+function substituirCitacoesNumeradas(
+  texto: string,
+  bibMap: Record<string, ArtigoCitacaoBibliografia>,
+  numByRotulo: Record<string, number>,
+): string {
+  return texto.replace(CITE_GROUP_RE, (_full, inner: string) => {
+    const nums: number[] = [];
+    for (const m of inner.matchAll(CITE_NUM_RE)) {
+      const cid = `T${m[1]}`;
+      const rotulo = bibMap[cid]?.rotulo ?? cid;
+      const num = numByRotulo[rotulo];
+      if (num != null && !nums.includes(num)) nums.push(num);
+    }
+    return nums.length ? `**[${nums.join(", ")}]**` : "";
   });
 }
 
@@ -178,10 +244,12 @@ export function ArtigoView({
   const [enfoque, setEnfoque] = useState<ArtigoEnfoque>(savedArtigo?.params?.enfoque ?? "teatico");
   const [especialidade, setEspecialidade] = useState<string>(savedArtigo?.params?.especialidade ?? "");
   const [direcionamento, setDirecionamento] = useState<string>(savedArtigo?.params?.direcionamento ?? "");
+  const [citacaoWord, setCitacaoWord] = useState<ArtigoCitacaoWord>(savedArtigo?.params?.citacaoWord ?? "bibliografico");
 
   const [citeMode, setCiteMode] = useState<CiteDisplayMode>("trechos");
   const [studioOpen, setStudioOpen] = useState<boolean>(!savedArtigo);
   const [busy, setBusy] = useState<boolean>(false);
+  const [runLog, setRunLog] = useState<ArtigoRunLog | null>(null);
   const [openingWord, setOpeningWord] = useState<boolean>(false);
   const [wordMsg, setWordMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -193,27 +261,38 @@ export function ArtigoView({
     [research, artigo],
   );
   const insumos = useMemo(() => contarInsumosPesquisa(research), [research]);
+  const numerada = useMemo(() => coletarBibliografiaNumerada(artigo), [artigo]);
+  const wordStyle: ArtigoCitacaoWord = citeMode === "numerado" ? "numerado" : citeMode === "bibliografico" ? "bibliografico" : citacaoWord;
 
   const gerar = async (regenerar: boolean) => {
     setBusy(true);
     setError(null);
     setWordMsg(null);
+    setStudioOpen(false);
+    setRunLog(createInitialArtigoLog());
     try {
-      const resp = await api.gerarArtigo(research.id, {
-        model,
-        effort,
-        extensao,
-        enfoque,
-        especialidade,
-        direcionamento: direcionamento.trim(),
-        regenerar,
-      });
+      const resp = await api.gerarArtigoStream(
+        research.id,
+        {
+          model,
+          effort,
+          extensao,
+          enfoque,
+          especialidade,
+          direcionamento: direcionamento.trim(),
+          citacaoWord,
+          regenerar,
+        },
+        (ev) => setRunLog((cur) => (cur ? applyArtigoStreamEvent(cur, ev) : cur)),
+      );
       if (resp.citations?.length) addCitations?.(resp.citations);
       setLocalArtigo({ rid: research.id, data: resp.artigo });
-      setStudioOpen(false);
       void onSaved?.(research.id).catch(() => undefined);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(msg);
+      setRunLog((cur) => (cur ? applyArtigoStreamEvent(cur, { type: "error", message: msg }) : cur));
+      setStudioOpen(true);
     } finally {
       setBusy(false);
     }
@@ -224,11 +303,11 @@ export function ArtigoView({
     setWordMsg(null);
     setError(null);
     try {
-      const r = await api.openArtigoWord(research.id);
+      const r = await api.openArtigoWord(research.id, wordStyle);
       setWordMsg(
         r.docxStale
           ? "O arquivo já estava aberto no Word (feche-o para atualizar na próxima abertura)."
-          : "Artigo aberto no Microsoft Word.",
+          : `Artigo aberto no Microsoft Word (${wordStyle === "numerado" ? "referências numeradas" : "citações por obra"}).`,
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -237,10 +316,12 @@ export function ArtigoView({
     }
   };
 
-  const renderTexto = (texto: string) =>
-    citeMode === "bibliografico" && artigo
-      ? substituirCitacoesBibliografia(texto, artigo.citacoesBibliografia)
-      : texto;
+  const renderTexto = (texto: string) => {
+    if (!artigo) return texto;
+    if (citeMode === "bibliografico") return substituirCitacoesBibliografia(texto, artigo.citacoesBibliografia);
+    if (citeMode === "numerado") return substituirCitacoesNumeradas(texto, artigo.citacoesBibliografia, numerada.numByRotulo);
+    return texto;
+  };
 
   const usd = (v: number) =>
     v.toLocaleString("pt-BR", {
@@ -392,8 +473,8 @@ export function ArtigoView({
               </div>
             </div>
 
-            {/* Linha 3: Especialidade e Direcionamento opcional */}
-            <div className="grid gap-4 md:grid-cols-[minmax(14rem,19rem)_1fr]">
+            {/* Linha 3: Especialidade, Referências no Word e Direcionamento opcional */}
+            <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-1">
                 <span className="block text-[12px] font-medium text-ink-soft">
                   Especialidade conscienciológica
@@ -413,21 +494,41 @@ export function ArtigoView({
                 </select>
               </label>
 
-              <label className="space-y-1">
+              <div className="space-y-1.5">
                 <span className="block text-[12px] font-medium text-ink-soft">
-                  Direcionamento autoral <span className="font-normal text-muted">(opcional)</span>
+                  Referências no Word (.docx)
                 </span>
-                <input
-                  type="text"
-                  maxLength={240}
-                  value={direcionamento}
-                  disabled={busy}
-                  onChange={(e) => setDirecionamento(e.target.value)}
-                  placeholder="Ex.: destacar critérios de autopesquisa, repercussões mentalsomáticas ou relação com a tenepes…"
-                  className="w-full rounded-xl border border-line bg-paper px-3.5 py-2 text-[13px] text-ink placeholder:text-muted/65 outline-none transition-colors focus:border-[var(--tone)]"
+                <Segmented
+                  full
+                  value={citacaoWord}
+                  onChange={(v) => {
+                    setCitacaoWord(v);
+                    if (citeMode !== "trechos") setCiteMode(v);
+                  }}
+                  options={CITACAO_WORD_OPTIONS}
                 />
-              </label>
+                <p className="text-[11px] text-muted">
+                  {citacaoWord === "numerado"
+                    ? "Números [1], [2] no texto + relação numerada da Bibliografia ao final."
+                    : "Citações (Livro, capítulo, seção, página) no texto + Referências do Corpus."}
+                </p>
+              </div>
             </div>
+
+            <label className="block space-y-1">
+              <span className="block text-[12px] font-medium text-ink-soft">
+                Direcionamento autoral <span className="font-normal text-muted">(opcional)</span>
+              </span>
+              <input
+                type="text"
+                maxLength={240}
+                value={direcionamento}
+                disabled={busy}
+                onChange={(e) => setDirecionamento(e.target.value)}
+                placeholder="Ex.: destacar critérios de autopesquisa, repercussões mentalsomáticas ou relação com a tenepes…"
+                className="w-full rounded-xl border border-line bg-paper px-3.5 py-2 text-[13px] text-ink placeholder:text-muted/65 outline-none transition-colors focus:border-[var(--tone)]"
+              />
+            </label>
 
             {/* Botão de geração + status */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/60 pt-3.5">
@@ -482,6 +583,14 @@ export function ArtigoView({
         </div>
       )}
 
+      {runLog && (
+        <ArtigoLogPanel
+          key={runLog.startedAt}
+          log={runLog}
+          defaultExpanded={runLog.status !== "done"}
+        />
+      )}
+
       {insumos.canonCount < 3 && !artigo && (
         <ToneCard tone="amber" fixedTone title="Base insuficiente para artigo" icon={<TriangleAlert size={14} />}>
           <p className="text-sm text-muted">
@@ -503,16 +612,20 @@ export function ArtigoView({
           {/* Barra de ações: modo de citação na tela e exportação exclusiva .docx */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface/90 px-4 py-2.5 shadow-xs">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-[12px] font-medium text-muted">Citações na tela:</span>
+              <span className="text-[12px] font-medium text-muted">Citações:</span>
               <PillTabs
                 small
                 label="Formato das citações"
                 value={citeMode}
-                onChange={setCiteMode}
+                onChange={(m) => {
+                  setCiteMode(m);
+                  if (m === "bibliografico" || m === "numerado") setCitacaoWord(m);
+                }}
                 className="bg-paper text-xs"
                 options={[
                   { value: "trechos", label: "Auditoria [T#]", icon: Quote },
-                  { value: "bibliografico", label: "Bibliográfico (Obra, cap., seção, pág.)", icon: BookOpen },
+                  { value: "bibliografico", label: "Por obra (Livro, cap., pág.)", icon: BookOpen },
+                  { value: "numerado", label: "Numerado [1] + Bibliografia", icon: Hash },
                 ]}
               />
             </div>
@@ -532,17 +645,19 @@ export function ArtigoView({
                 type="button"
                 disabled={openingWord || busy}
                 onClick={() => void abrirNoWord()}
+                title={`Abrir no Word (${wordStyle === "numerado" ? "referências numeradas [1]" : "citações por obra"})`}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-paper disabled:opacity-50"
               >
                 {openingWord ? <Loader2 size={13} className="animate-spin" /> : <ExternalLink size={13} />}
                 Abrir no Word
               </button>
               <a
-                href={api.artigoDocxUrl(research.id)}
+                href={api.artigoDocxUrl(research.id, wordStyle)}
+                title={`Baixar .docx (${wordStyle === "numerado" ? "referências numeradas [1] + Bibliografia" : "citações por obra"})`}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-clay px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:brightness-105"
               >
                 <Download size={13} />
-                Baixar .docx
+                Baixar .docx ({wordStyle === "numerado" ? "[1]" : "Obra"})
               </a>
             </div>
           </div>
@@ -661,21 +776,51 @@ export function ArtigoView({
                 </section>
               ))}
 
-              {/* Referências do Corpus */}
-              {artigo.referencias.length > 0 && (
+              {/* Bibliografia Numerada OU Referências do Corpus */}
+              {citeMode === "numerado" && numerada.entries.length > 0 ? (
                 <footer className="border-t border-line pt-6">
                   <h2 className="mb-3 border-b border-[var(--tone-rose-bd)]/70 pb-1.5 font-serif text-[1.18rem] font-semibold text-[var(--tone-rose-fg)]">
-                    Referências do Corpus
+                    Bibliografia
                   </h2>
-                  <ul className="space-y-2 text-[0.92em] leading-relaxed text-ink-soft">
-                    {artigo.referencias.map((ref, idx) => (
-                      <li key={idx} className="flex items-start gap-2.5">
-                        <span className="mt-0.5 shrink-0 text-xs font-bold text-[var(--canon-def)]">▪</span>
-                        <Markdown className="[&_p]:m-0">{ref}</Markdown>
-                      </li>
-                    ))}
-                  </ul>
+                  <ol className="space-y-2 text-[0.92em] leading-relaxed text-ink-soft">
+                    {numerada.entries.map(({ seq, info }) => {
+                      const resto = [info.capitulo, info.secao, info.pagina].filter(Boolean).join(", ");
+                      return (
+                        <li key={seq} className="flex items-baseline gap-2.5">
+                          <span className="w-6 shrink-0 text-right font-semibold text-[var(--canon-def)] tabular-nums">
+                            {seq}.
+                          </span>
+                          <span>
+                            {info.obra ? (
+                              <>
+                                <em className="text-ink">{info.obra}</em>
+                                {resto ? `, ${resto}.` : "."}
+                              </>
+                            ) : (
+                              `${info.rotulo}.`
+                            )}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
                 </footer>
+              ) : (
+                artigo.referencias.length > 0 && (
+                  <footer className="border-t border-line pt-6">
+                    <h2 className="mb-3 border-b border-[var(--tone-rose-bd)]/70 pb-1.5 font-serif text-[1.18rem] font-semibold text-[var(--tone-rose-fg)]">
+                      Referências do Corpus
+                    </h2>
+                    <ul className="space-y-2 text-[0.92em] leading-relaxed text-ink-soft">
+                      {artigo.referencias.map((ref, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5">
+                          <span className="mt-0.5 shrink-0 text-xs font-bold text-[var(--canon-def)]">▪</span>
+                          <Markdown className="[&_p]:m-0">{ref}</Markdown>
+                        </li>
+                      ))}
+                    </ul>
+                  </footer>
+                )
               )}
             </div>
           </article>

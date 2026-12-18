@@ -4,6 +4,7 @@ import { CitationsProvider } from "../lib/citations";
 import { DEFAULT_SETTINGS } from "../lib/settings";
 import type { Research } from "../lib/types";
 import { ArtigoView } from "./ArtigoView";
+import { applyArtigoStreamEvent, ArtigoLogPanel, createInitialArtigoLog } from "./ArtigoLogPanel";
 
 const SAMPLE_RESEARCH: Research = {
   id: "20261217-190000-a1b2c3",
@@ -159,5 +160,48 @@ describe("ArtigoView", () => {
     expect(html).toContain("Compilar e redigir artigo");
     expect(html).toContain("6.2-sol");
     expect(html).toContain("Teático (Equilibrado)");
+    expect(html).toContain("Completo");
+    expect(html).toContain("Numerado [1] + Bibliografia");
+  });
+
+  it("renderiza o Diário da Redação em Tempo Real com prévia do plano, epígrafes e placar da conferência", () => {
+    let log = createInitialArtigoLog();
+    log = applyArtigoStreamEvent(log, {
+      type: "stage",
+      stage: "insumos",
+      status: "done",
+      message: "Dossiê compilado.",
+      elapsedMs: 320,
+      stageMs: 320,
+      details: { canonTotal: 80, selecionados: 40, obras: 6, eixos: ["Definição e Natureza"] },
+    });
+    log = applyArtigoStreamEvent(log, {
+      type: "stage",
+      stage: "plano",
+      status: "done",
+      message: "Plano validado.",
+      elapsedMs: 2400,
+      stageMs: 2080,
+      details: {
+        especialidade: "Tenepessologia",
+        definologiaRefs: ["T1", "T4"],
+        secoes: [{ subtitulo: "Dinâmica Energética", epigrafes: ["Regularidade", "Discernimento"], refsCount: 4 }],
+      },
+    });
+    log = applyArtigoStreamEvent(log, {
+      type: "stage",
+      stage: "conferencia",
+      status: "done",
+      message: "Conferência concluída.",
+      elapsedMs: 8500,
+      stageMs: 1200,
+      details: { verificadas: 8, pontes: 2, integrais: 7, nuances: 1, cortadas: 0 },
+    });
+    const html = renderToStaticMarkup(<ArtigoLogPanel log={log} defaultExpanded />);
+    expect(html).toContain("Diário da Redação em Tempo Real");
+    expect(html).toContain("Tenepessologia");
+    expect(html).toContain("Dinâmica Energética");
+    expect(html).toContain("Regularidade.");
+    expect(html).toContain("7 integrais");
   });
 });

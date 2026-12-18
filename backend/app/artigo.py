@@ -19,6 +19,7 @@ import json
 import logging
 import re
 import time
+from collections.abc import Callable
 from typing import Any
 
 from . import citations as cit_mod
@@ -29,9 +30,10 @@ from .usage import add_step_usage
 log = logging.getLogger("deepresearch.artigo")
 
 EXTENSOES: dict[str, dict[str, int]] = {
-    "conciso": {"secoes": 3, "pars_min": 2, "pars_max": 2, "pool": 36},
-    "padrao": {"secoes": 4, "pars_min": 2, "pars_max": 3, "pool": 56},
-    "aprofundado": {"secoes": 5, "pars_min": 3, "pars_max": 4, "pool": 80},
+    "conciso": {"secoes": 3, "pars_min": 2, "pars_max": 2, "pool": 36, "refs_par": 6},
+    "padrao": {"secoes": 4, "pars_min": 2, "pars_max": 3, "pool": 56, "refs_par": 6},
+    "aprofundado": {"secoes": 5, "pars_min": 3, "pars_max": 4, "pool": 80, "refs_par": 6},
+    "completo": {"secoes": 8, "pars_min": 3, "pars_max": 5, "pool": 160, "refs_par": 8},
 }
 
 ENFOQUES: dict[str, str] = {
@@ -600,6 +602,13 @@ def compilar_insumos(
                 break
 
     # 2. Sínteses já conferidas de Blocos (quando a pesquisa rodou com blocos ligados)
+    exaustivo = budget >= 120
+    itens_por_bloco = 8 if exaustivo else 4
+    blocos_teto = 40 if exaustivo else 18
+    rel_teto = 24 if exaustivo else 12
+    tax_teto = 12 if exaustivo else 8
+    snippet_chars = 360 if exaustivo else 280
+
     blocos_all = res.get("blocos") or {}
     blocos_lines: list[str] = []
     for concept, store in blocos_all.items():
@@ -617,22 +626,22 @@ def compilar_insumos(
             uniq_cites = list(dict.fromkeys(cites))
             if not uniq_cites:
                 continue
-            priority_ids.update(uniq_cites[:6])
+            priority_ids.update(uniq_cites[: 10 if exaustivo else 6])
             if bid == "definologia":
                 for c in uniq_cites[:4]:
                     if c not in def_ids:
                         def_ids.insert(0, c)
             resumo_itens = "; ".join(
-                f"{it.get('titulo')}: {plain(str(it.get('texto') or ''))[:140]} [{', '.join(c for c in (it.get('citacoes') or []) if c in pool)}]"
-                for it in itens[:4]
+                f"{it.get('titulo')}: {plain(str(it.get('texto') or ''))[:160 if exaustivo else 140]} [{', '.join(c for c in (it.get('citacoes') or []) if c in pool)}]"
+                for it in itens[:itens_por_bloco]
                 if isinstance(it, dict) and any(c in pool for c in (it.get("citacoes") or []))
             )
             head = f"[{concept} · {bid}]" if len(blocos_all) > 1 else f"[Bloco {bid}]"
-            blocos_lines.append(f"- {head} {sint[:180]} | {resumo_itens}".strip(" |"))
+            blocos_lines.append(f"- {head} {sint[:220 if exaustivo else 180]} | {resumo_itens}".strip(" |"))
 
     if blocos_lines:
         lines.append("BLOCOS TEMÁTICOS JÁ CONFERIDOS NA PESQUISA:")
-        lines.extend(blocos_lines[:18])
+        lines.extend(blocos_lines[:blocos_teto])
         lines.append("")
 
     # 3. Relação A × B (quando consulta de múltiplos conceitos)
@@ -641,32 +650,32 @@ def compilar_insumos(
     for bid, blk in rel_blocos.items():
         if not isinstance(blk, dict):
             continue
-        for it in (blk.get("itens") or [])[:4]:
+        for it in (blk.get("itens") or [])[:itens_por_bloco]:
             if not isinstance(it, dict):
                 continue
             cites = [c for c in (it.get("citacoes") or []) if c in pool]
             if cites:
                 priority_ids.update(cites)
-                rel_lines.append(f"- [Relação · {bid}] {it.get('titulo')}: {plain(str(it.get('texto') or ''))[:160]} [{', '.join(cites)}]")
+                rel_lines.append(f"- [Relação · {bid}] {it.get('titulo')}: {plain(str(it.get('texto') or ''))[:180 if exaustivo else 160]} [{', '.join(cites)}]")
     if rel_lines:
         lines.append("SÍNTESES DA RELAÇÃO ENTRE OS CONCEITOS:")
-        lines.extend(rel_lines[:12])
+        lines.extend(rel_lines[:rel_teto])
         lines.append("")
 
     # 4. Grupos Taxonômicos (quando a aba Taxonomia rodou)
     tax = res.get("taxonomia")
     if isinstance(tax, dict) and (tax.get("groups") or []):
         lines.append("GRUPOS TAXONÔMICOS DESCOBERTOS NA CANÔNICA:")
-        for grp in (tax.get("groups") or [])[:8]:
+        for grp in (tax.get("groups") or [])[:tax_teto]:
             if not isinstance(grp, dict) or grp.get("id") == "singular":
                 continue
             g_ids = [c for c in (grp.get("items") or []) if c in pool]
             if not g_ids:
                 continue
-            priority_ids.update(g_ids[:5])
+            priority_ids.update(g_ids[: 8 if exaustivo else 5])
             lines.append(
-                f"- {grp.get('title')}: {plain(str(grp.get('synthesis') or grp.get('criteria') or ''))[:180]} "
-                f"(trechos: {', '.join(g_ids[:8])})"
+                f"- {grp.get('title')}: {plain(str(grp.get('synthesis') or grp.get('criteria') or ''))[:220 if exaustivo else 180]} "
+                f"(trechos: {', '.join(g_ids[: 12 if exaustivo else 8])})"
             )
         lines.append("")
 
@@ -698,7 +707,7 @@ def compilar_insumos(
         for cid in cids:
             it = pool[cid]
             concept_tag = f" · conceito={it['concept']}" if it.get("concept") else ""
-            snippet = plain(str(it.get("text") or "")).replace("\n", " ")[:280]
+            snippet = plain(str(it.get("text") or "")).replace("\n", " ")[:snippet_chars]
             title_tag = f" ({_human_title(str(it.get('title') or ''))})" if it.get("title") else ""
             lines.append(f"[{cid} · {it.get('source')}{title_tag}{concept_tag}] {snippet}")
         lines.append("")
@@ -756,6 +765,7 @@ def validar_plano(
     especialidade_fixa: str,
     n_secoes: int,
     pars_max: int,
+    refs_par: int = 6,
 ) -> dict[str, Any]:
     """Garante especialidade real, epígrafes únicas e não banidas, subtítulos substantivos e `[T#]` válidos."""
     by_norm = {norm(c): c for c in candidatas}
@@ -777,6 +787,9 @@ def validar_plano(
         "Fundamentação", "Mecanismo", "Propriedades", "Dinâmica", "Critérios", "Atributologia",
         "Holossoma", "Parafisiologia", "Distinção", "Convergências", "Teática", "Paratecnologia",
         "Autopesquisa", "Profilaxia", "Cosmoética", "Interassistência", "Qualificação", "Evolutividade",
+        "Tipologia", "Casuística", "Parafatos", "Autolucidez", "Discernimento", "Maxiproéxis",
+        "Grupocarma", "Desassédio", "Energossoma", "Mentalsoma", "Paracérebro", "Recin",
+        "Completismo", "Autorreflexão", "Exemplologia", "Homeostase", "Sinergia", "Síntese",
     )
 
     clean_secoes: list[dict[str, Any]] = []
@@ -790,7 +803,7 @@ def validar_plano(
         for par in (sec.get("paragrafos") or [])[: pars_max + 1]:
             if not isinstance(par, dict):
                 continue
-            refs = list(dict.fromkeys(str(r).strip() for r in (par.get("refs") or []) if str(r).strip() in pool))[:6]
+            refs = list(dict.fromkeys(str(r).strip() for r in (par.get("refs") or []) if str(r).strip() in pool))[:refs_par]
             if not refs:
                 continue
             ep = _clean_epigrafe(str(par.get("epigrafe") or ""), fallback="Síntese")
@@ -833,9 +846,11 @@ def _conferir_rascunho(
     model: str,
     cache_mode: str,
     trace: list[dict[str, Any]],
+    emit: Callable[..., None] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]], str, int]:
     """Aplica a conferência de prosa fluida sobre a Definologia e os parágrafos das seções.
     Devolve `(definologia_obj, secoes_conferidas, avisos, estado_conferencia, frases_cortadas)`."""
+    t_conf = time.perf_counter()
     allowed_all = set(pool)
     texts = {cid: str(it.get("text") or "") for cid, it in pool.items()}
 
@@ -909,6 +924,13 @@ def _conferir_rascunho(
         *((f"{sent} [{', '.join(refs)}]", refs) for _ui, _fi, sent, refs in factual_jobs),
         *((f"{sent} [{', '.join(refs)}]", refs) for _ui, _fi, sent, refs in inherited_jobs),
     ]
+    if emit:
+        emit(
+            "conferencia",
+            "running",
+            f"Verificando {len(factual_jobs)} afirmações citadas e {len(inherited_jobs)} pontes argumentativas na Decisions API…",
+            details={"verificadas": len(factual_jobs), "pontes": len(inherited_jobs)},
+        )
     checks = (
         evidence.check_texts(
             batch_inputs,
@@ -927,6 +949,7 @@ def _conferir_rascunho(
     notices: list[dict[str, Any]] = []
     any_unconfirmed = False
     confirmed_any = False
+    integrais_count = 0
 
     for (u_idx, f_idx, sent, refs), chk in zip(factual_jobs, fac_checks):
         c_keys = set(chk["claims"])
@@ -937,6 +960,7 @@ def _conferir_rascunho(
             kept_refs = chk["citations"] or refs
             verdicts[(u_idx, f_idx)] = ("keep", sent, kept_refs)
             confirmed_any = True
+            integrais_count += 1
         elif c_keys & {"parcial", "incerto"}:
             st_key = "parcial" if "parcial" in c_keys else "incerto"
             verdicts[(u_idx, f_idx)] = (st_key, sent, refs)
@@ -1011,14 +1035,38 @@ def _conferir_rascunho(
         if cut_here and len(sents) > 1:
             needs_repair.append((u_idx, joined, para_cites))
 
+    if emit:
+        emit(
+            "conferencia",
+            "done",
+            f"Conferência concluída: {integrais_count} integrais, {len(notices)} nuance(s) preservada(s), {dropped_count} corte(s).",
+            stage_ms=round((time.perf_counter() - t_conf) * 1000),
+            details={
+                "verificadas": len(factual_jobs),
+                "pontes": len(inherited_jobs),
+                "integrais": integrais_count,
+                "nuances": len(notices),
+                "cortadas": dropped_count,
+            },
+        )
+
     # Reparo seletivo em lote único apenas nos parágrafos sobreviventes que tiveram corte interno.
     if needs_repair:
+        t_rep = time.perf_counter()
         payload_lines = [
             f"[{u_idx}] Epígrafe: {rebuilt[u_idx]['epigrafe']} | Texto sobrevivente: {txt}"  # type: ignore[index]
             for u_idx, txt, _refs in needs_repair
             if rebuilt[u_idx] is not None
         ]
+        repaired_ok = 0
         if payload_lines:
+            if emit:
+                emit(
+                    "reparo",
+                    "running",
+                    f"Ajustando a fluidez de {len(payload_lines)} parágrafo(s) após cortes e reconferindo na Decisions API…",
+                    details={"tentados": len(payload_lines)},
+                )
             try:
                 raw_rep = ms.llm(
                     REPAIR_SYSTEM,
@@ -1055,8 +1103,25 @@ def _conferir_rascunho(
                         if "contradicao" not in chk["claims"] and "sem_evidencia" not in chk["claims"]:
                             rebuilt[idx]["texto"] = txt  # type: ignore[index]
                             rebuilt[idx]["citacoes"] = refs  # type: ignore[index]
+                            repaired_ok += 1
             except (ms.SERVICE_ERRORS, ValueError, KeyError, TypeError):
                 log.debug("Artigo: reparo coesivo indisponível; preservando frases aprovadas", exc_info=True)
+        if emit:
+            emit(
+                "reparo",
+                "done",
+                f"{repaired_ok} de {len(payload_lines)} parágrafo(s) recomposto(s) e reconferido(s).",
+                stage_ms=round((time.perf_counter() - t_rep) * 1000),
+                details={"reparados": repaired_ok, "tentados": len(payload_lines)},
+            )
+    elif emit:
+        emit(
+            "reparo",
+            "skipped",
+            "Nenhum parágrafo precisou de reparo — prosa aprovada na primeira passada.",
+            stage_ms=0,
+            details={"reparados": 0, "tentados": 0},
+        )
 
     # Garante a Definologia na abertura: se caiu por completo, monta síntese fiel direta sobre o 1º trecho definicional.
     def_obj = rebuilt[0]
@@ -1133,7 +1198,12 @@ def citacoes_novas_artigo(res: dict[str, Any], pool: dict[str, dict[str, Any]], 
     return added
 
 
-def gerar(data: dict[str, Any], params: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def gerar(
+    data: dict[str, Any],
+    params: dict[str, Any],
+    *,
+    on_event: Callable[[dict[str, Any]], None] | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Gera e confere o artigo conscienciológico sobre `data`, grava em `data['result']['artigo']` e soma o uso de IA
     em `data['result']['llm']` (etapa `artigo`). Devolve `(artigo, novas_citacoes)`."""
     trace: list[dict[str, Any]] = []
@@ -1142,7 +1212,7 @@ def gerar(data: dict[str, Any], params: dict[str, Any]) -> tuple[dict[str, Any],
     def _run() -> tuple[dict[str, Any], list[dict[str, Any]]]:
         ms.sink_llm(trace)
         ms.track_decisions(decisions)
-        return _gerar_interno(data, params, trace, decisions)
+        return _gerar_interno(data, params, trace, decisions, on_event=on_event)
 
     artigo_res, novas = contextvars.copy_context().run(_run)
     if trace or decisions:
@@ -1156,12 +1226,40 @@ def _gerar_interno(
     params: dict[str, Any],
     trace: list[dict[str, Any]],
     decisions: list[dict[str, Any]],
+    *,
+    on_event: Callable[[dict[str, Any]], None] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     t0 = time.perf_counter()
+
+    def emit(
+        stage: str,
+        status: str,
+        message: str,
+        *,
+        stage_ms: int | None = None,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        if on_event is None:
+            return
+        payload: dict[str, Any] = {
+            "type": "stage",
+            "stage": stage,
+            "status": status,
+            "message": message,
+            "elapsedMs": round((time.perf_counter() - t0) * 1000),
+        }
+        if stage_ms is not None:
+            payload["stageMs"] = stage_ms
+        if details:
+            payload["details"] = details
+        on_event(payload)
+
     st = data.get("settings") or {}
     if st.get("researchMode") == "corpus":
         raise ArtigoIndisponivel("A redação de artigo conscienciológico está disponível apenas nas pesquisas do Deep Research.")
 
+    emit("insumos", "running", "Lendo a Base Canônica e compilando os eixos temáticos da pesquisa…")
+    t_ins = time.perf_counter()
     res = data.setdefault("result", {})
     pool = _canon_pool(res)
     if len(pool) < 3:
@@ -1182,6 +1280,10 @@ def _gerar_interno(
     if enfoque_key not in ENFOQUES:
         enfoque_key = "teatico"
 
+    citacao_word = str(params.get("citacaoWord") or "bibliografico")
+    if citacao_word not in ("bibliografico", "numerado"):
+        citacao_word = "bibliografico"
+
     esp_fixa = str(params.get("especialidade") or "").strip()
     direcionamento = plain(str(params.get("direcionamento") or "")).strip()[:240]
     # Quando o usuário regenera na aba, atualiza a chamada principal para refletir novos parâmetros/criatividade.
@@ -1190,6 +1292,36 @@ def _gerar_interno(
     titulo, is_binomio, conceitos = _titulo_artigo(data, res)
     candidatas = especialidades_disponiveis(res)
     dossie_texto, selected_ids, def_ids = compilar_insumos(data, pool, budget=spec["pool"])
+    obras_pool = len({str(pool[cid].get("source") or "") for cid in selected_ids if pool[cid].get("source")})
+    eixos_labels = [
+        line.removeprefix("### Eixo:").strip()
+        for line in dossie_texto.splitlines()
+        if line.startswith("### Eixo:")
+    ]
+    blocos_count = sum(
+        1
+        for store in (res.get("blocos") or {}).values()
+        if isinstance(store, dict)
+        for blk in store.values()
+        if isinstance(blk, dict) and ((blk.get("itens") or []) or str(blk.get("sintese") or "").strip())
+    )
+    tax_count = len((res.get("taxonomia") or {}).get("grupos") or []) if isinstance(res.get("taxonomia"), dict) else 0
+    emit(
+        "insumos",
+        "done",
+        f"Dossiê temático compilado: {len(selected_ids)} trechos de {obras_pool} obra(s) em {len(eixos_labels)} eixo(s).",
+        stage_ms=round((time.perf_counter() - t_ins) * 1000),
+        details={
+            "canonTotal": len(pool),
+            "selecionados": len(selected_ids),
+            "obras": obras_pool,
+            "blocosUsados": blocos_count,
+            "taxonomiaUsada": tax_count,
+            "eixos": eixos_labels,
+            "definicionais": def_ids[:5],
+            "especialidadesCandidatas": candidatas[:5],
+        },
+    )
 
     n_secoes = min(spec["secoes"], max(2, len(selected_ids) // 3))
     acepcao_line = f"Acepção delimitada na pesquisa: {st['acepcao']}\n" if st.get("acepcao") else ""
@@ -1211,6 +1343,15 @@ def _gerar_interno(
         else ""
     )
 
+    exaustivo_line = (
+        "MODO COMPLETO (COBERTURA MÁXIMA): explore ao máximo TODAS as ideias, dimensões, propriedades, critérios, "
+        "técnicas, efeitos, atributos, parafatos, distinções e relações presentes no dossiê do Deep Research. "
+        "Estruture um artigo de fôlego amplo e abrangente, com parágrafos densos (3 a 5 frases articuladas cada) "
+        "e máxima diversidade de trechos [T#] sem repetição.\n"
+        if ext_key == "completo"
+        else ""
+    )
+
     plan_user = (
         f"TÍTULO DO ARTIGO: {titulo}\n"
         f"{binomio_line}"
@@ -1218,10 +1359,18 @@ def _gerar_interno(
         f"{esp_instruction}"
         f"META ESTRUTURAL: {n_secoes} seções temáticas, com {spec['pars_min']} a {spec['pars_max']} parágrafos por seção.\n"
         f"ENFOQUE EDITORIAL: {ENFOQUES[enfoque_key]}\n"
+        f"{exaustivo_line}"
         f"{dir_line}\n"
         f"DOSSIÊ TEMÁTICO DA PESQUISA:\n{dossie_texto}"
     )
 
+    t_plan = time.perf_counter()
+    emit(
+        "plano",
+        "running",
+        f"Estruturando {n_secoes} seções temáticas, especialidade e mapa de epígrafes com {model}…",
+        details={"model": model, "metaSecoes": n_secoes},
+    )
     try:
         raw_plan_str = ms.llm(
             PLAN_SYSTEM,
@@ -1248,6 +1397,26 @@ def _gerar_interno(
         especialidade_fixa=esp_fixa,
         n_secoes=n_secoes,
         pars_max=spec["pars_max"],
+        refs_par=spec["refs_par"],
+    )
+    total_plan_pars = sum(len(s["paragrafos"]) for s in plano["secoes"])
+    emit(
+        "plano",
+        "done",
+        f"Especialidade «{plano['especialidade']}» definida · {len(plano['secoes'])} seções e {total_plan_pars} epígrafes únicas validadas.",
+        stage_ms=round((time.perf_counter() - t_plan) * 1000),
+        details={
+            "especialidade": plano["especialidade"],
+            "definologiaRefs": plano["definologia_refs"],
+            "secoes": [
+                {
+                    "subtitulo": s["subtitulo"],
+                    "epigrafes": [p["epigrafe"] for p in s["paragrafos"]],
+                    "refsCount": len({r for p in s["paragrafos"] for r in p["refs"]}),
+                }
+                for s in plano["secoes"]
+            ],
+        },
     )
 
     # Reúne os textos completos de todos os [T#] alocados no plano (+ folga dos mais bem avaliados) para a redação.
@@ -1269,6 +1438,7 @@ def _gerar_interno(
         f"{binomio_line}"
         f"{acepcao_line}"
         f"ENFOQUE EDITORIAL: {ENFOQUES[enfoque_key]}\n"
+        f"{exaustivo_line}"
         f"{dir_line}\n"
         f"PLANO EDITORIAL APROVADO (siga os subtítulos, epígrafes e `[T#]` indicados):\n"
         f"{json.dumps(plano, ensure_ascii=False, indent=2)}\n\n"
@@ -1276,21 +1446,54 @@ def _gerar_interno(
         f"{_format_full_trechos(plan_cids, pool)}"
     )
 
+    effort_pt = {"low": "baixo", "medium": "médio", "high": "alto"}.get(effort, effort)
+    t_write = time.perf_counter()
+    emit(
+        "redacao",
+        "running",
+        f"Redigindo Definologia e {total_plan_pars} parágrafos epigrafados com {model} (esforço {effort_pt}) sobre {len(plan_cids)} trechos…",
+        details={"model": model, "effort": effort, "trechosLidos": len(plan_cids), "paragrafosAlvo": total_plan_pars + 1},
+    )
     raw_write_str = ms.llm(
         WRITE_SYSTEM,
         write_user,
         model=model,
         effort=effort,
-        verbosity="high" if ext_key == "aprofundado" else "medium",
+        verbosity="high" if ext_key in ("aprofundado", "completo") else "medium",
         rag=False,
         trace=trace,
         cache=cache_mode,
         response_schema=WRITE_SCHEMA,
+        timeout=240 if ext_key == "completo" else config.LLM_TIMEOUT,
     )
     try:
         draft = json.loads(raw_write_str or "{}")
     except ValueError as exc:
         raise ArtigoIndisponivel("O modelo devolveu uma estrutura inválida ao redigir o artigo.") from exc
+
+    draft_secs = draft.get("secoes") or []
+    draft_pars = 1 + sum(len(s.get("paragrafos") or []) for s in draft_secs if isinstance(s, dict))
+    draft_words = len(plain(str(draft.get("definologia") or "")).split()) + sum(
+        len(plain(str(p.get("texto") or "")).split())
+        for s in draft_secs
+        if isinstance(s, dict)
+        for p in (s.get("paragrafos") or [])
+        if isinstance(p, dict)
+    )
+    emit(
+        "redacao",
+        "done",
+        f"Rascunho concluído: {len(draft_secs)} seções, {draft_pars} parágrafos e ~{draft_words} palavras.",
+        stage_ms=round((time.perf_counter() - t_write) * 1000),
+        details={
+            "secoes": len(draft_secs),
+            "paragrafos": draft_pars,
+            "palavras": draft_words,
+            "trechosLidos": len(plan_cids),
+            "model": model,
+            "effort": effort,
+        },
+    )
 
     definologia_obj, secoes_finais, avisos, estado_conf, cortadas = _conferir_rascunho(
         draft,
@@ -1299,10 +1502,17 @@ def _gerar_interno(
         model=model,
         cache_mode=cache_mode,
         trace=trace,
+        emit=emit,
     )
     if not secoes_finais:
         raise ArtigoIndisponivel("A conferência no corpus não encontrou afirmações suficientes para sustentar as seções do artigo.")
 
+    t_bib = time.perf_counter()
+    emit(
+        "bibliografia",
+        "running",
+        "Formatando citações (Livro, capítulo, seção, página) e montando Referências do Corpus…",
+    )
     all_cited: list[str] = list(definologia_obj["citacoes"])
     for sec in secoes_finais:
         for par in sec["paragrafos"]:
@@ -1345,6 +1555,7 @@ def _gerar_interno(
             "enfoque": enfoque_key,
             "especialidade": esp_fixa,
             "direcionamento": direcionamento,
+            "citacaoWord": citacao_word,
         },
         "stats": {
             "secoes": len(secoes_finais),
@@ -1363,4 +1574,16 @@ def _gerar_interno(
     if novas:
         res.setdefault("citations", []).extend(novas)
     res["artigo"] = artigo_payload
+    emit(
+        "bibliografia",
+        "done",
+        f"{len(all_cited)} trechos mapeados em {obras_citadas} obra(s) · {len(referencias)} referência(s) bibliográfica(s).",
+        stage_ms=round((time.perf_counter() - t_bib) * 1000),
+        details={
+            "trechosCitados": len(all_cited),
+            "obrasCitadas": obras_citadas,
+            "referencias": len(referencias),
+            "custoUsd": round(llm_cost + dec_cost, 5),
+        },
+    )
     return artigo_payload, novas

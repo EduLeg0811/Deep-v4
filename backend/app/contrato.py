@@ -1559,9 +1559,11 @@ class TaxonomiaResult(TypedDict):
     alerts: NotRequired[list[str]]
 
 
-ArtigoExtensao = Literal["conciso", "padrao", "aprofundado"]
+ArtigoExtensao = Literal["conciso", "padrao", "aprofundado", "completo"]
 
 ArtigoEnfoque = Literal["teatico", "teorico", "paratecnologico", "assistencial"]
+
+ArtigoCitacaoWord = Literal["bibliografico", "numerado"]
 
 ArtigoConferenciaEstado = Literal["conferido", "parcial", "indisponivel"]
 
@@ -1612,6 +1614,7 @@ class ArtigoParams(TypedDict):
     enfoque: ArtigoEnfoque
     especialidade: str
     direcionamento: str
+    citacaoWord: NotRequired[ArtigoCitacaoWord]
 
 
 class ArtigoStats(TypedDict):
