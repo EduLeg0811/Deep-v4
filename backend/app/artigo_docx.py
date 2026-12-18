@@ -1,12 +1,13 @@
 """Exportação Word (.docx) dedicada ao Artigo Conscienciológico.
 
 Constrói um documento editorial limpo com Styles reais do Word (`Title`, `Subtitle`, `Heading 1`, `Heading 2`,
-`Normal`, `Artigo Definologia`, `Artigo Bibliografia`, `Artigo Epigrafe` e `Artigo Citacao`) e paleta clássica:
-- Azul escuro (`#1B3A6B`): título principal, subtítulos de seções e citações bibliográficas no corpo;
-- Vermelho escuro / bordô (`#7B1E26`): especialidade conscienciológica (`Subtitle`), numeração das seções e
-  cabeçalho das referências;
-- Verde escuro (`#1E4D3B`): moldura lateral e rótulo da `Definologia.` e epígrafes conscienciológicas (`Palavra-síntese.`)
-  que iniciam todos os parágrafos.
+`Normal`, `Artigo Definologia`, `Artigo Abertura`, `Artigo Enumeracao`, `Artigo Bibliografia`, `Artigo Epigrafe` e
+`Artigo Citacao`) e paleta clássica:
+- Azul escuro (`#1B3A6B`): título principal, subtítulos de seções, quadros comparativos e citações no corpo;
+- Vermelho escuro / bordô (`#7B1E26`): especialidade conscienciológica (`Subtitle`), numeração das seções, numeração
+  dos itens das enumerações (`1.`..`9.` / `01.`..`NN.`) e cabeçalho das referências;
+- Verde escuro (`#1E4D3B`): moldura lateral e rótulos da `Definologia.`, faixas de abertura (`Etimologia.`,
+  `Sinonimologia.`, `Antonimologia.`) e epígrafes conscienciológicas (`Palavra-síntese.`) dos parágrafos.
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
+from .artigo import formatar_numero_item
 from .citations import CITE_RE
 from .storage import replace_atomic, temp_beside
 from .textutil import inline_runs
@@ -34,7 +36,10 @@ TINTA = RGBColor(0x1F, 0x23, 0x28)
 CINZA_SUAVE = RGBColor(0x64, 0x6A, 0x73)
 
 HEX_AZUL_BORDA = "C7D4E8"
+HEX_AZUL_CABECALHO = "EBF1FA"
+HEX_CINZA_CELULA = "F6F8FB"
 HEX_VERDE = "1E4D3B"
+HEX_VERDE_BORDA_SUAVE = "9BBDB0"
 HEX_VERDE_FUNDO = "F3F8F5"
 HEX_VERMELHO = "7B1E26"
 HEX_LINHA = "D8DCE3"
@@ -104,6 +109,34 @@ def _set_paragraph_shading(p_or_style: Any, fill_hex: str) -> None:
     target.append(shd)
 
 
+def _set_cell_shading(cell: Any, fill_hex: str) -> None:
+    tc_pr = cell._tc.get_or_add_tcPr()
+    old = tc_pr.find(qn("w:shd"))
+    if old is not None:
+        tc_pr.remove(old)
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), fill_hex)
+    tc_pr.append(shd)
+
+
+def _set_table_borders(table: Any, color_hex: str = HEX_AZUL_BORDA) -> None:
+    tbl_pr = table._tbl.tblPr
+    old = tbl_pr.find(qn("w:tblBorders"))
+    if old is not None:
+        tbl_pr.remove(old)
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "single")
+        el.set(qn("w:sz"), "6" if edge in ("top", "bottom") else "4")
+        el.set(qn("w:space"), "0")
+        el.set(qn("w:color"), color_hex)
+        borders.append(el)
+    tbl_pr.append(borders)
+
+
 def _add_page_number_field(run: Any) -> None:
     fld_begin = OxmlElement("w:fldChar")
     fld_begin.set(qn("w:fldCharType"), "begin")
@@ -131,15 +164,15 @@ def _get_or_create_style(styles: Any, name: str, style_type: Any, base_name: str
 def _configurar_estilos(doc: Any) -> None:
     styles = doc.styles
 
-    # Normal (corpo do artigo)
+    # Normal (corpo do artigo — parágrafos curtos justificados)
     normal = styles["Normal"]
     _set_font_family(normal)
     normal.font.size = Pt(11)
     normal.font.color.rgb = TINTA
     normal.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    normal.paragraph_format.line_spacing = 1.28
+    normal.paragraph_format.line_spacing = 1.26
     normal.paragraph_format.space_before = Pt(0)
-    normal.paragraph_format.space_after = Pt(7.5)
+    normal.paragraph_format.space_after = Pt(6.5)
 
     # Title (Título do artigo — Azul escuro)
     title_st = _get_or_create_style(styles, "Title", WD_STYLE_TYPE.PARAGRAPH, "Normal")
@@ -174,7 +207,7 @@ def _configurar_estilos(doc: Any) -> None:
     h1.font.color.rgb = AZUL_ESCURO
     h1.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
     h1.paragraph_format.line_spacing = 1.2
-    h1.paragraph_format.space_before = Pt(16)
+    h1.paragraph_format.space_before = Pt(15)
     h1.paragraph_format.space_after = Pt(7)
     h1.paragraph_format.keep_with_next = True
     _set_paragraph_borders(h1, bottom=(HEX_AZUL_BORDA, 6, 3))
@@ -197,13 +230,38 @@ def _configurar_estilos(doc: Any) -> None:
     def_st.font.size = Pt(11)
     def_st.font.color.rgb = TINTA
     def_st.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    def_st.paragraph_format.line_spacing = 1.3
+    def_st.paragraph_format.line_spacing = 1.28
     def_st.paragraph_format.left_indent = Cm(0.35)
     def_st.paragraph_format.right_indent = Cm(0.2)
     def_st.paragraph_format.space_before = Pt(2)
-    def_st.paragraph_format.space_after = Pt(12)
+    def_st.paragraph_format.space_after = Pt(8)
     _set_paragraph_borders(def_st, left=(HEX_VERDE, 20, 8))
     _set_paragraph_shading(def_st, HEX_VERDE_FUNDO)
+
+    # Artigo Abertura (Faixas Etimologia / Sinonimologia / Antonimologia logo após a Definologia)
+    ab_st = _get_or_create_style(styles, "Artigo Abertura", WD_STYLE_TYPE.PARAGRAPH, "Normal")
+    _set_font_family(ab_st)
+    ab_st.font.size = Pt(10.2)
+    ab_st.font.color.rgb = TINTA
+    ab_st.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    ab_st.paragraph_format.line_spacing = 1.24
+    ab_st.paragraph_format.left_indent = Cm(0.35)
+    ab_st.paragraph_format.right_indent = Cm(0.2)
+    ab_st.paragraph_format.space_before = Pt(0)
+    ab_st.paragraph_format.space_after = Pt(5.5)
+    _set_paragraph_borders(ab_st, left=(HEX_VERDE_BORDA_SUAVE, 12, 8))
+
+    # Artigo Enumeracao (Itens numerados 1..9 / 01..NN com recuo deslocado conscienciológico)
+    enum_st = _get_or_create_style(styles, "Artigo Enumeracao", WD_STYLE_TYPE.PARAGRAPH, "Normal")
+    _set_font_family(enum_st)
+    enum_st.font.size = Pt(10.6)
+    enum_st.font.color.rgb = TINTA
+    enum_st.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    enum_st.paragraph_format.line_spacing = 1.24
+    enum_st.paragraph_format.left_indent = Cm(0.95)
+    enum_st.paragraph_format.first_line_indent = Cm(-0.65)
+    enum_st.paragraph_format.space_before = Pt(0)
+    enum_st.paragraph_format.space_after = Pt(4.2)
 
     # Artigo Bibliografia (Recuo deslocado acadêmico)
     bib_st = _get_or_create_style(styles, "Artigo Bibliografia", WD_STYLE_TYPE.PARAGRAPH, "Normal")
@@ -238,7 +296,6 @@ def _configurar_pagina_e_cabecalho(doc: Any, titulo: str, especialidade: str) ->
     sec.right_margin = Cm(2.7)
     sec.different_first_page_header_footer = True
 
-    # Cabeçalho a partir da 2ª página
     hdr = sec.header
     hp = hdr.paragraphs[0]
     hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
@@ -260,7 +317,6 @@ def _configurar_pagina_e_cabecalho(doc: Any, titulo: str, especialidade: str) ->
         r_esp.font.italic = True
         r_esp.font.color.rgb = VERMELHO_ESCURO
 
-    # Rodapé (1ª página e seguintes)
     for footer in (sec.first_page_footer, sec.footer):
         fp = footer.paragraphs[0]
         fp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
@@ -307,11 +363,20 @@ def _coletar_bibliografia_numerada(
     artigo: dict[str, Any],
     bib_map: dict[str, dict[str, str]],
 ) -> tuple[dict[str, int], list[tuple[int, dict[str, str]]]]:
-    """Atribui números sequenciais `1, 2, 3…` na ordem de primeira aparição no texto do artigo."""
+    """Atribui números sequenciais `1, 2, 3…` na ordem exata de primeira aparição em todo o artigo."""
     texts: list[str] = [str((artigo.get("definologia") or {}).get("texto") or "")]
+    for ab in artigo.get("abertura") or []:
+        texts.append(str(ab.get("texto") or ""))
     for sec in artigo.get("secoes") or []:
         for par in sec.get("paragrafos") or []:
             texts.append(str(par.get("texto") or ""))
+            for it_e in par.get("enumeracao") or []:
+                texts.append(str(it_e.get("texto") or ""))
+        tb = sec.get("tabela")
+        if isinstance(tb, dict):
+            for row in tb.get("linhas") or []:
+                for col in row.get("colunas") or []:
+                    texts.append(str(col or ""))
 
     num_map: dict[str, int] = {}
     entries: list[tuple[int, dict[str, str]]] = []
@@ -335,6 +400,7 @@ def _render_texto_com_citacoes(
     bib_map: dict[str, dict[str, str]],
     *,
     num_map: dict[str, int] | None = None,
+    font_size: Any = None,
 ) -> None:
     """Escreve um corpo Markdown preservando itálicos/negritos e formatando cada `[T#]` no estilo `Artigo Citacao`."""
     cit_style = doc.styles["Artigo Citacao"]
@@ -346,13 +412,19 @@ def _render_texto_com_citacoes(
                 run = p.add_run(chunk)
                 run.bold = bold
                 run.italic = italic
+                if font_size is not None:
+                    run.font.size = font_size
         bib_str = expandir_citacao_grupo(match.group(1), bib_map, num_map=num_map)
         if bib_str:
             prefix_space = "" if (not before or before.endswith((" ", "\u00a0", "("))) else " "
             if prefix_space:
-                p.add_run(" ")
+                r_sp = p.add_run(" ")
+                if font_size is not None:
+                    r_sp.font.size = font_size
             c_run = p.add_run(bib_str)
             c_run.style = cit_style
+            if font_size is not None:
+                c_run.font.size = Pt(9.2)
         pos = match.end()
     tail = text[pos:]
     if tail:
@@ -360,6 +432,79 @@ def _render_texto_com_citacoes(
             run = p.add_run(chunk)
             run.bold = bold
             run.italic = italic
+            if font_size is not None:
+                run.font.size = font_size
+
+
+def _render_quadro_comparativo(
+    doc: Any,
+    tabela: dict[str, Any],
+    bib_map: dict[str, dict[str, str]],
+    *,
+    num_map: dict[str, int] | None = None,
+) -> None:
+    """Renderiza um quadro sinótico/comparativo no Word com cabeçalho sombreado e citações formatadas."""
+    cabs = [str(c).strip() for c in (tabela.get("cabecalhos") or []) if str(c).strip()]
+    linhas = [r for r in (tabela.get("linhas") or []) if isinstance(r, dict)]
+    if len(cabs) < 3 or not linhas:
+        return
+
+    titulo_tb = str(tabela.get("titulo") or "Quadro Comparativo").strip()
+    p_cap = doc.add_paragraph(style="Normal")
+    p_cap.paragraph_format.space_before = Pt(8)
+    p_cap.paragraph_format.space_after = Pt(4)
+    p_cap.paragraph_format.keep_with_next = True
+    p_cap.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    r_cap = p_cap.add_run(titulo_tb)
+    r_cap.bold = True
+    r_cap.font.size = Pt(10.5)
+    r_cap.font.color.rgb = AZUL_ESCURO
+
+    tbl = doc.add_table(rows=1, cols=len(cabs))
+    _set_table_borders(tbl, HEX_AZUL_BORDA)
+
+    for idx_c, cab_txt in enumerate(cabs):
+        cell = tbl.rows[0].cells[idx_c]
+        _set_cell_shading(cell, HEX_AZUL_CABECALHO)
+        cp = cell.paragraphs[0]
+        cp.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        cp.paragraph_format.space_before = Pt(3)
+        cp.paragraph_format.space_after = Pt(3)
+        cp.paragraph_format.line_spacing = 1.15
+        rh = cp.add_run(cab_txt)
+        rh.font.name = FONT_EDITORIAL
+        rh.font.size = Pt(9.5)
+        rh.font.bold = True
+        rh.font.color.rgb = AZUL_ESCURO
+
+    n_data_cols = len(cabs) - 1
+    for row_obj in linhas:
+        cells = tbl.add_row().cells
+        _set_cell_shading(cells[0], HEX_CINZA_CELULA)
+        p0 = cells[0].paragraphs[0]
+        p0.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p0.paragraph_format.space_before = Pt(2.5)
+        p0.paragraph_format.space_after = Pt(2.5)
+        p0.paragraph_format.line_spacing = 1.18
+        r_crit = p0.add_run(str(row_obj.get("criterio") or ""))
+        r_crit.font.name = FONT_EDITORIAL
+        r_crit.font.size = Pt(9.5)
+        r_crit.font.bold = True
+        r_crit.font.color.rgb = TINTA
+
+        cols = [str(x) for x in (row_obj.get("colunas") or [])]
+        for idx_col in range(n_data_cols):
+            cp = cells[idx_col + 1].paragraphs[0]
+            cp.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            cp.paragraph_format.space_before = Pt(2.5)
+            cp.paragraph_format.space_after = Pt(2.5)
+            cp.paragraph_format.line_spacing = 1.18
+            val_txt = cols[idx_col] if idx_col < len(cols) else "—"
+            _render_texto_com_citacoes(doc, cp, val_txt, bib_map, num_map=num_map, font_size=Pt(9.5))
+
+    p_spacer = doc.add_paragraph(style="Normal")
+    p_spacer.paragraph_format.space_before = Pt(0)
+    p_spacer.paragraph_format.space_after = Pt(6)
 
 
 def construir_docx(artigo: dict[str, Any], destino: Path, *, estilo: str | None = None) -> Path:
@@ -387,14 +532,29 @@ def construir_docx(artigo: dict[str, Any], destino: Path, *, estilo: str | None 
     # 1º Parágrafo: Definologia com destaque lateral Verde escuro
     definologia = artigo.get("definologia") or {}
     def_texto = str(definologia.get("texto") or "").strip()
+    abertura_items = [a for a in (artigo.get("abertura") or []) if isinstance(a, dict) and str(a.get("texto") or "").strip()]
     if def_texto:
         p_def = doc.add_paragraph(style="Artigo Definologia")
+        if abertura_items:
+            p_def.paragraph_format.space_after = Pt(5)
         r_def_ep = p_def.add_run("Definologia.")
         r_def_ep.style = doc.styles["Artigo Epigrafe"]
         p_def.add_run(" ")
         _render_texto_com_citacoes(doc, p_def, def_texto, bib_map, num_map=num_map)
 
-    # Seções numeradas e parágrafos epigrafados
+    # Faixas complementares da abertura (Etimologia, Sinonimologia, Antonimologia)
+    for idx_ab, ab in enumerate(abertura_items):
+        rotulo = str(ab.get("rotulo") or "Nota").strip().rstrip(".")
+        txt_ab = str(ab.get("texto") or "").strip()
+        p_ab = doc.add_paragraph(style="Artigo Abertura")
+        if idx_ab == len(abertura_items) - 1:
+            p_ab.paragraph_format.space_after = Pt(11)
+        r_ab_ep = p_ab.add_run(f"{rotulo}.")
+        r_ab_ep.style = doc.styles["Artigo Epigrafe"]
+        p_ab.add_run(" ")
+        _render_texto_com_citacoes(doc, p_ab, txt_ab, bib_map, num_map=num_map)
+
+    # Seções numeradas, parágrafos curtos epigrafados, enumerações conscienciológicas e quadros comparativos
     for idx, sec in enumerate(artigo.get("secoes") or [], 1):
         subtitulo = str(sec.get("subtitulo") or "").strip()
         if subtitulo:
@@ -407,13 +567,42 @@ def construir_docx(artigo: dict[str, Any], destino: Path, *, estilo: str | None 
         for par in sec.get("paragrafos") or []:
             epigrafe = str(par.get("epigrafe") or "Síntese").strip().rstrip(".")
             texto = str(par.get("texto") or "").strip()
-            if not texto:
+            enum_items = [x for x in (par.get("enumeracao") or []) if isinstance(x, dict) and str(x.get("texto") or "").strip()]
+            if not texto and not enum_items:
                 continue
+
             p_body = doc.add_paragraph(style="Normal")
+            if enum_items:
+                p_body.paragraph_format.space_after = Pt(3.5)
+                p_body.paragraph_format.keep_with_next = True
             r_ep = p_body.add_run(f"{epigrafe}.")
             r_ep.style = doc.styles["Artigo Epigrafe"]
-            p_body.add_run(" ")
-            _render_texto_com_citacoes(doc, p_body, texto, bib_map, num_map=num_map)
+            if texto:
+                p_body.add_run(" ")
+                _render_texto_com_citacoes(doc, p_body, texto, bib_map, num_map=num_map)
+
+            if enum_items:
+                total_e = len(enum_items)
+                for e_idx, it_e in enumerate(enum_items, 1):
+                    p_enum = doc.add_paragraph(style="Artigo Enumeracao")
+                    if e_idx == total_e:
+                        p_enum.paragraph_format.space_after = Pt(7.5)
+                    num_lbl = formatar_numero_item(e_idx, total_e)
+                    r_enum_num = p_enum.add_run(f"{num_lbl} ")
+                    r_enum_num.bold = True
+                    r_enum_num.font.color.rgb = VERMELHO_ESCURO
+
+                    tit_e = str(it_e.get("titulo") or f"Item {e_idx}").strip().rstrip(":")
+                    sep = " " if tit_e.endswith(("?", "!")) else ": "
+                    r_enum_tit = p_enum.add_run(f"{tit_e}{sep}")
+                    r_enum_tit.bold = True
+                    r_enum_tit.font.color.rgb = TINTA
+
+                    _render_texto_com_citacoes(doc, p_enum, str(it_e.get("texto") or "").strip(), bib_map, num_map=num_map)
+
+        tb = sec.get("tabela")
+        if isinstance(tb, dict) and (tb.get("linhas") or []):
+            _render_quadro_comparativo(doc, tb, bib_map, num_map=num_map)
 
     # Seção final: Bibliografia numerada OU Referências do Corpus por obra
     if numerado and bib_numerada:

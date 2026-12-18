@@ -209,11 +209,11 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
                         "message": (
                             "Documento pronto (arquivo aberto no Word local; será atualizado no próximo download)."
                             if stale_word
-                            else "Documento Word (.docx) gravado com Styles de título, subtítulos, Definologia e epígrafes."
+                            else "Documento Word (.docx) gravado com Styles de título, subtítulos, Definologia, enumerações e epígrafes."
                         ),
                         "elapsedMs": round((time.perf_counter() - t_start) * 1000),
                         "stageMs": round((time.perf_counter() - t_doc) * 1000),
-                        "details": {"styles": ["Title", "Subtitle", "Heading 1", "Heading 2", "Definologia", "Epígrafes"]},
+                        "details": {"styles": ["Title", "Subtitle", "Heading 1", "Heading 2", "Definologia", "Abertura", "Enumerações", "Epígrafes"]},
                     })
                 ev_queue.put({"type": "done", "artigo": art_res, "citations": novas, "llm": data["result"].get("llm")})
             except HTTPException as exc:

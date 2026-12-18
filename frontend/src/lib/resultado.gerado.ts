@@ -1528,10 +1528,40 @@ export interface ArtigoDefinologia {
   citacoes: string[];
 }
 
-/** Parágrafo do artigo iniciado por epígrafe-síntese conscienciológica. */
+/** Faixa complementar da abertura conscienciológica (Etimologia, Sinonimologia, Antonimologia). */
+export interface ArtigoAberturaItem {
+  rotulo: string;
+  texto: string;
+  citacoes: string[];
+}
+
+/** Item numerado de uma enumeração conscienciológica dentro de uma unidade da seção. */
+export interface ArtigoEnumeracaoItem {
+  titulo: string;
+  texto: string;
+  citacoes: string[];
+}
+
+/** Unidade do artigo iniciada por epígrafe-síntese: parágrafo curto de ideia central ou enumeração numerada. */
 export interface ArtigoParagrafo {
   epigrafe: string;
   texto: string;
+  citacoes: string[];
+  /** Itens numerados quando a unidade é uma enumeração conscienciológica (`texto` é o enunciado). */
+  enumeracao?: ArtigoEnumeracaoItem[];
+}
+
+/** Linha de um quadro sinótico ou comparativo do artigo. */
+export interface ArtigoTabelaLinha {
+  criterio: string;
+  colunas: string[];
+}
+
+/** Quadro comparativo fundamentado nos trechos citados da pesquisa. */
+export interface ArtigoTabela {
+  titulo: string;
+  cabecalhos: string[];
+  linhas: ArtigoTabelaLinha[];
   citacoes: string[];
 }
 
@@ -1539,6 +1569,8 @@ export interface ArtigoParagrafo {
 export interface ArtigoSecao {
   subtitulo: string;
   paragrafos: ArtigoParagrafo[];
+  /** Quadro comparativo opcional da seção (binômios, relações A × B ou contrapontos estruturados). */
+  tabela?: ArtigoTabela;
 }
 
 /** Metadados bibliográficos determinísticos `(obra, capítulo, seção, página)` de um `[T#]` citado. */
@@ -1582,6 +1614,10 @@ export interface ArtigoStats {
   ms: number;
   custoUsd: number;
   geradoEm: string;
+  enumeracoes?: number;
+  itensEnumerados?: number;
+  tabelas?: number;
+  lotesRedacao?: number;
 }
 
 /** Artigo conscienciológico completo compilado e conferido a partir da pesquisa. */
@@ -1590,6 +1626,8 @@ export interface ArtigoResult {
   especialidade: string;
   binomio: boolean;
   definologia: ArtigoDefinologia;
+  /** Faixas complementares logo após a Definologia (Etimologia, Sinonimologia, Antonimologia). */
+  abertura?: ArtigoAberturaItem[];
   secoes: ArtigoSecao[];
   markdown: string;
   citacoes: string[];

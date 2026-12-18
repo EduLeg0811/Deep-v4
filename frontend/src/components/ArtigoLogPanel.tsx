@@ -60,7 +60,7 @@ const STAGE_META: {
   {
     id: "insumos",
     title: "Compilação Temática dos Insumos",
-    subtitle: "Seleção diversificada da Base Canônica, blocos e eixos",
+    subtitle: "Seleção da Base Canônica, blocos, dimensões, taxonomia e relações",
     tone: "olive",
     icon: Database,
   },
@@ -74,7 +74,7 @@ const STAGE_META: {
   {
     id: "redacao",
     title: "Redação Conscienciológica",
-    subtitle: "Definologia de abertura e prosa epigrafada ancorada em [T#]",
+    subtitle: "Definologia, parágrafos curtos epigrafados e enumerações em lotes",
     tone: "clay",
     icon: FilePenLine,
   },
@@ -188,10 +188,14 @@ function StageDetails({ stage }: { stage: ArtigoStageState }) {
           )}
           {typeof d.obras === "number" && <Pill tone="sky">{d.obras} obra(s)</Pill>}
           {typeof d.blocosUsados === "number" && d.blocosUsados > 0 && (
-            <Pill tone="lav">{d.blocosUsados} blocos reaproveitados</Pill>
+            <Pill tone="lav">
+              {d.blocosUsados} blocos{typeof d.itensBlocos === "number" && d.itensBlocos > 0 ? ` (${d.itensBlocos} itens)` : " reaproveitados"}
+            </Pill>
           )}
           {typeof d.taxonomiaUsada === "number" && d.taxonomiaUsada > 0 && (
-            <Pill tone="teal">{d.taxonomiaUsada} grupos taxonômicos</Pill>
+            <Pill tone="teal">
+              {d.taxonomiaUsada} grupos taxonômicos{typeof d.singularesUsados === "number" && d.singularesUsados > 0 ? ` + ${d.singularesUsados} singulares` : ""}
+            </Pill>
           )}
           {defs.length > 0 && <Pill tone="sage">Definicionais: {defs.join(", ")}</Pill>}
         </div>
@@ -212,6 +216,8 @@ function StageDetails({ stage }: { stage: ArtigoStageState }) {
   if (stage.id === "plano" && stage.status === "done") {
     const esp = typeof d.especialidade === "string" ? d.especialidade : "";
     const defRefs = (d.definologiaRefs as string[] | undefined) ?? [];
+    const abertura = (d.abertura as string[] | undefined) ?? [];
+    const enumsPlan = typeof d.enumeracoesPlanejadas === "number" ? d.enumeracoesPlanejadas : 0;
     const secoes =
       (d.secoes as { subtitulo: string; epigrafes: string[]; refsCount: number }[] | undefined) ?? [];
     return (
@@ -228,6 +234,8 @@ function StageDetails({ stage }: { stage: ArtigoStageState }) {
             </Pill>
           )}
           {defRefs.length > 0 && <Pill tone="sage">Definologia: [{defRefs.join(", ")}]</Pill>}
+          {abertura.length > 0 && <Pill tone="olive">Abertura: {abertura.join(" · ")}</Pill>}
+          {enumsPlan > 0 && <Pill tone="indigo">{enumsPlan} enumerações</Pill>}
         </div>
         {secoes.length > 0 && (
           <ol className="space-y-1.5 text-[11.5px]">
@@ -270,7 +278,14 @@ function StageDetails({ stage }: { stage: ArtigoStageState }) {
             esforço {{ low: "baixo", medium: "médio", high: "alto" }[d.effort] ?? d.effort}
           </Pill>
         )}
+        {typeof d.loteAtual === "number" && typeof d.totalLotes === "number" && d.totalLotes > 1 && (
+          <Pill tone="lav">
+            lote {d.loteAtual}/{d.totalLotes}
+          </Pill>
+        )}
+        {typeof d.lotes === "number" && d.lotes > 1 && <Pill tone="lav">{d.lotes} lotes</Pill>}
         {typeof d.trechosLidos === "number" && <Pill tone="olive">{d.trechosLidos} trechos integrais</Pill>}
+        {typeof d.enumeracoes === "number" && d.enumeracoes > 0 && <Pill tone="teal">{d.enumeracoes} enumerações</Pill>}
         {typeof d.palavras === "number" && <Pill tone="indigo">~{d.palavras.toLocaleString("pt-BR")} palavras</Pill>}
       </div>
     );
@@ -280,6 +295,9 @@ function StageDetails({ stage }: { stage: ArtigoStageState }) {
     return (
       <div className="mt-2 flex flex-wrap gap-1.5">
         {typeof d.integrais === "number" && <Pill tone="sage">{d.integrais} integrais</Pill>}
+        {typeof d.itensEnumerados === "number" && d.itensEnumerados > 0 && (
+          <Pill tone="indigo">{d.itensEnumerados} itens enumerados</Pill>
+        )}
         {typeof d.pontes === "number" && d.pontes > 0 && <Pill tone="teal">{d.pontes} pontes verificadas</Pill>}
         {typeof d.nuances === "number" && d.nuances > 0 && <Pill tone="amber">{d.nuances} nuances</Pill>}
         {typeof d.cortadas === "number" && d.cortadas > 0 && <Pill tone="rose">{d.cortadas} cortes</Pill>}

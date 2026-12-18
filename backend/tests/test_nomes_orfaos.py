@@ -32,7 +32,6 @@ REGISTROS = {"router", "app"}
 PAIS_DE_CHAVE = (ast.Call, ast.keyword, ast.Subscript, ast.Compare)
 
 DECLARADOS = {
-    "receitas.SEM_PRODUCAO",  # test_settings_contract: os cards da tela sem produção
     "cards.CATEGORIAS",  # test_cards_registro: o vocabulário do registro
     "cards.SELECOES",
     "cards.CONFERENCIAS",

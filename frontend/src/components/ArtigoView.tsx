@@ -44,10 +44,10 @@ type CiteDisplayMode = "trechos" | "bibliografico" | "numerado";
 type EffortOption = "low" | "medium" | "high";
 
 const EXTENSAO_OPTIONS: { value: ArtigoExtensao; label: string; hint: string }[] = [
-  { value: "conciso", label: "Conciso", hint: "3 seções · ~6–7 parágrafos" },
-  { value: "padrao", label: "Padrão", hint: "4 seções · ~10–12 parágrafos" },
-  { value: "aprofundado", label: "Aprofundado", hint: "5 seções · ~15–18 parágrafos" },
-  { value: "completo", label: "Completo", hint: "Até 8 seções · cobertura máxima das ideias do Deep Research" },
+  { value: "conciso", label: "Conciso", hint: "3 seções · parágrafos curtos + enumerações essenciais" },
+  { value: "padrao", label: "Padrão", hint: "5 seções em lotes · parágrafos curtos + enumerações conscienciológicas" },
+  { value: "aprofundado", label: "Aprofundado", hint: "7 seções em lotes · ampla cobertura de blocos, dimensões e taxonomia" },
+  { value: "completo", label: "Completo", hint: "8 a 12 seções em lotes · cobertura máxima de todas as análises do Deep Research" },
 ];
 
 const CITACAO_WORD_OPTIONS: { value: ArtigoCitacaoWord; label: string }[] = [
@@ -71,28 +71,28 @@ const ENFOQUE_CARDS: {
   {
     value: "teatico",
     label: "Teático (Equilibrado)",
-    desc: "Equilibra base conceitual, mecanismo/holossoma e aplicação.",
+    desc: "Equilibra base conceitual, mecanismo/holossoma, taxonomia e aplicação.",
     tone: "indigo",
     icon: Compass,
   },
   {
     value: "teorico",
     label: "Teórico-Conceitual",
-    desc: "Prioriza natureza, propriedades, distinções e relações.",
+    desc: "Prioriza natureza, propriedades, grupos taxonômicos, distinções e relações.",
     tone: "sky",
     icon: Layers,
   },
   {
     value: "paratecnologico",
     label: "Paratecnológico",
-    desc: "Prioriza técnicas, procedimentos, autopesquisa e efeitos.",
+    desc: "Prioriza técnicas, procedimentos, criteriologia, autopesquisa e efeitos.",
     tone: "sage",
     icon: Wrench,
   },
   {
     value: "assistencial",
     label: "Cosmoético-Assistencial",
-    desc: "Prioriza qualificação evolutiva, profilaxia e interassistência.",
+    desc: "Prioriza qualificação evolutiva, terapeuticologia, profilaxia e interassistência.",
     tone: "amber",
     icon: Scale,
   },
@@ -100,6 +100,10 @@ const ENFOQUE_CARDS: {
 
 const CITE_GROUP_RE = /\[\s*(T\d+(?:\s*[,;]\s*T?\d+)*)\s*\]/g;
 const CITE_NUM_RE = /T?(\d+)/g;
+
+function formatarNumeroItem(idx1Based: number, total: number): string {
+  return total >= 10 ? `${String(idx1Based).padStart(2, "0")}.` : `${idx1Based}.`;
+}
 
 function substituirCitacoesBibliografia(
   texto: string,
@@ -121,10 +125,23 @@ function coletarBibliografiaNumerada(artigo: ArtigoResult | null): {
   entries: { seq: number; info: ArtigoCitacaoBibliografia }[];
 } {
   if (!artigo) return { numByRotulo: {}, entries: [] };
-  const texts = [
+  const texts: string[] = [
     artigo.definologia.texto,
-    ...artigo.secoes.flatMap((s) => s.paragrafos.map((p) => p.texto)),
+    ...(artigo.abertura ?? []).map((a) => a.texto),
   ];
+  for (const sec of artigo.secoes) {
+    for (const par of sec.paragrafos) {
+      texts.push(par.texto);
+      for (const it of par.enumeracao ?? []) {
+        texts.push(it.texto);
+      }
+    }
+    if (sec.tabela) {
+      for (const row of sec.tabela.linhas) {
+        texts.push(...row.colunas);
+      }
+    }
+  }
   const numByRotulo: Record<string, number> = {};
   const entries: { seq: number; info: ArtigoCitacaoBibliografia }[] = [];
   for (const txt of texts) {
@@ -203,14 +220,19 @@ function contarInsumosPesquisa(research: Research) {
   for (const it of r?.relation?.canon?.items ?? []) if (it.id) ids.add(it.id);
 
   let blocosCount = 0;
+  let itensBlocosCount = 0;
   for (const store of Object.values(r?.blocos ?? {})) {
     for (const blk of Object.values(store ?? {})) {
-      if ((blk.itens?.length ?? 0) > 0 || blk.sintese?.trim()) blocosCount += 1;
+      const nItens = blk.itens?.length ?? 0;
+      if (nItens > 0 || blk.sintese?.trim()) {
+        blocosCount += 1;
+        itensBlocosCount += nItens;
+      }
     }
   }
   const taxCount = r?.taxonomia?.grupos?.length ?? 0;
   const isBinomio = (r?.multi?.parts?.length ?? 0) >= 2;
-  return { canonCount: ids.size, blocosCount, taxCount, isBinomio, parts: r?.multi?.parts ?? [] };
+  return { canonCount: ids.size, blocosCount, itensBlocosCount, taxCount, isBinomio, parts: r?.multi?.parts ?? [] };
 }
 
 export function ArtigoView({
@@ -332,6 +354,13 @@ export function ArtigoView({
   const scale = typo?.fontScale ?? 1;
   const lh = typo?.lineHeight ?? 1.65;
 
+  const enumsCount =
+    artigo?.stats.enumeracoes ??
+    (artigo ? artigo.secoes.reduce((acc, s) => acc + s.paragrafos.filter((p) => (p.enumeracao?.length ?? 0) > 0).length, 0) : 0);
+  const enumItemsCount =
+    artigo?.stats.itensEnumerados ??
+    (artigo ? artigo.secoes.reduce((acc, s) => acc + s.paragrafos.reduce((n, p) => n + (p.enumeracao?.length ?? 0), 0), 0) : 0);
+
   return (
     <div className="space-y-6">
       {/* Estúdio Editorial: parâmetros de modelo, esforço e estrutura do artigo */}
@@ -369,7 +398,7 @@ export function ArtigoView({
               </h3>
               <p className="text-[12px] text-muted">
                 {studioOpen
-                  ? "Ajuste modelo, esforço e recorte editorial antes de compilar os resultados da pesquisa"
+                  ? "Ajuste modelo, esforço e recorte editorial antes de compilar todos os resultados da pesquisa"
                   : `${model} · esforço ${{ low: "baixo", medium: "médio", high: "alto" }[effort]} · ${EXTENSAO_OPTIONS.find((x) => x.value === extensao)?.label ?? extensao} · clique para ajustar ou regenerar`}
               </p>
             </div>
@@ -377,7 +406,11 @@ export function ArtigoView({
 
           <div className="flex flex-wrap items-center gap-1.5">
             <Pill tone="olive">{insumos.canonCount} trechos na canônica</Pill>
-            {insumos.blocosCount > 0 && <Pill tone="lav">{insumos.blocosCount} blocos conferidos</Pill>}
+            {insumos.blocosCount > 0 && (
+              <Pill tone="lav">
+                {insumos.blocosCount} blocos ({insumos.itensBlocosCount} itens)
+              </Pill>
+            )}
             {insumos.taxCount > 0 && <Pill tone="teal">{insumos.taxCount} grupos taxonômicos</Pill>}
             {insumos.isBinomio && <Pill tone="rose">Binômio: {insumos.parts.join(" × ")}</Pill>}
           </div>
@@ -391,8 +424,8 @@ export function ArtigoView({
                 <div className="flex items-center gap-1 text-[12px] font-medium text-ink-soft">
                   <span>Modelo da LLM</span>
                   <InfoTip label="Sobre os modelos">
-                    O modelo planeja as seções/epígrafes e redige a prosa conscienciológica. A conferência de
-                    sustentação nos trechos usa sempre a Decisions API calibrada.
+                    O modelo planeja as seções, epígrafes e enumerações e redige os lotes do artigo conscienciológico.
+                    A conferência de sustentação nos trechos usa sempre a Decisions API calibrada.
                   </InfoTip>
                 </div>
                 <Segmented
@@ -404,23 +437,25 @@ export function ArtigoView({
                     label: m.replace(/^gpt-/, ""),
                   }))}
                 />
-                <p className="text-[11px] text-muted">Selecionado: <span className="font-medium text-ink">{model}</span></p>
+                <p className="text-[11px] text-muted">
+                  Selecionado: <span className="font-medium text-ink">{model}</span>
+                </p>
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center gap-1 text-[12px] font-medium text-ink-soft">
                   <span>Esforço de raciocínio</span>
                   <InfoTip label="Sobre o esforço">
-                    Controla a profundidade de planejamento argumentativo e encadeamento conceitual na etapa de
-                    redação do artigo.
+                    Controla a profundidade de planejamento argumentativo e encadeamento conceitual no plano e nos
+                    lotes de redação do artigo.
                   </InfoTip>
                 </div>
                 <Segmented full value={effort} onChange={setEffort} options={EFFORT_OPTIONS} />
                 <p className="text-[11px] text-muted">
                   {effort === "high"
-                    ? "Máxima coesão conceitual (leva mais segundos)"
+                    ? "Máxima precisão conceitual e enumerações exaustivas (leva mais segundos)"
                     : effort === "medium"
-                      ? "Equilíbrio ideal entre fluidez, rigor e velocidade"
+                      ? "Equilíbrio ideal entre densidade, rigor e velocidade"
                       : "Redação rápida e direta"}
                 </p>
               </div>
@@ -531,8 +566,9 @@ export function ArtigoView({
             {/* Botão de geração + status */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/60 pt-3.5">
               <p className="text-[12px] text-muted">
-                Padrão formal: abertura com <b className="text-ink-soft">Definologia.</b>, seções temáticas e todo
-                parágrafo iniciado por <b className="text-ink-soft">Palavra-síntese.</b> conferida na base canônica.
+                Estilo conscienciológico: abertura com <b className="text-ink-soft">Definologia.</b>, parágrafos curtos
+                de ideia única com <b className="text-ink-soft">Epígrafe.</b> e{" "}
+                <b className="text-ink-soft">enumerações numeradas</b> conferidas na base canônica.
               </p>
 
               <div className="flex items-center gap-2.5">
@@ -554,7 +590,7 @@ export function ArtigoView({
                   {busy ? (
                     <>
                       <Loader2 size={15} className="animate-spin" />
-                      Compilando, redigindo e conferindo…
+                      Compilando, redigindo em lotes e conferindo…
                     </>
                   ) : artigo ? (
                     <>
@@ -710,7 +746,15 @@ export function ArtigoView({
               <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted tabular-nums">
                 <span>{artigo.stats.secoes} seções</span>
                 <span>•</span>
-                <span>{artigo.stats.paragrafos} parágrafos</span>
+                <span>{artigo.stats.paragrafos} unidades</span>
+                {enumsCount > 0 && (
+                  <>
+                    <span>•</span>
+                    <span>
+                      {enumsCount} {enumsCount === 1 ? "enumeração" : "enumerações"} ({enumItemsCount} itens)
+                    </span>
+                  </>
+                )}
                 <span>•</span>
                 <span>{artigo.stats.palavras.toLocaleString("pt-BR")} palavras</span>
                 <span>•</span>
@@ -736,16 +780,32 @@ export function ArtigoView({
               style={{ fontSize: `${scale}rem`, lineHeight: lh }}
               className="mt-7 space-y-8 text-ink"
             >
-              {/* 1º Parágrafo: Definologia (destaque lateral verde-escuro) */}
-              <div
-                style={toneVars("sage")}
-                className="rounded-r-2xl border-l-[3.5px] border-[var(--tone-sage-fg)] bg-[var(--tone-sage-bg)]/55 px-5 py-4"
-              >
-                <Markdown
-                  className="text-justify [&_p]:m-0 [&_strong:first-child]:text-[var(--tone-sage-fg)]"
+              {/* Bloco de Abertura: Definologia + Faixas Complementares (Etimologia / Sinonimologia / Antonimologia) */}
+              <div className="space-y-2.5">
+                <div
+                  style={toneVars("sage")}
+                  className="rounded-r-2xl border-l-[3.5px] border-[var(--tone-sage-fg)] bg-[var(--tone-sage-bg)]/55 px-5 py-4"
                 >
-                  {`**Definologia.** ${renderTexto(artigo.definologia.texto)}`}
-                </Markdown>
+                  <Markdown className="text-justify [&_p]:m-0 [&_strong:first-child]:text-[var(--tone-sage-fg)]">
+                    {`**Definologia.** ${renderTexto(artigo.definologia.texto)}`}
+                  </Markdown>
+                </div>
+
+                {(artigo.abertura?.length ?? 0) > 0 && (
+                  <div
+                    style={toneVars("sage")}
+                    className="space-y-2 rounded-r-xl border-l-2 border-[var(--tone-sage-bd)] bg-paper/55 px-5 py-3 text-[0.95em]"
+                  >
+                    {artigo.abertura!.map((ab, abIdx) => (
+                      <Markdown
+                        key={`${abIdx}-${ab.rotulo}`}
+                        className="text-justify [&_p]:m-0 [&_strong:first-child]:text-[var(--tone-sage-fg)]"
+                      >
+                        {`**${ab.rotulo.replace(/\.+$/, "")}.** ${renderTexto(ab.texto)}`}
+                      </Markdown>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Seções Temáticas Numeradas */}
@@ -759,16 +819,84 @@ export function ArtigoView({
                   </h2>
 
                   <div className="space-y-3.5">
-                    {sec.paragrafos.map((par, pIdx) => (
-                      <div key={`${sIdx}-${pIdx}-${par.epigrafe}`}>
-                        <Markdown
-                          className="text-justify [&_p]:m-0 [&_strong:first-child]:text-[var(--tone-sage-fg)]"
-                        >
-                          {`**${par.epigrafe.replace(/\.+$/, "")}.** ${renderTexto(par.texto)}`}
-                        </Markdown>
-                      </div>
-                    ))}
+                    {sec.paragrafos.map((par, pIdx) => {
+                      const enumItems = par.enumeracao ?? [];
+                      const totalEnum = enumItems.length;
+                      return (
+                        <div key={`${sIdx}-${pIdx}-${par.epigrafe}`} className="space-y-2">
+                          <Markdown className="text-justify [&_p]:m-0 [&_strong:first-child]:text-[var(--tone-sage-fg)]">
+                            {`**${par.epigrafe.replace(/\.+$/, "")}.** ${renderTexto(par.texto)}`}
+                          </Markdown>
+
+                          {totalEnum > 0 && (
+                            <ol className="space-y-1.5 pl-3 sm:pl-5">
+                              {enumItems.map((it, eIdx) => {
+                                const numLabel = formatarNumeroItem(eIdx + 1, totalEnum);
+                                const cleanTit = it.titulo.trim().replace(/:+$/, "");
+                                const sep = cleanTit.endsWith("?") || cleanTit.endsWith("!") ? "" : ":";
+                                return (
+                                  <li
+                                    key={`${eIdx}-${cleanTit}`}
+                                    className="flex items-baseline gap-2.5 text-[0.97em]"
+                                  >
+                                    <span className="min-w-[1.9rem] shrink-0 text-right font-serif font-bold text-[var(--tone-rose-fg)] tabular-nums">
+                                      {numLabel}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <Markdown className="text-justify [&_p]:m-0">
+                                        {`**${cleanTit}${sep}** ${renderTexto(it.texto)}`}
+                                      </Markdown>
+                                    </div>
+                                  </li>
+                                );
+                              })}
+                            </ol>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
+
+                  {/* Quadro Comparativo Opcional da Seção */}
+                  {sec.tabela && sec.tabela.cabecalhos.length >= 3 && sec.tabela.linhas.length > 0 && (
+                    <div className="mt-4 overflow-hidden rounded-2xl border border-[var(--tone-indigo-bd)]/75 bg-paper/40">
+                      {sec.tabela.titulo && (
+                        <div className="border-b border-[var(--tone-indigo-bd)]/60 bg-[var(--tone-indigo-bg)]/45 px-4 py-2 text-[0.92em] font-semibold text-[var(--canon-def)]">
+                          {sec.tabela.titulo}
+                        </div>
+                      )}
+                      <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-left text-[0.91em] leading-snug">
+                          <thead>
+                            <tr className="border-b border-[var(--tone-indigo-bd)]/60 bg-[var(--tone-indigo-bg)]/30">
+                              {sec.tabela.cabecalhos.map((cab, cIdx) => (
+                                <th
+                                  key={`${cIdx}-${cab}`}
+                                  className="px-3.5 py-2.5 font-semibold text-[var(--canon-def)]"
+                                >
+                                  {cab}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-line/70">
+                            {sec.tabela.linhas.map((row, rIdx) => (
+                              <tr key={`${rIdx}-${row.criterio}`} className="align-top">
+                                <td className="w-44 bg-paper/70 px-3.5 py-2.5 font-semibold text-ink">
+                                  {row.criterio}
+                                </td>
+                                {row.colunas.map((col, colIdx) => (
+                                  <td key={colIdx} className="px-3.5 py-2.5 text-ink-soft">
+                                    <Markdown className="[&_p]:m-0">{renderTexto(col)}</Markdown>
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </section>
               ))}
 
@@ -831,7 +959,7 @@ export function ArtigoView({
                 <span className="flex items-center gap-2">
                   <ShieldCheck size={14} />
                   Notas de auditoria da conferência ({artigo.avisosConferencia.length}{" "}
-                  {artigo.avisosConferencia.length === 1 ? "frase preservada com nuance" : "frases preservadas com nuance"})
+                  {artigo.avisosConferencia.length === 1 ? "item preservado com nuance" : "itens preservados com nuance"})
                 </span>
                 <span className="text-[11px] text-muted group-open:hidden">ver detalhes</span>
               </summary>

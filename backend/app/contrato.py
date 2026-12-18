@@ -1582,10 +1582,40 @@ class ArtigoDefinologia(TypedDict):
     citacoes: list[str]
 
 
+class ArtigoAberturaItem(TypedDict):
+    """Faixa complementar da abertura conscienciológica (Etimologia, Sinonimologia, Antonimologia)."""
+    rotulo: str
+    texto: str
+    citacoes: list[str]
+
+
+class ArtigoEnumeracaoItem(TypedDict):
+    """Item numerado de uma enumeração conscienciológica dentro de uma unidade da seção."""
+    titulo: str
+    texto: str
+    citacoes: list[str]
+
+
 class ArtigoParagrafo(TypedDict):
-    """Parágrafo do artigo iniciado por epígrafe-síntese conscienciológica."""
+    """Unidade do artigo iniciada por epígrafe-síntese: parágrafo curto de ideia central ou enumeração numerada."""
     epigrafe: str
     texto: str
+    citacoes: list[str]
+    #: Itens numerados quando a unidade é uma enumeração conscienciológica (`texto` é o enunciado).
+    enumeracao: NotRequired[list[ArtigoEnumeracaoItem]]
+
+
+class ArtigoTabelaLinha(TypedDict):
+    """Linha de um quadro sinótico ou comparativo do artigo."""
+    criterio: str
+    colunas: list[str]
+
+
+class ArtigoTabela(TypedDict):
+    """Quadro comparativo fundamentado nos trechos citados da pesquisa."""
+    titulo: str
+    cabecalhos: list[str]
+    linhas: list[ArtigoTabelaLinha]
     citacoes: list[str]
 
 
@@ -1593,6 +1623,8 @@ class ArtigoSecao(TypedDict):
     """Seção temática numerada do artigo conscienciológico."""
     subtitulo: str
     paragrafos: list[ArtigoParagrafo]
+    #: Quadro comparativo opcional da seção (binômios, relações A × B ou contrapontos estruturados).
+    tabela: NotRequired[ArtigoTabela]
 
 
 class ArtigoCitacaoBibliografia(TypedDict):
@@ -1636,6 +1668,10 @@ class ArtigoStats(TypedDict):
     ms: float
     custoUsd: float
     geradoEm: str
+    enumeracoes: NotRequired[float]
+    itensEnumerados: NotRequired[float]
+    tabelas: NotRequired[float]
+    lotesRedacao: NotRequired[float]
 
 
 class ArtigoResult(TypedDict):
@@ -1644,6 +1680,8 @@ class ArtigoResult(TypedDict):
     especialidade: str
     binomio: bool
     definologia: ArtigoDefinologia
+    #: Faixas complementares logo após a Definologia (Etimologia, Sinonimologia, Antonimologia).
+    abertura: NotRequired[list[ArtigoAberturaItem]]
     secoes: list[ArtigoSecao]
     markdown: str
     citacoes: list[str]
