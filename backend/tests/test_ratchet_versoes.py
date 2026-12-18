@@ -12,7 +12,7 @@ MARCA = re.compile(r"(?<![\d.])1\.\d\.\d{3}(?![\d.])")
 
 # medido em 08/12/2026
 TETOS = {
-    "backend/app": (("*.py",), 211),
+    "backend/app": (("*.py",), 210),
     "backend/tests": (("*.py",), 95),
     "frontend/src": (("*.ts", "*.tsx", "*.css"), 129),
 }

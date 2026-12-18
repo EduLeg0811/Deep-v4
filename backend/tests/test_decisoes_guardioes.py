@@ -23,7 +23,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 # -- regras 3 e 19: o padrão é barato ------------------------------------------------------------------------------
 
 def test_regra_3_os_caros_vem_desligados_no_padrao():
-    assert DEFAULTS["cardsBlocos"] == ["nenhum"]  # blocos
+    assert DEFAULTS["cardsBlocos"] == []  # blocos ligados por padrão (decisão do dono)
     assert DEFAULTS["interdisciplinar"] is False  # Relações Interdisciplinares
     assert DEFAULTS["comparisonTables"] is False  # Tabelas comparativas
 

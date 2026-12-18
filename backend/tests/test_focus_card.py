@@ -73,7 +73,8 @@ def _com_blocos(monkeypatch, itens):
 def test_foco_e_uma_sintese_dos_blocos(tmp_path, monkeypatch):
     _com_blocos(monkeypatch, [{"titulo": "Definição", "texto": "A recin é renovação íntima [T1].", "citacoes": ["T1"]}])
     fake = FocusMS()
-    job = _run(tmp_path, monkeypatch, fake, term="Recin", queryPlan=PLAN, porteiraTyped="recin segundo a Psicologia")
+    job = _run(tmp_path, monkeypatch, fake, term="Recin", queryPlan=PLAN, porteiraTyped="recin segundo a Psicologia",
+               cardsBlocos=["nenhum"])
     assert job.status == "done", job.error
     f = job.result["focus"]
     assert f["done"] and f["recorte"] == "Psicologia" and f["reading"] == {"blocos": 1, "citacoes": 1}

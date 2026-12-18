@@ -52,7 +52,7 @@ def test_abas_marcadas_e_essenciais():
 
 
 def test_abas_padrao_mapa_e_caderno():
-    assert ResearchRequest(term="x").tabs == ["mapa", "caderno"]
+    assert ResearchRequest(term="x").tabs == ["mapa", "caderno", "taxonomia", "neo", "verbetes", "pensatas"]
     assert ResearchRequest(term="x", tabs=[]).tabs == []
     with pytest.raises(ValidationError):  # ids que não existem mais (antes da 1.6.003)
         ResearchRequest(term="x", tabs=["cosmo"])

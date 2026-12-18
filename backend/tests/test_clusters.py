@@ -26,6 +26,8 @@ def test_fontes_atomicas_e_fronteira_de_capitulo_nao_expandem(tmp_path, monkeypa
 
 def test_listagem_multiparagrafo_une_apenas_enunciado_e_itens_da_busca(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
+    monkeypatch.setattr(clusters.ms, "continuity", lambda _s, _r: {"marked": False, "blocks": []})
+    monkeypatch.setattr(clusters, "is_current", lambda _store: True)
     clusters.invalidate_cache()
 
     rows = [
@@ -81,6 +83,8 @@ def test_listagem_multiparagrafo_une_apenas_enunciado_e_itens_da_busca(tmp_path,
 
 def test_capitulo_inteiro_nao_vira_megabloco_e_pula_divisor_e_biblio(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "CLUSTERS_PATH", tmp_path / "links.json")
+    monkeypatch.setattr(clusters.ms, "continuity", lambda _s, _r: {"marked": False, "blocks": []})
+    monkeypatch.setattr(clusters, "is_current", lambda _store: True)
     clusters.invalidate_cache()
 
     rows = [
@@ -216,7 +220,7 @@ def test_sem_resposta_das_marcacoes_segue_o_mapa(tmp_path, monkeypatch):
     by_p = {1: {"paragraph": 1, "title": "C", "text": "**Sinais.** Eis 2 sinais na tenepes:"},
             2: {"paragraph": 2, "title": "C", "text": "**A. Primeiro.** Calor intenso."}}
     item = {"row": 2, "title": "C", "text": by_p[2]["text"]}
-    clusters.enrich_items("tnp", [item], fetcher=lambda _s, _r: by_p)
+    clusters.enrich_items("tnp", [item], st={"clusters": {"heuristicFallback": True}}, fetcher=lambda _s, _r: by_p)
     assert item["contextRows"] == [1, 2]
 
 

@@ -514,7 +514,7 @@ def test_busca_corpus_contextualiza_apenas_definicao_verificada(tmp_path, monkey
 
     monkeypatch.setattr(pipeline.ms, "vectors", lambda *a, **k: {})
     job = _run(tmp_path, monkeypatch, GlossaryMS(), researchMode="corpus", searchType="hybrid",
-               glossaryMode="full", semanticGlossaryContext=scenario != "disabled")
+               tabs=["caderno"], glossaryMode="full", semanticGlossaryContext=scenario != "disabled")
     assert job.status == "done", job.error
     assert len(queries) == 1
     term, use_rag, exclude_lexical, vector = queries[0]

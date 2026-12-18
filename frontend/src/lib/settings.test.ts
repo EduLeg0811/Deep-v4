@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_ROLES, allRoles, DEFAULT_BOT_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadSettings, migrateBotLimits, resetRoles } from "./settings";
+import { DEFAULT_TABS } from "./tabs";
 import type { Options } from "./types";
 import { defaultAllSourceIds, NO_SOURCES } from "./config";
 import { migrateSourceIds, RETIRED_NOTICE, takeSourcesNotice } from "./fontes";
@@ -39,7 +40,7 @@ describe("ajustes guardados", () => {
     expect(loadSettings().tabs).toEqual(["neo"]);
     expect(saved().focusTab).toBeUndefined();
     store.set("dr.settings", JSON.stringify({ focusTab: "" }));
-    expect(loadSettings().tabs).toEqual(["mapa", "caderno"]);
+    expect(loadSettings().tabs).toEqual(DEFAULT_TABS);
   });
 
   it("1.6.003: os ids antigos de aba e o card Dossiê ganham os nomes de hoje", () => {
