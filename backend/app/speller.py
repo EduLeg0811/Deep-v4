@@ -388,8 +388,8 @@ def check_with_glossary(term: str, mode: str = "canonical", version: str = "acti
         try:
             word_hits = form_counts(words, []) if words else {}
         except ms.SERVICE_ERRORS:
-            word_hits = {}
-        if words and any(word_hits.get(w, (0, 0))[1] == 0 for w in words):
+            word_hits = None
+        if word_hits is not None and words and any(word_hits.get(w, (0, 0))[1] == 0 for w in words):
             out["glossary"] = None
             out["multi"] = None
             out["cohesion"] = None

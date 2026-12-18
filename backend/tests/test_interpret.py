@@ -177,6 +177,7 @@ def test_porteira_devolve_o_plano(monkeypatch):
     _th(monkeypatch)
     monkeypatch.setattr(speller, "check", lambda t, st=None: {"term": t, "original": t, "changed": False, "reason": ""})
     monkeypatch.setattr(speller, "presence", lambda t, s: {"docs": 0, "corpus": 0})
+    monkeypatch.setattr(speller, "form_counts", lambda words, s: {w: (1, 1) for w in words})
     monkeypatch.setattr(speller, "corpus_synonyms", lambda t, v="active", st=None: [])
     monkeypatch.setattr(speller, "glossary_choice", lambda *a: None)
     monkeypatch.setattr(speller, "multi_concepts", lambda t, v="active": None)
@@ -192,6 +193,14 @@ def test_porteira_devolve_o_plano(monkeypatch):
     out = speller.check_with_glossary("interação recin-recéxis", interpret_query=True)
     assert out["plan"]["term"] == "Recin e Recéxis" and out["plan"]["together"] == 135
     assert seen[-1][0] == "gpt-6-luna"
+    # falha do serviço em form_counts não deve acionar curto-circuito como termo inexistente
+    monkeypatch.setattr(
+        speller,
+        "form_counts",
+        lambda words, s: (_ for _ in ()).throw(speller.ms.SERVICE_ERRORS[0]("fora do ar")),
+    )
+    out_sem_servico = speller.check_with_glossary("interação recin-recéxis", interpret_query=True)
+    assert out_sem_servico["plan"]["term"] == "Recin e Recéxis"
     speller.check_with_glossary("Como a recin e a recéxis se influenciam?", interpret_query=True,
                                 st={"reasoningModel": "gpt-6.2-sol"})
     assert seen[-1] == ("gpt-6.2-sol", "low")

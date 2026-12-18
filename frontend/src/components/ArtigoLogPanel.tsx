@@ -576,7 +576,7 @@ export function ArtigoLogPanel({
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <Terminal size={12} />
-                    Registro cronológico detalhado ({log.entries.length} eventos)
+                    Histórico cronológico detalhado ({log.entries.length} eventos)
                   </span>
                   <span>{showConsole ? "ocultar" : "expandir"}</span>
                 </button>

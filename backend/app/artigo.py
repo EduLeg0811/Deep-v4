@@ -457,7 +457,7 @@ def _canon_pool(res: dict[str, Any]) -> dict[str, dict[str, Any]]:
             if cid not in pool:
                 pool[cid] = dict(it)
             else:
-                # Completa metadados eventualmente ausentes num dos registros (ex.: score/aspect da canônica + recordId da citação).
+                # Completa metadados eventualmente ausentes num dos trechos (ex.: score/aspect da canônica + recordId da citação).
                 merged = dict(it)
                 merged.update({k: v for k, v in pool[cid].items() if v not in (None, "", [])})
                 pool[cid] = merged
