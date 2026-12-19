@@ -370,6 +370,14 @@ export function ArtigoView({
 
   return (
     <div className="space-y-6">
+      {research.status === "done" && research.settings.researchMode !== "corpus" && insumos.canonCount > 0 && (
+        <div className="flex justify-end">
+          <a href={api.artigoInsumosUrl(research.id)} download
+            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition hover:bg-paper">
+            <Download size={15} /> Exportar insumos (.md)
+          </a>
+        </div>
+      )}
       {/* Estúdio Editorial: parâmetros de modelo, esforço e estrutura do artigo */}
       <section
         style={toneVars("indigo")}

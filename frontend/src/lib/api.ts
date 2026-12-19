@@ -326,6 +326,7 @@ export const api = {
     if (!finalResult) throw new Error("A conexão foi encerrada antes da conclusão do artigo.");
     return finalResult;
   },
+  artigoInsumosUrl: (id: string) => `/api/research/${id}/artigo/insumos.md`,
   artigoDocxUrl: (id: string, estilo?: ArtigoCitacaoWord, incluirTrechos?: boolean) => {
     const qs = new URLSearchParams();
     if (estilo) qs.set("estilo", estilo);

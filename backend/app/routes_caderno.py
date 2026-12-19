@@ -9,9 +9,10 @@ import queue
 import threading
 import time
 from typing import Annotated, Any, Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import config, mainserver as ms, pipeline, schema
@@ -246,6 +247,23 @@ def build_router(*, generation_lock, file_lock, saved_for_update, save_revision,
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    @router.get("/api/research/{job_id}/artigo/insumos.md")
+    def artigo_insumos(job_id: JobId) -> Response:
+        from . import artigo, artigo_insumos
+        from .usage import safe_filename
+
+        data = pipeline.load_saved(job_id)
+        if not data or data.get("status") != "done":
+            raise HTTPException(404, "Pesquisa concluída não encontrada.")
+        try:
+            conteudo = artigo_insumos.exportar(data)
+        except artigo.ArtigoIndisponivel as exc:
+            raise HTTPException(422, str(exc)) from None
+        nome = safe_filename(str(data.get("term") or job_id))
+        arquivo = quote(f"Insumos do artigo ({nome}).md", safe="")
+        return Response(conteudo, media_type="text/markdown",
+                        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{arquivo}"})
 
     @router.get("/api/research/{job_id}/artigo.docx")
     def artigo_download(

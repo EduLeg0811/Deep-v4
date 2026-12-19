@@ -317,7 +317,7 @@ def test_compilar_insumos_le_taxonomia_em_portugues_blocos_dimensoes_neologia_e_
         },
     }
 
-    pool = artigo._canon_pool(res)
+    pool = artigo.canon_pool(res)
     texto_mapa, selected_ids, _def_ids = artigo.compilar_insumos(data, pool, budget=60)
     assert "Disciplina Operacional do Tenepessário" in texto_mapa
     assert "Subgrupo «Ritmo Diário»" in texto_mapa

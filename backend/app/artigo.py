@@ -31,6 +31,7 @@ from typing import Any
 from . import citations as cit_mod
 from . import config, evidence, mainserver as ms
 from .catalogo import POR_ID as BLOCOS_CATALOGO
+from .exportacao_pesquisa import EIXOS_DIMENSOES, norm_rotulo_dimensao
 from .receitas import RECEITAS, SEM_PRODUCAO
 from .textutil import norm, plain
 from .usage import add_step_usage
@@ -160,22 +161,6 @@ ESPECIALIDADES_CANONICAS: tuple[str, ...] = (
     "Tenepessologia",
     "Verponologia",
     "Voliciologia",
-)
-
-_DIMENSOES_EIXOS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]], ...] = (
-    ("Exige (requisitos e atributos)", (("atributologia", ("exige",)), ("criteriologia", ("exige",)))),
-    ("Mobiliza", (("atributologia", ("mobiliza",)),)),
-    ("Favorece", (("criteriologia", ("favorece",)),)),
-    ("Desenvolve", (("atributologia", ("desenvolve",)),)),
-    ("Impede / Bloqueia", (("criteriologia", ("impede",)),)),
-    ("Compromete", (("atributologia", ("compromete",)),)),
-    ("Benefícios evolutivos", (("efeitologia", ("beneficio",)),)),
-    ("Prejuízos / Desvios", (("efeitologia", ("prejuizo",)),)),
-    ("Efeitos neutros", (("efeitologia", ("neutro",)),)),
-    ("Veículos holossomáticos", (("holossomatologia", ("soma", "energossoma", "psicossoma", "mentalsoma", "paracerebro")),)),
-    ("Qualificadores constitutivos", (("caracterologia", ("qualificador",)),)),
-    ("Funções constitutivas", (("caracterologia", ("funcao",)),)),
-    ("Papel em técnicas nomeadas", (("tecnicas_conscienciologia", ("e a tecnica", "finalidade", "etapa ou componente", "instrumento", "condicao de aplicacao")),)),
 )
 
 _EPIGRAFES_BANIDAS = frozenset({
@@ -559,11 +544,6 @@ def _strip_leading_epigrafe(texto: str, epigrafe: str) -> str:
     return (body[:1].upper() + body[1:]) if body else ""
 
 
-def _norm_rotulo_dimensao(raw: Any) -> str:
-    s = norm(str(raw or "")).strip("«»\"'.,;:()[] ")
-    return re.sub(r"^(?:o|a|no|na)\s+", "", s)
-
-
 def _human_title(raw: str) -> str:
     """Converte títulos em caixa-alta do corpus («05. LEIS RACIONAIS DA PROÉXIS») em forma editorial legível."""
     txt = plain(str(raw or "")).strip()
@@ -677,7 +657,7 @@ def montar_referencias_corpus(cids: list[str], pool: dict[str, dict[str, Any]]) 
     return refs
 
 
-def _canon_pool(res: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def canon_pool(res: dict[str, Any], *, incluir_citacoes: bool = True) -> dict[str, dict[str, Any]]:
     """Todos os trechos numerados `[T#]` disponíveis na pesquisa (conceito único, conceitos separados e relação)."""
     pool: dict[str, dict[str, Any]] = {}
     buckets: list[list[dict[str, Any]]] = []
@@ -689,7 +669,8 @@ def _canon_pool(res: dict[str, Any]) -> dict[str, dict[str, Any]]:
     rel = res.get("relation")
     if isinstance(rel, dict) and isinstance(rel.get("canon"), dict):
         buckets.append(rel["canon"].get("items") or [])
-    buckets.append(res.get("citations") or [])
+    if incluir_citacoes:
+        buckets.append(res.get("citations") or [])
     for items in buckets:
         for it in items:
             if not isinstance(it, dict):
@@ -715,9 +696,8 @@ def _clean_specialty_name(raw: str) -> str:
     return txt[:1].upper() + txt[1:].lower()
 
 
-def especialidades_disponiveis(res: dict[str, Any]) -> list[str]:
-    """Lista fechada de especialidades reais para a pesquisa: primeiro as atestadas diretamente nos resultados dela,
-    seguidas das especialidades canônicas do corpus."""
+def especialidades_atestadas(res: dict[str, Any]) -> list[str]:
+    """Especialidades atestadas diretamente nos resultados da pesquisa."""
     attested: list[str] = []
 
     def add(raw: Any) -> None:
@@ -744,7 +724,12 @@ def especialidades_disponiveis(res: dict[str, Any]) -> list[str]:
                         add(it.get("rotulo"))
                         add(it.get("titulo"))
 
-    out = list(attested)
+    return attested
+
+
+def especialidades_disponiveis(res: dict[str, Any]) -> list[str]:
+    """As especialidades atestadas, seguidas das especialidades canônicas do corpus."""
+    out = especialidades_atestadas(res)
     seen = {norm(x) for x in out}
     for sp in ESPECIALIDADES_CANONICAS:
         if norm(sp) not in seen:
@@ -770,7 +755,7 @@ def _titulo_artigo(data: dict[str, Any], res: dict[str, Any]) -> tuple[str, bool
     return title, False, [title]
 
 
-def _bloco_aprovado(blk: dict[str, Any]) -> bool:
+def bloco_aprovado(blk: dict[str, Any]) -> bool:
     """Respeita o portão da conferência dos blocos: exclui blocos esvaziados ou reprovados abaixo de 2,0."""
     meta = blk.get("meta")
     if isinstance(meta, dict):
@@ -939,7 +924,7 @@ def _coletar_contexto_estruturado(
         # Abertura: Etimologia, Sinonimologia e Antonimologia presentes nos blocos
         for ab_bid, ab_key in (("etimologia_cons", "etimologia"), ("sinonimologia", "sinonimologia"), ("antonimologia", "antonimologia")):
             ab_blk = store.get(ab_bid)
-            if not isinstance(ab_blk, dict) or not _bloco_aprovado(ab_blk):
+            if not isinstance(ab_blk, dict) or not bloco_aprovado(ab_blk):
                 continue
             for it in ab_blk.get("itens") or []:
                 if not isinstance(it, dict):
@@ -967,7 +952,7 @@ def _coletar_contexto_estruturado(
                 continue
             seen_bids.add(bid)
             blk = store.get(bid)
-            if not isinstance(blk, dict) or not _bloco_aprovado(blk):
+            if not isinstance(blk, dict) or not bloco_aprovado(blk):
                 continue
             itens = [
                 it for it in (blk.get("itens") or [])
@@ -1024,16 +1009,16 @@ def _coletar_contexto_estruturado(
         if not isinstance(store, dict):
             continue
         c_prefix = f"[{concept}] " if len(blocos_all) > 1 else ""
-        for eixo_titulo, fontes_eixo in _DIMENSOES_EIXOS:
+        for eixo_titulo, fontes_eixo in EIXOS_DIMENSOES:
             coletados: list[str] = []
             for bid, rotulos_alvo in fontes_eixo:
                 blk = store.get(bid)
-                if not isinstance(blk, dict) or not _bloco_aprovado(blk):
+                if not isinstance(blk, dict) or not bloco_aprovado(blk):
                     continue
                 for it in blk.get("itens") or []:
                     if not isinstance(it, dict):
                         continue
-                    r_norm = _norm_rotulo_dimensao(it.get("rotulo"))
+                    r_norm = norm_rotulo_dimensao(it.get("rotulo"))
                     if r_norm in rotulos_alvo:
                         cites = [c for c in (it.get("citacoes") or []) if c in pool]
                         if cites:
@@ -2397,7 +2382,7 @@ def _gerar_interno(
     emit("insumos", "running", "Compilando Base Canônica, Blocos, Dimensões, Taxonomia e demais análises da pesquisa…")
     t_ins = time.perf_counter()
     res = data.setdefault("result", {})
-    pool = _canon_pool(res)
+    pool = canon_pool(res)
     if len(pool) < 3:
         raise ArtigoIndisponivel("A base canônica desta pesquisa tem menos de 3 trechos avaliados, insuficiente para sustentar um artigo.")
 

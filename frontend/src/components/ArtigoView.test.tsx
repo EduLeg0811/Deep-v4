@@ -237,6 +237,8 @@ describe("ArtigoView", () => {
       </CitationsProvider>,
     );
     expect(html).toContain("Parâmetros da Redação Conscienciológica");
+    expect(html).toContain("Exportar insumos (.md)");
+    expect(html).toContain(`/api/research/${before.id}/artigo/insumos.md`);
     expect(html).toContain("Compilar e redigir artigo");
     expect(html).toContain("6.2-sol");
     expect(html).toContain("Teático (Equilibrado)");
