@@ -8,7 +8,7 @@ import type { SemCitation } from "./results/semantic";
 import { useFetch } from "../lib/useFetch";
 import { ToneCard } from "./ui";
 
-const N_KEY = "dr.citeContext1"; // chave nova: o padrão passou a 1 e vale também para quem já mexeu no controle
+const N_KEY = "dr.citeContext1"; // preferência de entorno dos parágrafos de prosa
 const N_MAX = 5; // o backend traz 5 de cada lado; o controle só recorta
 const N_DEFAULT = 1;
 
@@ -157,7 +157,17 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
 }) {
   const cited = useCitation(item ? null : id);
   const c = item ?? cited;
-  const [n, setN] = useState(loadN);
+  const listKey = c?.leadRow != null && c.row != null && String(c.leadRow) !== String(c.row)
+    ? `${id}|${c.indexId}|${c.row}` : null;
+  const [proseN, setProseN] = useState(loadN);
+  const [listWindow, setListWindow] = useState({ key: listKey, n: 0 });
+  if (listWindow.key !== listKey) setListWindow({ key: listKey, n: 0 });
+  const n = listKey === null ? proseN : listWindow.n;
+  const changeN = (step: number) => {
+    const adjust = (value: number) => Math.max(0, Math.min(N_MAX, value + step));
+    if (listKey === null) setProseN(adjust);
+    else setListWindow((view) => ({ ...view, n: adjust(view.n) }));
+  };
   const closeRef = useRef<HTMLButtonElement>(null);
   const originRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -181,8 +191,8 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
     return () => document.removeEventListener("keydown", escape);
   }, [close]);
   useEffect(() => {
-    try { localStorage.setItem(N_KEY, String(n)); } catch { /* armazenamento indisponível */ }
-  }, [n]);
+    try { localStorage.setItem(N_KEY, String(proseN)); } catch { /* armazenamento indisponível */ }
+  }, [proseN]);
   const { data: ctx, error } = useFetch(
     c ? `${c.id}|${c.indexId}|${c.row}|${c.contextRows?.join(",") ?? ""}|${c.corpusRevision ?? revision ?? ""}` : null,
     () => fetchContext(c!, revision),
@@ -241,10 +251,10 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
         <span className="flex items-center gap-1">
           <span className="mr-1 inline-flex items-center gap-0.5 rounded-md border border-line px-1 text-[11.5px] text-muted"
             title="Parágrafos vizinhos mostrados antes e depois do trecho, na ordem da obra">
-            <button type="button" className={iconBtn} onClick={() => setN((v) => Math.max(0, v - 1))} disabled={n <= 0}
+            <button type="button" className={iconBtn} onClick={() => changeN(-1)} disabled={n <= 0}
               aria-label="Menos parágrafos vizinhos"><Minus size={12} /></button>
             <span className="min-w-[4.2em] text-center tabular-nums">entorno {n}</span>
-            <button type="button" className={iconBtn} onClick={() => setN((v) => Math.min(N_MAX, v + 1))} disabled={n >= N_MAX}
+            <button type="button" className={iconBtn} onClick={() => changeN(1)} disabled={n >= N_MAX}
               aria-label="Mais parágrafos vizinhos"><Plus size={12} /></button>
           </span>
           <button type="button" className={iconBtn} onClick={() => go(-1)} disabled={at <= 0} aria-label="Trecho anterior"

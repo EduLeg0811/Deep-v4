@@ -113,6 +113,9 @@ longas de desenvolvimento (`develops`). Na leitura léxica (`steps.lexical_item`
 pesquisa exclusivamente semântica), o **Panorama por obra** recolhe inicialmente as obras zeradas em «N obras sem
 resultados», e os cards distinguem dependência estrita de continuidade de ideia. O bloco semântico já reúne os seus
 (`unitSpans`) e só recebe o começo da sequência, quando falta: nenhum parágrafo se repete.
+No painel **Trecho no corpus**, um item de lista com enunciado abre com entorno 0. O botão **+** mostra os
+parágrafos vizinhos enquanto esse item está aberto. Para os demais trechos, o entorno segue a preferência de leitura,
+com padrão 1. O enunciado e os parágrafos ligados por continuidade aparecem mesmo em entorno 0.
 
 Tudo isso, mais os **trechos fixos** (o verbete e o glossário), forma a **base de entrada** (`bases.Entrada`).
 

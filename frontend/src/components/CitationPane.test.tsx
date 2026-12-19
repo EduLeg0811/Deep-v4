@@ -1,7 +1,30 @@
-import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../lib/api";
 import type { Citation, CorpusContext } from "../lib/types";
-import { fetchContext, selectContextParagraphs, type ContextPara } from "./CitationPane";
+import { CitationPane, fetchContext, selectContextParagraphs, type ContextPara } from "./CitationPane";
+
+describe("entorno inicial do painel", () => {
+  const item: Citation = { id: "T1", source: "Enciclopédia", indexId: "ec-all", row: "13", title: "", text: "Trecho" };
+  const draw = (citation: Citation) => renderToStaticMarkup(
+    <CitationPane id={citation.id} item={citation} onPick={vi.fn()} onClose={vi.fn()} />,
+  );
+
+  beforeEach(() => vi.stubGlobal("document", { querySelectorAll: () => [] }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("abre um item com entorno zero mesmo com uma preferência de prosa salva", () => {
+    vi.stubGlobal("localStorage", { getItem: () => "3" });
+    expect(draw({ ...item, leadRow: 10, contextRows: [10, 13] })).toContain("entorno 0");
+    expect(draw(item)).toContain("entorno 3");
+  });
+
+  it("abre a prosa e o próprio enunciado com entorno um quando não há preferência salva", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    expect(draw({ ...item, contextRows: [12, 13, 14] })).toContain("entorno 1");
+    expect(draw({ ...item, leadRow: 13 })).toContain("entorno 1");
+  });
+});
 
 describe("selectContextParagraphs", () => {
   const paras: ContextPara[] = [
@@ -20,6 +43,11 @@ describe("selectContextParagraphs", () => {
     expect(out[3]).toMatchObject({ paragraph: 14, isJoined: false });
   });
 
+  it("mantém o enunciado e o item quando o entorno está em zero", () => {
+    const out = selectContextParagraphs(paras, 2, 0, [10, 13], 10);
+    expect(out.map((p) => p.paragraph)).toEqual([10, 13]);
+  });
+
   it("marca vizinho imediatamente anterior como vizinho unido comum quando não é enunciado de lista", () => {
     const prose: ContextPara[] = [
       { paragraph: 407, title: "12. SEA", text: "Alheio.", cited: false },
@@ -32,6 +60,7 @@ describe("selectContextParagraphs", () => {
     expect(out[0]).toMatchObject({ paragraph: 408, isJoined: true, isLead: false });
     expect(out[1].cited).toBe(true);
     expect(out[2].isJoined).toBe(false);
+    expect(selectContextParagraphs(prose, 2, 0, [408, 409]).map((p) => p.paragraph)).toEqual([408, 409]);
   });
 });
 
