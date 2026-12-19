@@ -89,9 +89,14 @@ def test_pesquisa_segue_o_diretor(tmp_path, monkeypatch):
 def test_word_traz_a_organizacao(tmp_path, monkeypatch):
     import docx
 
+    from app.report_docx import build_report
+
     monkeypatch.setattr(orchestrator, "neighbors", lambda c: {})
     job = _run(tmp_path, monkeypatch, DirectorMS(REPLY), term="Recin", queryPlan=AREA)
     texts = [p.text for p in docx.Document(str(tmp_path / job.id / job.result["docx"])).paragraphs]
+    assert "Como a Pesquisa foi Organizada" not in texts
+    docx_path = build_report(job.snapshot(), tmp_path / job.id / "organizacao.docx", plan=["orquestracao"])
+    texts = [p.text for p in docx.Document(docx_path).paragraphs]
     i = texts.index("Como a Pesquisa foi Organizada")
     assert any(t.startswith("Orquestrador (IA, gpt-6.1-terra)") for t in texts[i:i + 3])
     assert any(t.startswith("Busca semântica: recin como mudança psicológica íntima (IA)") for t in texts[i:i + 20])

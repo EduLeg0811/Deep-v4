@@ -1,6 +1,6 @@
 import {
   ArrowDown, ArrowUp, Blocks, BookA, Brain, Check, Download, ExternalLink, Feather, FileText, FileUp, GitMerge, Languages, Layers, Library, Lightbulb, Loader2,
-  Lock, Network, Orbit, PieChart, Quote, RotateCcw, Search, SearchCode, Share2, Telescope, type LucideIcon
+  ListTree, Lock, Network, Orbit, PieChart, Quote, RotateCcw, Search, SearchCode, Share2, Telescope, type LucideIcon
 } from "lucide-react";
 import { motion } from "motion/react";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -15,12 +15,13 @@ import { cx, ToneCard } from "./ui";
 const TAB_TONES: Record<string, Tone> = {
   geral: "clay", compreensao: "lav", interrelacoes: "amber", terminologia: "sage", neo: "olive",
   lexica: "sky", expandida: "sky", hibrida: "olive", semantica: "teal", citados: "sky", verbetes: "amber", pensatas: "rose",
-  formas: "indigo", grafo: "plum", relatorio: "teal", base: "olive", blocos: "lav",
+  formas: "indigo", grafo: "plum", relatorio: "teal", base: "olive", blocos: "lav", dimensoes: "lav", taxonomia: "teal",
 };
 const TAB_ICONS: Record<string, LucideIcon> = {
   geral: Telescope, compreensao: Brain, interrelacoes: Share2, terminologia: Languages, neo: Feather,
   lexica: Search, expandida: SearchCode, hibrida: GitMerge, semantica: Network, citados: Quote, verbetes: Library,
   pensatas: Lightbulb, formas: BookA, grafo: Orbit, relatorio: PieChart, base: Layers, blocos: Blocks,
+  dimensoes: Layers, taxonomia: ListTree,
 };
 
 /** Quantos itens a seção leva ao .docx: número (o padrão é o da tela) ou «todos». */

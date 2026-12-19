@@ -301,9 +301,12 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
   didático lê os itens dos blocos direto. O histórico abre os resultados de esquema 4 na interface atual e os
   anteriores no leitor de arquivo. O leitor mostra as seções reconhecidas e disponibiliza o JSON original e o
   Caderno, quando salvo.
-- **Caderno (Word)** (`report_docx*.py`): o catálogo de seções sai dos cards produzidos; as seções dos blocos entram
-  sempre (`caderno_blocos`), e uma geração sob demanda atualiza o documento já existente. **MEGACONS** (`megacons.py`): documento próprio, com as
-  vitrines e a busca; o arranjo `megacons` está só declarado.
+- **Caderno (Word)** (`report_docx*.py`): o catálogo oferece os blocos produzidos (`caderno_blocos`) e seções
+  selecionáveis de Sentido, Taxonomia (incluindo Aportes Singulares), Dimensões e Derivados da Neologia. No Deep
+  Research, o plano inicial inclui Sentido, Taxonomia, Derivados, Base canônica e Trechos Citados quando disponíveis.
+  Dimensões, buscas léxica, expandida, híbrida e semântica, Orquestração e Relatório ficam desmarcados no plano inicial.
+  A seleção salva prevalece. Uma geração sob demanda atualiza o documento. **MEGACONS** (`megacons.py`): documento
+  próprio, com as vitrines e a busca. O arranjo `megacons` está só declarado.
 - **Insumos do Artigo (Markdown)** (`artigo_insumos.py`): o botão na aba Artigo baixa o arquivo já com a pesquisa
   concluída e numerada (`GET /api/research/{id}/artigo/insumos.md`). Reúne as análises da pesquisa salva, um guia
   de uso e o catálogo integral da Base canônica, com bibliografia disponível e referências `[T#]` conferidas

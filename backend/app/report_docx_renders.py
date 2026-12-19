@@ -126,8 +126,8 @@ def render_panorama(rep: Report, res: dict[str, Any], listed: dict[str, int]) ->
         return
     sources = lexical.get("sources") or []
     for s in sources:
-        n = listed.get(s["indexId"], s["shown"])
-        shown = f"  (listados: {n})" if n < s["total"] else ""
+        n = listed.get(s["indexId"])
+        shown = f"  (listados: {n})" if n is not None and n < s["total"] else ""
         rep.list_item(s["label"], f": {s['total']}{shown}")
     zero = lexical.get("zeroSources") or []
     for z in zero:

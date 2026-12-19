@@ -55,7 +55,7 @@ def initial_plan(snapshot: dict[str, Any], items: list[dict[str, Any]]) -> list[
 
 def build_report(snapshot: dict[str, Any], out_path: Path, plan: list[str] | None = None) -> Path:
     """Monta o caderno: abertura (sempre) e as seções de `plan`, na ordem dada. Sem `plan`, vale a escolha
-    salva na aba Caderno (`caderno.sections`) ou, sem ela, todas as seções na ordem padrão. As quantidades
+    salva na aba Caderno (`caderno.sections`) ou, sem ela, as seções do plano inicial. As quantidades
     vêm de `caderno.counts` (o padrão de cada seção, sem escolha)."""
     res = snapshot.get("result") or {}
     term = display_term(snapshot)
@@ -63,7 +63,9 @@ def build_report(snapshot: dict[str, Any], out_path: Path, plan: list[str] | Non
     items = {c["id"]: c for c in catalog(snapshot, folder)}
     caderno = snapshot.get("caderno") or {}
     if plan is None:
-        plan = caderno.get("sections") or initial_plan(snapshot, list(items.values()))
+        plan = caderno.get("sections")
+        if plan is None:
+            plan = initial_plan(snapshot, list(items.values()))
     plan = [sid for sid in plan if sid in items]
     settings = snapshot.get("settings") or {}
     counts = {sid: resolve_count(it.get("count"), (caderno.get("counts") or {}).get(sid)) for sid, it in items.items()}

@@ -9,6 +9,8 @@ from typing import Any
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
+from . import schema
+from .exportacao_pesquisa import dimensoes_md, forma_md, sentido_md, taxonomia_md
 from .report_docx_base import (
     BLUE,
     GRAY,
@@ -123,6 +125,16 @@ def render_item(rep: Report, sid: str, it: dict[str, Any], c: dict[str, Any], su
     elif sid == "aviso":
         p = rep.par()
         rep.run(p, res.get("aviso") or "", italic=True, size=SMALL, color=GRAY)
+    elif sid.startswith("sentido@"):
+        slot = schema.conceito(res, sid.split("@", 1)[1])
+        rep.markdown_block(sentido_md(slot.get("sense") or {}))
+    elif sid.startswith("dimensoes@"):
+        rep.markdown_block(dimensoes_md((res.get("blocos") or {}).get(sid.split("@", 1)[1]) or {}))
+    elif sid == "taxonomia":
+        rep.markdown_block(taxonomia_md(res.get("taxonomia") or {}))
+    elif sid.startswith("neo:derivados@"):
+        slot = schema.conceito(res, sid.split("@", 1)[1])
+        rep.markdown_block("\n".join(forma_md(d) for d in (slot.get("neologia") or {}).get("derived") or []))
     elif sid.startswith("neo:"):
         render_neo(rep, sid[4:], res.get("neologia") or {})
     elif sid == "mod:termos_associados":

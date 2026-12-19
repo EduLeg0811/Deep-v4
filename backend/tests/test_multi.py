@@ -244,6 +244,8 @@ def test_caderno_blocks_headings_and_counts(tmp_path, monkeypatch):
     cat = {c["id"]: c for c in report_docx.catalog(snap)}
     assert cat["lex:dac"]["count"] == {"default": 2, "available": 3, "total": 3}  # sem busca extra (1.4.197)
     assert cat["lex:dac"]["tabLabel"] == "Busca léxica" and cat["verbetes"]["count"]["total"] == 4
+    assert "lex:dac" not in report_docx.initial_plan(snap, list(cat.values()))
+    snap["caderno"]["sections"] = [sid for sid, c in cat.items() if sid == "lex:dac" or not c.get("optional")]
     d = docx.Document(str(report_docx.build_report(snap, tmp_path / "r.docx")))
     heads = [(p.style.name, p.text) for p in d.paragraphs if p.style.name in ("Title", "Heading 1", "Heading 2")]
     assert heads[0] == ("Title", "Proéxis")

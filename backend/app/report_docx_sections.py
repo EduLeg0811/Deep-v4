@@ -10,7 +10,8 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
-from . import hibrida
+from . import hibrida, schema
+from .exportacao_pesquisa import dimensoes
 from .neology import def_chronology, split_etymology
 from .prompts_cards import MODULE_ORDER
 from .prompts_multi import blocos_markdown
@@ -317,6 +318,14 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
     add("sumario", "Sumário", "geral", "índice automático do Word")
     multi = res.get("multi") or {}
     lexical = res.get("lexical") or {}
+    term = snapshot.get("term") or ""
+    conceitos = schema.conceitos(res, term)
+
+    def sentido(conceito: str, slot: dict[str, Any]) -> None:
+        sense = slot.get("sense") or {}
+        if any(sense.get(k) for k in ("base", "natureza", "polaridade", "notes")):
+            label = f"Sentido · {conceito}" if multi.get("parts") else "Sentido"
+            add(f"sentido@{conceito}", label, "compreensao")
 
     def panorama() -> None:  # a Visão geral do app: a estatística das fontes
         if lexical.get("sources") or lexical.get("zeroSources"):
@@ -327,16 +336,19 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
 
     orch = res.get("orchestration") or {}
     if orch.get("tipo") not in (None, "conceito"):  # o que cada aba estudou, quando a leitura da consulta muda algo
-        add("orquestracao", "Como a Pesquisa foi Organizada", "geral", "Orquestrador (IA)" if orch.get("fonte") == "diretor" else "tabela")
+        add("orquestracao", "Como a Pesquisa foi Organizada", "geral",
+            "Orquestrador (IA)" if orch.get("fonte") == "diretor" else "tabela", optional=True)
     if multi.get("parts"):
         panorama()
         if multi.get("mode") == "each":
             for i, part in enumerate(res.get("parts") or []):
                 add(f"parte:{i}", f"{part['term']}: definologia, síntese e Terminologia", "compreensao")
+                sentido(part["term"], part)
         else:  # só a relação: de cada conceito, a Terminologia (a partir da 1.4.70)
             for i, part in enumerate(res.get("parts") or []):
                 if any((m or {}).get("content") for m in (part.get("modules") or {}).values()):
                     add(f"termos:{i}", f"{part['term']}: Terminologia", "compreensao")
+                sentido(part["term"], part)
         add("relacao", "Relação entre " + " e ".join(multi["parts"]), "compreensao",
             "com as tabelas comparativas" if (res.get("relation") or {}).get("tabelas") else "")
         pair_v = (res.get("relation") or {}).get("pairVerbetes") or []
@@ -352,6 +364,7 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
             add("aviso", "Sem evidência no corpus", "compreensao", "aviso")
         # a Definologia (o verbete) abre a Compreensão, como no app, seguida dos cards especializados
         add("definologia", "Definologia Conscienciológica", "compreensao")
+        sentido(term, res)
 
         def mod_items(keys: tuple[str, ...], tab: str = "compreensao") -> None:
             for key in keys:
@@ -384,27 +397,38 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
         if assoc.get("content"):
             n = len(assoc_lines(assoc))
             add("mod:termos_associados", "Termos Associados", "neo", "", (20, n, n))
+    for conceito, slot in conceitos:
+        if derivados := (slot.get("neologia") or {}).get("derived"):
+            label = f"Derivados da Neologia · {conceito}" if multi.get("parts") else "Derivados da Neologia"
+            add(f"neo:derivados@{conceito}", label, "neo", f"{len(derivados)} derivados")
     blocos_sections(res, add, optional=False)  # 1.6.000: a Compreensão é a dos blocos
+    for conceito, blocos in (res.get("blocos") or {}).items():
+        if any(dimensoes(blocos)):
+            label = f"Dimensões · {conceito}" if multi.get("parts") else "Dimensões"
+            add(f"dimensoes@{conceito}", label, "dimensoes", optional=True)
     for term, inventory in (res.get("inventarios") or {}).items():
         n = len(inventory["itens"])
         add(f"inventario:tecnicas@{term}", f"Inventário de Técnicas · {term}", "blocos",
             f"{n} itens sustentados · {inventory['pending']} parágrafos pendentes")
+    tax = res.get("taxonomia") or {}
+    if tax.get("grupos") or tax.get("groups") or tax.get("singulares"):
+        add("taxonomia", "Taxonomia", "taxonomia")
     for s in lexical.get("sources") or []:
         shown, stored = len(s.get("items") or []), len(s.get("items") or []) + len(s.get("more") or [])
         add(f"lex:{s['indexId']}", s["label"], "lexica", f"{s.get('total', shown)} parágrafos na obra",
-            (shown, stored, stored))  # 1.4.197: só os guardados pela pesquisa (sem busca extra no corpus)
+            (shown, stored, stored), optional=True)
     for s in lexical.get("alsoRead") or []:
         shown, stored = len(s.get("items") or []), len(s.get("items") or []) + len(s.get("more") or [])
         add(f"lexexp:{s['indexId']}", s["label"], "expandida", f"{s.get('total', shown)} parágrafos expandidos",
-            (shown, stored, stored))
+            (shown, stored, stored), optional=True)
     if hibrida.applies(snapshot):
         n = len(hibrida.fuse(res))
         add("hibrida", "Base Híbrida", "hibrida", f"{n} trechos da léxica e da semântica, sem repetição",
-            (min(n, 30), n, n))
+            (min(n, 30), n, n), optional=True)
     sem = res.get("semantic") or {}
     if sem.get("items"):
         n = len(sem["items"]) + len(sem.get("more") or [])
-        add("semantica", "Busca Semântica", "semantica", f"{n} trechos guardados", (len(sem["items"]), n, n))
+        add("semantica", "Busca Semântica", "semantica", f"{n} trechos guardados", (len(sem["items"]), n, n), optional=True)
     if res.get("citations"):
         add("citados", "Trechos Citados", "citados", f"{len(res['citations'])} trechos")
     for key, label in (("verbetes", "Verbetes Sugeridos"), ("pensatas", "Pensatas Selecionadas")):
@@ -422,7 +446,7 @@ def catalog(snapshot: dict[str, Any], folder: Path | None = None) -> list[dict[s
     if bases:
         add("base", "Canônica", "base", f"{sum(len(b['items']) for _, b in bases)} trechos lidos pelos cards")
     if res.get("llm"):
-        add("relatorio", "Relatório da Pesquisa", "relatorio", "tempo, tokens e custo")
+        add("relatorio", "Relatório da Pesquisa", "relatorio", "tempo, tokens e custo", optional=True)
     return items
 
 
