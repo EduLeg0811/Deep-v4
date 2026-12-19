@@ -13,6 +13,26 @@ def test_exemplologia_sai_da_argumentologia():
     assert showcase._argumento({"argumentologia": "Outra coisa"}) == ("", "Outra coisa")
 
 
+def test_vitrine_busca_as_secoes_do_verbete_na_versao_escolhida(monkeypatch):
+    found = _found("ec-all", "ATITUDE ANTIPROÉXIS")
+    found["item"].update(kind="definologia", entryId="ec-all:v94", text="A atitude antiproéxis é toda ação.")
+    calls = []
+
+    def full(title, source, *, entry_id):
+        calls.append((title, source, entry_id))
+        return {"title": "Atitude Antiproéxis", "data": {
+            "author": "Waldo Vieira", "date": "01/12/2005", "exemplologia": "miniatitude = minidissidência",
+        }}
+
+    monkeypatch.setattr(showcase.corpus_gate.apoio, "verbete_full", full)
+    entry, = showcase.suggested_entries([found], 1, source="ec-all")
+    assert calls == [("ATITUDE ANTIPROÉXIS", "ec-all", "ec-all:v94")]
+    assert entry["title"] == "Atitude Antiproéxis"
+    assert entry["author"] == "Waldo Vieira"
+    assert entry["exemplologia"] == "miniatitude = minidissidência"
+    assert showcase.suggested_entries([found], 1) == []
+
+
 def _found(sid, title, rel=None, via="lexical", row=1, score=0.0, author=""):
     """Um encontrado da pesquisa (a base ampla avaliada pelo funil)."""
     meta = [{"key": "number", "label": "Nº", "value": str(row)}] + ([{"key": "author", "label": "Autor", "value": author}]
@@ -20,6 +40,20 @@ def _found(sid, title, rel=None, via="lexical", row=1, score=0.0, author=""):
     item = {"row": row, "title": title, "text": f"texto de {title}", "score": score, "via": via, "meta": meta,
             **({"relevance": rel} if rel is not None else {})}
     return {"source": sid.upper(), "indexId": sid, "item": item}
+
+
+def test_vitrine_omite_card_sem_conteudo_quando_o_verbete_esta_indisponivel(monkeypatch):
+    found = _found("ecwv", "Soma")
+    found["item"].update(kind="argumentologia", entryId="ecwv:entry:0804")
+
+    def unavailable(*args, **kwargs):
+        raise showcase.ms.MainServerError("indisponível")
+
+    monkeypatch.setattr(showcase.corpus_gate.apoio, "verbete_full", unavailable)
+    assert showcase.suggested_entries([found], 1) == []
+    found["item"].update(kind="definologia", text="**Definologia.** O soma é o corpo humano.")
+    entry, = showcase.suggested_entries([found], 1)
+    assert entry["definition"] == "O soma é o corpo humano."
 
 
 def test_vitrine_le_os_encontrados_pela_nota_e_descarta_os_fracos():
@@ -127,7 +161,7 @@ def test_vitrine_modo_canonico_passa_corte_e_modo_independente_usa_semantica_vet
 
     seen_canon = {}
     monkeypatch.setattr(run_side, "suggested_entries",
-                        lambda found, n, min_rate=showcase.RATE_MIN:
+                        lambda found, n, min_rate=showcase.RATE_MIN, **kw:
                         seen_canon.update(min_rate=min_rate) or [{"title": "C1"}])
     monkeypatch.setattr(run_side, "selected_thoughts",
                         lambda found, n, min_rate=showcase.RATE_MIN: [{"title": "P1"}])
@@ -143,7 +177,7 @@ def test_vitrine_modo_canonico_passa_corte_e_modo_independente_usa_semantica_vet
     calls.clear()
     seen_ind = {}
     monkeypatch.setattr(run_side, "suggested_entries",
-                        lambda found, n, min_rate=showcase.RATE_MIN: seen_ind.update(ok=True) or [{"title": "I1"}])
+                        lambda found, n, min_rate=showcase.RATE_MIN, **kw: seen_ind.update(ok=True) or [{"title": "I1"}])
     job_ind = _run(tmp_path, monkeypatch, SpyMS(), showcaseTotal=4, showcaseMode="independent",
                    sources=["lo-tab"], semanticMinScore=0.55)
     assert job_ind.status == "done", job_ind.error

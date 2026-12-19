@@ -9,6 +9,7 @@ import { cx, Markdown, ToneCard } from "./ui";
 import { useReveal } from "./ShowMore";
 import { useFormFilter } from "./results/formFilter";
 import { wideScreen } from "../lib/citations";
+import { titleCase } from "../lib/text";
 
 /**
  * Cor por especialidade, sem repetir na aba: o sorteio (estável) escolhe a cor de partida e cada especialidade
@@ -128,6 +129,34 @@ function Section({ label, children, mono }: { label: string; children: ReactNode
 // ---------------------------------------------------------------------------
 // Verbetes Sugeridos (aba Verbetes)
 // ---------------------------------------------------------------------------
+function entryTitle(title: string) {
+  return title === title.toUpperCase() ? titleCase(title.toLowerCase()) : title;
+}
+
+function italicize(text: string) {
+  const mark = /^(\*{1,3}|_{1,3})(?![*_]).+?\1$/u.exec(text)?.[1];
+  if (mark?.length === 1 || mark?.length === 3) return text;
+  const delimiter = mark?.[0] ?? "*";
+  return delimiter + text + delimiter;
+}
+
+function EntryDefinition({ it }: { it: SuggestedEntry }) {
+  const definition = it.definition.replace(/^\s*(?:\*\*|__)?Definologia(?:\s*[.:]\s*(?:\*\*|__)?|(?:\*\*|__)\s*[.:]?|\s+)\s*/iu, "");
+  if (!definition) return null;
+  const title = it.title.trim().replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+  const body = title
+    ? definition.replace(new RegExp("(?<![\\p{L}\\p{N}])(\\*{1,3}|_{1,3}|)(" + title + ")\\1(?![\\p{L}\\p{N}])", "giu"), italicize)
+    : definition;
+  return <Markdown>{"**Definologia.** " + body}</Markdown>;
+}
+
+function EntryExamples({ text }: { text: string }) {
+  const formatted = text.replace(/(^|[;\n])([^\S\n]*)([^=;\n]+?)([^\S\n]*)(?==)/g,
+    (match, separator: string, leading: string, term: string, trailing: string) =>
+      term.trim() ? separator + leading + italicize(term) + trailing : match);
+  return <Markdown>{formatted}</Markdown>;
+}
+
 export function EntriesShowcase({ items: first, more, zoom, active, onRead }: {
   items: SuggestedEntry[]; more?: SuggestedEntry[]; zoom: number;
   /** O verbete aberto no painel lateral (id). */
@@ -153,16 +182,16 @@ export function EntriesShowcase({ items: first, more, zoom, active, onRead }: {
                 className={cx("border-b border-dashed border-line pb-6", active === it.id && "lg:-mx-3 lg:rounded-lg lg:bg-[var(--tone-bg)]/50 lg:px-3")}>
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h3 className="font-serif text-[1.3rem] font-semibold text-ink">
-                    <button type="button" onClick={() => pick(it.id, active, onRead, () => setOpen(it))} className="text-left hover:text-[var(--tone)]">{it.title}</button>
+                    <button type="button" onClick={() => pick(it.id, active, onRead, () => setOpen(it))} className="text-left hover:text-[var(--tone)]">{entryTitle(it.title)}</button>
                   </h3>
                   {it.area && <span className="text-[11px] font-semibold tracking-wide text-[var(--tone)] uppercase">{it.area}</span>}
                   {it.theme && <span className="text-[11.5px] text-muted">{it.theme}</span>}
                 </div>
-                <div className="mt-1.5"><Markdown>{it.definition}</Markdown></div>
+                {it.definition && <div className="mt-1.5"><EntryDefinition it={it} /></div>}
                 {it.exemplologia && (
                   <div className="mt-2">
                     <span className="text-[10.5px] font-extrabold tracking-[0.12em] text-[color-mix(in_srgb,var(--tone)_75%,var(--ink))] uppercase">Exemplologia</span>
-                    <Markdown>{it.exemplologia}</Markdown>
+                    <EntryExamples text={it.exemplologia} />
                   </div>
                 )}
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 text-[11.5px] text-muted">
@@ -195,12 +224,12 @@ export function EntriesShowcase({ items: first, more, zoom, active, onRead }: {
                 )}
                 {it.theme && <span className="truncate text-[11px] text-muted">{it.theme}</span>}
               </div>
-              <h3 className="relative mt-3 font-serif text-[1.25rem] leading-tight font-semibold text-ink">{it.title}</h3>
-              <div className="relative mt-2 line-clamp-5 text-[0.9rem]"><Markdown>{it.definition}</Markdown></div>
+              <h3 className="relative mt-3 font-serif text-[1.25rem] leading-tight font-semibold text-ink">{entryTitle(it.title)}</h3>
+              {it.definition && <div className="relative mt-2 line-clamp-5 text-[0.9rem]"><EntryDefinition it={it} /></div>}
               {it.exemplologia && (
                 <div className="relative mt-3 rounded-xl border border-[var(--tone-bd)]/70 bg-[var(--tone-bg)]/40 px-3 py-2">
                   <div className="text-[10px] font-extrabold tracking-[0.12em] text-[color-mix(in_srgb,var(--tone)_75%,var(--ink))] uppercase">Exemplologia</div>
-                  <div className="line-clamp-3 text-[0.82rem]"><Markdown>{it.exemplologia}</Markdown></div>
+                  <div className="line-clamp-3 text-[0.82rem]"><EntryExamples text={it.exemplologia} /></div>
                 </div>
               )}
               <div className="relative mt-auto flex items-center gap-2 pt-4">
@@ -277,7 +306,7 @@ function EntryDetail({ it }: { it: SuggestedEntry }) {
             )}>{c}</span>
           ))}
         </div>
-        <h2 className="mt-3 font-serif text-[2rem] leading-tight font-semibold text-ink">{it.title}</h2>
+        <h2 className="mt-3 font-serif text-[2rem] leading-tight font-semibold text-ink">{entryTitle(it.title)}</h2>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
           {it.author && <span>{it.author}</span>}
           {it.date && <span>{it.date}</span>}
@@ -286,10 +315,10 @@ function EntryDetail({ it }: { it: SuggestedEntry }) {
           <Origin by={it.by} />
         </div>
       </div>
-      <Section label="Definologia"><Markdown>{it.definition}</Markdown></Section>
+      <EntryDefinition it={it} />
       {it.fatologia && <Section label="Fatologia"><Markdown>{it.fatologia}</Markdown></Section>}
       {it.parafatologia && <Section label="Parafatologia"><Markdown>{it.parafatologia}</Markdown></Section>}
-      {it.exemplologia && <Section label="Exemplologia"><Markdown>{it.exemplologia}</Markdown></Section>}
+      {it.exemplologia && <Section label="Exemplologia"><EntryExamples text={it.exemplologia} /></Section>}
       {it.argumentologia && <Section label="Argumentologia"><Markdown>{it.argumentologia}</Markdown></Section>}
       {it.questionologia && <Section label="Questionologia"><Markdown>{it.questionologia}</Markdown></Section>}
       {it.emphatic && (

@@ -267,6 +267,8 @@ export interface Definologia {
   data: string;
   link: string;
   text: string;
+  indexId?: string;
+  entryId?: string;
 }
 
 export interface SuggestedEntry {
@@ -289,7 +291,7 @@ export interface SuggestedEntry {
   by: string[];
   /** A forma do léxico que trouxe o verbete (o termo, uma forma do Thesaurus ou um sinônimo); sem ela, a semântica. */
   form?: string;
-  /** A base de onde vieram as seções além da Definologia (a Verbetoteca do MainServer), quando vieram. */
+  /** Proveniência do complemento em pesquisas salvas que usaram uma base separada. */
   complemento?: string;
 }
 

@@ -30,7 +30,7 @@ log = logging.getLogger("deepresearch.clusters")
 SEQUENTIAL_SOURCES: tuple[str, ...] = (
     "hsp", "hsr", "projeciologia", "proj1986", "dac", "book-700-exp", "tea", "tc", "dupla", "prox", "tnp", "zf",
 )
-ATOMIC_SOURCES: tuple[str, ...] = ("lo-tab", "lo-intro", "ecwv", "mini-arlindo", "quest", "ccg")
+ATOMIC_SOURCES: tuple[str, ...] = ("lo-tab", "lo-intro", "ecwv", "ec-all", "mini-arlindo", "quest", "ccg")
 NARRATIVE_SOURCES: frozenset[str] = frozenset({"zf"})
 SOURCE_SET: frozenset[str] = frozenset(SEQUENTIAL_SOURCES)
 

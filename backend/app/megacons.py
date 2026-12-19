@@ -35,7 +35,7 @@ log = logging.getLogger("deepresearch.megacons")
 DAC = "dac"
 # a Enciclopédia e o Léxico de Ortopensatas pelo ID oficial e, nas pesquisas salvas de revisões anteriores, pelo ID
 # que elas guardam (o MEGACONS de uma pesquisa antiga lê o resultado dela como está)
-EC_IDS = ("ecwv", "ec_wv", "ec", "ec_authors")
+EC_IDS = ("ecwv", "ec-all", "ec_wv", "ec", "ec_authors")
 LO_IDS = ("lo-tab", "lo")
 EC_N, DAC_N, OTHERS_N, LO_N = 3, 10, 10, 50  # os mais bem colocados de cada bloco
 GREEN = RGBColor(0x38, 0x56, 0x23)  # a entrada da pensata no template
@@ -138,14 +138,18 @@ def _pensata(rep: Report, it: dict[str, Any], ppr, num_id: int | None) -> None:
         rep.run(p, chunk, bold=bold, italic=italic, size=PENSATA)
 
 
-def _verbete_rows(title: str, index: str) -> list[dict[str, Any]]:
+def _verbete_rows(title: str, index: str, entry_id: str) -> list[dict[str, Any]]:
     """Os parágrafos do verbete na Enciclopédia (para a Definologia e a Argumentologia)."""
     try:
         rows = corpus_gate.apoio.occurrences(title, index, 60, "bm25").get("results") or []
     except Exception:  # noqa: BLE001  (sem a busca, o verbete sai com o que o verbete completo trouxer)
         log.warning("MEGACONS: parágrafos do verbete %s indisponíveis", title, exc_info=True)
         return []
-    return [r for r in rows if norm(r.get("title") or "") == norm(title)]
+    same = [r for r in rows if norm(r.get("title") or "") == norm(title)]
+    if entry_id:
+        return [r for r in same if (r.get("metadata") or {}).get("entry_id") == entry_id]
+    identities = {(r.get("metadata") or {}).get("entry_id") for r in same}
+    return same if len(identities) <= 1 else []
 
 
 def _section(rows: list[dict[str, Any]], name: str) -> str:
@@ -197,24 +201,27 @@ def _verbete(rep: Report, it: dict[str, Any], index: str) -> None:
     MainServer; o cabeçalho e os parágrafos como em `_verbete_vitrine`."""
     title = re.sub(r"\*+", "", it.get("title") or "").strip()
     meta = {m["key"]: m["value"] for m in it.get("meta") or []}
+    entry_id = str(it.get("entryId") or "")
     data: dict[str, Any] = {}
     try:
-        full = corpus_gate.apoio.verbete_full(title)
+        full = corpus_gate.apoio.verbete_full(title, "ecwv" if index in ("ec_wv", "ec", "ec_authors") else index,
+                                             entry_id=entry_id)
         data = (full or {}).get("data") or {}
     except Exception:  # noqa: BLE001
         log.warning("MEGACONS: verbete completo indisponível: %s", title, exc_info=True)
     _verbete_head(rep, title, data.get("area") or meta.get("area") or "", data.get("author") or meta.get("author") or "",
                   str(data.get("numverb") or data.get("number") or meta.get("number") or ""),
                   data.get("date") or meta.get("date") or "")
-    rows = _verbete_rows(title, index)
+    rows = _verbete_rows(title, index, entry_id) if not data.get("definicao") else []
     raw = str(data.get("argumentologia") or data.get("argumento") or "").strip()
     exemplo = re.match(r"^Exemplologia\s*:\s*(.*)$", raw, re.S | re.I)
     # o acervo guarda a Exemplologia no campo «argumentologia» e, em geral, não tem a Argumentologia: ela entra só
     # quando existe (no campo ou num parágrafo do verbete)
     parts = [
-        _section(rows, "definologia") or (it["text"] if plain(it["text"]).lower().startswith("definologia") else "")
-        or (f"**Definologia.** {str(data['definicao']).strip()}" if data.get("definicao") else ""),
-        f"**Exemplologia:** {exemplo.group(1).strip()}" if exemplo else "",
+        (f"**Definologia.** {str(data['definicao']).strip()}" if data.get("definicao") else "")
+        or _section(rows, "definologia") or (it["text"] if plain(it["text"]).lower().startswith("definologia") else ""),
+        f"**Exemplologia:** {data['exemplologia']}" if data.get("exemplologia")
+        else f"**Exemplologia:** {exemplo.group(1).strip()}" if exemplo else "",
         _section(rows, "argumentologia") or ("" if exemplo else raw and f"**Argumentologia.** {raw}"),
         f"**Frase enfática.** {str(data.get('frase_enfatica')).strip()}" if data.get("frase_enfatica") else "",
     ]

@@ -90,16 +90,14 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
     *Por quê:* o MainServer aceita em silêncio um ID desconhecido nas ocorrências (o `ec` antigo dava zero trechos
     com o total do corpus inteiro e um cursor): sem a conferência, a aba sai vazia com um número falso.
     *Guardião:* `test_corpus_oficial.py`, `test_rotas_http.py`.
-30. **A Enciclopédia é a Seleta (`ecwv`).** Waldo Vieira é o editor; os blocos não têm autor próprio, e não há
-    filtro nem contagem por autor. O verbete reúne os blocos por `metadata.entry_id`; `metadata.kind` diz qual é a
-    Definologia. A Verbetoteca (`/api/lexical/verbetes/search`) não é fonte do catálogo: o verbete que só ela tem
-    não vira trecho nem [T#]. Ela só completa um bloco da Seleta do mesmo verbete (mesmo título, de Waldo Vieira e
-    com a mesma data); o bloco fica com a sua posição e o seu ID nativo, e o texto completado leva a proveniência
-    (`complemento`) na citação, no relatório de recuperação do BOT e na tela. A seleção com a Enciclopédia anterior
-    (`ec`, `ec_authors`) é recusada com aviso para escolher de novo.
-    *Por quê:* a Enciclopédia inteira e a dos demais autores saíram do corpus oficial; um homônimo de outra data
-    não pode emprestar texto a um bloco.
-    *Guardião:* `test_encyclopedia.py`, `test_showcase.py`, `test_bot_phase2.py`.
+30. **Uma versão da Enciclopédia por pesquisa.** O catálogo oferece Enciclopédia - Seleta WV (`ecwv`, EC-WV)
+    e Enciclopédia - Todos autores (`ec-all`, EC-ALL), compilada da Verbetoteca. A seleção explícita das duas
+    é recusada. O bloco Enciclopédia usa a escolha atual e, quando vazio, oferece EC-WV por padrão.
+    O verbete reúne os parágrafos por `metadata.entry_id`, dentro da obra. `metadata.kind` identifica a seção.
+    A leitura de apoio recupera as seções da mesma obra pelo índice do corpus, preservando a identidade da citação.
+    Os IDs `ec` e `ec_authors` continuam legados e pedem nova seleção.
+    *Por quê:* evita contar em dobro o conteúdo comum às versões e preserva a atribuição de cada verbete.
+    *Guardião:* `test_corpus_oficial.py`, `test_showcase.py`, `test_bot_phase2.py`.
 31. **Posição só vale na revisão.** O `corpusFingerprint` vai à proveniência da pesquisa e às chaves dos caches que
     guardam posições (vetores, totais, contagens do Thesaurus, Clusters); o derivado de outra revisão fica
     indisponível até ser refeito. O ID nativo do trecho é `data.id` na busca booleana e `recordId` nos parágrafos; o

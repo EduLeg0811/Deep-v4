@@ -10,7 +10,7 @@ from typing import Any
 
 from . import corpus_gate, mainserver as ms
 from .citations import CitationBank
-from .encyclopedia import EC, EC_LABEL, entry_key, is_definologia
+from .encyclopedia import EC, EC_LABELS, entry_key, is_definologia
 from .config import DEFAULTS, effort_for, role_model
 from .prompts_cards import JSON_CARDS, MODULES, module_task, module_user, task_text
 from . import clusters, funnel, radicais
@@ -234,8 +234,9 @@ def _find_definologia_title(term: str, query: str, ec: str = EC) -> dict[str, An
             text = str(best.get("text") or "")
             text = re.sub(r"^\*\*Definologia\*\*\s*\.?\s*|^\*\*Definologia\.\*\*\s*", "", text).strip()
             return {
-                "fonte": EC_LABEL,
+                "fonte": EC_LABELS[ec],
                 "indexId": ec,
+                **({"entryId": str(md["entry_id"])} if md.get("entry_id") else {}),
                 "verbete": md.get("title") or best.get("title"),
                 "especialidade": md.get("area") or "",
                 "tema": md.get("theme") or "",

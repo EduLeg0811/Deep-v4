@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Any, Iterable
 
 from . import mainserver as ms
+from .encyclopedia import EC_INDEXES, EC_LABELS
 
 # Os IDs antigos das preferências com correspondência clara no catálogo oficial.
 LEGADO: dict[str, str] = {
@@ -31,11 +32,11 @@ LEGADO: dict[str, str] = {
     "temas": "tc",
     "zefiro": "zf",
 }
-# A Enciclopédia inteira e a dos demais autores não estão no corpus oficial: a preferência pede nova seleção.
+# As fontes legadas foram retiradas e as preferências antigas pedem nova seleção.
 RETIRADAS: frozenset[str] = frozenset({"ec", "ec_authors"})
 
 ROTULOS: dict[str, str] = {
-    "ecwv": "Enciclopédia — Seleta",
+    **EC_LABELS,
     "lo-tab": "Léxico de Ortopensatas — pensatas",
     "lo-intro": "Léxico de Ortopensatas — introdução",
 }
@@ -80,10 +81,12 @@ def validar(ids: Iterable[Any]) -> list[str]:
     lista = list(dict.fromkeys(s for s in lista if s and s != "__none__"))
     retiradas = [s for s in lista if s.lower() in RETIRADAS]
     if retiradas:
-        raise SelecaoFontes("retirada", "A Enciclopédia anterior (inteira ou dos demais autores) não está mais "
-                            "disponível. Escolha as fontes de novo; a Enciclopédia agora é a Seleta.", retiradas)
+        raise SelecaoFontes("retirada", "A fonte antiga da Enciclopédia foi retirada. Escolha EC-WV ou EC-ALL.", retiradas)
     if not lista:
         raise SelecaoFontes("vazia", "Nenhuma fonte selecionada.")
+    enciclopedias = [s for s in lista if s in EC_INDEXES]
+    if len(enciclopedias) > 1:
+        raise SelecaoFontes("enciclopedia", "Escolha só uma versão da Enciclopédia, EC-WV ou EC-ALL.", enciclopedias)
     try:
         return ms.check_sources(lista)
     except ms.FonteInvalida:

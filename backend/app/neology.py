@@ -26,7 +26,7 @@ from .textutil import inline_runs, is_inflection, norm, plain
 
 log = logging.getLogger("deepresearch.neology")
 
-DATED = ("ecwv", "quest", "mini-arlindo")  # obras com a data de cada registro
+DATED = ("ecwv", "ec-all", "quest", "mini-arlindo")  # obras com a data de cada registro
 DATED_SCAN = 200       # registros lidos para achar o mais antigo numa obra datada
 FIRST_CHARS = 700      # texto guardado do primeiro parágrafo de cada obra
 TEXTS_MAX = 1500       # parágrafos com o termo lidos para achar as locuções

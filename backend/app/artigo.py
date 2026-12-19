@@ -598,7 +598,7 @@ def formatar_citacao_bibliografica(cit: dict[str, Any]) -> dict[str, str]:
     raw_num = str(cit.get("number") or "").strip()
     if raw_page:
         pagina = raw_page if raw_page.lower().startswith("p.") else f"p. {raw_page}"
-    elif raw_num and str(cit.get("indexId") or "").lower() in ("ecwv", "ec_wv", "ec"):
+    elif raw_num and str(cit.get("indexId") or "").lower() in ("ecwv", "ec-all", "ec_wv", "ec"):
         pagina = f"nº {raw_num}"
     else:
         pagina = ""
@@ -607,6 +607,8 @@ def formatar_citacao_bibliografica(cit: dict[str, Any]) -> dict[str, str]:
     year = config.SOURCE_EDITIONS.get(idx, (999, 0))[1]
     is_ec = idx in ("ecwv", "ec_wv", "ec") or "enciclopédia" in norm(obra)
     autor = "VIEIRA, Waldo (Ed.)" if is_ec else ("VIEIRA, Waldo" if idx in config.SOURCE_EDITIONS else "")
+    if idx == "ec-all":
+        autor = str(cit.get("author") or "")
     texto = str(cit.get("text") or "").strip()
     return {
         "id": str(cit.get("id") or ""),
@@ -645,8 +647,9 @@ def montar_referencias_corpus(cids: list[str], pool: dict[str, dict[str, Any]]) 
         info = by_obra[obra]
         idx = info["indexId"]
         year_str = f" ({info['year']})" if info["year"] else ""
-        is_ec = idx in ("ecwv", "ec_wv", "ec") or "enciclopédia" in norm(obra)
-        author_prefix = "VIEIRA, Waldo (Ed.). " if is_ec else "VIEIRA, Waldo. " if idx in config.SOURCE_EDITIONS else ""
+        is_ec = idx in ("ecwv", "ec-all", "ec_wv", "ec") or "enciclopédia" in norm(obra)
+        author_prefix = ("VIEIRA, Waldo (Ed.). " if is_ec and idx != "ec-all"
+                         else "VIEIRA, Waldo. " if idx in config.SOURCE_EDITIONS else "")
         chaps = info["chapters"][:6]
         more = f" (+{len(info['chapters']) - 6})" if len(info["chapters"]) > 6 else ""
         unit_label = "Verbetes citados" if is_ec else "Unidades citadas"

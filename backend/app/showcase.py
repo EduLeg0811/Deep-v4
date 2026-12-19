@@ -1,12 +1,9 @@
 """Vitrines: verbetes da Enciclopédia e pensatas do Léxico de Ortopensatas mais afins ao tema.
 
 Sem busca própria (1.4.179): as vitrines leem os encontrados da pesquisa — os parágrafos que o funil avaliou para
-cada conceito (a base ampla, léxica e semântica, com a nota da Decisions API) — e escolhem os da Enciclopédia (a
-Seleta, `ecwv`) e os do Léxico de Ortopensatas (`lo-tab`), na ordem da nota. Fica de fora o que está abaixo de
+cada conceito (a base ampla, léxica e semântica, com a nota da Decisions API) — e escolhem os da versão selecionada da Enciclopédia e os do Léxico de Ortopensatas (`lo-tab`), na ordem da nota. Fica de fora o que está abaixo de
 `RATE_MIN`; sem nota (a API falhou), vale a ordem da busca. Sem a Enciclopédia ou o Léxico entre as obras, a vitrine
-correspondente fica vazia. Os blocos da Seleta se agrupam por verbete (`entry_id`); a definição é o bloco da
-Definologia (`metadata.kind`). As demais seções do verbete vêm da Verbetoteca do MainServer, pelo título, e o item
-diz essa proveniência (`complemento`).
+correspondente fica vazia. Os blocos se agrupam por verbete (`entry_id`), e a leitura de apoio reúne as seções da mesma obra.
 """
 from __future__ import annotations
 
@@ -15,7 +12,7 @@ import re
 from typing import Any
 
 from . import corpus_gate, mainserver as ms
-from .encyclopedia import EC, VERBETOTECA, entry_key, is_definologia
+from .encyclopedia import EC, EC_INDEXES, entry_key, is_definologia
 from .textutil import norm
 
 log = logging.getLogger("deepresearch.showcase")
@@ -96,7 +93,7 @@ def _row(item: dict[str, Any]) -> dict[str, Any]:
 
 def _key(row: dict[str, Any], source: str) -> str:
     md = row.get("metadata") or {}
-    if source == EC:  # os blocos de um verbete são um só item: o `entry_id` (ou, sem ele, o título) o identifica
+    if source in EC_INDEXES:  # os blocos de um verbete são um só item
         return f"{source}:{norm(entry_key(row))}"
     num = md.get("number") if md.get("number") not in (None, "") else row.get("row")
     return f"{source}:{num}" if num not in (None, "") else f"{source}:{norm(md.get('title') or row.get('title') or '')}"
@@ -157,7 +154,7 @@ def from_found(found: list[dict[str, Any]], source: str, min_rate: float = RATE_
         if str(e.get("indexId") or "").lower() != source:
             continue
         row = _row(it)
-        if source == EC and is_definologia(row):
+        if source in EC_INDEXES and is_definologia(row):
             defin.setdefault(_key(row, source), row)
         rel = it.get("relevance")
         slot = {"row": row, "relevance": rel, "bm25": float(it.get("score") or 0),
@@ -201,13 +198,13 @@ def _argumento(full: dict[str, Any]) -> tuple[str, str]:
     return (m.group(1).strip(), "") if m else ("", raw)
 
 
-def _entry(slot: dict[str, Any]) -> dict[str, Any]:
+def _entry(slot: dict[str, Any], source: str) -> dict[str, Any]:
     row = slot.get("definologia") or slot["row"]
     md = row.get("metadata") or {}
     title = str(md.get("title") or row.get("title") or "")
     definition = _DEFIN_PREFIX.sub("", _clean(row.get("text") or md.get("text") or "")) if is_definologia(row) else ""
     item: dict[str, Any] = {
-        "id": _key(slot["row"], EC),
+        "id": _key(slot["row"], source),
         "title": title,
         "definition": definition,
         "area": md.get("area") or "",
@@ -228,31 +225,38 @@ def _entry(slot: dict[str, Any]) -> dict[str, Any]:
         **({"relevance": slot["relevance"]} if slot.get("relevance") is not None else {}),
     }
     try:
-        full = corpus_gate.apoio.verbete_full(title)
-    except Exception:  # noqa: BLE001
+        full = corpus_gate.apoio.verbete_full(title, source, entry_id=str(md.get("entry_id") or ""))
+    except ms.SERVICE_ERRORS:
         log.warning("Verbete completo indisponível: %s", title, exc_info=True)
         full = None
     if full:
         d = full.get("data") or {}
-        item["complemento"] = VERBETOTECA
+        item["title"] = full.get("title") or title
         item["definition"] = item["definition"] or _DEFIN_PREFIX.sub("", str(d.get("definicao") or full.get("text") or ""))
         item["exemplologia"], item["argumentologia"] = _argumento(d)
+        if d.get("exemplologia"):
+            item["exemplologia"] = re.sub(r"^\s*(?:\*\*)?Exemplologia\s*[.:]\s*(?:\*\*)?\s*", "",
+                                        d["exemplologia"], flags=re.I)
         item.update(
             emphatic=str(d.get("frase_enfatica") or ""),
             questionologia=str(d.get("questionologia") or ""),
             fatologia=str(d.get("fatologia") or ""),
             parafatologia=str(d.get("parafatologia") or ""),
         )
-        for key, src in (("area", "area"), ("theme", "theme"), ("date", "date"), ("link", "link")):
-            item[key] = item[key] or d.get(src) or ""
+        for key in ("area", "theme", "author", "date", "link"):
+            item[key] = item[key] or d.get(key) or ""
     return item
 
 
-def suggested_entries(found: list[dict[str, Any]], n: int, min_rate: float = RATE_MIN) -> list[dict[str, Any]]:
+def suggested_entries(found: list[dict[str, Any]], n: int, min_rate: float = RATE_MIN,
+                      source: str = EC) -> list[dict[str, Any]]:
     """Os `n` verbetes da Enciclopédia (a Seleta) mais bem avaliados entre os encontrados."""
-    slots = from_found(found, EC, min_rate=min_rate)[:n]
+    slots = from_found(found, source, min_rate=min_rate)[:n]
     with ms.ContextPool(max_workers=6) as ex:
-        return list(ex.map(_entry, slots))
+        entries = ex.map(lambda slot: _entry(slot, source), slots)
+        return [entry for entry in entries if any(entry[key] for key in (
+            "definition", "exemplologia", "emphatic", "questionologia", "fatologia", "parafatologia", "argumentologia",
+        ))]
 
 
 # ---------------------------------------------------------------------------

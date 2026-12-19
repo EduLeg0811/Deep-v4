@@ -37,7 +37,7 @@ def _snapshot():
 
 
 def _fake_ms(monkeypatch):
-    def verbete_full(title):
+    def verbete_full(title, *args, **kwargs):
         return {"data": {"area": "Holopensenologia", "author": "Waldo Vieira", "numverb": "1234", "date": "12/03/2010",
                          "argumentologia": "Exemplologia: holopensene sadio.", "frase_enfatica": "Viva o holopensene."}}
 
@@ -124,7 +124,7 @@ def test_megacons_monta_os_blocos_do_template(tmp_path, monkeypatch):
 def test_megacons_usa_as_vitrines(tmp_path, monkeypatch):
     """Verbetes e Pensatas marcados: a Enciclopédia e o Léxico vêm das vitrines (exibidos e «Mostrar mais», na ordem
     da afinidade), mesmo sem a EC e o LO entre as obras da busca; a Estatística as conta à parte."""
-    monkeypatch.setattr(corpus_gate.ms, "verbete_full", lambda t: (_ for _ in ()).throw(AssertionError("sem rede")))
+    monkeypatch.setattr(corpus_gate.ms, "verbete_full", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("sem rede")))
     monkeypatch.setattr(corpus_gate.ms, "occurrences", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sem rede")))
     snap = _snapshot()
     res = snap["result"]

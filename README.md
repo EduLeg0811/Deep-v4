@@ -36,7 +36,7 @@ O backend **não reimplementa** nada que o MainServer já faz; usa:
 | Para quê | Rota do MainServer |
 | :-- | :-- |
 | Glossário e sentido técnico rápido | `GET /api/cons/termo_contexto` |
-| Busca léxica por obra (BM25, parágrafo completo, metadados), booleana e verbetes | `POST /api/lexical/occurrences`, `/api/lexical/search`, `/api/lexical/verbetes/search`, `/api/lexical/paragraphs` |
+| Busca léxica por obra (BM25, parágrafo completo, metadados), booleana e verbetes | `POST /api/lexical/occurrences`, `/api/lexical/search`, `/api/lexical/paragraphs` |
 | Lista de obras e índices semânticos | `GET /api/lexical/sources`, `/api/semantic/indexes` |
 | Vocabulário e contagens do corpus (Thesaurus) | `GET /api/lexical/vocab`, `POST /api/lexical/counts` |
 | Busca semântica, vetores e embeddings | `POST /api/semantic/overview`, `/api/semantic/vectors`, `/api/semantic/embed` |

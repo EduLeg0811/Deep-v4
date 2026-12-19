@@ -121,7 +121,9 @@ class NeologySteps:
             else:
                 verbete = self.concept_verbete(term)  # type: ignore[attr-defined]  (run_multi: procurado uma vez)
             try:
-                vfull = corpus_gate.apoio.verbete_full(verbete["verbete"]) if verbete and verbete.get("verbete") else None
+                vfull = (corpus_gate.apoio.verbete_full(verbete["verbete"], verbete.get("indexId") or ec_index(srcs),
+                                                        entry_id=str(verbete.get("entryId") or ""))
+                         if verbete and verbete.get("verbete") else None)
             except ms.SERVICE_ERRORS:
                 log.warning("Neologia: verbete completo indisponível", exc_info=True)
                 vfull = None

@@ -302,6 +302,8 @@ class Definologia(TypedDict):
     data: str
     link: str
     text: str
+    indexId: NotRequired[str]
+    entryId: NotRequired[str]
 
 
 class SuggestedEntry(TypedDict):
@@ -324,7 +326,7 @@ class SuggestedEntry(TypedDict):
     by: list[str]
     #: A forma do léxico que trouxe o verbete (o termo, uma forma do Thesaurus ou um sinônimo); sem ela, a semântica.
     form: NotRequired[str]
-    #: A base de onde vieram as seções além da Definologia (a Verbetoteca do MainServer), quando vieram.
+    #: Proveniência do complemento em pesquisas salvas que usaram uma base separada.
     complemento: NotRequired[str]
 
 

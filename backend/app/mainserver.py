@@ -25,7 +25,8 @@ from requests.adapters import HTTPAdapter
 from .config import (DECISIONS_MAX_CONCURRENT, DECISIONS_MODEL, HTTP_TIMEOUT, LLM_MAX_CONCURRENT,
                      LLM_TIMEOUT, MAINSERVER_URL, VECTOR_STORE_ID, VECTOR_STORE_LABEL)
 from . import mainserver_cache as ms_cache, mainserver_telemetria as telemetria
-from .textutil import sem_enfase_partida
+from .encyclopedia import EC
+from .textutil import norm, sem_enfase_partida
 
 _session = requests.Session()
 # Várias etapas consultam o MainServer em paralelo (até ~20 threads): pool maior evita reabrir conexões.
@@ -557,14 +558,38 @@ def encode_vector(vector: np.ndarray) -> str:
     return base64.b64encode(np.asarray(vector, dtype="<f2").tobytes()).decode("ascii")
 
 
-def verbete_full(title: str) -> dict[str, Any] | None:
-    """Verbete completo da Enciclopédia (definição, frase enfática, Exemplologia…) pelo título exato."""
+def verbete_full(title: str, source_id: str = EC, *, entry_id: str = "") -> dict[str, Any] | None:
+    """Reúne as seções de um verbete por seus parágrafos no índice da obra selecionada."""
+    if not entry_id and not title.strip():
+        return None
+    check_sources([source_id])
+    filters = {"entryId": entry_id} if entry_id else {"entryTitle": title.strip()}
     data = _check(
-        _session.post(_url("/api/lexical/verbetes/search"), json={"title": title, "limit": 5}, timeout=HTTP_TIMEOUT),
+        _session.get(_url("/api/lexical/paragraphs"),
+                     params={"sourceIds": source_id, "limit": 2000, **filters}, timeout=HTTP_TIMEOUT),
         f"verbete {title}",
     )
     rows = data.get("results") or []
-    return next((x for x in rows if (x.get("title") or "").strip().lower() == title.strip().lower()), None)
+    if not rows or data.get("nextAfterId") or not rows[0].get("metadata"):
+        return None
+    metadata = rows[0]["metadata"]
+    identity = metadata.get("entry_id")
+    full_title = rows[0].get("title") or ""
+    if (not identity or (entry_id and identity != entry_id) or (not entry_id and norm(full_title) != norm(title))
+            or any(row.get("sourceId") != source_id or (row.get("metadata") or {}).get("entry_id") != identity
+                   for row in rows)):
+        return None
+    fields = {"definologia": "definicao", "enfatica": "frase_enfatica",
+              "frase_enfatica": "frase_enfatica", "sinonimologia": "sinonimia", "antonimologia": "antonimia"}
+    sections: dict[str, list[str]] = {}
+    for row in rows:
+        kind = str(row["metadata"].get("kind") or "").lower()
+        if kind and row.get("text"):
+            sections.setdefault(fields.get(kind, kind), []).append(row["text"])
+    details = {key: metadata[key] for key in ("area", "theme", "author", "date", "numverb", "link") if metadata.get(key)}
+    details.update({key: "\n\n".join(texts) for key, texts in sections.items()})
+    details["definologia"] = details.get("definicao", "")
+    return {"title": full_title, "text": details["definologia"], "data": {**details, "title": full_title}}
 
 
 _decision_stage: contextvars.ContextVar[str] = contextvars.ContextVar("decision_stage", default="outros")

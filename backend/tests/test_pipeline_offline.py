@@ -58,7 +58,7 @@ class FakeMS:
         mp.setattr(neology, "counts_by_source", lambda forms, sources: {})
         mp.setattr(neology, "locutions", lambda *a, **k: {"groups": [], "scanned": 0, "total": 0})
         mp.setattr(fam_mod, "build", lambda *a, **k: {})
-        mp.setattr(ms, "verbete_full", lambda title: None)
+        mp.setattr(ms, "verbete_full", lambda *args, **kwargs: None)
         mp.setattr(ms, "vectors", lambda *a, **k: {})
         mp.setattr(ms, "occurrences_ordered", lambda *a, **k: {"totalFound": 0, "results": []})
         from app.thesaurus import hyphen

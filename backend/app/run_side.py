@@ -14,7 +14,7 @@ from .rerank import sense_input
 from .run_common import (Skipped, EARLY_GRAPHS, GRAPH_MARKS, GRAPH_TYPICAL_MS, PENSATAS_POOL, REL_TERMS, REL_WAIT,
                          SEM_POOL_MAX, SEMANTIC_TYPICAL_MS, SHOWCASE_TYPICAL_MS, log)
 from .showcase import score_candidates, selected_thoughts, semantic_entries, suggested_entries
-from .encyclopedia import EC
+from .encyclopedia import ec_index
 from .showcase import LO
 from .steps import SEMANTIC_MIN, Cancelled, cache_mode, semantic_items, with_rag
 from .textutil import norm, plain
@@ -437,6 +437,8 @@ class SideSteps:
         mode = str(self.st.get("showcaseMode") or DEFAULTS["showcaseMode"])
         cut = float(self.st.get("showcaseCut", DEFAULTS["showcaseCut"])) / 10.0
         is_ind = mode == "independent"
+        ec = ec_index(self.selected)
+        ec_options = {"source": ec}
         self.job.step("vitrines", "running",
                       "Buscando verbetes e pensatas por semântica vetorial…" if is_ind
                       else "Escolhendo verbetes e pensatas na base canônica…")
@@ -525,9 +527,9 @@ class SideSteps:
 
         if self.corpus_only:
             self.show_futures = {}
-            if cards_mod.tab_on("verbetes", self.st) and EC in self.selected:
+            if cards_mod.tab_on("verbetes", self.st) and ec in self.selected:
                 self.show_futures["verbetes"] = self.pool.submit(
-                    run_independent, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3)
+                    run_independent, "vitrine_verbetes", suggested_entries, ec, self.show_n * 3, **ec_options)
             if cards_mod.tab_on("pensatas", self.st) and LO in self.selected:
                 self.show_futures["pensatas"] = self.pool.submit(
                     run_independent, "vitrine_pensatas", selected_thoughts, LO, max(self.show_n * 3, PENSATAS_POOL))
@@ -536,12 +538,12 @@ class SideSteps:
             return
         if is_ind:
             self.show_futures = {
-                "verbetes": self.pool.submit(run_independent, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3),
+                "verbetes": self.pool.submit(run_independent, "vitrine_verbetes", suggested_entries, ec, self.show_n * 3, **ec_options),
                 "pensatas": self.pool.submit(run_independent, "vitrine_pensatas", selected_thoughts, LO, max(self.show_n * 3, PENSATAS_POOL)),
             }
         else:
             self.show_futures = {
-                "verbetes": self.pool.submit(run_canon, "vitrine_verbetes", suggested_entries, EC, self.show_n * 3),
+                "verbetes": self.pool.submit(run_canon, "vitrine_verbetes", suggested_entries, ec, self.show_n * 3, **ec_options),
                 "pensatas": self.pool.submit(run_canon, "vitrine_pensatas", selected_thoughts, LO, max(self.show_n * 3, PENSATAS_POOL)),
             }
         for fut in self.show_futures.values():  # vale a que terminar por último

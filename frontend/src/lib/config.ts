@@ -7,6 +7,14 @@ export const SHOW_HOME_EXTRAS = false;
 /** Valor de `settings.sources` para "nenhuma obra": o backend lê lista vazia como "todas", então a
  *  seleção vazia é marcada com este valor, e a pesquisa fica bloqueada até escolher alguma obra. */
 export const NO_SOURCES = "__none__";
+export const ENCYCLOPEDIAS: readonly string[] = ["ecwv", "ec-all"];
+
+export function exclusiveEncyclopedia(ids: string[], preferred?: string): string[] {
+  const chosen = preferred && ENCYCLOPEDIAS.includes(preferred) && ids.includes(preferred)
+    ? preferred
+    : ENCYCLOPEDIAS.find((id) => ids.includes(id));
+  return ids.filter((id) => !ENCYCLOPEDIAS.includes(id) || id === chosen);
+}
 
 const SELECT_ALL_EXCLUDED_IDS = new Set([
   "mini-arlindo", "mini-edu", "proj1986", "pc1981", "quest", "quest-tab-ord", "zf", "entrevistas-zefiro",
@@ -22,10 +30,10 @@ const isBasicHidden = (label: string) => BASIC_HIDDEN_SOURCES.some((h) => foldCh
 /** IDs marcados pelo botão "Todas" no card Fontes: todas as obras visíveis, exceto as Minitertúlias, as primeiras
  *  edições (Projeciologia 1986, Projeções da Consciência 1981), as Questões, o Zéfiro e os glossários. A
  *  introdução do Léxico entra. */
-export function defaultAllSourceIds<T extends MenuSource>(visible: T[]): string[] {
-  return visible
+export function defaultAllSourceIds<T extends MenuSource>(visible: T[], selected: string[] = []): string[] {
+  return exclusiveEncyclopedia(visible
     .filter((s) => !SELECT_ALL_EXCLUDED_IDS.has(s.indexId) && !isBasicHidden(s.label))
-    .map((s) => s.indexId);
+    .map((s) => s.indexId), selected.find((id) => ENCYCLOPEDIAS.includes(id)));
 }
 
 type MenuSource = { label: string; indexId: string };

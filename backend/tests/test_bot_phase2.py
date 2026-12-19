@@ -135,7 +135,7 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
 
     monkeypatch.setattr(ms, "occurrences_multi", fake_occ)
     monkeypatch.setattr(ms, "semantic_overview", fake_sem)
-    monkeypatch.setattr(ms, "verbete_full", lambda title: {"title": "Tenepes", "data": {
+    monkeypatch.setattr(ms, "verbete_full", lambda title, *args, **kwargs: {"title": "Tenepes", "data": {
         "author": "Waldo Vieira", "date": "01/05/2006", "area": "Assistenciologia",
         "definologia": "A tenepes é a tarefa energética pessoal, diária, com horário fixo e o amparo técnico.",
         "fatologia": "O horário fixo; o local reservado; a intencionalidade cosmoética; a assistência anônima."}})
@@ -165,11 +165,11 @@ def test_bot_aberto_mini_funil_e_followup_sem_pesquisa_previa(tmp_path: Path, mo
     assert body1["message"]["sourcesUsed"] == ["ecwv", "dac"]
     assert len(body1["citations"]) == 2
     assert len(lex_calls) >= 1 and len(sem_calls) == 1
-    # o bloco da Seleta completado pela Verbetoteca: a citação e o relatório dizem de onde veio o texto
+    # as seções do mesmo verbete não alteram a identidade da citação
     seleta = next(c for c in body1["citations"] if c["indexId"] == "ecwv")
-    assert (seleta["row"], seleta["recordId"], seleta["complemento"]) == (100, "ecwv:entry:9:p:1", "Verbetoteca")
+    assert (seleta["row"], seleta["recordId"]) == (100, "ecwv:entry:9:p:1")
     itens = body1["message"]["retrievalReport"]["items"]
-    assert [i.get("complemento") for i in itens if i["indexId"] == "ecwv"] == ["Verbetoteca"]
+    assert [i.get("complemento") for i in itens if i["indexId"] == "ecwv"] == [None]
 
     # Turno 2: follow-up → zero busca adicional no corpus!
     lex_before, sem_before = len(lex_calls), len(sem_calls)
@@ -339,7 +339,7 @@ def test_mini_funnel_expande_verbete_enciclopedia_balanceia_fontes_e_nomes_legiv
                       "entry_context": {"date": "2008-12-28"}}},
     ]})
     monkeypatch.setattr(ms, "semantic_overview", lambda *a, **k: {"groups": []})
-    monkeypatch.setattr(ms, "verbete_full", lambda title: {
+    monkeypatch.setattr(ms, "verbete_full", lambda title, *args, **kwargs: {
         "title": "Paraconexão",
         "data": {
             "author": "Waldo Vieira",
@@ -356,7 +356,7 @@ def test_mini_funnel_expande_verbete_enciclopedia_balanceia_fontes_e_nomes_legiv
     assert res["anchorParagraphsAdded"] >= 1
     bloco = res["excerpts"][0]  # o bloco oficial, completado: a posição e o ID nativo continuam os da Seleta
     assert (bloco["indexId"], bloco["row"], bloco["recordId"]) == ("ecwv", 44893, "ecwv:entry:1065:p:1")
-    assert bloco["complemento"] == "Verbetoteca" and bloco["corpusRevision"] == ms.corpus_fingerprint()
+    assert "complemento" not in bloco and bloco["corpusRevision"] == ms.corpus_fingerprint()
     formatted = format_excerpts([{**res["excerpts"][0], "id": "T1"}])
     assert "Enciclopédia da Conscienciologia" in formatted
     assert "Interassistenciologia" in formatted
@@ -404,9 +404,8 @@ def test_juiz_cego_nao_revela_a_origem_e_devolve_o_placar_com_os_nomes(monkeypat
     assert "PLACAR" not in res["content"] and "Vencedor: BOT Grounded." in res["content"]
 
 
-def test_verbetoteca_nao_vira_trecho_da_seleta_nem_completa_homonimo(monkeypatch):
-    """O verbete que só a Verbetoteca tem não entra na base do BOT (ela não é fonte do catálogo); o homônimo de outra
-    data ou de outro autor não completa o bloco da Seleta."""
+def test_verbete_nao_vira_trecho_da_seleta_nem_completa_homonimo(monkeypatch):
+    """Sem um bloco âncora, não há leitura de apoio. Sem ID conhecido, a data distingue os homônimos."""
     monkeypatch.setattr(ms, "decide", lambda inp, qs, **kw: [{"name": q["name"], "score": 4} for q in qs])
     monkeypatch.setattr(planejamento, "planejar", lambda q: {"tipo": "conceito", "conceitos": ["Recin"]})
     monkeypatch.setattr(ms, "term_context", lambda _t: {})
@@ -414,22 +413,22 @@ def test_verbetoteca_nao_vira_trecho_da_seleta_nem_completa_homonimo(monkeypatch
     monkeypatch.setattr(clusters, "enrich_items", lambda src, items, **kw: items)
 
     def verbete(author: str, date: str):
-        return lambda title: {"title": title, "data": {
+        return lambda title, *args, **kwargs: {"title": title, "data": {
             "author": author, "date": date, "area": "Experimentologia",
             "definologia": "A recin é a reciclagem intraconsciencial, a renovação das ideias e da conduta.",
             "fatologia": "A mudança de hábitos; a revisão das prioridades; a autocrítica cosmoética aplicada."}}
 
-    # 1. só na Verbetoteca: nenhum bloco da Seleta com o título
+    # 1. Nenhum bloco da Seleta com o título
     monkeypatch.setattr(ms, "occurrences_multi", lambda *a, **k: {"results": [
         {"indexId": "dac", "row": 7, "title": "Outro", "text": "A recin aparece num argumento qualquer do dicionário."}]})
     monkeypatch.setattr(ms, "verbete_full", verbete("Waldo Vieira", "08/08/2006"))
     res = run_mini_funnel("recin", sources=["ecwv", "dac"], has_history=False)
     assert not [e for e in res["excerpts"] if e["indexId"] == "ecwv" or e.get("complemento")]
 
-    # 2. homônimo: o bloco da Seleta é de outra data, ou o verbete da Verbetoteca é de outro autor
+    # 2. Sem ID de entrada, o homônimo tem outra data ou autoria
     monkeypatch.setattr(ms, "occurrences_multi", lambda *a, **k: {"results": [
         {"indexId": "ecwv", "row": 900, "title": "Recin", "text": "Definologia. A recin é a reciclagem intraconsciencial.",
-         "metadata": {"id": "ecwv:entry:308:p:1", "entry_id": "ecwv:entry:308",
+         "metadata": {"id": "ecwv:entry:308:p:1",
                       "entry_context": {"date": "2006-08-08"}}}]})
     for author, date in (("Waldo Vieira", "01/01/2015"), ("Outro Autor", "08/08/2006")):
         monkeypatch.setattr(ms, "verbete_full", verbete(author, date))
@@ -440,4 +439,4 @@ def test_verbetoteca_nao_vira_trecho_da_seleta_nem_completa_homonimo(monkeypatch
     # 3. o mesmo verbete (mesmo título, autor e data): completa o bloco, que segue com a sua posição
     monkeypatch.setattr(ms, "verbete_full", verbete("Waldo Vieira", "08/08/2006"))
     res = run_mini_funnel("recin", sources=["ecwv"], has_history=False)
-    assert [(e["row"], e.get("complemento")) for e in res["excerpts"]] == [(900, "Verbetoteca")]
+    assert [(e["row"], e.get("complemento")) for e in res["excerpts"]] == [(900, None)]

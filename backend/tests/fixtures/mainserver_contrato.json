@@ -108,9 +108,9 @@
   },
   "GET /api/lexical/paragraphs": {
    "pedido": {
-    "sourceIds": "lo-tab",
-    "afterId": 0,
-    "limit": 2
+    "sourceIds": "ec-all",
+    "entryId": "ec-all:v1",
+    "limit": 10
    },
    "campos": [
     "nextAfterId",
@@ -119,18 +119,10 @@
     "results[].paragraph",
     "results[].title",
     "results[].text",
-    "results[].recordId"
-   ]
-  },
-  "POST /api/lexical/verbetes/search": {
-   "pedido": {
-    "title": "Proéxis",
-    "limit": 5
-   },
-   "campos": [
-    "results[].title",
-    "results[].text",
-    "results[].data"
+    "results[].recordId",
+    "results[].metadata.entry_id",
+    "results[].metadata.kind",
+    "results[].metadata.author"
    ]
   },
   "GET /api/lexical/vocab": {

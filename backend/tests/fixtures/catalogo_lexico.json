@@ -233,6 +233,13 @@
    "label": "ZÃ©firo",
    "indexId": "zf",
    "recordCount": 1267
+  },
+  {
+   "id": "ec-all",
+   "label": "Enciclopédia - Todos autores",
+   "indexId": "ec-all",
+   "fileStem": "Enciclopédia da Conscienciologia - Todos autores",
+   "recordCount": 52551
   }
  ],
  "documents": [
@@ -785,6 +792,33 @@
     ],
     "edition": "2Âª ediÃ§Ã£o, 2019",
     "year": 2019
+   }
+  },
+  {
+   "index_id": "ec-all",
+   "book_code": "ec-all",
+   "book_name": "Enciclopédia - Todos autores",
+   "file_stem": "Enciclopédia da Conscienciologia - Todos autores",
+   "index_label": "Enciclopédia - Todos autores",
+   "record_count": 52551,
+   "path": "LIVROS/Enciclopédia da Conscienciologia - Todos autores.json",
+   "metadata": {
+    "schema_version": "1.0",
+    "id": "ec-all",
+    "record_model": "structured_book",
+    "title": "Enciclopédia - Todos autores",
+    "language": "pt-BR",
+    "file": "LIVROS/Enciclopédia da Conscienciologia - Todos autores.json",
+    "edition": "Verbetoteca",
+    "part": "VERBETES",
+    "work_id": "enciclopedia-da-conscienciologia-verbetoteca",
+    "provenance": [
+     {
+      "source": "Enciclopedia/Verbetoteca.xlsx",
+      "role": "structured_source",
+      "sheet": "Base_Final"
+     }
+    ]
    }
   }
  ],

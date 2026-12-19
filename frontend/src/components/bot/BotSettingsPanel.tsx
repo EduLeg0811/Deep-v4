@@ -1,8 +1,8 @@
-import { Check, ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, Pin, RotateCcw, SlidersHorizontal, Tags } from "lucide-react";
+import { ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, Pin, RotateCcw, SlidersHorizontal, Tags } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../lib/api";
 import { sourceNickname, useFullSourceNames } from "../../lib/apelidos";
-import { defaultAllSourceIds, menuSources, NO_SOURCES } from "../../lib/config";
+import { defaultAllSourceIds, exclusiveEncyclopedia, menuSources, NO_SOURCES } from "../../lib/config";
 import { toneVars, type Tone } from "../../lib/tones";
 import type { BotSettings, BotStyle, Options, Settings } from "../../lib/types";
 import { cx, InfoTip, Segmented } from "../ui";
@@ -10,6 +10,7 @@ import { DEFAULT_BOT_SETTINGS, DEFAULT_BOT_SOURCE_WEIGHTS } from "../../lib/sett
 import { BotBenchmarkModal } from "./BotBenchmarkModal";
 import { EFFORT_LABELS } from "./labels";
 import { MODELO_RACIOCINIO } from "../../lib/modelos.gerado";
+import { SourceGroups } from "../SourceGroups";
 
 function Card({ tone, icon, title, children }: { tone: Tone; icon: ReactNode; title: string; children: ReactNode }) {
   return (
@@ -65,12 +66,9 @@ export function BotSettingsPanel({
   const visibleSources = menuSources(allSources, true);
   const [fullNames, setFullNames] = useFullSourceNames();
   const shownName = (s: { indexId: string; label: string }) => (fullNames ? s.label : sourceNickname(s.indexId, s.label));
-  const shownSources = [...visibleSources].sort((a, b) => shownName(a).localeCompare(shownName(b), "pt", { sensitivity: "base" }));
   const selected = botSources.includes(NO_SOURCES)
     ? []
-    : botSources.length
-      ? botSources
-      : visibleSources.map((s) => s.indexId);
+    : exclusiveEncyclopedia(botSources.length ? botSources : visibleSources.map((s) => s.indexId));
   const visibleSelected = visibleSources.filter((s) => selected.includes(s.indexId)).length;
 
   const patchBot = (p: Partial<BotSettings>) => {
@@ -82,12 +80,11 @@ export function BotSettingsPanel({
     setBotSettings(next);
   };
 
-  const toggleSource = (id: string) => {
-    const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
+  const setSourceSelection = (next: string[]) => {
     patchBot({ sources: next.length ? next : [NO_SOURCES] });
   };
   const selectAllSources = () => {
-    const ids = defaultAllSourceIds(visibleSources);
+    const ids = defaultAllSourceIds(visibleSources, selected);
     patchBot({ sources: ids.length ? ids : [NO_SOURCES] });
   };
   const restoreBot = () => {
@@ -189,29 +186,7 @@ export function BotSettingsPanel({
 
       {/* 1. Fontes próprias do BOT (independentes da Busca Corpus e Deep Research) */}
       <Card tone="fontes" icon={<Library size={11} />} title={`Fontes do BOT · ${visibleSelected}/${visibleSources.length || "–"}`}>
-        <div className="flex flex-wrap gap-1">
-          {shownSources.map((s) => {
-            const on = selected.includes(s.indexId);
-            return (
-              <button
-                key={s.indexId}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggleSource(s.indexId)}
-                title={`${fullNames ? sourceNickname(s.indexId, s.label) : s.label} · ${s.records} trechos`}
-                className={cx(
-                  "inline-flex min-h-6 max-w-full items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[11px] transition-colors",
-                  on
-                    ? "border-line-strong bg-sidebar font-medium text-ink"
-                    : "border-line text-muted hover:border-line-strong hover:text-ink",
-                )}
-              >
-                {on && <Check size={10} className="shrink-0 text-ink-soft" aria-hidden />}
-                <span className="truncate">{shownName(s)}</span>
-              </button>
-            );
-          })}
-        </div>
+        <SourceGroups sources={visibleSources} selected={selected} fullNames={fullNames} onChange={setSourceSelection} />
         {visibleSelected === 0 && (
           <p className="rounded-lg bg-[var(--tone-rose-bg)] px-2 py-1 text-[11px] text-[var(--tone-rose-fg)]">
             Nenhuma obra selecionada — o BOT não encontrará trechos no corpus.

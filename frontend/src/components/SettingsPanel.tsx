@@ -3,13 +3,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
 import { toneVars, type Tone } from "../lib/tones";
-import { sourceNickname, useFullSourceNames } from "../lib/apelidos";
-import { defaultAllSourceIds, menuSources, NO_SOURCES } from "../lib/config";
+import { useFullSourceNames } from "../lib/apelidos";
+import { defaultAllSourceIds, exclusiveEncyclopedia, menuSources, NO_SOURCES } from "../lib/config";
 import { AI_ROLES, allRoles, effortsFor, fitToOptions, resetRoles } from "../lib/settings";
 import { VIEW_MODES } from "../lib/viewMode";
 import { ALL_TABS, BLOCO_CARDS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type ChoiceTab } from "../lib/tabs";
 import { cx, InfoTip, Segmented } from "./ui";
 import { MODELO_RAPIDO } from "../lib/modelos.gerado";
+import { SourceGroups } from "./SourceGroups";
 
 export type SettingsGroupId = "sources" | "query" | "produce" | "advanced";
 type GroupId = SettingsGroupId;
@@ -365,21 +366,17 @@ export function SettingsPanel({
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings({ ...settings, [k]: v });
   const allSources = options?.sources ?? [];
   const noneSelected = settings.sources.includes(NO_SOURCES);
-  const selected = noneSelected ? [] : settings.sources.length ? settings.sources : allSources.map((s) => s.indexId);
-  const toggleSource = (id: string) => {
-    const base = selected;
-    const next = base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+  const selected = noneSelected ? [] : exclusiveEncyclopedia(settings.sources.length ? settings.sources : allSources.map((s) => s.indexId));
+  const setSourceSelection = (next: string[]) => {
     set("sources", next.length === 0 ? [NO_SOURCES] : next.length === allSources.length ? [] : next);
   };
   const selectAllSources = () => {
     if (!visibleSources.length) return;
-    const ids = defaultAllSourceIds(visibleSources);
+    const ids = defaultAllSourceIds(visibleSources, selected);
     set("sources", ids.length ? ids : [NO_SOURCES]);
   };
   const visibleSources = menuSources(allSources, true);
   const [fullNames, setFullNames] = useFullSourceNames();
-  const shownName = (s: { indexId: string; label: string }) => (fullNames ? s.label : sourceNickname(s.indexId, s.label));
-  const shownSources = [...visibleSources].sort((a, b) => shownName(a).localeCompare(shownName(b), "pt", { sensitivity: "base" }));
   const visibleSelected = visibleSources.filter((s) => selected.includes(s.indexId)).length;
 
   const efforts = (model: string) => effortsFor(options, model).map((e) => ({ value: e, label: EFFORT_LABELS[e] ?? e }));
@@ -450,22 +447,7 @@ export function SettingsPanel({
 
       {/* 1. Fontes */}
       <Group tone="fontes" icon={<Library size={11} />} title={`Fontes · ${visibleSelected}/${visibleSources.length || "–"} obras`} {...gp("sources")}>
-        <div className="flex flex-wrap gap-1">
-          {shownSources.map((s) => {
-            const on = selected.includes(s.indexId);
-            return (
-              <button key={s.indexId} type="button" aria-pressed={on} onClick={() => toggleSource(s.indexId)}
-                title={`${fullNames ? sourceNickname(s.indexId, s.label) : s.label} · ${s.records} trechos`}
-                className={cx(
-                  "inline-flex min-h-6 max-w-full items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[11px] transition-colors",
-                  on ? "border-line-strong bg-sidebar font-medium text-ink" : "border-line text-muted hover:border-line-strong hover:text-ink",
-                )}>
-                {on && <Check size={10} className="shrink-0 text-ink-soft" aria-hidden />}
-                <span className="truncate">{shownName(s)}</span>
-              </button>
-            );
-          })}
-        </div>
+        <SourceGroups sources={visibleSources} selected={selected} fullNames={fullNames} onChange={setSourceSelection} />
         {visibleSelected === 0 && (
           <p className="rounded-lg bg-[var(--tone-rose-bg)] px-2 py-1 text-[11px] text-[var(--tone-rose-fg)]">
             Nenhuma obra selecionada — a busca não trará parágrafos.

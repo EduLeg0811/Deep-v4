@@ -17,7 +17,7 @@ import re
 from typing import Any, Literal
 
 from .. import clusters, compound, glossary, interpret, corpus_gate, mainserver as ms
-from ..encyclopedia import EC, VERBETOTECA
+from ..encyclopedia import EC_INDEXES, mesmo_verbete
 from ..rerank import CONTRIB_LEVELS
 from ..steps import unit_fields
 from ..textutil import norm, plain
@@ -48,6 +48,7 @@ DEFAULT_SOURCE_WEIGHTS: dict[str, int] = {
     "dac": 5,
     "book-700-exp": 4,
     "ecwv": 4,
+    "ec-all": 4,
     "projeciologia": 4,
     "dicionario-de-neologismos": 4,
     "tea": 3,
@@ -367,59 +368,40 @@ def _format_verbete_sections(data: dict[str, Any], fallback_text: str = "") -> s
     return merged[:EVAL_EXCERPT_CHARS]
 
 
-def _data_iso(value: Any) -> str:
-    """«28/12/2008» ou «2008-12-28» → «2008-12-28»; vazio se não for data."""
-    txt = str(value or "").strip()
-    if m := re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", txt):
-        return f"{m[3]}-{m[2]}-{m[1]}"
-    return txt if re.fullmatch(r"\d{4}-\d{2}-\d{2}", txt) else ""
-
-
-def _mesmo_verbete(bloco: dict[str, Any], verbete: dict[str, Any]) -> bool:
-    """O verbete da Verbetoteca é o da entrada da Seleta a que o bloco pertence: mesmo título, de Waldo Vieira e com a
-    mesma data. Sem data dos dois lados não dá para separar os homônimos: não confirma."""
-    if norm(str(verbete.get("title") or "")) != norm(str(bloco.get("title") or "")):
-        return False
-    autor = norm(str(verbete.get("author") or ""))
-    if autor and autor != norm("Waldo Vieira"):
-        return False
-    data_bloco, data_verbete = _data_iso(bloco.get("entryDate")), _data_iso(verbete.get("date"))
-    return bool(data_bloco) and data_bloco == data_verbete
-
-
 def _expand_encyclopedia_verbetes(
     candidates: list[dict[str, Any]],
     concepts: list[str],
     allowed: set[str],
 ) -> tuple[list[dict[str, Any]], int]:
-    """Completa blocos da Seleta (`ecwv`) cujo verbete é âncora da pergunta com as seções do verbete inteiro, lido na
-    Verbetoteca (`verbete_full`). O bloco fica com a sua obra, posição e ID nativo; o texto completado leva a
-    proveniência (`complemento`). A Verbetoteca não é fonte do catálogo: o verbete que só ela tem não entra na base."""
-    if EC not in allowed:
+    """Completa a âncora com as seções do mesmo verbete na obra do trecho, preservando posição e ID nativo."""
+    if not allowed.intersection(EC_INDEXES):
         return candidates, 0
-    by_title: dict[str, list[dict[str, Any]]] = {}
+    by_entry: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for it in candidates:
         title = str(it.get("title") or "").strip()
-        if (str(it.get("indexId") or "").lower() == EC and title and it.get("entryDate")
+        source = str(it.get("indexId") or "").lower()
+        if (source in EC_INDEXES and source in allowed and title and (it.get("entryId") or it.get("entryDate"))
                 and clusters.title_matches_concepts(title, concepts)):
-            by_title.setdefault(norm(title), []).append(it)
+            by_entry.setdefault((source, str(it.get("entryId") or norm(title))), []).append(it)
     enriched = 0
-    for blocos in list(by_title.values())[:MAX_EC_ANCHOR_VERBETES]:
+    for (source, _), blocos in list(by_entry.items())[:MAX_EC_ANCHOR_VERBETES]:
+        first = blocos[0]
+        entry_id = str(first.get("entryId") or "")
         try:
-            full = corpus_gate.conteudo.verbete_full(str(blocos[0]["title"]))
+            full = corpus_gate.conteudo.verbete_full(str(first["title"]), source, entry_id=entry_id)
         except ms.SERVICE_ERRORS:
             continue
         if not isinstance(full, dict):
             continue
         d = full.get("data") if isinstance(full.get("data"), dict) else full
         verbete = {**d, "title": full.get("title") or d.get("title")}
-        alvo = next((b for b in blocos if _mesmo_verbete(b, verbete)), None)
+        alvo = first if entry_id else next(
+            (b for b in blocos if mesmo_verbete(b.get("title"), b.get("entryDate"), verbete, source)), None)
         if alvo is None:
             continue
         rich = _format_verbete_sections(d, fallback_text=str(alvo.get("text") or ""))
         if rich and len(rich) > len(str(alvo.get("contextText") or alvo.get("text") or "")) + 40:
             alvo["contextText"] = rich
-            alvo["complemento"] = VERBETOTECA
             alvo["anchorChapter"] = True
             enriched += 1
     return candidates, enriched
@@ -766,7 +748,7 @@ def run_mini_funnel(
     sem_query = question.strip() + (f" ({acepcao})" if acepcao else "")
     aspect_query = " ".join([*concepts[:3], acepcao or "", *focus_terms]).strip() if focus_terms else ""
 
-    ec_in_scope = [s for s in works if s == EC]
+    ec_in_scope = [s for s in works if s in EC_INDEXES]
     want_ec_dedicated = bool(ec_in_scope) and len(works) > 2 and retrieval != "semantica"
 
     with ms.ContextPool(max_workers=min(8, 3 + len(lex_terms) * 2), thread_name_prefix="bot-mf") as pool:

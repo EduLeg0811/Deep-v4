@@ -12,7 +12,8 @@ def _bloco(entry, kind, text, row):
 
 def test_a_enciclopedia_e_a_seleta():
     assert ec_index(["lo-tab", "dac"]) == EC == "ecwv"
-    assert EC_LABEL == "Enciclopédia — Seleta"
+    assert EC_LABEL == "Enciclopédia - Seleta WV"
+    assert ec_index(["dac", "ec-all"]) == "ec-all"
 
 
 def test_bloco_agrupa_pelo_verbete_e_a_definologia_vem_do_kind():

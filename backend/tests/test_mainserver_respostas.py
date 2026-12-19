@@ -76,10 +76,8 @@ LEITURAS: dict[str, Callable[[_Sessao], Any]] = {
     "GET /api/cons/termo_contexto": lambda _s: ms.term_context("Proéxis").get("definitions"),
     "POST /api/lexical/occurrences": lambda _s: ms.occurrences("Proéxis", "lo-tab", 2)["results"],
     "POST /api/lexical/search": lambda _s: ms.boolean_search("proéxis", "lo-tab", 2)["results"],
-    "GET /api/lexical/paragraphs": lambda _s: ms.paragraphs("lo-tab", 0, 2),
+    "GET /api/lexical/paragraphs": lambda _s: ms.verbete_full("Abertismo Consciencial", "ec-all", entry_id="ec-all:v1"),
     "POST /api/lexical/continuity": lambda _s: _continuity("tnp", [7])["blocks"],
-    "POST /api/lexical/verbetes/search": lambda _s: ms.verbete_full(
-        _gravada("POST /api/lexical/verbetes/search")["results"][0]["title"]),
     "GET /api/lexical/vocab": lambda s: _stats(s).vocab(),
     "POST /api/lexical/counts": lambda s: _stats(s).scoped_counts(["proéxis"], ["lo-tab"])["proéxis"],
     "POST /api/semantic/overview": lambda _s: [m for g in ms.semantic_overview("Proéxis", 2, 0.3, use_rag=False,
@@ -99,6 +97,14 @@ def test_toda_rota_do_contrato_tem_leitura_e_resposta_gravada():
     sem = [e for e, spec in ENDPOINTS.items() if not spec.get("pago") and not arquivo(e).is_file()]
     assert not sem, f"rotas sem resposta gravada (python -m tools.gravar_respostas): {sem}"
     assert {p.name for p in RESPOSTAS.glob("*.json")} <= {arquivo(e).name for e in ENDPOINTS}, "resposta de rota fora do contrato"
+
+
+def test_verbete_descarta_resposta_de_outra_identidade(monkeypatch):
+    monkeypatch.setattr(ms, "_session", _Sessao())
+    assert ms.verbete_full("Abertismo Consciencial", "ec-all", entry_id="ec-all:v1")
+    assert ms.verbete_full("Outro título", "ec-all") is None
+    assert ms.verbete_full("Abertismo Consciencial", "ec-all", entry_id="ec-all:v2") is None
+    assert ms.verbete_full("Abertismo Consciencial", "ecwv") is None
 
 
 @pytest.mark.parametrize("endpoint", sorted(ENDPOINTS))

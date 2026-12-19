@@ -65,8 +65,9 @@ cada `start_*` com `ResearchRun.pula`) e `research.py` (`ResearchRun.run`, a ord
 `run_lexical.py`, `run_side.py`, `rare.py`, `compound.py`.
 
 **Fontes** (`fontes.py`, `mainserver.lexical_catalog`; regras 29 a 31 do `DECISOES.md`): as obras são as fontes
-pesquisáveis do catálogo léxico do MainServer, pelo `indexId` oficial (a Enciclopédia é a Seleta, `ecwv`; o Léxico de
-Ortopensatas tem a tabela, `lo-tab`, e a introdução, `lo-intro`). A rota confere a seleção antes de começar (422 com o
+pesquisáveis do catálogo léxico do MainServer, pelo `indexId` oficial (a Enciclopédia oferece `ecwv` e `ec-all`,
+com seleção exclusiva; o Léxico de Ortopensatas tem a tabela, `lo-tab`, e a introdução,
+`lo-intro`). A rota confere a seleção antes de começar (422 com o
 motivo) e cada chamada léxica confere os IDs de novo. O `corpusFingerprint` do catálogo vai à proveniência e às chaves
 dos caches que guardam posições; o entorno de um trecho citado só abre na mesma revisão e com o mesmo ID nativo. O
 tesauro vale para a revisão em que foi construído: com outra, fica indisponível até `scripts/build_thesaurus.py`. Cada
@@ -239,8 +240,10 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
 
 - **Neologia** (`neology.py`, `run_neology.py`): o termo no corpus — cronologia, locuções, derivados, formas,
   definições (do sentido pelo corpus), quase sem IA.
-- **Vitrines** (`showcase.py`, `run_side.py`): verbetes da Seleta (um por `entry_id`) e pensatas do Léxico; o
-  verbete completado pela Verbetoteca mostra o complemento. No padrão (`showcaseMode="canon"`), escolhidos
+- **Vitrines** (`showcase.py`, `run_side.py`): verbetes da versão escolhida (um por `entry_id`) e pensatas do
+  Léxico. A leitura de apoio reúne as seções oficiais do mesmo verbete. A tela exibe a autoria disponível e
+  usa negrito no rótulo da Definologia e itálico no título e nos termos que antecedem «=» na Exemplologia.
+  No padrão (`showcaseMode="canon"`), os itens são escolhidos
   da base de entrada pela nota da Decisions; com `showcaseMode="independent"` (o padrão da Busca Corpus), fazem busca
   própria, semântica e léxica, sem citar [T#] (emenda de 06/12 à ADR 0001).
 - **Thesaurus e Família Léxica**: sem IA.
@@ -324,7 +327,11 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
 - **Formato salvo**: os Ajustes guardados na tela têm uma versão (`dr.settings.v`); cada passo de `FORMAT_STEPS`
   leva de uma versão à seguinte e roda uma vez.
 - **Abas**: o que mais é produzido (Mapa, Caderno, Neologia, Terminologia, Verbetes, Pensatas, Grafos).
-- **O que estudar**, **Fontes**, **Tipo de busca**: o que entra na base de entrada.
+- **O que estudar**, **Fontes**, **Tipo de busca**: o que entra na base de entrada. No card Fontes, obras do
+  catálogo aparecem em blocos de afinidade recolhidos por padrão. O cabeçalho mostra o contador e permite marcar
+  o bloco inteiro mesmo recolhido. Ao expandir, cada obra tem seleção individual. O agrupamento usa os `indexId`
+  em `frontend/src/lib/sourceGroups.ts`; as obras
+  sem bloco aparecem no fim, em «Outras obras». O card Fontes do BOT usa o mesmo seletor.
 - **Base canônica**: `aiPool`, `aiTotal`, `aiCanonCut`, `aiCanon`.
 - **Redação**: itens por lista (teto de cada bloco) e tabelas.
 - **Modelos e esforços** (1.6.006): três níveis (`config.AI_ROLES`): **rápido** (`model`/`effort`: lotes dos blocos,

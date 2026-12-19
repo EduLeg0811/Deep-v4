@@ -13,6 +13,7 @@ const APELIDOS: Record<string, string> = {
   "dicionario-de-neologismos": "NEO",
   dupla: "Dupla",
   ecwv: "EC-WV",
+  "ec-all": "EC-ALL",
   "entrevistas-zefiro": "Transcr-Zefiro",
   "glossary-en": "Glossary-EN",
   "glossary-pt": "Glossary-PT",
