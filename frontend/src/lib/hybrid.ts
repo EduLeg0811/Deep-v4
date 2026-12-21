@@ -20,6 +20,7 @@ export interface HybridItem {
   source: string;
   title: string;
   text: string;
+  recordId?: string;
   meta: Meta[];
   /** A forma que trouxe o parágrafo na léxica. */
   form?: string;
@@ -74,6 +75,7 @@ export function fuseHybrid(sources: LexicalSource[], semantic: SemanticItem[],
     ids.forEach((x) => alias.set(x, id));
     out.set(id, {
       key: lexKey(src, it), origin: "lexica", indexId: src.indexId, source: src.label, title: it.title, text: it.text,
+      recordId: it.recordId,
       meta: it.meta, ...(it.form ? { form: it.form } : {}), lexPos: i + 1, score: 1 / (k + i + 1),
       row: it.row,
       ...(it.contextRows?.length ? { contextRows: it.contextRows } : {}),
@@ -109,6 +111,7 @@ export function fuseHybrid(sources: LexicalSource[], semantic: SemanticItem[],
     ids.forEach((x) => alias.set(x, id));
     out.set(id, {
       key: semKey(i), origin: "semantica", indexId: it.indexId, source: it.source, title: it.title, text: it.text,
+      recordId: it.recordId,
       meta: it.meta, semPos: i + 1, similarity: it.score, score: part,
       ...(semRow != null ? { row: semRow } : {}),
       ...(it.contextRows?.length ? { contextRows: it.contextRows } : {}),

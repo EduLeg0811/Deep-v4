@@ -181,6 +181,51 @@ export function CorpusText({ text, re, leadClass }: { text: string; re?: RegExp 
   );
 }
 
+const EC_ALL_EPIGRAPHS: Record<string, string> = {
+  definologia: "Definologia",
+  questionologia: "Questionologia",
+  fatologia: "Fatologia",
+  parafatologia: "Parafatologia",
+};
+
+type CorpusParagraph = {
+  indexId?: string; recordId?: string; title: string; text: string;
+  row?: number | string | null; startsAtParagraph?: boolean;
+};
+
+function originalTitleMatch(text: string, title: string) {
+  const literal = foldChars(title.trim()).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  return literal ? new RegExp("(?<![\\p{L}\\p{N}])" + literal + "(?![\\p{L}\\p{N}])", "u").exec(foldChars(text)) : null;
+}
+
+export function ecAllParagraphStyle({ indexId, recordId, title, text, row, startsAtParagraph = true }: CorpusParagraph) {
+  // Nas seções com epígrafe em metadados, o primeiro parágrafo tem o ID sem o sufixo :pN.
+  const id = indexId === "ec-all" ? recordId ?? "" : "";
+  const kind = /^ec-all:v\d+:(definologia|questionologia|fatologia|parafatologia)$/.exec(id)?.[1];
+  const head = text.trimStart();
+  const argument = startsAtParagraph && !/^\d+:[1-9]\d*-/.test(String(row ?? ""))
+    && /^ec-all:v\d+:argumentologia(?=:|$)/.test(id);
+  // Marcadores de lista como «A.» são letras isoladas, não epígrafes.
+  const heading = argument ? /^(?:\p{L}\p{M}*){2,}(?:-(?:\p{L}\p{M}*)+)*(?::(?!:)|\.(?=\s|$))/u.exec(head) : null;
+  const match = heading ?? (kind === "definologia" ? originalTitleMatch(text, title) : null);
+  const startInText = heading ? text.length - head.length : match?.index ?? 0;
+  const marker = heading ? "**" : "*";
+  return {
+    epigraph: kind ? EC_ALL_EPIGRAPHS[kind] : undefined,
+    decorate(part: string, offset = 0) {
+      if (!match) return part;
+      const start = Math.max(0, startInText - offset);
+      const end = Math.min(part.length, startInText + match[0].length - offset);
+      return start < end ? `${part.slice(0, start)}${marker}${part.slice(start, end)}${marker}${part.slice(end)}` : part;
+    },
+  };
+}
+
+export function formatEcAllParagraph(paragraph: CorpusParagraph): string {
+  const { epigraph, decorate } = ecAllParagraphStyle(paragraph);
+  return `${epigraph ? `**${epigraph}.** ` : ""}${decorate(paragraph.text)}`;
+}
+
 export function plain(text: string): string {
   return stripCitations(text).replace(/\*+/g, "");
 }

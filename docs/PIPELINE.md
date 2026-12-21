@@ -113,6 +113,15 @@ longas de desenvolvimento (`develops`). Na leitura léxica (`steps.lexical_item`
 pesquisa exclusivamente semântica), o **Panorama por obra** recolhe inicialmente as obras zeradas em «N obras sem
 resultados», e os cards distinguem dependência estrita de continuidade de ideia. O bloco semântico já reúne os seus
 (`unitSpans`) e só recebe o começo da sequência, quando falta: nenhum parágrafo se repete.
+Na Léxica e na Semântica, o ID nativo do EC-ALL identifica o primeiro parágrafo de Definologia, Questionologia,
+Fatologia e Parafatologia. O card exibe a epígrafe em negrito e, na Definologia, põe o título em itálico quando ele aparece no texto.
+A formatação é feita na tela e preserva o texto citado e as posições dos recortes.
+A mesma formatação do EC-ALL aparece nos parágrafos do painel, na Base Canônica, na prévia das citações [T#]
+e nos trechos do Thesaurus, da Neologia e da Taxonomia quando o ID nativo identifica o parágrafo original.
+Em qualquer parágrafo da Argumentologia, uma epígrafe inicial de uma só palavra seguida de ponto ou dois-pontos
+é exibida em negrito com a pontuação original.
+No recorte semântico do painel, os offsets são aplicados ao texto original antes da formatação visual.
+
 No painel **Trecho no corpus**, um item de lista com enunciado abre com entorno 0. O botão **+** mostra os
 parágrafos vizinhos enquanto esse item está aberto. Para os demais trechos, o entorno segue a preferência de leitura,
 com padrão 1. O enunciado e os parágrafos ligados por continuidade aparecem mesmo em entorno 0.

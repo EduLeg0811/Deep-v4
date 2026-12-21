@@ -34,6 +34,18 @@ def test_os_campos_da_unidade_chegam_ao_item():
     assert "layer" not in um  # a camada do léxico é outra coisa
 
 
+
+def test_ec_all_entrega_o_id_do_paragrafo_exibido_sem_mudar_os_recortes():
+    citations = [{"recordKey": "ec-all:v7:parafatologia", "row": 35, "start": 0, "end": 50},
+                 {"recordKey": "ec-all:v7:questionologia", "row": 36, "start": 2, "end": 60}]
+    raw = _match(ITEM, 7, lexical_row=36, layer="L2", citations=citations)
+    raw["index_id"] = "ec-all"
+    item = steps.semantic_items(_sem(raw), [], "", 10, {"ec-all": "EC-ALL"})["items"][0]
+    assert item["recordId"] == "ec-all:v7:questionologia"
+    assert item["text"] == ITEM
+    assert item["unitSpans"] == [{"row": 35, "start": 0, "end": 50}, {"row": 36, "start": 2, "end": 60}]
+
+
 def test_sem_os_campos_novos_o_item_fica_como_antes():
     item = steps.semantic_items(_sem(_match(ITEM, 120)), [], "", 10, {"lo": "LO"})["items"][0]
     assert not {"unitLayer", "unitSpans", "unitContext"} & set(item)

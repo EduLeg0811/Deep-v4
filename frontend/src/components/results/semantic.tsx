@@ -30,7 +30,7 @@ export function semCitations(items: SemanticItem[]): Map<string, SemCitation> {
     const span = it.unitLayer === "L0" ? it.unitSpans?.[0] : undefined;
     return [semKey(i), {
       id: semKey(i), source: it.source, indexId: it.indexId, row: ec ? null : it.row ?? num ?? null, title: it.title.replace(/\*+/g, ""),
-      page: meta("pagina"), number: num, text: it.text,
+      page: meta("pagina"), number: num, text: it.text, recordId: it.recordId,
       ...(ec ? { contextRows: it.contextRows, leadRow: it.leadRow } : joined(it, row)),
       ...(span && span.row === row ? { span } : {}),
     }];

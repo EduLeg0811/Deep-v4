@@ -110,6 +110,8 @@ export interface SemanticItem {
   score: number;
   semanticScore: number;
   meta: Meta[];
+  /** ID nativo do parágrafo citado do EC-ALL. */
+  recordId?: string;
   /** O número do parágrafo na obra (null se o MainServer não o deu). */
   row?: number | null;
   contextRows?: number[];

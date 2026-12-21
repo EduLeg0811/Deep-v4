@@ -512,6 +512,9 @@ def semantic_items(sem, lex_sources, literal: str, m_total: int, label_by_index,
         seen.add(nt)
         if len(out) >= max(m_total * cand_factor, pool_max):
             break
+        record_id = next((c["recordKey"] for c in m.get("citations") or []
+                          if isinstance(c, dict) and c.get("row") == row and isinstance(c.get("recordKey"), str)),
+                         None) if idx == "ec-all" else None
         out.append({
             "indexId": idx,
             "source": pretty_label(label_by_index.get(idx, m.get("index_label") or idx.upper())),
@@ -523,6 +526,7 @@ def semantic_items(sem, lex_sources, literal: str, m_total: int, label_by_index,
             "meta": _meta({"number": md.get("number"), "pagina": md.get("pagina") or md.get("page"),
                            "area": md.get("area"), "author": md.get("author"), "date": md.get("date"),
                            "argumento": md.get("argumento")}),
+            **({"recordId": record_id} if record_id else {}),
             **unit_fields(m),
         })
     # Nota da IA (Decisions API), a mesma da busca léxica (1.4.195, ADR 0001): a pergunta EXPLAIN_Q, a escala

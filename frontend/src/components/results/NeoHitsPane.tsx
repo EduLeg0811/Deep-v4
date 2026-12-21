@@ -1,7 +1,7 @@
 import { BookOpenText, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { CiteChip } from "../../lib/citations";
-import { CorpusText, termRegex } from "../../lib/text";
+import { CiteChip, citedEcAllRecordId, useCitationsMap } from "../../lib/citations";
+import { CorpusText, formatEcAllParagraph, termRegex } from "../../lib/text";
 import type { CanonBase, CanonItem } from "../../lib/types";
 import { ToneCard } from "../ui";
 
@@ -42,6 +42,7 @@ function resolve(canon: CanonBase | undefined, keys: string[]): Hit[] {
 
 /** Painel lateral da aba Neologia: os trechos dos encontrados da pesquisa (a base ampla avaliada) com a forma. */
 export function NeoHitsPane({ spec, canon, onClose }: { spec: NeoHitsSpec; canon?: CanonBase; onClose: () => void }) {
+  const citations = useCitationsMap();
   const [shown, setShown] = useState(STEP);
   const [specId, setSpecId] = useState(spec.id);
   if (specId !== spec.id) { setSpecId(spec.id); setShown(STEP); }  // outra forma: volta aos primeiros
@@ -77,7 +78,8 @@ export function NeoHitsPane({ spec, canon, onClose }: { spec: NeoHitsSpec; canon
                 {h.inBase && /^T\d+$/.test(h.key) ? <span className="text-[15px] leading-none"><CiteChip id={h.key} /></span>
                   : !h.inBase ? <span title="Avaliado, mas fora da base canônica">fora da base</span> : null}
               </div>
-              <CorpusText text={h.x.text + (h.x.trimmed ? " […]" : "")} re={re} />
+              <CorpusText text={formatEcAllParagraph({ ...h.x, recordId: citedEcAllRecordId(h.x, citations.get(h.key)) })
+                + (h.x.trimmed ? " […]" : "")} re={re} />
             </li>
           ))}
           {hits.length > shown && (

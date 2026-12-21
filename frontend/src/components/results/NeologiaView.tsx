@@ -1,8 +1,8 @@
 import { Activity, BookOpenText, Brackets, Flag, History, Link2, ListOrdered, Quote, Scale, Sprout, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { CiteChip } from "../../lib/citations";
-import { fold, InlineCorpus, cap } from "../../lib/text";
+import { CiteChip, citedEcAllRecordId, useCitation, useCitationsMap } from "../../lib/citations";
+import { fold, formatEcAllParagraph, InlineCorpus, cap } from "../../lib/text";
 import type { NeoChronoRow, NeoDefinition, Neologia, NeoLocution } from "../../lib/types";
 import { cx, Markdown, MetaLine, ToneCard } from "../ui";
 import { unlabeled } from "./Definologia";
@@ -66,12 +66,15 @@ function defExcerpt(d: NeoDefinition, term: string): string {
 /** Um item da Definologia: a síntese em negrito, «:», o trecho entre aspas e a marca de citação. `canon` (1.4.172): as
  *  definições canônicas levam o parágrafo original integral; as por traço, só o trecho que define. */
 function DefItem({ d, term, canon }: { d: NeoDefinition; term: string; canon?: boolean }) {
+  const citation = useCitation(d.cid ?? null);
+  const text = canon ? formatEcAllParagraph({ ...d, title: d.title ?? "", text: d.text.trim(), recordId: citedEcAllRecordId(d, citation) })
+    : defExcerpt(d, term).replace(/[.;]$/, "");
   return (
     <li className="flex items-baseline gap-2">
       <span aria-hidden className="text-muted">•</span>
       <span className={cx("prose-cons min-w-0 flex-1", canon && "canon-def")}>
         {d.synth && <><strong className={cx("font-semibold", !canon && "text-ink")}>{d.synth}</strong>: </>}
-        «<InlineCorpus text={canon ? d.text.trim() : defExcerpt(d, term).replace(/[.;]$/, "")} />»{d.cid && <InlineCorpus text={` [${d.cid}]`} />}
+        «<InlineCorpus text={text} />»{d.cid && <InlineCorpus text={` [${d.cid}]`} />}
         {d.verbete && <span className="ml-1.5 font-sans text-[11.5px] text-muted">verbete da Enciclopédia</span>}
       </span>
     </li>
@@ -110,7 +113,8 @@ function DefHead({ id, label, defs, term, onHits, open, extra = 0 }: {
         onClick={() => onHits({
           id, form: label, keys: [], highlight: term,
           note: defs.length === 1 ? `1 parágrafo inteiro que define «${term}»` : `${defs.length} parágrafos inteiros que definem «${term}»`,
-          items: defs.map((d) => ({ source: d.source, title: d.title ?? "", page: d.page ?? "", number: d.number ?? "", text: d.text, cid: d.cid })),
+          items: defs.map((d) => ({ indexId: d.indexId, row: d.row, source: d.source, title: d.title ?? "",
+            page: d.page ?? "", number: d.number ?? "", text: d.text, cid: d.cid })),
         })}
         className={cx(cls, "rounded-md px-1 -mx-1 hover:underline decoration-[var(--tone-bd)] underline-offset-4",
           open && "bg-[var(--tone-bg)]")}>
@@ -258,12 +262,16 @@ function defRows(neo?: Neologia): NeoChronoRow[] {
 }
 
 function CombinedChronologyCard({ neo, waiting }: { neo?: Neologia; waiting: boolean }) {
+  const citations = useCitationsMap();
   const termRows = neo?.chronology ?? [];
   const defChrono = defRows(neo);
   if (neo && !termRows.length && !defChrono.length) return null;
   const oldestTerm = termRows.find((r) => r.year);
   const oldestDef = defChrono.find((r) => r.year) ?? defChrono[0];
   const since = oldestTerm?.year ?? oldestDef?.year;
+  const format = (p: { indexId: string; title?: string; row?: NeoChronoRow["row"]; cid?: string }, text: string) =>
+    formatEcAllParagraph({ ...p, title: p.title ?? "", text, recordId: citedEcAllRecordId(p, citations.get(p.cid ?? "")) })
+    + (p.cid ? ` [${p.cid}]` : "");
   return (
     <ToneCard tone="amber" icon={<History size={14} />} title="Cronologia no corpus"
       aside={termRows.length ? <span className="text-[11px] text-muted">{since ? `desde ${since} · ` : ""}{termRows.length} {termRows.length === 1 ? "obra" : "obras"}</span> : null}>
@@ -276,7 +284,7 @@ function CombinedChronologyCard({ neo, waiting }: { neo?: Neologia; waiting: boo
                   <BlockHead icon={Flag} label={TERM_COPY.oldest} />
                   <p className="font-serif text-[15px] leading-relaxed text-ink">
                     {oldestTerm.text
-                      ? <InlineCorpus text={oldestTerm.text + (oldestTerm.cid ? ` [${oldestTerm.cid}]` : "")} />
+                      ? <InlineCorpus text={format(oldestTerm, oldestTerm.text)} />
                       : <span className="text-[13px] italic text-muted">O primeiro parágrafo desta obra não está na base canônica.</span>}
                   </p>
                   <MetaLine parts={[...where(oldestTerm), oldestTerm.edition ? `texto da ${oldestTerm.edition}` : null]} />
@@ -296,7 +304,7 @@ function CombinedChronologyCard({ neo, waiting }: { neo?: Neologia; waiting: boo
                   <BlockHead icon={Quote} label={DEF_COPY.oldest} />
                   <p className="font-serif text-[15px] leading-relaxed text-ink">
                     {oldestDef.text
-                      ? <InlineCorpus text={unlabeled(oldestDef.text) + (oldestDef.cid ? ` [${oldestDef.cid}]` : "")} />
+                      ? <InlineCorpus text={format(oldestDef, unlabeled(oldestDef.text))} />
                       : <span className="text-[13px] italic text-muted">O primeiro parágrafo desta obra não está na base canônica.</span>}
                   </p>
                   <MetaLine parts={[...where(oldestDef), oldestDef.edition ? `texto da ${oldestDef.edition}` : null]} />

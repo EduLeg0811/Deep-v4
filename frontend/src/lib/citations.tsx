@@ -1,7 +1,7 @@
 import { BookOpen, X } from "lucide-react";
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CorpusText } from "./text";
+import { CorpusText, formatEcAllParagraph } from "./text";
 import type { Citation } from "./types";
 
 /** [T3] · [T3, T7] — as citações que o backend já conferiu contra os trechos da pesquisa. */
@@ -222,13 +222,26 @@ export function CiteChip({ id }: { id: string }) {
             </div>
             <div className="cite-card max-h-64 min-h-0 overflow-y-auto overscroll-contain">
               {/* o mesmo formato dos parágrafos nas outras abas: negrito, itálico, rótulo inicial, listas */}
-              <CorpusText text={c.text + (c.trimmed ? (c.text.includes(" | ") ? " | […]" : "\n[…]") : "")} />
+              <CorpusText text={formatCitationText(c) + (c.trimmed ? (c.text.includes(" | ") ? " | […]" : "\n[…]") : "")} />
             </div>
           </div>,
           document.body,
         )}
     </>
   );
+}
+
+/** Confirma que a citação identifica o mesmo parágrafo do EC-ALL. */
+export function citedEcAllRecordId(paragraph: { indexId?: string; row?: Citation["row"] }, citation?: Citation): string | undefined {
+  if (paragraph.indexId !== "ec-all" || paragraph.row == null || citation?.indexId !== paragraph.indexId
+    || String(citation.row) !== String(paragraph.row)) return undefined;
+  return citation.recordId;
+}
+
+/** Texto salvo para exibição. Em trechos unidos, só o primeiro parágrafo pode receber a epígrafe inicial. */
+export function formatCitationText(c: Citation, startsAtParagraph = true): string {
+  const first = c.contextRows?.[0];
+  return formatEcAllParagraph({ ...c, startsAtParagraph: startsAtParagraph && (first == null || String(first) === String(c.row).split(":")[0]) });
 }
 
 /** O trecho citado pelo número (painel de citações). */

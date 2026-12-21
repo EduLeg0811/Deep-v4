@@ -1,6 +1,8 @@
 """Família léxica (aba Família Léxica): radical, prefixos com elisão, sufixos, árvore de derivação e locuções."""
+from types import SimpleNamespace
+
 from app import family, radicais
-from app.thesaurus import service
+from app.thesaurus import hyphen, service
 from app.thesaurus.thesaurus import Thesaurus
 
 
@@ -51,13 +53,22 @@ def test_doubled_consonant_family(monkeypatch):
         "autorrecin": _term("Autorrecin", 19),
         "autorrecinologia": _term("Autorrecinologia", 39),
     })
-    family._cache.clear()
-    family._words = None
+    vocab = {"recin": 275, "recins": 108, "autorrecin": 19, "megarrecin": 12}
+    stats = SimpleNamespace(
+        vocab=lambda: vocab,
+        words_with_prefix=lambda prefix: [word for word in vocab if word.startswith(prefix)],
+    )
+    monkeypatch.setattr(family, "_cache", {})
+    monkeypatch.setattr(family, "_words", None)
+    monkeypatch.setattr(family, "_vocab_cache", None)
     monkeypatch.setattr(service, "current", lambda: th)
+    monkeypatch.setattr(service, "corpus_stats", lambda: stats)
+    monkeypatch.setattr(hyphen, "table", lambda _th: {})
     by = {m["form"]: m for m in family.build("recin")["members"]}
     assert by["autorrecin"]["kind"] == "prefixo" and by["autorrecin"]["prefixes"] == ["auto"]
     assert by["autorrecinologia"]["prefixes"] == ["auto"] and by["autorrecinologia"]["suffix"] == "ologia"
     assert by["autorrecinologia"]["parent"] == "recinologia"
+    assert by["megarrecin"]["fromCorpus"] and by["megarrecin"]["prefixes"] == ["mega"]
     assert not any(m["kind"] == "composto" for m in by.values())
 
 

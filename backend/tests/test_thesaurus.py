@@ -158,6 +158,19 @@ def test_paragraphs_pair_filter(monkeypatch):
     assert seen[-1] == ["lo", "dac"]
 
 
+def test_paragraphs_preserva_identidade_do_ec_all_quando_disponivel(monkeypatch):
+    from app import mainserver as ms
+    from app.thesaurus import service
+
+    rows = [{"id": "ec-all:v1680:argumentologia:p2", "sourceId": "ec-all", "text": "Ciência. Eis um exemplo."},
+            {"sourceId": "ec-all", "text": "Trecho antigo."},
+            {"id": "lo:1", "sourceId": "lo-tab", "text": "Outra obra."}]
+    monkeypatch.setattr(ms, "occurrences_forms", lambda *args: {"totalFound": len(rows), "results": rows})
+    original, antigo, outro = service.paragraphs(["ciência"])["results"]
+    assert original["recordId"] == rows[0]["id"] and original["text"] == rows[0]["text"]
+    assert "recordId" not in antigo and "recordId" not in outro
+
+
 def test_lexical_query_match_modes():
     from app.steps import lexical_query
 

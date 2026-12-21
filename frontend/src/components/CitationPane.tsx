@@ -1,8 +1,8 @@
 import { BookOpen, ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
-import { citeNum, useCitation } from "../lib/citations";
-import { CorpusText, InlineCorpus, plain } from "../lib/text";
+import { citeNum, formatCitationText, useCitation } from "../lib/citations";
+import { CorpusText, ecAllParagraphStyle, formatEcAllParagraph, InlineCorpus, plain } from "../lib/text";
 import type { Citation, CorpusContext, UnitSpan } from "../lib/types";
 import type { SemCitation } from "./results/semantic";
 import { useFetch } from "../lib/useFetch";
@@ -45,7 +45,7 @@ export function fetchContext(c: Citation, revision?: string | null): Promise<Cor
 
 const fold = (s: string) => plain(s).replace(/\s+/g, " ").trim().toLowerCase();
 
-export type ContextPara = { paragraph: number; title: string; text: string; cited: boolean };
+export type ContextPara = NonNullable<CorpusContext["paragraphs"]>[number];
 
 /** Seleciona a janela do entorno e mantém sempre os parágrafos unidos (`contextRows`), identificando quais entram
  *  como vizinhos unidos (ou enunciado de listagem) e quando há salto em relação ao anterior exibido. */
@@ -88,24 +88,30 @@ function openMarks(text: string): string {
 /** O parágrafo dividido no recorte `span` (em code points, como o índice o conta): antes, o recorte e depois, cada
  *  pedaço com a marcação que vinha aberta. Null se o recorte não é o trecho (`excerpt`) ou se o parágrafo tem itens ou
  *  linhas (aí vale a marcação por pedaço do `CitedParagraph`). */
-export function splitSpan(text: string, span: UnitSpan, excerpt: string): [string, string, string] | null {
+export function splitSpan(text: string, span: UnitSpan, excerpt: string,
+  decorate: (part: string, offset: number) => string = (part) => part): [string, string, string] | null {
   if (text.includes(" | ") || text.includes("\n")) return null;
   const chars = Array.from(text);
   const [before, mid, after] = [chars.slice(0, span.start), chars.slice(span.start, span.end), chars.slice(span.end)]
     .map((x) => x.join(""));
   if (!mid.trim() || fold(mid) !== fold(excerpt)) return null;
   const m1 = openMarks(before), m2 = openMarks(before + mid);
-  return [before + m1, m1 + mid + m2, m2 + after];
+  return [decorate(before, 0) + m1, m1 + decorate(mid, before.length) + m2, m2 + decorate(after, before.length + mid.length)];
 }
 
 /** O parágrafo citado; nos itens de lista (« | ») ou linhas que a IA citou só em parte, os pedaços citados marcados;
  *  com `span` (o trecho é parte do parágrafo), o recorte marcado. */
-function CitedParagraph({ text, excerpt, re, span }: { text: string; excerpt: string; re?: RegExp | null; span?: UnitSpan }) {
-  const cut = span ? splitSpan(text, span, excerpt) : null;
+function CitedParagraph({ indexId, recordId, title, text, excerpt, re, span }: {
+  indexId?: string; recordId?: string; title: string; text: string; excerpt: string; re?: RegExp | null; span?: UnitSpan;
+}) {
+  const paragraph = { indexId, recordId, title, text };
+  const { epigraph, decorate } = ecAllParagraphStyle(paragraph);
+  const cut = span ? splitSpan(text, span, excerpt, decorate) : null;
   if (cut) {
     return (
       <div className="prose-cons">
         <p>
+          {epigraph && <><strong>{epigraph}.</strong>{" "}</>}
           <InlineCorpus text={cut[0]} re={re} />
           <span className="rounded-sm bg-[var(--tone-bg)] box-decoration-clone px-0.5" title="O trecho achado pela busca semântica">
             <InlineCorpus text={cut[1]} re={re} />
@@ -124,10 +130,18 @@ function CitedParagraph({ text, excerpt, re, span }: { text: string; excerpt: st
   };
   const marks = parts.map(hit);
   const partial = parts.length > 1 && marks.some(Boolean) && !marks.every(Boolean);
-  if (!partial) return <CorpusText text={text} re={re} />;
+  if (!partial) return <CorpusText text={formatEcAllParagraph(paragraph)} re={re} />;
+  let cursor = 0;
+  const shownParts: string[] = [];
+  for (const p of parts) {
+    const start = text.indexOf(p, cursor);
+    cursor = start + p.length;
+    const prefix = !shownParts.length && epigraph ? `**${epigraph}.** ` : "";
+    shownParts.push(prefix + decorate(p, start));
+  }
   return (
     <div className="space-y-1">
-      {parts.map((p, i) => (
+      {shownParts.map((p, i) => (
         <div key={i} className={marks[i] ? "rounded-md bg-[var(--tone-bg)] px-2 -mx-2" : undefined}>
           <CorpusText text={p} re={re} />
         </div>
@@ -140,7 +154,7 @@ function CitedParagraph({ text, excerpt, re, span }: { text: string; excerpt: st
  *  cinza). O N de vizinhos se ajusta na barra do painel; as setas passam às marcas anterior e seguinte do texto.
  *  Nas listas (Busca léxica, Busca semântica, Pensatas), o trecho clicado vem pronto (`item`), as setas seguem a lista
  *  (`attr`) e o termo vai destacado. */
-export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, title = "Citações do Corpus", verify, revision }: {
+export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, title = "Citações do Corpus", verify, revision, showEcAllEpigraphs }: {
   id: string; onPick: (id: string) => void; onClose: () => void;
   /** O trecho já resolvido (sem marca [T#] na pesquisa). */
   item?: SemCitation;
@@ -149,6 +163,7 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
   /** O termo a destacar no parágrafo. */
   re?: RegExp | null;
   title?: string;
+  showEcAllEpigraphs?: boolean;
   /** Conferir o texto: o parágrafo da posição precisa conter o trecho (a busca semântica guarda o nº do parágrafo à
    *  parte do texto); se não contiver, o painel mostra só o trecho, sem um entorno errado. */
   verify?: boolean;
@@ -157,6 +172,7 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
 }) {
   const cited = useCitation(item ? null : id);
   const c = item ?? cited;
+  const epigraphSource = showEcAllEpigraphs ? c?.indexId : undefined;
   const listKey = c?.leadRow != null && c.row != null && String(c.leadRow) !== String(c.row)
     ? `${id}|${c.indexId}|${c.row}` : null;
   const [proseN, setProseN] = useState(loadN);
@@ -299,7 +315,7 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
                     )}
                     {p.cited ? (
                       <div ref={citedRef} className="border-l-2 border-[var(--tone-indigo-bd)] pl-3">
-                        <CitedParagraph text={p.text} excerpt={c.text} re={re} span={item?.span} />
+                        <CitedParagraph {...p} indexId={epigraphSource} recordId={p.recordId ?? c.recordId} excerpt={c.text} re={re} span={item?.span} />
                       </div>
                     ) : p.isJoined ? (
                       <div className="rounded-r-lg border-l-2 border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)]/45 py-1.5 pr-2 pl-3">
@@ -309,10 +325,10 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
                           </span>
                           <span className="text-muted">§ {p.paragraph}</span>
                         </div>
-                        <CorpusText text={p.text} re={re} />
+                        <CorpusText text={formatEcAllParagraph({ ...p, indexId: epigraphSource })} re={re} />
                       </div>
                     ) : (
-                      <div className="cite-ctx pl-3"><CorpusText text={p.text} /></div>
+                      <div className="cite-ctx pl-3"><CorpusText text={formatEcAllParagraph({ ...p, indexId: epigraphSource })} /></div>
                     )}
                   </li>
               ))}
@@ -320,7 +336,7 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
           ) : (ctx || error) && (
             // sem entorno: o trecho como a pesquisa o guardou
             <div className="border-l-2 border-[var(--tone-indigo-bd)] pl-3">
-              <CorpusText text={c.text + (c.trimmed ? (c.text.includes(" | ") ? " | […]" : "\n[…]") : "")} re={re} />
+              <CorpusText text={formatCitationText({ ...c, indexId: epigraphSource }, !item?.span?.start) + (c.trimmed ? (c.text.includes(" | ") ? " | […]" : "\n[…]") : "")} re={re} />
             </div>
           )}
         </>

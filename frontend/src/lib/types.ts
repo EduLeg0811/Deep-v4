@@ -66,7 +66,7 @@ export interface SearchPreview {
 export interface CorpusContext {
   available: boolean;
   reason?: string;
-  paragraphs?: { paragraph: number; title: string; text: string; cited: boolean }[];
+  paragraphs?: { paragraph: number; title: string; text: string; cited: boolean; recordId?: string }[];
   span?: [number, number];
 }
 
@@ -237,7 +237,7 @@ export interface ParagraphsResult {
   total: number;
   scanned: number;
   capped?: boolean;
-  results: { sourceId: string; source: string; title: string; page: string | null; text: string }[];
+  results: { sourceId: string; source: string; title: string; page: string | null; text: string; recordId?: string }[];
 }
 
 export interface Research {

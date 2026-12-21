@@ -1,11 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { CitationsProvider } from "../../lib/citations";
 import { fuseHybrid } from "../../lib/hybrid";
 import type { SemanticItem } from "../../lib/types";
 import { splitSpan } from "../CitationPane";
 import { HybridSourceBlock, hybridGroups } from "./hybrid";
+import { NeoHitsPane } from "./NeoHitsPane";
 import { semCitations, semKey } from "./semantic";
-import { CONTEXT_OPEN_MAX, CONTEXT_PARTS, ContinuityBadge, clip } from "./unit";
+import { CONTEXT_OPEN_MAX, CONTEXT_PARTS, ContinuityBadge, ResultText, clip } from "./unit";
 
 const item = (row: number, extra: Partial<SemanticItem> = {}, text = "A **proéxis** é a programação existencial."): SemanticItem => ({
   indexId: "lo", source: "LO", title: "Proexologia", text, score: 0.8, semanticScore: 0.8,
@@ -17,6 +19,63 @@ function draw(items: SemanticItem[]): string {
   const [group] = hybridGroups(fuseHybrid([], items));
   return renderToStaticMarkup(<HybridSourceBlock group={group} semantic index={0} open onToggle={() => {}} lexRe={null} re={null} />);
 }
+
+describe("epígrafes dos resultados do EC-ALL", () => {
+  it("exibe apenas os quatro rótulos permitidos no primeiro parágrafo da seção", () => {
+    const labels = [
+      ["definologia", "Definologia"], ["questionologia", "Questionologia"],
+      ["fatologia", "Fatologia"], ["parafatologia", "Parafatologia"],
+    ];
+    const text = "A subjetividade objetiva parapsíquica é pesquisável.";
+    const title = "Subjetividade Objetiva Parapsíquica";
+    for (const [kind, label] of labels) {
+      const html = renderToStaticMarkup(<ResultText indexId="ec-all" recordId={`ec-all:v1680:${kind}`} title={title} text={text} />);
+      expect(html).toContain(`<strong>${label}.</strong>`);
+      expect(html.includes("<em>subjetividade objetiva parapsíquica</em>")).toBe(kind === "definologia");
+    }
+    for (const id of ["fatologia:p2", "tematologia", "argumentologia", "enfatica"]) {
+      const html = renderToStaticMarkup(<ResultText indexId="ec-all" recordId={`ec-all:v1680:${id}`} title={title} text={text} />);
+      expect(html).not.toMatch(/<strong>|<em>/);
+      expect(html).toContain(text);
+    }
+    const other = renderToStaticMarkup(<ResultText indexId="ecwv" recordId="ec-all:v1680:definologia" title={title} text={text} />);
+    expect(other).not.toMatch(/<strong>|<em>/);
+  });
+
+  it("formata a epígrafe da Argumentologia só quando o recorte do R3 começa no parágrafo", () => {
+    const source = { indexId: "ec-all", recordId: "ec-all:v1680:argumentologia:p2", unitLayer: "L1" } as const;
+    const text = "Culturologia: o estudo da cultura.";
+    const whole = item(12, { ...source, unitSpans: [{ row: 12, start: 0, end: text.length }] }, text);
+    const excerpt = item(12, { ...source, unitSpans: [{ row: 12, start: 20, end: 20 + text.length }] }, text);
+    expect(draw([whole])).toContain("<strong>Culturologia:</strong> o estudo da cultura.");
+    expect(draw([excerpt])).not.toContain("<strong>Culturologia:</strong>");
+  });
+
+  it("renderiza a epígrafe e o título no R3 com o texto e o recorte originais", () => {
+    const text = "A subjetividade objetiva parapsíquica é pesquisável.";
+    const spans = [{ row: 12, start: 0, end: text.length }];
+    const result = item(12, {
+      indexId: "ec-all", title: "Subjetividade Objetiva Parapsíquica",
+      recordId: "ec-all:v1680:definologia", unitLayer: "L1", unitSpans: spans,
+    }, text);
+    const html = draw([result]);
+    expect(html).toMatch(/<strong>Definologia\.<\/strong> A <em>subjetividade objetiva parapsíquica<\/em> é pesquisável\./);
+    expect(semCitations([result]).get(semKey(0))).toMatchObject({ text });
+    expect(result.unitSpans).toEqual(spans);
+  });
+});
+
+it("na Neologia, formata o parágrafo integral quando a citação confirma sua posição", () => {
+  const text = "Culturologia: a cultura da experimentação.";
+  const record = { id: "T1", indexId: "ec-all", row: 12, source: "EC-ALL", title: "Verbete", text };
+  const citation = { ...record, recordId: "ec-all:v1680:argumentologia:p2" };
+  const drawHits = (row: number) => renderToStaticMarkup(<CitationsProvider items={[citation]}>
+    <NeoHitsPane spec={{ id: "hits", form: "experimentação", keys: [],
+      items: [{ ...record, row, cid: "T1", page: "", number: "" }] }} onClose={() => {}} />
+  </CitationsProvider>);
+  expect(drawHits(12)).toContain("<strong>Culturologia:</strong>");
+  expect(drawHits(13)).not.toContain("<strong>Culturologia:</strong>");
+});
 
 describe("trechos semânticos com a unidade do índice", () => {
   it("o item de lista mostra o enunciado acima dele; a seção de verbete, a Definologia; a resposta, a pergunta", () => {

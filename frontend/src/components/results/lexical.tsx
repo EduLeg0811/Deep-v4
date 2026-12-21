@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { BarChart3, ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { CorpusText } from "../../lib/text";
 import { sourceTone, toneVars } from "../../lib/tones";
 import type { LexicalItem, LexicalSource, ResearchResult } from "../../lib/types";
 import { cx, MetaLine, Pill, ToneCard } from "../ui";
@@ -10,7 +9,7 @@ import { useReveal } from "../ShowMore";
 import { ResultsLayout } from "../ViewMode";
 import { metaParts, Skeleton } from "./shared";
 import { PanoramaMatrix, type PanoColumn } from "./PanoramaMatrix";
-import { ContinuityBadge, UnitContextLines } from "./unit";
+import { ContinuityBadge, ResultText, UnitContextLines } from "./unit";
 
 export function Panorama({ sources, zero = [], onPick, title = "Panorama por obra", unit = "parágrafos", footer, icon }: {
   /** `field`: parágrafos das outras formas do campo semântico na obra (somadas as formas), em barra esmaecida. */
@@ -256,7 +255,7 @@ export function SourceBlock({ src, index, re, open, onToggle, anchor, active, on
                           </>
                         );
                       })()}
-                      <CorpusText text={it.text} re={re} leadClass={isLO ? "text-[var(--tone)]" : undefined} />
+                      <ResultText {...it} indexId={src.indexId} re={re} leadClass={isLO ? "text-[var(--tone)]" : undefined} />
                       <MetaLine
                         parts={[
                           src.label,

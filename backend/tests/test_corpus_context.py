@@ -30,6 +30,17 @@ def test_entorno_nos_dois_lados(monkeypatch):
     assert cc.context("lo-tab", "5:3-9", 0, revision=_atual())["span"] == [3, 9]
 
 
+def test_ec_all_envia_id_nativo_dos_paragrafos_inclusive_os_unidos(monkeypatch):
+    paras = [{**p, "sourceId": "ec-all", "recordId": f"ec-all:v{p['paragraph']}:definologia"} for p in PARAS]
+    _fake(monkeypatch, paras)
+    monkeypatch.setattr(cc.ms, "confirmed_fingerprint", lambda *_: "rev")
+    monkeypatch.setattr(cc.ms, "lexical_catalog", lambda: {"ids": {"ec-all"}})
+    out = cc.context("ec-all", "10:0-5", 1, extra=[15], revision="rev", record_id="ec-all:v10:definologia")
+    assert out["span"] == [0, 5]
+    assert [p["recordId"] for p in out["paragraphs"]] == [f"ec-all:v{n}:definologia" for n in (9, 10, 11, 15)]
+    assert [p["text"] for p in out["paragraphs"]] == [f"texto {n}" for n in (9, 10, 11, 15)]
+
+
 def test_sem_posicao_ou_numero_que_nao_bate(monkeypatch):
     _fake(monkeypatch)
     assert not cc.context("lo-tab", "verbete:3", revision=_atual())["available"]

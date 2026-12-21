@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../lib/api";
+import { ecAllParagraphStyle } from "../lib/text";
 import type { Citation, CorpusContext } from "../lib/types";
-import { CitationPane, fetchContext, selectContextParagraphs, type ContextPara } from "./CitationPane";
+import { CitationPane, fetchContext, selectContextParagraphs, splitSpan, type ContextPara } from "./CitationPane";
 
 describe("entorno inicial do painel", () => {
   const item: Citation = { id: "T1", source: "Enciclopédia", indexId: "ec-all", row: "13", title: "", text: "Trecho" };
@@ -24,6 +25,30 @@ describe("entorno inicial do painel", () => {
     expect(draw({ ...item, contextRows: [12, 13, 14] })).toContain("entorno 1");
     expect(draw({ ...item, leadRow: 13 })).toContain("entorno 1");
   });
+});
+
+it("formata a Definologia depois de recortar o parágrafo pelos offsets originais", () => {
+  const text = "𝒜 subjetividade objetiva é pesquisável.";
+  const { epigraph, decorate } = ecAllParagraphStyle({
+    indexId: "ec-all", recordId: "ec-all:v1680:definologia", title: "Subjetividade Objetiva", text,
+  });
+  const excerpt = "objetiva";
+  const start = Array.from(text.slice(0, text.indexOf(excerpt))).length;
+  expect(epigraph).toBe("Definologia");
+  expect(splitSpan(text, { row: 12, start, end: start + excerpt.length }, excerpt, decorate))
+    .toEqual(["𝒜 *subjetividade *", "*objetiva*", " é pesquisável."]);
+});
+
+it("põe em negrito a epígrafe da Argumentologia sem deslocar o recorte marcado", () => {
+  const text = "Ciência. Eis uma hipótese para investigação.";
+  const excerpt = "Eis uma hipótese";
+  const start = text.indexOf(excerpt);
+  const { epigraph, decorate } = ecAllParagraphStyle({
+    indexId: "ec-all", recordId: "ec-all:v1680:argumentologia:p2", title: "Título do verbete", text,
+  });
+  expect(epigraph).toBeUndefined();
+  expect(splitSpan(text, { row: 18, start, end: start + excerpt.length }, excerpt, decorate))
+    .toEqual(["**Ciência.** ", excerpt, " para investigação."]);
 });
 
 describe("selectContextParagraphs", () => {

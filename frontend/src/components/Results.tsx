@@ -392,7 +392,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
         map.set(lexKey(src, it), {
           id: it.id, source: src.label, indexId: src.indexId, row: it.row, title: it.title,
           page: meta("pagina") ?? meta("page"), number: meta("number"), text: it.text,
-          contextRows: it.contextRows, leadRow: it.leadRow,
+          recordId: it.recordId, contextRows: it.contextRows, leadRow: it.leadRow,
         });
       }
     }
@@ -700,7 +700,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                       ) : citeTab && citeOpen ? (
                         // em tela estreita, o trecho abre na janela junto à marca: o painel desceria para o fim da página
                         <div className="hidden lg:block">
-                          <CitationPane id={citeOpen} onPick={setCiteOpen} onClose={() => setCiteOpen(null)} />
+                          <CitationPane id={citeOpen} showEcAllEpigraphs onPick={setCiteOpen} onClose={() => setCiteOpen(null)} />
                         </div>
                       ) : readOpen && (tab === "lexica" || tab === "expandida" || tab === "semantica" || tab === "hibrida" || tab === "pensatas") ? (
                         // as listas: o trecho com os vizinhos na obra (a semântica confere a posição pelo texto)
@@ -708,7 +708,7 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                           <CitationPane id={readOpen} attr="item" re={tab === "lexica" || tab === "expandida" || (tab === "hibrida" && !readSem) ? lexRe : re}
                             item={(tab === "lexica" || tab === "expandida" || (tab === "hibrida" && !readSem) ? allLexItems
                               : tab === "semantica" || tab === "hibrida" ? semCites : thoughtCites).get(readOpen)}
-                            title={tab === "pensatas" ? "Pensata no corpus" : "Trecho no corpus"} verify={tab === "semantica" || readSem}
+                            title={tab === "pensatas" ? "Pensata no corpus" : "Trecho no corpus"} showEcAllEpigraphs={tab !== "pensatas"} verify={tab === "semantica" || readSem}
                             revision={rAll.provenance?.corpusFingerprint}
                             onPick={setReadOpen} onClose={() => setReadOpen(null)} />
                         </div>

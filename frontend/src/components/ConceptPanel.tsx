@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formLabel } from "../lib/forms";
 import { api } from "../lib/api";
-import { CorpusText, termRegex } from "../lib/text";
+import { CorpusText, formatEcAllParagraph, termRegex } from "../lib/text";
 import { toneVars, type Tone } from "../lib/tones";
 import type { ExpandConcept, ExpandLayer, ParagraphsResult } from "../lib/types";
 import { BookA, BookOpenText, Globe2, Layers, Library, Waypoints } from "lucide-react";
@@ -127,7 +127,7 @@ export function ReadingPane({ spec, sources, footer, empty }: {
           <ol className="space-y-3">
             {res.results.map((p, i) => (
               <li key={i} className={cx(viewText ? "border-b border-dashed border-line pb-3" : "rounded-xl border border-line px-4 py-3")}>
-                <CorpusText text={p.text} re={re} />
+                <CorpusText text={formatEcAllParagraph({ ...p, indexId: p.sourceId, title: p.title ?? "" })} re={re} />
                 <MetaLine parts={[p.source, p.title, p.page ? `p. ${p.page}` : null]} />
               </li>
             ))}

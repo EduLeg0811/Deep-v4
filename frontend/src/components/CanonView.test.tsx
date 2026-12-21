@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { CitationsProvider } from "../lib/citations";
 import { CanonView } from "./CanonView";
 import type { CanonBase } from "../lib/types";
 
@@ -9,6 +10,21 @@ const item = (id: string, pinned = false) => ({ id, source: "700EXP", indexId: "
 // sem DOM: só o que o primeiro desenho lê (a largura da janela e a largura guardada do painel)
 vi.stubGlobal("window", { innerWidth: 1200 });
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+
+it("exibe a epígrafe da Base Canônica pelo ID nativo da citação da mesma posição", () => {
+  const trecho = { ...item("T1"), indexId: "ec-all", row: 12, title: "Subjetividade Objetiva",
+    text: "A subjetividade objetiva é pesquisável." };
+  const canon: CanonBase = {
+    term: trecho.title, items: [trecho], numbered: true, max: 30,
+    stats: { candidates: 1, rated: 1, belowMin: 0, duplicates: 0, canon: 1, pinned: 0 },
+  };
+  const citation = { ...trecho, recordId: "ec-all:v1680:definologia" };
+  const draw = (row: number) => renderToStaticMarkup(<CitationsProvider items={[{ ...citation, row }]}>
+    <CanonView canon={canon} modules={{}} running={false} />
+  </CitationsProvider>);
+  expect(draw(12)).toContain("<strong>Definologia.</strong> A <em>subjetividade objetiva</em> é pesquisável.");
+  expect(draw(13)).not.toContain("<strong>Definologia.</strong>");
+});
 
 describe("base da relação na aba Canônica", () => {
   it("sem corte de nota, sem aspecto e com o nome da relação", () => {

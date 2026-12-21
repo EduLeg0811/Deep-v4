@@ -88,6 +88,12 @@ def fetch_paragraphs(source: str, wanted: list[int], revision: str | None = None
     return out
 
 
+def _context_paragraph(row: dict[str, Any], paragraph: int, cited: bool, source: str) -> dict[str, Any]:
+    record_id = row.get("recordId")
+    return {"paragraph": paragraph, "title": row.get("title") or "", "text": row.get("text") or "", "cited": cited,
+            **({"recordId": record_id} if source == "ec-all" and record_id else {})}
+
+
 def context(source: str, row: Any, n: int = CONTEXT_MAX, extra: list[int] | None = None,
             revision: str | None = None, record_id: str | None = None,
             confirm_within: float = 0.0) -> dict[str, Any]:
@@ -125,13 +131,13 @@ def context(source: str, row: Any, n: int = CONTEXT_MAX, extra: list[int] | None
                 continue
             p = int(r.get("paragraph") or 0)
             if p > 0:
-                by_p[p] = {"paragraph": p, "title": r.get("title") or "", "text": r.get("text") or "", "cited": p == num}
+                by_p[p] = _context_paragraph(r, p, p == num, source)
                 if p == num:
                     cited_record = str(r.get("recordId") or "") or None
         need_extra = [int(x) for x in (extra or []) if isinstance(x, int) and x > 0 and x not in by_p][:EXTRA_MAX]
         if num in by_p and need_extra:
             for p, r in fetch_paragraphs(source, need_extra, current).items():
-                by_p.setdefault(p, {"paragraph": p, "title": r.get("title") or "", "text": r.get("text") or "", "cited": p == num})
+                by_p.setdefault(p, _context_paragraph(r, p, p == num, source))
     except ms.SERVICE_ERRORS:
         return {"available": False, "reason": SEM_LEITURA}
     try:  # a leitura não diz a revisão: confere de novo depois dela

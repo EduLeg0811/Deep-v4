@@ -185,8 +185,11 @@ def paragraphs(forms: list[str], with_forms: list[str] | None = None, limit: int
                 norm = normalize_for_match(r.get("text") or "")
                 if not all(any(contains_form(norm, f) for f in g) for g in groups):
                     continue
-            results.append({"sourceId": r.get("sourceId"), "source": r.get("sourceLabel"), "title": r.get("title"),
-                            "page": r.get("page"), "text": r.get("text") or ""})
+            source_id = r.get("sourceId")
+            record_id = r.get("id")
+            results.append({"sourceId": source_id, "source": r.get("sourceLabel"), "title": r.get("title"),
+                            "page": r.get("page"), "text": r.get("text") or "",
+                            **({"recordId": record_id} if source_id == "ec-all" and record_id else {})})
         cursor = page.get("nextCursor") or ""
         if not other or not cursor or len(results) >= limit or scanned >= 2000:
             break

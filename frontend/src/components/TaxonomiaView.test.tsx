@@ -93,6 +93,20 @@ describe("TaxonomiaView", () => {
     expect(html).toContain("DAC");
   });
 
+  it("formata o trecho literal do EC-ALL a partir da citação correspondente", () => {
+    const canon = { ...CANON, items: CANON.items.map((c) => c.id === "T1" ? {
+      ...c, indexId: "ec-all", row: 12, text: "Ciência. Eis o trecho original.",
+    } : c) };
+    const sample = { ...SAMPLE, grupos: SAMPLE.grupos.map((g) => ({ ...g, itemNotes: undefined })) };
+    const draw = (row: number) => renderToStaticMarkup(
+      <CitationsProvider items={[{ ...canon.items[0], row, recordId: "ec-all:v1680:argumentologia:p2" }]}>
+        <TaxonomiaView taxonomia={sample} canon={canon} activeSubTab="mecanismos" />
+      </CitationsProvider>,
+    );
+    expect(draw(12)).toContain("<strong>Ciência.</strong> Eis o trecho original.");
+    expect(draw(13)).not.toContain("<strong>Ciência.</strong>");
+  });
+
   it("renderiza sub-aba Aportes Singulares com epígrafe em negrito terminada em ponto e nota", () => {
     const html = renderToStaticMarkup(
       <CitationsProvider items={CITATIONS}>

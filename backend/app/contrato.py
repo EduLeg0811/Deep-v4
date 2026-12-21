@@ -142,6 +142,8 @@ class SemanticItem(TypedDict):
     score: float
     semanticScore: float
     meta: list[Meta]
+    #: ID nativo do parágrafo citado do EC-ALL.
+    recordId: NotRequired[str]
     #: O número do parágrafo na obra (null se o MainServer não o deu).
     row: NotRequired[float | None]
     contextRows: NotRequired[list[float]]

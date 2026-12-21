@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { fold, foldChars, foldWords, plain, stripCitations, termRegex, titleCase } from "./text";
+import { fold, foldChars, foldWords, formatEcAllParagraph, plain, stripCitations, termRegex, titleCase } from "./text";
 
 describe("texto", () => {
+  it("formata apenas a palavra inicial com sua pontuação na Argumentologia do EC-ALL", () => {
+    const format = (text: string, recordId = "ec-all:v1680:argumentologia:pdflista:45", indexId = "ec-all") =>
+      formatEcAllParagraph({ text, recordId, indexId, title: "Título" });
+    expect(format("Culturologia: a cultura.")).toBe("**Culturologia:** a cultura.");
+    expect(format("Ciência. Eis um exemplo.")).toBe("**Ciência.** Eis um exemplo.");
+    expect(format("Culturologia:a cultura.")).toBe("**Culturologia:**a cultura.");
+    expect(format("A. Marcador de lista.")).toBe("A. Marcador de lista.");
+    expect(format("Cultura geral: um exemplo.")).toBe("Cultura geral: um exemplo.");
+    expect(format("Eis a cultura. Ciência.")).toBe("Eis a cultura. Ciência.");
+    expect(format("Culturologia: a cultura.", "ec-all:v1680:exemplologia")).toBe("Culturologia: a cultura.");
+    expect(format("Culturologia: a cultura.", "ecwv:entry:1680:argumentologia", "ecwv")).toBe("Culturologia: a cultura.");
+  });
+
   it("foldChars tira acentos sem mudar o comprimento", () => {
     const s = "Proéxis Cosmoética";
     expect(foldChars(s)).toBe("proexis cosmoetica");

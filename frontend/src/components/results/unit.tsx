@@ -1,7 +1,7 @@
 import { CornerDownRight, Link2 } from "lucide-react";
 import { useState } from "react";
 import type { HybridItem } from "../../lib/hybrid";
-import { CorpusText } from "../../lib/text";
+import { CorpusText, formatEcAllParagraph } from "../../lib/text";
 import type { UnitContext, UnitContextPart } from "../../lib/types";
 
 /** As partes do contexto de um trecho semântico, na ordem em que a tela as mostra, com o rótulo de cada uma. */
@@ -178,17 +178,29 @@ export function ContinuityBadge({ row, contextRows, leadRow, hasLeadText = false
   return null;
 }
 
+export function ResultText({ re, leadClass, ...paragraph }: Pick<HybridItem, "indexId" | "recordId" | "title" | "text" | "row"> & {
+  re?: RegExp | null;
+  leadClass?: string;
+  startsAtParagraph?: boolean;
+}) {
+  return <CorpusText text={formatEcAllParagraph(paragraph)} re={re} leadClass={leadClass} />;
+}
+
 /** O texto do trecho; no bloco (L2), um parágrafo por vez, separados e com o número de cada um. */
 export function UnitText({ it, re }: { it: HybridItem; re?: RegExp | null }) {
-  if (it.unit?.layer !== "L2") return <CorpusText text={it.text} re={re} />;
+  if (it.origin === "lexica") return <ResultText {...it} re={re} />;
+  if (it.unit?.layer !== "L2") return <ResultText {...it} re={re} startsAtParagraph={!it.unit?.spans?.[0]?.start} />;
   const paras = it.text.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
-  const rows = it.unit.spans?.length === paras.length ? it.unit.spans.map((s) => s.row) : null;
+  const spans = it.unit.spans?.length === paras.length ? it.unit.spans : undefined;
+  const rows = spans?.map((s) => s.row);
+  const anchor = rows?.findIndex((row) => row === it.row) ?? -1;
   return (
     <div className="space-y-2">
       {paras.map((p, i) => (
         <div key={i} className={i > 0 ? "border-t border-dashed border-line pt-2" : undefined}>
           {rows && <div className="text-[10.5px] text-muted tabular-nums">§ {rows[i]}</div>}
-          <CorpusText text={p} re={re} />
+          <ResultText {...it} recordId={i === Math.max(anchor, 0) ? it.recordId : undefined}
+            text={p} re={re} startsAtParagraph={!spans?.[i]?.start} />
         </div>
       ))}
     </div>

@@ -1,7 +1,7 @@
 import { BarChart3, BookMarked, BookOpenText, LayoutGrid, ListChecks, Shapes, Workflow, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { citeNum, useCitationsMap } from "../lib/citations";
-import { fold, InlineCorpus } from "../lib/text";
+import { citedEcAllRecordId, citeNum, useCitationsMap } from "../lib/citations";
+import { fold, formatEcAllParagraph, InlineCorpus } from "../lib/text";
 import { Fragment, type ReactNode } from "react";
 import type { CanonBase, CanonItem, ModuleResult, RatedItem, ResearchResult } from "../lib/types";
 import { MODULE_TONES, type Tone } from "../lib/tones";
@@ -110,8 +110,8 @@ function Bars({ rows, total, active, onPick, inBase, cutAfter }: {
 }
 
 /** Um trecho: número (os da base), pills (destino, fixo, fórmula, nota, aspecto, origem, quem citou), texto e obra. */
-function CanonEntry({ x, canon, who, re, status, cards, joinedRows, leadRow }: {
-  x: Omit<CanonItem, "id"> & { id?: string }; canon: CanonBase; who?: string[]; re?: RegExp | null; status?: ReactNode;
+function CanonEntry({ x, canon, recordId, who, re, status, cards, joinedRows, leadRow }: {
+  x: Omit<CanonItem, "id"> & { id?: string }; canon: CanonBase; recordId?: string; who?: string[]; re?: RegExp | null; status?: ReactNode;
   /** Blocos em cuja base temática o trecho entrou, com a nota da triagem («Parafatos 7,5»). */
   cards?: string[];
   joinedRows?: number[];
@@ -159,7 +159,7 @@ function CanonEntry({ x, canon, who, re, status, cards, joinedRows, leadRow }: {
         )}
       </div>
       <div className={cx("font-serif text-[1rem] leading-relaxed text-ink", long && !open && "line-clamp-4")}>
-        <InlineCorpus text={x.text} re={re} />{x.trimmed && " […]"}
+        <InlineCorpus text={formatEcAllParagraph({ ...x, recordId })} re={re} />{x.trimmed && " […]"}
       </div>
       {long && (
         <button className="mt-1 text-[11.5px] text-muted hover:text-[var(--tone)]" onClick={() => setOpen((o) => !o)}>
@@ -441,9 +441,11 @@ export function CanonView({ canon: canonIn, modules, relacao, llm, running, re }
       <ol className="space-y-4">
         {visible.map(({ r, x }, i) => {
           const j = joinedOf(x);
+          const citation = x.id ? citeMap.get(x.id) : undefined;
+          const recordId = citedEcAllRecordId(x, citation);
           return (
             <li key={x.id ?? `r${i}`} className="border-b border-line/50 pb-4 last:border-0 last:pb-0">
-              <CanonEntry x={x} canon={canon} who={x.id ? citedBy.get(x.id) : undefined} re={re} status={fatePill(r)}
+              <CanonEntry x={x} canon={canon} recordId={recordId} who={x.id ? citedBy.get(x.id) : undefined} re={re} status={fatePill(r)}
                 cards={pick?.group === "card" ? undefined : cardsOf(x)} joinedRows={j.rows} leadRow={j.lead} />
             </li>
           );

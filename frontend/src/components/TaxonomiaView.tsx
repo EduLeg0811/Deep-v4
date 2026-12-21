@@ -1,6 +1,6 @@
 import { ArrowRight, FolderTree, Layers, Sparkles } from "lucide-react";
 import { useMemo } from "react";
-import { CiteChip, citeNum, CiteText, splitCites, useCitationsMap } from "../lib/citations";
+import { CiteChip, citedEcAllRecordId, citeNum, CiteText, formatCitationText, splitCites, useCitationsMap } from "../lib/citations";
 import { sourceNickname } from "../lib/apelidos";
 import { InlineCorpus } from "../lib/text";
 import { sourceTone, toneVars, type Tone } from "../lib/tones";
@@ -23,7 +23,10 @@ type PassageData = {
   id: string;
   source: string;
   indexId?: string;
-  title?: string;
+  recordId?: string;
+  row?: Citation["row"];
+  contextRows?: number[];
+  title: string;
   page?: string;
   text: string;
   score?: number;
@@ -47,11 +50,14 @@ function resolvePassage(
   citeMap: Map<string, Citation>,
 ): PassageData | null {
   const c = canonById.get(id);
+  const cit = citeMap.get(id);
   if (c) {
     return {
       id: c.id,
       source: c.source,
       indexId: c.indexId,
+      recordId: citedEcAllRecordId(c, cit),
+      row: c.row,
       title: c.title,
       page: c.page,
       text: c.text,
@@ -59,12 +65,14 @@ function resolvePassage(
       level: c.level ?? undefined,
     };
   }
-  const cit = citeMap.get(id);
   if (cit) {
     return {
       id: cit.id,
       source: cit.source,
       indexId: cit.indexId,
+      recordId: cit.recordId,
+      row: cit.row,
+      contextRows: cit.contextRows,
       title: cit.title,
       page: cit.page,
       text: cit.text,
@@ -180,7 +188,8 @@ function EpigraphItemRow({
           <>
             {" "}
             <span className="text-ink-soft">
-              <InlineCorpus text={passage.text.slice(0, 220) + (passage.text.length > 220 ? "…" : "")} re={re} />
+              <InlineCorpus text={formatCitationText({ ...passage, text: passage.text.slice(0, 220) })
+                + (passage.text.length > 220 ? "…" : "")} re={re} />
             </span>
           </>
         ) : null}{" "}
