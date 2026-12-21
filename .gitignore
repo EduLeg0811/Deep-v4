@@ -10,6 +10,7 @@ __pycache__/
 .run/
 logs/
 reports/
+data/user_defaults.json
 backend/templates/custom/
 # definições do glossário que o corpus não sustentou (lista de revisão, local)
 data/glossary_review.json
