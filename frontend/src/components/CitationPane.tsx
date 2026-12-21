@@ -5,6 +5,7 @@ import { citeNum, formatCitationText, useCitation } from "../lib/citations";
 import { CorpusText, ecAllParagraphStyle, formatEcAllParagraph, InlineCorpus, plain } from "../lib/text";
 import type { Citation, CorpusContext, UnitSpan } from "../lib/types";
 import type { SemCitation } from "./results/semantic";
+import { UnitContextText } from "./results/unit";
 import { useFetch } from "../lib/useFetch";
 import { ToneCard } from "./ui";
 
@@ -140,7 +141,7 @@ function CitedParagraph({ indexId, recordId, title, text, excerpt, re, span }: {
     shownParts.push(prefix + decorate(p, start));
   }
   return (
-    <div className="space-y-1">
+    <div className="space-y-[calc(0.25rem*var(--prose-pgap,1))]">
       {shownParts.map((p, i) => (
         <div key={i} className={marks[i] ? "rounded-md bg-[var(--tone-bg)] px-2 -mx-2" : undefined}>
           <CorpusText text={p} re={re} />
@@ -164,8 +165,7 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
   re?: RegExp | null;
   title?: string;
   showEcAllEpigraphs?: boolean;
-  /** Conferir o texto: o parágrafo da posição precisa conter o trecho (a busca semântica guarda o nº do parágrafo à
-   *  parte do texto); se não contiver, o painel mostra só o trecho, sem um entorno errado. */
+  /** Conferir o texto guardado com o parágrafo ou com o bloco recuperado pela posição. */
   verify?: boolean;
   /** A revisão do corpus da pesquisa (`provenance.corpusFingerprint`): o entorno dos trechos que não trazem a sua. */
   revision?: string | null;
@@ -254,8 +254,9 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
     || (hasCluster && (joinedCurrent.includes(preserved) || preserved.includes(current)))
     || current.includes(preserved)
     || (!!current && preserved.includes(current));
+  const verifiedText = item?.layer === "L2" ? joinedCurrent : current;
   const mismatch = found >= 0 && (saved ? !savedMatches
-    : !!verify && !!head && !current.includes(head));
+    : !!verify && !!head && !verifiedText.includes(head));
   const k = mismatch ? -1 : found;
   const shown = selectContextParagraphs(paras, k, n, c?.contextRows, c?.leadRow);
   const loc = c ? [c.page && `Pág. ${c.page}`, c.number && `Nº ${c.number}`].filter(Boolean).join(" · ") : "";
@@ -300,44 +301,50 @@ export function CitationPane({ id, onPick, onClose, item, attr = "cite", re, tit
 
           {shown.length ? (
             // rolagem própria: a barra do painel (entorno, setas) fica sempre à vista
-            <ol className="-mr-3 space-y-3 overflow-y-auto overscroll-contain pr-3" style={{ maxHeight: "calc(100vh - 18rem)" }}>
-              {shown.map((p) => (
-                  <li key={p.paragraph}>
-                    {p.gapFromPrev && (
-                      <div className="mb-2 flex items-center gap-2 text-[11px] text-muted italic">
-                        <span className="h-px flex-1 bg-line/70" /> itens intermediários não citados <span className="h-px flex-1 bg-line/70" />
-                      </div>
-                    )}
-                    {p.newTitle && (
-                      <div className="mb-2 flex items-center gap-2 text-[11px] text-muted">
-                        <span className="h-px flex-1 bg-line" /> {p.title} <span className="h-px flex-1 bg-line" />
-                      </div>
-                    )}
-                    {p.cited ? (
-                      <div ref={citedRef} className="border-l-2 border-[var(--tone-indigo-bd)] pl-3">
-                        <CitedParagraph {...p} indexId={epigraphSource} recordId={p.recordId ?? c.recordId} excerpt={c.text} re={re} span={item?.span} />
-                      </div>
-                    ) : p.isJoined ? (
-                      <div className="rounded-r-lg border-l-2 border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)]/45 py-1.5 pr-2 pl-3">
-                        <div className="mb-1 flex items-center gap-1.5 text-[10.5px] font-medium text-[var(--tone-amber-fg)]">
-                          <span className="rounded bg-[var(--tone-amber-bg)] px-1.5 py-0.5 ring-1 ring-[var(--tone-amber-bd)]">
-                            {p.isLead ? "Enunciado unido ao trecho" : "Vizinho unido ao trecho"}
-                          </span>
-                          <span className="text-muted">§ {p.paragraph}</span>
+            <div className="-mr-3 overflow-y-auto overscroll-contain pr-3" style={{ maxHeight: "calc(100vh - 18rem)" }}>
+              <ol className="flex flex-col gap-[calc(0.75rem*var(--prose-pgap,1))]">
+                {shown.map((p) => (
+                    <li key={p.paragraph}>
+                      {p.gapFromPrev && (
+                        <div className="mb-2 flex items-center gap-2 text-[11px] text-muted italic">
+                          <span className="h-px flex-1 bg-line/70" /> itens intermediários não citados <span className="h-px flex-1 bg-line/70" />
                         </div>
-                        <CorpusText text={formatEcAllParagraph({ ...p, indexId: epigraphSource })} re={re} />
-                      </div>
-                    ) : (
-                      <div className="cite-ctx pl-3"><CorpusText text={formatEcAllParagraph({ ...p, indexId: epigraphSource })} /></div>
-                    )}
-                  </li>
-              ))}
-            </ol>
+                      )}
+                      {p.newTitle && (
+                        <div className="mb-2 flex items-center gap-2 text-[11px] text-muted">
+                          <span className="h-px flex-1 bg-line" /> {p.title} <span className="h-px flex-1 bg-line" />
+                        </div>
+                      )}
+                      {p.cited ? (
+                        <div ref={citedRef} className="rounded-r-lg border-l-2 border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)]/60 py-1.5 pr-2 pl-3">
+                          <CitedParagraph {...p} indexId={epigraphSource} recordId={p.recordId ?? c.recordId} excerpt={c.text} re={re} span={item?.span} />
+                        </div>
+                      ) : p.isJoined ? (
+                        <div className="rounded-r-lg border-l-2 border-line bg-surface py-1.5 pr-2 pl-3 text-ink">
+                          <div className="mb-1 flex items-center gap-1.5 text-[10.5px] font-medium">
+                            <span>
+                              {p.isLead ? "Enunciado unido ao trecho" : "Vizinho unido ao trecho"}
+                            </span>
+                            <span className="text-muted">§ {p.paragraph}</span>
+                          </div>
+                          <CorpusText text={formatEcAllParagraph({ ...p, indexId: epigraphSource })} re={re} />
+                        </div>
+                      ) : (
+                        <div className="cite-ctx pl-3"><CorpusText text={formatEcAllParagraph({ ...p, indexId: epigraphSource })} /></div>
+                      )}
+                    </li>
+                ))}
+              </ol>
+              <UnitContextText context={item?.unitContext} shownRows={shown.map((p) => p.paragraph)} re={re} />
+            </div>
           ) : (ctx || error) && (
             // sem entorno: o trecho como a pesquisa o guardou
-            <div className="border-l-2 border-[var(--tone-indigo-bd)] pl-3">
-              <CorpusText text={formatCitationText({ ...c, indexId: epigraphSource }, !item?.span?.start) + (c.trimmed ? (c.text.includes(" | ") ? " | […]" : "\n[…]") : "")} re={re} />
-            </div>
+            <>
+              <div className="rounded-r-lg border-l-2 border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)]/60 py-1.5 pr-2 pl-3">
+                <CorpusText text={formatCitationText({ ...c, indexId: epigraphSource }, !item?.span?.start) + (c.trimmed ? (c.text.includes(" | ") ? " | […]" : "\n[…]") : "")} re={re} />
+              </div>
+              <UnitContextText context={item?.unitContext} shownRows={[]} re={re} />
+            </>
           )}
         </>
       )}

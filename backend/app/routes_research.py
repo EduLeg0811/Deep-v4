@@ -19,6 +19,7 @@ from .casing import normalize_term
 from .config import (AI_ROLES, TEC_ENABLED, DEFAULTS, PAPEIS, TABS_PADRAO, MAX_QUERY_LENGTH,
                      MODELS, REPORTS_DIR, effort_ok, role_model)
 from .interpret import MAX_CONCEPTS, MAX_QUESTION_CONCEPTS
+from .lexical_display import lexical_for_display
 from .research_store import MissingResearch, RevisionConflict, generation_lock, lock as _lock
 from .routes_common import JobId
 from .routes_corpus import form_display, selecao, spelled
@@ -357,8 +358,8 @@ def get(job_id: JobId) -> dict[str, Any]:
     if isinstance(data.get("result"), dict):
         # a grafia de exibição das formas coladas, lida da tabela do tesauro a cada abertura: as pesquisas antigas
         # (sem ela, de antes da 1.4.137) e as gravadas antes de uma correção da tabela (1.4.191: as de 3 e 4 partes)
-        res = data["result"]
-        res["formDisplay"] = {**(res.get("formDisplay") or {}), **form_display(res)}
+        res = lexical_for_display(data, data["result"])
+        data = {**data, "result": {**res, "formDisplay": {**(res.get("formDisplay") or {}), **form_display(res)}}}
     return data
 
 

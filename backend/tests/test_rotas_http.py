@@ -125,6 +125,26 @@ def test_comparar_pede_duas_pesquisas_concluidas(client, monkeypatch):
     assert client.get(f"/api/research/{JOB}/comparar/nao-e-id").status_code == 422
 
 
+def test_busca_gravada_separa_ocorrencia_no_corpo_de_match_so_no_titulo(client, monkeypatch):
+    source = {"indexId": "ec-all", "code": "EC-ALL", "label": "Enciclopédia", "total": 3, "shown": 2,
+              "items": [{"title": "Autonomia lúcida", "text": "Controle.", "row": 10},
+                        {"title": "Outra entrada", "text": "Cultivar a autonomia lúcida.", "row": 20}],
+              "more": [{"title": "Autonomia lúcida", "text": "Emancipação consciente.", "row": 30}]}
+    saved = {"status": "done", "settings": {"researchMode": "corpus"}, "result": {
+        "lexical": {"query": '"autonomia lúcida" | "emancipação consciente"', "sources": [source], "totalFound": 3},
+        "stats": [{"code": "EC-ALL", "total": 3, "shown": 2}],
+    }}
+    monkeypatch.setattr(pipeline, "load_saved", lambda _id: saved)
+    result = client.get(f"/api/research/{JOB}").json()["result"]
+    lexical = result["lexical"]
+    assert lexical["totalFound"] == lexical["sources"][0]["total"] == 2
+    assert [item["row"] for item in lexical["sources"][0]["items"]] == [20, 30]
+    assert lexical["sources"][0]["more"] == []
+    assert result["stats"][0]["total"] == 2
+    assert saved["result"]["lexical"]["totalFound"] == source["total"] == 3
+    assert [item["row"] for item in source["items"]] == [10, 20]
+
+
 def _inventario(monkeypatch, *, tec_enabled):
     """A rota do inventário com a pesquisa, o serviço e a gravação simulados; devolve o que cada um recebeu."""
     from app import config, inventario, tec

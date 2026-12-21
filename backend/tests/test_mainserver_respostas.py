@@ -76,7 +76,7 @@ LEITURAS: dict[str, Callable[[_Sessao], Any]] = {
     "GET /api/cons/termo_contexto": lambda _s: ms.term_context("Proéxis").get("definitions"),
     "POST /api/lexical/occurrences": lambda _s: ms.occurrences("Proéxis", "lo-tab", 2)["results"],
     "POST /api/lexical/search": lambda _s: ms.boolean_search("proéxis", "lo-tab", 2)["results"],
-    "GET /api/lexical/paragraphs": lambda _s: ms.verbete_full("Abertismo Consciencial", "ec-all", entry_id="ec-all:v1"),
+    "GET /api/lexical/paragraphs": lambda _s: ms.verbete_full("Subjetividade Objetiva Parapsíquica", "ec-all", entry_id="ec-all:v1680"),
     "POST /api/lexical/continuity": lambda _s: _continuity("tnp", [7])["blocks"],
     "GET /api/lexical/vocab": lambda s: _stats(s).vocab(),
     "POST /api/lexical/counts": lambda s: _stats(s).scoped_counts(["proéxis"], ["lo-tab"])["proéxis"],
@@ -101,10 +101,10 @@ def test_toda_rota_do_contrato_tem_leitura_e_resposta_gravada():
 
 def test_verbete_descarta_resposta_de_outra_identidade(monkeypatch):
     monkeypatch.setattr(ms, "_session", _Sessao())
-    assert ms.verbete_full("Abertismo Consciencial", "ec-all", entry_id="ec-all:v1")
+    assert ms.verbete_full("Subjetividade Objetiva Parapsíquica", "ec-all", entry_id="ec-all:v1680")
     assert ms.verbete_full("Outro título", "ec-all") is None
-    assert ms.verbete_full("Abertismo Consciencial", "ec-all", entry_id="ec-all:v2") is None
-    assert ms.verbete_full("Abertismo Consciencial", "ecwv") is None
+    assert ms.verbete_full("Subjetividade Objetiva Parapsíquica", "ec-all", entry_id="ec-all:v1") is None
+    assert ms.verbete_full("Subjetividade Objetiva Parapsíquica", "ecwv") is None
 
 
 @pytest.mark.parametrize("endpoint", sorted(ENDPOINTS))

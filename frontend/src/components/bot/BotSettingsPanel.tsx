@@ -1,28 +1,19 @@
-import { ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, Pin, RotateCcw, SlidersHorizontal, Tags } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, SlidersHorizontal, Tags } from "lucide-react";
+import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { sourceNickname, useFullSourceNames } from "../../lib/apelidos";
 import { defaultAllSourceIds, exclusiveEncyclopedia, menuSources, NO_SOURCES } from "../../lib/config";
-import { toneVars, type Tone } from "../../lib/tones";
-import type { BotSettings, BotStyle, Options, Settings } from "../../lib/types";
+import type { BotSettings, BotStyle, Options } from "../../lib/types";
 import { cx, InfoTip, Segmented } from "../ui";
 import { DEFAULT_BOT_SETTINGS, DEFAULT_BOT_SOURCE_WEIGHTS } from "../../lib/settings";
 import { BotBenchmarkModal } from "./BotBenchmarkModal";
 import { EFFORT_LABELS } from "./labels";
 import { MODELO_RACIOCINIO } from "../../lib/modelos.gerado";
 import { SourceGroups } from "../SourceGroups";
+import { SettingsDefaults, SettingsGroup, SettingsHeader } from "../SettingsControls";
 
-function Card({ tone, icon, title, children }: { tone: Tone; icon: ReactNode; title: string; children: ReactNode }) {
-  return (
-    <section style={toneVars(tone)} className="rounded-xl border border-line bg-surface/70 px-2.5 py-2.5">
-      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[var(--tone)] uppercase">
-        <span className="grid size-5 shrink-0 place-items-center rounded-md bg-[var(--tone-bg)]">{icon}</span>
-        <span className="truncate">{title}</span>
-      </div>
-      <div className="space-y-2">{children}</div>
-    </section>
-  );
-}
+const GROUPS = ["sources", "response", "recovery", "lab"] as const;
+type GroupId = (typeof GROUPS)[number];
 
 export function BotSettingsPanel({
   options,
@@ -32,26 +23,25 @@ export function BotSettingsPanel({
   hasPinnedDefaults = false,
   onPinDefaults,
   onResetFactoryDefaults,
-  advanced,
 }: {
   options: Options | null;
-  settings: Settings;
-  setSettings: (s: Settings) => void;
   botSettings: BotSettings;
   setBotSettings: (b: BotSettings) => void;
   defaults?: BotSettings;
   hasPinnedDefaults?: boolean;
   onPinDefaults?: (b: BotSettings) => void;
   onResetFactoryDefaults?: () => void;
-  advanced: boolean;
 }) {
   const models = options?.models?.length ? options.models : [botSettings.model];
   const effortsFor = (m: string) => options?.modelEfforts?.[m] ?? options?.efforts ?? ["none", "low", "medium", "high"];
   const [benchOpen, setBenchOpen] = useState(false);
-  const [labOpen, setLabOpen] = useState(false);
+  const [open, setOpen] = useState<GroupId[]>([]);
+  const group = (id: GroupId) => ({
+    open: open.includes(id),
+    onToggle: () => setOpen((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]),
+  });
   const [weightsOpen, setWeightsOpen] = useState(false);
   const [logCount, setLogCount] = useState<number | null>(null);
-  const [pinMsg, setPinMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -103,7 +93,6 @@ export function BotSettingsPanel({
 
   const selectCls =
     "h-7 w-full rounded-lg border border-line bg-paper px-2 text-[11.5px] font-medium text-ink outline-none focus:border-clay/50";
-  void advanced;
 
   const lexLimit = botSettings.lexLimit ?? DEFAULT_BOT_SETTINGS.lexLimit!;
   const semLimit = botSettings.semLimit ?? DEFAULT_BOT_SETTINGS.semLimit!;
@@ -138,54 +127,12 @@ export function BotSettingsPanel({
     "h-7 w-full rounded-lg border border-line bg-paper px-2 text-[11.5px] font-medium tabular-nums text-ink outline-none focus:border-clay/50";
 
   return (
-    <div className="space-y-2.5 px-3 pb-4 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-1 [&_:focus-visible]:outline-clay">
-      <div className="sticky top-0 z-10 -mx-3 flex items-center justify-between gap-2 border-b border-line/70 bg-sidebar/95 px-3 py-1.5 backdrop-blur-xs">
-        <span className="text-[11px] font-semibold tracking-wide text-clay uppercase">
-          Ajustes · BOT Grounded{pinMsg ? ` · ${pinMsg}` : ""}
-        </span>
-        <div className="flex items-center gap-0.5">
-          {onPinDefaults && (
-            <button
-              type="button"
-              onClick={() => {
-                onPinDefaults({ ...botSettings });
-                setPinMsg("fixado");
-                window.setTimeout(() => setPinMsg(null), 1500);
-              }}
-              title="Fixar ajustes atuais do BOT como default (salvo no servidor)"
-              aria-label="Fixar atuais como default"
-              className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
-            >
-              <Pin size={13} className={hasPinnedDefaults ? "text-clay" : undefined} />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={restoreBot}
-            title="Restaurar padrões do BOT Grounded"
-            aria-label="Restaurar padrões do BOT"
-            className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-line/60 hover:text-ink"
-          >
-            <RotateCcw size={13} />
-          </button>
-        </div>
-      </div>
-      {hasPinnedDefaults && onResetFactoryDefaults && (
-        <button
-          type="button"
-          onClick={() => {
-            onResetFactoryDefaults();
-            setPinMsg("fábrica");
-            window.setTimeout(() => setPinMsg(null), 1500);
-          }}
-          className="w-full px-1 text-left text-[11px] text-muted/80 hover:text-ink"
-        >
-          Desafixar default (voltar ao padrão de fábrica)
-        </button>
-      )}
+    <div className="space-y-2 px-3 pb-4 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-1 [&_:focus-visible]:outline-clay">
+      <SettingsHeader title="Ajustes · BOT Grounded" allExpanded={open.length === GROUPS.length} anyExpanded={open.length > 0}
+        expandAll={() => setOpen([...GROUPS])} collapseAll={() => setOpen([])} />
 
       {/* 1. Fontes próprias do BOT (independentes da Busca Corpus e Deep Research) */}
-      <Card tone="fontes" icon={<Library size={11} />} title={`Fontes do BOT · ${visibleSelected}/${visibleSources.length || "–"}`}>
+      <SettingsGroup {...group("sources")} tone="fontes" icon={<Library size={11} />} title={`Fontes do BOT · ${visibleSelected}/${visibleSources.length || "–"}`}>
         <SourceGroups sources={visibleSources} selected={selected} fullNames={fullNames} onChange={setSourceSelection} />
         {visibleSelected === 0 && (
           <p className="rounded-lg bg-[var(--tone-rose-bg)] px-2 py-1 text-[11px] text-[var(--tone-rose-fg)]">
@@ -269,10 +216,10 @@ export function BotSettingsPanel({
             )}
           </div>
         )}
-      </Card>
+      </SettingsGroup>
 
       {/* 2. Resposta e Modelo */}
-      <Card tone="clay" icon={<MessageSquareText size={11} />} title="Resposta e Modelo">
+      <SettingsGroup {...group("response")} tone="clay" icon={<MessageSquareText size={11} />} title="Resposta e Modelo">
         <div className="space-y-1">
           <span className="text-[11.5px] text-ink-soft">
             Estilo padrão
@@ -334,10 +281,10 @@ export function BotSettingsPanel({
             </select>
           </label>
         </div>
-      </Card>
+      </SettingsGroup>
 
       {/* 3. Funil de Recuperação (Mini-Funil v2) */}
-      <Card tone="sky" icon={<SlidersHorizontal size={11} />} title="Funil de Recuperação">
+      <SettingsGroup {...group("recovery")} tone="sky" icon={<SlidersHorizontal size={11} />} title="Funil de Recuperação">
         <div className="grid grid-cols-2 gap-1.5">
           <label className="space-y-1">
             <span className="text-[11px] text-muted">
@@ -433,151 +380,140 @@ export function BotSettingsPanel({
             className="h-7 w-16 rounded-lg border border-line bg-paper px-2 text-right text-[11.5px] font-medium tabular-nums text-ink outline-none focus:border-clay/50"
           />
         </div>
-      </Card>
+      </SettingsGroup>
 
-      {/* 4. Gaveta recolhível: Laboratório (Comparação A/B, Benchmark e Corpus) */}
-      <section style={toneVars("indigo")} className="rounded-xl border border-line bg-surface/70 px-2.5 py-2">
-        <button
-          type="button"
-          onClick={() => setLabOpen((v) => !v)}
-          aria-expanded={labOpen}
-          className={cx("flex w-full items-center gap-1.5 text-left text-[11px] font-semibold tracking-wide text-[var(--tone)] uppercase", labOpen && "mb-2")}
-        >
-          <span className="grid size-5 shrink-0 place-items-center rounded-md bg-[var(--tone-bg)]"><Columns2 size={11} /></span>
-          <span className="truncate">Laboratório · A/B e Benchmark</span>
-          {botSettings.compareEnabled && (
-            <span title="Comparação A/B ativa" className="size-1.5 shrink-0 rounded-full bg-[var(--tone)]" />
-          )}
-          <ChevronDown size={13} className={cx("ml-auto shrink-0 opacity-60 transition-transform", !labOpen && "-rotate-90")} />
-        </button>
-        {labOpen && (
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] leading-tight text-ink-soft">
-                Habilitar comparação A/B
+      <SettingsGroup {...group("lab")} tone="indigo" icon={<Columns2 size={11} />} title="Laboratório · A/B e Benchmark"
+        indicator={botSettings.compareEnabled ? "Comparação A/B ativa" : undefined}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] leading-tight text-ink-soft">
+            Habilitar comparação A/B
+            <span className="ml-0.5 inline-block align-middle">
+              <InfoTip label="Sobre: Comparação A/B">Executa lado a lado o BOT Grounded e a Responses API padrão para comparar qualidade e citações.</InfoTip>
+            </span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={botSettings.compareEnabled}
+            aria-label="Habilitar comparação A/B com BOT Padrão"
+            onClick={() => patchBot({ compareEnabled: !botSettings.compareEnabled })}
+            className={cx("relative block h-6 w-10 shrink-0 rounded-full transition-colors", botSettings.compareEnabled ? "bg-[var(--tone)]" : "bg-line-strong")}
+          >
+            <span className={cx("absolute top-1 left-1 size-4 rounded-full bg-white shadow-sm transition-transform", botSettings.compareEnabled && "translate-x-4")} />
+          </button>
+        </div>
+        {botSettings.compareEnabled && (
+          <div className="space-y-2 border-t border-line/60 pt-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-1.5">
+              <label className="space-y-1">
+                <span className="text-[11px] text-muted">Modelo (Responses)</span>
+                <select
+                  aria-label="Modelo da comparação"
+                  value={models.includes(botSettings.compareModel) ? botSettings.compareModel : models[0]}
+                  onChange={(e) => patchBot({ compareModel: e.target.value })}
+                  className={selectCls}
+                >
+                  {models.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] text-muted">Esforço</span>
+                <select
+                  aria-label="Esforço da comparação"
+                  value={effortsFor(botSettings.compareModel).includes(botSettings.compareEffort) ? botSettings.compareEffort : effortsFor(botSettings.compareModel)[0]}
+                  onChange={(e) => patchBot({ compareEffort: e.target.value })}
+                  className={selectCls}
+                >
+                  {effortsFor(botSettings.compareModel).map((ef) => (
+                    <option key={ef} value={ef}>{EFFORT_LABELS[ef] ?? ef}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="space-y-1">
+              <span className="text-[11px] text-muted">
+                Vector Store
                 <span className="ml-0.5 inline-block align-middle">
-                  <InfoTip label="Sobre: Comparação A/B">Executa lado a lado o BOT Grounded e a Responses API padrão para comparar qualidade e citações.</InfoTip>
+                  <InfoTip label="Sobre: Vector Store">Define se a coluna de comparação usa o file_search na biblioteca CONS_LIBRARY ou responde sem RAG.</InfoTip>
+                </span>
+              </span>
+              <Segmented<"default" | "none">
+                full
+                compact
+                value={botSettings.compareVectorStore}
+                onChange={(v) => patchBot({ compareVectorStore: v })}
+                options={[
+                  { value: "default", label: "CONS_LIBRARY" },
+                  { value: "none", label: "Nenhum" },
+                ]}
+              />
+            </div>
+            {botSettings.compareVectorStore === "default" && (
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <span className="text-[11px] text-muted">
+                  Chunks RAG (1–50)
+                  <span className="ml-0.5 inline-block align-middle">
+                    <InfoTip label="Sobre: Chunks RAG">Máximo de chunks vetoriais retornados por chamada file_search (teto OpenAI: 50).</InfoTip>
+                  </span>
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  step={2}
+                  aria-label="Máximo de chunks RAG do BOT Padrão"
+                  value={botSettings.compareVectorMaxResults ?? DEFAULT_BOT_SETTINGS.compareVectorMaxResults!}
+                  onChange={(e) => patchBot({ compareVectorMaxResults: clampNum(Number(e.target.value), 1, 50, 24) })}
+                  className="h-7 w-16 rounded-lg border border-line bg-paper px-2 text-right text-[11.5px] font-medium tabular-nums text-ink outline-none focus:border-clay/50"
+                />
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <span className="text-[11.5px] text-ink-soft">
+                Gravar log JSONL
+                <span className="ml-0.5 inline-block align-middle">
+                  <InfoTip label="Sobre: Gravar log JSONL">Salva cada comparação A/B em arquivo JSONL para auditoria e análise posterior.</InfoTip>
                 </span>
               </span>
               <button
                 type="button"
                 role="switch"
-                aria-checked={botSettings.compareEnabled}
-                aria-label="Habilitar comparação A/B com BOT Padrão"
-                onClick={() => patchBot({ compareEnabled: !botSettings.compareEnabled })}
-                className={cx("relative block h-6 w-10 shrink-0 rounded-full transition-colors", botSettings.compareEnabled ? "bg-[var(--tone)]" : "bg-line-strong")}
+                aria-checked={botSettings.logEnabled !== false}
+                aria-label="Gravar log JSONL das comparações"
+                onClick={() => patchBot({ logEnabled: botSettings.logEnabled === false })}
+                className={cx("relative block h-5 w-9 shrink-0 rounded-full transition-colors", botSettings.logEnabled !== false ? "bg-[var(--tone)]" : "bg-line-strong")}
               >
-                <span className={cx("absolute top-1 left-1 size-4 rounded-full bg-white shadow-sm transition-transform", botSettings.compareEnabled && "translate-x-4")} />
+                <span className={cx("absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform", botSettings.logEnabled !== false && "translate-x-4")} />
               </button>
-            </div>
-            {botSettings.compareEnabled && (
-              <div className="space-y-2 border-t border-line/60 pt-2">
-                <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-1.5">
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-muted">Modelo (Responses)</span>
-                    <select
-                      aria-label="Modelo da comparação"
-                      value={models.includes(botSettings.compareModel) ? botSettings.compareModel : models[0]}
-                      onChange={(e) => patchBot({ compareModel: e.target.value })}
-                      className={selectCls}
-                    >
-                      {models.map((m) => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-muted">Esforço</span>
-                    <select
-                      aria-label="Esforço da comparação"
-                      value={effortsFor(botSettings.compareModel).includes(botSettings.compareEffort) ? botSettings.compareEffort : effortsFor(botSettings.compareModel)[0]}
-                      onChange={(e) => patchBot({ compareEffort: e.target.value })}
-                      className={selectCls}
-                    >
-                      {effortsFor(botSettings.compareModel).map((ef) => (
-                        <option key={ef} value={ef}>{EFFORT_LABELS[ef] ?? ef}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[11px] text-muted">
-                    Vector Store
-                    <span className="ml-0.5 inline-block align-middle">
-                      <InfoTip label="Sobre: Vector Store">Define se a coluna de comparação usa o file_search na biblioteca CONS_LIBRARY ou responde sem RAG.</InfoTip>
-                    </span>
-                  </span>
-                  <Segmented<"default" | "none">
-                    full
-                    compact
-                    value={botSettings.compareVectorStore}
-                    onChange={(v) => patchBot({ compareVectorStore: v })}
-                    options={[
-                      { value: "default", label: "CONS_LIBRARY" },
-                      { value: "none", label: "Nenhum" },
-                    ]}
-                  />
-                </div>
-                {botSettings.compareVectorStore === "default" && (
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[11px] text-muted">
-                      Chunks RAG (1–50)
-                      <span className="ml-0.5 inline-block align-middle">
-                        <InfoTip label="Sobre: Chunks RAG">Máximo de chunks vetoriais retornados por chamada file_search (teto OpenAI: 50).</InfoTip>
-                      </span>
-                    </span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={50}
-                      step={2}
-                      aria-label="Máximo de chunks RAG do BOT Padrão"
-                      value={botSettings.compareVectorMaxResults ?? DEFAULT_BOT_SETTINGS.compareVectorMaxResults!}
-                      onChange={(e) => patchBot({ compareVectorMaxResults: clampNum(Number(e.target.value), 1, 50, 24) })}
-                      className="h-7 w-16 rounded-lg border border-line bg-paper px-2 text-right text-[11.5px] font-medium tabular-nums text-ink outline-none focus:border-clay/50"
-                    />
-                  </div>
-                )}
-                <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <span className="text-[11.5px] text-ink-soft">
-                    Gravar log JSONL
-                    <span className="ml-0.5 inline-block align-middle">
-                      <InfoTip label="Sobre: Gravar log JSONL">Salva cada comparação A/B em arquivo JSONL para auditoria e análise posterior.</InfoTip>
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={botSettings.logEnabled !== false}
-                    aria-label="Gravar log JSONL das comparações"
-                    onClick={() => patchBot({ logEnabled: botSettings.logEnabled === false })}
-                    className={cx("relative block h-5 w-9 shrink-0 rounded-full transition-colors", botSettings.logEnabled !== false ? "bg-[var(--tone)]" : "bg-line-strong")}
-                  >
-                    <span className={cx("absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform", botSettings.logEnabled !== false && "translate-x-4")} />
-                  </button>
-                </div>
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2">
-              <button
-                type="button"
-                onClick={() => setBenchOpen(true)}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-paper px-2 py-1.5 text-[11px] font-medium text-ink-soft transition-colors hover:border-clay/40 hover:text-clay"
-              >
-                <FlaskConical size={12} /> Benchmark
-              </button>
-              <a
-                href={api.botBenchmarkDownloadUrl()}
-                download="bot_benchmark_log.jsonl"
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-paper px-2 py-1.5 text-[11px] text-muted transition-colors hover:text-ink"
-                title="Baixar log JSONL das comparações"
-              >
-                <Download size={12} /> {logCount != null ? `Log (${logCount})` : "Log"}
-              </a>
             </div>
           </div>
         )}
-      </section>
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2">
+          <button
+            type="button"
+            onClick={() => setBenchOpen(true)}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-paper px-2 py-1.5 text-[11px] font-medium text-ink-soft transition-colors hover:border-clay/40 hover:text-clay"
+          >
+            <FlaskConical size={12} /> Benchmark
+          </button>
+          <a
+            href={api.botBenchmarkDownloadUrl()}
+            download="bot_benchmark_log.jsonl"
+            className="inline-flex items-center gap-1 rounded-lg border border-line bg-paper px-2 py-1.5 text-[11px] text-muted transition-colors hover:text-ink"
+            title="Baixar log JSONL das comparações"
+          >
+            <Download size={12} /> {logCount != null ? `Log (${logCount})` : "Log"}
+          </a>
+        </div>
+      </SettingsGroup>
+
+      <div className="space-y-1 border-t border-line/60 pt-2">
+        <SettingsDefaults pinned={hasPinnedDefaults}
+          onPin={onPinDefaults && (() => onPinDefaults({ ...botSettings }))}
+          onRestore={restoreBot} onReset={onResetFactoryDefaults} />
+      </div>
 
       {benchOpen && (
         <BotBenchmarkModal

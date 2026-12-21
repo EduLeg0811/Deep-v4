@@ -40,49 +40,51 @@ const STEM_MIN = 5; // radical mais curto que isto pegaria palavras demais (ego 
 
 /** Regex (sobre texto "dobrado") para os termos positivos da consulta. Com `variants` (as formas que a busca somou,
  *  ex.: as do Thesaurus), as variações também casam, no grupo `v`: as formas dadas e, num termo de uma palavra, as
- *  palavras com o mesmo radical (assédio → assédios, miniassédios, desassédio, assedialidade). O termo idêntico
- *  (sem acento nem caixa) fica no grupo `m` e tem precedência. */
-export function termRegex(query: string, variants: string[] = []): RegExp | null {
+ *  palavras com o mesmo radical. Formas fornecidas pela busca podem desativar essa inferência. O termo idêntico
+ *  fica no grupo `m` e tem precedência, os sinônimos ficam no grupo `s`. */
+export function termRegex(query: string, variants: string[] = [], synonyms: string[] = [], inferFamily = true): RegExp | null {
   const main = termPattern(query);
-  if (!main) return null;
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const vparts = [...new Set(variants.map((f) => foldChars(f.trim())).filter(Boolean))].map(esc);
+  const forms = (list: string[]) => [...new Set(list.map((f) => foldChars(f.trim())).filter(Boolean))]
+    .sort((a, b) => b.length - a.length)
+    .map((form) => esc(form).replace(/\s+/g, "\\s+"));
+  const vparts = forms(variants);
+  const sparts = forms(synonyms);
   const word = foldChars(query.trim());
-  if (/^[\p{L}]+$/u.test(word)) {
+  if (inferFamily && /^[\p{L}]+$/u.test(word)) {
     const stem = word.replace(/[aeiou]+s?$/, "");
     if (stem.length >= STEM_MIN) vparts.push(`[\\p{L}]*${esc(stem)}[\\p{L}]*`);
   }
   const edge = (s: string) => `(?<![\\p{L}\\p{N}])(?:${s})(?![\\p{L}\\p{N}])`;
-  if (!vparts.length) return new RegExp(edge(`(?<m>${main})`), "gu");
-  // o termo idêntico primeiro: «assedio» casa como termo; «assedios» falha a borda e cai nas variações
-  return new RegExp(edge(`(?<m>${main})|(?<v>${vparts.join("|")})`), "gu");
+  const groups = [main && `(?<m>${main})`, sparts.length && `(?<s>${sparts.join("|")})`,
+    vparts.length && `(?<v>${vparts.join("|")})`].filter(Boolean);
+  return groups.length ? new RegExp(edge(groups.join("|")), "gu") : null;
 }
 
 /** As alternativas (sem bordas) para os termos positivos da consulta. */
 function termPattern(query: string): string | null {
-  const phrases = [...query.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-  const rest = query.replace(/"[^"]+"/g, " ").replace(/[()]/g, " ");
-  const words: string[] = [];
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const phrase = (text: string) => esc(foldChars(text)).replace(/\s+/g, "\\s+");
+  const pattern = (word: string) => foldChars(word).split("*").map(esc).join("[\\p{L}\\p{N}]*");
+  const bare = query.trim();
+  if (!bare) return null;
+  if (!/["()&|!]|\b(?:AND|OR|NOT|NÃO|NAO)\b/.test(bare)) {
+    return /\s/.test(bare) ? phrase(bare.replace(/\*/g, "")) : pattern(bare);
+  }
+  const parts: string[] = [];
   let skip = false;
-  for (const tok of rest.split(/\s+/).filter(Boolean)) {
+  for (const tok of bare.match(/"[^"]+"|[&|!()]|[^\s"&|!()]+/g) ?? []) {
     const low = foldChars(tok);
-    if (low === "not" || low === "nao" || tok.startsWith("-")) {
-      skip = low === "not" || low === "nao";
+    if (low === "not" || low === "nao" || tok === "!") {
+      skip = true;
       continue;
     }
+    if (["&", "|", "(", ")", "and", "or", "e", "ou"].includes(low)) continue;
     if (skip) {
       skip = false;
       continue;
     }
-    if (["and", "or", "e", "ou"].includes(low)) continue;
-    words.push(low);
-  }
-  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const parts: string[] = phrases.map((p) => esc(foldChars(p)));
-  if (words.length > 1 && !phrases.length && !/\b(AND|OR|NOT)\b/.test(query)) {
-    parts.push(esc(words.map((w) => w.replace(/\*/g, "")).join(" ")));
-  } else {
-    for (const w of words) parts.push(esc(w.replace(/\*/g, "")).replace(//g,"[\\p{L}\\p{N}]*"));
+    if (!tok.startsWith("-")) parts.push(tok.startsWith('"') ? phrase(tok.slice(1, -1)) : pattern(tok));
   }
   return parts.length ? parts.join("|") : null;
 }
@@ -97,8 +99,9 @@ function highlight(text: string, re: RegExp | null, key: string): ReactNode {
     const start = m.index ?? 0;
     const end = start + m[0].length;
     if (start > last) out.push(text.slice(last, start));
+    const style = m.groups?.s !== undefined ? "term term-syn" : m.groups?.v !== undefined ? "term term-var" : "term";
     out.push(
-      <mark key={`${key}-${start}`} className={m.groups?.v !== undefined ? "term term-var" : "term"}>
+      <mark key={`${key}-${start}`} className={style}>
         {text.slice(start, end)}
       </mark>,
     );
@@ -193,11 +196,6 @@ type CorpusParagraph = {
   row?: number | string | null; startsAtParagraph?: boolean;
 };
 
-function originalTitleMatch(text: string, title: string) {
-  const literal = foldChars(title.trim()).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
-  return literal ? new RegExp("(?<![\\p{L}\\p{N}])" + literal + "(?![\\p{L}\\p{N}])", "u").exec(foldChars(text)) : null;
-}
-
 export function ecAllParagraphStyle({ indexId, recordId, title, text, row, startsAtParagraph = true }: CorpusParagraph) {
   // Nas seções com epígrafe em metadados, o primeiro parágrafo tem o ID sem o sufixo :pN.
   const id = indexId === "ec-all" ? recordId ?? "" : "";
@@ -207,7 +205,7 @@ export function ecAllParagraphStyle({ indexId, recordId, title, text, row, start
     && /^ec-all:v\d+:argumentologia(?=:|$)/.test(id);
   // Marcadores de lista como «A.» são letras isoladas, não epígrafes.
   const heading = argument ? /^(?:\p{L}\p{M}*){2,}(?:-(?:\p{L}\p{M}*)+)*(?::(?!:)|\.(?=\s|$))/u.exec(head) : null;
-  const match = heading ?? (kind === "definologia" ? originalTitleMatch(text, title) : null);
+  const match = heading ?? (kind === "definologia" ? termRegex("", [title], [], false)?.exec(foldChars(text)) : null);
   const startInText = heading ? text.length - head.length : match?.index ?? 0;
   const marker = heading ? "**" : "*";
   return {

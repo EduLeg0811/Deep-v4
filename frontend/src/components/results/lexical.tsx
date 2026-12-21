@@ -7,9 +7,10 @@ import { cx, MetaLine, Pill, ToneCard } from "../ui";
 import { useViewMode } from "../../lib/viewMode";
 import { useReveal } from "../ShowMore";
 import { ResultsLayout } from "../ViewMode";
-import { metaParts, Skeleton } from "./shared";
+import { commonMeta, groupListHits, listIntroKey, listRow, metaParts, readResult, resultAction, resultCard, resultSpacing, Skeleton } from "./shared";
 import { PanoramaMatrix, type PanoColumn } from "./PanoramaMatrix";
-import { ContinuityBadge, ResultText, UnitContextLines } from "./unit";
+import type { SemCitation } from "./semantic";
+import { lexicalContext, ListResultFooter, ResultBadges, ResultText } from "./unit";
 
 export function Panorama({ sources, zero = [], onPick, title = "Panorama por obra", unit = "parágrafos", footer, icon }: {
   /** `field`: parágrafos das outras formas do campo semântico na obra (somadas as formas), em barra esmaecida. */
@@ -135,6 +136,15 @@ export function Panorama({ sources, zero = [], onPick, title = "Panorama por obr
 /** A chave de um parágrafo da Busca léxica no painel lateral (obra e trecho). */
 export const lexKey = (src: LexicalSource, it: LexicalItem) => `${src.indexId}|${it.id}`;
 
+export function lexCitation(src: LexicalSource, it: LexicalItem): SemCitation {
+  const meta = (key: string) => it.meta.find((m) => m.key === key)?.value;
+  return {
+    id: lexKey(src, it), source: src.label, indexId: src.indexId, row: it.row, title: (it.title ?? "").replace(/\*+/g, ""),
+    page: meta("pagina") ?? meta("page"), number: meta("number"), text: it.text, trimmed: it.trimmed,
+    recordId: it.recordId, contextRows: it.contextRows, leadRow: it.leadRow, unitContext: lexicalContext(it),
+  };
+}
+
 export function SourceBlock({ src, index, re, open, onToggle, anchor, active, onRead, extraItems, onLoadMore, loadingMore, exhaustedMore }: {
   src: LexicalSource; index: number; re: RegExp | null; open: boolean; onToggle: () => void;
   /** id do elemento (padrão: `src-<obra>`); os blocos da relação usam outro para não colidir. */
@@ -160,17 +170,16 @@ export function SourceBlock({ src, index, re, open, onToggle, anchor, active, on
     exhausted: exhaustedMore,
     step: Math.max(src.items.length, 10),
   } : undefined);
-  const headings = visible.map((it) => {
+  const parts = new Map<string, { title: string; items: LexicalItem[] }>();
+  for (const it of visible) {
     const arg = it.meta.find((m) => m.key === "argumento")?.value;
-    return isLO ? "" : arg ? `${it.title} (${arg})` : it.title;
-  });
-  // o título só aparece quando muda (nos cards, em todos)
-  const shows: boolean[] = [];
-  let last = "";
-  for (const h of headings) {
-    shows.push(!!h && (cards || h !== last));
-    if (h) last = h;
+    const title = isLO ? "" : (arg ? `${it.title} (${arg})` : it.title ?? "").replace(/\*+/g, "").trim();
+    const key = it.entryId ? `entry:${it.entryId}` : `title:${title}`;
+    const part = parts.get(key);
+    if (part) part.items.push(it);
+    else parts.set(key, { title, items: [it] });
   }
+  const metadata = (it: LexicalItem) => [src.label, ...(isLO ? [it.title] : []), ...metaParts(it.meta, ["argumento"])];
   return (
     <section id={anchor ?? `src-${src.indexId}`} style={toneVars(tone)}
       className={cx("scroll-mt-20", !text && "overflow-hidden rounded-2xl border border-line bg-surface")}>
@@ -192,83 +201,46 @@ export function SourceBlock({ src, index, re, open, onToggle, anchor, active, on
             transition={{ duration: 0.25 }}
             className="overflow-hidden"
           >
-            <div className={cx("lex-compact",
-              text ? "pt-1 pb-2" : "border-t border-line px-5 pt-1 pb-4",
-              cards && "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 !pt-4")}>
-              {visible.map((it, idx) => {
-                const heading = headings[idx];
-                const showHeading = shows[idx];
-                const key = lexKey(src, it);
-                const on = active === key;
-                return (
-                  <article key={it.id} data-item={onRead ? key : undefined}
-                    onClick={onRead ? (e) => {
-                      // selecionar texto (copiar um trecho) ou seguir um link não abre o painel
-                      if (window.getSelection()?.toString().trim() || (e.target as HTMLElement).closest("a, button")) return;
-                      onRead(on ? null : key);
-                    } : undefined}
-                    title={onRead ? "Abrir o parágrafo com os vizinhos no painel" : undefined}
-                    className={cx(cards && "min-w-0 rounded-xl border border-[var(--tone-bd)] bg-paper/60 p-4",
-                      onRead && "lg:cursor-pointer lg:rounded-lg lg:transition-colors lg:hover:bg-[var(--tone-bg)]/50",
-                      onRead && !cards && "lg:-mx-2 lg:px-2",
-                      on && "lg:bg-[var(--tone-bg)]/70")}
-                    style={cards ? undefined : { paddingTop: "calc(0.6rem * max(var(--prose-pgap, 1), 0.5))" }}>
-                    {showHeading && (
-                      // novo capítulo/verbete: respiro (com mínimo) e um fio tracejado separando do bloco anterior
-                      <h4
-                        className={cx(
-                          "mb-1 text-[13px] font-semibold tracking-wide text-[var(--tone)]",
-                          idx > 0 && !cards && "border-t border-dashed border-line",
-                        )}
-                        style={idx > 0 && !cards ? {
-                          marginTop: "calc(0.9rem * max(var(--prose-pgap, 1), 0.7))",
-                          paddingTop: "calc(0.9rem * max(var(--prose-pgap, 1), 0.7))",
-                        } : undefined}
-                      >
-                        {heading.replace(/\*+/g, "")}
-                      </h4>
-                    )}
+            <div className={cx("lex-compact", text ? "pt-1 pb-2" : "border-t border-line px-5 pt-1 pb-4",
+              cards && "pt-4")}>
+              {[...parts].map(([partId, part], index) => (
+                <div key={partId}>
+                  {index > 0 && (
+                    <hr className="border-0 border-t border-dashed border-line"
+                      style={{ marginBlock: "calc(1.1rem * max(var(--prose-pgap, 1), 0.7))" }} />
+                  )}
+                  <section className={cards ? resultCard : undefined}>
+                    {part.title && <h4 className="mb-1 text-[13px] font-semibold tracking-wide text-[var(--tone)]">{part.title}</h4>}
                     <div className={cx(mode === "lines" && "border-l-2 border-[var(--tone-bd)] pl-4")}>
-                      {(() => {
-                        const hasLead = Boolean(it.leadText?.trim() && it.leadRow !== it.row);
-                        const hasQ = Boolean(it.question?.trim());
+                      {groupListHits(part.items, (it) => it).map((group) => {
+                        const [first] = group;
+                        const grouped = group.length > 1;
                         return (
-                          <>
-                            {(hasLead || hasQ) && (
-                              <UnitContextLines
-                                context={{
-                                  ...(hasLead ? { intro: { row: it.leadRow, text: it.leadText! } } : {}),
-                                  ...(hasQ ? { question: { text: it.question! } } : {}),
-                                }}
-                                re={re}
-                              />
-                            )}
-                            <ContinuityBadge
-                              row={it.row}
-                              contextRows={it.contextRows}
-                              leadRow={it.leadRow}
-                              hasLeadText={hasLead}
-                              continuity={it.continuity}
-                              dependency={it.dependency}
-                              className="mb-1"
-                            />
-                          </>
+                          <div key={listIntroKey(first) ?? first.id} style={resultSpacing}>
+                            {group.map((it) => {
+                              const key = lexKey(src, it);
+                              return (
+                                <article key={key} {...readResult(key, active, onRead)}
+                                  className={cx(grouped && listRow, onRead && resultAction,
+                                    active === key && "bg-[var(--tone-bg)]/70")}>
+                                  <ResultText {...it} indexId={src.indexId} re={re} leadClass={isLO ? "text-[var(--tone)]" : undefined} />
+                                  {!grouped && <ResultBadges item={it} context={lexicalContext(it)} />}
+                                  {!grouped && <MetaLine parts={[...metadata(it),
+                                    it.trimmed ? "recortado em torno do termo" : null,
+                                    it.score > 0 && it.score.toFixed(2) !== "0.00" ? `relevância ${it.score.toFixed(2)}` : null,
+                                  ]} />}
+                                </article>
+                              );
+                            })}
+                            {grouped && <ListResultFooter parts={commonMeta(group.map(metadata))}
+                              items={group.map((it) => ({ item: it, context: lexicalContext(it) }))} />}
+                          </div>
                         );
-                      })()}
-                      <ResultText {...it} indexId={src.indexId} re={re} leadClass={isLO ? "text-[var(--tone)]" : undefined} />
-                      <MetaLine
-                        parts={[
-                          src.label,
-                          isLO ? it.title : null,
-                          ...metaParts(it.meta, ["argumento"]),
-                          it.trimmed ? "recortado em torno do termo" : null,
-                          it.score > 0 && it.score.toFixed(2) !== "0.00" ? `relevância ${it.score.toFixed(2)}` : null,
-                        ]}
-                      />
+                      })}
                     </div>
-                  </article>
-                );
-              })}
+                  </section>
+                </div>
+              ))}
             </div>
             <div className={text ? "" : "px-5 pb-4"}>{footer}</div>
           </motion.div>

@@ -464,8 +464,6 @@ export default function App() {
                     {options?.features?.bot && (botView || (!current && homeMode === "bot")) ? (
                       <BotSettingsPanel
                         options={options}
-                        settings={settings}
-                        setSettings={setSettings}
                         botSettings={botSettings}
                         setBotSettings={setBotSettings}
                         defaults={effectiveBotDefaults}
@@ -475,7 +473,6 @@ export default function App() {
                           clearPinnedDefaults("bot");
                           setBotSettings({ ...DEFAULT_BOT_SETTINGS });
                         }}
-                        advanced={advancedMode}
                       />
                     ) : (
                       <SettingsPanel key={researchMode} options={options} settings={settings} setSettings={setSettings}

@@ -160,12 +160,27 @@ describe("Definição do glossário na Busca Corpus", () => {
         re={null}
         open
         onToggle={() => undefined}
+        onRead={() => undefined}
       />,
     );
     expect(blockHtml).toContain("Enunciado");
-    expect(blockHtml).toContain("Eis os principais aspectos da proéxis:");
-    expect(blockHtml).toContain("segue no § 13");
+    expect(blockHtml).not.toContain("Eis os principais aspectos da proéxis:");
+    expect(blockHtml).toContain("Continuidade");
+    expect(blockHtml).not.toMatch(/§ (12|13|20)/);
     expect(blockHtml).not.toContain("relevância 0.00");
     expect(blockHtml).toContain("relevância 4.50");
+
+    const src = research.result!.lexical!.sources[0];
+    const [first, other] = src.items;
+    const groupedHtml = renderToStaticMarkup(<SourceBlock src={{ ...src, total: 3, shown: 3, items: [
+      { ...first, id: "proj#14", row: 14, text: "3. Terceiro item localizado.", meta: [{ key: "number", label: "Nº", value: "404" }] },
+      { ...other, title: "Capítulo 2" },
+      { ...first, meta: [{ key: "number", label: "Nº", value: "404" }] },
+    ] }} index={0} re={null} open onToggle={() => undefined} onRead={() => undefined} />);
+    expect(groupedHtml.match(/>Enunciado</g)).toHaveLength(1);
+    expect(groupedHtml.match(/Nº 404/g)).toHaveLength(1);
+    expect(groupedHtml.match(/>Capítulo 1</g)).toHaveLength(1);
+    expect(groupedHtml.match(/<hr\b/g)).toHaveLength(1);
+    expect(groupedHtml).toMatch(/data-item="proj\|proj#12".*data-item="proj\|proj#14".*>Enunciado<.*<hr\b.*>Capítulo 2<.*data-item="proj\|proj#20"/s);
   });
 });

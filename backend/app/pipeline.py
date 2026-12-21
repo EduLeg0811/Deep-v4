@@ -21,6 +21,7 @@ from . import cards as cards_mod, durations, schema
 from . import mainserver as ms
 from .citations import CitationBank, ids_in
 from .config import MAX_CONCURRENT_JOBS, REPORTS_DIR, research_settings
+from .lexical_display import lexical_for_display
 from .puladas import puladas
 from .research import EARLY_GRAPHS, ResearchRun
 from .run_common import REPORT_TYPICAL_MS
@@ -640,6 +641,8 @@ def _summary(data: dict[str, Any]) -> dict[str, Any] | None:
     if not schema.atual(data) and not legacy:
         return None
     res = data.get("result") or {}
+    if not legacy:
+        res = lexical_for_display(data, res)
     mode = "corpus" if (data.get("settings") or {}).get("researchMode") == "corpus" else "deep"
     return {
         "id": data["id"],

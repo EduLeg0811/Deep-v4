@@ -109,8 +109,8 @@
   "GET /api/lexical/paragraphs": {
    "pedido": {
     "sourceIds": "ec-all",
-    "entryId": "ec-all:v1",
-    "limit": 10
+    "entryId": "ec-all:v1680",
+    "limit": 2000
    },
    "campos": [
     "nextAfterId",
@@ -173,8 +173,8 @@
     "groups[].matches[].score",
     "groups[].matches[].semantic_score",
     "groups[].matches[].layer",
-    "groups[].matches[].citations[].recordKey",
     "groups[].matches[].citations",
+    "groups[].matches[].citations[].recordKey",
     "groups[].matches[].context"
    ],
    "semantico": true

@@ -5,8 +5,8 @@ import { sourceTone, toneVars } from "../../lib/tones";
 import { useViewMode } from "../../lib/viewMode";
 import { useReveal } from "../ShowMore";
 import { cx, MetaLine, Pill } from "../ui";
-import { metaParts } from "./shared";
-import { ContinuityBadge, UnitBadge, UnitContextLines, UnitText } from "./unit";
+import { commonMeta, groupListHits, listIntroKey, listRow, metaParts, readResult, resultAction, resultCard, resultSpacing } from "./shared";
+import { lexicalContext, ListResultFooter, ResultBadges, UnitText } from "./unit";
 
 /** Quantos trechos cada obra mostra antes do «Mostrar mais». */
 const FIRST = 10;
@@ -67,6 +67,7 @@ export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, act
   const mode = useViewMode();
   const text = mode === "text", cards = mode === "cards";
   const { visible, footer } = useReveal(items.slice(0, FIRST), items.slice(FIRST));
+  const groups = groupListHits(visible, ({ it }) => it);
   const both = items.filter(({ it }) => it.lexPos != null && it.semPos != null).length;
   const sem = items.filter(({ it }) => it.origin === "semantica").length;
   const lexOnly = items.length - sem - both;
@@ -99,60 +100,45 @@ export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, act
             <div className={cx("lex-compact",
               text ? "pt-1 pb-2" : "border-t border-line px-5 pt-1 pb-4",
               cards && "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 !pt-4")}>
-              {visible.map(({ it, rank }) => {
-                const on = active === it.key;
-                const where = semantic ? "" : [it.lexPos != null ? `${it.lexPos}.º na léxica` : "", it.semPos != null ? `${it.semPos}.º na semântica` : ""]
-                  .filter(Boolean).join(" · ");
+              {groups.map((group) => {
+                const [first] = group;
+                const grouped = group.length > 1;
+                const Card = grouped ? "div" : "article";
+                const Row = grouped ? "article" : "div";
+                const metadata = (it: HybridItem) => [label, it.title, ...metaParts(it.meta)];
                 return (
-                  <article key={it.key} data-item={onRead ? it.key : undefined}
-                    onClick={onRead ? (e) => {
-                      // selecionar texto (copiar um trecho) ou seguir um link não abre o painel
-                      if (window.getSelection()?.toString().trim() || (e.target as HTMLElement).closest("a, button")) return;
-                      onRead(on ? null : it.key);
-                    } : undefined}
-                    title={onRead ? "Abrir o trecho com os vizinhos no painel" : undefined}
-                    className={cx(cards && "min-w-0 rounded-xl border border-[var(--tone-bd)] bg-paper/60 p-4",
-                      onRead && "lg:cursor-pointer lg:rounded-lg lg:transition-colors lg:hover:bg-[var(--tone-bg)]/50",
-                      onRead && !cards && "lg:-mx-2 lg:px-2",
-                      on && "lg:bg-[var(--tone-bg)]/70")}
-                    style={cards ? undefined : { paddingTop: "calc(0.6rem * max(var(--prose-pgap, 1), 0.5))" }}>
+                  <Card key={listIntroKey(first.it) ?? first.it.key}
+                    {...(!grouped && readResult(first.it.key, active, onRead))}
+                    className={cx(cards && resultCard, !grouped && onRead && resultAction,
+                    !grouped && onRead && !cards && "lg:-mx-2 lg:px-2",
+                    !grouped && active === first.it.key && "bg-[var(--tone-bg)]/70")}
+                    style={cards ? undefined : resultSpacing}>
                     <div className={cx(mode === "lines" && "border-l-2 border-[var(--tone-bd)] pl-4")}>
-                      {(() => {
-                        const baseCtx = it.unit?.context ?? {};
-                        const addIntro = !baseCtx.intro?.text?.trim() && it.leadText?.trim() && it.leadRow !== it.row;
-                        const addQ = !baseCtx.question?.text?.trim() && it.question?.trim();
-                        const ctx = addIntro || addQ
-                          ? {
-                            ...baseCtx,
-                            ...(addIntro ? { intro: { row: it.leadRow, text: it.leadText! } } : {}),
-                            ...(addQ ? { question: { text: it.question! } } : {}),
-                          }
-                          : it.unit?.context;
+                      {group.map(({ it, rank }) => {
+                        const where = semantic ? "" : [it.lexPos != null ? `${it.lexPos}.º na léxica` : "",
+                          it.semPos != null ? `${it.semPos}.º na semântica` : ""].filter(Boolean).join(" · ");
                         return (
-                          <>
-                            <div className="mb-1 flex flex-wrap items-center gap-2">
-                              <span className="font-serif text-[13px] font-semibold text-[var(--tone)]"
-                                title={semantic ? "A posição do trecho na busca semântica" : "A posição do trecho na base híbrida inteira"}>{rank}.º</span>
-                              {!semantic && <Origin it={it} />}
-                              <UnitBadge unit={it.unit} />
-                              <ContinuityBadge
-                                row={it.row}
-                                contextRows={it.contextRows}
-                                leadRow={it.leadRow}
-                                hasLeadText={Boolean(ctx?.intro?.text?.trim())}
-                                continuity={it.continuity}
-                                dependency={it.dependency}
-                              />
-                            </div>
-                            <UnitContextLines context={ctx} re={it.origin === "lexica" ? lexRe : re} />
-                          </>
+                          <Row key={it.key} {...(grouped && readResult(it.key, active, onRead))}
+                            className={cx(grouped && listRow, grouped && onRead && resultAction,
+                              grouped && active === it.key && "bg-[var(--tone-bg)]/70")}>
+                            {!grouped && (
+                              <div className="mb-1 flex flex-wrap items-center gap-2">
+                                <span className="font-serif text-[13px] font-semibold text-[var(--tone)]"
+                                  title={semantic ? "A posição do trecho na busca semântica" : "A posição do trecho na base híbrida inteira"}>{rank}.º</span>
+                                {!semantic && <Origin it={it} />}
+                              </div>
+                            )}
+                            <UnitText it={it} re={it.origin === "lexica" ? lexRe : re} />
+                            {!grouped && <ResultBadges item={it} context={{ ...lexicalContext(it), ...it.unit?.context }} />}
+                            {!grouped && <MetaLine parts={[...metadata(it), where,
+                              it.similarity != null ? `similaridade ${it.similarity.toFixed(3)}` : null]} />}
+                          </Row>
                         );
-                      })()}
-                      <UnitText it={it} re={it.origin === "lexica" ? lexRe : re} />
-                      <MetaLine parts={[label, it.title, ...metaParts(it.meta), where,
-                        ...(it.similarity != null ? [`similaridade ${it.similarity.toFixed(3)}`] : [])]} />
+                      })}
+                      {grouped && <ListResultFooter parts={commonMeta(group.map(({ it }) => metadata(it)))}
+                        items={group.map(({ it }) => ({ item: it, context: { ...lexicalContext(it), ...it.unit?.context } }))} />}
                     </div>
-                  </article>
+                  </Card>
                 );
               })}
             </div>

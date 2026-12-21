@@ -1,11 +1,9 @@
-import { CornerDownRight, Link2 } from "lucide-react";
-import { useState } from "react";
 import type { HybridItem } from "../../lib/hybrid";
 import { CorpusText, formatEcAllParagraph } from "../../lib/text";
-import type { UnitContext, UnitContextPart } from "../../lib/types";
+import type { UnitContext } from "../../lib/types";
+import { MetaLine } from "../ui";
 
-/** As partes do contexto de um trecho semântico, na ordem em que a tela as mostra, com o rótulo de cada uma. */
-export const CONTEXT_PARTS: [keyof UnitContext, string][] = [
+const CONTEXT_PARTS: [keyof UnitContext, string][] = [
   ["definition", "Definologia"],
   ["intro", "Enunciado"],
   ["group", "Grupo"],
@@ -13,169 +11,116 @@ export const CONTEXT_PARTS: [keyof UnitContext, string][] = [
   ["answer", "Resposta"],
 ];
 
-/** Até quantos caracteres uma parte do contexto aparece aberta; acima disso, recolhida com «ver mais». */
-export const CONTEXT_OPEN_MAX = 200;
+const BADGE = "inline-block rounded-full border border-line px-1.5 py-px text-[10.5px] leading-4 text-muted";
 
-/** O começo do texto, até `max` caracteres (contados por code point), cortado no último espaço e com reticências. */
-export function clip(text: string, max: number): string {
-  const chars = Array.from(text);
-  if (chars.length <= max) return text;
-  const head = chars.slice(0, max).join("");
-  const cut = head.lastIndexOf(" ");
-  return `${(cut > max / 2 ? head.slice(0, cut) : head).trimEnd()}…`;
+export function lexicalContext({ leadRow, leadText, question, row }: Pick<HybridItem, "leadRow" | "leadText" | "question" | "row">): UnitContext {
+  return {
+    ...(leadText?.trim() && leadRow !== row ? { intro: { row: leadRow, text: leadText } } : {}),
+    ...(question?.trim() ? { question: { text: question } } : {}),
+  };
 }
 
-function ContextPart({ label, part, re }: { label: string; part: UnitContextPart; re?: RegExp | null }) {
-  const [open, setOpen] = useState(false);
-  const long = Array.from(part.text.replace(/\*+/g, "")).length > CONTEXT_OPEN_MAX;
-  return (
-    <div className="unit-ctx border-l-2 border-line pl-2.5 text-muted">
-      <span className="block text-[10.5px] font-semibold tracking-wide uppercase"
-        title={part.row != null ? `§ ${part.row}` : undefined}>{label}</span>
-      <CorpusText text={long && !open ? clip(part.text, CONTEXT_OPEN_MAX) : part.text} re={re} />
-      {long && (
-        <button type="button" className="text-[11px] text-muted underline decoration-dotted hover:text-clay"
-          onClick={() => setOpen((o) => !o)}>{open ? "ver menos" : "ver mais"}</button>
-      )}
-    </div>
-  );
-}
-
-/** O que situa o trecho (a Definologia, o enunciado da lista, a pergunta…), acima dele e subordinado a ele. */
-export function UnitContextLines({ context, re }: { context?: UnitContext; re?: RegExp | null }) {
-  const parts = CONTEXT_PARTS.filter(([k]) => context?.[k]?.text.trim());
+/** Textos de apoio guardados na pesquisa que o painel ainda não recebeu do corpus. */
+export function UnitContextText({ context, shownRows, re }: { context?: UnitContext; shownRows: number[]; re?: RegExp | null }) {
+  const parts = CONTEXT_PARTS.flatMap(([key, label]) => {
+    const part = context?.[key];
+    return part?.text.trim() && (part.row == null || !shownRows.includes(part.row)) ? [{ key, label, part }] : [];
+  });
   if (!parts.length) return null;
   return (
-    <div className="mb-1.5 space-y-1">
-      {parts.map(([k, label]) => <ContextPart key={k} label={label} part={context![k]!} re={re} />)}
+    <div className="mt-[calc(0.75rem*var(--prose-pgap,1))] space-y-[calc(0.5rem*var(--prose-pgap,1))] border-t border-line/60 pt-[calc(0.75rem*var(--prose-pgap,1))]">
+      {parts.map(({ key, label, part }) => (
+        <div key={key} className="border-l-2 border-line bg-surface pl-2.5 text-ink">
+          <div className="text-[11px] font-medium text-muted">{label}{part.row != null && ` · § ${part.row}`}</div>
+          <CorpusText text={part.text} re={re} />
+        </div>
+      ))}
     </div>
   );
 }
 
-/** O selo da camada: «trecho» na parte de um parágrafo, «bloco» nos parágrafos consecutivos; o parágrafo inteiro
- *  não tem selo. */
-export function UnitBadge({ unit }: { unit?: HybridItem["unit"] }) {
-  const rows = (unit?.spans ?? []).map((s) => s.row);
-  const badge = "inline-flex items-center rounded-full border border-line px-2 py-0.5 text-[10.5px] text-muted";
-  if (unit?.layer === "L0") {
-    return (
-      <span className={badge} title="O trecho é parte de um parágrafo mais longo">
-        trecho{rows.length ? ` · parte do § ${rows[0]}` : ""}
-      </span>
-    );
-  }
-  if (unit?.layer === "L2") {
-    const first = rows[0], last = rows[rows.length - 1];
-    return (
-      <span className={badge} title="O trecho junta parágrafos consecutivos da obra">
-        bloco{rows.length ? ` · §§ ${first}${last !== first ? `–${last}` : ""}` : ""}
-      </span>
-    );
-  }
-  return null;
+type Badge = { label: string; detail?: string; strict?: boolean };
+
+function Indicator({ label, detail, strict }: Badge) {
+  const className = strict
+    ? BADGE + " border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)]/45 text-[var(--tone-amber-fg)]"
+    : BADGE;
+  return <span className={className} title={detail}>{label}</span>;
 }
 
-/** Formata um conjunto ordenado de números de parágrafo de forma compacta (§ 12 ou §§ 12–14). */
-function fmtRows(rows: number[]): string {
-  const sorted = [...new Set(rows)].sort((a, b) => a - b);
-  if (sorted.length <= 1) return sorted.length ? `§ ${sorted[0]}` : "";
-  const first = sorted[0], last = sorted[sorted.length - 1];
-  return last - first === sorted.length - 1 ? `§§ ${first}–${last}` : `§§ ${sorted.join(", ")}`;
-}
+type ResultBadgeItem = Pick<HybridItem, "row" | "contextRows" | "leadRow" | "continuity" | "dependency" | "unit">;
+type ResultBadgeContext = { item: ResultBadgeItem; context: UnitContext };
 
 const STRICT_DEPS = new Set(["depends", "continues", "fragment"]);
 
-/** Indicador discreto de ligação do parágrafo no corpus, distinguindo dependência estrita de continuidade de ideia. */
-export function ContinuityBadge({ row, contextRows, leadRow, hasLeadText = false, continuity, dependency, className = "" }: {
-  row?: number | null;
-  contextRows?: number[];
-  leadRow?: number;
-  hasLeadText?: boolean;
-  continuity?: string;
-  dependency?: string;
-  className?: string;
-}) {
+/** Relações aparecem como rótulos curtos, com a direção disponível no título. */
+function continuityBadge({ row, contextRows, leadRow, continuity, dependency }: Omit<ResultBadgeItem, "unit">): Badge | null {
   const cont = (continuity ?? "").trim().toLowerCase();
   const dep = (dependency ?? "").trim().toLowerCase();
   if (dep === "uncertain" && (!cont || cont === "independent")) return null;
-
-  const rows = (contextRows ?? []).filter((r) => Number.isFinite(r));
-  const isListItem = leadRow != null && leadRow !== row;
+  const rows = (contextRows ?? []).filter(Number.isFinite);
   const others = rows.filter((r) => r !== row && r !== leadRow);
   const prev = row != null ? others.filter((r) => r < row) : [];
   const next = row != null ? others.filter((r) => r > row) : [];
 
-  const depBadge = `inline-flex items-center gap-1 rounded-full border border-[var(--tone-amber-bd)] bg-[var(--tone-amber-bg)]/80 px-2 py-0.5 text-[10.5px] font-medium text-[var(--tone-amber-fg)] tabular-nums ${className}`.trim();
-  const contBadge = `inline-flex items-center gap-1 rounded-full border border-line/85 bg-paper/75 px-2 py-0.5 text-[10.5px] font-medium text-muted tabular-nums ${className}`.trim();
-
-  // 1. Dependência estrita: o parágrafo precisa do anterior para ser plenamente entendido.
   if (STRICT_DEPS.has(dep)) {
-    const base = dep === "continues"
-      ? `retoma ${prev.length ? fmtRows(prev) : "§ anterior"}`
-      : `depende de ${prev.length ? fmtRows(prev) : "§ anterior"}`;
-    const label = next.length ? `${base} · segue no ${fmtRows(next)}` : base;
-    const tip = "Este parágrafo depende do anterior para compreensão plena. Clique para ler o contexto no painel.";
-    return (
-      <span className={depBadge} title={tip}>
-        <CornerDownRight size={10} className="shrink-0 opacity-85" aria-hidden />
-        <span>{label}</span>
-      </span>
-    );
+    const label = dep === "continues" ? "Retoma" : "Depende de";
+    const detail = `${dep === "continues" ? "Retoma o trecho anterior" : "Depende do trecho anterior"}${next.length ? " e segue no próximo" : ""}`;
+    return { label, detail, strict: true };
   }
 
-  // 2. Continuidade / desenvolvimento de ideia: parágrafo autônomo em sequência.
-  if (dep === "develops") {
-    const label = prev.length && next.length
-      ? `desenvolve ideia · ${fmtRows(rows)}`
-      : prev.length
-        ? `desenvolve ${fmtRows(prev)}`
-        : "desenvolve ideia anterior";
-    const tip = "Continuidade de ideia: desenvolve o parágrafo anterior, mantendo leitura autônoma. Clique para ler a sequência no painel.";
-    return (
-      <span className={contBadge} title={tip}>
-        <Link2 size={10} className="shrink-0 opacity-75" aria-hidden />
-        <span>{label}</span>
-      </span>
-    );
-  }
-
-  if (cont === "to_next" && !prev.length) {
-    const label = next.length ? `segue no ${fmtRows(next)}` : "continua no próximo §";
-    return (
-      <span className={contBadge} title="A ideia deste parágrafo continua no próximo. Clique para ler a sequência no painel.">
-        <Link2 size={10} className="shrink-0 opacity-75" aria-hidden />
-        <span>{label}</span>
-      </span>
-    );
-  }
-
-  if (others.length > 0) {
-    const label = prev.length && next.length
-      ? `continuidade · ${fmtRows(rows)}`
-      : prev.length
-        ? `continua de ${fmtRows(prev)}`
-        : next.length
-          ? `segue no ${fmtRows(next)}`
-          : `continuidade · ${fmtRows(rows)}`;
-    const tip = `Parágrafo ligado a outros por continuidade (${fmtRows(rows)}). Clique para ler a sequência no painel.`;
-    return (
-      <span className={contBadge} title={tip}>
-        <Link2 size={10} className="shrink-0 opacity-75" aria-hidden />
-        <span>{label}</span>
-      </span>
-    );
-  }
-
-  // 3. Item de listagem sem texto de enunciado disponível (pesquisas antigas).
-  if (isListItem && !hasLeadText) {
-    return (
-      <span className={contBadge} title={`Item de listagem ligado ao enunciado (§ ${leadRow}). Clique para ler no painel.`}>
-        <Link2 size={10} className="shrink-0 opacity-75" aria-hidden />
-        <span>listagem · enunciado § {leadRow}</span>
-      </span>
-    );
+  if (dep === "develops" || cont === "to_next" || others.length) {
+    const detail = prev.length && next.length ? "Ligado ao trecho anterior e ao próximo"
+      : prev.length ? "Continua do trecho anterior"
+      : next.length ? "Segue no próximo trecho"
+      : dep === "develops" ? "Desenvolve a ideia anterior" : "Continua no próximo trecho";
+    return { label: "Continuidade", detail };
   }
   return null;
+}
+
+export function ContinuityBadge(props: Omit<ResultBadgeItem, "unit">) {
+  const badge = continuityBadge(props);
+  return badge && <Indicator {...badge} />;
+}
+
+function resultBadges({ item, context }: ResultBadgeContext): Badge[] {
+  const badges: Badge[] = [];
+  if (item.unit?.layer === "L0") badges.push({ label: "Recorte", detail: "Parte de um parágrafo" });
+  if (item.unit?.layer === "L2") badges.push({ label: "Bloco", detail: "Abre os parágrafos do bloco" });
+  for (const [key, label] of CONTEXT_PARTS) {
+    const part = context[key];
+    const row = part?.row ?? (key === "intro" && item.leadRow !== item.row ? item.leadRow : undefined);
+    if (part?.text.trim() || row != null) badges.push({ label });
+  }
+  const continuity = continuityBadge({ ...item, leadRow: context.intro?.row ?? item.leadRow });
+  if (continuity) badges.push(continuity);
+  return badges;
+}
+
+export function ResultBadges(props: ResultBadgeContext) {
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 empty:hidden">
+      {resultBadges(props).map((badge) => <Indicator key={badge.label} {...badge} />)}
+    </div>
+  );
+}
+
+export function ListResultFooter({ parts, items }: { parts: string[]; items: ResultBadgeContext[] }) {
+  const badges = new Map<string, Badge>();
+  for (const badge of items.flatMap(resultBadges)) {
+    const previous = badges.get(badge.label);
+    if (!previous) badges.set(badge.label, badge);
+    else if (previous.detail !== badge.detail) badges.set(badge.label, { ...previous, detail: undefined });
+  }
+  return (
+    <footer className="min-w-0 pt-2">
+      <div className="flex min-w-0 items-center gap-x-1.5 overflow-x-auto whitespace-nowrap [&>span]:shrink-0">
+        {[...badges.values()].map((badge) => <Indicator key={badge.label} {...badge} />)}
+      </div>
+      <MetaLine parts={parts} />
+    </footer>
+  );
 }
 
 export function ResultText({ re, leadClass, ...paragraph }: Pick<HybridItem, "indexId" | "recordId" | "title" | "text" | "row"> & {
@@ -186,23 +131,13 @@ export function ResultText({ re, leadClass, ...paragraph }: Pick<HybridItem, "in
   return <CorpusText text={formatEcAllParagraph(paragraph)} re={re} leadClass={leadClass} />;
 }
 
-/** O texto do trecho; no bloco (L2), um parágrafo por vez, separados e com o número de cada um. */
+/** O recorte do resultado. No L2, o parágrafo pela posição citada, ou o primeiro quando a posição não veio. */
 export function UnitText({ it, re }: { it: HybridItem; re?: RegExp | null }) {
   if (it.origin === "lexica") return <ResultText {...it} re={re} />;
-  if (it.unit?.layer !== "L2") return <ResultText {...it} re={re} startsAtParagraph={!it.unit?.spans?.[0]?.start} />;
+  const spans = it.unit?.spans;
+  if (it.unit?.layer !== "L2") return <ResultText {...it} re={re} startsAtParagraph={!spans?.[0]?.start} />;
   const paras = it.text.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
-  const spans = it.unit.spans?.length === paras.length ? it.unit.spans : undefined;
-  const rows = spans?.map((s) => s.row);
-  const anchor = rows?.findIndex((row) => row === it.row) ?? -1;
-  return (
-    <div className="space-y-2">
-      {paras.map((p, i) => (
-        <div key={i} className={i > 0 ? "border-t border-dashed border-line pt-2" : undefined}>
-          {rows && <div className="text-[10.5px] text-muted tabular-nums">§ {rows[i]}</div>}
-          <ResultText {...it} recordId={i === Math.max(anchor, 0) ? it.recordId : undefined}
-            text={p} re={re} startsAtParagraph={!spans?.[i]?.start} />
-        </div>
-      ))}
-    </div>
-  );
+  const anchor = spans?.length === paras.length ? spans.findIndex((span) => span.row === it.row) : -1;
+  const i = Math.max(anchor, 0);
+  return <ResultText {...it} text={paras[i] ?? ""} re={re} startsAtParagraph={!spans?.[i]?.start} />;
 }

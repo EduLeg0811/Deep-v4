@@ -2,7 +2,7 @@
  *  veio (Thesaurus ou IA), quantos parágrafos tem nas obras e quantos trechos levou à Base canônica; e o aviso do
  *  conceito que o Thesaurus não reconhece. */
 import { Replace } from "lucide-react";
-import { fold } from "../../lib/text";
+import { fold, termRegex } from "../../lib/text";
 import { formLabel } from "../../lib/forms";
 import type { CanonBase, ExpandResult, PartResult, ResearchResult, ThesaurusKind, ThesaurusResult } from "../../lib/types";
 import { Pill, ToneCard } from "../ui";
@@ -38,6 +38,20 @@ function kindsOf(lookup?: ThesaurusResult, expand?: ExpandResult, concept?: stri
 
 const dedupe = (forms: EqForm[]) => forms.filter((f, i) => forms.findIndex((g) => fold(g.form) === fold(f.form)) === i);
 
+/** As formas efetivamente usadas na pesquisa, na grafia em que podem aparecer no corpo do trecho. */
+export function lexicalHighlight(query: string, forms: EqForm[]): RegExp | null {
+  const family: string[] = [];
+  const synonyms: string[] = [];
+  for (const { form, origin } of forms) {
+    if (origin === "termo") continue;
+    const target = origin === "synonym" || origin === "ia" ? synonyms : family;
+    target.push(form);
+    const display = formLabel(form);
+    if (display !== form && !display.includes("(")) target.push(display);
+  }
+  return termRegex(query, family, synonyms, false);
+}
+
 /** Os equivalentes da pesquisa, por conceito: termo único, um conceito da consulta «A e B» ou a relação inteira. */
 export function equivalentsOf(term: string, r: ResearchResult, rAll: ResearchResult, part?: PartResult, isRel = false): EqConcept[] {
   const multi = rAll.multi;
@@ -46,16 +60,23 @@ export function equivalentsOf(term: string, r: ResearchResult, rAll: ResearchRes
     const lx = r.lexical;
     const kinds = kindsOf(rAll.thesaurus?.lookup, expand, term);
     const count = (f: string) => lx?.termCounts?.[f] ?? kinds.get(fold(f))?.docs;
-    const thes = (f: string): EqForm => ({ form: f, origin: kinds.get(fold(f))?.kind ?? "thesaurus", docs: count(f) });
+    const ai = lx?.field?.synonyms ?? lx?.rare?.synonyms ?? [];
+    const aiKeys = new Set(ai.map((x) => fold(x.form)));
+    const related = new Set((lx?.layerForms?.vizinhanca ?? []).map(fold));
+    const thes = (f: string): EqForm => ({
+      form: f, docs: count(f),
+      origin: aiKeys.has(fold(f)) ? "ia" : related.has(fold(f)) ? "synonym" : kinds.get(fold(f))?.kind ?? "thesaurus",
+    });
     return [{
       term, known: !!rAll.thesaurus?.lookup?.found, rare: !!lx?.rare?.rare, literal: lx?.field?.scope === "literal",
       forms: dedupe([
         { form: term, origin: "termo", docs: count(term) },
         ...(lx?.thesaurusForms ?? []).map(thes), ...(lx?.funnelForms ?? []).map(thes),
         // na Família, o que o Thesaurus não registra são as expressões irmãs da locução (achadas no corpus)
-        ...(lx?.layerForms?.familia ?? []).map((f) => kinds.has(fold(f)) ? thes(f) : { form: f, origin: "irma" as const, docs: count(f) }),
-        ...(lx?.layerForms?.vizinhanca ?? []).map((f) => ({ ...thes(f), origin: kinds.get(fold(f))?.kind ?? "synonym" })),
-        ...(lx?.field?.synonyms ?? lx?.rare?.synonyms ?? []).map((x) => ({ form: x.form, origin: "ia" as const, docs: x.docs })),
+        ...(lx?.layerForms?.familia ?? []).map((f) => kinds.has(fold(f)) || related.has(fold(f)) || aiKeys.has(fold(f))
+          ? thes(f) : { form: f, origin: "irma" as const, docs: count(f) }),
+        ...(lx?.layerForms?.vizinhanca ?? []).map(thes),
+        ...ai.map((x) => ({ form: x.form, origin: "ia" as const, docs: x.docs })),
       ]),
     }];
   }

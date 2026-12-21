@@ -75,6 +75,12 @@ fonte tem um apelido (`frontend/src/lib/apelidos.ts`, pelo `indexId`), o nome do
 Ajustes (um ícone alterna apelidos e nomes completos), as obras da tela inicial, a Taxonomia e as listas do BOT.
 
 **Léxica** (MainServer, por obra, BM25):
+- conta e pagina ocorrências no corpo do trecho. O nome do verbete serve de identificação no card.
+- agrupa os trechos da aba Léxica por verbete ou capítulo, mesmo se o ranking intercalar partes distintas.
+  A divisória horizontal aparece entre partes, e cada item de lista abre seu próprio trecho.
+- ao exibir um relatório gravado da Busca Corpus, retira da lista os achados antigos que casaram só no título.
+  O arquivo gravado permanece disponível com os dados da execução original.
+- nos cards, o termo principal fica em amarelo, as formas da família léxica em verde e os sinônimos em violeta.
 - o termo literal e as flexões dele, numa só busca ordenada por BM25, que pontua o termo e as flexões como um termo
   só; as formas de cada camada abaixo também (a consulta com E, NÃO, frase, curinga ou palavras diferentes por OU vai
   à busca booleana, que devolve os parágrafos na ordem da obra);
@@ -100,10 +106,17 @@ overview, vetores nem o embedding da consulta: a etapa termina com «sem índice
 proveniência marca `semanticUnavailable` e a léxica segue sozinha; a pesquisa só semântica é recusada (409).
 O índice R3 acha unidades em três camadas: parte de um parágrafo (L0), o parágrafo ou item (L1) e parágrafos
 consecutivos (L2). O trecho leva à tela a camada, os parágrafos dela e o que a situa (`steps.unit_fields`:
-`unitLayer`, `unitSpans`, `unitContext`). Nas abas Semântica e Híbrida o contexto (Definologia, enunciado e grupo da
-lista, pergunta ou resposta) aparece acima do trecho; L0 tem o selo «trecho» e, no painel, o recorte marcado no
-parágrafo inteiro; L2 tem o selo «bloco» com a faixa §§ e os parágrafos separados. A posição do trecho é o
-`lexical_row` (no R3 o `metadata.number` é a numeração da própria obra, que segue no «Nº»).
+`unitLayer`, `unitSpans`, `unitContext`). O card mostra o trecho encontrado, com os indicadores de contexto abaixo
+do texto. Em L0, «Recorte» indica parte de um parágrafo, destacada no parágrafo inteiro ao abrir o painel. Em L2,
+«Bloco» indica que o painel abre a unidade completa. O card mostra o parágrafo da posição citada, ou o primeiro
+quando a posição não identifica um parágrafo do bloco. A posição do trecho é o `lexical_row` (no R3 o
+`metadata.number` é a numeração da própria obra, que segue no «Nº»).
+Itens encontrados com o mesmo enunciado na obra aparecem juntos, na ordem da lista. Cada item abre seu
+próprio trecho. Na Léxica, na Semântica e na Híbrida, a listagem mostra cada indicador uma só vez, em uma linha
+no rodapé acima dos metadados comuns. O número do parágrafo identifica o trecho internamente e fica fora dos cards.
+Na Léxica e na Semântica, o ID nativo do EC-ALL identifica o primeiro parágrafo de Definologia, Questionologia,
+Fatologia e Parafatologia. O card exibe a epígrafe em negrito e, na Definologia, põe o título em itálico quando ele aparece no texto.
+A formatação é feita na tela e preserva o texto citado e as posições dos recortes.
 
 O trecho achado recebe os parágrafos ligados a ele pelas marcações do corpus (`clusters.enrich_items`), priorizando
 os parágrafos anteriores em dependência estrita (`depends`, `continues`, `fragment`) e sendo mais seletivo em cadeias
@@ -113,16 +126,19 @@ longas de desenvolvimento (`develops`). Na leitura léxica (`steps.lexical_item`
 pesquisa exclusivamente semântica), o **Panorama por obra** recolhe inicialmente as obras zeradas em «N obras sem
 resultados», e os cards distinguem dependência estrita de continuidade de ideia. O bloco semântico já reúne os seus
 (`unitSpans`) e só recebe o começo da sequência, quando falta: nenhum parágrafo se repete.
-Na Léxica e na Semântica, o ID nativo do EC-ALL identifica o primeiro parágrafo de Definologia, Questionologia,
-Fatologia e Parafatologia. O card exibe a epígrafe em negrito e, na Definologia, põe o título em itálico quando ele aparece no texto.
-A formatação é feita na tela e preserva o texto citado e as posições dos recortes.
+O painel **Trecho no corpus** reúne o trecho, os parágrafos ligados e os textos de apoio guardados na pesquisa.
 A mesma formatação do EC-ALL aparece nos parágrafos do painel, na Base Canônica, na prévia das citações [T#]
 e nos trechos do Thesaurus, da Neologia e da Taxonomia quando o ID nativo identifica o parágrafo original.
 Em qualquer parágrafo da Argumentologia, uma epígrafe inicial de uma só palavra seguida de ponto ou dois-pontos
 é exibida em negrito com a pontuação original.
 No recorte semântico do painel, os offsets são aplicados ao texto original antes da formatação visual.
-
-No painel **Trecho no corpus**, um item de lista com enunciado abre com entorno 0. O botão **+** mostra os
+O tamanho do texto, as entrelinhas e o espaço entre parágrafos seguem o controle de visualização da tela,
+inclusive nas citações abertas pelo BOT.
+Na tela de resultados, arraste a divisória para ajustar a largura do painel. O navegador guarda a nova largura,
+e um duplo clique na divisória restaura a medida inicial.
+O painel de citações do BOT Grounded usa a mesma divisória e guarda sua própria largura.
+O parágrafo encontrado recebe fundo âmbar suave. Os associados usam o fundo da superfície e uma barra lateral.
+Em tela estreita, abre na parte inferior da tela. Um item de lista com enunciado abre com entorno 0. O botão **+** mostra os
 parágrafos vizinhos enquanto esse item está aberto. Para os demais trechos, o entorno segue a preferência de leitura,
 com padrão 1. O enunciado e os parágrafos ligados por continuidade aparecem mesmo em entorno 0.
 
@@ -335,6 +351,9 @@ As tabelas gerais ficam disponíveis quando há uma comparação explícita ou u
   web e o contexto longo).
 
 ## 8. Ajustes que mudam o caminho
+
+- **Controles dos Ajustes**: Deep Research, Busca Corpus e BOT Grounded compartilham os botões de abrir e recolher os
+  cards, e as ações de fixar, restaurar ou desafixar os padrões no rodapé. Cada modo usa seus próprios padrões.
 
 - **Blocos** (até a 1.6.015, «Compreensão»): os cards um a um e as Relações Interdisciplinares (desligadas no
   padrão). A conferência dos blocos não é Ajuste: segue os blocos. As etapas que os Ajustes desligam saem puladas

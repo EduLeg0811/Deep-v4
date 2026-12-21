@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { RELATION_TAB } from "../components/ConceptTabs";
 import { seedThesaurus } from "../components/ThesaurusView";
-import { lexKey } from "../components/results/lexical";
+import { equivalentsOf, lexicalHighlight } from "../components/results/Equivalents";
+import { lexCitation, lexKey } from "../components/results/lexical";
 import { isBlocoTab, type Tab } from "../components/results/shared";
 import { partOf } from "./conceito";
 import { NO_SOURCES } from "./config";
 import { termRegex } from "./text";
-import type { Citation, LexicalItem, LexicalSource, Research, ResearchResult } from "./types";
+import type { LexicalItem, LexicalSource, Research, ResearchResult } from "./types";
 
 const REL = RELATION_TAB;
 
@@ -65,11 +66,11 @@ export function useMultiSelection(
   const selectedError = sel === REL ? rAll.relation?.error : part?.error;
   const rare = Object.entries(rAll.relation?.rare ?? {}).filter(([, v]) => v.synonyms.length);
 
-  const re = useMemo(
-    () => (multi ? termRegex(multi.parts.map((p) => `"${p}"`).join(" OR "))
-      : termRegex(research.query || research.term, r.lexical?.thesaurusForms ?? [])),
-    [research.query, research.term, multi, r.lexical?.thesaurusForms],
-  );
+  const re = useMemo(() => {
+    const query = multi ? multi.parts.map((p) => `"${p}"`).join(" OR ") : research.query || research.term;
+    const equivalents = equivalentsOf(research.term, rAll, rAll, undefined, !!multi);
+    return lexicalHighlight(query, equivalents.flatMap(({ forms }) => forms));
+  }, [research.query, research.term, multi, rAll]);
 
   const sources = useMemo(() => r.lexical?.sources ?? [], [r.lexical]);
   const conceptLex = useMemo(() => Object.entries(rAll.relation?.conceptSources ?? {}), [rAll.relation?.conceptSources]);
@@ -87,14 +88,9 @@ export function useMultiSelection(
     });
   }, [multi, sel, sources, rAll.relation]);
 
-  const lexItems = useMemo(() => new Map([...lexSources, ...conceptLex.flatMap(([, ss]) => ss), ...(multi ? [] : r.lexical?.alsoRead ?? [])].flatMap((s) => [...s.items, ...(s.more ?? [])].map((it): [string, Citation] => {
-    const meta = (k: string) => it.meta.find((m) => m.key === k)?.value;
-    return [lexKey(s, it), {
-      id: lexKey(s, it), source: s.label, indexId: s.indexId, row: it.row, title: (it.title ?? "").replace(/\*+/g, ""),
-      page: meta("page"), number: meta("number"), text: it.text, trimmed: it.trimmed,
-      contextRows: it.contextRows, leadRow: it.leadRow,
-    }];
-  }))), [lexSources, conceptLex, multi, r.lexical?.alsoRead]);
+  const lexItems = useMemo(() => new Map([...lexSources, ...conceptLex.flatMap(([, ss]) => ss), ...(multi ? [] : r.lexical?.alsoRead ?? [])]
+    .flatMap((s) => [...s.items, ...(s.more ?? [])].map((it) => [lexKey(s, it), lexCitation(s, it)] as const))),
+  [lexSources, conceptLex, multi, r.lexical?.alsoRead]);
 
   const sourceIndex = useMemo(() => new Map(sources.map((s, i) => [s.indexId, i])), [sources]);
 
@@ -104,8 +100,9 @@ export function useMultiSelection(
   }
 
   const lexRe = useMemo(
-    () => (multi && sel && sel !== REL ? termRegex(`"${sel}"`) : re),
-    [multi, sel, re],
+    () => (multi && sel && sel !== REL ? lexicalHighlight(`"${sel}"`,
+      equivalentsOf(sel, rAll, rAll, part).find((concept) => concept.term === sel)?.forms ?? []) : re),
+    [multi, sel, re, rAll, part],
   );
 
   const canon = multi ? (sel === REL ? rAll.relation?.canon : part?.canon) : rAll.canon;

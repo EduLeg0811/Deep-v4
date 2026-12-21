@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fold, foldChars, foldWords, formatEcAllParagraph, plain, stripCitations, termRegex, titleCase } from "./text";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { lexicalHighlight } from "../components/results/Equivalents";
+import { CorpusText, fold, foldChars, foldWords, formatEcAllParagraph, plain, stripCitations, termRegex, titleCase } from "./text";
 
 describe("texto", () => {
   it("formata apenas a palavra inicial com sua pontuação na Argumentologia do EC-ALL", () => {
@@ -56,6 +59,28 @@ describe("texto", () => {
     expect(kinds("assim")).toEqual([]);
     expect(kinds("O ego")).toEqual([]); // radical curto: sem variações por radical
     expect([...foldChars("egos e ego").matchAll(termRegex("ego")!)].length).toBe(1);
+  });
+
+  it("realça o termo, a família e os sinônimos com classes distintas no card", () => {
+    const re = lexicalHighlight("assistência", [
+      { form: "assistencialidade", origin: "variant" },
+      { form: "amparo", origin: "synonym" },
+      { form: "ajuda mútua", origin: "ia" },
+    ]);
+    const html = renderToStaticMarkup(createElement(CorpusText, {
+      text: "Assistência, assistencialidade, amparo e ajuda mútua. Assistente.", re,
+    }));
+    expect(html).toContain('<mark class="term">Assistência</mark>');
+    expect(html).toContain('<mark class="term term-var">assistencialidade</mark>');
+    expect(html).toContain('<mark class="term term-syn">amparo</mark>');
+    expect(html).toContain('<mark class="term term-syn">ajuda mútua</mark>');
+    expect(html).toContain("Assistente.</p>");
+  });
+
+  it("realça a locução e os termos positivos da sintaxe simbólica", () => {
+    const re = termRegex('"sursum conscientia" | evolução & !tenepes')!;
+    expect([...foldChars("SURSUM  CONSCIENTIA, evolução e tenepes").matchAll(re)].map(([match]) => match))
+      .toEqual(["sursum  conscientia", "evolucao"]);
   });
 
   it("stripCitations e plain removem marcas do file search e asteriscos", () => {

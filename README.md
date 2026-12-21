@@ -5,16 +5,18 @@ Pesquisa profunda de um termo no Corpus da Conscienciologia, com relatório fina
 
 ## Como usar
 
-Dê duplo clique no atalho **Cosmovisão** da área de trabalho, ou em **`Iniciar DeepResearch (silencioso).vbs`**: os
-serviços sobem sem nenhuma janela e o navegador abre quando estão prontos. Uma falha aparece numa caixa de mensagem, e
-o registro fica em `logs/iniciador.log`. Com console, use **`Iniciar DeepResearch.bat`** (ou `.\DeepResearch.ps1`).
+Dê duplo clique no atalho **Cosmovisão** da área de trabalho ou em **`Iniciar DeepResearch (silencioso).vbs`**. O
+atalho encerra os serviços anteriores do Cosmovisão, substitui o MainServer na porta 8000 se houver um em execução
+e abre o navegador assim que os serviços atualizados estiverem prontos. Uma falha aparece numa caixa de mensagem,
+e o registro fica em `logs/iniciador.log`. Com console, use **`Iniciar DeepResearch.bat`** (ou `.\DeepResearch.ps1`).
 O atalho se recria com `.\DeepResearch.ps1 -CreateShortcut`.
 
 O inicializador:
 
 1. usa a pasta irmã `DeepServer` por padrão. Use `-MainServerPath` para indicar outro checkout;
 2. reabre a instância ativa quando o MainServer registrado corresponde ao checkout selecionado e os três serviços rodam o código atual;
-3. se outro MainServer estiver na porta 8000, use `-Restart` para substituí-lo ou `-MainServerPort` para manter os dois;
+3. o atalho sem argumentos usa `-Restart`. Na linha de comando, use `-Restart` para substituir o MainServer na porta
+   8000 ou `-MainServerPort` para manter os dois;
 4. instala as dependências na primeira execução (pip / npm);
 5. espera os serviços responderem e abre o navegador.
 

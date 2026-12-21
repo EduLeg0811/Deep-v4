@@ -1,8 +1,7 @@
-import { Brain, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, LayoutGrid, Library, Minus, Pin, Plus, RotateCcw, Search, SlidersHorizontal, Tags } from "lucide-react";
+import { Brain, Check, LayoutGrid, Library, Minus, Plus, Search, SlidersHorizontal, Tags } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
-import { toneVars, type Tone } from "../lib/tones";
 import { useFullSourceNames } from "../lib/apelidos";
 import { defaultAllSourceIds, exclusiveEncyclopedia, menuSources, NO_SOURCES } from "../lib/config";
 import { AI_ROLES, allRoles, effortsFor, fitToOptions, resetRoles } from "../lib/settings";
@@ -11,6 +10,7 @@ import { ALL_TABS, BLOCO_CARDS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type Choice
 import { cx, InfoTip, Segmented } from "./ui";
 import { MODELO_RAPIDO } from "../lib/modelos.gerado";
 import { SourceGroups } from "./SourceGroups";
+import { SettingsDefaults, SettingsGroup, SettingsHeader } from "./SettingsControls";
 
 export type SettingsGroupId = "sources" | "query" | "produce" | "advanced";
 type GroupId = SettingsGroupId;
@@ -122,32 +122,6 @@ function CardsChoice({ value, onChange }: { value: string[]; onChange: (v: strin
         ))}
       </ul>
     </div>
-  );
-}
-
-function Group({ id, tone, icon, title, summary, changed, open, onToggle, children }: {
-  id?: string; tone: Tone; icon: ReactNode; title: string; summary?: string; changed: string[]; open: boolean; onToggle: () => void; children: ReactNode;
-}) {
-  return (
-    <section id={id} style={toneVars(tone)} className="scroll-mt-12 rounded-xl border border-line bg-surface/70 px-2.5 py-2">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className={cx("flex w-full items-center gap-1.5 text-left text-[11px] font-semibold tracking-wide text-[var(--tone)] uppercase", open && "mb-2")}
-      >
-        <span className="grid size-5 shrink-0 place-items-center rounded-md bg-[var(--tone-bg)]">{icon}</span>
-        <span className="truncate">{title}</span>
-        {changed.length > 0 && (
-          <span title={`Diferente do padrão: ${changed.join(", ")}`} className="size-1.5 shrink-0 rounded-full bg-[var(--tone)]" />
-        )}
-        {!open && summary && (
-          <span className="ml-auto truncate text-[10.5px] font-normal tracking-normal text-muted normal-case">{summary}</span>
-        )}
-        <ChevronDown size={13} className={cx("shrink-0 opacity-60 transition-transform", !open && !summary && "ml-auto", !open && "-rotate-90")} />
-      </button>
-      {open && <div className="space-y-2">{children}</div>}
-    </section>
   );
 }
 
@@ -332,7 +306,6 @@ export function SettingsPanel({
     });
   }, [focusGroup]);
   const [feedback, setFeedback] = useState<{ message: string; previous: Settings; applied: Settings; restore: boolean } | null>(null);
-  const [pinNote, setPinNote] = useState<string | null>(null);
 
   const changed = (id: GroupId) =>
     [...new Set(GROUP_KEYS[id].filter(([k]) => !same(settings[k] ?? defaults[k], defaults[k])).map(([, name]) => name))];
@@ -414,39 +387,13 @@ export function SettingsPanel({
 
   return (
     <div className="space-y-2 px-3 pb-4 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-1 [&_:focus-visible]:outline-clay">
-      {/* Cabeçalho enxuto: 1 única barra com controles sutis de expandir/colapsar todos */}
-      <div className="sticky top-0 z-10 -mx-3 flex items-center justify-between gap-1.5 border-b border-line/70 bg-sidebar/95 px-3 py-1.5 backdrop-blur-xs">
-        <span className="text-[11px] font-semibold tracking-wide text-clay uppercase">
-          {corpus ? "Ajustes · Busca Corpus" : "Ajustes · Deep Research"}
-        </span>
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            disabled={allExpanded}
-            onClick={expandAll}
-            title="Expandir todos os cards"
-            aria-label="Expandir todos os cards"
-            className="grid size-6 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-line/60 hover:text-ink disabled:opacity-35"
-          >
-            <ChevronsUpDown size={13} />
-          </button>
-          <button
-            type="button"
-            disabled={!anyExpanded}
-            onClick={collapseAll}
-            title="Colapsar todos os cards"
-            aria-label="Colapsar todos os cards"
-            className="grid size-6 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-line/60 hover:text-ink disabled:opacity-35"
-          >
-            <ChevronsDownUp size={13} />
-          </button>
-        </div>
-      </div>
+      <SettingsHeader title={corpus ? "Ajustes · Busca Corpus" : "Ajustes · Deep Research"}
+        allExpanded={allExpanded} anyExpanded={anyExpanded} expandAll={expandAll} collapseAll={collapseAll} />
 
       {feedbackNotice}
 
       {/* 1. Fontes */}
-      <Group tone="fontes" icon={<Library size={11} />} title={`Fontes · ${visibleSelected}/${visibleSources.length || "–"} obras`} {...gp("sources")}>
+      <SettingsGroup tone="fontes" icon={<Library size={11} />} title={`Fontes · ${visibleSelected}/${visibleSources.length || "–"} obras`} {...gp("sources")}>
         <SourceGroups sources={visibleSources} selected={selected} fullNames={fullNames} onChange={setSourceSelection} />
         {visibleSelected === 0 && (
           <p className="rounded-lg bg-[var(--tone-rose-bg)] px-2 py-1 text-[11px] text-[var(--tone-rose-fg)]">
@@ -463,10 +410,10 @@ export function SettingsPanel({
             <Tags size={12} aria-hidden />
           </button>
         </div>
-      </Group>
+      </SettingsGroup>
 
       {/* 2. Consulta e Busca */}
-      <Group tone="teal" icon={<Search size={11} />} title="Consulta e Busca"
+      <SettingsGroup tone="teal" icon={<Search size={11} />} title="Consulta e Busca"
         summary={type === "hybrid" ? "híbrida" : type === "semantic" ? "semântica" : "léxica"} {...gp("query")}>
         {advanced && (
           <>
@@ -512,10 +459,10 @@ export function SettingsPanel({
             </>}
           </>
         )}
-      </Group>
+      </SettingsGroup>
 
       {/* 3. O que produzir / Vitrines e Exibição */}
-      <Group tone={corpus ? "sage" : "lav"} icon={corpus ? <LayoutGrid size={11} /> : <Brain size={11} />}
+      <SettingsGroup tone={corpus ? "sage" : "lav"} icon={corpus ? <LayoutGrid size={11} /> : <Brain size={11} />}
         title={corpus ? `Vitrines e Exibição · ${showcases.length}/2` : "O que produzir"} {...gp("produce")}>
         {corpus ? <>
           <TabsChoice value={chosenTabs} corpus tables={false} onChange={(v) => set("tabs", ["caderno", ...v])} />
@@ -567,10 +514,10 @@ export function SettingsPanel({
           <SubHead title={`Abas extras (${chosenTabs.length}/${ALL_TABS.length})`} info="Ative ou desative seções complementares (Neologia, Terminologia, Vitrines, Grafo, etc.) para equilibrar profundidade e tempo." />
           <TabsChoice value={chosenTabs} corpus={false} tables={settings.comparisonTables !== false} onChange={(v) => set("tabs", v)} />
         </>}
-      </Group>
+      </SettingsGroup>
 
       {/* 4. Gaveta única: Avançado (recolhida por padrão) */}
-      <Group tone="indigo" icon={<SlidersHorizontal size={11} />} title="Avançado" {...gp("advanced")}>
+      <SettingsGroup tone="indigo" icon={<SlidersHorizontal size={11} />} title="Avançado" {...gp("advanced")}>
         {type !== "lexical" && <>
           <SubHead title="Busca semântica" info="Parâmetros da busca por similaridade vetorial no corpus." />
           {corpus && (
@@ -657,7 +604,7 @@ export function SettingsPanel({
           {modelFields(ROLE_BY_ID.rapido)}
           {modelFields(ROLE_BY_ID.raciocinio)}
         </>}
-      </Group>
+      </SettingsGroup>
 
       <div className="space-y-1 border-t border-line/60 pt-2">
         <button
@@ -670,44 +617,10 @@ export function SettingsPanel({
           <span>Menu de ajustes: <b className="font-semibold text-ink-soft">{advanced ? "Avançado" : "Básico"}</b></span>
           <SlidersHorizontal size={13} className={cx("shrink-0", advanced ? "text-clay" : "opacity-75")} />
         </button>
-        {onPinDefaults && (
-          <button
-            type="button"
-            onClick={() => {
-              onPinDefaults({ ...settings });
-              setPinNote("Padrões fixados");
-              window.setTimeout(() => setPinNote(null), 1800);
-            }}
-            title="Fixar os ajustes atuais como padrão deste modo (salvo no servidor)"
-            className="flex w-full items-center justify-between gap-2 px-1 py-1 text-[11.5px] text-muted transition-colors hover:text-ink"
-          >
-            <span>{pinNote ?? "Fixar atuais como default"}</span>
-            <Pin size={13} className={cx("shrink-0", hasPinnedDefaults ? "text-clay" : "opacity-75")} />
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => { apply({ ...defaults }, "Ajustes do modo restaurados", true); onRestore?.(); }}
-          title="Restaurar os ajustes padrão deste modo"
-          className="flex w-full items-center justify-between gap-2 px-1 py-1 text-[11.5px] text-muted transition-colors hover:text-ink"
-        >
-          <span>Restaurar padrões deste modo</span>
-          <RotateCcw size={13} className="shrink-0 opacity-75" />
-        </button>
-        {hasPinnedDefaults && onResetFactoryDefaults && (
-          <button
-            type="button"
-            onClick={() => {
-              onResetFactoryDefaults();
-              setPinNote("Padrão de fábrica");
-              window.setTimeout(() => setPinNote(null), 1800);
-            }}
-            title="Remover os padrões fixados e voltar ao padrão de fábrica do sistema"
-            className="flex w-full items-center justify-between gap-2 px-1 py-0.5 text-[11px] text-muted/80 transition-colors hover:text-ink"
-          >
-            <span>Desafixar (voltar ao padrão de fábrica)</span>
-          </button>
-        )}
+        <SettingsDefaults pinned={hasPinnedDefaults}
+          onPin={onPinDefaults && (() => onPinDefaults({ ...settings }))}
+          onRestore={() => { apply({ ...defaults }, "Ajustes do modo restaurados", true); onRestore?.(); }}
+          onReset={onResetFactoryDefaults} />
       </div>
     </div>
   );

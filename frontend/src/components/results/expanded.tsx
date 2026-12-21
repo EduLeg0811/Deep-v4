@@ -3,11 +3,11 @@
  *  termo literal e as flexões dele. */
 import { useMemo, useState } from "react";
 import { formLabel } from "../../lib/forms";
-import { fold, termRegex } from "../../lib/text";
+import { fold } from "../../lib/text";
 import type { LexicalSource, ResearchResult } from "../../lib/types";
 import { cx } from "../ui";
 import { ResultsLayout } from "../ViewMode";
-import { equivalentsOf } from "./Equivalents";
+import { equivalentsOf, lexicalHighlight } from "./Equivalents";
 import { Panorama, SourceBlock } from "./lexical";
 
 const ORIGIN: Record<string, string> = {
@@ -59,10 +59,8 @@ export function ExpandedLexical({ r, rAll, term, corpus = false, labels, active,
   }, [also, pick]);
   const re = useMemo(() => {
     const fs = pick && pick !== SEM ? forms.filter((f) => fold(f.form) === pick) : forms;
-    // a grafia com hífen («paradireito-paradever») é a que o texto traz: a colada não destacaria nada
-    const hl = (f: string) => (formLabel(f).includes("(") ? f : formLabel(f));
-    return fs.length ? termRegex(fs.map((f) => `"${hl(f.form)}"`).join(" OR ")) : null;
-  }, [forms, pick]);
+    return lexicalHighlight(`"${term}"`, fs);
+  }, [forms, pick, term]);
   const by = r.lexical?.field?.bySource ?? {};
   const label = (id: string) => labels.find((l) => l.indexId === id)?.label ?? id.toUpperCase();
   const pano = Object.entries(by).map(([indexId, total]) => ({ indexId, label: label(indexId), total })).sort((a, b) => b.total - a.total);

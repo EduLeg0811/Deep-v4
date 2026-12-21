@@ -2,12 +2,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CitationsProvider } from "../../lib/citations";
 import { fuseHybrid } from "../../lib/hybrid";
-import type { SemanticItem } from "../../lib/types";
+import type { LexicalSource, SemanticItem } from "../../lib/types";
 import { splitSpan } from "../CitationPane";
 import { HybridSourceBlock, hybridGroups } from "./hybrid";
+import { lexCitation, lexKey, SourceBlock } from "./lexical";
 import { NeoHitsPane } from "./NeoHitsPane";
-import { semCitations, semKey } from "./semantic";
-import { CONTEXT_OPEN_MAX, CONTEXT_PARTS, ContinuityBadge, ResultText, clip } from "./unit";
+import { hybridCitation, semCitations, semKey } from "./semantic";
+import { ContinuityBadge, ResultText, UnitContextText } from "./unit";
 
 const item = (row: number, extra: Partial<SemanticItem> = {}, text = "A **proéxis** é a programação existencial."): SemanticItem => ({
   indexId: "lo", source: "LO", title: "Proexologia", text, score: 0.8, semanticScore: 0.8,
@@ -77,48 +78,123 @@ it("na Neologia, formata o parágrafo integral quando a citação confirma sua p
   expect(drawHits(13)).not.toContain("<strong>Culturologia:</strong>");
 });
 
+it.each(["Léxica", "Semântica", "Híbrida"] as const)(
+  "na %s, reúne os indicadores no rodapé e mantém cada item acessível pelo próprio trecho",
+  (tab) => {
+    const intro = { row: 118, text: "Enunciado da lista." };
+    const definition = { row: 110, text: "Definição de apoio." };
+    const question = { text: "Pergunta associada ao segundo item." };
+    const source: LexicalSource = {
+      indexId: "ec-all", code: "EC-ALL", label: "Enciclopédia", total: 2, shown: 2,
+      items: [120, 124].map((row, i) => ({
+        id: String(row), row, title: "Verbete", text: i === 0 ? "Primeiro item." : "Segundo item.",
+        rank: i + 1, score: 1, trimmed: false, meta: [], leadRow: intro.row, leadText: intro.text,
+        contextRows: [119, row], ...(i === 1 ? { question: question.text } : {}),
+      })),
+    };
+    const semantic = source.items.map((lex, i) => item(lex.row!, {
+      indexId: source.indexId, source: source.label, title: lex.title, contextRows: lex.contextRows,
+      unitContext: { intro, definition, ...(i === 1 ? { question } : {}) },
+    }, lex.text));
+    const [group] = hybridGroups(fuseHybrid(tab === "Híbrida" ? [source] : [], semantic));
+    const props = { index: 0, re: null, open: true, onToggle: () => {}, onRead: () => {} };
+    const html = renderToStaticMarkup(tab === "Léxica" ? <SourceBlock src={source} {...props} />
+      : <HybridSourceBlock group={group} lexRe={null} semantic={tab === "Semântica"} {...props} />);
+    const [body, footer] = html.split("<footer");
+    const keys = tab === "Semântica" ? [semKey(0), semKey(1)] : source.items.map((lex) => lexKey(source, lex));
+    expect([...body.matchAll(/data-item="([^"]+)" tabindex="0"/g)].map((match) => match[1])).toEqual(keys);
+    expect(body).toContain("Primeiro item.");
+    expect(body).toContain("Segundo item.");
+    const labels = ["Enunciado", "Pergunta", "Continuidade", ...(tab === "Léxica" ? [] : ["Definologia"])];
+    const row = footer.match(/<div class="[^"]*whitespace-nowrap[^"]*">(.*?)<\/div>/)?.[1] ?? "";
+    for (const label of labels) {
+      expect(body).not.toContain(">" + label + "<");
+      expect(row.split(">" + label + "<")).toHaveLength(2);
+    }
+  },
+);
+
 describe("trechos semânticos com a unidade do índice", () => {
-  it("o item de lista mostra o enunciado acima dele; a seção de verbete, a Definologia; a resposta, a pergunta", () => {
+  it("mantém os indicadores sem mostrar os textos de apoio no card", () => {
     const html = draw([
       item(120, { unitLayer: "L1", unitContext: { intro: { row: 118, text: "As **3 condições** frágeis:" } } }),
-      item(140, { unitContext: { definition: { row: 100, text: "A *proéxis* é a programação existencial." } } },
+      item(140, { unitContext: { definition: { row: 100, text: "Definição de apoio da proéxis." } } },
         "A seção do verbete trata da proéxis grupal."),
       item(51, { unitContext: { question: { row: 50, text: "O que é a proéxis?" } } }, "É o planejamento da vida intrafísica."),
     ]);
     expect(html).toContain("Enunciado");
-    expect(html).toContain("<strong>3 condições</strong>");  // a marcação do corpus, como no texto
+    expect(html).not.toContain("3 condições");
+    expect(html).not.toContain("Definição de apoio da proéxis.");
+    expect(html).not.toContain("O que é a proéxis?");
     expect(html).toContain("Definologia");
     expect(html).toContain("Pergunta");
-    expect(html.indexOf("Enunciado")).toBeLessThan(html.indexOf("A <strong>proéxis</strong> é a programação"));
+    expect(html.indexOf("Enunciado")).toBeGreaterThan(html.indexOf("A <strong>proéxis</strong> é a programação"));
   });
 
-  it("L0 e L2 têm selo; o bloco mostra a faixa e separa os parágrafos; L1 não tem selo", () => {
+  it("mostra só o parágrafo de entrada do bloco e conserva o indicador", () => {
     const html = draw([
       item(300, { unitLayer: "L0", unitSpans: [{ row: 300, start: 10, end: 52 }] }),
       item(130, { unitLayer: "L2", unitSpans: [{ row: 130, start: 0, end: 60 }, { row: 132, start: 0, end: 60 }] },
         "O primeiro parágrafo do bloco fala da proéxis.\n\nO segundo parágrafo do bloco continua o assunto."),
       item(150, { unitLayer: "L1" }, "Um parágrafo inteiro sobre a proéxis, sem selo nenhum."),
     ]);
-    expect(html).toContain("trecho · parte do § 300");
-    expect(html).toContain("bloco · §§ 130–132");
-    expect(html).toContain("§ 132</div>");
-    expect(html.match(/trecho · |bloco · /g)).toHaveLength(2);
+    expect(html).toContain("Recorte");
+    expect(html).toContain("Bloco");
+    expect(html).not.toContain("§");
+    expect(html).toContain("O primeiro parágrafo do bloco");
+    expect(html).not.toContain("O segundo parágrafo do bloco");
   });
 
   it("sem os campos novos, o trecho sai como antes: sem selo nem contexto", () => {
     const html = draw([item(120)]);
-    expect(html).not.toMatch(/Enunciado|Definologia|trecho · |bloco · /);
+    expect(html).not.toMatch(/Enunciado|Definologia|Recorte|Bloco/);
     expect(html).toContain("A <strong>proéxis</strong> é a programação existencial.");
   });
 
-  it("o contexto longo aparece recolhido, com «ver mais»", () => {
-    const long = `O enunciado ${"muito ".repeat(60)}longo.`;
-    const html = draw([item(120, { unitContext: { intro: { row: 118, text: long } } })]);
-    expect(html).toContain("ver mais");
-    expect(html).not.toContain("longo.");
-    expect(Array.from(clip(long, CONTEXT_OPEN_MAX)).length).toBeLessThanOrEqual(CONTEXT_OPEN_MAX + 1);
-    expect(clip("curto", CONTEXT_OPEN_MAX)).toBe("curto");
-    expect(CONTEXT_PARTS.map(([, label]) => label)).toEqual(["Definologia", "Enunciado", "Grupo", "Pergunta", "Resposta"]);
+  it("usa o parágrafo da posição citada quando o bloco começa antes dele", () => {
+    const html = draw([item(132, {
+      unitLayer: "L2", unitSpans: [{ row: 130, start: 0, end: 30 }, { row: 132, start: 0, end: 32 }],
+    }, "O parágrafo anterior do bloco.\n\nO parágrafo citado pela busca.")]);
+    expect(html).toContain("O parágrafo citado pela busca.");
+    expect(html).not.toContain("O parágrafo anterior do bloco.");
+  });
+
+  it("agrupa itens semânticos pelo enunciado, na ordem da lista, com um rodapé comum", () => {
+    const intro = { row: 118, text: "Enunciado da primeira lista." };
+    const html = draw([
+      item(124, { unitContext: { intro }, meta: [{ key: "number", label: "Nº", value: "404" }] }, "6. Sexto item."),
+      item(130, { unitContext: { intro: { row: 129, text: "Enunciado de outra lista." } } }, "1. Item de outra lista."),
+      item(120, { unitContext: { intro }, meta: [{ key: "number", label: "Nº", value: "404" }] }, "2. Segundo item."),
+    ]);
+    expect(html.match(/>Enunciado</g)).toHaveLength(2);
+    expect(html.match(/Nº 404/g)).toHaveLength(1);
+    expect(html).toMatch(/2\. Segundo item\..*6\. Sexto item\..*>Enunciado<.*1\. Item de outra lista\./s);
+  });
+
+  it("o painel mostra o contexto guardado que ainda não está entre os parágrafos exibidos", () => {
+    const context = {
+      intro: { row: 118, text: "Enunciado já mostrado no corpus." },
+      definition: { row: 100, text: "Definição guardada na pesquisa." },
+      question: { text: "Pergunta guardada na pesquisa." },
+    };
+    const html = renderToStaticMarkup(<UnitContextText context={context} shownRows={[118, 120]} />);
+    expect(html).not.toContain("Enunciado já mostrado");
+    expect(html).toContain("Definição guardada");
+    expect(html).toContain("Pergunta guardada");
+  });
+
+  it("a Híbrida abre o bloco completo mesmo quando o card conserva a chave léxica", () => {
+    const sem = item(130, {
+      unitLayer: "L2", unitSpans: [{ row: 130, start: 0, end: 12 }, { row: 132, start: 0, end: 10 }],
+    }, "Trecho encontrado.\n\nOutro parágrafo.");
+    const lex = { id: "lex", row: 130, title: "", rank: 1, score: 1, trimmed: false, meta: [],
+      text: "Trecho encontrado.", contextRows: [129, 130] };
+    const source = { indexId: "lo", code: "LO", label: "LO", total: 1, shown: 1, items: [lex] };
+    const [hybrid] = fuseHybrid([source], [sem]);
+    const lexical = lexCitation(source, lex);
+    const cite = hybridCitation(hybrid, lexical, semCitations([sem]));
+    expect(cite).toMatchObject({ id: lexical.id, text: "Trecho encontrado.\n\nOutro parágrafo." });
+    expect(cite?.contextRows).toEqual(expect.arrayContaining([129, 130, 132]));
   });
 });
 
@@ -166,21 +242,22 @@ describe("o recorte do trecho no parágrafo (painel lateral)", () => {
 describe("ContinuityBadge: distinção entre dependência estrita e continuidade de ideia", () => {
   it("destaca dependência estrita (depends/continues/fragment) em tom âmbar", () => {
     const dep = renderToStaticMarkup(<ContinuityBadge row={12} contextRows={[11, 12]} continuity="from_previous" dependency="depends" />);
-    expect(dep).toContain("depende de § 11");
+    expect(dep).toContain("Depende do trecho anterior");
     expect(dep).toContain("tone-amber");
 
     const cont = renderToStaticMarkup(<ContinuityBadge row={12} contextRows={[11, 12, 13]} continuity="both" dependency="continues" />);
-    expect(cont).toContain("retoma § 11 · segue no § 13");
+    expect(cont).toContain("Retoma o trecho anterior e segue no próximo");
     expect(cont).toContain("tone-amber");
   });
 
   it("mostra develops e to_next em estilo discreto e ignora uncertain independente", () => {
     const dev = renderToStaticMarkup(<ContinuityBadge row={12} contextRows={[11, 12]} continuity="from_previous" dependency="develops" />);
-    expect(dev).toContain("desenvolve § 11");
+    expect(dev).toContain("Continua do trecho anterior");
+    expect(dev).toContain("Continuidade");
     expect(dev).not.toContain("tone-amber");
 
     const next = renderToStaticMarkup(<ContinuityBadge row={12} contextRows={[12, 13]} continuity="to_next" />);
-    expect(next).toContain("segue no § 13");
+    expect(next).toContain("Segue no próximo trecho");
 
     const unc = renderToStaticMarkup(<ContinuityBadge row={12} continuity="independent" dependency="uncertain" />);
     expect(unc).toBe("");

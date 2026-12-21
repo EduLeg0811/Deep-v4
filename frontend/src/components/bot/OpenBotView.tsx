@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { CitationsProvider } from "../../lib/citations";
 import type { BotJudgeResult, BotSession, BotSettings, BotStyle, Citation, SourceOption } from "../../lib/types";
 import { CitationPane } from "../CitationPane";
+import { SidePanelLayout } from "../SidePanel";
 import { cx, Markdown } from "../ui";
 import { DEFAULT_TYPO, type Typography } from "../ViewToolbar";
 import { BotAnswerReport } from "./BotAnswerReport";
@@ -342,10 +343,17 @@ export function OpenBotView({
     ["--prose-lh" as string]: typo.lineHeight,
     ["--prose-pgap" as string]: typo.paraSpacing,
   } as CSSProperties;
+  const citationPanel = activeCite ? (
+    <div style={typoStyle}>
+      <CitationPane id={activeCite.id} item={activeCite} onPick={setCiteOpen} onClose={() => setCiteOpen(null)} />
+    </div>
+  ) : null;
 
   return (
     <CitationsProvider items={citations} onOpen={setCiteOpen} active={citeOpen}>
       <div className="flex h-full w-full">
+        <SidePanelLayout fullHeight defaultWidth={360} storageKey="dr.botCitePanelWidth"
+          label="painel de citações do BOT" panel={citationPanel}>
         <div className={cx("mx-auto flex h-full w-full gap-6 px-6 pt-14 pb-6 transition-[max-width] duration-300 lg:px-10", widthClass)}>
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Cabeçalho editorial no padrão do ResultsHeader */}
@@ -783,14 +791,8 @@ export function OpenBotView({
             </form>
           </div>
         </div>
-
-          {/* Painel lateral de citação clicável [T#] */}
-          {activeCite && (
-            <div className="hidden w-[360px] shrink-0 lg:block">
-              <CitationPane id={activeCite.id} item={activeCite} onPick={setCiteOpen} onClose={() => setCiteOpen(null)} />
-            </div>
-          )}
         </div>
+        </SidePanelLayout>
 
         {!drawerOpen && (
           <BotDrawerTrigger

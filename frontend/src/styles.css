@@ -34,8 +34,9 @@
   --line-strong: #d9d5c8;
   --clay: #d97757;
   --clay-soft: #f8e6dd;
-  --mark: #fdf0c4;
-  --mark-var: #e3f4dc;
+  --mark: #fff28a;
+  --mark-var: #c4edae;
+  --mark-syn: #f3c7ee;
   color-scheme: light;
 }
 
@@ -84,8 +85,9 @@
   --line-strong: #4b4a45;
   --clay: #e08a6b;
   --clay-soft: #4a3329;
-  --mark: #5a4a1f;
-  --mark-var: #2f4a2c;
+  --mark: #7a6520;
+  --mark-var: #365f37;
+  --mark-syn: #6b3e65;
   color-scheme: dark;
 }
 
@@ -280,9 +282,12 @@ mark.term {
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
-/* variação do termo (plural, derivado, forma do Thesaurus): verde bem claro, abaixo do amarelo do termo */
+/* Família léxica em verde e sinônimos em violeta. */
 mark.term-var {
   background: linear-gradient(transparent 19%, var(--mark-var) 19%, var(--mark-var) 85%, transparent 85%);
+}
+mark.term-syn {
+  background: linear-gradient(transparent 19%, var(--mark-syn) 19%, var(--mark-syn) 85%, transparent 85%);
 }
 
 @keyframes shimmer {

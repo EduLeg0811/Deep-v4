@@ -28,13 +28,13 @@ import { SidePanelLayout } from "./SidePanel";
 import { ConceptTabs, RELATION_TAB } from "./ConceptTabs";
 import { APROF_MODULES, AssocList, capFirst, INTER_MODULES, NEO_MODULES, LIST_MODULES, MODULE_ICONS, MODULE_ORDER, moduleTitle, NumberedList } from "./results/modules";
 import { BLOCO_TABS, isBlocoTab, Skeleton, type BlocoTab, type Tab } from "./results/shared";
-import { lexKey, Panorama, Panoramas, SourceBlock } from "./results/lexical";
+import { lexCitation, lexKey, Panorama, Panoramas, SourceBlock } from "./results/lexical";
 import { ExpandedLexical, expandedOf } from "./results/expanded";
 import { SearchTerms } from "./results/SearchTerms";
 import { PorteiraXray } from "./results/PorteiraXray";
 import { FocusCard } from "./results/FocusCard";
 import { commonTerms, PairLinks } from "./results/PairLinks";
-import { semCitations } from "./results/semantic";
+import { hybridCitation, semCitations, type SemCitation } from "./results/semantic";
 import { hybridGroups, HybridSourceBlock } from "./results/hybrid";
 import { fuseHybrid, HYBRID_LEX_MAX, hybridBySource } from "../lib/hybrid";
 import { GlossaryDefinitionCard, LiteralPill, RelationDefinitionCard, unlabeled } from "./results/Definologia";
@@ -388,16 +388,14 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     const map = new Map(lexItems);
     for (const src of lexSources) {
       for (const it of extraBySource[src.indexId] ?? []) {
-        const meta = (k: string) => it.meta.find((m) => m.key === k)?.value;
-        map.set(lexKey(src, it), {
-          id: it.id, source: src.label, indexId: src.indexId, row: it.row, title: it.title,
-          page: meta("pagina") ?? meta("page"), number: meta("number"), text: it.text,
-          recordId: it.recordId, contextRows: it.contextRows, leadRow: it.leadRow,
-        });
+        map.set(lexKey(src, it), lexCitation(src, it));
       }
     }
     return map;
   }, [lexItems, lexSources, extraBySource]);
+  const readItem: SemCitation | undefined = !readOpen ? undefined
+    : tab === "hibrida" ? hybridCitation(hybridItems.find((it) => it.key === readOpen), allLexItems.get(readOpen), semCites)
+      : (tab === "semantica" ? semCites : tab === "pensatas" ? thoughtCites : allLexItems).get(readOpen);
   const loadMoreLexical = useCallback(async (src: LexicalSource): Promise<boolean> => {
     if (!corpus || loadingMoreBySource[src.indexId]) return false;
     const currentExtra = extraBySource[src.indexId] ?? [];
@@ -704,11 +702,12 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
                         </div>
                       ) : readOpen && (tab === "lexica" || tab === "expandida" || tab === "semantica" || tab === "hibrida" || tab === "pensatas") ? (
                         // as listas: o trecho com os vizinhos na obra (a semântica confere a posição pelo texto)
-                        <div className="hidden lg:block">
+                        <div className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto bg-surface p-3 shadow-lg lg:static lg:max-h-none lg:overflow-visible lg:bg-transparent lg:p-0 lg:shadow-none">
                           <CitationPane id={readOpen} attr="item" re={tab === "lexica" || tab === "expandida" || (tab === "hibrida" && !readSem) ? lexRe : re}
-                            item={(tab === "lexica" || tab === "expandida" || (tab === "hibrida" && !readSem) ? allLexItems
-                              : tab === "semantica" || tab === "hibrida" ? semCites : thoughtCites).get(readOpen)}
-                            title={tab === "pensatas" ? "Pensata no corpus" : "Trecho no corpus"} showEcAllEpigraphs={tab !== "pensatas"} verify={tab === "semantica" || readSem}
+                            item={readItem}
+                            title={tab === "pensatas" ? "Pensata no corpus" : "Trecho no corpus"}
+                            showEcAllEpigraphs={tab !== "pensatas"}
+                            verify={tab === "semantica" || readSem || readItem?.layer === "L2"}
                             revision={rAll.provenance?.corpusFingerprint}
                             onPick={setReadOpen} onClose={() => setReadOpen(null)} />
                         </div>
