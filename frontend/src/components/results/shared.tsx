@@ -8,9 +8,22 @@ export const isBlocoTab = (t: string): t is BlocoTab => (BLOCO_TABS as readonly 
 
 export type Tab = BlocoTab | "dimensoes" | "geral" | "porteira" | "mapa" | "interrelacoes" | "terminologia" | "neo" | "hibrida" | "lexica" | "expandida" | "semantica" | "base" | "taxonomia" | "formas" | "verbetes" | "pensatas" | "grafo" | "relatorio" | "tec" | "artigo" | "caderno";
 
-export function metaParts(meta: { key: string; label: string; value: string }[], skip: string[] = []) {
-  return meta
-    .filter((m) => m.key !== "paragraph_number" && m.label !== "§" && !skip.includes(m.key))
+export function metaParts(meta: { key: string; label: string; value: string }[], indexId: string, skip: string[] = []) {
+  const isWv = indexId === "ecwv";
+  const hidePage = isWv || indexId === "ec-all";
+  const fields = meta.filter((m) => m.key !== "paragraph_number" && m.label !== "§" && !skip.includes(m.key)
+    && !(hidePage && (m.key === "page" || m.key === "pagina" || m.label === "Pág."))
+    && !(isWv && m.key === "author"));
+  if (isWv) {
+    const afterAuthor = fields.findIndex((m) => m.key === "date" || m.key === "number");
+    fields.splice(afterAuthor < 0 ? fields.length : afterAuthor, 0, { key: "author", label: "Autor", value: "Waldo Vieira" });
+  }
+  return fields
+    .map((m) => {
+      if (!isWv || m.key !== "area") return m;
+      const area = m.value.trim();
+      return { ...m, value: area.charAt(0).toUpperCase() + area.slice(1).toLowerCase() };
+    })
     .map((m) => (["Pág.", "Nº"].includes(m.label) ? `${m.label} ${m.value}` : `${m.label}: ${m.value}`));
 }
 

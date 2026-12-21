@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { BarChart3, ChevronDown } from "lucide-react";
 import { useState } from "react";
+import { sourceDisplayName } from "../../lib/apelidos";
 import { sourceTone, toneVars } from "../../lib/tones";
 import type { LexicalItem, LexicalSource, ResearchResult } from "../../lib/types";
 import { cx, MetaLine, Pill, ToneCard } from "../ui";
@@ -50,7 +51,7 @@ export function Panorama({ sources, zero = [], onPick, title = "Panorama por obr
           <ul className="font-serif text-[1.02rem] leading-[var(--prose-lh,1.7)] text-ink-soft">
             {sources.map((s) => (
               <li key={s.indexId} className="flex items-baseline gap-2">
-                <button onClick={() => onPick?.(s.indexId)} className="text-left hover:text-clay">{s.label}</button>
+                <button onClick={() => onPick?.(s.indexId)} className="text-left hover:text-clay">{sourceDisplayName(s.indexId, s.label)}</button>
                 <span className="min-w-6 flex-1 border-b border-dotted border-line" />
                 <span className="tabular-nums">
                   <b>{s.total}</b>
@@ -61,7 +62,7 @@ export function Panorama({ sources, zero = [], onPick, title = "Panorama por obr
             ))}
             {showZero && zero.map((z) => (
               <li key={z.indexId} className="flex items-baseline gap-2 text-muted">
-                <span>{z.label}</span>
+                <span>{sourceDisplayName(z.indexId, z.label)}</span>
                 <span className="min-w-6 flex-1 border-b border-dotted border-line" />
                 <span className="tabular-nums">0</span>
               </li>
@@ -79,7 +80,7 @@ export function Panorama({ sources, zero = [], onPick, title = "Panorama por obr
             className={cx("group grid w-full items-center gap-3 rounded-lg px-1.5 py-1 text-left hover:bg-paper",
               "grid-cols-[minmax(0,15rem)_1fr_3.5rem]")}
           >
-            <span className="truncate text-[13px] text-ink-soft">{s.label}</span>
+            <span className="truncate text-[13px] text-ink-soft">{sourceDisplayName(s.indexId, s.label)}</span>
             <span className="space-y-1">
               <span className="block h-2.5 overflow-hidden rounded-full bg-[var(--tone-bg)]">
                 <motion.span
@@ -111,7 +112,7 @@ export function Panorama({ sources, zero = [], onPick, title = "Panorama por obr
         {showZero && zero.map((z) => (
           <div key={z.indexId} title={`Nenhum ${unit === "parágrafos" ? "parágrafo com o termo" : "trecho"} nesta obra`}
             className="grid w-full grid-cols-[minmax(0,15rem)_1fr_3.5rem] items-center gap-3 px-1.5 py-1">
-            <span className="truncate text-[13px] text-muted">{z.label}</span>
+            <span className="truncate text-[13px] text-muted">{sourceDisplayName(z.indexId, z.label)}</span>
             <span className="h-2.5 rounded-full bg-line/50" />
             <span className="text-right text-[13px] tabular-nums text-muted">0</span>
           </div>
@@ -179,7 +180,8 @@ export function SourceBlock({ src, index, re, open, onToggle, anchor, active, on
     if (part) part.items.push(it);
     else parts.set(key, { title, items: [it] });
   }
-  const metadata = (it: LexicalItem) => [src.label, ...(isLO ? [it.title] : []), ...metaParts(it.meta, ["argumento"])];
+  const label = sourceDisplayName(src.indexId, src.label);
+  const metadata = (it: LexicalItem) => [label, ...(isLO ? [it.title] : []), ...metaParts(it.meta, src.indexId, ["argumento"])];
   return (
     <section id={anchor ?? `src-${src.indexId}`} style={toneVars(tone)}
       className={cx("scroll-mt-20", !text && "overflow-hidden rounded-2xl border border-line bg-surface")}>
@@ -187,7 +189,7 @@ export function SourceBlock({ src, index, re, open, onToggle, anchor, active, on
         className={cx("flex w-full items-center gap-3 text-left",
           text ? "border-b border-dashed border-[var(--tone-bd)] px-0 py-2" : "px-5 py-3.5 hover:bg-paper/60")}>
         <span className="h-6 w-1.5 rounded-full bg-[var(--tone)] opacity-70" />
-        <h3 className="font-serif text-[18px] font-semibold">{src.label}</h3>
+        <h3 className="font-serif text-[18px] font-semibold">{label}</h3>
         <Pill tone={tone}>{src.total} achados</Pill>
         {visible.length < src.total && <span className="text-xs text-muted">exibindo {visible.length}</span>}
         <ChevronDown size={16} className={cx("ml-auto text-muted transition-transform", open && "rotate-180")} />

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, Network, Search } from "lucide-react";
+import { sourceDisplayName } from "../../lib/apelidos";
 import type { HybridItem } from "../../lib/hybrid";
 import { sourceTone, toneVars } from "../../lib/tones";
 import { useViewMode } from "../../lib/viewMode";
@@ -62,7 +63,8 @@ export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, act
   active?: string | null;
   onRead?: (key: string | null) => void;
 }) {
-  const { indexId, label, items } = group;
+  const { indexId, items } = group;
+  const label = sourceDisplayName(indexId, group.label);
   const tone = sourceTone(index);
   const mode = useViewMode();
   const text = mode === "text", cards = mode === "cards";
@@ -105,7 +107,7 @@ export function HybridSourceBlock({ group, index, open, onToggle, lexRe, re, act
                 const grouped = group.length > 1;
                 const Card = grouped ? "div" : "article";
                 const Row = grouped ? "article" : "div";
-                const metadata = (it: HybridItem) => [label, it.title, ...metaParts(it.meta)];
+                const metadata = (it: HybridItem) => [label, it.title, ...metaParts(it.meta, it.indexId)];
                 return (
                   <Card key={listIntroKey(first.it) ?? first.it.key}
                     {...(!grouped && readResult(first.it.key, active, onRead))}

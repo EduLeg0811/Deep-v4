@@ -114,6 +114,42 @@ it.each(["Léxica", "Semântica", "Híbrida"] as const)(
   },
 );
 
+it.each([
+  ["ecwv", "Enciclopédia - WV", "Recexologia", "Waldo Vieira"],
+  ["ec-all", "Enciclopédia - Autores", "RECEXOLOGIA", "Outra Autora"],
+] as const)("padroniza o card de %s nas três abas e preserva os metadados da citação",
+  (indexId, name, area, author) => {
+    const meta = [
+      { key: "area", label: "Especialidade", value: "RECEXOLOGIA" },
+      ...(indexId === "ec-all" ? [{ key: "author", label: "Autor", value: "Outra Autora" }] : []),
+      { key: "date", label: "Data", value: "2006-08-24" },
+      { key: "page", label: "Pág.", value: "42" },
+    ];
+    const hit = {
+      id: "trecho", row: 12, title: "Verbete", text: "Trecho do verbete.", rank: 1, score: 1, trimmed: false, meta,
+    };
+    const src: LexicalSource = {
+      indexId, code: indexId, label: "Nome anterior da fonte", total: 1, shown: 1, items: [hit],
+    };
+    const sem = item(hit.row, { indexId, title: hit.title, source: src.label, meta }, hit.text);
+    const [hybrid] = hybridGroups(fuseHybrid([src], [sem]));
+    const props = { index: 0, re: null, open: true, onToggle: () => {} };
+    const rendered = [
+      renderToStaticMarkup(<SourceBlock {...props} src={src} />),
+      draw([sem]),
+      renderToStaticMarkup(<HybridSourceBlock {...props} group={hybrid} lexRe={null} />),
+    ];
+    for (const html of rendered) {
+      expect(html).toContain(name);
+      expect(html).toContain("Especialidade: " + area);
+      expect(html).toContain("Autor: " + author);
+      expect(html).toContain("Data: 2006-08-24");
+      expect(html).not.toContain("Pág.");
+    }
+    expect(lexCitation(src, hit)).toMatchObject({ indexId, page: "42" });
+  },
+);
+
 describe("trechos semânticos com a unidade do índice", () => {
   it("mantém os indicadores sem mostrar os textos de apoio no card", () => {
     const html = draw([

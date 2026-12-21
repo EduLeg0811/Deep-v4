@@ -59,6 +59,15 @@ const APELIDOS: Record<string, string> = {
   ec_authors: "EC-AUT",
 };
 
+const ENCYCLOPEDIA_NAMES: Record<string, string> = {
+  "ec-all": "Enciclopédia - Autores",
+  ecwv: "Enciclopédia - WV",
+};
+
+export function sourceDisplayName(indexId: string, fallback: string): string {
+  return ENCYCLOPEDIA_NAMES[indexId] ?? fallback;
+}
+
 /** O apelido da fonte pelo `indexId`; sem apelido, `fallback` ou o próprio ID. */
 export function sourceNickname(indexId: string | undefined | null, fallback?: string): string {
   const id = String(indexId ?? "").toLowerCase();

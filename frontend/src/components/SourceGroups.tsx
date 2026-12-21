@@ -1,6 +1,6 @@
 import { Check, ChevronDown, Minus } from "lucide-react";
 import { useId, useState } from "react";
-import { sourceNickname } from "../lib/apelidos";
+import { sourceDisplayName, sourceNickname } from "../lib/apelidos";
 import { groupSources, toggleSourceSelection } from "../lib/sourceGroups";
 import type { SourceOption } from "../lib/types";
 import { cx } from "./ui";
@@ -56,14 +56,15 @@ export function SourceGroups({ sources, selected, fullNames, onChange }: {
             <div id={listId} hidden={!open} className={cx("mt-1 flex-wrap gap-1.5 pl-1", open && "flex")}>
               {works.map((source) => {
                 const on = selected.includes(source.indexId);
-                const nickname = sourceNickname(source.indexId, source.label);
+                const name = sourceDisplayName(source.indexId, source.label);
+                const nickname = sourceNickname(source.indexId, name);
                 return (
                   <button
                     key={source.indexId}
                     type="button"
                     aria-pressed={on}
                     onClick={() => onChange(toggleSourceSelection(selected, [source.indexId]))}
-                    title={`${fullNames ? nickname : source.label} · ${source.records} trechos`}
+                    title={`${fullNames ? nickname : name} · ${source.records} trechos`}
                     className={cx(
                       "inline-flex min-h-6 max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-clay",
                       on
@@ -72,7 +73,7 @@ export function SourceGroups({ sources, selected, fullNames, onChange }: {
                     )}
                   >
                     {on && <Check size={10} className="shrink-0" aria-hidden />}
-                    <span className="min-w-0 break-words text-left">{fullNames ? source.label : nickname}</span>
+                    <span className="min-w-0 break-words text-left">{fullNames ? name : nickname}</span>
                   </button>
                 );
               })}

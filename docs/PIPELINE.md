@@ -73,6 +73,9 @@ dos caches que guardam posições; o entorno de um trecho citado só abre na mes
 tesauro vale para a revisão em que foi construído: com outra, fica indisponível até `scripts/build_thesaurus.py`. Cada
 fonte tem um apelido (`frontend/src/lib/apelidos.ts`, pelo `indexId`), o nome dos lugares curtos: o card Fontes dos
 Ajustes (um ícone alterna apelidos e nomes completos), as obras da tela inicial, a Taxonomia e as listas do BOT.
+Nos Ajustes e nos cards de resultados, os nomes completos são «Enciclopédia - Autores» e «Enciclopédia - WV».
+Os cards das duas fontes omitem a página. Na EC-WV, a linha de metadados mostra «Autor: Waldo Vieira» e a
+especialidade com apenas a inicial maiúscula.
 
 **Léxica** (MainServer, por obra, BM25):
 - conta e pagina ocorrências no corpo do trecho. O nome do verbete serve de identificação no card.

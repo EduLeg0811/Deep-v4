@@ -1,7 +1,7 @@
 import { ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareText, SlidersHorizontal, Tags } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
-import { sourceNickname, useFullSourceNames } from "../../lib/apelidos";
+import { sourceDisplayName, sourceNickname, useFullSourceNames } from "../../lib/apelidos";
 import { defaultAllSourceIds, menuSources, NO_SOURCES } from "../../lib/config";
 import type { BotSettings, BotStyle, Options } from "../../lib/types";
 import { cx, InfoTip, Segmented } from "../ui";
@@ -55,7 +55,10 @@ export function BotSettingsPanel({
   const botSources = botSettings.sources ?? DEFAULT_BOT_SETTINGS.sources!;
   const visibleSources = menuSources(allSources, true);
   const [fullNames, setFullNames] = useFullSourceNames();
-  const shownName = (s: { indexId: string; label: string }) => (fullNames ? s.label : sourceNickname(s.indexId, s.label));
+  const shownName = (s: { indexId: string; label: string }) => {
+    const name = sourceDisplayName(s.indexId, s.label);
+    return fullNames ? name : sourceNickname(s.indexId, name);
+  };
   const selected = botSources.includes(NO_SOURCES)
     ? []
     : botSources.length ? botSources : visibleSources.map((s) => s.indexId);
@@ -177,13 +180,13 @@ export function BotSettingsPanel({
                     const cap = maxSlotsOf(s.indexId);
                     return (
                       <div key={s.indexId} className="flex items-center gap-1.5 rounded-lg border border-line/60 bg-paper/70 px-2 py-1 text-[11px]">
-                        <span className="min-w-0 flex-1 truncate text-ink" title={s.label}>
+                        <span className="min-w-0 flex-1 truncate text-ink" title={sourceDisplayName(s.indexId, s.label)}>
                           {shownName(s)}
                         </span>
                         <span className="shrink-0 text-[10px] text-muted tabular-nums" title="Vagas máximas proporcionais com todas as obras ativas">
                           ≤{cap}
                         </span>
-                        <div className="inline-flex shrink-0 rounded-md border border-line bg-surface p-0.5" role="group" aria-label={`Importância de ${s.label}`}>
+                        <div className="inline-flex shrink-0 rounded-md border border-line bg-surface p-0.5" role="group" aria-label={`Importância de ${sourceDisplayName(s.indexId, s.label)}`}>
                           {[1, 2, 3, 4, 5].map((lvl) => (
                             <button
                               key={lvl}

@@ -38,6 +38,17 @@ describe("blocos de Fontes", () => {
     expect(toggleSourceSelection(["lo-tab", ...both], both)).toEqual(["lo-tab"]);
   });
 
+  it("usa os nomes padronizados da Enciclopédia no seletor e conserva os apelidos", () => {
+    const full = renderToStaticMarkup(<SourceGroups sources={sources} selected={[]} fullNames onChange={() => {}} />);
+    expect(full).toContain(">Enciclopédia - Autores<");
+    expect(full).toContain(">Enciclopédia - WV<");
+    const short = renderToStaticMarkup(<SourceGroups sources={sources} selected={[]} fullNames={false} onChange={() => {}} />);
+    expect(short).toContain(">EC-ALL<");
+    expect(short).toContain(">EC-WV<");
+    expect(short).toContain('title="Enciclopédia - Autores · 15 trechos"');
+    expect(short).toContain('title="Enciclopédia - WV · 15 trechos"');
+  });
+
   it("começa com os blocos recolhidos e mantém disponíveis o contador e a seleção do bloco", () => {
     const html = renderToStaticMarkup(<SourceGroups sources={sources} selected={["lo-tab", "ecwv"]} fullNames={false} onChange={() => {}} />);
     expect(html).toContain('role="checkbox" aria-checked="mixed" aria-label="Selecionar obras de Tratados"');
