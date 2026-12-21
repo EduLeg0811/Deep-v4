@@ -90,13 +90,14 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
     *Por quê:* o MainServer aceita em silêncio um ID desconhecido nas ocorrências (o `ec` antigo dava zero trechos
     com o total do corpus inteiro e um cursor): sem a conferência, a aba sai vazia com um número falso.
     *Guardião:* `test_corpus_oficial.py`, `test_rotas_http.py`.
-30. **Uma versão da Enciclopédia por pesquisa.** O catálogo oferece Enciclopédia - Seleta WV (`ecwv`, EC-WV)
-    e Enciclopédia - Todos autores (`ec-all`, EC-ALL), compilada da Verbetoteca. A seleção explícita das duas
-    é recusada. O bloco Enciclopédia usa a escolha atual e, quando vazio, oferece EC-WV por padrão.
+30. **Seleção independente das fontes da Enciclopédia.** O catálogo oferece Enciclopédia - Seleta WV (`ecwv`, EC-WV)
+    e Enciclopédia - Todos autores (`ec-all`, EC-ALL), compilada da Verbetoteca e com os verbetes de Waldo Vieira
+    retirados. O bloco Enciclopédia permite marcar cada fonte ou ambas. A Léxica e a Semântica consultam as
+    fontes selecionadas.
     O verbete reúne os parágrafos por `metadata.entry_id`, dentro da obra. `metadata.kind` identifica a seção.
     A leitura de apoio recupera as seções da mesma obra pelo índice do corpus, preservando a identidade da citação.
     Os IDs `ec` e `ec_authors` continuam legados e pedem nova seleção.
-    *Por quê:* evita contar em dobro o conteúdo comum às versões e preserva a atribuição de cada verbete.
+    *Por quê:* os acervos foram separados e podem ser consultados juntos, preservando a origem de cada trecho.
     *Guardião:* `test_corpus_oficial.py`, `test_showcase.py`, `test_bot_phase2.py`.
 31. **Posição só vale na revisão.** O `corpusFingerprint` vai à proveniência da pesquisa e às chaves dos caches que
     guardam posições (vetores, totais, contagens do Thesaurus, Clusters); o derivado de outra revisão fica

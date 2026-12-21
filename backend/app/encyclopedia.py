@@ -15,7 +15,7 @@ DEFINOLOGIA = "definologia"
 
 
 def ec_index(source_ids: Iterable[str] = ()) -> str:
-    """A versão selecionada, com a Seleta como padrão de leituras sem seleção explícita."""
+    """A primeira fonte selecionada para leituras de um único verbete, com a Seleta como padrão."""
     return next((source for source in source_ids if source in EC_INDEXES), EC)
 
 

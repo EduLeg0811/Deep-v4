@@ -277,6 +277,38 @@ def test_busca_corpus_pula_redacao_e_gera_megacons(tmp_path, monkeypatch, kind):
         assert any("trecho recuperado exclusivamente" in p.text for p in doc.paragraphs)
 
 
+def test_busca_corpus_consulta_as_duas_fontes_da_enciclopedia(tmp_path, monkeypatch):
+    selected = ["ecwv", "ec-all"]
+    catalog = [{"indexId": sid, "id": sid, "label": sid} for sid in [*selected, "lo-tab"]]
+    lexical_calls = []
+    semantic_calls = []
+
+    class EncyclopediaMS(FakeMS):
+        def install(self, mp):
+            super().install(mp)
+            mp.setattr(pipeline.ms, "lexical_sources", lambda: catalog)
+            mp.setattr(pipeline.ms, "semantic_overview", self.semantic)
+
+        def occurrences(self, term, sid, size, ordering="bm25", whole=0, variants=None):
+            lexical_calls.append(sid)
+            return {"totalFound": 1, "results": [_row(sid, 1, term)]}
+
+        def semantic(self, term, limit, threshold, *, source_ids, **kwargs):
+            semantic_calls.append(source_ids)
+            return {"groups": [{"matches": [
+                {"index_id": sid, "lexical_row": 2, "score": 0.85,
+                 "text": f"Uma comparação entre fatos e parafatos que fundamenta a análise das experiências registradas na fonte {sid}."}
+                for sid in source_ids
+            ]}]}
+
+    job = _run(tmp_path, monkeypatch, EncyclopediaMS(), sources=selected, researchMode="corpus", searchType="hybrid", tabs=["caderno"])
+    assert job.status == "done", job.error
+    assert set(lexical_calls) == set(selected)
+    assert semantic_calls == [selected]
+    assert {s["indexId"] for s in job.result["lexical"]["sources"]} == set(selected)
+    assert {s["indexId"] for s in job.result["semantic"]["items"]} == set(selected)
+
+
 def test_busca_corpus_sem_aviso_falso_de_teto_da_ia(tmp_path, monkeypatch):
     class BigCorpusMS(FakeMS):
         def occurrences(self, term, source_id, page_size, ordering="bm25", whole=0, variants=None):

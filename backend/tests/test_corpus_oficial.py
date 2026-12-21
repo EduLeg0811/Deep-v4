@@ -83,9 +83,7 @@ def test_tres_casos_de_selecao_todas_nenhuma_e_invalida():
     mista = ["ecwv", "lo-tab", "lo-intro", "tnp"]
     assert fontes.validar(mista) == mista
     assert fontes.validar(["ec-all", "lo-tab"]) == ["ec-all", "lo-tab"]
-    with pytest.raises(fontes.SelecaoFontes) as exc:
-        fontes.validar(["ecwv", "ec-all", "lo-tab"])
-    assert exc.value.motivo == "enciclopedia" and exc.value.ids == ["ecwv", "ec-all"]
+    assert fontes.selecao_pesquisa(["ecwv", "ec-all", "lo-tab"]) == ["ecwv", "ec-all", "lo-tab"]
 
 
 def test_a_migracao_dos_ids_antigos_e_uma_so_e_mantem_lo_intro_e_lo_tab():
@@ -114,7 +112,7 @@ def test_id_desconhecido_nao_chega_ao_mainserver(monkeypatch):
 
 
 def test_payload_com_as_fontes_todas_cabe_nas_rotas(monkeypatch, tmp_path: Path):
-    todas = [source for source in fontes.todas() if source != "ec-all"]
+    todas = fontes.todas()
     assert len(todas) >= 39
     client = TestClient(main.app)
     monkeypatch.setattr(config, "BOT_CHATS_DIR", tmp_path / "chats")

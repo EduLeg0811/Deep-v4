@@ -2,7 +2,7 @@ import { ChevronDown, Columns2, Download, FlaskConical, Library, MessageSquareTe
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { sourceNickname, useFullSourceNames } from "../../lib/apelidos";
-import { defaultAllSourceIds, exclusiveEncyclopedia, menuSources, NO_SOURCES } from "../../lib/config";
+import { defaultAllSourceIds, menuSources, NO_SOURCES } from "../../lib/config";
 import type { BotSettings, BotStyle, Options } from "../../lib/types";
 import { cx, InfoTip, Segmented } from "../ui";
 import { DEFAULT_BOT_SETTINGS, DEFAULT_BOT_SOURCE_WEIGHTS } from "../../lib/settings";
@@ -58,7 +58,7 @@ export function BotSettingsPanel({
   const shownName = (s: { indexId: string; label: string }) => (fullNames ? s.label : sourceNickname(s.indexId, s.label));
   const selected = botSources.includes(NO_SOURCES)
     ? []
-    : exclusiveEncyclopedia(botSources.length ? botSources : visibleSources.map((s) => s.indexId));
+    : botSources.length ? botSources : visibleSources.map((s) => s.indexId);
   const visibleSelected = visibleSources.filter((s) => selected.includes(s.indexId)).length;
 
   const patchBot = (p: Partial<BotSettings>) => {
@@ -74,7 +74,7 @@ export function BotSettingsPanel({
     patchBot({ sources: next.length ? next : [NO_SOURCES] });
   };
   const selectAllSources = () => {
-    const ids = defaultAllSourceIds(visibleSources, selected);
+    const ids = defaultAllSourceIds(visibleSources);
     patchBot({ sources: ids.length ? ids : [NO_SOURCES] });
   };
   const restoreBot = () => {

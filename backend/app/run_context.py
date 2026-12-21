@@ -81,8 +81,7 @@ class ContextSteps:
 
 
     def works(self) -> list[str]:
-        """O escopo de obras da pesquisa, o mesmo em todas as etapas (A18): as escolhidas, com uma Enciclopédia só
-        (`selected`); vazio quando o usuário não escolheu (todas) ou quando a seleção explícita é vazia."""
+        """O escopo de obras escolhido (A18), vazio quando a seleção é implícita ou explicitamente vazia."""
         scope = getattr(self, "scope_info", None)
         if scope is not None:
             if scope.get("explicitEmpty"):

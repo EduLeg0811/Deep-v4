@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { GlossaryMode, Options, Settings, ShowcaseMode } from "../lib/types";
 import { useFullSourceNames } from "../lib/apelidos";
-import { defaultAllSourceIds, exclusiveEncyclopedia, menuSources, NO_SOURCES } from "../lib/config";
+import { defaultAllSourceIds, menuSources, NO_SOURCES } from "../lib/config";
 import { AI_ROLES, allRoles, effortsFor, fitToOptions, resetRoles } from "../lib/settings";
 import { VIEW_MODES } from "../lib/viewMode";
 import { ALL_TABS, BLOCO_CARDS, CHOICE_TABS, ESSENTIAL_TABS, tabsOf, type ChoiceTab } from "../lib/tabs";
@@ -339,13 +339,13 @@ export function SettingsPanel({
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings({ ...settings, [k]: v });
   const allSources = options?.sources ?? [];
   const noneSelected = settings.sources.includes(NO_SOURCES);
-  const selected = noneSelected ? [] : exclusiveEncyclopedia(settings.sources.length ? settings.sources : allSources.map((s) => s.indexId));
+  const selected = noneSelected ? [] : settings.sources.length ? settings.sources : allSources.map((s) => s.indexId);
   const setSourceSelection = (next: string[]) => {
     set("sources", next.length === 0 ? [NO_SOURCES] : next.length === allSources.length ? [] : next);
   };
   const selectAllSources = () => {
     if (!visibleSources.length) return;
-    const ids = defaultAllSourceIds(visibleSources, selected);
+    const ids = defaultAllSourceIds(visibleSources);
     set("sources", ids.length ? ids : [NO_SOURCES]);
   };
   const visibleSources = menuSources(allSources, true);

@@ -66,7 +66,7 @@ cada `start_*` com `ResearchRun.pula`) e `research.py` (`ResearchRun.run`, a ord
 
 **Fontes** (`fontes.py`, `mainserver.lexical_catalog`; regras 29 a 31 do `DECISOES.md`): as obras são as fontes
 pesquisáveis do catálogo léxico do MainServer, pelo `indexId` oficial (a Enciclopédia oferece `ecwv` e `ec-all`,
-com seleção exclusiva; o Léxico de Ortopensatas tem a tabela, `lo-tab`, e a introdução,
+selecionáveis individualmente ou juntas; o Léxico de Ortopensatas tem a tabela, `lo-tab`, e a introdução,
 `lo-intro`). A rota confere a seleção antes de começar (422 com o
 motivo) e cada chamada léxica confere os IDs de novo. O `corpusFingerprint` do catálogo vai à proveniência e às chaves
 dos caches que guardam posições; o entorno de um trecho citado só abre na mesma revisão e com o mesmo ID nativo. O

@@ -26,7 +26,7 @@ Prioridade: **P0** protege o que existe, **P1** consolida, **P2** evolui.
 
 | # | P | Item | Critério de pronto |
 | :-- | :-- | :-- | :-- |
-| 117 | P1 | Publicar o índice semântico de EC-ALL. A fonte léxica já está publicada no DeepServer, com seleção exclusiva no Deep-v4. A rota separada foi retirada do DeepServer. | Após autorização da geração paga, EC-ALL aparece no inventário semântico, recupera trechos por vetores e mantém o alinhamento dos IDs nativos. |
+| 117 | P1 | Publicar o índice semântico de EC-ALL. A fonte léxica já está publicada no DeepServer. Nos Ajustes do Deep-v4, EC-WV e EC-ALL podem ser selecionadas juntas ou separadas. A rota separada foi retirada do DeepServer. | Após autorização da geração paga, EC-ALL aparece no inventário semântico, recupera trechos por vetores e mantém o alinhamento dos IDs nativos. |
 
 ## Fechados
 

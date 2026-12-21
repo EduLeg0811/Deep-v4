@@ -18,7 +18,7 @@ from __future__ import annotations
 from typing import Any, Iterable
 
 from . import mainserver as ms
-from .encyclopedia import EC_INDEXES, EC_LABELS
+from .encyclopedia import EC_LABELS
 
 # Os IDs antigos das preferências com correspondência clara no catálogo oficial.
 LEGADO: dict[str, str] = {
@@ -81,12 +81,9 @@ def validar(ids: Iterable[Any]) -> list[str]:
     lista = list(dict.fromkeys(s for s in lista if s and s != "__none__"))
     retiradas = [s for s in lista if s.lower() in RETIRADAS]
     if retiradas:
-        raise SelecaoFontes("retirada", "A fonte antiga da Enciclopédia foi retirada. Escolha EC-WV ou EC-ALL.", retiradas)
+        raise SelecaoFontes("retirada", "A fonte antiga da Enciclopédia foi retirada. Selecione EC-WV, EC-ALL ou ambas.", retiradas)
     if not lista:
         raise SelecaoFontes("vazia", "Nenhuma fonte selecionada.")
-    enciclopedias = [s for s in lista if s in EC_INDEXES]
-    if len(enciclopedias) > 1:
-        raise SelecaoFontes("enciclopedia", "Escolha só uma versão da Enciclopédia, EC-WV ou EC-ALL.", enciclopedias)
     try:
         return ms.check_sources(lista)
     except ms.FonteInvalida:

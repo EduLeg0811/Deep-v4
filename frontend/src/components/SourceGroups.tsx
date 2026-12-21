@@ -2,7 +2,6 @@ import { Check, ChevronDown, Minus } from "lucide-react";
 import { useId, useState } from "react";
 import { sourceNickname } from "../lib/apelidos";
 import { groupSources, toggleSourceSelection } from "../lib/sourceGroups";
-import { ENCYCLOPEDIAS } from "../lib/config";
 import type { SourceOption } from "../lib/types";
 import { cx } from "./ui";
 
@@ -20,7 +19,7 @@ export function SourceGroups({ sources, selected, fullNames, onChange }: {
       {groupSources(sources).map(({ label, works }, index) => {
         const ids = works.map((source) => source.indexId);
         const count = ids.filter((id) => selected.includes(id)).length;
-        const total = ids.every((source) => ENCYCLOPEDIAS.includes(source)) ? 1 : ids.length;
+        const total = ids.length;
         const all = count === total;
         const open = expanded.includes(label);
         const listId = `${id}-${index}`;
@@ -32,7 +31,7 @@ export function SourceGroups({ sources, selected, fullNames, onChange }: {
                 role="checkbox"
                 aria-checked={all ? true : count > 0 ? "mixed" : false}
                 aria-label={`Selecionar obras de ${label}`}
-                onClick={() => onChange(toggleSourceSelection(selected, all ? ids.filter((source) => selected.includes(source)) : ids))}
+                onClick={() => onChange(toggleSourceSelection(selected, ids))}
                 className="grid size-7 shrink-0 place-items-center rounded hover:bg-line/40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-clay"
               >
                 <span aria-hidden className={cx(

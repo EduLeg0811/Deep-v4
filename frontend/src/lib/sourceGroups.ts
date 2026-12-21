@@ -1,5 +1,5 @@
 import type { SourceOption } from "./types";
-import { ENCYCLOPEDIAS, exclusiveEncyclopedia } from "./config";
+import { ENCYCLOPEDIAS } from "./config";
 
 const SOURCE_GROUPS = [
   ["Tratados", ["projeciologia", "book-700-exp", "hsp", "hsr", "dac", "lo-tab", "lo-intro"]],
@@ -38,6 +38,5 @@ export function groupSources(sources: SourceOption[]) {
 
 export function toggleSourceSelection(selected: string[], ids: string[]): string[] {
   if (ids.every((id) => selected.includes(id))) return selected.filter((id) => !ids.includes(id));
-  return exclusiveEncyclopedia([...new Set([...selected, ...ids])],
-    ids.length === 1 ? ids[0] : selected.find((id) => ENCYCLOPEDIAS.includes(id)));
+  return [...new Set([...selected, ...ids])];
 }

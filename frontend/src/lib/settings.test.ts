@@ -214,8 +214,8 @@ describe("modelos e esforços", () => {
 });
 
 describe("botão Todas das fontes", () => {
-  it("marca a introdução do Léxico e deixa o Zéfiro e as primeiras edições de fora", () => {
-    const fontes = ["lo-tab", "lo-intro", "zf", "proj1986", "ecwv"].map((indexId) => ({ indexId, label: indexId }));
-    expect(defaultAllSourceIds(fontes)).toEqual(["lo-tab", "lo-intro", "ecwv"]);
+  it("marca a introdução do Léxico e as duas fontes da Enciclopédia, com as exclusões habituais", () => {
+    const fontes = ["lo-tab", "lo-intro", "zf", "proj1986", "ecwv", "ec-all"].map((indexId) => ({ indexId, label: indexId }));
+    expect(defaultAllSourceIds(fontes)).toEqual(["lo-tab", "lo-intro", "ecwv", "ec-all"]);
   });
 });
