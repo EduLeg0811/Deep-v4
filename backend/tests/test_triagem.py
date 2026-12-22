@@ -68,10 +68,10 @@ def test_dois_trechos_vao_na_pergunta(monkeypatch):
 
 
 def test_sem_trecho_ou_sem_resposta_fica_incerto(monkeypatch):
-    _setup(monkeypatch, {"maxiproéxis": None}, snippets={"semtrecho": []})
-    out = triagem.triage("proéxis", [{"form": "semtrecho", "layer": "radical"}, {"form": "maxiproéxis", "layer": "radical"}],
+    _setup(monkeypatch, {"maxiproéxis": None}, snippets={"neoproéxis": []})
+    out = triagem.triage("proéxis", [{"form": "neoproéxis", "layer": "radical"}, {"form": "maxiproéxis", "layer": "radical"}],
                          ["lo"])
-    assert out["classes"] == {"semtrecho": "incerto", "maxiproéxis": "incerto"}
+    assert out["classes"] == {"neoproéxis": "incerto", "maxiproéxis": "incerto"}
     assert out["disagree"] == []
 
 
@@ -312,3 +312,25 @@ def test_expressao_de_secao_de_sinonimia_so_entra_julgada(monkeypatch):
 
     monkeypatch.setattr(equivalencia, "julgar", falha)
     assert triagem.triage("dessoma", cands[:1], ["hsr"], term_docs=120)["classes"] == {"decesso": "relacionado"}
+
+
+def test_forma_so_da_palavra_sem_o_prefixo_comeca_desmarcada(monkeypatch):
+    """Em «dessoma», «ressoma» e «soma» partilham só a palavra sem o prefixo: relacionadas, fora da busca até a pessoa incluir."""
+    asked = _setup(monkeypatch, {})
+    cands = [{"form": "dessomática", "layer": "radical", "sense": "same", "docs": 249},
+             {"form": "ressoma", "layer": "radical", "sense": "same", "docs": 374},
+             {"form": "somática", "layer": "radical", "sense": "unknown", "docs": 359},
+             {"form": "psicossoma", "layer": "radical", "sense": "other", "docs": 473},
+             {"form": "Macrossoma Idiota", "layer": "familia", "origin": "locucao", "docs": 21},
+             {"form": "autodessoma", "layer": "familia", "docs": 15}]
+    out = triagem.triage("dessoma", cands, ["lo"], term_docs=667)
+    assert out["classes"] == {"dessomática": "vizinho", "ressoma": "relacionado", "somática": "relacionado",
+                              "psicossoma": "fora", "Macrossoma Idiota": "relacionado", "autodessoma": "vizinho"}
+    assert out["otherBase"] == ["ressoma", "somática", "Macrossoma Idiota"]
+    assert asked == [] and out["disagree"][0]["form"] == "psicossoma" and len(out["disagree"]) == 1
+
+
+def test_familia_da_locucao_nao_passa_pela_regra_do_prefixo(monkeypatch):
+    _setup(monkeypatch, {})
+    out = triagem.triage("recuperação de cons", [{"form": "recuperar os cons", "layer": "familia"}], ["lo"])
+    assert out["classes"] == {"recuperar os cons": "vizinho"} and out["otherBase"] == []

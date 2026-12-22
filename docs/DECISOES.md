@@ -140,6 +140,15 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
     `test_porteira_corpus.py` (a Busca Corpus aplica o campo de cada conceito),
     `test_arquitetura_bases.py` (a triagem na categoria língua).
 
+    **A família é a do termo com o prefixo dele (decisão do dono em 21/12/2026).** A forma ou expressão da família que
+    não contém o radical do termo com o prefixo («ressoma», «soma» e «Macrossoma Idiota» em «dessoma») entra na triagem
+    como «relacionado»: começa desmarcada, e a pessoa pode incluí-la. O oposto que contém o radical («anticosmoética»)
+    continua marcado. A locução não passa por esta regra.
+    *Por quê:* em 100 termos sorteados, 44% das formas da família que iam à busca eram de outro conceito. Em 100 termos
+    fora do ajuste, a regra tira 71% delas e perde 4% das boas; a pergunta à IA tirava mais, com 12% de perda ou mais.
+    *Guardião:* `test_radicais.py::test_da_familia_separa_a_familia_do_termo_da_palavra_sem_o_prefixo`,
+    `test_triagem.py::test_forma_so_da_palavra_sem_o_prefixo_comeca_desmarcada`.
+
 ## 0004 + 0005 · Blocos
 
 Opcionais e desligados no padrão (regra 3). Quando ligados:

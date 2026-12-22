@@ -148,4 +148,15 @@ describe("porteira: vários conceitos (etapa 4)", () => {
     // sem a triagem, nada das seções foi confirmado
     expect([...conceptWords("dessoma", { docs: 9, forms: [], synonyms }).off].sort()).toEqual(["funeral", "morte biologica"]);
   });
+
+  it("a forma que só tem a raiz em comum começa fora, com o motivo, e entra na família se a pessoa incluir", () => {
+    const forms = [{ form: "dessomática", layer: "radical", docs: 249, sense: "same" }, { form: "ressoma", layer: "radical", docs: 374, sense: "same" }];
+    const triage: Triage = { classes: { "dessomática": "vizinho", ressoma: "relacionado" }, otherBase: ["ressoma"] };
+    const { words, inflections, off } = conceptWords("dessoma", { docs: 667, forms, synonyms: [], triage });
+    const groups = conceptGroups(words, off, triage, inflections);
+    expect(groups.vizinho.map((w) => w.form)).toEqual(["dessomática"]);
+    expect(groups.fora).toEqual([{ w: expect.objectContaining({ form: "ressoma" }), why: "só a raiz em comum com o termo: inclua se quiser" }]);
+    expect(conceptAnswer("dessoma", words, off)).toMatchObject({ familia: ["dessomática"], fora: ["ressoma"] });
+    expect(conceptAnswer("dessoma", words, new Set()).familia).toEqual(["ressoma", "dessomática"]);
+  });
 });

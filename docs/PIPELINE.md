@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 21/12/2026, versão 1.7.085 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 21/12/2026, versão 1.7.086 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -41,6 +41,9 @@ formas, a Família e o tesauro usam), frontend `components/porteira/` e `compone
 - Abre os níveis do «O que estudar» (Ajustes): termo literal → Família Léxica → Campo Semântico. A pessoa confirma as
   formas da família e os sinônimos (os marcados vão à busca; os desmarcados ficam fora). «Perguntar» só pergunta com a
   porteira em Variantes; em Grafia ou Desligada, a pesquisa estuda o termo literal.
+- A forma da família que não tem o radical do termo com o prefixo dele («ressoma» e «soma» em «dessoma») começa
+  desmarcada, com o motivo (`radicais.da_familia`, na triagem); a pessoa pode incluí-la. As vagas da família ficam para
+  as formas seguintes.
 - Se as obras mudam com as órbitas abertas, as contagens, os sentidos e os sinônimos são lidos de novo nelas. As formas
   que a pessoa marcou ou tirou e a nuance ficam; o sentido volta ao sugerido.
 - Na **Busca Corpus**, com vários conceitos, cada um leva o seu campo (`run_lexical._resolve_corpus_concepts`): em

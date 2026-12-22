@@ -8,6 +8,8 @@ export type TriageClass = "mesmo" | "vizinho" | "fora" | "incerto" | "contido" |
 export interface Triage {
   classes: Record<string, TriageClass>;
   noise?: string[];
+  /** As da família que só partilham com o termo a palavra sem o prefixo (dessoma: ressoma, soma). */
+  otherBase?: string[];
   asked?: number;
   error?: string;
 }
@@ -38,6 +40,7 @@ const byDocsDesc = (a: OrbWord, b: OrbWord) => (b.docs ?? 0) - (a.docs ?? 0);
 export function conceptGroups(words: OrbWord[], off: Set<string>, triage: Triage | null | undefined,
   inflections: Set<string>, noisy: Set<string> = new Set()): ConceptGroups {
   const noise = new Set((triage?.noise ?? []).map(fold));
+  const otherBase = new Set((triage?.otherBase ?? []).map(fold));
   const out: ConceptGroups = { mesmo: [], vizinho: [], fora: [] };
   for (const w of words) {
     const k = fold(w.form);
@@ -45,6 +48,7 @@ export function conceptGroups(words: OrbWord[], off: Set<string>, triage: Triage
     if (inflections.has(k)) continue;
     if (off.has(k)) {
       const why = noise.has(k) || noisy.has(k) ? "frequente demais: traria trechos de outros assuntos"
+        : otherBase.has(k) ? "só a raiz em comum com o termo: inclua se quiser"
         : c === "relacionado" || (!triage && isUnproved(w)) ? "expressão relacionada, não sinônimo: inclua se quiser"
         : c === "fora" ? (w.origin === "radical-outro" ? "outro sentido no corpus" : "outro assunto")
         : w.origin === "radical-outro" ? "outro sentido no corpus (homônimo)"

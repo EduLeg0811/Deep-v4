@@ -5,6 +5,8 @@
 - `derivado`: a forma sem a vogal final e o plural, a mesma para as flexões de um derivado (assediadores → assediador);
 - `derivacional`: o radical sem o sufixo de derivação do catálogo (projeção → proje; assediadores → assed);
 - `comum`: o começo comum da cabeça com as variantes (proéxis, proexologia → proex), ou o derivacional;
+- `com_prefixo`: o radical que guarda o prefixo (dessomatologia → dessomat), para saber se uma forma é da família do
+  próprio termo ou só da palavra sem o prefixo (soma, ressoma);
 - `temas`: as formas da cabeça que o tesauro tenta como começo de derivados (proexis → proex).
 
 As palavras chegam normalizadas (sem acento, minúsculas), menos em `flexao`, que guarda os acentos da locução.
@@ -112,6 +114,35 @@ def comum(head: str, variants: list[str]) -> str:
         if d and d != root and root.startswith(d):
             root = d
     return root
+
+
+# os finais que `com_prefixo` tira, um por vez, do mais longo ao mais curto dentro de cada família de final
+_FINAIS = [re.compile(f"(?:{x})$") for x in (
+    "[aei]dor(?:a|es|as)?", "[aei]ntes?", "istic[oa]s?", "ologia", "ologic[oa]s?", "logia", "alidade", "icidade",
+    "ividade", "idade", "amento", "imento", "acao", "icao", "cao", "ismo", "ista", "ica", "ico", "es", "is", "as", "os",
+    "[aeiou]s?")]
+
+
+def com_prefixo(term: str) -> str:
+    """O radical do termo com o prefixo dele: dessoma → dessom, cosmoeticologia → cosmoet, governante → govern. Tira um
+    final depois do outro, sem ficar abaixo de ROOT_MIN letras."""
+    w = norm(term).replace(" ", "").replace("-", "")
+    while True:
+        for final in _FINAIS:
+            stem = final.sub("", w)
+            if stem != w and len(stem) >= ROOT_MIN:
+                w = stem
+                break
+        else:
+            return w
+
+
+def da_familia(term: str, form: str) -> bool:
+    """`form` (palavra ou expressão) contém o radical do termo com o prefixo: «dessomática» é da família de «dessoma»;
+    «ressoma» e «soma» não são. Só decide para o termo de uma palavra: a família da locução tem regra própria."""
+    if len(norm(term).split()) != 1:
+        return True
+    return com_prefixo(term) in norm(form).replace(" ", "").replace("-", "")
 
 
 def temas(term: str, minimo: int) -> list[str]:

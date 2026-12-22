@@ -13,7 +13,7 @@ import logging
 import time
 from typing import Any
 
-from . import mainserver as ms
+from . import mainserver as ms, radicais
 from .rerank import sense_input
 from .textutil import is_inflection, norm, plain
 
@@ -24,7 +24,8 @@ MESMO, VIZINHO, FORA, INCERTO = "mesmo", "vizinho", "fora", "incerto"
 # «consecução da programação existencial»): a busca do termo já traz os parágrafos dele; não se pergunta nem se mostra
 CONTIDO = "contido"
 # a expressão de uma seção de sinonímia que não é o mesmo conceito, ou sem veredito: começa fora da busca, e a pessoa
-# pode incluí-la (a seção propõe candidatos, não prova sinonímia)
+# pode incluí-la (a seção propõe candidatos, não prova sinonímia). Também a forma da família que só partilha a palavra
+# sem o prefixo do termo (`radicais.da_familia`): em «dessoma», «ressoma» e «soma» são outros conceitos
 RELACIONADO = "relacionado"
 MESMO_MIN = 0.70
 SYNONYM_MIN = 0.60
@@ -136,7 +137,8 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
            term_docs: int | None = None) -> dict[str, Any]:
     """`candidates`: [{form, layer, snippet?, sense?, docs?}] (o primeiro de cada forma vale). `term_docs`: os documentos
     do termo, para o corte de ruído (a forma do núcleo nunca é cortada). Devolve
-    {"classes": {forma: mesmo|vizinho|relacionado|fora|incerto|contido}, "asked", "ms", "disagree": [{form, layer, class}]}; com a
+    {"classes": {forma: mesmo|vizinho|relacionado|fora|incerto|contido}, "asked", "ms", "disagree": [{form, layer, class}],
+    "otherBase": as da família que só partilham a palavra sem o prefixo do termo}; com a
     Decisions fora do ar, as perguntadas ficam «incerto» e `error` diz por quê."""
     t0 = time.perf_counter()
     own = norm(term)
@@ -151,6 +153,7 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
     classes: dict[str, str] = {c["form"]: RELACIONADO for c in items[MAX_CANDIDATES:] if c.get("origin") in ("sinonimia", "relacionada")}
     items = items[:MAX_CANDIDATES]
     noise: list[str] = []
+    other_base: list[str] = []
     ask: list[dict[str, Any]] = []
     section: list[str] = []
     core = [c["form"] for c in items if c.get("layer") == "nucleo"]
@@ -179,6 +182,9 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
             classes[c["form"]] = RELACIONADO
         elif c.get("origin") == "relacionada":
             classes[c["form"]] = RELACIONADO
+        elif c.get("layer") in ("familia", "radical") and c.get("sense") != "other" and not radicais.da_familia(term, c["form"]):
+            classes[c["form"]] = RELACIONADO
+            other_base.append(c["form"])
         elif c.get("layer") in BY_RULE:
             classes[c["form"]] = BY_RULE[c["layer"]]
         elif c.get("layer") == "radical" and c.get("sense") in RADICAL_SENSE:
@@ -222,7 +228,7 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
     disagree = [{"form": c["form"], "layer": c.get("layer"), "class": classes[c["form"]]} for c in items
                 if c.get("layer") in EXPECTED and classes.get(c["form"]) not in (EXPECTED[c["layer"]], RELACIONADO, INCERTO, CONTIDO)]
     out.update(classes=classes, asked=len(questions) + len(section), ms=round((time.perf_counter() - t0) * 1000), disagree=disagree,
-               probs=probs, noise=noise)
+               probs=probs, noise=noise, otherBase=other_base)
     by = {k: [f for f, v in classes.items() if v == k] for k in (MESMO, VIZINHO, FORA, INCERTO, CONTIDO)}
     log.info("Triagem da porteira (%s): %d perguntas, %d ms · mesmo=%s · vizinho=%s · fora=%s · incerto=%s · "
              "contido=%s", term, out["asked"], out["ms"], by[MESMO], by[VIZINHO], by[FORA], by[INCERTO], by[CONTIDO])
