@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 21/12/2026, versão 1.7.084 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 21/12/2026, versão 1.7.085 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -80,7 +80,8 @@ dos caches que guardam posições; o entorno de um trecho citado só abre na mes
 tesauro guarda formas, não posições: se o corpus muda, ele segue em uso, com um aviso na pesquisa, até
 `scripts/build_thesaurus.py` (cerca de 1 min). Um sinônimo só entra nele com o veredito da Decisions API sobre o par
 (`thesaurus/equivalencia.py`, regra 33 do `DECISOES.md`) ou com a decisão da pessoa em
-`data/thesaurus_decisoes_dono.txt`. As seções de sinonímia dos livros, o meio dos textos (`--minerar`) e a IA de texto
+`data/thesaurus_decisoes_dono.txt` (a página local `backend/tools/decidir_sinonimos.py` mostra os pares em dúvida e grava
+a escolha). As seções de sinonímia dos livros, o meio dos textos (`--minerar`) e a IA de texto
 (`scripts/propor_sinonimos.py`) só propõem. Os vereditos ficam em `data/thesaurus_relacoes.json`, e a reconstrução
 pergunta só sobre os pares novos. O que não é sinônimo fica como expressão relacionada (`related`), fora da busca: a
 porteira a mostra desmarcada (classe «relacionado» da triagem), e a pessoa pode incluí-la. Cada

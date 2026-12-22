@@ -48,6 +48,12 @@
       "port": 8030
     },
     {
+      "name": "decidir-sinonimos",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "backend/tools/decidir_sinonimos.py", "--port", "8031"],
+      "port": 8031
+    },
+    {
       "name": "frontend-verify",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--port", "5191", "--strictPort"],
