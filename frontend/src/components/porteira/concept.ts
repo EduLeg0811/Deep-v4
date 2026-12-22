@@ -4,7 +4,7 @@
 import { fold } from "../../lib/text";
 import type { OrbWord } from "./FieldOrbit";
 
-export type TriageClass = "mesmo" | "vizinho" | "fora" | "incerto" | "contido";
+export type TriageClass = "mesmo" | "vizinho" | "fora" | "incerto" | "contido" | "relacionado";
 export interface Triage {
   classes: Record<string, TriageClass>;
   noise?: string[];
@@ -23,10 +23,13 @@ export function classOf(t: Triage | null | undefined, form: string): TriageClass
   return undefined;
 }
 
-/** As formas que começam fora da busca pela triagem: as «fora». */
+/** As formas que começam fora da busca pela triagem: as «fora» e as só relacionadas. */
 export function triageOff(t: Triage | null | undefined): string[] {
-  return t ? Object.entries(t.classes).filter(([, c]) => c === "fora").map(([f]) => fold(f)) : [];
+  return t ? Object.entries(t.classes).filter(([, c]) => c === "fora" || c === "relacionado").map(([f]) => fold(f)) : [];
 }
+
+/** Sem a triagem, o que uma seção de sinonímia ou o Thesaurus traz como relacionado começa fora: nada o confirmou. */
+export const isUnproved = (w: { origin?: string }) => w.origin === "sinonimia" || w.origin === "relacionada";
 
 const byDocsDesc = (a: OrbWord, b: OrbWord) => (b.docs ?? 0) - (a.docs ?? 0);
 
@@ -42,12 +45,13 @@ export function conceptGroups(words: OrbWord[], off: Set<string>, triage: Triage
     if (inflections.has(k)) continue;
     if (off.has(k)) {
       const why = noise.has(k) || noisy.has(k) ? "frequente demais: traria trechos de outros assuntos"
+        : c === "relacionado" || (!triage && isUnproved(w)) ? "expressão relacionada, não sinônimo: inclua se quiser"
         : c === "fora" ? (w.origin === "radical-outro" ? "outro sentido no corpus" : "outro assunto")
         : w.origin === "radical-outro" ? "outro sentido no corpus (homônimo)"
         : "tirado por você";
       out.fora.push({ w, why });
     } else if (c === "contido") continue;
-    else if (w.layer === "infl" || c === "mesmo" || (w.layer === "syn" && (w.origin === "ia" || w.origin === "sinonimia") && c === "incerto")) out.mesmo.push(w);
+    else if (w.layer === "infl" || c === "mesmo" || (w.layer === "syn" && w.origin === "ia" && c === "incerto")) out.mesmo.push(w);
     else out.vizinho.push(w);
   }
   out.mesmo.sort(byDocsDesc);
@@ -90,20 +94,20 @@ export function conceptWords(term: string, f: FieldLike): { words: OrbWord[]; in
   const inflections = new Set(f.forms.filter((x) => x.layer === "nucleo" && x.inflection).map((x) => fold(x.form)));
   const noisy = (w: OrbWord) => w.layer !== "infl" && (w.docs ?? 0) >= Math.max(300, 5 * Math.max(f.docs, 1));
   const off = new Set(f.triage ? triageOff(f.triage)
-    : words.filter((w) => w.origin === "radical-outro" || w.origin === "radical-incerto").map((w) => fold(w.form)));
+    : words.filter((w) => w.origin === "radical-outro" || w.origin === "radical-incerto" || isUnproved(w)).map((w) => fold(w.form)));
   words.filter(noisy).forEach((w) => off.add(fold(w.form)));
   for (const key of inflections) off.delete(key);
   return { words, inflections, off };
 }
 
-/** O contrato com a pesquisa (`concepts[i]`): os sinônimos (Sinonímia canônica e IA) que ficaram vão de apoio, e a
+/** O contrato com a pesquisa (`concepts[i]`): os sinônimos (das seções dos livros e da IA) e as relacionadas que ficaram vão de apoio, e a
  *  Família marcada (Thesaurus e radical), da mais frequente à menos, em `familia`; tudo o que
  *  está fora da busca, de qualquer camada, vai em `fora` (a pesquisa os tira do funil deste conceito). */
 export function conceptAnswer(term: string, words: OrbWord[], off: Set<string>, acepcao?: string) {
   return {
     termo: term,
     ...(acepcao ? { acepcao } : {}),
-    apoio: words.filter((w) => (w.origin === "ia" || w.origin === "sinonimia") && !off.has(fold(w.form))).map((w) => w.form).slice(0, 40),
+    apoio: words.filter((w) => (w.origin === "ia" || isUnproved(w)) && !off.has(fold(w.form))).map((w) => w.form).slice(0, 40),
     familia: words.filter((w) => w.layer === "fam" && !off.has(fold(w.form))).sort(byDocsDesc).map((w) => w.form).slice(0, 40),
     fora: words.filter((w) => off.has(fold(w.form))).map((w) => w.form).slice(0, 120),
   };

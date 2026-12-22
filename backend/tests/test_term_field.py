@@ -61,6 +61,7 @@ def test_porteira_aguarda_acepcao_e_recalcula_campo(monkeypatch):
                        {"rotulo": "Disciplina", "descricao": "Matéria de um curso"}], "estudada": 0}
     calls = []
     monkeypatch.setattr(service, "lookup", lambda *a: {"groups": []})
+    monkeypatch.setattr(service, "relacionadas", lambda term: [])
     monkeypatch.setattr(run_common, "thesaurus_funnel_forms", lambda *a: [])
     monkeypatch.setattr(rare, "counts", lambda forms, sources: {form: 3 for form in forms})
     monkeypatch.setattr(rare, "corpus_excerpts", lambda *a: ["Trecho do corpus"])

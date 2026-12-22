@@ -23,6 +23,15 @@ _Evitar_: passagem, entrada, registro
 A leitura da consulta por IA que extrai a intenção de pesquisa e monta os termos de busca.
 _Evitar_: interpretador, parser
 
+**Sinônimo**:
+Outro nome do mesmo conceito: trocado pelo termo numa frase, o assunto continua o mesmo. Entra na busca.
+_Evitar_: chamar de sinônimo o item da «Sinonimologia» de um livro sem o teste
+
+**Expressão relacionada**:
+Expressão ligada ao termo que não nomeia o mesmo conceito, como a maioria dos itens das seções «Sinonimologia» dos
+livros. Fica fora da busca, salvo se a pessoa a incluir. A «Antonimologia» lista termos divergentes, não antônimos.
+_Evitar_: sinônimo, sinônimo canônico
+
 **Termos de busca**:
 Os termos nucleares da consulta com as suas variantes, locuções e sinônimos, montados pela Porteira.
 _Evitar_: query expandida, palavras-chave

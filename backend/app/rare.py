@@ -36,7 +36,8 @@ Regras:
 - Com acepção explícita, inclua equivalentes naturais para aquela acepção, ainda que os trechos de exemplo não
   tragam ambos os nomes lado a lado. Não inclua palavras que apenas nomeiem um objeto associado ao conceito.
 - Até 12 itens, do mais próximo ao menos; cada um com 1 a 5 palavras, em minúsculas, sem o próprio conceito nem as
-  flexões dele. Inclua sinônimos registrados na Definologia/Sinonímia do corpus (ex.: «curso pré-somático» para «curso intermissivo»). Devolva uma lista vazia se não houver nenhum candidato plausível."""
+  flexões dele. A seção «Sinonímia» ou
+  «Sinonimologia» de um livro lista expressões relacionadas, nem todas sinônimas: dela, só o que nomeia o mesmo conceito. Devolva uma lista vazia se não houver nenhum candidato plausível."""
 
 SYN_SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False, "required": ["termos"],
@@ -459,7 +460,8 @@ def canonical_sinonimia(term: str, sources: list[str], have: list[str] | tuple[s
 
     if not raw_cands:
         return [], list(dict.fromkeys(extra_texts))[:4]
-    cand_dicts = [{"form": f, "reason": "Sinonímia canônica do corpus", "origin": "sinonimia"} for f in raw_cands]
+    cand_dicts = [{"form": f, "reason": "seção de sinonímia do corpus", "origin": "sinonimia"} for f in raw_cands
+                  if f.count("(") == f.count(")")]
     counted = [
         c for c in _resolve_counted_forms(cand_dicts, sources, {t_norm})
         if c["docs"] >= 2 or len(c["form"].split()) <= 3
@@ -606,6 +608,7 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
         have_forms = {norm(str(x["form"])) for x in forms}
         merged_syn = [x for x in merged_syn
                       if not compound.is_fragment(term, str(x["form"])) and norm(str(x["form"])) not in have_forms]
+    merged_syn += _related(term, sources, {norm(str(x["form"])) for x in [*forms, *merged_syn]})
     out = {"term": term, "docs": got.get(term, 0), "forms": forms, "synonyms": merged_syn, "formDisplay": shown, **rad,
            **unit,
            **({"definition": canon_def} if canon_def else {}),
@@ -613,6 +616,19 @@ def field_preview(term: str, sources: list[str], cache: Any = "use", ai: bool = 
            **({"aiError": "Sem sugestões da IA agora. Usando as formas disponíveis no corpus."} if syn_err and not canon_syns else {})}
     out["triage"] = _triage(term, out, sources, acep, [sense_ref] if sense_ref else excerpts)
     return out
+
+
+RELATED_MAX = 12  # expressões relacionadas que a porteira mostra, desmarcadas
+
+
+def _related(term: str, sources: list[str], have: set[str]) -> list[dict[str, Any]]:
+    """As expressões relacionadas do Thesaurus que ocorrem nas obras: a porteira as mostra fora da busca."""
+    from .thesaurus import service
+
+    forms = [f for f in service.relacionadas(term) if norm(f) not in have]
+    got = counts(forms, sources) if forms else {}
+    rows = [{"form": f, "docs": got[f], "reason": "expressão relacionada", "origin": "relacionada"} for f in forms if got.get(f)]
+    return sorted(rows, key=lambda x: -x["docs"])[:RELATED_MAX]
 
 
 def _triage(term: str, preview: dict[str, Any], sources: list[str], acep: dict[str, Any] | None,

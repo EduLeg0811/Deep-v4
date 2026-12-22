@@ -116,7 +116,7 @@ Formato exato de saída:
 
 Critérios:
 - Critérios de seleção: examine atentamente todos os trechos da base e extraia de forma exaustiva todos os equivalentes nominais que o corpus efetivamente usa para o mesmo conceito, sem interromper a lista em 10 itens:
-  1. itens listados em seções explícitas de «Sinonimologia» de verbetes sobre o conceito (cada nome da lista que designe o mesmo conceito entra como item próprio, com a citação [T#] do trecho);
+  1. das seções «Sinonimologia» de verbetes sobre o conceito, só o nome que designe o MESMO conceito (a seção lista expressões relacionadas, e a maioria não é sinônimo: estar nela não prova nada), com a citação [T#] do trecho;
   2. a forma por extenso de uma sigla ou a sigla do termo por extenso (ex.: «Oficina Extrafísica» ↔ «ofiex»; «Programação Existencial» ↔ «proéxis»);
   3. o aposto, o termo entre parênteses, o «também chamado», o «denominado», o «conhecido como», o «ou» de equivalência («consciência ou inteligência»), a SUBSTITUIÇÃO CORREFERENCIAL entre o título do verbete e a sua Definologia (ex.: o verbete «Alavancagem Pesquisística do Paradireito» define o tema como estudos sobre o «Direito Multidimensional»; «Interação Democracia-Paradireito» refere-se às paraleis do «Direito Cósmico») e expressões em que o adjetivo explicita o alcance multidimensional/extrafísico do prefixo «para-» (ex.: «Direito Cósmico», «Direito Multidimensional», «Direito Cosmoético», «Paradireito Cósmico», «Paradireito Multidimensional», «Parapercepção», «Parapsiquismo Intelectual»);
   4. o equivalente nominal declarado pelo autor e os EQUIVALENTES REGISTRADOS NO TESAURO E CANDIDATOS DA PORTEIRA quando confirmados por um trecho da base (o tesauro aponta, o trecho confirma).

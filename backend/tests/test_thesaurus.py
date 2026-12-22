@@ -291,10 +291,139 @@ def test_mine_inline_equivalences_e_build_com_decisions():
     data = b.build(
         FakeStats(),
         [{"termo": "Megacons"}],
-        decide_fn=lambda _inp, qs: [{"probability": 0.95} for _ in qs],
+        minerar=True,
+        julgar=lambda pares: {p: {"r": "equivalente", "p": 0.95} for p in pares},
     )
     forms = {f["form"]: f["kind"] for f in data["terms"]["megacons"]["forms"]}
     assert forms.get("cons magnos") == "synonym"
+
+
+def test_secao_de_sinonimia_so_propoe_e_a_decisao_da_pessoa_prevalece(tmp_path):
+    from app.thesaurus import equivalencia
+
+    class Stats:
+        base = "fake"
+        total_docs = 1
+
+        def fingerprint(self):
+            return "fp-x"
+
+        def vocab(self):
+            return {"dessoma": 2}
+
+        def iter_texts(self):
+            yield ("dac", "Dessoma", "**Sinonímia:** 1. Morte biológica. 2. Funeral. 3. Desativação somática. 4. Seu fim.")
+
+        def doc_counts(self, terms):
+            return {t: 2 for t in terms}
+
+        def words_with_prefix(self, prefix):
+            return []
+
+    lista = tmp_path / "dono.txt"
+    lista.write_text("# comentário\n- Dessoma = Desativação somática  # nota\n# ? dessoma = funeral\n", encoding="utf-8")
+    dono = equivalencia.ler_dono(lista)
+    assert dono == {("dessoma", "desativacao somatica"): False}
+    pedidos: list = []
+
+    def julgar(pares):
+        pedidos.extend(pares)
+        return {p: {"r": "relacionado" if p[1] == "funeral" else "equivalente", "p": 0.5} for p in pares}
+
+    vereditos: dict = {}
+    glossario = [{"termo": "Dessoma"}]
+    data = b.build(Stats(), glossario, log=lambda _m: None, julgar=julgar, vereditos=vereditos, dono=dono)
+    entrada = data["terms"]["dessoma"]
+    assert [f["form"] for f in entrada["forms"]] == ["morte biologica"]
+    assert {r["form"]: r["r"] for r in entrada["related"]} == {"funeral": "relacionado", "desativacao somatica": "relacionado"}
+    assert sorted(pedidos) == [("dessoma", "funeral"), ("dessoma", "morte biologica")]  # nem o decidido, nem o pedaço
+
+    # guardados, os vereditos evitam a pergunta; sem veredito e sem IA, a forma da seção não entra
+    arquivo = tmp_path / "relacoes.json"
+    equivalencia.gravar(arquivo, vereditos)
+    assert equivalencia.ler(arquivo) == vereditos
+    pedidos.clear()
+    b.build(Stats(), glossario, log=lambda _m: None, julgar=julgar, vereditos=equivalencia.ler(arquivo), dono=dono)
+    assert pedidos == []
+    assert b.build(Stats(), glossario, log=lambda _m: None)["terms"]["dessoma"]["forms"] == []
+
+
+def test_forma_frequente_com_nota_baixa_espera_a_pessoa():
+    class Stats:
+        base = "fake"
+        total_docs = 1
+
+        def fingerprint(self):
+            return "fp-x"
+
+        def vocab(self):
+            return {"conscin": 9000}
+
+        def iter_texts(self):
+            return iter([])
+
+        def doc_counts(self, terms):
+            return {t: 9000 if t in ("conscin", "homem ou mulher") else 5 for t in terms}
+
+        def words_with_prefix(self, prefix):
+            return []
+
+    vereditos = {("conscin", f): {"r": "equivalente", "p": 0.52, "o": "texto"} for f in ("homem ou mulher", "ser intrafisico")}
+    vereditos[("conscin", "por uma conscin")] = {"r": "equivalente", "p": 0.9, "o": "texto"}  # pedaço de frase
+    glossario = [{"termo": "Conscin"}]
+    entrada = b.build(Stats(), glossario, log=lambda _m: None, vereditos=vereditos)["terms"]["conscin"]
+    assert [f["form"] for f in entrada["forms"]] == ["ser intrafisico"]  # rara: não muda a busca
+    assert [(r["form"], r["r"]) for r in entrada["related"]] == [("homem ou mulher", "duvida")]
+    # a proposta da IA exige nota maior da forma frequente, também no sentido inverso
+    da_ia = {("conscin", "homem ou mulher"): {"r": "equivalente", "p": 0.7, "o": "ia"}}
+    assert b.build(Stats(), glossario, log=lambda _m: None, vereditos=da_ia)["terms"]["conscin"]["forms"] == []
+    da_ia = {("ser intrafisico", "conscin"): {"r": "equivalente", "p": 0.7, "o": "ia"}}
+    termos = b.build(Stats(), [*glossario, {"termo": "Ser intrafísico"}], log=lambda _m: None, vereditos=da_ia)["terms"]
+    sinonimos = {t: [f["form"] for f in e["forms"] if f["kind"] == "synonym"] for t, e in termos.items()}
+    assert sinonimos == {"conscin": ["ser intrafisico"], "ser intrafisico": []}
+    dono = {("conscin", "homem ou mulher"): True}
+    entrada = b.build(Stats(), glossario, log=lambda _m: None, vereditos=vereditos, dono=dono)["terms"]["conscin"]
+    assert {f["form"] for f in entrada["forms"]} == {"ser intrafisico", "homem ou mulher"}
+
+
+def test_julgar_faz_a_media_dos_dois_sentidos_e_separa_a_duvida():
+    from app.thesaurus import equivalencia
+
+    notas = {"boa": (0.9, 0.7), "meia": (0.6, 0.3), "ruim": (0.6, 0.0)}
+
+    def decide(_entrada, perguntas, timeout):
+        out = []
+        for q in perguntas:
+            forma = next(f for f in notas if f"«{f}»" in q["instructions"])
+            p = notas[forma][0 if q["name"].startswith("d") else 1]
+            out.append({"type": "choice", "probabilities": [{"value": "equivalente", "probability": p},
+                                                            {"value": "relacionado", "probability": 1 - p}]})
+        return out
+
+    got = equivalencia.julgar([("termo", f) for f in notas], decide=decide)
+    assert {f: v["r"] for (_t, f), v in got.items()} == {"boa": "equivalente", "meia": "duvida", "ruim": "relacionado"}
+    falhou = equivalencia.julgar([("termo", "boa")], decide=lambda _e, qs, timeout: [{"type": "refusal"} for _ in qs])
+    assert falhou == {}
+
+
+def test_propor_le_as_secoes_do_verbete_e_so_devolve_candidatos_da_ia():
+    from app.thesaurus import propor
+
+    paragrafos = [("ecwv", "Dessoma", "**Sinonimologia:**"), ("ecwv", "Dessoma", "1. Morte biológica. 2. Funeral."),
+                  ("ecwv", "Dessoma", "**Antonimologia:** 1. Ressoma."), ("ecwv", "Dessoma", "**Definologia.** A dessoma é…"),
+                  ("ecwv", "Outro", "1. Item solto.")]
+    listas = propor.secoes(paragrafos)
+    assert listas == {"dessoma": {"relacionadas": ["morte biologica", "funeral"], "divergentes": ["ressoma"]}}
+    pedidos = []
+
+    def llm(_sistema, texto):
+        pedidos.append(texto)
+        return '{"nomes": ["Morte Biológica", "dessoma"]}'
+
+    got = propor.propor(["dessoma"], llm=llm, mapear=lambda f, xs: [f(x) for x in xs], trechos=lambda _t: [], grafia=str,
+                        definicoes={}, listas=listas)
+    assert got == [("dessoma", "morte biologica", "ia")]
+    assert "EXPRESSÕES RELACIONADAS: morte biologica; funeral" in pedidos[0] and "TERMOS DIVERGENTES: ressoma" in pedidos[0]
 
 
 def test_tesauro_de_outra_revisao_segue_em_uso_com_aviso(tmp_path, monkeypatch, tesauro_conferido):
@@ -399,3 +528,27 @@ def test_o_aviso_do_tesauro_nao_espera_o_cache_comum_do_catalogo(
     monkeypatch.setattr(ms, "_catalog", {**ms._catalog, "at": 0.0})
     monkeypatch.setattr(service, "_cache", None)
     assert service.current().meta["outdated"] == service.SEM_REVISAO
+
+
+def test_proposta_da_ia_exige_nota_alta_e_o_segundo_modelo():
+    from app.thesaurus import propor
+
+    def v(r, p):
+        return {"r": r, "p": p}
+
+    notas = {("exito", "sucesso"): v("equivalente", 0.9), ("exito", "preferencia"): v("equivalente", 0.8),
+             ("exito", "vitoria"): v("equivalente", 0.55), ("exito", "ganho"): v("duvida", 0.45),
+             ("exito", "falha"): v("nao_serve", 0.0), ("exito", "calado"): v("equivalente", 0.9),
+             ("exito", "resultado"): v("equivalente", 0.7)}
+    pedidos = []
+
+    def llm(_sistema, texto):
+        pedidos.append(texto)
+        return '{"pares": [{"i": 0, "mesmo": "sim"}, {"i": 1, "mesmo": "nao"}]}'
+
+    got = propor.conferir(notas, llm=llm, mapear=lambda f, xs: [f(x) for x in xs], grafia=str, definicoes={},
+                          docs={"resultado": 3000, "sucesso": 500})
+    assert {f: x["r"] for (_t, f), x in got.items()} == {
+        "sucesso": "equivalente", "preferencia": "relacionado", "vitoria": "relacionado", "ganho": "relacionado",
+        "falha": "nao_serve", "resultado": "relacionado"}  # «calado», sem resposta, fica para a próxima
+    assert "vitoria" not in pedidos[0]

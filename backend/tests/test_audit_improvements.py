@@ -594,7 +594,8 @@ def test_porteira_field_off_head_e_erro_ia(monkeypatch):
         "groups": [{"kind": "prefixed", "forms": [{"form": "autofiex", "docs": 151}, {"form": "paraofiex", "docs": 2}]}],
     })
     monkeypatch.setattr(service, "current", lambda: SimpleNamespace(terms={"autofiex": {"term": "Autofiex"}}))
-    monkeypatch.setattr(rare, "counts", lambda forms, sources: {"ofiex": 636, "autofiex": 151, "paraofiex": 2})
+    monkeypatch.setattr(service, "relacionadas", lambda term: ["oficina"])
+    monkeypatch.setattr(rare, "counts", lambda forms, sources: {"oficina": 7} if forms == ["oficina"] else {"ofiex": 636, "autofiex": 151, "paraofiex": 2})
     monkeypatch.setattr(rare, "corpus_excerpts", lambda term, sources: [])
     monkeypatch.setattr(rare.ms, "llm", lambda *a, **k: (_ for _ in ()).throw(rare.ms.MainServerError("credit_balance_exhausted")))
 
@@ -610,6 +611,7 @@ def test_porteira_field_off_head_e_erro_ia(monkeypatch):
     assert by_form["autofiex"].get("isHead") is True
     assert "isHead" not in by_form["paraofiex"]
     assert out.get("aiError")
+    assert [(s["form"], s["origin"]) for s in out["synonyms"]] == [("oficina", "relacionada")]
 
 
 def test_interdisciplinar_clean_text_remove_dominios_web_search():

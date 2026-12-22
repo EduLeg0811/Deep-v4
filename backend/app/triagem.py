@@ -23,6 +23,9 @@ MESMO, VIZINHO, FORA, INCERTO = "mesmo", "vizinho", "fora", "incerto"
 # 1.5.032: o candidato que contém o termo (ou uma forma do núcleo) em palavras inteiras («sua programação existencial»,
 # «consecução da programação existencial»): a busca do termo já traz os parágrafos dele; não se pergunta nem se mostra
 CONTIDO = "contido"
+# a expressão de uma seção de sinonímia que não é o mesmo conceito, ou sem veredito: começa fora da busca, e a pessoa
+# pode incluí-la (a seção propõe candidatos, não prova sinonímia)
+RELACIONADO = "relacionado"
 MESMO_MIN = 0.70
 SYNONYM_MIN = 0.60
 SYNONYM_MARGIN = 0.30
@@ -112,12 +115,28 @@ def noisy(docs: Any, term_docs: Any) -> bool:
     return docs >= max(NOISE_MIN, NOISE_RATIO * max(term_docs, 1))
 
 
+def _section_synonyms(term: str, forms: list[str], sense: str) -> list[str]:
+    """Das expressões das seções de sinonímia, as que são o mesmo conceito (a pergunta do Thesaurus, com o sentido
+    estudado como definição do termo). Sem a Decisions, nenhuma."""
+    from .thesaurus import equivalencia
+
+    if not forms:
+        return []
+    try:
+        got = equivalencia.julgar([(term, f) for f in forms], definicoes={term: plain(sense)[:420]} if sense else {},
+                                  timeout=ms.DECISIONS_FAST)
+    except ms.SERVICE_ERRORS:
+        log.warning("Sinonímia das seções de %r sem conferência", term, exc_info=True)
+        return []
+    return [f for (_, f), v in got.items() if v["r"] == equivalencia.EQUIVALENTE]
+
+
 @ms.decision_stage("porteira.triagem")
 def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, sense: str = "",
            term_docs: int | None = None) -> dict[str, Any]:
     """`candidates`: [{form, layer, snippet?, sense?, docs?}] (o primeiro de cada forma vale). `term_docs`: os documentos
     do termo, para o corte de ruído (a forma do núcleo nunca é cortada). Devolve
-    {"classes": {forma: mesmo|vizinho|fora|incerto|contido}, "asked", "ms", "disagree": [{form, layer, class}]}; com a
+    {"classes": {forma: mesmo|vizinho|relacionado|fora|incerto|contido}, "asked", "ms", "disagree": [{form, layer, class}]}; com a
     Decisions fora do ar, as perguntadas ficam «incerto» e `error` diz por quê."""
     t0 = time.perf_counter()
     own = norm(term)
@@ -128,10 +147,12 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
         if form and norm(form) not in seen:
             seen.add(norm(form))
             items.append({**c, "form": form})
+    # além do teto, o que ninguém provou ser sinônimo fica fora, sem pergunta
+    classes: dict[str, str] = {c["form"]: RELACIONADO for c in items[MAX_CANDIDATES:] if c.get("origin") in ("sinonimia", "relacionada")}
     items = items[:MAX_CANDIDATES]
-    classes: dict[str, str] = {}
     noise: list[str] = []
     ask: list[dict[str, Any]] = []
+    section: list[str] = []
     core = [c["form"] for c in items if c.get("layer") == "nucleo"]
     core_order = {f: (len(norm(f)), norm(f)) for f in core}
     for c in items:
@@ -154,13 +175,18 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
             classes[c["form"]] = FORA
             noise.append(c["form"])
         elif c.get("layer") == "sinonimo" and c.get("origin") == "sinonimia":
-            classes[c["form"]] = MESMO
+            section.append(c["form"])
+            classes[c["form"]] = RELACIONADO
+        elif c.get("origin") == "relacionada":
+            classes[c["form"]] = RELACIONADO
         elif c.get("layer") in BY_RULE:
             classes[c["form"]] = BY_RULE[c["layer"]]
         elif c.get("layer") == "radical" and c.get("sense") in RADICAL_SENSE:
             classes[c["form"]] = RADICAL_SENSE[c["sense"]]
         else:
             ask.append(c)
+    for form in _section_synonyms(term, section, sense):
+        classes[form] = MESMO
     # O uso corrente na língua ajuda a cortar vizinhança vaga, mas nunca corta formas do núcleo (ex.: siglas curtas como CI, EV)
     # nem sinônimos propostos pela IA/acepção.
     common = _common([c["form"] for c in ask if c.get("layer") not in ("sinonimo", "nucleo") and len(c["form"].split()) == 1])
@@ -194,8 +220,8 @@ def triage(term: str, candidates: list[dict[str, Any]], sources: list[str], *, s
             if p:
                 probs[c["form"]] = p
     disagree = [{"form": c["form"], "layer": c.get("layer"), "class": classes[c["form"]]} for c in items
-                if c.get("layer") in EXPECTED and classes.get(c["form"]) not in (EXPECTED[c["layer"]], INCERTO, CONTIDO)]
-    out.update(classes=classes, asked=len(questions), ms=round((time.perf_counter() - t0) * 1000), disagree=disagree,
+                if c.get("layer") in EXPECTED and classes.get(c["form"]) not in (EXPECTED[c["layer"]], RELACIONADO, INCERTO, CONTIDO)]
+    out.update(classes=classes, asked=len(questions) + len(section), ms=round((time.perf_counter() - t0) * 1000), disagree=disagree,
                probs=probs, noise=noise)
     by = {k: [f for f, v in classes.items() if v == k] for k in (MESMO, VIZINHO, FORA, INCERTO, CONTIDO)}
     log.info("Triagem da porteira (%s): %d perguntas, %d ms · mesmo=%s · vizinho=%s · fora=%s · incerto=%s · "
@@ -225,9 +251,9 @@ def concept_field(term: str, synonyms: list[dict[str, Any]], sources: list[str],
         cands += [{"form": f, "layer": layer} for f in thesaurus_funnel_forms(term, sources, kinds, LAYER_FORMS)]
     cands += [{"form": x["form"], "layer": "sinonimo", "docs": x.get("docs")} for x in synonyms if x.get("form")]
     out = triage(term, cands, sources, sense=sense)
-    fora = {norm(f) for f, c in out["classes"].items() if c == FORA}
+    fora = {norm(f) for f, c in out["classes"].items() if c in (FORA, RELACIONADO)}
     syn = [x for x in synonyms if norm(x.get("form") or "") not in fora]
-    info = {"from": "triagem", "fora": sorted(f for f, c in out["classes"].items() if c == FORA),
+    info = {"from": "triagem", "fora": sorted(f for f, c in out["classes"].items() if c in (FORA, RELACIONADO)),
             "asked": out.get("asked", 0), **({"error": out["error"]} if out.get("error") else {})}
     return {"synonyms": syn, "off": fora, "info": info}
 

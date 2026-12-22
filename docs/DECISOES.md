@@ -282,3 +282,20 @@ Opcionais e desligados no padrão (regra 3). Quando ligados:
     Família pelo radical da primeira palavra levava «recuperados» à busca, e trechos sobre bagulhos «recuperados» pela
     exteriorização de energias entravam na pesquisa da locução.
     *Guardião:* `test_cohesion.py`.
+
+## Sem ADR · Sinônimos
+
+33. **A seção de sinonímia propõe, não prova (decisão do dono em 21/12/2026).** A «Sinonimologia» (ou «Sinonímia») dos
+    livros lista expressões relacionadas ao termo, e a «Antonimologia», termos divergentes: não são listas de sinônimos
+    nem de antônimos. Um sinônimo só entra no Thesaurus, na porteira ou no card Sinonimologia se passa no teste de mesmo
+    conceito. No Thesaurus e na porteira, o teste é a Decisions API (`equivalencia.julgar`: a relação do par nos dois
+    sentidos, sem e com a definição, corte 0,45). O par entre 0,40 e 0,50 espera a pessoa, fora da busca; a forma frequente
+    (300 parágrafos ou mais) espera também até 0,60, porque muda muito a busca. O sinônimo que só a IA propôs
+    exige mais: nota de 0,60 (0,75 se a forma é frequente) e o «sim» de um segundo modelo (`propor.conferir`); o que não
+    passa vira expressão relacionada. A decisão da
+    pessoa (`data/thesaurus_decisoes_dono.txt`) prevalece sobre a IA. A expressão relacionada aparece na porteira
+    desmarcada. Sem a Decisions, nada das seções entra.
+    *Por quê:* da «Sinonímia» que o Thesaurus absorvia, a IA confirmou como sinônimos cerca de 3 em cada 10. Em 132 pares
+    em que dois rótulos concordam (`benchmarks/sinonimos/referencia.tsv`), a pergunta acerta 124, com precisão de 98% e
+    cobertura de 86%.
+    *Guardião:* `test_thesaurus.py`, `test_triagem.py::test_expressao_de_secao_de_sinonimia_so_entra_julgada`.

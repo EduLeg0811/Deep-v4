@@ -281,13 +281,34 @@ def test_sigla_do_nucleo_e_mesmo_conceito_e_nao_vira_ruido(monkeypatch):
     assert rare._is_initialism("cursos", "Curso Intermissivo") is False
 
 
-def test_sinonimia_canonica_entra_como_mesmo_exceto_se_ruidosa(monkeypatch):
+def test_expressao_de_secao_de_sinonimia_so_entra_julgada(monkeypatch):
+    from app.thesaurus import equivalencia
+
     asked = _setup(monkeypatch, {})
+    pares = []
+
+    def julgar(ps, **_kw):
+        pares.extend(ps)
+        return {p: {"r": "equivalente" if p[1] == "decesso" else "relacionado", "p": 0.5} for p in ps}
+
+    monkeypatch.setattr(equivalencia, "julgar", julgar)
     cands = [
         {"form": "decesso", "layer": "sinonimo", "origin": "sinonimia", "docs": 5},
+        {"form": "funeral", "layer": "sinonimo", "origin": "sinonimia", "docs": 5},
+        {"form": "velorio", "layer": "sinonimo", "origin": "relacionada", "docs": 5},
         {"form": "morte", "layer": "sinonimo", "origin": "sinonimia", "docs": 984},
     ]
     out = triagem.triage("dessoma", cands, ["hsr"], term_docs=120)
-    assert out["classes"] == {"decesso": "mesmo", "morte": "fora"}
-    assert out["noise"] == ["morte"]
-    assert out["asked"] == 0 and asked == []
+    assert out["classes"] == {"decesso": "mesmo", "funeral": "relacionado", "velorio": "relacionado", "morte": "fora"}
+    assert out["noise"] == ["morte"] and asked == []
+    assert pares == [("dessoma", "decesso"), ("dessoma", "funeral")]
+
+    # além do teto, a expressão não provada continua fora
+    muitas = [{"form": f"forma{i} x", "layer": "sinonimo", "origin": "relacionada"} for i in range(triagem.MAX_CANDIDATES + 5)]
+    assert set(triagem.triage("dessoma", muitas, ["hsr"])["classes"].values()) == {"relacionado"}
+
+    def falha(*_a, **_kw):
+        raise triagem.ms.MainServerError("fora do ar")
+
+    monkeypatch.setattr(equivalencia, "julgar", falha)
+    assert triagem.triage("dessoma", cands[:1], ["hsr"], term_docs=120)["classes"] == {"decesso": "relacionado"}

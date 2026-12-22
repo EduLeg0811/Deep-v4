@@ -4,6 +4,10 @@ from __future__ import annotations
 # o endereço do MainServer e o arquivo do tesauro vêm do config do app (as variáveis de ambiente só se leem lá)
 from ..config import MAINSERVER_URL as MAINSERVER_URL, THESAURUS_PATH as THESAURUS_PATH
 
+# Pares que não valem como sinônimo, revisados à mão («termo = forma», um por linha).
+RELACOES_PATH = THESAURUS_PATH.with_name("thesaurus_relacoes.json")  # os vereditos da IA sobre cada par
+DONO_PATH = THESAURUS_PATH.with_name("thesaurus_decisoes_dono.txt")  # as decisões da pessoa, que prevalecem
+
 # Fontes cujos títulos de entrada viram termos-cabeça.
 TITLE_SOURCES = ("ecwv", "lo-tab", "dac")
 # Fontes com seção "Sinonímia" confiável (nas demais os grupos numerados são sinônimos de palavras soltas).
@@ -18,6 +22,7 @@ MIN_STEM = 5
 MIN_PREFIXED_WHOLE_HEAD = 4
 MAX_COMPOUNDS_PER_TERM = 30
 MAX_SYNONYM_ITEMS = 40
+MAX_RELATED = 40  # expressões relacionadas (não sinônimas) guardadas por termo
 
 # Sigla -> expansão (normalizadas). Entram sempre, mesmo com poucas ocorrências.
 ACRONYM_SEEDS = {

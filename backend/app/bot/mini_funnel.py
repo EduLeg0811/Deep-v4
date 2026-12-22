@@ -344,8 +344,8 @@ def _format_verbete_sections(data: dict[str, Any], fallback_text: str = "") -> s
     fields = (
         ("Definologia", data.get("definologia")),
         ("Frase Enfática", data.get("frase_enfatica")),
-        ("Sinonímia", data.get("sinonimia")),
-        ("Antonímia", data.get("antonimia")),
+        ("Sinonimologia (expressões relacionadas, nem todas sinônimas)", data.get("sinonimia")),
+        ("Antonimologia (termos divergentes, nem todos antônimos)", data.get("antonimia")),
         ("Fatologia", data.get("fatologia")),
         ("Parafatologia", data.get("parafatologia")),
         ("Argumentologia", data.get("argumentologia")),

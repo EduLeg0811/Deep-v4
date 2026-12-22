@@ -135,4 +135,17 @@ describe("porteira: vários conceitos (etapa 4)", () => {
       fora: [],
     });
   });
+
+  it("a expressão relacionada começa fora, com o motivo, e a pessoa pode incluí-la", () => {
+    const synonyms = [{ form: "morte biológica", docs: 5, origin: "sinonimia" }, { form: "funeral", docs: 4, origin: "relacionada" }];
+    const classes = { "morte biológica": "mesmo" as const, funeral: "relacionado" as const };
+    const { words, inflections, off } = conceptWords("dessoma", { docs: 9, forms: [], synonyms, triage: { classes } });
+    const groups = conceptGroups(words, off, { classes }, inflections);
+    expect(groups.mesmo.map((w) => w.form)).toEqual(["morte biológica"]);
+    expect(groups.fora).toEqual([{ w: expect.objectContaining({ form: "funeral" }), why: "expressão relacionada, não sinônimo: inclua se quiser" }]);
+    expect(conceptAnswer("dessoma", words, off)).toMatchObject({ apoio: ["morte biológica"], fora: ["funeral"] });
+    expect(conceptAnswer("dessoma", words, new Set()).apoio).toEqual(["morte biológica", "funeral"]);
+    // sem a triagem, nada das seções foi confirmado
+    expect([...conceptWords("dessoma", { docs: 9, forms: [], synonyms }).off].sort()).toEqual(["funeral", "morte biologica"]);
+  });
 });

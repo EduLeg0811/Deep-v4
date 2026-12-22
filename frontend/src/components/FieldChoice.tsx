@@ -10,7 +10,7 @@ import { cx, PillTabs } from "./ui";
 import { fieldTotals, isNoisy, OrbitFigure, PorteiraCancel, type Layer, type OrbWord, type Step } from "./porteira/FieldOrbit";
 import { PorteiraFamilyMap } from "./porteira/PorteiraFamilyMap";
 import { ConceptConfirm } from "./porteira/ConceptConfirm";
-import { conceptGroups, triageOff, type Triage } from "./porteira/concept";
+import { conceptGroups, isUnproved, triageOff, type Triage } from "./porteira/concept";
 
 /** Formas da Família que o funil lê como apoio (o mesmo teto do backend, `FAMILY_MAX`). */
 const FAMILY_MAX = 12;
@@ -173,7 +173,7 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
         // com a triagem (1.5.035), começa fora só o que ela pôs «fora» (o incerto vai como apoio: o funil ainda filtra
         // o trecho); sem ela, o de outro sentido ou não conferido, como antes
         const outside = r.triage ? triageOff(r.triage)
-          : forms.filter((x) => x.sense !== "same").map((x) => fold(x.form));
+          : [...forms.filter((x) => x.sense !== "same"), ...r.synonyms.filter(isUnproved)].map((x) => fold(x.form));
         setTriageExcluded(new Set(outside));
       }).catch(() => {
         if (!live) return;

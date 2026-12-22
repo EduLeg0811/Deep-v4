@@ -36,7 +36,7 @@ export interface TermField {
   radical?: { root: string; rootDisplay: string };
   /** Definologia canônica ou sentido de referência do glossário para ancorar o conceito na Porteira. */
   definition?: string;
-  synonyms: { form: string; docs: number; reason?: string; origin?: "lexical" | "sinonimia" | "ia" | string }[];
+  synonyms: { form: string; docs: number; reason?: string; origin?: "lexical" | "sinonimia" | "relacionada" | "ia" | string }[];
   /** 1.4.211: o termo tem mais de uma acepção no corpus; `estudada`, a que a IA propõe. */
   acepcoes?: { lista: { rotulo: string; descricao: string }[]; estudada: number };
   /** 1.5.025: aviso discreto quando a ampliação por IA falhou parcialmente. */

@@ -373,7 +373,7 @@ def known_words() -> dict[str, str]:
     if _words is None or _words[0] != id(th):
         out: dict[str, str] = {}
         for entry in th.terms.values():
-            for w in str(entry.get("term") or "").split():
+            for w in re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", str(entry.get("term") or "")):
                 n = normalize_for_match(w)
                 if n and " " not in n and n not in out and n != w.lower():
                     out[n] = w.lower()

@@ -36,7 +36,7 @@ MAX_PARTS = 4  # «reurbex-ofiex-transmigrex» (o trinômio) tem 3; mais que 4 n
 GENDER = ("a", "as")
 GENDER_SAMPLE = 8  # parágrafos da forma colada lidos para conferir os parênteses
 TABLE_PATH = THESAURUS_PATH.with_name("thesaurus_spelling.json")
-TABLE_VERSION = 2  # 2: junções de até MAX_PARTS palavras (antes, só de duas)
+TABLE_VERSION = 4  # sobe quando a tabela muda de conteúdo
 
 _lock = threading.Lock()
 _words: tuple[int, frozenset[str]] | None = None
@@ -139,7 +139,8 @@ def _signature(th: Any) -> str:
 
 
 def build_table(th: Any) -> dict[str, dict[str, str]]:
-    """{forma: {"form": grafia que busca, "display": grafia exibida}} de todas as formas simples do tesauro."""
+    """{forma: {"form": grafia que busca, "display": grafia exibida}} de todas as formas do tesauro (as frases, só a exibida)."""
+    from .equivalencia import grafia_do_corpus
     from .service import corpus_stats
 
     known = _known(th)
@@ -154,6 +155,10 @@ def build_table(th: Any) -> dict[str, dict[str, str]]:
         table[h] = {"display": entry["display"]}  # a forma já com hífen (pesquisas novas) também ganha os acentos
     for f, d in gender.items():
         table[f] = {"display": _accent(d.split("(")[0]) + d[d.index("("):]}
+    phrases = {f["form"] for e in th.terms.values() for f in [*(e.get("forms") or []), *(e.get("related") or [])] if " " in f["form"]}
+    for f in phrases:
+        if (shown := grafia_do_corpus(f)) != f:
+            table[f] = {"display": shown}
     return table
 
 
@@ -231,7 +236,7 @@ def apply(form_dicts: Iterable[dict[str, Any]], th: Any) -> None:
 
 
 def display_map(data: Any, th: Any | None = None) -> dict[str, str]:
-    """A grafia de exibição de toda forma simples que aparece em `data` (o resultado de uma pesquisa, a resposta de
+    """A grafia de exibição de toda forma do tesauro que aparece em `data` (o resultado de uma pesquisa, a resposta de
     uma consulta): {forma: grafia}. Só lê a tabela."""
     if th is None:
         from .service import current
@@ -243,7 +248,7 @@ def display_map(data: Any, th: Any | None = None) -> dict[str, str]:
 
     def walk(x: Any) -> None:
         if isinstance(x, str):
-            if len(x) < 64 and " " not in x:
+            if len(x) < 64:
                 e = tab.get(x)
                 if e and e.get("display") and e["display"] != x:
                     out[x] = e["display"]

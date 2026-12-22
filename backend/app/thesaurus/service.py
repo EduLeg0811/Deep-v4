@@ -116,6 +116,14 @@ def lookup(term: str, source_ids: list[str] | None = None) -> dict[str, Any]:
     }
 
 
+def relacionadas(term: str) -> list[str]:
+    """As expressões relacionadas ao termo que não são sinônimos dele (as de uma seção «Sinonimologia», por exemplo)."""
+    th = current()
+    norm = normalize_for_match(term)
+    head = th.resolve(norm) or th.resolve_expansion(norm)
+    return [r["form"] for r in th.terms[head].get("related") or []] if head else []
+
+
 _stats = None
 
 

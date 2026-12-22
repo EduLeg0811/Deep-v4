@@ -285,8 +285,8 @@ def _flat(text: str) -> str:
 
 
 def declared(term: str, name: str, base: str) -> bool:
-    """O trecho da base liga `name` ao termo como outro nome dele (o «ou» de equivalência, o parêntese, o aposto,
-    ou uma seção explícita «Sinonimologia.» na base)."""
+    """O trecho da base liga `name` ao termo como outro nome dele (o «ou» de equivalência, o parêntese ou o
+    aposto). Estar numa seção «Sinonimologia» não basta: ela lista expressões relacionadas."""
     t, n, text = _flat(term), _flat(name), _flat(base)
     if not t or not n or not text:
         return False
@@ -294,10 +294,6 @@ def declared(term: str, name: str, base: str) -> bool:
         return r"\b" + re.escape(x) + r"\w{0,2}\b"  # o plural e o feminino
     if re.search(w(t) + _DECLARE + w(n) + _QUALIFIED, text) or re.search(w(n) + _DECLARE + w(t) + _QUALIFIED, text):
         return True
-    # Seção explícita «Sinonimologia.» / «Sinonimologia:» da Enciclopédia na base
-    for m in re.finditer(r"\bsinonimologia[.:]\s*(.{0,1200})", text):
-        if re.search(w(n), m.group(1)):
-            return True
     return False
 
 
