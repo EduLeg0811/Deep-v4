@@ -122,10 +122,11 @@ _AIRoleFields = create_model("_AIRoleFields", **{k: (str, DEFAULTS[k]) for pair 
 
 class ConceptField(BaseModel):
     """Um conceito como a porteira o confirmou: o termo, a acepção, os termos de apoio (sinônimos e vizinhos que
-    ficaram) e os que a pessoa ou a triagem deixaram fora."""
+    ficaram), a Família marcada (None = a do Thesaurus) e os que a pessoa ou a triagem deixaram fora."""
     termo: str = Field(min_length=1, max_length=200)
     acepcao: str = Field(default="", max_length=600)
     apoio: list[str] = Field(default_factory=list, max_length=40)
+    familia: list[str] | None = Field(default=None, max_length=40)
     fora: list[str] = Field(default_factory=list, max_length=120)
 
 

@@ -1,6 +1,7 @@
 import { BookMarked, GitMerge, Layers, Lightbulb, PenLine, Sparkles } from "lucide-react";
 import { useState } from "react";
 import type { Cohesion, ConceptAnswer, MultiMode, QueryPlan, ResearchMode, SearchPreview } from "../lib/types";
+import { formsUnused } from "../lib/porteira";
 import { fold } from "../lib/text";
 import { OrbitChoice, PorteiraShell, type FieldAnswer } from "./FieldChoice";
 import { ConceptsConfirm } from "./porteira/ConceptsConfirm";
@@ -138,7 +139,7 @@ export function TermChoice(props: Props) {
  *  de outro conceito viram uma linha «Você quis dizer…?», que troca o termo do centro.
  *  1.4.157: com a leitura da IA (uma pergunta ou um contexto sobre um conceito), as órbitas são do conceito que ela
  *  leu, não da frase digitada; o botão segue a leitura, e a frase como digitada fica num link. */
-function TermOrbit({ typed, options, typedFirst, unit, searchType, onHybrid, plan, onPick, onPlan, onCancel, sources, cache, familyMax, controls }: Props) {
+function TermOrbit({ typed, options, typedFirst, unit, searchType, onHybrid, plan, onPick, onPlan, onCancel, sources, cache, familyMax, controls, researchMode }: Props) {
   const read = plan?.term;  // o conceito que a IA leu
   const base = read ?? typed;
   const own = (t: string) => fold(t).includes(fold(base));
@@ -186,7 +187,8 @@ function TermOrbit({ typed, options, typedFirst, unit, searchType, onHybrid, pla
   );
   return (
     <PorteiraShell heading="O que vamos estudar?" label="Escolher o que a pesquisa estuda" onCancel={onCancel}>
-      <OrbitChoice key={center} term={center} sources={sources} cache={cache} familyMax={familyMax} extras={fold(center) === fold(base) ? extras : []}
+      <OrbitChoice key={center} term={center} sources={sources} cache={cache} familyMax={familyMax} onHybrid={onHybrid}
+        formsUnused={formsUnused({ researchMode, searchType: searchType ?? "hybrid" })} extras={fold(center) === fold(base) ? extras : []}
         onAnswer={(a, h) => (onRead && onPlan && fold(h) === fold(read!) ? onPlan(a) : onPick(h || center, undefined, a))} above={above} />
     </PorteiraShell>
   );

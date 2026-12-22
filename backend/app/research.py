@@ -140,8 +140,14 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
 
     def __init__(self, job: Job) -> None:
         self.job = job
-        self.st = st = job.settings
+        st = job.settings
         self.corpus_only = st.get("researchMode") == "corpus"
+        # na Busca Corpus o prefixo é do modo Literal ou da porteira desligada: ao estudar a ideia, valem as formas dela
+        self.stem_ignored = bool(self.corpus_only and st.get("lexicalStem") and rare.field_on(st)
+                                 and st.get("porteiraMode") != "off")
+        if self.stem_ignored:
+            st = {**st, "lexicalStem": False}
+        self.st = st
         self.corpus_expand_view = st.get("corpusExpandView") or "unified"
         self.term, self.query = job.term, job.query
         self.search_type = st.get("searchType") or "lexical"
@@ -183,7 +189,10 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         elif parts and mode == "relation":
             self.lex_query, self.thesaurus_forms = multi_query(parts, st, "relation")
         elif parts:  # «cada um»: cada conceito busca o que buscaria sozinho; a lista da consulta é a união
-            self.part_query = {p: self.term_query(p, p, st, srcs)[0] for p in parts}
+            # na Busca Corpus, a flexão que a porteira deixou fora do conceito não entra (também em «só os termos»)
+            out = {p: {**st, "fieldOff": [*(st.get("fieldOff") or []), *(self.concept_given(p).get("fora") or [])]}
+                   if self.corpus_only else st for p in parts}
+            self.part_query = {p: self.term_query(p, p, out[p], srcs)[0] for p in parts}
             self.lex_query = " | ".join(f"({q})" if is_boolean(q) else (f'"{q}"' if " " in q else q)
                                         for q in self.part_query.values())
             self.thesaurus_forms = []
@@ -208,6 +217,8 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.gl_mode = glossary.mode_of(st)  # glossário: off | canonical | full (ver glossary.py)
         self.trace: list[dict[str, Any]] = []  # modelo/esforço efetivos devolvidos pelo MainServer
         self.warnings = Warnings()  # partes que não puderam ser aplicadas (ver result.warnings)
+        if self.stem_ignored:
+            self.warnings.add("O Prefixo das palavras (*) não foi aplicado: ao estudar a ideia, a busca usa as formas da porteira.")
         if self.plan:
             if omitted := self.plan.get("alvosOmitidos"):
                 self.warnings.add("Alvos fora do limite da pesquisa: " + ", ".join(omitted) + ".")

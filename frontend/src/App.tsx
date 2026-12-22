@@ -16,6 +16,7 @@ import { api, follow } from "./lib/api";
 import { NO_SOURCES, SETTINGS_MODE_KEY, SHOW_HOME_EXTRAS } from "./lib/config";
 import { takeSourcesNotice } from "./lib/fontes";
 import { CORPUS_SETTINGS, DEFAULT_BOT_SETTINGS, DEFAULT_SETTINGS, fitToOptions, loadCorpusSettings, loadSettings, migrateBotLimits, roleValues, useStoredState } from "./lib/settings";
+import { formsUnused, studyScope } from "./lib/porteira";
 import { usePorteira } from "./lib/usePorteira";
 import { tabOn } from "./lib/tabs";
 import type { BotSessionSummary, BotSettings, GraphWatchState, HistoryItem, Options, Research, ResearchMode, RuntimeMetrics, Settings } from "./lib/types";
@@ -607,8 +608,8 @@ export default function App() {
                 </Suspense>
               </ErrorBoundary>
             ) : field ? (
-              <FieldChoice key={`field-${field.seq}`} term={field.term} sources={field.sources} cache={settings.llmCache !== false}
-                familyMax={settings.familyMax}
+              <FieldChoice key={`field-${field.seq}`} term={field.term} sources={field.sources ?? settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false}
+                familyMax={settings.familyMax} formsUnused={formsUnused(settings)} onHybrid={() => setSettings({ ...settings, searchType: "hybrid" })}
                 above={
                   <PorteiraQuickBar
                     settings={settings}
@@ -638,7 +639,7 @@ export default function App() {
                     onOpenVitrines={() => openSettingsAt("produce")}
                   />
                 }
-                askField={(settings.termScope ?? "ask") === "ask"} sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false}
+                askField={studyScope(settings) === "ask"} sources={settings.sources.filter((id) => id !== NO_SOURCES)} cache={settings.llmCache !== false}
                 familyMax={settings.familyMax} onPlan={(a, o) => pickPlan(false, a, o)} onPlanAll={(a, o) => pickPlan(true, a, o)} onCancel={cancelChoice} />
             ) : !current ? (
               <motion.div

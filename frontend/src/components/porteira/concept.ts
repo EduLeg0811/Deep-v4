@@ -96,13 +96,15 @@ export function conceptWords(term: string, f: FieldLike): { words: OrbWord[]; in
   return { words, inflections, off };
 }
 
-/** O contrato com a pesquisa (`concepts[i]`): os sinônimos (Sinonímia canônica e IA) que ficaram vão de apoio; tudo o que
+/** O contrato com a pesquisa (`concepts[i]`): os sinônimos (Sinonímia canônica e IA) que ficaram vão de apoio, e a
+ *  Família marcada (Thesaurus e radical), da mais frequente à menos, em `familia`; tudo o que
  *  está fora da busca, de qualquer camada, vai em `fora` (a pesquisa os tira do funil deste conceito). */
 export function conceptAnswer(term: string, words: OrbWord[], off: Set<string>, acepcao?: string) {
   return {
     termo: term,
     ...(acepcao ? { acepcao } : {}),
     apoio: words.filter((w) => (w.origin === "ia" || w.origin === "sinonimia") && !off.has(fold(w.form))).map((w) => w.form).slice(0, 40),
+    familia: words.filter((w) => w.layer === "fam" && !off.has(fold(w.form))).sort(byDocsDesc).map((w) => w.form).slice(0, 40),
     fora: words.filter((w) => off.has(fold(w.form))).map((w) => w.form).slice(0, 120),
   };
 }

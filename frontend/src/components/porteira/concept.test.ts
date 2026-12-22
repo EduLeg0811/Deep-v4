@@ -96,7 +96,8 @@ describe("porteira: vários conceitos (etapa 4)", () => {
   it("a resposta: os sinônimos da IA que ficaram são o apoio; o que está fora vai em «fora»", () => {
     const { words, off } = conceptWords("recin", field);
     expect(conceptAnswer("recin", words, off, "reciclagem intraconsciencial")).toEqual({
-      termo: "recin", acepcao: "reciclagem intraconsciencial", apoio: ["renovação íntima"], fora: ["recinto", "reciclagem"],
+      termo: "recin", acepcao: "reciclagem intraconsciencial", apoio: ["renovação íntima"], familia: ["autorrecin"],
+      fora: ["recinto", "reciclagem"],
     });
   });
 
@@ -130,6 +131,7 @@ describe("porteira: vários conceitos (etapa 4)", () => {
     expect(conceptAnswer("curso intermissivo", words, off)).toEqual({
       termo: "curso intermissivo",
       apoio: ["estágio pré-proéxis", "curso pré-ressomático"],
+      familia: ["intermissivista"],
       fora: [],
     });
   });

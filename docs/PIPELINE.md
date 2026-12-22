@@ -1,6 +1,6 @@
 # Pipeline da pesquisa — do termo às abas
 
-**Estado:** 18/12/2026, versão 1.7.070 (contador interno, regra 25 do `DECISOES.md`), com os itens do
+**Estado:** 21/12/2026, versão 1.7.082 (contador interno, regra 25 do `DECISOES.md`), com os itens do
 `docs/STATUS.md` fechados até 08/12. Este é o documento de referência do fluxo; quando ele e o código divergirem,
 vale o código (os arquivos estão citados em cada etapa). Decisões: `docs/DECISOES.md`. Vocabulário: `CONTEXT.md`.
 
@@ -39,7 +39,14 @@ formas, a Família e o tesauro usam), frontend `components/porteira/` e `compone
   quatro alvos por pergunta e seis no conjunto. Os itens que excedem essas cotas geram avisos no aplicativo e no Caderno.
 - Propõe a acepção, quando o corpus usa o termo em mais de um sentido.
 - Abre os níveis do «O que estudar» (Ajustes): termo literal → Família Léxica → Campo Semântico. A pessoa confirma as
-  formas da família e os sinônimos (os marcados vão à busca; os desmarcados ficam fora).
+  formas da família e os sinônimos (os marcados vão à busca; os desmarcados ficam fora). «Perguntar» só pergunta com a
+  porteira em Variantes; em Grafia ou Desligada, a pesquisa estuda o termo literal.
+- Se as obras mudam com as órbitas abertas, as contagens, os sentidos e os sinônimos são lidos de novo nelas. As formas
+  que a pessoa marcou ou tirou e a nuance ficam; o sentido volta ao sugerido.
+- Na **Busca Corpus**, com vários conceitos, cada um leva o seu campo (`run_lexical._resolve_corpus_concepts`): em
+  Unificados, as formas entram na consulta dele; em Separados, vão à Léxica expandida. O Prefixo das palavras não se
+  aplica ao estudar a ideia: valem as formas da porteira, com aviso no resultado. Na busca só semântica as formas não
+  entram, e a tela diz isso: valem o termo, a acepção e a nuance.
 - Mostra uma tela de confirmação por consulta, numa de três formas conforme a entrada (regra 11 do `DECISOES.md`): a
   escolha da relação (`RelationChoice`), as órbitas do termo (`TermOrbit`) e, de reserva, a árvore (`TermTree`), em
   que um clique no galho confirma a consulta.

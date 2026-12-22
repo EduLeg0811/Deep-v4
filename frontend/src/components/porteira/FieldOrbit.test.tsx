@@ -109,6 +109,20 @@ describe("FieldOrbit", () => {
 });
 
 describe("Resumo da porteira", () => {
+  it("na Busca Corpus só semântica avisa que as formas não entram e as desativa", () => {
+    const props = { term: "ofiex", termDocs: 12, step: "amplo" as const, onStep: vi.fn(), words: [WORDS[1]], outside: [],
+      onToggle: vi.fn(), onConfirm: vi.fn(), loading: false, checking: false };
+    const html = renderToStaticMarkup(<ConceptConfirm {...props} formsUnused onHybrid={vi.fn()} />);
+    expect(html).toContain("não usa variantes nem sinônimos");
+    expect(html).toContain("Usar a busca Híbrida");
+    expect(html).toContain("inert");
+    expect(html).toContain("por significado");
+    expect(html).not.toContain("O que a pesquisa estuda");
+    const normal = renderToStaticMarkup(<ConceptConfirm {...props} />);
+    expect(normal).not.toContain("não usa variantes nem sinônimos");
+    expect(normal).not.toContain("inert");
+  });
+
   it("omite a seção de sinônimos no modo só o termo", () => {
     const html = renderToStaticMarkup(
       <ConceptConfirm term="ofiex" termDocs={12} step="literal" onStep={vi.fn()}

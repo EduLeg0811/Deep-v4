@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { INITIAL_PORTEIRA_STATE, porteiraPhase, porteiraReducer } from "./porteira";
+import { formsUnused, INITIAL_PORTEIRA_STATE, porteiraPhase, porteiraReducer, studyScope } from "./porteira";
+
+describe("os Ajustes da porteira", () => {
+  it("«Perguntar» só pergunta com a porteira em Variantes; em Grafia e Desligada, vale o termo literal", () => {
+    expect(studyScope({ porteiraMode: "variantes", termScope: "ask" })).toBe("ask");
+    expect(studyScope({ porteiraMode: "grafia", termScope: "ask" })).toBe("literal");
+    expect(studyScope({ porteiraMode: "off", termScope: "ask" })).toBe("literal");
+    expect(studyScope({ porteiraMode: "grafia", termScope: "campo" })).toBe("campo");
+  });
+
+  it("as formas ficam sem uso só na Busca Corpus semântica", () => {
+    expect(formsUnused({ researchMode: "corpus", searchType: "semantic" })).toBe(true);
+    expect(formsUnused({ researchMode: "corpus", searchType: "hybrid" })).toBe(false);
+    expect(formsUnused({ researchMode: "deep", searchType: "semantic" })).toBe(false);
+  });
+});
 
 describe("porteiraReducer", () => {
   it("percorre as fases checking -> match -> choice -> auto -> field -> cancel", () => {

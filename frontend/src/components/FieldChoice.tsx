@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Key
 import { api, type TermField } from "../lib/api";
 import { fold } from "../lib/text";
 import type { ConceptAnswer } from "../lib/types";
+import { useSettled } from "../lib/useSettled";
 import { cx, PillTabs } from "./ui";
 import { fieldTotals, isNoisy, OrbitFigure, PorteiraCancel, type Layer, type OrbWord, type Step } from "./porteira/FieldOrbit";
 import { PorteiraFamilyMap } from "./porteira/PorteiraFamilyMap";
@@ -100,9 +101,14 @@ export const PorteiraDisplay = createContext<{ widthClass: string; fontScale: nu
   paraSpacing: 1,
 });
 
+const SOURCES_SETTLE_MS = 900;
+
 function useOrbit(term: string, sources: string[], cache: boolean, extras: string[] = [], familyMax = FAMILY_MAX) {
   const models = useContext(FieldModels);
-  const key = sources.join(",");
+  const wanted = sources.join(",");
+  // as obras podem mudar com a tela aberta: o campo é lido de novo quando a escolha delas assenta
+  const key = useSettled(wanted, SOURCES_SETTLE_MS);
+  const [readKey, setReadKey] = useState(key);
   const [thes, setThes] = useState<TermField | null>(null);
   const [syn, setSyn] = useState<TermField["synonyms"] | null>(null);
   const [acep, setAcep] = useState<TermField["acepcoes"] | null>(null);
@@ -120,6 +126,19 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
   // explicação/nuance opcional digitada pelo usuário na porteira
   const [userSense, setUserSense] = useState("");
   const [appliedUserSense, setAppliedUserSense] = useState("");
+
+  if (readKey !== key) {  // ajustado no render: o que foi lido das outras obras sai; o que a pessoa marcou fica
+    setReadKey(key);
+    setThes(null);
+    setSyn(null);
+    setAcep(null);
+    setAcepPick(null);
+    setRad(null);
+    setDefinition("");
+    setAiError(null);
+    setTri(null);
+    setTriageExcluded(new Set());
+  }
 
   useEffect(() => {
     if (thes) return;
@@ -249,11 +268,11 @@ function useOrbit(term: string, sources: string[], cache: boolean, extras: strin
     return { scope: "campo", fieldOff, fieldForms: chosen,
       ...(thes ? { familyForms: packFamilyForms(famOn, familyMax) } : {}) };
   };
-  return { thes, syn, aiError, retryAi, words, off, toggle, answer, acep, acepIdx, pickSense, tri, inflections, autoCut,
+  return { thes: wanted === key ? thes : null, syn, aiError, retryAi, words, off, toggle, answer, acep, acepIdx, pickSense, tri, inflections, autoCut,
     root: rad?.root ?? "", definition, userSense, setUserSense, appliedUserSense, applyUserSense };
 }
 
-export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, familyMax = FAMILY_MAX }: {
+export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, familyMax = FAMILY_MAX, formsUnused, onHybrid }: {
   term: string;
   sources: string[];
   cache: boolean;
@@ -261,6 +280,8 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, fam
   onAnswer: (a: FieldAnswer, head: string) => void;
   above?: ReactNode;
   familyMax?: number;
+  formsUnused?: boolean;
+  onHybrid?: () => void;
 }) {
   const [step, setStep] = useState<Step>("amplo");
   const [hover, setHover] = useState<string | null>(null);
@@ -373,7 +394,7 @@ export function OrbitChoice({ term, sources, cache, extras, onAnswer, above, fam
       onConfirm={() => onAnswer(f.answer(step), term)}
       loading={!f.thes} checking={checking}
       pendingText={f.appliedUserSense ? "Refinando órbitas com a sua explicação…" : f.acep ? "Buscando sinônimos e equivalentes no corpus…" : "Identificando os sentidos no corpus…"}
-      aiError={f.aiError} onRetryAi={f.retryAi} above={above} sense={sense} familyMax={familyMax}
+      aiError={f.aiError} onRetryAi={f.retryAi} above={above} sense={sense} familyMax={familyMax} formsUnused={formsUnused} onHybrid={onHybrid}
       hover={hover} onHover={setHover} total={fieldTotals(f.words, f.off, f.thes?.docs, step, familyMax)}
       figure={
         <div className="flex h-full w-full flex-col items-center justify-center gap-3">
@@ -416,18 +437,20 @@ export function PorteiraShell({ heading, label, onCancel, children }: { heading:
   );
 }
 
-export function FieldChoice({ term, sources, cache, familyMax, above, onPick, onCancel }: {
+export function FieldChoice({ term, sources, cache, familyMax, above, formsUnused, onHybrid, onPick, onCancel }: {
   term: string;
   sources: string[];
   cache: boolean;
   familyMax?: number;
   above?: ReactNode;
+  formsUnused?: boolean;
+  onHybrid?: () => void;
   onPick: (a: FieldAnswer) => void;
   onCancel: () => void;
 }) {
   return (
     <PorteiraShell heading="O que vamos estudar?" label="Escolher o que a pesquisa estuda" onCancel={onCancel}>
-      <OrbitChoice term={term} sources={sources} cache={cache} familyMax={familyMax} above={above}
+      <OrbitChoice term={term} sources={sources} cache={cache} familyMax={familyMax} above={above} formsUnused={formsUnused} onHybrid={onHybrid}
         onAnswer={(a, h) => onPick(fold(h) !== fold(term) ? { ...a, head: h } : a)} />
     </PorteiraShell>
   );

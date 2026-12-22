@@ -6,7 +6,7 @@ from concurrent.futures import Future
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from . import clusters, compound, funnel, rare
+from . import clusters, compound, funnel, interpret, rare, triagem
 from . import corpus_gate, mainserver as ms
 from .compound import locution_forms, sister_phrases
 from .config import DEFAULTS
@@ -14,7 +14,7 @@ from .run_common import (defines, by_source, form_pats, matched_form, BEYOND_MAX
                          FUNNEL_EXTRA, LAYER_EXTRA, FAMILY_MAX, LAYER_FORMS, LAYER_KINDS, NOTES_SHARE, SISTER_SHARE, log,
                          own_term, thesaurus_funnel_forms)
 from .steps import cache_mode, lexical_item, pretty_label, Cancelled, EXPLAIN_POOL, EXPLAIN_Q, explain_questions, lexical_query, or_forms
-from .textutil import is_boolean, is_inflection, norm, term_and_inflections, term_regexes
+from .textutil import is_boolean, is_inflection, norm, query_matches, term_and_inflections, term_regexes
 from .handoff import LEXICA, LEXICA_CONCEITO, NOTAS
 
 
@@ -104,6 +104,8 @@ class LexicalSteps:
                     self.lex_query = or_forms(self.lex_query, extra)
                     self.pats = term_regexes(self.lex_query)
                     self.thesaurus_forms = list(dict.fromkeys([*self.thesaurus_forms, *extra]))
+        if self.corpus_only and self.lex_srcs and self.parts and not st.get("lexicalStem") and rare.field_on(st):
+            self._corpus_expanded = self._resolve_corpus_concepts([s["indexId"] for s in self.lex_srcs])
         if (self.lex_srcs and not self.corpus_only and not self.parts and not self.compound and self.lex_fallback is None
                 and not st.get("lexicalQuery") and not is_boolean(self.query)):
             self.forms_future = self.pool.submit(self.funnel_forms)
@@ -412,11 +414,140 @@ class LexicalSteps:
                 ordered.append(f)
         return {"core": core, "layers": layers, "synonyms": syn_objs, "all": ordered}
 
+    def concept_given(self, part: str) -> dict[str, Any]:
+        """O conceito como a porteira o confirmou ({termo, acepcao, apoio, familia, fora}); vazio se ela não o ajustou."""
+        return next((c for c in self.st.get("concepts") or []
+                     if isinstance(c, dict) and norm(c.get("termo") or "") == norm(part)), {})
+
+    def _concept_field(self, part: str, ids: list[str]) -> dict[str, Any]:
+        """O campo de um conceito na Busca Corpus, sem LLM: o que a porteira confirmou ou, sem ajuste, as formas do
+        Thesaurus. `query` é o conceito com as flexões; `all`, as demais formas, sem as deixadas de fora."""
+        given = self.concept_given(part)
+        off = rare.off_forms(self.st) | {norm(f) for f in given.get("fora") or [] if f}
+        query, flexions = self.term_query(part, part, {**self.st, "fieldOff": sorted(off)}, ids)
+        core = thesaurus_funnel_forms(part, ids)
+        locution = False
+        if " " in part:
+            locution = bool(compound.reading(part, ids).get("locution"))
+            if not any(is_inflection(part, f) for f in core):
+                core = [*core, *(f for f in locution_forms(part, ids) if is_inflection(part, f))]
+        seen = {norm(part), *(norm(f) for f in flexions)} | off
+
+        def fresh(forms: list[str], limit: int | None = None) -> list[str]:
+            out: list[str] = []
+            for f in forms:
+                if f and norm(f) not in seen and (limit is None or len(out) < limit):
+                    seen.add(norm(f))
+                    out.append(f)
+            return out
+
+        whole = compound.unit_only if locution else (lambda _term, forms: forms)
+        core = fresh(whole(part, core))
+        limit = max(1, int(self.st.get("familyMax") or FAMILY_MAX))
+        family = given.get("familia")
+        if family is None:
+            family = thesaurus_funnel_forms(part, ids, LAYER_KINDS["familia"], limit)
+        if locution:
+            family = [f for f in family if compound.contains_unit(part, f)]
+        layers = {"familia": fresh(family, limit),
+                  "vizinhanca": fresh(whole(part, thesaurus_funnel_forms(part, ids, LAYER_KINDS["vizinhanca"], LAYER_FORMS)))}
+        if not given and any(layers.values()):  # sem ajuste na porteira, o corte por frequência que a tela aplicaria
+            freq = rare.counts([part, *layers["familia"], *layers["vizinhanca"]], ids)
+            layers = {k: [f for f in fs if part not in freq or not triagem.noisy(freq.get(f), freq[part])]
+                      for k, fs in layers.items()}
+        support = fresh(whole(part, [str(f).strip() for f in given.get("apoio") or []]))
+        docs = rare.counts(support, ids) if support else {}
+        synonyms = [{"form": f, "docs": int(docs.get(f) or 0), "reason": "marcado na porteira"}
+                    for f in support if not docs or docs.get(f)]
+        return {"query": query, "flexions": flexions, "core": core, "layers": {k: v for k, v in layers.items() if v},
+                "synonyms": synonyms, "all": [*core, *layers["familia"], *layers["vizinhanca"], *(x["form"] for x in synonyms)]}
+
+    def _join_concepts(self, queries: dict[str, str]) -> str:
+        """A consulta dos conceitos juntos: qualquer um («cada um») ou todos no parágrafo (a relação, por pergunta)."""
+        def piece(q: str) -> str:
+            return f"({q})" if is_boolean(q) else (f'"{q}"' if " " in q else q)
+
+        if self.multi_mode == "each":
+            return " | ".join(piece(q) for q in queries.values())
+        if interpret.scoped_only(self.plan or {}):
+            return " | ".join("(" + " & ".join(piece(queries.get(p) or p) for p in group) + ")"
+                              for group in interpret.question_groups(self.plan or {}))
+        return " & ".join(piece(q) for q in queries.values())
+
+    def _resolve_corpus_concepts(self, ids: list[str]) -> dict[str, Any]:
+        """Busca Corpus com vários conceitos: monta a consulta com o campo de cada um (Unificados) ou deixa nela só os
+        conceitos e as flexões (Separados). Devolve as formas somadas, no formato de `_resolve_corpus_field`."""
+        fields = {p: self._concept_field(p, ids) for p in self.parts}
+        full = {p: or_forms(f["query"], f["all"]) for p, f in fields.items()}
+        unified = self.corpus_expand_view == "unified"
+        queries = full if unified else {p: f["query"] for p, f in fields.items()}
+        if self.multi_mode == "each":
+            self.part_query = queries
+        self.lex_query = self._join_concepts(queries)
+        self.pats = term_regexes(self.lex_query)
+
+        def union(lists: Any) -> list[str]:
+            return list({norm(f): f for fs in lists for f in fs}.values())
+
+        merged = {
+            "core": union(f["core"] for f in fields.values()),
+            "layers": {k: got for k in LAYER_KINDS if (got := union(f["layers"].get(k) or [] for f in fields.values()))},
+            "synonyms": list({norm(x["form"]): x for f in fields.values() for x in f["synonyms"]}.values()),
+            "all": union(f["all"] for f in fields.values()), "parts": fields, "query": self._join_concepts(full),
+        }
+        self.thesaurus_forms = union([*(f["flexions"] for f in fields.values()), *([merged["all"]] if unified else [])])
+        return merged
+
+    def _concept_extra_items(self, src: dict[str, Any], seen_rows: set[int]) -> list[dict[str, Any]]:
+        """Separados, com vários conceitos: os trechos que só as outras formas trazem. Em «cada um», por conceito; na
+        relação, os parágrafos que reúnem os conceitos por alguma dessas formas."""
+        exp = self._corpus_expanded or {}
+        items: list[dict[str, Any]] = []
+        if self.multi_mode == "each":
+            seen = set(seen_rows)
+            for part, f in exp["parts"].items():
+                groups = self.form_groups(f["core"], f["layers"], [x["form"] for x in f["synonyms"]])
+                got = self.collect_source_extras(src, part, groups, seen, pats=self.pats)
+                seen.update(it["row"] for it in got)
+                items += [{**it, "part": part} for it in got]
+        else:
+            try:
+                data = corpus_gate.conteudo.boolean_search(exp["query"], src["indexId"], self.fetch_n)
+            except ms.SERVICE_ERRORS:
+                log.warning("Léxica expandida da relação em %s indisponível", src["indexId"], exc_info=True)
+                self.warnings.add(f"Léxica expandida: {pretty_label(src['label'])} indisponível agora.")
+                return []
+            pats, q_pats = form_pats(exp["all"]), term_regexes(exp["query"])
+            for k, row in enumerate(data.get("results") or [], start=1):
+                it = lexical_item(row, EXTRA_RANK + k, q_pats)
+                if it["row"] not in seen_rows:
+                    items.append({**it, "via": "thesaurus", "form": matched_form(it, pats)})
+            clusters.enrich_items(src["indexId"], items, st=self.st)
+        # o que a lista principal já busca não se repete, mesmo além dos primeiros que ela mostra
+        items = [it for it in items if not query_matches(it.get("text") or "", self.lex_query)]
+        if self.explain:
+            for part in dict.fromkeys(it.get("part") or self.term for it in items):
+                self.rate_concept_items(part, [it for it in items if (it.get("part") or self.term) == part])
+        return items
+
+    def add_corpus_extras(self, src: dict[str, Any], seen_rows: set[int]) -> None:
+        """Busca Corpus em Separados: guarda os trechos das outras formas para a aba Léxica expandida."""
+        if self.corpus_expand_view != "separated" or not self._corpus_expanded:
+            return
+        extra = self.corpus_extra_items(src, seen_rows)
+        if extra:
+            label = pretty_label(src["label"])
+            with self.feed_lock:
+                self.entrada += [{"source": label, "indexId": src["indexId"], "item": dict(it)} for it in extra]
+                self.forms_extra += len(extra)
+
     def corpus_extra_items(self, src: dict[str, Any], seen_rows: set[int]) -> list[dict[str, Any]]:
         """Busca Corpus em modo separado: coleta trechos de variantes da raiz e sinônimos para a aba Léxica expandida."""
         exp = getattr(self, "_corpus_expanded", None)
         if not exp or not exp["all"]:
             return []
+        if self.parts:
+            return self._concept_extra_items(src, seen_rows)
         syn = [x["form"] for x in exp["synonyms"]]
         groups = self.form_groups(exp["core"], exp["layers"], syn)
         items = self.collect_source_extras(src, self.term, groups, seen_rows, pats=self.pats)
@@ -593,20 +724,16 @@ class LexicalSteps:
             for k, it in enumerate(picked + reserve, start=1):
                 it["rank"] = k
             total_data = corpus_gate.conteudo.boolean_search(self.lex_query, src["indexId"], 1)  # só o total da união
-            if not self.corpus_only:
+            if self.corpus_only:
+                self.add_corpus_extras(src, {it["row"] for it in picked + reserve})
+            else:
                 self.lex_searched(src["indexId"])
             self.lex_tick(2)
             return {"src": src, "data": total_data, "items": picked, "reserve": reserve, "partTotals": part_totals}
         searched = None if self.corpus_only else lambda: self.lex_searched(src["indexId"])
         data, items, reserve, rated = self.run_query(src, self.lex_query, self.term, self.n, searched)
         if self.corpus_only:
-            if self.corpus_expand_view == "separated" and getattr(self, "_corpus_expanded", None):
-                extra = self.corpus_extra_items(src, {it["row"] for it in items + reserve})
-                if extra:
-                    label = pretty_label(src["label"])
-                    with self.feed_lock:
-                        self.entrada += [{"source": label, "indexId": src["indexId"], "item": dict(it)} for it in extra]
-                        self.forms_extra += len(extra)
+            self.add_corpus_extras(src, {it["row"] for it in items + reserve})
             self.lex_tick(2)
             return {"src": src, "data": data, "items": items, "reserve": reserve}
         self.lex_tick()
@@ -748,7 +875,7 @@ class LexicalSteps:
                                        **({"rootDisplay": root_display} if root_display else {}),
                                        **({"forms": field_forms, "bySource": field_by} if field_by else {}),
                                        **({"byLayer": by_layer} if by_layer else {})},
-                             **({"alsoRead": by_source(others, self.n)} if others and not self.parts else {}),
+                             **({"alsoRead": by_source(others, self.n)} if others and (corpus_exp or not self.parts) else {}),
                              "query": self.lex_query, "thesaurusForms": self.thesaurus_forms, "skipped": not self.do_lex,
                              "zeroSources": sorted(zero, key=lambda z: z["label"]),
                              **({"funnelForms": funnel_forms, "funnelExtra": self.forms_extra} if funnel_forms else {}),

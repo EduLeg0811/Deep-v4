@@ -88,9 +88,9 @@ export function useMultiSelection(
     });
   }, [multi, sel, sources, rAll.relation]);
 
-  const lexItems = useMemo(() => new Map([...lexSources, ...conceptLex.flatMap(([, ss]) => ss), ...(multi ? [] : r.lexical?.alsoRead ?? [])]
+  const lexItems = useMemo(() => new Map([...lexSources, ...conceptLex.flatMap(([, ss]) => ss), ...(r.lexical?.alsoRead ?? [])]
     .flatMap((s) => [...s.items, ...(s.more ?? [])].map((it) => [lexKey(s, it), lexCitation(s, it)] as const))),
-  [lexSources, conceptLex, multi, r.lexical?.alsoRead]);
+  [lexSources, conceptLex, r.lexical?.alsoRead]);
 
   const sourceIndex = useMemo(() => new Map(sources.map((s, i) => [s.indexId, i])), [sources]);
 

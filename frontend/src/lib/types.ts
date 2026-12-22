@@ -403,6 +403,6 @@ export type {
   RuntimeMetrics,
 } from "./types/graph";
 
-/** Um conceito como a porteira o confirmou (ADR 0003): a acepção, os termos de apoio e os deixados de fora. */
-export interface ConceptAnswer { termo: string; acepcao?: string; apoio: string[]; fora: string[] }
+/** Um conceito como a porteira o confirmou (ADR 0003): a acepção, os termos de apoio, a Família marcada e os de fora. */
+export interface ConceptAnswer { termo: string; acepcao?: string; apoio: string[]; familia?: string[]; fora: string[] }
 

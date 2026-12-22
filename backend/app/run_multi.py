@@ -142,7 +142,9 @@ class MultiSteps:
     def concept_rate_input(self, part: str) -> str:
         """O texto-base das notas da IA para a base de entrada do conceito, como o do termo sozinho (`sense_ready`): o
         termo e o sentido dele (o verbete homônimo ou, sem ele, o Sentido pelo corpus dele e o bloco dele no glossário),
-        sem o outro conceito."""
+        sem o outro conceito. Na Busca Corpus, que não lê os verbetes, o sentido que a porteira confirmou."""
+        if self.corpus_only:
+            return sense_input(part, str(self.concept_given(part).get("acepcao") or ""))
         self.def_future.result()
         verb = self.concept_verbete(part)
         if verb:

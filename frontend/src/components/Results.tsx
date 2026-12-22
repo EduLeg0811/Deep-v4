@@ -289,8 +289,9 @@ export function Results({ research, typo = DEFAULT_TYPO, viewMode = DEFAULT_VIEW
     },
     { id: "terminologia", label: "Terminologia", icon: <Languages size={14} />, tone: "sage", count: Object.keys(termMods).filter((k) => !APROF_MODULES.includes(k) && k !== "termos_associados" && !!termMods[k]?.content?.trim()).length || undefined },
     { id: "lexica", label: "Léxica", icon: <Search size={14} />, tone: "sky", count: r.lexical?.totalFound },
-    // as outras formas do campo semântico (a Busca léxica fica com o termo e as flexões): só na consulta de um conceito
-    ...(!multi && (expanded.also.length || expanded.forms.length) ? [
+    // as outras formas do campo semântico (a Busca léxica fica com o termo e as flexões): na consulta de um conceito e, na
+    // Busca Corpus, também na de vários
+    ...((!multi || corpus) && (expanded.also.length || expanded.forms.length) ? [
       { id: "expandida", label: "Léxica expandida", icon: <SearchCode size={14} />, tone: "sky", count: expanded.total || undefined } as TabSpec,
     ] : []),
     // a busca semântica só aparece quando foi executada (Tipo de pesquisa nos Ajustes)

@@ -417,11 +417,11 @@ export function SettingsPanel({
         summary={type === "hybrid" ? "híbrida" : type === "semantic" ? "semântica" : "léxica"} {...gp("query")}>
         {advanced && (
           <>
-            <Block label="Porteira" info={<><b>Variantes:</b> grafia, variantes da raiz, sinônimos, acepção e leitura da consulta.<br /><b>Grafia:</b> apenas correção ortográfica rápida.<br /><b>Desligada:</b> envia a consulta direto, sem abrir a porteira.</>}>
+            <Block label="Porteira" info={<><b>Variantes:</b> grafia, variantes da raiz, sinônimos, acepção e leitura da consulta.<br /><b>Grafia:</b> apenas correção ortográfica rápida, sem perguntar o que estudar.<br /><b>Desligada:</b> envia a consulta direto, sem abrir a porteira.</>}>
               <Segmented full compact value={settings.porteiraMode ?? "variantes"} onChange={(v) => set("porteiraMode", v)}
                 options={[{ value: "variantes", label: "Variantes" }, { value: "grafia", label: "Grafia" }, { value: "off", label: "Desligada" }]} />
             </Block>
-            <Block label="O que estudar" info="Perguntar abre a seleção de Família Léxica (variantes da raiz) e Sinônimos na porteira.">
+            <Block label="O que estudar" info="Perguntar abre a seleção de Família Léxica (variantes da raiz) e Sinônimos na porteira em Variantes. Com a porteira em Grafia ou Desligada, Perguntar equivale a Literal.">
               <Segmented full compact value={settings.termScope ?? "ask"} onChange={(v) => set("termScope", v)}
                 options={[{ value: "ask", label: "Perguntar" }, { value: "campo", label: "Campo Sem." }, { value: "literal", label: "Literal" }]} />
             </Block>
@@ -540,7 +540,7 @@ export function SettingsPanel({
             </Block>
           )}
           <Switch label="Prefixo das palavras (*)"
-            info="Uso técnico no modo Literal ou com Porteira desligada: adiciona curinga (*) à direita das palavras (ex.: projeç*). Quando ligado, substitui a expansão da Família Léxica na Busca Corpus."
+            info="Uso técnico no modo Literal ou com Porteira desligada: adiciona curinga (*) à direita das palavras (ex.: projeç*). Na Busca Corpus, não se aplica ao estudar a ideia: valem as formas da porteira."
             checked={settings.lexicalStem} onChange={(v) => set("lexicalStem", v)} />
           <Row label="Formas da família"
             info="Número máximo de termos da Família Léxica (mesmo radical) que entram como apoio no funil da pesquisa.">

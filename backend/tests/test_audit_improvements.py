@@ -141,12 +141,22 @@ def test_sse_emite_evento_steps_quando_so_progresso_muda(monkeypatch):
     job = pipeline.Job("Proéxis", {"searchType": "lexical"})
     pipeline.JOBS[job.id] = job
     client = TestClient(main.app)
+    # cada mudança espera o envio anterior: o retrato inteiro, depois o do progresso
+    sent = {True: threading.Event(), False: threading.Event()}
+    snapshot = job.snapshot_json
+
+    def snapshot_json(full):
+        out = snapshot(full=full)
+        sent[full].set()
+        return out
+
+    monkeypatch.setattr(job, "snapshot_json", snapshot_json)
 
     def driver():
-        time.sleep(0.05)
+        sent[True].wait(5)
         job.step("lexica", "running", "Varrendo")
         job.progress("lexica", 0.5)
-        time.sleep(0.05)
+        sent[False].wait(5)
         job.result["dossie"] = "ok"
         job.status = "done"
         job.touch_result()

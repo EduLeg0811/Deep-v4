@@ -124,11 +124,25 @@ export function OutsideGroup({ words, onToggle, hover, onHover }: {
   );
 }
 
+/** Busca Corpus só semântica: as formas não entram na busca; a acepção e a nuance, sim. */
+export function SemanticOnlyNote({ onHybrid }: { onHybrid?: () => void }) {
+  return (
+    <p role="note" className="rounded-xl border border-line bg-paper px-3 py-2.5 text-[12.5px] leading-snug text-ink-soft">
+      A busca só semântica não usa variantes nem sinônimos. Valem o termo, a acepção e a nuance.{" "}
+      {onHybrid && (
+        <button type="button" onClick={onHybrid} className="font-medium text-ink underline underline-offset-2">
+          Usar a busca Híbrida
+        </button>
+      )}
+    </p>
+  );
+}
+
 const LAYER_TITLE = { infl: "Outras grafias e siglas", fam: "Família léxica", syn: "Sinônimos e equivalentes" } as const;
 const LIST_ORDER = ["infl", "fam", "syn"] as const;
 
 export function ConceptConfirm({ term, termDocs, definition, words, semanticGroups, automatic = [], outside, step, onStep, onToggle, onConfirm, loading, checking,
-  pendingText, aiError, onRetryAi, above, sense, figure, hover, onHover, total, familyMax }: {
+  pendingText, aiError, onRetryAi, above, sense, figure, hover, onHover, total, familyMax, formsUnused = false, onHybrid }: {
   term: string;
   termDocs?: number;
   /** Definologia curta do corpus para confirmar visualmente o entendimento do conceito. */
@@ -152,6 +166,9 @@ export function ConceptConfirm({ term, termDocs, definition, words, semanticGrou
   familyMax?: number;
   /** A figura das órbitas (OrbitFigure), ao lado do resumo. */
   figure?: ReactNode;
+  /** As formas não entram na busca (Corpus só semântica): aparecem apagadas, sem marcar nem desmarcar. */
+  formsUnused?: boolean;
+  onHybrid?: () => void;
   /** Os parágrafos que a escolha busca (o «~» quando é soma bruta). */
   total?: { all: number; approx: string };
 } & HoverLink) {
@@ -182,7 +199,7 @@ export function ConceptConfirm({ term, termDocs, definition, words, semanticGrou
                 {definition}
               </p>
             )}
-            <div role="radiogroup" aria-label="O que a pesquisa estuda" className="relative inline-flex rounded-full border border-line bg-surface p-0.5 text-[13px]">
+            {!formsUnused && <div role="radiogroup" aria-label="O que a pesquisa estuda" className="relative inline-flex rounded-full border border-line bg-surface p-0.5 text-[13px]">
               {([["amplo", "a ideia"], ["literal", "só o termo"]] as const).map(([s, label]) => (
                 <button key={s} type="button" role="radio" aria-checked={step === s} onClick={() => onStep(s)}
                   className={cx("relative rounded-full px-4 py-1.5 transition-colors", step === s ? "text-paper" : "text-muted hover:text-ink")}>
@@ -191,14 +208,15 @@ export function ConceptConfirm({ term, termDocs, definition, words, semanticGrou
                   <span className="relative">{label}</span>
                 </button>
               ))}
-            </div>
+            </div>}
           </div>
           {sense}
+          {formsUnused && <SemanticOnlyNote onHybrid={onHybrid} />}
 
           {loading ? (
             <p className="flex items-center gap-2 text-[13px] text-muted"><Loader2 size={13} className="motion-safe:animate-spin" aria-hidden /> lendo o Thesaurus…</p>
           ) : (
-            <div tabIndex={-1} data-porteira-terms className="flex flex-col gap-3">
+            <div tabIndex={-1} data-porteira-terms inert={formsUnused} className={cx("flex flex-col gap-3", formsUnused && "opacity-50")}>
               <section className="overflow-hidden rounded-xl border border-line bg-surface">
                 <h2 className="flex items-center gap-2 bg-[var(--tone-clay-bg)] px-3 py-2.5 text-[13px] font-semibold text-[var(--tone-clay-fg)]">
                   <Target size={16} aria-hidden /> Termo central
@@ -293,7 +311,7 @@ export function ConceptConfirm({ term, termDocs, definition, words, semanticGrou
         </div>
 
         {/* os gráficos (Órbitas / Anatomia): crescem com a largura disponível até o limite vertical acima do rodapé */}
-        <div className="flex w-full min-w-0 flex-col items-center justify-center lg:h-[calc(100dvh-13.5rem)] lg:max-h-[calc(100dvh-13.5rem)]">
+        <div inert={formsUnused} className={cx("flex w-full min-w-0 flex-col items-center justify-center lg:h-[calc(100dvh-13.5rem)] lg:max-h-[calc(100dvh-13.5rem)]", formsUnused && "opacity-50")}>
           {figure}
         </div>
       </div>
@@ -306,14 +324,14 @@ export function ConceptConfirm({ term, termDocs, definition, words, semanticGrou
         )}
         <button type="button" onClick={onConfirm} disabled={loading} title="Enter começa · Esc cancela"
           className="inline-flex min-w-0 grow flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 rounded-full bg-ink px-3 py-2.5 text-[14px] font-medium text-paper transition hover:opacity-90 disabled:cursor-wait disabled:opacity-45 sm:grow-0 sm:px-6">
-          Pesquisar {idea ? "a ideia" : "o termo"}
-          {total && !loading && (
+          Pesquisar {formsUnused ? "por significado" : idea ? "a ideia" : "o termo"}
+          {total && !loading && !formsUnused && (
             <span className="text-[12.5px] font-normal tabular-nums opacity-85" aria-live="polite"
               title={total.approx ? "Soma aproximada: um parágrafo pode conter vários termos" : undefined}>
               · {total.approx ? "~" : ""}{fmt(total.all)} {total.all === 1 ? "parágrafo" : "parágrafos"}
             </span>
           )}
-          {termDocs != null && !total && <span className="text-[12.5px] font-normal tabular-nums opacity-75">· {fmt(termDocs)} {termDocs === 1 ? "parágrafo" : "parágrafos"}</span>}
+          {termDocs != null && !total && !formsUnused && <span className="text-[12.5px] font-normal tabular-nums opacity-75">· {fmt(termDocs)} {termDocs === 1 ? "parágrafo" : "parágrafos"}</span>}
         </button>
       </div>
     </div>

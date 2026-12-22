@@ -2,7 +2,7 @@ import { useCallback, useReducer, useRef } from "react";
 import type { FieldAnswer } from "../components/FieldChoice";
 import { api } from "./api";
 import { NO_SOURCES } from "./config";
-import { INITIAL_PORTEIRA_STATE, porteiraReducer, type CheckResult } from "./porteira";
+import { INITIAL_PORTEIRA_STATE, porteiraReducer, studyScope, type CheckResult } from "./porteira";
 import { roleValues } from "./settings";
 import type { MultiMode, QueryPlan, Research, Settings } from "./types";
 
@@ -27,17 +27,17 @@ export function usePorteira({ settings, stopWatch, onCurrent, onError, onStarted
   const launch = useCallback(async (seq: number, term: string, multiMode?: MultiMode, sources?: string[], override?: Settings) => {
     const eff = override ?? settings;
     // um conceito, e a porteira pergunta o que estudar: a pergunta vem antes (retoma por `pickField`)
-    if (!multiMode && (eff.termScope ?? "ask") === "ask" && !fieldAnswer.current) {
-      const ids = sources ?? sourcesOnce.current ?? eff.sources;
+    if (!multiMode && studyScope(eff) === "ask" && !fieldAnswer.current) {
+      const ids = sources ?? sourcesOnce.current ?? override?.sources;
       dispatch({
         type: "OPEN_FIELD",
-        field: { seq, term, sources: ids.filter((id) => id !== NO_SOURCES), args: [multiMode, sources] },
+        field: { seq, term, sources: ids?.filter((id) => id !== NO_SOURCES), args: [multiMode, sources] },
       });
       return;
     }
     const ans = fieldAnswer.current;
     fieldAnswer.current = null;
-    const termScope = ans?.scope ?? (eff.termScope === "literal" ? "literal" : "campo");
+    const termScope = ans?.scope ?? (studyScope(eff) === "literal" ? "literal" : "campo");
     // «Refazer em todas as obras» (termo raro): só nesta pesquisa; os Ajustes não mudam
     sources ??= sourcesOnce.current ?? undefined;
     sourcesOnce.current = null;

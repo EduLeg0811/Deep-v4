@@ -75,6 +75,9 @@ class SideSteps:
         st = self.st
         term = getattr(self, "term", "") or query
         acep = str(st.get("acepcao") or "").strip()
+        if not acep and st.get("researchMode") == "corpus" and st.get("multiMode") in ("each", "relation"):
+            # vários conceitos: o sentido que a porteira deu a cada um
+            acep = " — ".join(f"{c['termo']}: {c['acepcao']}" for c in st.get("concepts") or [] if c.get("acepcao"))
         user_sense = str(st.get("userSense") or "").strip()
         plan = getattr(self, "plan", None) or st.get("queryPlan") or {}
         plan_intent = " — ".join(

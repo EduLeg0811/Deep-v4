@@ -6,6 +6,8 @@ import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Cohesion, ConceptAnswer, MultiMode, QueryPlan, ResearchMode } from "../../lib/types";
 import { fmt } from "../../lib/text";
 import { PorteiraShell, type FieldAnswer } from "../FieldChoice";
+import { formsUnused } from "../../lib/porteira";
+import { SemanticOnlyNote } from "./ConceptConfirm";
 import { ConceptsConfirm } from "./ConceptsConfirm";
 import { cx } from "../ui";
 
@@ -19,6 +21,8 @@ interface RelationChoiceProps {
   plan?: QueryPlan | null;
   askField?: boolean;
   researchMode?: ResearchMode;
+  searchType?: "lexical" | "semantic" | "hybrid";
+  onHybrid?: () => void;
   sources: string[];
   cache: boolean;
   onPick: (term: string, mode?: MultiMode, answer?: FieldAnswer) => void;
@@ -60,6 +64,8 @@ export function RelationChoice({
   plan,
   askField = false,
   researchMode = "deep",
+  searchType = "hybrid",
+  onHybrid,
   sources,
   cache,
   onPick,
@@ -68,6 +74,7 @@ export function RelationChoice({
   onCancel,
 }: RelationChoiceProps) {
   const corpus = researchMode === "corpus";
+  const noForms = formsUnused({ researchMode, searchType });
   const concepts = useMemo(
     () => (plan?.conceitos?.length ? plan.conceitos : multi ?? []),
     [plan?.conceitos, multi],
@@ -209,12 +216,14 @@ export function RelationChoice({
 
   if (tuneOpen && activeOpt && activeOpt.concepts.length >= 2) {
     return (
-      <PorteiraShell heading="Ajustar variantes e sinônimos" label="Confirmar o campo de cada conceito" onCancel={onCancel}>
+      <PorteiraShell heading={noForms ? "Ajustar o sentido de cada conceito" : "Ajustar variantes e sinônimos"} label="Confirmar o campo de cada conceito" onCancel={onCancel}>
         <ConceptsConfirm
           concepts={activeOpt.concepts}
           sources={sources}
           cache={cache}
           action={activeOpt.title}
+          formsUnused={noForms}
+          onHybrid={onHybrid}
           frame={plan?.intencao ? <><span className="text-muted">Intenção:</span> {plan.intencao}</> : undefined}
           onConfirm={(cs) => {
             customConceptsRef.current = cs;
@@ -336,7 +345,7 @@ export function RelationChoice({
             <span className="text-[11px] font-semibold tracking-wider text-muted uppercase">
               {showSuggestions ? "Melhores opções para a sua busca" : "Escolha como pesquisar"}
             </span>
-            {askField && activeOpt?.id !== "phrase" && (
+            {askField && !noForms && activeOpt?.id !== "phrase" && (
               <div className="inline-flex items-center gap-1 rounded-full border border-line bg-surface p-0.5 text-[11.5px]">
                 <button
                   type="button"
@@ -361,6 +370,8 @@ export function RelationChoice({
               </div>
             )}
           </div>
+
+          {noForms && <SemanticOnlyNote onHybrid={onHybrid} />}
 
           <div role="radiogroup" aria-label="Opções de busca" className="grid gap-2.5">
             {options.map((opt, idx) => {
@@ -449,7 +460,7 @@ export function RelationChoice({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 text-ink-soft hover:border-line-strong hover:bg-paper"
               >
                 <SlidersHorizontal size={13} />
-                Ajustar variantes e sinônimos
+                {noForms ? "Ajustar o sentido de cada conceito" : "Ajustar variantes e sinônimos"}
                 <ChevronDown size={13} className="-rotate-90 opacity-60" />
               </button>
             )}

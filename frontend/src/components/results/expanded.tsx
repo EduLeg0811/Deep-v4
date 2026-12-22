@@ -7,7 +7,7 @@ import { fold } from "../../lib/text";
 import type { LexicalSource, ResearchResult } from "../../lib/types";
 import { cx } from "../ui";
 import { ResultsLayout } from "../ViewMode";
-import { equivalentsOf, lexicalHighlight } from "./Equivalents";
+import { equivalentsOf, lexicalHighlight, type EqOrigin } from "./Equivalents";
 import { Panorama, SourceBlock } from "./lexical";
 
 const ORIGIN: Record<string, string> = {
@@ -16,11 +16,19 @@ const ORIGIN: Record<string, string> = {
 };
 const SEM = "__semantic__";
 
-/** Os parágrafos da léxica expandida (alsoRead) e as formas dela; vazio na consulta com vários conceitos. */
+/** Os parágrafos da léxica expandida (alsoRead) e as formas dela; com vários conceitos (Busca Corpus), as que ela registrou. */
 export function expandedOf(r: ResearchResult, rAll: ResearchResult, term: string) {
   const also = r.lexical?.alsoRead ?? [];
   const literal = new Set([fold(term), ...(r.lexical?.thesaurusForms ?? []).map(fold)]);
-  const forms = rAll.multi ? [] : (equivalentsOf(term, r, rAll)[0]?.forms ?? []).filter((f) => !literal.has(fold(f.form)));
+  const lx = r.lexical;
+  const ai = lx?.field?.synonyms ?? [];
+  const multiForms: { form: string; origin: EqOrigin; docs?: number }[] = [
+    ...(lx?.funnelForms ?? []).map((form) => ({ form, origin: "thesaurus" as const })),
+    ...(lx?.layerForms?.familia ?? []).map((form) => ({ form, origin: "thesaurus" as const })),
+    ...(lx?.layerForms?.vizinhanca ?? []).map((form) => ({ form, origin: "synonym" as const })),
+    ...ai.map((x) => ({ form: x.form, origin: "ia" as const, docs: x.docs })),
+  ];
+  const forms = rAll.multi ? (also.length ? multiForms : []) : (equivalentsOf(term, r, rAll)[0]?.forms ?? []).filter((f) => !literal.has(fold(f.form)));
   const total = also.reduce((n, s) => n + s.total, 0);
   return { also, forms, total };
 }
@@ -61,7 +69,9 @@ export function ExpandedLexical({ r, rAll, term, corpus = false, labels, active,
     const fs = pick && pick !== SEM ? forms.filter((f) => fold(f.form) === pick) : forms;
     return lexicalHighlight(`"${term}"`, fs);
   }, [forms, pick, term]);
-  const by = r.lexical?.field?.bySource ?? {};
+  // com vários conceitos, a soma das formas contaria parágrafos fora da consulta: valem os trechos trazidos
+  const multi = !!rAll.multi;
+  const by = multi ? Object.fromEntries(also.map((s) => [s.indexId, s.total])) : r.lexical?.field?.bySource ?? {};
   const label = (id: string) => labels.find((l) => l.indexId === id)?.label ?? id.toUpperCase();
   const pano = Object.entries(by).map(([indexId, total]) => ({ indexId, label: label(indexId), total })).sort((a, b) => b.total - a.total);
   const panoZero = labels.filter((l) => !pano.some((p) => p.indexId === l.indexId));
@@ -86,7 +96,9 @@ export function ExpandedLexical({ r, rAll, term, corpus = false, labels, active,
       {pano.length > 0 && (
         <ResultsLayout>
           <Panorama sources={pano} zero={panoZero} title="Panorama por obra · léxica expandida"
-            footer={<p className="mt-3 border-t border-line pt-2 text-[11.5px] text-muted">Parágrafos das outras formas em cada obra, somadas as formas (um parágrafo com duas conta duas vezes).</p>} />
+            footer={<p className="mt-3 border-t border-line pt-2 text-[11.5px] text-muted">{multi
+              ? "Trechos que só as outras formas trouxeram, em cada obra."
+              : "Parágrafos das outras formas em cada obra, somadas as formas (um parágrafo com duas conta duas vezes)."}</p>} />
         </ResultsLayout>
       )}
       <div className="flex flex-wrap gap-1.5">

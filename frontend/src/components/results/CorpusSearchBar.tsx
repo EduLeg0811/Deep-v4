@@ -1,6 +1,7 @@
 import { Globe2, LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { NO_SOURCES } from "../../lib/config";
 import { tabsOf } from "../../lib/tabs";
+import { studyScope } from "../../lib/porteira";
 import type { Settings } from "../../lib/types";
 import { cx } from "../ui";
 
@@ -124,13 +125,15 @@ function CorpusQuickControls({
             />
           </div>
 
-          {!showPorteiraExtras && (settings.porteiraMode === "off" || settings.termScope === "literal") && (
+          {(showPorteiraExtras ? settings.lexicalStem : settings.porteiraMode === "off" || studyScope(settings) === "literal") && (
             <button
               type="button"
               disabled={disabled}
               aria-pressed={settings.lexicalStem}
               onClick={() => onPatch({ lexicalStem: !settings.lexicalStem })}
-              title="Modo literal: busca pelo prefixo à direita das palavras (ex.: projeç*)"
+              title={showPorteiraExtras
+                ? "Vale só para «só o termo»; ao estudar a ideia, a busca usa as formas marcadas. Clique para desligar."
+                : "Modo literal: busca pelo prefixo à direita das palavras (ex.: projeç*)"}
               className={cx(
                 "rounded-lg border px-2 py-0.5 text-[11.5px] transition-colors disabled:opacity-50",
                 settings.lexicalStem

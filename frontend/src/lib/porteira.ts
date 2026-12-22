@@ -1,8 +1,20 @@
 import type { GlossaryOption } from "../components/TermChoice";
 import type { api } from "./api";
-import type { Cohesion, CorpusMatchOption, MultiMode, Presence, QueryPlan, SearchPreview } from "./types";
+import type { Cohesion, CorpusMatchOption, MultiMode, Presence, QueryPlan, SearchPreview, Settings } from "./types";
 
 export type CheckResult = Awaited<ReturnType<typeof api.checkTerm>>;
+
+/** O que estudar, pelos Ajustes. «Perguntar» só pergunta com a porteira em Variantes: em Grafia (só corrige) e
+ *  Desligada não há tela de escolha, e a pesquisa estuda o termo literal. */
+export function studyScope(s: Pick<Settings, "porteiraMode" | "termScope">): "ask" | "campo" | "literal" {
+  const scope = s.termScope ?? "ask";
+  return scope === "ask" && (s.porteiraMode ?? "variantes") !== "variantes" ? "literal" : scope;
+}
+
+/** Na Busca Corpus só semântica não há busca léxica: as formas marcadas não entram; valem a acepção e a nuance. */
+export function formsUnused(s: Pick<Settings, "researchMode" | "searchType">): boolean {
+  return s.researchMode === "corpus" && s.searchType === "semantic";
+}
 
 interface PorteiraCorrection {
   original: string;
@@ -14,7 +26,8 @@ interface PorteiraCorrection {
 interface PorteiraFieldPrompt {
   seq: number;
   term: string;
-  sources: string[];
+  /** Obras só desta pesquisa («em todas as obras»); sem elas, valem as marcadas nos Ajustes, mesmo que mudem na tela. */
+  sources?: string[];
   args: [MultiMode | undefined, string[] | undefined];
 }
 

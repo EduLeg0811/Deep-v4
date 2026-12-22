@@ -129,11 +129,12 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
     *Por quê:* antes eram até oito telas em sequência, e a escolha nas órbitas mudava pouco ou nada na busca. O que a
     regra limita é o número de passos, não o de componentes.
     *Guardião:* `test_triagem.py`, `test_porteira_golden.py`.
-12. **Contrato por conceito:** `{termo, acepção, apoio, fora}`. A pesquisa não pede sinônimos de novo quando a
+12. **Contrato por conceito:** `{termo, acepção, apoio, família, fora}` (a família só a Busca Corpus lê). A pesquisa não pede sinônimos de novo quando a
     porteira os deu. A triagem é leitura da língua.
     *Por quê:* o que a pessoa confirmou é o que a pesquisa usa.
     *Guardião:* `test_term_field.py::test_sinonimos_da_porteira_valem` e
     `::test_sinonimos_de_cada_conceito_uma_vez_para_todos` (os sinônimos da porteira valem, sem novo pedido),
+    `test_porteira_corpus.py` (a Busca Corpus aplica o campo de cada conceito),
     `test_arquitetura_bases.py` (a triagem na categoria língua).
 
 ## 0004 + 0005 · Blocos

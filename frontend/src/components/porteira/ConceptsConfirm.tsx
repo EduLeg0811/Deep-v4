@@ -9,17 +9,19 @@ import { fmt, fold } from "../../lib/text";
 import type { ConceptAnswer } from "../../lib/types";
 import { FieldModels } from "../FieldChoice";
 import { cx, PillTabs } from "../ui";
-import { Group, OutsideGroup } from "./ConceptConfirm";
+import { Group, OutsideGroup, SemanticOnlyNote } from "./ConceptConfirm";
 import { conceptAnswer, conceptGroups, conceptWords } from "./concept";
 import { OrbitFigure, PorteiraCancel, type OrbWord } from "./FieldOrbit";
 import { PorteiraFamilyMap } from "./PorteiraFamilyMap";
 
-export function ConceptBlock({ term, sources, cache, initialField, defaultOpen = false, onAnswer }: {
+export function ConceptBlock({ term, sources, cache, initialField, defaultOpen = false, formsUnused = false, onAnswer }: {
   term: string;
   sources: string[];
   cache: boolean;
   initialField?: TermField;
   defaultOpen?: boolean;
+  /** Busca Corpus só semântica: as formas não entram na busca; a acepção e a nuance, sim. */
+  formsUnused?: boolean;
   onAnswer: (a: ConceptAnswer | null) => void;
 }) {
   const models = useContext(FieldModels);
@@ -255,6 +257,7 @@ export function ConceptBlock({ term, sources, cache, initialField, defaultOpen =
             </div>
           )}
 
+          <div inert={formsUnused} className={cx("flex flex-col gap-3", formsUnused && "opacity-50")}>
           {view === "orbits" && semanticWords.length > 0 && (
             <div className="mx-auto w-full max-w-[480px]">
               <OrbitFigure
@@ -305,19 +308,22 @@ export function ConceptBlock({ term, sources, cache, initialField, defaultOpen =
             onHover={setHover}
           />
           <OutsideGroup words={g.fora} onToggle={toggle} hover={hover} onHover={setHover} />
+          </div>
         </div>
       )}
     </section>
   );
 }
 
-export function ConceptsConfirm({ concepts, sources, cache, frame, action, onConfirm, onBack }: {
+export function ConceptsConfirm({ concepts, sources, cache, frame, action, formsUnused = false, onHybrid, onConfirm, onBack }: {
   concepts: string[];
   sources: string[];
   cache: boolean;
   /** A leitura da consulta (a intenção, a moldura da relação). */
   frame?: ReactNode;
   action: string;
+  formsUnused?: boolean;
+  onHybrid?: () => void;
   onConfirm: (cs: ConceptAnswer[]) => void;
   onBack: () => void;
 }) {
@@ -327,8 +333,9 @@ export function ConceptsConfirm({ concepts, sources, cache, frame, action, onCon
   return (
     <div className="flex w-full max-w-4xl flex-col items-center gap-3">
       {frame && <div className="mb-2 max-w-2xl text-center font-serif text-[15px] leading-snug text-ink-soft">{frame}</div>}
+      {formsUnused && <SemanticOnlyNote onHybrid={onHybrid} />}
       {concepts.map((c) => (
-        <ConceptBlock key={c} term={c} sources={sources} cache={cache}
+        <ConceptBlock key={c} term={c} sources={sources} cache={cache} formsUnused={formsUnused}
           onAnswer={(a) => { if (a) answers.current.set(c, a); else answers.current.delete(c); }} />
       ))}
       <div className="sticky bottom-3 z-10 mt-6 flex w-full items-center justify-end gap-4 rounded-2xl border border-line bg-surface/95 px-4 py-2.5 backdrop-blur sm:px-5">

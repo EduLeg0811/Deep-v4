@@ -19,7 +19,7 @@ APP = Path(__file__).resolve().parents[1] / "app"
 MIXINS = ("research.py", "run_context.py", "run_lexical.py", "run_side.py", "run_concept.py", "run_focus.py",
           "run_multi.py", "run_neology.py")
 
-TETO = 19  # 08/12/2026: getattr/hasattr(self|run, "…") no app
+TETO = 18  # 08/12/2026: getattr/hasattr(self|run, "…") no app
 
 
 def etapa_falsa(**kw: Any) -> SimpleNamespace:
