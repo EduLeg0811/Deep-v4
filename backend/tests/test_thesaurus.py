@@ -297,9 +297,9 @@ def test_mine_inline_equivalences_e_build_com_decisions():
     assert forms.get("cons magnos") == "synonym"
 
 
-def test_tesauro_vale_so_para_a_revisao_em_que_foi_construido(tmp_path, monkeypatch, tesauro_conferido):
-    """Sem assinatura, com outra revisão ou sem como conferir a atual: indisponível, sem contagens, sugestões nem
-    origens. Na mesma revisão, disponível. Mudar a revisão invalida o cache, mesmo com o arquivo igual."""
+def test_tesauro_de_outra_revisao_segue_em_uso_com_aviso(tmp_path, monkeypatch, tesauro_conferido):
+    """Sem assinatura ou com outra revisão: em uso, com o motivo em `meta` e o aviso da pesquisa. Na mesma revisão, sem
+    aviso. Sem como conferir a atual: em uso, sem aviso. Mudar a revisão invalida o cache, mesmo com o arquivo igual."""
     import json
 
     from app import mainserver as ms
@@ -320,24 +320,26 @@ def test_tesauro_vale_so_para_a_revisao_em_que_foi_construido(tmp_path, monkeypa
                          ({"corpusFingerprint": "revisao-antiga"}, service.OUTRA_REVISAO)):
         gravar(meta)
         res = service.lookup("Tenepes")
-        assert not res["available"] and not res.get("groups") and not res.get("suggestions")
-        assert service.current().meta["unavailable"] == motivo
-        assert service.lookup("tene").get("suggestions") in (None, [])
+        assert res["available"] and [f["form"] for g in res["groups"] for f in g["forms"]] == ["tenepessista"]
+        assert service.current().meta["outdated"] == motivo
+        assert "desatualizado" in service.aviso()
 
     gravar({"corpusFingerprint": atual})
     res = service.lookup("Tenepes")
     assert res["available"] and res["found"] and res["origins"] == ["glossary"]
+    assert service.aviso() is None
 
-    # a revisão do corpus muda, o arquivo não: o cache cai e o tesauro fica indisponível
+    # a revisão do corpus muda, o arquivo não: o cache cai e o aviso aparece
     monkeypatch.setattr(ms, "corpus_fingerprint", lambda: "revisao-nova")
-    assert not service.lookup("Tenepes")["available"]
+    assert service.lookup("Tenepes")["available"] and service.aviso()
 
-    # o MainServer fora: sem conferir, indisponível
+    # o MainServer fora: não há como conferir
     def fora():
         raise ms.SERVICE_ERRORS[0]("fora")
     monkeypatch.setattr(ms, "corpus_fingerprint", fora)
     monkeypatch.setattr(service, "_cache", None)
-    assert service.current().meta["unavailable"] == service.SEM_REVISAO
+    assert service.current().meta["outdated"] == service.SEM_REVISAO
+    assert service.lookup("Tenepes")["available"] and service.aviso() is None
 
 
 def test_build_assina_a_revisao_do_corpus():
@@ -366,10 +368,10 @@ def test_build_assina_a_revisao_do_corpus():
     assert data["meta"]["corpusFingerprint"] == "fp-x"
 
 
-def test_tesauro_cai_quando_o_mainserver_troca_de_revisao_com_o_cache_comum_antigo(
+def test_o_aviso_do_tesauro_nao_espera_o_cache_comum_do_catalogo(
         tmp_path, monkeypatch, tesauro_conferido, revisao_no_mainserver):
     """O cache comum do catálogo ainda diz `rev-antiga` (dentro do prazo dele), o MainServer já está em `rev-nova`: o
-    tesauro assinado por `rev-antiga` deixa de ser servido sem limpar cache algum; o de `rev-nova` é servido."""
+    tesauro assinado por `rev-antiga` passa a avisar sem limpar cache algum."""
     import json
     import time
 
@@ -385,15 +387,15 @@ def test_tesauro_cai_quando_o_mainserver_troca_de_revisao_com_o_cache_comum_anti
 
     _cache_com(monkeypatch, "rev-antiga")
     servidor = _Servidor(monkeypatch, "rev-antiga")
-    assert service.lookup("Tenepes")["available"]  # confirmado agora há pouco: ainda é a revisão atual
+    assert service.aviso() is None  # confirmado agora há pouco: ainda é a revisão atual
 
     servidor.revisao = "rev-nova"
     _cache_com(monkeypatch, "rev-antiga")
     monkeypatch.setattr(ms, "_catalog", {**ms._catalog, "at": time.monotonic() - ms.FINGERPRINT_MAX_AGE - 1})
     res = service.lookup("Tenepes")
-    assert not res["available"] and service.current().meta["unavailable"] == service.OUTRA_REVISAO
+    assert res["available"] and service.current().meta["outdated"] == service.OUTRA_REVISAO and service.aviso()
 
-    servidor.revisao = None  # sem o MainServer: não confere, fica indisponível
+    servidor.revisao = None  # sem o MainServer: não confere
     monkeypatch.setattr(ms, "_catalog", {**ms._catalog, "at": 0.0})
     monkeypatch.setattr(service, "_cache", None)
-    assert service.current().meta["unavailable"] == service.SEM_REVISAO
+    assert service.current().meta["outdated"] == service.SEM_REVISAO

@@ -1,8 +1,7 @@
 """Consulta ao tesauro para a API: carrega o JSON e agrupa as formas por tipo.
 
-O tesauro vale para a revisão do corpus em que foi construído (`meta.corpusFingerprint`). Sem assinatura, com outra
-revisão ou sem como conferir a atual, ele fica indisponível (vazio, com o motivo em `meta`): as contagens, as
-sugestões e as origens dele não aparecem, e a busca léxica segue sem as formas dele. A revisão atual é confirmada
+O tesauro diz a revisão do corpus em que foi construído (`meta.corpusFingerprint`). Sem assinatura, com outra revisão ou
+sem como conferir a atual, ele segue em uso, com o motivo em `meta.outdated` (`aviso`). A revisão atual é confirmada
 no MainServer a cada uso, com tolerância de `FINGERPRINT_MAX_AGE` segundos; o cache recarrega quando o arquivo muda
 ou quando a revisão muda."""
 from __future__ import annotations
@@ -24,8 +23,8 @@ _lock = threading.Lock()
 _cache: tuple[tuple[float, str | None], float, Thesaurus] | None = None
 FETCH_SHARE = 0.4  # parte do andamento do mapa de relações que vai para a busca dos parágrafos (o resto, a varredura)
 UNCONFIRMED_RETRY = 60.0  # s: sem a revisão do corpus (MainServer fora), espera isto antes de perguntar de novo
-SEM_ASSINATURA = "o tesauro não diz de que revisão do corpus foi construído: reconstrua-o"
-OUTRA_REVISAO = "o tesauro foi construído com outra revisão do corpus: reconstrua-o"
+SEM_ASSINATURA = "o tesauro não diz de que revisão do corpus foi construído"
+OUTRA_REVISAO = "o corpus mudou desde que o tesauro foi construído"
 SEM_REVISAO = "a revisão do corpus não pôde ser conferida no MainServer"
 
 
@@ -39,7 +38,8 @@ def _revisao() -> str | None:
 
 
 def compativel(th: Thesaurus, revisao: str | None) -> Thesaurus:
-    """O tesauro, se foi construído na `revisao` do corpus; senão, um tesauro vazio com o motivo em `meta`."""
+    """O tesauro, com o motivo em `meta.outdated` quando não é da `revisao` do corpus. Ele guarda formas, não posições:
+    segue em uso, e as contagens nas obras escolhidas são refeitas a cada consulta."""
     if not len(th):
         return th
     assinatura = th.meta.get("corpusFingerprint")
@@ -47,8 +47,18 @@ def compativel(th: Thesaurus, revisao: str | None) -> Thesaurus:
               else OUTRA_REVISAO if assinatura != revisao else "")
     if not motivo:
         return th
-    log.warning("Tesauro indisponível: %s", motivo)
-    return Thesaurus({}, {**th.meta, "unavailable": motivo, "corpusFingerprintAtual": revisao})
+    log.warning("Tesauro em uso sem a revisão conferida: %s", motivo)
+    return Thesaurus(th.terms, {**th.meta, "outdated": motivo, "corpusFingerprintAtual": revisao})
+
+
+def aviso() -> str | None:
+    """O aviso da pesquisa quando o corpus mudou desde a construção do tesauro; None se ele está em dia ou se a
+    revisão atual não pôde ser conferida."""
+    motivo = current().meta.get("outdated")
+    if motivo not in (OUTRA_REVISAO, SEM_ASSINATURA):
+        return None
+    return ("Thesaurus desatualizado: o corpus mudou desde que ele foi construído. As formas dele seguem em uso, mas podem "
+            "faltar palavras novas. Para atualizar: python scripts/build_thesaurus.py.")
 
 
 def current() -> Thesaurus:

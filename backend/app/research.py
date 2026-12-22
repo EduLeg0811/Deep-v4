@@ -38,6 +38,7 @@ from .speller import split_concepts
 from .steps import cache_mode, lexical_query, multi_query, or_forms
 from .usage import llm_summary
 from .textutil import is_boolean, is_inflection, norm, term_regexes
+from .thesaurus import service as th_service
 from . import mainserver_cache as ms_cache
 
 if TYPE_CHECKING:
@@ -217,6 +218,8 @@ class ResearchRun(ContextSteps, LexicalSteps, SideSteps, ConceptSteps, FocusStep
         self.gl_mode = glossary.mode_of(st)  # glossário: off | canonical | full (ver glossary.py)
         self.trace: list[dict[str, Any]] = []  # modelo/esforço efetivos devolvidos pelo MainServer
         self.warnings = Warnings()  # partes que não puderam ser aplicadas (ver result.warnings)
+        if outdated := th_service.aviso():
+            self.warnings.add(outdated)
         if self.stem_ignored:
             self.warnings.add("O Prefixo das palavras (*) não foi aplicado: ao estudar a ideia, a busca usa as formas da porteira.")
         if self.plan:

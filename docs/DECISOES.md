@@ -100,16 +100,19 @@ dono. *Sem guardião* quer dizer que nada falha se a regra for quebrada: é ali 
     *Por quê:* os acervos foram separados e podem ser consultados juntos, preservando a origem de cada trecho.
     *Guardião:* `test_corpus_oficial.py`, `test_showcase.py`, `test_bot_phase2.py`.
 31. **Posição só vale na revisão.** O `corpusFingerprint` vai à proveniência da pesquisa e às chaves dos caches que
-    guardam posições (vetores, totais, contagens do Thesaurus, Clusters); o derivado de outra revisão fica
-    indisponível até ser refeito. O ID nativo do trecho é `data.id` na busca booleana e `recordId` nos parágrafos; o
+    guardam posições (vetores, totais, contagens do Thesaurus, Clusters); o derivado que guarda posições, de outra
+    revisão, fica indisponível até ser refeito. O ID nativo do trecho é `data.id` na busca booleana e `recordId` nos parágrafos; o
     entorno de uma citação só abre se a obra e a revisão conferem e, quando a citação tem ID nativo, se o parágrafo
     daquela posição tem o mesmo; sem revisão, não abre. A revisão atual que decide isso é confirmada no MainServer
     (`mainserver.confirmed_fingerprint`), não tirada do catálogo em cache: o entorno a confere antes e depois da
     leitura, e o tesauro e as leituras internas aceitam uma confirmação de até 5 s. O texto citado continua à vista. As citações da pesquisa, do
     levantamento e do BOT levam a revisão em que foram lidas (`corpusRevision`). O tesauro (`data/thesaurus.json`)
-    guarda a revisão em que foi construído (`meta.corpusFingerprint`); sem ela, com outra ou sem como conferir a
-    atual, fica indisponível (sem formas, contagens, sugestões nem origens) e a busca léxica segue sem ele.
-    *Por quê:* `row` e `paragraph` mudam quando o corpus muda; o [T#] não pode abrir outro texto.
+    guarda a revisão em que foi construído (`meta.corpusFingerprint`). Com outra, segue em uso, com o motivo em
+    `meta.outdated` e um aviso na pesquisa (`service.aviso`), até `scripts/build_thesaurus.py` (decisão do dono em
+    21/12/2026).
+    *Por quê:* `row` e `paragraph` mudam quando o corpus muda; o [T#] não pode abrir outro texto. O tesauro guarda
+    formas, não posições, e as contagens nas obras escolhidas são refeitas a cada consulta: desligá-lo tirava as
+    variantes e os sinônimos de todas as pesquisas quando uma obra entrava no corpus.
     *Guardião:* `test_corpus_context.py`, `test_corpus_oficial.py`, `test_thesaurus.py`.
 32. **Sem índice semântico, a recuperação semântica pula sem travar.** O inventário (`/api/semantic/indexes`) é
     consultado antes; com zero índices, a pesquisa não pede overview, vetores nem o embedding da consulta, a etapa
